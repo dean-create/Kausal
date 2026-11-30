@@ -1,0 +1,5 @@
+{
+  "light": "inspected 375px, page375/dialog375/card340",
+  "dark": "not accepted: first capture contained drawer at opacity0; later same-space probes hit predicate timeouts after viewport remount, no product fix claimed",
+  "functional": "save/enable/3 tools/disable/reload accepted"
+}

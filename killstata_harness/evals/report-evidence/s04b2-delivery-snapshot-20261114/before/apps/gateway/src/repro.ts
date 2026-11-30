@@ -1,0 +1,94 @@
+// 复现：在干净目录、同一权限（输入只读、仅复现目录可写、无网络）下重跑入口脚本，比较声明产物的哈希。
+import { execFileSync } from "node:child_process"
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync } from "node:fs"
+import path from "node:path"
+import type { Reproduction } from "../../../packages/contract/src"
+import { paths } from "./config"
+import { redact } from "./redact"
+import { resolveOutput } from "./delivery"
+import { harnessVersion } from "./outcomes"
+import type { WorkspacePaths } from "./workspaces"
+
+export const NOTE = "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。"
+// 这些格式常内嵌时间戳或元数据，字节不同不等于结果不同；只在字节完全一致时记为一致，否则记为“未比较”。
+const UNCHECKED_EXT = new Set([".png", ".jpg", ".jpeg", ".pdf", ".svg", ".docx", ".xlsx", ".pptx", ".zip", ".gif"])
+
+export type ExecResult = { exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }
+export type Exec = (command: string[], cwd: string, timeoutMs: number) => Promise<ExecResult>
+
+export async function sha256File(file: string) {
+  const h = new Bun.CryptoHasher("sha256")
+  for await (const chunk of Bun.file(file).stream()) h.update(chunk)
+  return h.digest("hex")
+}
+export async function hashInputs(w: WorkspacePaths) {
+  const out: { path: string; size: number; sha256: string }[] = []
+  const walk = async (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name.startsWith(".") || e.isSymbolicLink()) continue
+      const f = path.join(dir, e.name)
+      if (e.isDirectory()) await walk(f); else if (e.isFile()) out.push({ path: path.relative(w.inputs, f), size: statSync(f).size, sha256: await sha256File(f) })
+    }
+  }
+  if (existsSync(w.inputs)) await walk(w.inputs)
+  // 用户确认的 Excel 读取方式决定了数据怎么被解释，计入输入清单（读取说明只是派生信息，不计入）。
+  const meta = path.join(w.inputs, ".ks-meta")
+  if (existsSync(meta)) for (const e of readdirSync(meta, { withFileTypes: true })) {
+    if (!e.isFile() || e.isSymbolicLink() || !e.name.endsWith(".read.json")) continue
+    const f = path.join(meta, e.name); out.push({ path: path.relative(w.inputs, f), size: statSync(f).size, sha256: await sha256File(f) })
+  }
+  return out.sort((a, b) => a.path.localeCompare(b.path))
+}
+
+let envCache: Record<string, string> | undefined
+export function environmentInfo(): Record<string, string> {
+  // 库版本在进程内不变，可以缓存；可进化层的版本（技能、提示词）可能在运行中被改，每次现算。
+  if (envCache) return { ...envCache, harnessVersion: harnessVersion().version }
+  const info: Record<string, string> = { model: "", platform: `${process.platform}-${process.arch}` }
+  try {
+    const code = "import sys,importlib.metadata as m\nprint('python',sys.version.split()[0])\nfor n in ['pandas','numpy','scipy','statsmodels','linearmodels','pyfixest','matplotlib','openpyxl']:\n    try: print(n,m.version(n))\n    except Exception: pass"
+    for (const line of execFileSync(paths.python, ["-I", "-c", code], { encoding: "utf8", timeout: 20000 }).trim().split("\n")) { const [k, v] = line.split(" "); if (k && v) info[k] = v }
+  } catch { info.python = "unknown" }
+  envCache = info; return { ...info, harnessVersion: harnessVersion().version }
+}
+
+export function planReproduction(w: WorkspacePaths, args: any, files: string[]) {
+  const entry = args?.entrypoint
+  if (entry === undefined || entry === null || entry === "") return undefined
+  if (typeof entry !== "string" || !entry.endsWith(".py")) throw new Error("entrypoint 必须是输出目录内的 .py 脚本")
+  resolveOutput(w, entry)
+  const support: string[] = Array.isArray(args?.support) ? args.support.map(String) : []
+  for (const s of support) resolveOutput(w, s)
+  const code = new Set([entry, ...support])
+  return { entry, support, code, compare: files.filter((f) => !code.has(f)) }
+}
+
+export async function reproduce(w: WorkspacePaths, deliveryId: string, plan: NonNullable<ReturnType<typeof planReproduction>>, delivered: Map<string, string>, exec: Exec): Promise<Reproduction> {
+  const root = path.join(w.repro, deliveryId); const out = path.join(root, "outputs")
+  rmSync(root, { recursive: true, force: true }); mkdirSync(out, { recursive: true })
+  // 与研究时的布局一致：outputs 的同级有 inputs（指向只读的原始输入），脚本里的 ../inputs/… 在复现时同样有效。
+  symlinkSync(w.inputs, path.join(root, "inputs"))
+  const base = { entrypoint: plan.entry, note: NOTE }
+  try {
+    for (const rel of plan.code) { const dst = path.join(out, rel); mkdirSync(path.dirname(dst), { recursive: true }); copyFileSync(resolveOutput(w, rel), dst) }
+    const timeout = Number(process.env.KILLSTATA_REPRO_TIMEOUT_MS ?? 600_000)
+    const started = Date.now()
+    const r = await exec([paths.python, plan.entry], out, timeout)
+    const durationMs = Date.now() - started
+    const tail = redact(r.stderr.slice(-1500))
+    if (r.timedOut) return { ...base, status: "failed", reason: `入口脚本超过 ${Math.round(timeout / 1000)} 秒仍未结束`, exitCode: r.exitCode, durationMs, stderrTail: tail, files: [] }
+    if (r.exitCode !== 0) return { ...base, status: "failed", reason: `入口脚本在干净目录中运行失败（退出码 ${r.exitCode}）。常见原因：依赖了输出目录里已有的文件、使用了绝对路径写入或需要联网。`, exitCode: r.exitCode, durationMs, stderrTail: tail, files: [] }
+    const files: Reproduction["files"] = []
+    for (const rel of plan.compare) {
+      const f = path.join(out, rel)
+      if (!existsSync(f) || !statSync(f).isFile()) { files.push({ path: rel, result: "missing", note: "重跑没有生成这个文件" }); continue }
+      if (await sha256File(f) === delivered.get(rel)) files.push({ path: rel, result: "match" })
+      else if (UNCHECKED_EXT.has(path.extname(rel).toLowerCase())) files.push({ path: rel, result: "unchecked", note: "该格式可能内嵌时间戳或元数据，字节不同不等于结果不同，未比较" })
+      else files.push({ path: rel, result: "mismatch", note: "重跑得到的内容与交付的不同（可能含随机数、时间戳或依赖未保存的状态）" })
+    }
+    const bad = files.filter((f) => f.result === "mismatch" || f.result === "missing"); const ok = files.filter((f) => f.result === "match")
+    if (bad.length) return { ...base, status: "mismatch", reason: `${bad.length} 个文件与交付的不一致：${bad.map((b) => b.path).join("、")}`, exitCode: 0, durationMs, files }
+    if (ok.length) return { ...base, status: "reproduced", reason: `${ok.length} 个文件的内容与交付的逐字节一致`, exitCode: 0, durationMs, files }
+    return { ...base, status: "not_comparable", reason: files.length ? "声明的产物都是无法逐字节比较的格式（如图片），未能确认复现" : "没有可比较的产物：交付的文件都是入口脚本本身", exitCode: 0, durationMs, files }
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}

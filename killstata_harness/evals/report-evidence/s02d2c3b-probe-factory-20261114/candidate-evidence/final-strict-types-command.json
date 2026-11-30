@@ -1,0 +1,35 @@
+{
+  "cmd": [
+    "/Users/cw/.bun/bin/bun",
+    "node_modules/typescript/bin/tsc",
+    "--noEmit",
+    "--strict",
+    "--target",
+    "ES2022",
+    "--module",
+    "ESNext",
+    "--moduleResolution",
+    "Bundler",
+    "--skipLibCheck",
+    "--types",
+    "node,bun-types",
+    "--lib",
+    "ES2022,DOM,DOM.Iterable,DOM.AsyncIterable",
+    "apps/gateway/src/probe-worker.ts",
+    "apps/gateway/src/worker.ts",
+    "apps/gateway/src/http.ts",
+    "apps/gateway/src/probe-target.ts",
+    "apps/gateway/test/probe-worker-factory.test.ts",
+    "apps/gateway/test/runtime-identity.test.ts"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/source",
+  "env": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/tmp",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+  },
+  "exit": 0,
+  "elapsed": 3.9795069694519043
+}

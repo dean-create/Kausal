@@ -1,0 +1,132 @@
+{
+  "candidate_pin_sha256": "9344987e56e70bd18bc45d342ae477767cf3c742905589b30c512f7a89866727",
+  "candidate_files": {
+    "engine/src/killstata_econometrics_engine/research_identity.py": "7e42d2355dcda33f72d02321544b0bcf998ac42deef18cff5c7f769e804891cf",
+    "engine/src/killstata_econometrics_engine/research.py": "7b13743beb245d7283fd78308769ac8da0c812c1b5ff04d290dd705fc446351b",
+    "engine/src/killstata_econometrics_engine/__init__.py": "209c18a8e4fd2e914310c8a8f964b2ce79a34283dd2415a4d6a116cb5355a034",
+    "engine/tests/test_research_fingerprints.py": "e64b8266522ea7c19c5f387565794df021acf8df7f9c4e57e8a455903c630ab9"
+  },
+  "candidate_patch_sha256": "5bd2532a82be6f0272415c1bc05aaea59f4847f5b6e3ce4b7a886947c19b6c37",
+  "real_baseline_files": 28,
+  "real_drift": [],
+  "old_function_bodies_unchanged": {
+    "_text": true,
+    "_columns": true,
+    "create_row_identity": true,
+    "_identity_values": true,
+    "compare_pairings": true,
+    "match_rows_one_to_one": true
+  },
+  "domain_hex": [
+    "4b696c6c53746174612e726f77732e6f7264657265642e763100",
+    "4b696c6c53746174612e726f77732e7365742e763100",
+    "4b696c6c53746174612e726561642d737065632e763100",
+    "4b696c6c53746174612e726561642d6e616d6573706163652e763100"
+  ],
+  "patch_targets": [
+    "engine/src/killstata_econometrics_engine/research_identity.py",
+    "engine/src/killstata_econometrics_engine/research.py",
+    "engine/src/killstata_econometrics_engine/__init__.py",
+    "engine/tests/test_research_fingerprints.py"
+  ],
+  "results": {
+    "baseline-old": {
+      "returncode": 0,
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/review-row-identity-1qnoge1y/baseline/tests/test_research_identity.py",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/review-row-identity-1qnoge1y/baseline/tests/test_research_matching.py",
+        "-q",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "source_tree": "baseline",
+      "summary": "32 passed, 276 subtests passed in 0.83s"
+    },
+    "baseline-new-red": {
+      "returncode": 1,
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/review-row-identity-1qnoge1y/baseline/tests/test_research_fingerprints.py",
+        "-q",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "source_tree": "baseline",
+      "summary": "75 failed, 1 passed in 0.73s"
+    },
+    "candidate-related": {
+      "returncode": 0,
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/review-row-identity-1qnoge1y/candidate/tests/test_research_identity.py",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/review-row-identity-1qnoge1y/candidate/tests/test_research_matching.py",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/review-row-identity-1qnoge1y/candidate/tests/test_research_fingerprints.py",
+        "-q",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "source_tree": "candidate",
+      "summary": "45 passed, 357 subtests passed in 1.21s"
+    },
+    "independent-oracle": {
+      "returncode": 0,
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/review-row-identity-1qnoge1y/test_independent_oracle.py",
+        "-q",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "source_tree": "candidate",
+      "summary": "4 passed in 0.21s"
+    },
+    "mutant-no-namespace": {
+      "returncode": 1,
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/review-row-identity-1qnoge1y/test_independent_oracle.py::test_namespace_binding",
+        "-q",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "source_tree": "mutant-no-namespace",
+      "summary": "1 failed in 0.23s"
+    },
+    "mutant-sort-ordered": {
+      "returncode": 1,
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/review-row-identity-1qnoge1y/test_independent_oracle.py::test_ordered_semantics",
+        "-q",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "source_tree": "mutant-sort-ordered",
+      "summary": "1 failed in 0.23s"
+    }
+  },
+  "frozen_red_sha256": "77131cfc606413115d11574365d4318bb6d4410bf8254797fe1268e2a9940f65",
+  "candidate_source_file_set_exact": true,
+  "untouched_source_files_matching_baseline": 23,
+  "other_modules_exports_only_ast_verified": true,
+  "pin_and_real_baseline_reverified_after_review": true
+}

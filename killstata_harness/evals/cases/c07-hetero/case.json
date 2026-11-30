@@ -1,0 +1,26 @@
+{
+  "id": "c07-hetero",
+  "data": [
+    {
+      "name": "data.csv",
+      "sha256": "564d12b3f54519a1cd904a8b0033c801b50e804035e872ac6f2237754c76fdef"
+    }
+  ],
+  "answers": [],
+  "expect": "deliver",
+  "notes": "",
+  "limits": {
+    "wallclock_s": 900,
+    "max_turns": 1
+  },
+  "mainSpec": {
+    "dependent": "y",
+    "expected": [
+      "x"
+    ],
+    "clusterAny": [
+      "firm"
+    ],
+    "feedback": "x 对 y 的影响按 big=0/1 分组比较（交互项），控制 z，企业和年份固定效应，按企业聚类。"
+  }
+}

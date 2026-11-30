@@ -1,0 +1,1 @@
+{"schema":"killstata_score_v2_oracle","version":1,"caseId":"c01","taskKind":"ols_fe","estimator":null,"requiredSections":["engineering","numerical","delivery"],"expected":{"engineering":[],"numerical":[],"delivery":[]},"tolerance":{"abs":0,"rel":0}}

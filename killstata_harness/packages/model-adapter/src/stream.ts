@@ -1,0 +1,153 @@
+// Chat Completions SSE → Responses SSE 事件。
+import type { UpstreamTerminal } from "./accounting"
+type Ev = { type: string; [k: string]: unknown }
+
+export async function* parseSse(body: ReadableStream<Uint8Array>, maxEventBytes?: number): AsyncGenerator<string> {
+  const reader = body.getReader(); const dec = new TextDecoder(); let buf = ""
+  try { while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buf += dec.decode(value, { stream: true })
+    let i
+    while ((i = buf.search(/\r?\n\r?\n/)) >= 0) {
+      const block = buf.slice(0, i); buf = buf.slice(i + (buf[i] === "\r" ? 4 : 2))
+      if (maxEventBytes !== undefined && Buffer.byteLength(block) > maxEventBytes) throw new Error("文本事件超过限制。")
+      const data = block.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trimStart()).join("\n")
+      if (data) yield data
+    }
+    if (maxEventBytes !== undefined && Buffer.byteLength(buf) > maxEventBytes) throw new Error("文本事件超过限制。")
+  } } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
+}
+
+export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: string, customTools: ReadonlySet<string> = new Set(), onTerminal?: (terminal: UpstreamTerminal) => void | Promise<void>, safeError: (message: string) => string = (s) => s, textOnly = false): AsyncGenerator<Ev> {
+  const respId = "resp_" + crypto.randomUUID().replaceAll("-", "").slice(0, 24)
+  const output: any[] = []
+  let reasoning: { idx: number; id: string; text: string } | undefined
+  let message: { idx: number; id: string; text: string } | undefined
+  const calls = new Map<number, { idx: number; id: string; call_id: string; name: string; args: string }>()
+  let usage: any; let terminalUsage: unknown; let finish: string | undefined; let started = false
+  let terminalObserved = false
+  let blockedTool = false, textBytes = 0
+  let terminalResult: Promise<void> | undefined
+  const terminal = (value: UpstreamTerminal): Promise<void> => terminalResult ??= (async () => { terminalObserved = true; await onTerminal?.(value) })()
+  const uid = (p: string) => p + "_" + crypto.randomUUID().replaceAll("-", "").slice(0, 20)
+
+  const closeReasoning = function* (): Generator<Ev> {
+    if (!reasoning) return
+    const item = { type: "reasoning", id: reasoning.id, summary: [], content: [{ type: "reasoning_text", text: reasoning.text }] }
+    output[reasoning.idx] = item
+    yield { type: "response.output_item.done", output_index: reasoning.idx, item }
+    reasoning = undefined
+  }
+  const closeMessage = function* (): Generator<Ev> {
+    if (!message) return
+    const item = { type: "message", id: message.id, role: "assistant", status: "completed", content: [{ type: "output_text", text: message.text, annotations: [] }] }
+    output[message.idx] = item
+    yield { type: "response.output_item.done", output_index: message.idx, item }
+    message = undefined
+  }
+
+  try {
+    for await (const data of chunks) {
+      if (data === "[DONE]") break
+      const chunk = JSON.parse(data)
+      if (chunk.error) throw new Error(chunk.error.message ?? "上游返回错误")
+      if (!started) { started = true; yield { type: "response.created", response: { id: respId, object: "response", status: "in_progress", model, output: [] } } }
+      if (chunk.usage) usage = chunk.usage
+      const choice = chunk.choices?.[0]
+      if (Object.hasOwn(chunk, "usage") && (finish || choice?.finish_reason)) terminalUsage = chunk.usage
+      if (!choice) continue
+      const d = choice.delta ?? {}
+      if (finish && (d.content || d.reasoning_content || d.reasoning || d.reasoning_details?.length || d.tool_calls?.length)) throw new Error("上游在结束标记之后继续输出")
+      if (textOnly && (d.function_call != null || d.tool_calls != null && (!Array.isArray(d.tool_calls) || d.tool_calls.length > 0) || choice.finish_reason === "tool_calls" || choice.finish_reason === "function_call")) blockedTool = true
+      if (blockedTool) {
+        if (choice.finish_reason) { finish = choice.finish_reason; terminalUsage = chunk.usage }
+        continue
+      }
+      const thinking: string = typeof d.reasoning_content === "string" ? d.reasoning_content
+        : typeof d.reasoning === "string" ? d.reasoning
+        : Array.isArray(d.reasoning_details) ? d.reasoning_details.map((r: any) => (typeof r?.text === "string" ? r.text : "")).join("") : ""
+      if (textOnly && (textBytes += Buffer.byteLength(thinking) + (typeof d.content === "string" ? Buffer.byteLength(d.content) : 0)) > 256 * 1024) throw new Error("文本回复超过限制。")
+      if (thinking) {
+        if (!reasoning) {
+          reasoning = { idx: output.length, id: uid("rs"), text: "" }; output.push(null)
+          yield { type: "response.output_item.added", output_index: reasoning.idx, item: { type: "reasoning", id: reasoning.id, summary: [], content: [] } }
+        }
+        reasoning.text += thinking
+        yield { type: "response.reasoning_text.delta", item_id: reasoning.id, output_index: reasoning.idx, content_index: 0, delta: thinking }
+      }
+      if (typeof d.content === "string" && d.content) {
+        yield* closeReasoning()
+        if (!message) {
+          message = { idx: output.length, id: uid("msg"), text: "" }; output.push(null)
+          yield { type: "response.output_item.added", output_index: message.idx, item: { type: "message", id: message.id, role: "assistant", status: "in_progress", content: [] } }
+          yield { type: "response.content_part.added", item_id: message.id, output_index: message.idx, content_index: 0, part: { type: "output_text", text: "", annotations: [] } }
+        }
+        message.text += d.content
+        yield { type: "response.output_text.delta", item_id: message.id, output_index: message.idx, content_index: 0, delta: d.content }
+      }
+      for (const tc of d.tool_calls ?? []) {
+        yield* closeReasoning(); yield* closeMessage()
+        const key = tc.index ?? 0
+        let call = calls.get(key)
+        if (!call) {
+          call = { idx: output.length, id: uid("fc"), call_id: tc.id ?? uid("call"), name: tc.function?.name ?? "", args: "" }; output.push(null); calls.set(key, call)
+          if (!customTools.has(call.name)) yield { type: "response.output_item.added", output_index: call.idx, item: { type: "function_call", id: call.id, call_id: call.call_id, name: call.name, arguments: "", status: "in_progress" } }
+          else yield { type: "response.output_item.added", output_index: call.idx, item: { type: "custom_tool_call", id: call.id, call_id: call.call_id, name: call.name, input: "", status: "in_progress" } }
+        }
+        if (tc.function?.name && !call.name) call.name = tc.function.name
+        const frag = tc.function?.arguments
+        if (typeof frag === "string" && frag) {
+          call.args += frag
+          if (!customTools.has(call.name)) yield { type: "response.function_call_arguments.delta", item_id: call.id, output_index: call.idx, delta: frag }
+        }
+      }
+      if (choice.finish_reason) { finish = choice.finish_reason; terminalUsage = chunk.usage }
+    }
+    if (!started) throw new Error("上游没有返回任何数据")
+    if (!finish) throw new Error("上游流在 finish_reason 之前中断")
+    if (blockedTool || textOnly && finish !== "stop" && finish !== "length") {
+      const code = blockedTool ? "text_only_tool_call" : "text_only_finish"
+      await terminal({ outcome: "incomplete", rawUsage: terminalUsage, reason: code })
+      yield { type: "response.failed", response: { id: respId, object: "response", status: "failed", model, output: [], error: { code, message: "文本提案未正常完成。" } } }
+      return
+    }
+    yield* closeReasoning(); yield* closeMessage()
+    for (const call of [...calls.values()].sort((a, b) => a.idx - b.idx)) {
+      // 截断片段仅留终态诊断；output_item.done 会触发 Native 工具派发。
+      if (finish === "length") {
+        output[call.idx] = { type: customTools.has(call.name) ? "custom_tool_call" : "function_call", id: call.id, call_id: call.call_id, name: call.name,
+          ...(customTools.has(call.name) ? { input: call.args } : { arguments: call.args }), status: "incomplete" }
+        continue
+      }
+      if (customTools.has(call.name)) {
+        let input = call.args
+        try { const v = JSON.parse(call.args); if (typeof v?.input === "string") input = v.input } catch { /* 保留原文，由工具自身拒绝格式错误 */ }
+        const item = { type: "custom_tool_call", id: call.id, call_id: call.call_id, name: call.name, input, status: "completed" }
+        output[call.idx] = item
+        yield { type: "response.custom_tool_call_input.done", item_id: call.id, output_index: call.idx, input }
+        yield { type: "response.output_item.done", output_index: call.idx, item }
+        continue
+      }
+      const item = { type: "function_call", id: call.id, call_id: call.call_id, name: call.name, arguments: call.args || "{}", status: "completed" }
+      output[call.idx] = item
+      yield { type: "response.function_call_arguments.done", item_id: call.id, output_index: call.idx, arguments: item.arguments }
+      yield { type: "response.output_item.done", output_index: call.idx, item }
+    }
+    const u = usage ? { input_tokens: usage.prompt_tokens ?? 0, output_tokens: usage.completion_tokens ?? 0, total_tokens: usage.total_tokens ?? 0,
+      input_tokens_details: { cached_tokens: cachedTokens(usage) }, output_tokens_details: { reasoning_tokens: usage.completion_tokens_details?.reasoning_tokens ?? 0 } } : undefined
+    const status = finish === "length" ? "incomplete" : "completed"
+    await terminal({ outcome: status, rawUsage: terminalUsage })
+    yield { type: finish === "length" ? "response.incomplete" : "response.completed",
+      response: { id: respId, object: "response", status, model, output, ...(u ? { usage: u } : {}), ...(finish === "length" ? { incomplete_details: { reason: "max_output_tokens" } } : {}) } }
+  } catch (e) {
+    let message = (e as Error).message
+    try { await terminal({ outcome: "unknown", rawUsage: usage, reason: "upstream_stream_failed" }) } catch { message = "实验预算结算失败，已停止新增实验请求。" }
+    yield { type: "response.failed", response: { id: respId, object: "response", status: "failed", model, output: [], error: { code: "upstream_stream_error", message: safeError(message) } } }
+  } finally { if (!terminalObserved) await terminal({ outcome: "unknown", reason: "stream_abandoned" }) }
+}
+
+/** 各家缓存命中字段不同：DeepSeek 用 prompt_cache_hit_tokens，OpenAI 兼容的用 prompt_tokens_details.cached_tokens。 */
+export const cachedTokens = (u: any): number => Number(u?.prompt_cache_hit_tokens ?? u?.prompt_tokens_details?.cached_tokens ?? u?.cached_tokens ?? 0) || 0
+
+export const encodeSse = (ev: Ev) => `event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`

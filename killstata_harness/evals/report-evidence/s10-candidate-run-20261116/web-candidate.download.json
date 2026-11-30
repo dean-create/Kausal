@@ -1,0 +1,18 @@
+{
+  "alpha": 0.05,
+  "confidenceSet": {
+    "intervals": [
+      {
+        "lower": 0.34849598598328924,
+        "lowerClosed": true,
+        "upper": 0.6515040140167105,
+        "upperClosed": true
+      }
+    ]
+  },
+  "dfd": 13,
+  "dfn": 1,
+  "nobs": 16,
+  "schema": "killstata_ar_f_result",
+  "version": 1
+}

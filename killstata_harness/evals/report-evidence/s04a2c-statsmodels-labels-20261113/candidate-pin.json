@@ -1,0 +1,17 @@
+{
+  "files": {
+    "candidate.patch": "8bb877f5b167f8c39bcb58e5bb9b0f256221f499d278fa9f862141a989afa6e6",
+    "README.md": "306b8be49f487cc30a325c70ba84ad7fa6ff48e1c225d6301ce4bfad27ef4dcd",
+    "baseline.json": "3006b6f602ef53db26076dcd87af7ad634163fba5e329d4743b009c3ae78ca46",
+    "red.log": "f9ecdfab7043f43c4e63e56962e975aff63d7218daf40ffdc39cc804db755b14",
+    "green.log": "8d3e59a1973017b907ee82aef296021989f4c35bd16bf4fd7d9253d33c711671",
+    "source/engine/src/killstata_econometrics_engine/save_result.py": "306778e9e4b78ee1bd0ce2646fd2cc4ae0ec32a2d9cd997bba6fbc11e49a2393",
+    "source/engine/tests/test_result_metadata_statsmodels.py": "00ef158db492cdc56f4708f2fb6f538a495536f7493283ae77bf1a739317d3f1"
+  },
+  "baselineChanges": [],
+  "providerCalls": 0,
+  "candidateSourcePaths": [
+    "engine/src/killstata_econometrics_engine/save_result.py",
+    "engine/tests/test_result_metadata_statsmodels.py"
+  ]
+}

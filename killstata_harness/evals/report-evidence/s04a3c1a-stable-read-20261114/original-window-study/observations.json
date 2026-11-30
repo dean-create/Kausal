@@ -1,0 +1,75 @@
+{
+  "after_parse_replacement": {
+    "parsed_values": [
+      1
+    ],
+    "parsed_source_sha256": "daff832f802000e645771a60983c76c963f6ee602a6230e45237bd360e91cc1a",
+    "receipt_sha256": "35b76113667e763a23aa480536ec7defca26946600151542c276d9a5e542541a",
+    "current_source_sha256": "35b76113667e763a23aa480536ec7defca26946600151542c276d9a5e542541a",
+    "same_version": false
+  },
+  "cache_key_parse_window": {
+    "parsed_then_cached": [
+      99
+    ],
+    "restored_current_values": [
+      1
+    ],
+    "hot_values": [
+      99
+    ],
+    "hot_receipt_sha256": "35b76113667e763a23aa480536ec7defca26946600151542c276d9a5e542541a",
+    "actual_source_sha256": "daff832f802000e645771a60983c76c963f6ee602a6230e45237bd360e91cc1a",
+    "fromCache": true
+  },
+  "existing_snapshot_positive": {
+    "values": [
+      1
+    ],
+    "receipt_sha256": "daff832f802000e645771a60983c76c963f6ee602a6230e45237bd360e91cc1a",
+    "captured_sha256": "daff832f802000e645771a60983c76c963f6ee602a6230e45237bd360e91cc1a",
+    "original_now_sha256": "35b76113667e763a23aa480536ec7defca26946600151542c276d9a5e542541a",
+    "snapshot_basename": "input.csv",
+    "temporary_path_disclosed": false
+  },
+  "coordinates": {
+    "csv_logical_records": 6,
+    "csv_text_lines": 7,
+    "csv_kept_1based_record_positions": [
+      2,
+      4,
+      5
+    ],
+    "csv_rows": 3,
+    "excel_kept_1based_sheet_rows": [
+      2,
+      4
+    ],
+    "excel_rows": 2,
+    "original_frame_indexes": {
+      "csv": [
+        0,
+        1,
+        2
+      ],
+      "excel": [
+        0,
+        1
+      ]
+    }
+  },
+  "source_before": {
+    "engine/src/killstata_econometrics_engine/tables.py": "a41d82d96acda29504bcf954430cfc4fcf892d2a62c4a79d7b6742cc65e986cc",
+    "engine/src/killstata_econometrics_engine/protocol.py": "c5361d0197915be2ec3ba628b5589965c676baee6b146e5c79da60fd9d7ef771",
+    "engine/src/killstata_econometrics_engine/research_identity.py": "7e42d2355dcda33f72d02321544b0bcf998ac42deef18cff5c7f769e804891cf",
+    "engine/src/killstata_econometrics_engine/save_result.py": "d1963011fed670bb34b5caa8fd8eb952b7fd79d1c62ead75cd0874226ea774dc"
+  },
+  "source_after": {
+    "engine/src/killstata_econometrics_engine/tables.py": "a41d82d96acda29504bcf954430cfc4fcf892d2a62c4a79d7b6742cc65e986cc",
+    "engine/src/killstata_econometrics_engine/protocol.py": "c5361d0197915be2ec3ba628b5589965c676baee6b146e5c79da60fd9d7ef771",
+    "engine/src/killstata_econometrics_engine/research_identity.py": "7e42d2355dcda33f72d02321544b0bcf998ac42deef18cff5c7f769e804891cf",
+    "engine/src/killstata_econometrics_engine/save_result.py": "d1963011fed670bb34b5caa8fd8eb952b7fd79d1c62ead75cd0874226ea774dc"
+  },
+  "source_drift": [],
+  "provider_requests": 0
+}

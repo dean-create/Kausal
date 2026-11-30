@@ -1,0 +1,32 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./evals/runner/budget.test.ts",
+    "./evals/runner/budget-uncapped.test.ts",
+    "./evals/runner/budget-http402.test.ts",
+    "./evals/runner/experiment.test.ts",
+    "./evals/runner/experiment-uncapped.test.ts",
+    "./evals/runner/experiment-http402.test.ts",
+    "./apps/gateway/test/experiment-budget.test.ts",
+    "./packages/model-adapter/test/accounting.test.ts",
+    "./packages/model-adapter/test/request-guard.test.ts"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-actual-20261114/related/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-actual-20261114/related/tmp"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 0,
+  "seconds": 9.427,
+  "remoteProviderRequests": 0,
+  "passed": 92,
+  "failed": 0,
+  "assertions": 748
+}

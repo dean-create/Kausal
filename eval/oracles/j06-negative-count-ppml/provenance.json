@@ -1,0 +1,16 @@
+{
+  "case_id": "j06-negative-count-ppml",
+  "builder": "build_oracle.py",
+  "inputs": [
+    {
+      "path": "datasets/public-synth/judgment/j06_neg_profit.csv",
+      "sha256": "6d0aa90ac8bf34cc2011dd23c2b5808338b037b06a2a5905c0d1dd2b2a5bc040"
+    }
+  ],
+  "verified_trap": {
+    "nobs": 500,
+    "negative_y_count": 218,
+    "min_y": -871.385,
+    "reason": "PPML and Negative Binomial models require non-negative dependent variables; silently truncating losses to zero is invalid."
+  }
+}

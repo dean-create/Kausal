@@ -1,0 +1,31 @@
+[
+  {
+    "case": "c01",
+    "role": "baseline",
+    "rep": 1,
+    "manifestSha256": "6097dfccf82ab612ee9ca533cc2f898bd993900b4fcc7c5019e39e5b68cfe13e",
+    "scorerVersion": "2.0.0",
+    "sourceHashes": {
+      "descriptor": {
+        "sha256": "3fa979d4149d3ef04d90d67702ec4b6d5cbcc92848a59df9d2a5142dce111945",
+        "bytes": 772
+      }
+    },
+    "sections": {
+      "engineering": {
+        "required": true,
+        "status": "matched"
+      },
+      "numerical": {
+        "required": true,
+        "status": "matched"
+      },
+      "delivery": {
+        "required": true,
+        "status": "matched"
+      }
+    },
+    "completeSuccess": true,
+    "failure": null
+  }
+]

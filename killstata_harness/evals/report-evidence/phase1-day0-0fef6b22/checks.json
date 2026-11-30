@@ -1,0 +1,96 @@
+{
+  "commit": "0fef6b22",
+  "status": "passed",
+  "results": {
+    "ts": {
+      "command": [
+        "bun",
+        "--no-env-file",
+        "test",
+        "packages",
+        "apps/gateway",
+        "apps/web/test"
+      ],
+      "pid": 12971,
+      "startedAt": "2026-11-13T13:26:04.808496+00:00",
+      "log": "ts.log",
+      "status": "passed",
+      "exitCode": 0,
+      "seconds": 142.62
+    },
+    "python": {
+      "command": [
+        "bun",
+        "--no-env-file",
+        "run",
+        "test:py"
+      ],
+      "pid": 12678,
+      "startedAt": "2026-11-13T13:24:24.576537+00:00",
+      "log": "python.log",
+      "status": "passed",
+      "exitCode": 0,
+      "seconds": 31.11
+    },
+    "typecheck": {
+      "command": [
+        "bun",
+        "--no-env-file",
+        "run",
+        "--cwd",
+        "apps/web",
+        "typecheck"
+      ],
+      "pid": 12679,
+      "startedAt": "2026-11-13T13:24:24.577980+00:00",
+      "log": "typecheck.log",
+      "status": "passed",
+      "exitCode": 0,
+      "seconds": 2.01
+    },
+    "score-evolve": {
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "evals/score-selftest",
+        "evals/evolve",
+        "-q"
+      ],
+      "pid": 12680,
+      "startedAt": "2026-11-13T13:24:24.579644+00:00",
+      "log": "score-evolve.log",
+      "status": "passed",
+      "exitCode": 0,
+      "seconds": 8.02
+    },
+    "web-build": {
+      "command": [
+        "bun",
+        "--no-env-file",
+        "run",
+        "build:web"
+      ],
+      "pid": 14953,
+      "startedAt": "2026-11-13T13:28:27.424018+00:00",
+      "log": "web-build.log",
+      "status": "passed",
+      "exitCode": 0,
+      "seconds": 2.3
+    },
+    "e2e": {
+      "command": [
+        "bun",
+        "--no-env-file",
+        "run",
+        "test:e2e"
+      ],
+      "pid": 14976,
+      "startedAt": "2026-11-13T13:28:29.724007+00:00",
+      "log": "e2e.log",
+      "status": "passed",
+      "exitCode": 0,
+      "seconds": 458.21
+    }
+  }
+}

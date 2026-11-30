@@ -1,0 +1,38 @@
+{
+  "id": "43094821-774d-4114-a7ba-8a4c28ce51d0",
+  "threadId": "ca751e7a-6463-4f65-b2b7-becebe9a1992",
+  "title": "描述统计",
+  "summary": "公开合成数据",
+  "createdAt": 1794715225177,
+  "files": [
+    {
+      "path": "stats/selected.json",
+      "size": 47,
+      "sha256": "c5f4e1dbecde60d1bcbab7191f8caf9eafb427eb50e894a5767c9e745dddacc5",
+      "role": "result"
+    }
+  ],
+  "verification": "unverified",
+  "reproduction": {
+    "status": "not_requested",
+    "reason": "没有提供入口脚本，未做复现检查",
+    "files": [],
+    "note": "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。"
+  },
+  "ledger": {
+    "estimation": false,
+    "decisions": [],
+    "checks": [],
+    "evidence": []
+  },
+  "inputs": [
+    {
+      "path": "panel.csv",
+      "size": 13,
+      "sha256": "fd0001f5d571e37780be72b7a9b9b185f89977e31f227270eeb844f687a46938"
+    }
+  ],
+  "environment": {
+    "fixture": "no Python execution"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "base": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-tYJp76",
+  "installation": {
+    "installRoot": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-tYJp76/独立 install",
+    "dataRoot": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-tYJp76/研究 data"
+  },
+  "reusedRuntime": false,
+  "tgz": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-tYJp76/package/killstata-launcher-0.0.0-local.tgz",
+  "packed": {
+    "id": "@killstata/launcher@0.0.0-local",
+    "name": "@killstata/launcher",
+    "version": "0.0.0-local",
+    "size": 23774,
+    "unpackedSize": 81604,
+    "shasum": "a4fae6a8218e932c7e8444aba04bed6cde77cf62",
+    "integrity": "sha512-4tEjCW5bgP76TJ1H46kgoGHNuQy1X8zLXyfpqkbKm1mCuRT3elNXaKmfyuTw4epDCkB+irx4TqPn+Q9vjNOT6w==",
+    "filename": "killstata-launcher-0.0.0-local.tgz",
+    "files": [
+      {
+        "path": "LICENSE",
+        "size": 1066,
+        "mode": 420
+      },
+      {
+        "path": "README.md",
+        "size": 1470,
+        "mode": 420
+      },
+      {
+        "path": "dist/cli.mjs",
+        "size": 77673,
+        "mode": 493
+      },
+      {
+        "path": "dist/fflate-LICENSE",
+        "size": 1069,
+        "mode": 420
+      },
+      {
+        "path": "package.json",
+        "size": 326,
+        "mode": 420
+      }
+    ],
+    "entryCount": 5,
+    "bundled": []
+  },
+  "archive": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-final-release-EhAjCD/release.zip",
+  "archiveSha": "15f926e5827850f3c8dcfde08f201182a6fd196af8090eb929a087f82621b0ad",
+  "manifestSha": "f26cade4710cc59f9b0740527cd330b4c4b27b1bd29ab975d0014c072f0d06bd",
+  "pin": {
+    "packages/launcher/src/cli.ts": "ad6513e4209de5d0a417967761406dd1d8f96927cca9d5b02f6324afc74b6330",
+    "packages/launcher/src/archive.ts": "4a4504fd69396c04053c258c5878195435340d9e5acd0b0b0ab1aacefd76c88a",
+    "packages/launcher/src/args.ts": "ecb1c880b67f677b86170e5bc6f32c884b488bbd396e0de30e21c9955230096b",
+    "packages/launcher/src/install.ts": "003d822ba77da8fb329f7376ecf1dcdec6fd68401484adba58d18e41b60378e3",
+    "packages/launcher/src/runtime.ts": "f1c7fbe73b1c3c8747e8796602166d32b9bca0a3774c66353dfb1f3d48d11fc5",
+    "packages/launcher/src/activation.ts": "db2550f3bd8a5034095758e575acaf965dcbf805ef09fec4c007debf799b283c",
+    "packages/launcher/src/locks.ts": "d4146ba362d5b2033bd786f1d7291d6f2b0fdc8446cc1d8f7ab11b2c64e7259f",
+    "packages/launcher/src/start.ts": "69646581dd66a535e69d6cbabd92af8bc7763895124c35056d7cd946de6aadbe",
+    "packages/launcher/src/process-group.ts": "b61a499cf4220462c67163ef6423d022e0bf32529d669b11f55a207cd7e755d2",
+    "scripts/release-manifest.ts": "fddc863ff020a9da0719a0d6b5eb186ae59039baa0544a3a9a0b89a2b81bf7ee"
+  },
+  "nodeVersion": "v26.5.0",
+  "providerCalls": 0
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "name": "welcome actual build no api/worker/provider/write",
+    "ok": true
+  },
+  {
+    "name": "actual public corpus accepted",
+    "ok": true,
+    "detail": {
+      "files": 13,
+      "events": 23
+    }
+  },
+  {
+    "name": "demo no api/EventSource/worker/provider/write",
+    "ok": true
+  },
+  {
+    "name": "readonly actions absent",
+    "ok": true
+  },
+  {
+    "name": "actual final content and result",
+    "ok": true,
+    "detail": {
+      "answer": "已交付合成两表的固定效应结果、检查记录与可重跑程序。实际系数见结果卡；这是预设流程演示，未运行其他稳健性，不作因果解释。",
+      "articles": 1
+    }
+  },
+  {
+    "name": "actual result compare no api",
+    "ok": true
+  },
+  {
+    "name": "exit waits past full replay without effects",
+    "ok": true,
+    "detail": []
+  },
+  {
+    "name": "malformed permissions.reason rejected before playback",
+    "ok": true
+  },
+  {
+    "name": "malformed permissions.reason shows alert without blank screen",
+    "ok": true,
+    "detail": {
+      "errors": [],
+      "alert": 1,
+      "root": "录制演示 · 合成数据 · 预设流程\n\n播放时不调用模型。录制使用本机预设回复，程序实际执行；这不是对真实模型研究能力的验证。\n\n退出演示\n使用自己的模型开始\n演示暂不可用：演示素材无效：录制交互说明不合法"
+    }
+  }
+]

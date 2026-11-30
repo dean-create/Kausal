@@ -1,0 +1,39 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "m07-did2s-staggered",
+  "tier": "core",
+  "category": "core-methods",
+  "title": "交错政策试点与强动态异质处理效应下的 Gardner 两阶段 DID（DID2S）",
+  "methods": [
+    "did2s"
+  ],
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "m07_staggered_het.csv",
+      "path": "../../../datasets/public-synth/core_linear/m07_staggered_het.csv",
+      "sha256": "6a559de24b2bfc416aa5a66864662753e39f8d6c9293b660141dd26b4f41d6a7",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "参考期|基期|ref",
+        "answer": "动态事件期估计请以政策前一期（event_time = -1）作为参考期。"
+      },
+      {
+        "match": "聚类|标准误",
+        "answer": "请按地区编号 unit_id 聚类并计算 Gardner 两阶段 GMM 聚类稳健标准误。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/m07-did2s-staggered/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 12
+  }
+}

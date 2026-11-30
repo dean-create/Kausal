@@ -1,0 +1,15 @@
+{"schema":"killstata_provider_usage","version":1,"threadId":"01a1dcc1-7b21-7501-af33-4eb3a5ceabd5","fresh":true}
+{"kind":"turn","turnId":"01a1dcc1-7b3b-7980-88a0-a732d065cabc"}
+{"kind":"started","requestId":"d27307d7-e5df-43b6-835b-4a02bfba30d1","turnId":"01a1dcc1-7b3b-7980-88a0-a732d065cabc","fingerprint":"f55718b0983582395264245ce06a51b802d071d9e844c14aa9cb983628b678b5"}
+{"kind":"finished","requestId":"d27307d7-e5df-43b6-835b-4a02bfba30d1","outcome":"completed","usage":{"input":1,"output":1,"total":2,"cachedInput":null,"reasoningOutput":null}}
+{"kind":"started","requestId":"35a5aad6-7a04-483e-a73b-5a360f3f1f06","turnId":"01a1dcc1-7b3b-7980-88a0-a732d065cabc","fingerprint":"ea6fa07bcf85dd945f9e8e02df8cd35d6a73964e7f064abd844640b5a98053b2"}
+{"kind":"finished","requestId":"35a5aad6-7a04-483e-a73b-5a360f3f1f06","outcome":"completed","usage":{"input":1,"output":1,"total":2,"cachedInput":null,"reasoningOutput":null}}
+{"kind":"started","requestId":"87c93f6c-7714-43a3-80b7-d43626f059ae","turnId":"01a1dcc1-7b3b-7980-88a0-a732d065cabc","fingerprint":"b2698485b0b05bd3a0e0099d3423d66eed669b334b20f011d0e0dc514ab2dcce"}
+{"kind":"finished","requestId":"87c93f6c-7714-43a3-80b7-d43626f059ae","outcome":"completed","usage":{"input":1,"output":1,"total":2,"cachedInput":null,"reasoningOutput":null}}
+{"kind":"started","requestId":"a861e987-ea8a-41ba-b910-eab4c005e985","turnId":"01a1dcc1-7b3b-7980-88a0-a732d065cabc","fingerprint":"fda0985132a91d66a3ada57805ada723cc91872535897eaac39e5c9685bcba70"}
+{"kind":"finished","requestId":"a861e987-ea8a-41ba-b910-eab4c005e985","outcome":"completed","usage":{"input":1,"output":1,"total":2,"cachedInput":null,"reasoningOutput":null}}
+{"kind":"turn","turnId":"01a1dd19-5e7b-7553-94fa-831182b716e9"}
+{"kind":"started","requestId":"e33fd6b9-0ed7-401a-8002-63ec91d1d7d8","turnId":"01a1dd19-5e7b-7553-94fa-831182b716e9","fingerprint":"4a88b86568bad538621f519fa0041a7cfa32caf3bde67cad7b984b646d5fbabe"}
+{"kind":"finished","requestId":"e33fd6b9-0ed7-401a-8002-63ec91d1d7d8","outcome":"unknown"}
+{"kind":"started","requestId":"95d8a341-bade-439e-ba4a-9d4d21cf5437","turnId":"01a1dd19-5e7b-7553-94fa-831182b716e9","fingerprint":"746f1e04564099488a13c0aeb4edc3edf66c7d60aaf84468760daa077987984c"}
+{"kind":"finished","requestId":"95d8a341-bade-439e-ba4a-9d4d21cf5437","outcome":"unknown"}

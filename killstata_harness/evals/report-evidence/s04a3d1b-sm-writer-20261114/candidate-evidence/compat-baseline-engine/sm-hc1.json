@@ -1,0 +1,315 @@
+{
+  "analysis_sample": {
+    "alignment": "unknown",
+    "count": 47,
+    "derivation_refs": [],
+    "identity_columns": [],
+    "ordered_hash": null,
+    "reason": "未建立受管行身份，旧索引/掩码不能认证源行。",
+    "set_hash": null,
+    "source_refs": []
+  },
+  "clusters": {
+    "counts": {},
+    "note": "非聚类标准误",
+    "variables": []
+  },
+  "coefficients": {
+    "ci_high": [
+      0.13136316221758,
+      2.8185783247212663
+    ],
+    "ci_low": [
+      -0.5931871903967829,
+      2.1775733602302347
+    ],
+    "estimate": [
+      -0.23091201408960144,
+      2.4980758424757505
+    ],
+    "names": [
+      "Intercept",
+      "x"
+    ],
+    "p": [
+      0.21156661754930062,
+      1.0976688496631547e-52
+    ],
+    "std_error": [
+      0.18483767006167554,
+      0.16352467941941726
+    ],
+    "t": [
+      -1.2492692318213712,
+      15.276445435300598
+    ]
+  },
+  "dependent": "y",
+  "df": {
+    "model": 1.0,
+    "resid": 45.0
+  },
+  "environment": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "python": "3.12.13",
+    "scipy": "1.18.1"
+  },
+  "evidence": {
+    "": {
+      "reason": "独立结果声明，未绑定受管执行；不认证对象未改或研究结论。",
+      "source": "unknown"
+    },
+    "/analysis_sample": {
+      "reason": "未建立受管行身份，旧索引/掩码不能认证源行。",
+      "source": "unknown"
+    },
+    "/analysis_sample/count": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/analysis_sample/ordered_hash": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/analysis_sample/set_hash": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/clusters": {
+      "reason": "当前库协方差不是聚类类型。",
+      "source": "library_extracted"
+    },
+    "/coefficients": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/dependent": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/df": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/environment": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/fixed_effects": {
+      "reason": "OLS对象不保存研究FE角色，不从公式或哑变量标签猜测。",
+      "source": "unknown"
+    },
+    "/identity": {
+      "reason": "未提供受管执行、规格、输入或代码绑定，忽略模型自填身份属性。",
+      "source": "unknown"
+    },
+    "/identity/code_sha256": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/identity/run_id": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/identity/spec_id": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/identity/spec_revision": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/inference": {
+      "reason": "该类/方法/版本或推断配置未在当前OLS/FE白名单内，不能猜测。",
+      "source": "unknown"
+    },
+    "/inference/ci_level": {
+      "reason": "已核库默认无参CI为95%。",
+      "source": "library_extracted"
+    },
+    "/inference/df": {
+      "reason": "normal推断不使用t自由度，null为已知不适用。",
+      "source": "library_extracted"
+    },
+    "/inference/distribution": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/inference/library_config": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/inference/small_sample": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/inference/small_sample/use_correction": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/label": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/library": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/library_version": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/model_class": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/nobs": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/r2": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/r2_within": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/sample": {
+      "reason": "仅旧库标签与调用方data索引比较，不能证明源行对应。",
+      "source": "unknown"
+    },
+    "/sample/index": {
+      "reason": "库内旧行标签/计数，不认证源行。",
+      "source": "library_extracted"
+    },
+    "/sample/mask": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/sample/nobs": {
+      "reason": "库内旧行标签/计数，不认证源行。",
+      "source": "library_extracted"
+    },
+    "/sample/used_rows": {
+      "reason": "库内旧行标签/计数，不认证源行。",
+      "source": "library_extracted"
+    },
+    "/spec": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/vcov": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/vcov/detail": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    }
+  },
+  "fixed_effects": [],
+  "identity": {
+    "code_sha256": null,
+    "inputs": [],
+    "run_id": null,
+    "spec_id": null,
+    "spec_revision": null
+  },
+  "inference": {
+    "ci_level": 0.95,
+    "df": null,
+    "distribution": "normal",
+    "library_config": {
+      "cov_type": "HC1",
+      "use_t": false
+    },
+    "small_sample": {
+      "adjust_df": false,
+      "use_correction": null
+    }
+  },
+  "label": null,
+  "library": "statsmodels",
+  "library_version": "0.15.0",
+  "model_class": "OLS",
+  "nobs": 47,
+  "r2": 0.8240037781202045,
+  "r2_within": null,
+  "sample": {
+    "index": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5,
+      6,
+      6,
+      7,
+      7,
+      8,
+      8,
+      9,
+      9,
+      10,
+      10,
+      11,
+      11,
+      12,
+      12,
+      13,
+      13,
+      14,
+      14,
+      15,
+      15,
+      16,
+      16,
+      17,
+      17,
+      18,
+      18,
+      19,
+      19,
+      20,
+      20,
+      21,
+      21,
+      22,
+      22,
+      23,
+      23
+    ],
+    "mask": null,
+    "mask_note": "data 的索引与估计样本不匹配（匹配 48 行，样本 47 行）；请传入估计时使用的同一份 data",
+    "nobs": 47,
+    "used_rows": 47
+  },
+  "schema_version": 2,
+  "spec": "y ~ x",
+  "vcov": {
+    "detail": null,
+    "matrix": [
+      [
+        0.03416496427382882,
+        0.010275946261298413
+      ],
+      [
+        0.010275946261298415,
+        0.026740320779223184
+      ]
+    ],
+    "names": [
+      "Intercept",
+      "x"
+    ],
+    "type": "HC1"
+  }
+}

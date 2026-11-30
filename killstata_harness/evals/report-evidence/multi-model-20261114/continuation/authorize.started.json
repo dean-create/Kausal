@@ -1,0 +1,17 @@
+{
+  "pid": 48743,
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/multi-model-402-actual-20261114/authorize.ts"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/http402-continuation-prepare-20261114/Snapshot-multi-03",
+  "environmentWithoutSecret": {
+    "HOME": "/Users/cw",
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "temporarySecretEnvironment": false
+}

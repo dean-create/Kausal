@@ -1,0 +1,11 @@
+{
+  "baselineFiles": 106,
+  "baselineDrift": [],
+  "patchSHA256": "2e09f5c3ac43729000f7d04180287d48f24a33c2f6b9281a3e181a9c93ea0edc",
+  "targets": {
+    "engine/src/killstata_econometrics_engine/research_fit.py": "474297a908c2b6eb28f872ce39b0359064673d206ef8f0d28c34455f7e5e6f00",
+    "engine/src/killstata_econometrics_engine/research.py": "4fb283e0d8e98762e5256adace949601a40b89230991cf3cd403a41f9192c7b3",
+    "engine/src/killstata_econometrics_engine/__init__.py": "1de1ac013e705262f98014016c6719cbcb1688547b6eb9421b2d2c450392fe21",
+    "engine/tests/test_research_fit_linearmodels.py": "bba80185ceb846ac4c4a0ba32e09d322d94aeb8403559089f14eaec9c94b8ce7"
+  }
+}

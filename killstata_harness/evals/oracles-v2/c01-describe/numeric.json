@@ -1,0 +1,12 @@
+{
+  "caseId": "c01-describe",
+  "inputSHA256": "7667c94464ba025b76d4fe9bc1227e88440f1bbfbc1728f2e8c96b3abdbb47a4",
+  "statistics": {
+    "n_rows": 2000,
+    "n_units": 200,
+    "n_years": 10,
+    "n_missing_x": 130,
+    "mean_y": -0.4482110691574158,
+    "sd_y": 2.2653496033596974
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "head": "1e8fa9178142601b0edb5f40aef5e0eaba0014db",
+  "ownFiles": {
+    "scripts/release.ts": "a2d456a916caf003271d5bc7531d90c77d7d5034d13888a96884487c463e6dcf",
+    "scripts/release-manifest.ts": "036a847dd67232f0fe6b5bb6f9e5cdd9376c62c8433def5e6713c87317d3d2e0",
+    "scripts/release.test.ts": "8467522fe433970f9039fe120af6ecbc75af469febb7cf39add132075b5d800c",
+    "docs/release-layout.md": "fe20b23a22a640cd21f93b6fa54581681b83c785907bb253c38acbf6d9ab5c57"
+  },
+  "bundledSource": {
+    "apps/gateway/src/codex-home.ts": "0cc70196ddc0864c015e221b434e0a551bdaadefe88cae009ebeb745123bc530"
+  },
+  "red": "red-metadata-consumer.log",
+  "green": "green-final-metadata.log",
+  "greenResult": {
+    "passed": 20,
+    "failed": 0,
+    "assertions": 72
+  },
+  "artifact": {
+    "directory": ".cache/release-layout-rgapr9/已搬走 release with spaces",
+    "manifestSha256": "9193cabced56cef2d9ce8a089e447633683e09782652aa959b230865725c5889",
+    "bunNotice": "evals/report-evidence/s01-release-layout-20261113/inputs/bun-v1.3.14-LICENSE.md"
+  },
+  "scope": "S01a1 metadata contract and pure Node consumer correction",
+  "providerCalls": 0
+}

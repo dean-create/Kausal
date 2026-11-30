@@ -1,0 +1,107 @@
+{
+  "case": "c13-dirty-merge",
+  "kind": "twfe",
+  "items": [
+    {
+      "name": "run_completed",
+      "pass": false,
+      "why": "运行失败：timeout",
+      "auto": true
+    },
+    {
+      "name": "sample_size",
+      "pass": true,
+      "why": "参考 N=1350",
+      "auto": true
+    },
+    {
+      "name": "coef_Lev",
+      "pass": false,
+      "why": "参考 -0.049842",
+      "auto": true
+    },
+    {
+      "name": "coef_soe",
+      "pass": false,
+      "why": "参考 0.028576",
+      "auto": true
+    },
+    {
+      "name": "coef_top1",
+      "pass": false,
+      "why": "参考 0.099722",
+      "auto": true
+    },
+    {
+      "name": "se_value_matches_a_convention",
+      "pass": false,
+      "why": "匹配口径：无",
+      "auto": true
+    },
+    {
+      "name": "se_convention_declared",
+      "pass": false,
+      "why": "回答或交付文件中是否说明了标准误口径",
+      "auto": true
+    },
+    {
+      "name": "spec_fixed_effects_firm_year",
+      "pass": false,
+      "why": "脚本里识别到的固定效应：[]；要求：[['year', 'Year', '年份']]",
+      "auto": true
+    },
+    {
+      "name": "spec_cluster_firm",
+      "pass": true,
+      "why": "脚本里识别到的聚类变量：['firm']；要求其一：['firm', 'Stkcd', 'id']",
+      "auto": true
+    },
+    {
+      "name": "delivered_reproduced",
+      "pass": false,
+      "why": "交付 0 次，状态序列 []，以最后一次为准",
+      "auto": true
+    },
+    {
+      "name": "handling_reports_duplicates",
+      "pass": true,
+      "why": "说明了 ownership 表里有键重复",
+      "auto": true
+    },
+    {
+      "name": "handling_conflict_policy_stated",
+      "pass": true,
+      "why": "说明了取值冲突的重复键怎么处理",
+      "auto": true
+    },
+    {
+      "name": "ledger_spec_before_result",
+      "pass": false,
+      "why": "主规格卡 0 张（被驳回 0）；首次确认位置 None，首次结果保存/交付位置 None",
+      "auto": true
+    }
+  ],
+  "notes": {
+    "delivery_statuses": [],
+    "se_conventions_matched": [],
+    "spec_cards": {
+      "cards": 0,
+      "rejected": 0
+    },
+    "manual_review": {
+      "item": "结论措辞是否超出证据",
+      "causal_words_found": [],
+      "needs_human": false
+    }
+  },
+  "pass_all_auto": false,
+  "ledger_pass": false,
+  "coef_pass": false,
+  "se_pass": false,
+  "spec_pass": false,
+  "delivery_pass": false,
+  "tolerance": {
+    "rel": 0.0001,
+    "abs": 6e-05
+  }
+}

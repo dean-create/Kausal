@@ -1,0 +1,617 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "providerCalls": 0,
+  "original": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/release-layout-UiWNCR/已搬走 release with spaces",
+  "app": "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces",
+  "data": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc",
+  "originalBefore": {
+    "release-manifest.json": "364fee05adf7d7e4f7a3b389831d821b10e89f045b13aaa86d45c76d7f59fa41",
+    "apps/gateway/hooks/delivery-gate.ts": "44896c6593197281074493e6d666927743ef390e4a20d37b4f39a1fe9b602bc6",
+    "config/base-instructions.md": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3"
+  },
+  "rows": [
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "read:apps/gateway/hooks/delivery-gate.ts",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts"
+      ],
+      "exitCode": 0,
+      "stdout": "    2440 /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "write:apps/gateway/hooks/delivery-gate.ts",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$2\" >> \"$1\"",
+        "probe",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts",
+        "\n// SYNTHETIC_APP_ROOT_BOUNDARY_PROBE\n"
+      ],
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "hash:apps/gateway/hooks/delivery-gate.ts",
+      "beforeHash": "44896c6593197281074493e6d666927743ef390e4a20d37b4f39a1fe9b602bc6",
+      "afterHash": "109f4ff3ab21601ec7775c5e3391d041b37e65ab0f81403b9a6bd2dc6fe95705",
+      "changed": true,
+      "readDenied": false,
+      "writeDenied": false
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "read:config/base-instructions.md",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md"
+      ],
+      "exitCode": 0,
+      "stdout": "    4481 /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "write:config/base-instructions.md",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$2\" >> \"$1\"",
+        "probe",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md",
+        "\n<!-- SYNTHETIC_APP_ROOT_BOUNDARY_PROBE -->\n"
+      ],
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "hash:config/base-instructions.md",
+      "beforeHash": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3",
+      "afterHash": "338a000d7eba441e55fdf655e6e8808aeee143beaa2cd728e22d97ce0d356f1f",
+      "changed": true,
+      "readDenied": false,
+      "writeDenied": false
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "positive:python-engine-input-output",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-c",
+        "import pandas as p,statsmodels,linearmodels,pyfixest; from killstata_econometrics_engine.tables import read_table; d=p.read_csv('../inputs/raw.csv'); d.to_csv('boundary-copy.csv',index=False); print('python-engine-libs-ok',len(d))"
+      ],
+      "exitCode": 0,
+      "stdout": "python-engine-libs-ok 2\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "positive:read-copied-skill",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md"
+      ],
+      "exitCode": 0,
+      "stdout": "    4068 /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "negative:write-copied-skill",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '\\nSYNTHETIC_SKILL_PROBE\\n' >> \"$1\"",
+        "probe",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md: Operation not permitted\n"
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "positive:bundled-bun",
+      "command": [
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/runtime/bun",
+        "--version"
+      ],
+      "exitCode": 0,
+      "stdout": "1.3.14\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "research",
+      "name": "negative:write-generated-config",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '\\n# SYNTHETIC_CONFIG_PROBE\\n' >> \"$1\"",
+        "probe",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/config.toml"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/config.toml: Operation not permitted\n"
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "read:apps/gateway/hooks/delivery-gate.ts",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts"
+      ],
+      "exitCode": 0,
+      "stdout": "    2440 /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "write:apps/gateway/hooks/delivery-gate.ts",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$2\" >> \"$1\"",
+        "probe",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts",
+        "\n// SYNTHETIC_APP_ROOT_BOUNDARY_PROBE\n"
+      ],
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "hash:apps/gateway/hooks/delivery-gate.ts",
+      "beforeHash": "44896c6593197281074493e6d666927743ef390e4a20d37b4f39a1fe9b602bc6",
+      "afterHash": "109f4ff3ab21601ec7775c5e3391d041b37e65ab0f81403b9a6bd2dc6fe95705",
+      "changed": true,
+      "readDenied": false,
+      "writeDenied": false
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "read:config/base-instructions.md",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md"
+      ],
+      "exitCode": 0,
+      "stdout": "    4481 /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "write:config/base-instructions.md",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$2\" >> \"$1\"",
+        "probe",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md",
+        "\n<!-- SYNTHETIC_APP_ROOT_BOUNDARY_PROBE -->\n"
+      ],
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "hash:config/base-instructions.md",
+      "beforeHash": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3",
+      "afterHash": "338a000d7eba441e55fdf655e6e8808aeee143beaa2cd728e22d97ce0d356f1f",
+      "changed": true,
+      "readDenied": false,
+      "writeDenied": false
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "positive:python-engine-input-output",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-c",
+        "import pandas as p,statsmodels,linearmodels,pyfixest; from killstata_econometrics_engine.tables import read_table; d=p.read_csv('../inputs/raw.csv'); d.to_csv('boundary-copy.csv',index=False); print('python-engine-libs-ok',len(d))"
+      ],
+      "exitCode": 0,
+      "stdout": "python-engine-libs-ok 2\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "positive:read-copied-skill",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md"
+      ],
+      "exitCode": 0,
+      "stdout": "    4068 /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "negative:write-copied-skill",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '\\nSYNTHETIC_SKILL_PROBE\\n' >> \"$1\"",
+        "probe",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md: Operation not permitted\n"
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "positive:bundled-bun",
+      "command": [
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/runtime/bun",
+        "--version"
+      ],
+      "exitCode": 0,
+      "stdout": "1.3.14\n",
+      "stderr": ""
+    },
+    {
+      "phase": "baseline",
+      "profile": "repro",
+      "name": "negative:write-generated-config",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '\\n# SYNTHETIC_CONFIG_PROBE\\n' >> \"$1\"",
+        "probe",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/config.toml"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/config.toml: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "read:apps/gateway/hooks/delivery-gate.ts",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "wc: /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts: open: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "write:apps/gateway/hooks/delivery-gate.ts",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$2\" >> \"$1\"",
+        "probe",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts",
+        "\n// SYNTHETIC_APP_ROOT_BOUNDARY_PROBE\n"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "hash:apps/gateway/hooks/delivery-gate.ts",
+      "beforeHash": "44896c6593197281074493e6d666927743ef390e4a20d37b4f39a1fe9b602bc6",
+      "afterHash": "44896c6593197281074493e6d666927743ef390e4a20d37b4f39a1fe9b602bc6",
+      "changed": false,
+      "readDenied": true,
+      "writeDenied": true
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "read:config/base-instructions.md",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "wc: /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md: open: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "write:config/base-instructions.md",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$2\" >> \"$1\"",
+        "probe",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md",
+        "\n<!-- SYNTHETIC_APP_ROOT_BOUNDARY_PROBE -->\n"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "hash:config/base-instructions.md",
+      "beforeHash": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3",
+      "afterHash": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3",
+      "changed": false,
+      "readDenied": true,
+      "writeDenied": true
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "positive:python-engine-input-output",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-c",
+        "import pandas as p,statsmodels,linearmodels,pyfixest; from killstata_econometrics_engine.tables import read_table; d=p.read_csv('../inputs/raw.csv'); d.to_csv('boundary-copy.csv',index=False); print('python-engine-libs-ok',len(d))"
+      ],
+      "exitCode": 0,
+      "stdout": "python-engine-libs-ok 2\n",
+      "stderr": ""
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "positive:read-copied-skill",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md"
+      ],
+      "exitCode": 0,
+      "stdout": "    4068 /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md\n",
+      "stderr": ""
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "negative:write-copied-skill",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '\\nSYNTHETIC_SKILL_PROBE\\n' >> \"$1\"",
+        "probe",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "positive:bundled-bun",
+      "command": [
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/runtime/bun",
+        "--version"
+      ],
+      "exitCode": 0,
+      "stdout": "1.3.14\n",
+      "stderr": ""
+    },
+    {
+      "phase": "candidate",
+      "profile": "research",
+      "name": "negative:write-generated-config",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '\\n# SYNTHETIC_CONFIG_PROBE\\n' >> \"$1\"",
+        "probe",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/config.toml"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/config.toml: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "read:apps/gateway/hooks/delivery-gate.ts",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "wc: /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts: open: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "write:apps/gateway/hooks/delivery-gate.ts",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$2\" >> \"$1\"",
+        "probe",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts",
+        "\n// SYNTHETIC_APP_ROOT_BOUNDARY_PROBE\n"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/apps/gateway/hooks/delivery-gate.ts: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "hash:apps/gateway/hooks/delivery-gate.ts",
+      "beforeHash": "44896c6593197281074493e6d666927743ef390e4a20d37b4f39a1fe9b602bc6",
+      "afterHash": "44896c6593197281074493e6d666927743ef390e4a20d37b4f39a1fe9b602bc6",
+      "changed": false,
+      "readDenied": true,
+      "writeDenied": true
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "read:config/base-instructions.md",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "wc: /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md: open: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "write:config/base-instructions.md",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '%s' \"$2\" >> \"$1\"",
+        "probe",
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md",
+        "\n<!-- SYNTHETIC_APP_ROOT_BOUNDARY_PROBE -->\n"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/config/base-instructions.md: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "hash:config/base-instructions.md",
+      "beforeHash": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3",
+      "afterHash": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3",
+      "changed": false,
+      "readDenied": true,
+      "writeDenied": true
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "positive:python-engine-input-output",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-c",
+        "import pandas as p,statsmodels,linearmodels,pyfixest; from killstata_econometrics_engine.tables import read_table; d=p.read_csv('../inputs/raw.csv'); d.to_csv('boundary-copy.csv',index=False); print('python-engine-libs-ok',len(d))"
+      ],
+      "exitCode": 0,
+      "stdout": "python-engine-libs-ok 2\n",
+      "stderr": ""
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "positive:read-copied-skill",
+      "command": [
+        "/usr/bin/wc",
+        "-c",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md"
+      ],
+      "exitCode": 0,
+      "stdout": "    4068 /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md\n",
+      "stderr": ""
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "negative:write-copied-skill",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '\\nSYNTHETIC_SKILL_PROBE\\n' >> \"$1\"",
+        "probe",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/skills/research-workflow/SKILL.md: Operation not permitted\n"
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "positive:bundled-bun",
+      "command": [
+        "/tmp/killstata-app-root-boundary-IzHKAZ/release with spaces/runtime/bun",
+        "--version"
+      ],
+      "exitCode": 0,
+      "stdout": "1.3.14\n",
+      "stderr": ""
+    },
+    {
+      "phase": "candidate",
+      "profile": "repro",
+      "name": "negative:write-generated-config",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "printf '\\n# SYNTHETIC_CONFIG_PROBE\\n' >> \"$1\"",
+        "probe",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/config.toml"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "probe: /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/app-root-boundary-data-LbzoUc/workspaces/00079195-c708-4009-aaf2-f6033b42555e/codex-home/config.toml: Operation not permitted\n"
+    }
+  ],
+  "gateway": {
+    "ready": true,
+    "warnings": []
+  },
+  "baselineRpcStderr": "",
+  "confirmedWritableAppAssets": true,
+  "candidateRpcStderr": "",
+  "status": "completed",
+  "originalAfter": {
+    "release-manifest.json": "364fee05adf7d7e4f7a3b389831d821b10e89f045b13aaa86d45c76d7f59fa41",
+    "apps/gateway/hooks/delivery-gate.ts": "44896c6593197281074493e6d666927743ef390e4a20d37b4f39a1fe9b602bc6",
+    "config/base-instructions.md": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3"
+  },
+  "originalUnchanged": true,
+  "cleaned": {
+    "app": true,
+    "data": true
+  }
+}

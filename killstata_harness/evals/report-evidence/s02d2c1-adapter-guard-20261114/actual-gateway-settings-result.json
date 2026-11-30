@@ -1,0 +1,23 @@
+{
+  "command": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./apps/gateway/test/settings.test.ts"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-actual-20261114/gateway-settings/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-actual-20261114/gateway-settings/tmp"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 0,
+  "seconds": 3.577,
+  "realProviderRequests": 0,
+  "passed": 10,
+  "failed": 0,
+  "assertions": 41
+}

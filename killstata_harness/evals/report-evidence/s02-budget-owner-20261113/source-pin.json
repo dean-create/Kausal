@@ -1,0 +1,7 @@
+{
+  "evals/runner/budget.ts": "8c22d8688cec8889e28b7620415e37eb3e0ca6c1258ebed59b1cf1df6bf4c1c7",
+  "evals/runner/budget.test.ts": "071d9fb82ba7b02b3744759fc99687d6d085643cb7e1bcf007922d369d5b96ca",
+  "packages/model-adapter/src/usage.ts": "8b17faef42c447fc4ff2feae86ed79fafbbabe115e3cfcc872d180526affe691",
+  "packages/model-adapter/test/usage.test.ts": "82b84bbabac011b4dbc112225680a713831fea6a6eede167a832528c163437a3",
+  "docs/experiment-budget.md": "df2e13d6023b7849a95dae386cfcb379a3c9193603651a4ccd1d22b56478b82f"
+}

@@ -1,0 +1,27 @@
+{
+  "actualBaselineCount": 118,
+  "actualDrift": [],
+  "authorCandidateDrift": [],
+  "reviewCandidateDrift": [],
+  "pinDrift": [],
+  "verification": [
+    {
+      "name": "related-final",
+      "exitCode": 0
+    },
+    {
+      "name": "gateway-settings-h4-final",
+      "exitCode": 0
+    },
+    {
+      "name": "types-final",
+      "exitCode": 0
+    }
+  ],
+  "successfulLogsUnhandledHits": {
+    "related-final.log": [],
+    "gateway-settings-h4-final.log": [],
+    "types-final.log": [],
+    "independent.log": []
+  }
+}

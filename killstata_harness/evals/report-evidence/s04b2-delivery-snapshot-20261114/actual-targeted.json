@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./apps/gateway/test/delivery-snapshot.test.ts"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+  "env": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONHASHSEED": "0",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-delivery-snapshot-actual-20261114/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-delivery-snapshot-actual-20261114/tmp"
+  },
+  "exitCode": 0,
+  "seconds": 0.18,
+  "sourceDrift": []
+}

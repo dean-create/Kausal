@@ -1,0 +1,12 @@
+{
+  "topLevelChanges": [
+    "parseCodexServerVersion import",
+    "WorkerInitializationError class"
+  ],
+  "workerMemberChanges": [
+    "constructor",
+    "start"
+  ],
+  "constructorBodyUnchanged": true,
+  "otherMembersUnchanged": true
+}

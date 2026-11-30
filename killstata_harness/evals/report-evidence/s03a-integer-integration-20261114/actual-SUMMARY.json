@@ -1,0 +1,196 @@
+{
+  "gates": {
+    "python": {
+      "argv": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_tables.py::TestIntegerPrecision",
+        "tests/test_data_profile.py",
+        "-q",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src",
+        "CHROME_PATH": "/Users/cw/.killstata-harness/browsers/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+        "SHOTS": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s03a-integer-integration-20261114",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/python/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/python/tmp",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/python/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/python/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 8.353
+    },
+    "http-web": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/data-profile.test.ts",
+        "./apps/gateway/test/data-profile-http.test.ts",
+        "./apps/web/test/data-profile.test.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src",
+        "CHROME_PATH": "/Users/cw/.killstata-harness/browsers/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+        "SHOTS": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s03a-integer-integration-20261114",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/http-web/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/http-web/tmp",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/http-web/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/http-web/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 11.652
+    },
+    "gateway-types": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "--strict",
+        "--target",
+        "ES2022",
+        "--module",
+        "ESNext",
+        "--moduleResolution",
+        "Bundler",
+        "--skipLibCheck",
+        "--types",
+        "node,bun-types",
+        "--lib",
+        "ES2022,DOM,DOM.Iterable,DOM.AsyncIterable",
+        "apps/gateway/src/data-profile.ts",
+        "apps/gateway/src/worker.ts",
+        "apps/gateway/src/http.ts",
+        "apps/gateway/test/data-profile.test.ts",
+        "apps/gateway/test/data-profile-http.test.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src",
+        "CHROME_PATH": "/Users/cw/.killstata-harness/browsers/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+        "SHOTS": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s03a-integer-integration-20261114",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/gateway-types/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/gateway-types/tmp",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/gateway-types/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/gateway-types/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 6.286
+    },
+    "web-types": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "run",
+        "--cwd",
+        "apps/web",
+        "typecheck"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src",
+        "CHROME_PATH": "/Users/cw/.killstata-harness/browsers/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+        "SHOTS": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s03a-integer-integration-20261114",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-types/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-types/tmp",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-types/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-types/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 5.196
+    },
+    "web-build": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "run",
+        "build:web"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src",
+        "CHROME_PATH": "/Users/cw/.killstata-harness/browsers/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+        "SHOTS": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s03a-integer-integration-20261114",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-build/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-build/tmp",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-build/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-build/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 20.876
+    },
+    "browser": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "./apps/web/e2e/data-profile.e2e.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src",
+        "CHROME_PATH": "/Users/cw/.killstata-harness/browsers/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+        "SHOTS": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s03a-integer-integration-20261114",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/browser/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/browser/tmp",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/browser/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/browser/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 18.322
+    }
+  },
+  "targetFiles": 15,
+  "targetDrift": [],
+  "allRequestedGatesExecuted": true,
+  "remoteProviderRequests": 0,
+  "realOwnerAccesses": 0,
+  "privateBaseline": "NOT_RUN"
+}

@@ -1,0 +1,50 @@
+{
+  "kind": "twfe",
+  "n": 1463,
+  "coef": {
+    "Lev": -0.08807379987893993,
+    "Size": 0.008976961087323862
+  },
+  "se": {
+    "cluster_plain": {
+      "Lev": 0.00639720555329508,
+      "Size": 0.0010805304770473557
+    },
+    "cluster_G/(G-1)": {
+      "Lev": 0.006418636787708607,
+      "Size": 0.0010841503547817258
+    },
+    "cluster_stata_dummy": {
+      "Lev": 0.006801598550850976,
+      "Size": 0.0011488351383441326
+    },
+    "linearmodels_clustered": {
+      "Lev": 0.006781206607608331,
+      "Size": 0.0011453908037823578
+    }
+  },
+  "fe_any": [
+    [
+      "Stkcd",
+      "stkcd",
+      "firm",
+      "code"
+    ],
+    [
+      "year",
+      "Year",
+      "yr",
+      "Accper",
+      "accper",
+      "年份"
+    ]
+  ],
+  "cluster_any": [
+    "Stkcd",
+    "stkcd",
+    "firm",
+    "code"
+  ],
+  "n_missing_roa": 37,
+  "reference_doubtful": false
+}

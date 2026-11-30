@@ -1,0 +1,24 @@
+{
+  "id": "c02-ols-robust",
+  "data": [
+    {
+      "name": "data.csv",
+      "sha256": "b9ed206ea5f10216cb0ff4c0557cbd933d0d81ae76864690ad93eb048f1b85af"
+    }
+  ],
+  "answers": [],
+  "expect": "deliver",
+  "notes": "",
+  "limits": {
+    "wallclock_s": 900,
+    "max_turns": 1
+  },
+  "mainSpec": {
+    "dependent": "y",
+    "expected": [
+      "x"
+    ],
+    "clusterAny": null,
+    "feedback": "被解释变量用 y，核心解释变量是 x，z 是控制变量，用稳健标准误。"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "files": {
+    "source/packages/codex-client/src/rpc.ts": "39bf337bbd2e82ddb9e65ba03e9e7d1070d7d8e9c30314b2528844c1b2a3ac55",
+    "source/packages/codex-client/src/catalog.ts": "de73889f29e90a1081b7db49951a5a1cbaabc4333ef7db8cc4131848fc573acd",
+    "source/packages/codex-client/src/profile.ts": "c0c0916020838307a0e12c59f1f43d63538da7c836566d7349aeb68ca69ac02e",
+    "source/packages/codex-client/test/catalog-metadata.test.ts": "aa283acdf0b3a0f160370b6d43c468659998fb55d62afe00c083ccd73cee4b2e",
+    "source/packages/codex-client/test/no-legacy-paths.test.ts": "653a231ca53af59f9dc19d8bcd3da7b8d0a2211ece57dbb2fd1e92c836423f19",
+    "source/config/model-catalog.template.json": "c4adf54f67165c9189be089c085665ec61c8c127e48e12f4fd747a2a5be00e99",
+    "source/codex.lock": "c070196d05d78316af0556d400249d69bef219bfd9e2a8abe664755be8ffbf70",
+    "source/packages/codex-client/src/identity.ts": "5514855a8d12589fb49b509048191b31af27b09f14fae747871f46c40a018ad5",
+    "source/packages/codex-client/test/identity.test.ts": "c57d02f991d59feee9b35960578648aed70b034d2615d82437967ecb47c5dcab",
+    "source/packages/codex-client/test/identity-init.test.ts": "b6a42f9a88112a07f4b160c9e418016d33a7a3b15a35f7eb7eee3e2acf092ece",
+    "SDD.md": "ba3423b6eaa9fcaa3cec223bbaaeac8368c5d8f0830288b24530ea9899379348",
+    "REPORT.md": "50646599fb6742910971f8ad89839b324a3348a504ea755bd2a21d9eb586d66f",
+    "baseline.json": "148a0b970068cac4a515a7b27588fafe5e7f9d7c004cfb96ff845326ce2ae34c",
+    "baseline-check.json": "130fc7d15d6ca245871f5577d785e9b45eae4d241b77db58e12cece47f0386d8",
+    "tsconfig.json": "38813044c55559072e7b08f3ce1fcd88dff092e443b0ade6ea8dd469a9e49434",
+    "candidate.patch": "e25d7c4b4505ab350ac55f2a2e69287ce601a6be117a5a740829dbbb55b3e6b9",
+    "red.log": "ea6d8644763cc24836a24e68c3317c96bc1ec0411a78dd459911cfaa72fcc81e",
+    "pure-green.log": "fd496395c3f527d1a54e9b5f91e4f21cbd02ff1c689a136f0ab7307866837093",
+    "pure-final.log": "f77b06266b44b91630709eae3c9f8eda46e2e9ff8498c015c5b7072411818bbc",
+    "init-only.log": "bf623346c32c719027ded3f5f1db44e6774c7fc8cd04672d707c1b61dada876e",
+    "types.log": "20c31d420ef7c793ea5277cdf7c7477de5759ed0a0c867f98a3a555e1da5ae82",
+    "types-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "candidateSourcePaths": [
+    "packages/codex-client/src/rpc.ts",
+    "packages/codex-client/src/identity.ts",
+    "packages/codex-client/test/identity.test.ts",
+    "packages/codex-client/test/identity-init.test.ts"
+  ],
+  "realSourceChanged": false,
+  "realCredentialReads": 0,
+  "providerCalls": 0,
+  "threadOrTurnCalls": 0,
+  "realInitializeOnlyRuns": 1,
+  "realBaselineChanges": []
+}

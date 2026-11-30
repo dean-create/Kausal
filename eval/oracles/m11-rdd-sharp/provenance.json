@@ -1,0 +1,45 @@
+{
+  "case_id": "m11-rdd-sharp",
+  "dataset": {
+    "path": "eval/datasets/public-classic/rdrobust_senate.csv",
+    "sha256": "2ce48a5b13499a6ed9c949f5ea64657ff6c131ded582fc7f7f58c92e924f90cd"
+  },
+  "impl_a": {
+    "conventional_rd": 7.414130801972192,
+    "conventional_rd_se": 1.458716023825385,
+    "robust_rd": 7.506502470585367,
+    "robust_rd_se": 1.7412584146073418,
+    "bandwidth_h": 17.75439722117626,
+    "bandwidth_b": 28.028087151165437,
+    "n_eff_left": 360,
+    "n_eff_right": 323
+  },
+  "impl_b": {
+    "conventional_rd": 7.414130801972078,
+    "robust_rd": 7.506502470585346
+  },
+  "diffs": {
+    "conventional_rd": {
+      "abs": 1.1368683772161603e-13,
+      "rel": 1.5333805237341487e-14
+    },
+    "robust_rd": {
+      "abs": 2.1316282072803006e-14,
+      "rel": 2.8397089265382913e-15
+    }
+  },
+  "naive_traps": [
+    {
+      "label": "global_linear_ols_common_slope",
+      "metric": "conventional_rd",
+      "naive_value": 4.784610332684117,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "global_linear_ols_interacted_slope",
+      "metric": "conventional_rd",
+      "naive_value": 6.043988120547196,
+      "exceeds_tolerance": true
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "files": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "306778e9e4b78ee1bd0ce2646fd2cc4ae0ec32a2d9cd997bba6fbc11e49a2393",
+    "engine/tests/test_result_metadata_statsmodels.py": "00ef158db492cdc56f4708f2fb6f538a495536f7493283ae77bf1a739317d3f1"
+  },
+  "baselineFiles": 28,
+  "otherDrift": [],
+  "schemaVersion": 1,
+  "realProviderRequests": 0,
+  "scope": "statsmodels labels only; LM still original"
+}

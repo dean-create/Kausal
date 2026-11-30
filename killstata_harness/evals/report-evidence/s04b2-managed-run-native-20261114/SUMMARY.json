@@ -1,0 +1,40 @@
+{
+  "pass": true,
+  "remoteProviderRequests": 0,
+  "localModelRequests": 4,
+  "workspace": "28acd353-9eed-4825-9273-26003edd6118",
+  "thread": "01a1dcc1-7b21-7501-af33-4eb3a5ceabd5",
+  "turn": "01a1dcc1-7b3b-7980-88a0-a732d065cabc",
+  "runId": "937fee40-258c-4d8a-9be1-6e56bbaf5012",
+  "physical": 48,
+  "statistical": 48,
+  "beta": 2.5,
+  "result": {
+    "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.json",
+    "sha256": "a63d6a7174a903f3e4d706e69fde856f8a786ee8d4def14641bb4366d8592512",
+    "bytes": 8099
+  },
+  "receiptModeSHA": "2bc3dab79937183d7882cc99150dd98edb7419cf05c1c182a070377df80f9155",
+  "artifacts": [
+    {
+      "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.json",
+      "sha256": "a63d6a7174a903f3e4d706e69fde856f8a786ee8d4def14641bb4366d8592512",
+      "bytes": 8099
+    },
+    {
+      "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.csv",
+      "sha256": "f769fdddaf509c3ded65813ddd9ae4b0ddfec390ccf653cb6abf47ce015870dd",
+      "bytes": 153
+    },
+    {
+      "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/run.observed.json",
+      "sha256": "a70361a2dfef40c5d7c9d5020dd9d8031d71981f422696f9015a58e99e830d7f",
+      "bytes": 60908
+    }
+  ],
+  "commandProfile": "repro",
+  "childPid": 75580,
+  "childAlive": false,
+  "childExitCode": 0,
+  "childSignalCode": null
+}

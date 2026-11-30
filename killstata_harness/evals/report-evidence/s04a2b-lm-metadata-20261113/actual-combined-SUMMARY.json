@@ -1,0 +1,38 @@
+{
+  "scope": "actual integrated pyfixest counts + LM metadata + SM labels; producer schema1",
+  "targeted": {
+    "exitCode": 0,
+    "passed": 57,
+    "failed": 0,
+    "subtestsPassed": 67,
+    "expectedWarnings": 2,
+    "command": [
+      "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "-B",
+      "-m",
+      "pytest",
+      "tests/test_result_metadata_linearmodels.py",
+      "tests/test_result_metadata_statsmodels.py",
+      "tests/test_result_metadata_pyfixest.py",
+      "tests/test_save_result.py",
+      "tests/test_result_schema.py",
+      "-q"
+    ],
+    "cwd": "engine",
+    "inheritedEnvironment": false
+  },
+  "public": {
+    "exitCode": 0,
+    "passed": 393,
+    "failed": 0,
+    "warnings": 25,
+    "subtestsPassed": 706,
+    "seconds": 24.9
+  },
+  "sourceFiles": 107,
+  "finalDrift": [],
+  "writerSha256": "ff242dbb881ab9de0efc5fbb15224776eaf530a863cb515ffb17313fee7a63d4",
+  "realProviderRequests": 0,
+  "privateBaseline": "NOT_RUN",
+  "fullTSJointRerun": false
+}

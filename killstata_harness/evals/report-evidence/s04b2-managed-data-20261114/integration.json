@@ -1,0 +1,39 @@
+{
+  "targets": {
+    "engine/src/killstata_econometrics_engine/managed_data.py": {
+      "before": null,
+      "after": "44ab425ec5d541bfac345d2f7172b956b47724aeb077e846262d038d77f0ddc3"
+    },
+    "engine/tests/test_managed_data.py": {
+      "before": null,
+      "after": "8d500abe578cde5cffb45cb06ef6ecc69e51a1b1efeeb472e294ecb7b58e7189"
+    }
+  },
+  "patchSHA256": "52e5ef3719239ff6fb88162304c2e1a3ce0942b171415d5127d24a0a4d1d3357",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "--check",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-data-impl-20261114/managed-data.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-data-impl-20261114/managed-data.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    }
+  ],
+  "validation": "author8; independent5+one real reject; Root combined follows"
+}

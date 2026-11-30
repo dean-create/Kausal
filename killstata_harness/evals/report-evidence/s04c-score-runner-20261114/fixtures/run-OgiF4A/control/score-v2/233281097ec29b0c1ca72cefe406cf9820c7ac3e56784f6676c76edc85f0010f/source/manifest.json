@@ -1,0 +1,38 @@
+{
+  "id": "fd7c7978-b753-4a1a-991d-50dfc8c8a705",
+  "threadId": "446ff235-ff68-4f8f-b08b-a070c609e4a3",
+  "title": "描述",
+  "summary": "public synthetic",
+  "createdAt": 1794719190544,
+  "files": [
+    {
+      "path": "stats.json",
+      "size": 10,
+      "sha256": "19b98918aa59c26ee086d8a818e64fded188be8b6e213ac21eea6ec19fa3bc00",
+      "role": "result"
+    }
+  ],
+  "verification": "unverified",
+  "reproduction": {
+    "status": "not_requested",
+    "reason": "没有提供入口脚本，未做复现检查",
+    "files": [],
+    "note": "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。"
+  },
+  "ledger": {
+    "estimation": false,
+    "decisions": [],
+    "checks": [],
+    "evidence": []
+  },
+  "inputs": [
+    {
+      "path": "public.csv",
+      "size": 6,
+      "sha256": "aea284871ddeeebac4b57b7a8ee7dad070886e690408ce2409306b9b6487beb1"
+    }
+  ],
+  "environment": {
+    "fixture": "no Python"
+  }
+}

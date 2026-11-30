@@ -1,0 +1,62 @@
+{
+  "schema": "three_synthetic_tasks_batch_result",
+  "version": 1,
+  "scope": "real",
+  "authorizationRef": "user-http402-exception-20261114",
+  "provider": "qwen",
+  "model": "Qwen3.8-Flash",
+  "baseURL": "https://api.scnet.cn/api/llm/v1",
+  "manifestSha256": "b2216f8761c1c98f9e9b559bd317e55a0bed740c9138039eea79098114a8d939",
+  "expectedCases": [
+    "table_facts",
+    "causal_boundary",
+    "tool_readback"
+  ],
+  "attemptedCases": [
+    "table_facts"
+  ],
+  "pass": false,
+  "stopReason": "HTTP402_MODEL_STOP",
+  "globalOwnerBlocked": false,
+  "unknownUsageRequestIds": [
+    "028d1e77-2ecb-4918-8321-7282394975a3"
+  ],
+  "endingOutstandingReservation": 2008192,
+  "acknowledgedHttp402RequestIds": [
+    "9bc0e8bb-f226-46e4-9fc1-10262a479dd7",
+    "028d1e77-2ecb-4918-8321-7282394975a3"
+  ],
+  "actualUpstreamRequests": 1,
+  "knownTokensThisBatch": 0,
+  "durationMs": 14041,
+  "cases": [
+    {
+      "caseId": "table_facts",
+      "pass": false,
+      "failureCode": "UNKNOWN_OR_PENDING_USAGE",
+      "requests": 1,
+      "durationMs": 14035,
+      "result": "table_facts/result.json",
+      "cleanup": {
+        "worker": "exited",
+        "adapter": "closed",
+        "confirmed": true
+      },
+      "continuationStop": {
+        "globalOwnerBlocked": false,
+        "acknowledgedHttp402RequestIds": [
+          "9bc0e8bb-f226-46e4-9fc1-10262a479dd7",
+          "028d1e77-2ecb-4918-8321-7282394975a3"
+        ],
+        "currentCaseHttp402": true
+      }
+    }
+  ],
+  "evidenceLimits": [
+    "three_synthetic_tasks_only",
+    "not_research_correctness",
+    "not_full_capability",
+    "not_Web_or_cancellation_recovery",
+    "not_official_provider_acceptance"
+  ]
+}

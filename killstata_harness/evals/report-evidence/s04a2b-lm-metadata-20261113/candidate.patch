@@ -1,0 +1,529 @@
+--- a/engine/src/killstata_econometrics_engine/save_result.py
++++ b/engine/src/killstata_econometrics_engine/save_result.py
+@@ -86,17 +86,6 @@
+         return int(pd.Series(np.asarray(x).ravel()).dropna().nunique())
+     except Exception:  # noqa: BLE001
+         return None
+-
+-
+-def _cluster_from_arg(cluster: Any, data: Any):
+-    """cluster 可以是列名、数组或 Series。"""
+-    if cluster is None:
+-        return None
+-    if isinstance(cluster, str):
+-        if data is None or cluster not in data.columns:
+-            raise EngineError("INVALID_ARGUMENT", f"cluster='{cluster}' 需要 data 里有这一列。", field="cluster")
+-        return data[cluster]
+-    return cluster
+ 
+ 
+ def _from_pyfixest(m: Any, data: Any, cluster: Any) -> dict:
+@@ -127,6 +116,7 @@
+ 
+ 
+ def _from_linearmodels(r: Any, data: Any, cluster: Any) -> dict:
++    import numpy as np
+     cls = type(r).__name__
+     names = [str(n) for n in r.params.index]
+     ci = r.conf_int()
+@@ -140,17 +130,35 @@
+         "nobs": int(r.nobs), "df": {"resid": _num(r.df_resid), "model": _num(getattr(r, "df_model", None))},
+         "fixed_effects": [], "r2": _num(getattr(r, "rsquared", None)), "r2_within": _num(getattr(r, "rsquared_within", None)),
+     }
+-    cfg = getattr(r, "_cov_config", None) or {}
+-    count = None; note = None; variables: list[str] = []
+-    if "clusters" in cfg and cfg["clusters"] is not None:
+-        count = _n_unique(cfg["clusters"]); variables = ["(clusters)"]
+-    elif cluster is not None:
+-        count = _n_unique(_cluster_from_arg(cluster, data)); variables = [str(cluster) if isinstance(cluster, str) else "(cluster)"]
+-    elif "clustered" in str(r._cov_type).lower():
+-        note = "linearmodels 的面板结果对象不保存聚类变量，无法确定聚类数；请用 save_result(..., cluster=列名或数组) 传入"
++    index_names = list(getattr(getattr(r.model.dependent, "index", None), "names", []))
++    for flag, position, anonymous in (("entity_effects", 0, "(entity)"), ("time_effects", 1, "(time)")):
++        if getattr(r.model, flag, False):
++            name = index_names[position] if len(index_names) > position else None
++            rec["fixed_effects"].append(str(name) if name is not None and str(name) else anonymous)
++    if getattr(r.model, "other_effects", False):
++        other = getattr(getattr(r.model, "_other_effect_cats", None), "dataframe", None)
++        columns = list(other.columns) if other is not None else []
++        rec["fixed_effects"].extend([str(c) if c is not None and str(c) else f"(other_effect_{i + 1})"
++                                     for i, c in enumerate(columns)] or ["(other_effects)"])
++    counts = {}; variables: list[str] = []
++    if "clustered" in str(r._cov_type).lower():
++        note = "结果对象未保留有效的实际聚类分组，无法确定聚类数；caller cluster不作为拟合事实。"
++        cfg = getattr(r, "cov_config", None)
++        cov = getattr(getattr(r, "_deferred_cov", None), "__self__", None)
++        groups = cfg.get("clusters") if isinstance(cfg, dict) else getattr(cov, "_clusters", None)
++        try:
++            groups = np.asarray(groups) if groups is not None else None
++            if (groups is not None and groups.ndim in (1, 2) and groups.shape[0] == r.nobs
++                    and (groups.ndim == 1 or groups.shape[1] in (1, 2))):
++                groups = groups.reshape(-1, 1) if groups.ndim == 1 else groups
++                variables = ["(clusters)"] if groups.shape[1] == 1 else ["(clusters_1)", "(clusters_2)"]
++                counts = {name: int(np.unique(groups[:, i]).size) for i, name in enumerate(variables)}
++                note = "实际分组来自库对象；原聚类变量名未知，使用匿名维度。"
++        except (TypeError, ValueError):
++            variables = []; counts = {}
+     else:
+         note = "非聚类标准误"
+-    rec["clusters"] = {"variables": variables, "counts": ({variables[0]: count} if variables else {}), "note": note}
++    rec["clusters"] = {"variables": variables, "counts": counts, "note": note}
+     used = r.model.dependent.index if hasattr(r.model, "dependent") and hasattr(r.model.dependent, "index") else None
+     if hasattr(r, "entity_effects") or "Effects" in cls:
+         info = getattr(r, "entity_info", None)
+--- a/engine/tests/test_save_result.py
++++ b/engine/tests/test_save_result.py
+@@ -62,11 +62,13 @@
+         self.assertEqual(rec["nobs"], 238); self.assertEqual(rec["df"]["resid"], float(r.df_resid))
+         self.assertEqual(sum(rec["clusters"]["counts"].values()), 40); self.assertEqual(sum(rec["sample"]["mask"]), 238)
+ 
+-    def test_linearmodels_panel_without_cluster_arg_is_explicit_not_guessed(self):
++    def test_linearmodels_panel_without_actual_groups_is_explicit_not_guessed(self):
+         from linearmodels.panel import PanelOLS
+         d = self.df.dropna().set_index(["entity", "year"])
+         r = PanelOLS(d["y"], d[["x"]], entity_effects=True).fit(cov_type="clustered", cluster_entity=True)
+-        rec = save_result(r, self.tmp / "lm2.json", data=d)
++        r.cov  # 先固定库原协方差；下面只移除元数据证据，不改变已拟合数值。
++        r._deferred_cov.__self__._clusters = None
++        rec = save_result(r, self.tmp / "lm2.json", data=d, cluster=d.index.get_level_values(1))
+         self.assertEqual(rec["clusters"]["counts"], {}); self.assertIn("无法确定聚类数", rec["clusters"]["note"])  # 如实说明，不编造
+ 
+     def test_linearmodels_iv_clusters_from_result(self):
+--- /dev/null
++++ b/engine/tests/test_result_metadata_linearmodels.py
+@@ -0,0 +1,172 @@
++"""LM元数据只描述当前对象；不认证输入来源、对象未改或研究有效性。"""
++from copy import deepcopy
++import hashlib
++import json
++from pathlib import Path
++import tempfile
++import unittest
++
++import numpy as np
++import pandas as pd
++from linearmodels.iv import IV2SLS
++from linearmodels.panel import PanelOLS
++
++from killstata_econometrics_engine.research import load_result, save_result
++from killstata_econometrics_engine.result_schema import read_result_document
++
++
++def panel():
++    rng = np.random.default_rng(20261113)
++    d = pd.DataFrame({"unit_id": np.repeat(np.arange(8), 6), "year": np.tile(np.arange(6), 8)})
++    d["x"] = rng.normal(size=len(d)); d["z"] = d.x + rng.normal(size=len(d))
++    d["c"] = rng.normal(size=len(d))
++    d["y"] = .4 * d.x + .2 * d.c + .3 * d.unit_id + .2 * d.year + rng.normal(size=len(d))
++    d["industry"] = (d.unit_id + d.year) % 3
++    return d.set_index(["unit_id", "year"])
++
++
++class LinearmodelsMetadataTests(unittest.TestCase):
++    def setUp(self):
++        self.folder = tempfile.TemporaryDirectory()
++        self.addCleanup(self.folder.cleanup)
++
++    def fitted(self, d, library="panel", twoway=True, **kw):
++        if library == "panel":
++            return PanelOLS(d.y, d[["x", "c"]], entity_effects=True, time_effects=twoway).fit(
++                cov_type="clustered", cluster_entity=True, cluster_time=twoway, **kw)
++        groups = pd.DataFrame({name: d.index.get_level_values(name) for name in
++                              (["unit_id", "year"] if twoway else ["unit_id"])}, index=d.index)
++        return IV2SLS.from_formula("y ~ 1 + c + [x ~ z]", d).fit(cov_type="clustered", clusters=groups, **kw)
++
++    def covariance(self, r):
++        return getattr(getattr(r, "_deferred_cov", None), "__self__", None) or r._cov_estimator
++
++    def state(self, r):
++        obj = self.covariance(r)
++        return {"estimate": r.params.to_numpy().copy(), "std_error": r.std_errors.to_numpy().copy(),
++                "t": r.tstats.to_numpy().copy(), "p": r.pvalues.to_numpy().copy(),
++                "ci": r.conf_int().to_numpy().copy(), "vcov": r.cov.to_numpy().copy(),
++                "scalars": {k: getattr(obj, k, None) for k in
++                            ("_debiased", "_scale", "_extra_df", "_group_debias", "_kappa")},
++                "groups": deepcopy(getattr(obj, "_clusters", None)),
++                "config": deepcopy(getattr(r, "_cov_config", None)),
++                "nobs": r.nobs, "df": (r.df_model, r.df_resid)}
++
++    def export(self, r, d, **kw):
++        before = self.state(r)
++        path = Path(self.folder.name) / "result.json"
++        rec = save_result(r, path, data=d, **kw)
++        self.assertEqual(rec["schema_version"], 1)
++        for key in ("estimate", "std_error", "t", "p"):
++            np.testing.assert_array_equal(np.asarray(rec["coefficients"][key], dtype=float), before[key])
++        np.testing.assert_array_equal(np.asarray(rec["coefficients"]["ci_low"], dtype=float), before["ci"][:, 0])
++        np.testing.assert_array_equal(np.asarray(rec["coefficients"]["ci_high"], dtype=float), before["ci"][:, 1])
++        np.testing.assert_array_equal(np.asarray(rec["vcov"]["matrix"], dtype=float), before["vcov"])
++        self.assertEqual(rec["nobs"], before["nobs"])
++        self.assertEqual((rec["df"]["model"], rec["df"]["resid"]), before["df"])
++        after = self.state(r)
++        for key in ("estimate", "std_error", "t", "p", "ci", "vcov", "groups"):
++            np.testing.assert_array_equal(after[key], before[key])
++        self.assertEqual(after["scalars"], before["scalars"])
++        self.assertEqual(after["nobs"], before["nobs"]); self.assertEqual(after["df"], before["df"])
++        self.assertEqual(repr(after["config"]), repr(before["config"]))
++        return rec
++
++    def test_panel_preserves_actual_fe_and_anonymous_twoway_groups(self):
++        d = panel(); r = self.fitted(d, group_debias=True)
++        first_bytes = None
++        for caller in (None, d.index.get_level_values("year"), "invented_column"):
++            with self.subTest(caller=type(caller).__name__):
++                rec = self.export(r, d, cluster=caller)
++                self.assertEqual(rec["fixed_effects"], ["unit_id", "year"])
++                self.assertEqual(rec["clusters"]["variables"], ["(clusters_1)", "(clusters_2)"])
++                self.assertEqual(rec["clusters"]["counts"], {"(clusters_1)": 8, "(clusters_2)": 6})
++                self.assertIn("原", rec["clusters"]["note"]); self.assertIn("未知", rec["clusters"]["note"])
++                path = Path(self.folder.name) / "result.json"
++                actual_bytes = (path.read_bytes(), path.with_suffix(".csv").read_bytes())
++                if first_bytes is None:
++                    first_bytes = actual_bytes
++                self.assertEqual(actual_bytes, first_bytes)
++
++    def test_other_effects_and_missing_names_do_not_guess_from_formula(self):
++        d = panel()
++        r = PanelOLS(d.y, d[["x", "c"]], entity_effects=True,
++                     other_effects=d[["industry"]]).fit(cov_type="robust")
++        self.assertEqual(self.export(r, d)["fixed_effects"], ["unit_id", "industry"])
++        r.model.dependent.dataframe.index = r.model.dependent.index.set_names([None, None])
++        self.assertEqual(self.export(r, d)["fixed_effects"], ["(entity)", "industry"])
++        anonymous = d.rename_axis(index=[None, None])
++        r = PanelOLS(anonymous.y, anonymous[["x"]], entity_effects=True, time_effects=True).fit()
++        self.assertEqual(self.export(r, anonymous)["fixed_effects"], ["entity", "time"])
++
++    def test_iv_counts_each_dimension_and_accepts_single_column_shape(self):
++        d = panel()
++        for twoway in (False, True):
++            r = self.fitted(d, "iv", twoway)
++            rec = self.export(r, d, cluster="invented_column")
++            expected = {"(clusters_1)": 8, "(clusters_2)": 6} if twoway else {"(clusters)": 8}
++            with self.subTest(twoway=twoway):
++                self.assertEqual(rec["clusters"]["counts"], expected)
++                self.assertIn("未知", rec["clusters"]["note"])
++            if not twoway:
++                r._cov_config["clusters"] = r._cov_config["clusters"].reshape(-1, 1)
++                self.assertEqual(self.export(r, d)["clusters"]["counts"], expected)
++
++    def test_counts_follow_actual_sample_after_whole_group_na(self):
++        d = panel(); d.loc[0, "y"] = np.nan
++        r = self.fitted(d)
++        self.assertEqual(r.nobs, 42)
++        rec = self.export(r, d, cluster=d.index.get_level_values(0))
++        self.assertEqual(rec["clusters"]["counts"], {"(clusters_1)": 7, "(clusters_2)": 6})
++        self.assertEqual(sum(rec["sample"]["mask"]), 42)
++
++    def test_missing_or_bad_actual_groups_never_borrow_caller_counts(self):
++        d = panel()
++        for library in ("panel", "iv"):
++            for mode in ("missing", "null", "scalar", "short", "wide", "three_dimensional", "empty"):
++                with self.subTest(library=library, mode=mode):
++                    r = self.fitted(d, library); r.cov
++                    obj = self.covariance(r)
++                    target = obj.__dict__ if library == "panel" else r._cov_config
++                    key = "_clusters" if library == "panel" else "clusters"
++                    values = {"null": None, "scalar": np.array(3), "short": np.zeros((47, 2)),
++                              "wide": np.zeros((48, 3)), "three_dimensional": np.zeros((48, 1, 1)),
++                              "empty": np.zeros((48, 0))}
++                    if mode == "missing":
++                        target.pop(key)
++                    else:
++                        target[key] = values[mode]
++                    rec = self.export(r, d, cluster=d.index.get_level_values("year"))
++                    self.assertEqual(rec["clusters"]["counts"], {})
++                    self.assertIn("无法确定聚类数", rec["clusters"]["note"])
++
++    def test_nonclustered_fit_does_not_become_clustered_from_caller(self):
++        d = panel()
++        r = PanelOLS(d.y, d[["x"]], entity_effects=True).fit(cov_type="robust")
++        rec = self.export(r, d, cluster=d.index.get_level_values("year"))
++        self.assertEqual(rec["clusters"], {"variables": [], "counts": {}, "note": "非聚类标准误"})
++
++    def test_unique_matches_library_including_nan_group(self):
++        d = panel(); groups = d.index.get_level_values("unit_id").to_numpy(dtype=float)
++        groups[0] = np.nan
++        r = IV2SLS.from_formula("y ~ 1 + c + [x ~ z]", d).fit(cov_type="clustered", clusters=groups)
++        self.assertEqual(r._cov_estimator._num_clusters, [9])
++        self.assertEqual(self.export(r, d)["clusters"]["counts"], {"(clusters)": 9})
++
++    def test_old_producer_documents_stay_legacy_without_metadata_rewrite(self):
++        fixtures = Path(__file__).parent / "fixtures/result-v1"
++        for name, digest in (("panel_named_twoway", "91f83a95ca3724413cf7e19b9eaa8173a8b0b8ac759f7207c3ea1202c52e478f"),
++                             ("iv_twoway", "5ebe90914ef4dfbcdfdebd24f6a7fbd57a19e74fa8160280425a0f032a8fd29a")):
++            with self.subTest(name=name):
++                path = fixtures / (name + ".json"); raw = path.read_bytes()
++                self.assertEqual(hashlib.sha256(raw).hexdigest(), digest)
++                doc = read_result_document(path)
++                self.assertTrue(doc.legacy); self.assertFalse(doc.provenance_verified)
++                self.assertEqual(doc.data, json.loads(raw)); self.assertEqual(load_result(path), json.loads(raw))
++                self.assertEqual(doc.data["fixed_effects"], [])
++                self.assertEqual(doc.data["clusters"]["counts"], {} if name.startswith("panel") else {"(clusters)": 8})
++                self.assertEqual(path.read_bytes(), raw)
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- /dev/null
++++ b/engine/tests/fixtures/result-v1/panel_named_twoway.json
+@@ -0,0 +1,135 @@
++{
++  "clusters": {
++    "counts": {},
++    "note": "linearmodels 的面板结果对象不保存聚类变量，无法确定聚类数；请用 save_result(..., cluster=列名或数组) 传入",
++    "variables": []
++  },
++  "coefficients": {
++    "ci_high": [
++      1.1052808332025847,
++      0.7830267625316669
++    ],
++    "ci_low": [
++      0.15932646224727015,
++      -0.1932254844858194
++    ],
++    "estimate": [
++      0.6323036477249274,
++      0.2949006390229238
++    ],
++    "names": [
++      "x",
++      "c"
++    ],
++    "p": [
++      0.010336000908363507,
++      0.22770856661713146
++    ],
++    "std_error": [
++      0.23247659335401724,
++      0.23992256245047872
++    ],
++    "t": [
++      2.719859400047429,
++      1.2291492555386192
++    ]
++  },
++  "dependent": "y",
++  "df": {
++    "model": 15.0,
++    "resid": 33.0
++  },
++  "environment": {
++    "numpy": "2.5.3",
++    "pandas": "3.0.5",
++    "python": "3.12.13",
++    "scipy": "1.18.1"
++  },
++  "fixed_effects": [],
++  "label": null,
++  "library": "linearmodels",
++  "library_version": "7.0",
++  "model_class": "PanelEffectsResults",
++  "nobs": 48,
++  "panel": {
++    "entities": 8.0
++  },
++  "r2": 0.22128856866511304,
++  "r2_within": 0.23265576979319236,
++  "sample": {
++    "index": null,
++    "mask": [
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true
++    ],
++    "mask_note": null,
++    "nobs": 48,
++    "used_rows": 48
++  },
++  "schema_version": 1,
++  "spec": null,
++  "vcov": {
++    "detail": null,
++    "matrix": [
++      [
++        0.05404536645748909,
++        0.022616190577861173
++      ],
++      [
++        0.022616190577861173,
++        0.057562835972803865
++      ]
++    ],
++    "names": [
++      "x",
++      "c"
++    ],
++    "type": "Clustered"
++  }
++}
+--- /dev/null
++++ b/engine/tests/fixtures/result-v1/iv_twoway.json
+@@ -0,0 +1,102 @@
++{
++  "clusters": {
++    "counts": {
++      "(clusters)": 8
++    },
++    "note": null,
++    "variables": [
++      "(clusters)"
++    ]
++  },
++  "coefficients": {
++    "ci_high": [
++      null,
++      0.5619437292582303,
++      0.7195813466060198
++    ],
++    "ci_low": [
++      null,
++      -0.004532219681625926,
++      0.19545487469811695
++    ],
++    "estimate": [
++      0.28267725274734506,
++      0.2787057547883022,
++      0.4575181106520684
++    ],
++    "names": [
++      "Intercept",
++      "c",
++      "x"
++    ],
++    "p": [
++      null,
++      0.05378032670225008,
++      0.0006221587871351186
++    ],
++    "std_error": [
++      null,
++      0.1445118260866389,
++      0.13370818954892683
++    ],
++    "t": [
++      null,
++      1.9286017091861412,
++      3.4217658035422898
++    ]
++  },
++  "dependent": "None",
++  "df": {
++    "model": 3.0,
++    "resid": 45.0
++  },
++  "environment": {
++    "numpy": "2.5.3",
++    "pandas": "3.0.5",
++    "python": "3.12.13",
++    "scipy": "1.18.1"
++  },
++  "fixed_effects": [],
++  "label": null,
++  "library": "linearmodels",
++  "library_version": "7.0",
++  "model_class": "IVResults",
++  "nobs": 48,
++  "r2": 0.22442616997992082,
++  "r2_within": null,
++  "sample": {
++    "index": null,
++    "mask": null,
++    "mask_note": "结果对象没有提供进入样本的行标识",
++    "nobs": 48,
++    "used_rows": null
++  },
++  "schema_version": 1,
++  "spec": "y ~ 1 + c + [x ~ z]",
++  "vcov": {
++    "detail": null,
++    "matrix": [
++      [
++        -0.00207412115026109,
++        -0.000678681487247728,
++        -0.0029915323654413606
++      ],
++      [
++        -0.000678681487247728,
++        0.02088366787889497,
++        0.021876156525571948
++      ],
++      [
++        -0.0029915323654413606,
++        0.021876156525571948,
++        0.017877879952451745
++      ]
++    ],
++    "names": [
++      "Intercept",
++      "c",
++      "x"
++    ],
++    "type": "clustered"
++  }
++}
+--- /dev/null
++++ b/engine/tests/fixtures/result-v1/README.md
+@@ -0,0 +1,17 @@
++# 真实旧v1公开合成夹具
++
++这两份JSON由改LM提取前的真实save_result producer生成，版本1。源SHA：
++f43c8cf62d10a0c516adcc04b14ded5992126b59e613c66d9d9bd82b52947e72。
++它已含a2a Pyfixest修复，不含本LM修改；不是手写的新schema夹具。
++
++生成脚本在killstata_harness/.cache/s04a2b-lm-observe-hiwt_tij/observe.py，
++固定seed20261113，48行8实体×6期，锁定linearmodels7.0；仅公开合成数据。
++原CSV和实际对象观察留同目录legacy-v1/及observations.json，不给读取器增加CSV路径。
++
++- panel_named_twoway.json：旧producer遗漏FE并将分组记未知；SHA256
++  91f83a95ca3724413cf7e19b9eaa8173a8b0b8ac759f7207c3ea1202c52e478f。
++- iv_twoway.json：旧producer把实际8/6二维展平为匿名单维8；SHA256
++  5ebe90914ef4dfbcdfdebd24f6a7fbd57a19e74fa8160280425a0f032a8fd29a。
++
++读取旧文件须原样保留这些历史字段，legacy=true、provenance_verified=false；
++不回写、不以新提取器“纠正”历史事实，不据这些旧数字认证研究正确性。

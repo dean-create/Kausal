@@ -1,0 +1,24 @@
+{
+  "status": "review-closed-no-actionable-findings",
+  "targets": 12,
+  "candidateFiles": 1352,
+  "gate": {
+    "pass": 221,
+    "fail": 0,
+    "assertions": 1927,
+    "files": 20,
+    "exit": 0
+  },
+  "independent": {
+    "pass": 3,
+    "fail": 0,
+    "assertions": 16
+  },
+  "strictExit": 0,
+  "sourceDrift": 0,
+  "candidateDrift": 0,
+  "realTargetBaselineDrift": [],
+  "authorMutationsBusinessFailureVerified": 3,
+  "realProviderCalls": 0,
+  "realCredentialReads": 0
+}

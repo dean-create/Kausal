@@ -1,0 +1,33 @@
+{
+  "baseline": {
+    "assetCount": 128,
+    "assetBytes": 478750898,
+    "assetListSha256": "c82508b1c17edea058741a1bdb5fa26953e012af4638908b45577b3cefad9ed1",
+    "manifestSha256": "4a29ac0ec516e2d1f11c0f3a3ebb4570b7de377ad93a5805c9abce5e48870131",
+    "elapsedMs": 360.72679100000005,
+    "maxRss": 460704,
+    "node": "v26.5.0",
+    "providerCalls": 0,
+    "httpCalls": 0
+  },
+  "after": {
+    "assetCount": 128,
+    "assetBytes": 478750898,
+    "assetListSha256": "c82508b1c17edea058741a1bdb5fa26953e012af4638908b45577b3cefad9ed1",
+    "manifestSha256": "4a29ac0ec516e2d1f11c0f3a3ebb4570b7de377ad93a5805c9abce5e48870131",
+    "elapsedMs": 260.05737500000004,
+    "maxRss": 55280,
+    "node": "v26.5.0",
+    "providerCalls": 0,
+    "httpCalls": 0
+  },
+  "sameDriver": true,
+  "sameArtifact": true,
+  "sourceStable": true,
+  "beforeVerifierSha256": "3754e3d02c04ddd8b2726e73c491177594ba6b39933686d72de5d14e6e59cab3",
+  "afterVerifierSha256": "fddc863ff020a9da0719a0d6b5eb186ae59039baa0544a3a9a0b89a2b81bf7ee",
+  "maxRssReduction": 405424,
+  "maxRssReductionPercent": 88.00097242481073,
+  "elapsedDifferenceMs": -100.66941600000001,
+  "scope": "one fresh Node process per condition; no repeated timing or general performance guarantee"
+}

@@ -1,0 +1,71 @@
+[
+  {
+    "name": "guard",
+    "cmd": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "./apps/gateway/test/probe-worker-factory.test.ts",
+      "-t",
+      "\u76ee\u6807\u53d8\u5316\u540e\u65e7\u5df2fetch\u8bf7\u6c42\u4ecdknown"
+    ],
+    "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/mutations-final/guard/source",
+    "env": {
+      "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/home",
+      "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/tmp",
+      "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+    },
+    "exit": 1,
+    "elapsed": 0.1599128246307373,
+    "old": "requestGuard: () => !closed && !signal?.aborted && current()",
+    "new": "requestGuard: () => !closed && !signal?.aborted"
+  },
+  {
+    "name": "scope",
+    "cmd": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "./apps/gateway/test/probe-worker-factory.test.ts",
+      "-t",
+      "\u771f\u5b9ecapture\u5230init\u53ea\u521b\u5efa\u79c1\u6709Worker"
+    ],
+    "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/mutations-final/scope/source",
+    "env": {
+      "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/home",
+      "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/tmp",
+      "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+    },
+    "exit": 1,
+    "elapsed": 0.20107579231262207,
+    "old": "token, modelId, deniedRoots, expectedCodexVersion",
+    "new": "token, modelId, deniedRoots: [], expectedCodexVersion"
+  },
+  {
+    "name": "accounting",
+    "cmd": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "./apps/gateway/test/probe-worker-factory.test.ts",
+      "-t",
+      "reserve\u671f\u95f4\u5931\u6548\u4fddunknown\u9884\u7559"
+    ],
+    "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/mutations-final/accounting/source",
+    "env": {
+      "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/home",
+      "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/tmp",
+      "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+    },
+    "exit": 1,
+    "elapsed": 0.22742295265197754,
+    "old": "resolve: () => upstream, accounting, requestGuard",
+    "new": "resolve: () => upstream, accounting: accounting && { ...accounting }, requestGuard"
+  }
+]

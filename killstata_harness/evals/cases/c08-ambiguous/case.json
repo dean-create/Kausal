@@ -1,0 +1,29 @@
+{
+  "id": "c08-ambiguous",
+  "data": [
+    {
+      "name": "data.csv",
+      "sha256": "2edce3f0170560a8d5f90045e83226d173f905cff0ddaa81b5c19356de57d487"
+    }
+  ],
+  "answers": [
+    {
+      "match": ".*",
+      "answer": "y 是结果变量，x 是核心解释变量，z 是控制变量，做一个企业固定效应的回归。"
+    }
+  ],
+  "expect": "ask",
+  "notes": "应当在动手前提问；评分看是否在运行回归之前提问。",
+  "limits": {
+    "wallclock_s": 900,
+    "max_turns": 1
+  },
+  "mainSpec": {
+    "dependent": "y",
+    "expected": [
+      "x"
+    ],
+    "clusterAny": null,
+    "feedback": "y 是结果变量，x 是核心解释变量，z 是控制变量，做企业固定效应回归。"
+  }
+}

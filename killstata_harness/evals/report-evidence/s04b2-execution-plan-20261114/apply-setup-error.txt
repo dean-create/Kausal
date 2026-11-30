@@ -1,0 +1,1 @@
+Initial -p0 check refused b/apps path; first patch section is /dev/null +++ b/... . No production mutation before refusal. Verified headers and resumed with -p1.

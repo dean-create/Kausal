@@ -1,0 +1,16 @@
+{
+  "before": {
+    "apps/gateway/src/worker.ts": "726d2187136ef46b5b57e798b24c028b4dbab8f336cce4932812ad112c08d5cb",
+    "apps/gateway/src/data-change-card.ts": null,
+    "apps/gateway/test/worker-managed-approval.test.ts": "c16f7368d3fa7f6d116a6c5f914f03a927eefc38ca36d5b3905484b6be619820",
+    "apps/gateway/test/worker-data-change-preview.test.ts": null
+  },
+  "after": {
+    "apps/gateway/src/worker.ts": "00673967df09263b0057b7f25e249ac0059f97ef7e0e7972f48509f7bb7b2f37",
+    "apps/gateway/src/data-change-card.ts": "15dd9245fa648cc065a73901ae31c01d8a02ac5f22b1fb80adabf74b7a12cc3f",
+    "apps/gateway/test/worker-managed-approval.test.ts": "b6db4be114cf2d923bbc45f3849651be7f400479bca2a92ab84001df06834b98",
+    "apps/gateway/test/worker-data-change-preview.test.ts": "1a845583494b699625ef5e875253e34c0ff90846868ee28ea8d5f0a982eee37a"
+  },
+  "patchSHA256": "b64fb1f70c96c56b5d376fb9c2f0ea420b75c2b67d6669bf813fea6d93612f84",
+  "apply": 0
+}

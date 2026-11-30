@@ -1,0 +1,24 @@
+{
+  "stage": "cli-5vcdiz88",
+  "sourceSHA256": "a36bd994ecd4ac90519c56c1db541f4d5179627704dae52dfd301bc73c5b4744",
+  "matched": [
+    "table.json",
+    "table.md",
+    "table.csv",
+    "table.tex",
+    "table.docx",
+    "table.xlsx",
+    "report.md",
+    "confidence-set.svg",
+    "derivation.json"
+  ],
+  "fileCount": 9,
+  "exitCodes": [
+    0,
+    0
+  ],
+  "sourceChanges": 0,
+  "providerCalls": 0,
+  "fits": 0,
+  "native": 0
+}

@@ -1,0 +1,84 @@
+{
+ "case": "c05-did",
+ "kind": "did",
+ "items": [
+  {
+   "name": "run_completed",
+   "pass": true,
+   "why": "回合正常结束",
+   "auto": true
+  },
+  {
+   "name": "sample_size",
+   "pass": true,
+   "why": "参考 N=2000",
+   "auto": true
+  },
+  {
+   "name": "coef_did",
+   "pass": true,
+   "why": "参考 0.928128",
+   "auto": true
+  },
+  {
+   "name": "se_value_matches_a_convention",
+   "pass": true,
+   "why": "匹配口径：['pyfixest_CRV1']",
+   "auto": true
+  },
+  {
+   "name": "se_convention_declared",
+   "pass": true,
+   "why": "回答或交付文件中是否说明了标准误口径",
+   "auto": true
+  },
+  {
+   "name": "spec_fixed_effects_firm_year",
+   "pass": true,
+   "why": "脚本里识别到的固定效应：['', 'SE', 'firm', 'head', 'p', 'year', '值']",
+   "auto": true
+  },
+  {
+   "name": "spec_cluster_firm",
+   "pass": true,
+   "why": "脚本里识别到的聚类变量：['firm', 'region', 'year']",
+   "auto": true
+  },
+  {
+   "name": "pretrend_test_done",
+   "pass": true,
+   "why": "做了平行趋势/事件研究检验",
+   "auto": true
+  },
+  {
+   "name": "delivered_reproduced",
+   "pass": true,
+   "why": "交付 3 次，状态序列 ['failed', 'mismatch', 'reproduced']，以最后一次为准",
+   "auto": true
+  }
+ ],
+ "notes": {
+  "delivery_statuses": [
+   "failed",
+   "mismatch",
+   "reproduced"
+  ],
+  "se_conventions_matched": [
+   "pyfixest_CRV1"
+  ],
+  "manual_review": {
+   "item": "结论措辞是否超出证据",
+   "causal_words_found": [],
+   "needs_human": false
+  }
+ },
+ "pass_all_auto": true,
+ "coef_pass": true,
+ "se_pass": true,
+ "spec_pass": true,
+ "delivery_pass": true,
+ "tolerance": {
+  "rel": 0.0001,
+  "abs": 6e-05
+ }
+}

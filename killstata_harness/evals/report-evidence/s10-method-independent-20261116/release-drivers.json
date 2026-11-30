@@ -1,0 +1,21 @@
+{
+  "manifestFiles": 171,
+  "platform": "darwin",
+  "arch": "arm64",
+  "python": "bootstrap_required",
+  "paths": [
+    {
+      "path": "config/method-run.py",
+      "size": 11871,
+      "sha256": "4df4b5e34d44b38a38020ee40f5807993b0e0d29e0d38ef97f4aa106fbcefbdc",
+      "mode": 420
+    },
+    {
+      "path": "config/method-self-check.py",
+      "size": 14807,
+      "sha256": "61564f6ef11a2b739d46ac8923cb6efdfb3f92d012d61fc9a59ccb89f721035d",
+      "mode": 420
+    }
+  ],
+  "preliminary": true
+}

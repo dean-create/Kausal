@@ -1,0 +1,13 @@
+{
+  "files": {
+    "engine/src/killstata_econometrics_engine/source_snapshot.py": "99a68e5fdb27a9220afce8e1681d2971abe7ea9b1e724d7f2538224a9766a837",
+    "engine/src/killstata_econometrics_engine/protocol.py": "9b5afd0c2f3f8a22538f767ad0bf7e1d6d2a470d775c7028d56f769d9a8ff983",
+    "engine/src/killstata_econometrics_engine/tables.py": "e3c92c130bf499aa740cf313028c47273cfb49cda45ead01f64bea4eaf8bd23b",
+    "engine/tests/test_source_snapshot.py": "d44d2e7b54c7c2d2881665aa96c192a0aacad889e3d609c692e6263c9323e9c6",
+    "engine/tests/test_table_snapshot.py": "bcf5c66b4e1822bd3ee3edff71ce0782dd5f6b06c26f3efced00c6819accd496",
+    "engine/tests/test_execute.py": "a71efe4d5e5f5b98aacee9273ddf90c57ea92ec3d1b8abfc522805ac3ecf0e55"
+  },
+  "baselineFiles": 50,
+  "realProviderRequests": 0,
+  "scope": "stable source copy and reader version consistency; no row ID or provenance authentication"
+}

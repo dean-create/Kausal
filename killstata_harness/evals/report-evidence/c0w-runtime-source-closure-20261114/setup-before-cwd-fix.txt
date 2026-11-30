@@ -1,0 +1,1 @@
+Root initial test setup used a duplicate killstata_harness prefix while cwd already was Harness. File creation failed before tests/product edits; corrected h=Path.cwd(). This is not the feature red.

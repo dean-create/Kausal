@@ -1,0 +1,22 @@
+{
+  "w": {
+    "root": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-candidate-run-native-20261116/data/workspaces/882b40f2-eef1-4d21-af41-8e0c51683466",
+    "inputs": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-candidate-run-native-20261116/data/workspaces/882b40f2-eef1-4d21-af41-8e0c51683466/inputs",
+    "outputs": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-candidate-run-native-20261116/data/workspaces/882b40f2-eef1-4d21-af41-8e0c51683466/outputs",
+    "deliveries": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-candidate-run-native-20261116/data/workspaces/882b40f2-eef1-4d21-af41-8e0c51683466/deliveries",
+    "repro": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-candidate-run-native-20261116/data/workspaces/882b40f2-eef1-4d21-af41-8e0c51683466/repro",
+    "codexHome": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-candidate-run-native-20261116/data/workspaces/882b40f2-eef1-4d21-af41-8e0c51683466/codex-home"
+  },
+  "scope": {
+    "threadId": "01a1e4a1-3ee4-7470-8f39-4bd256172828",
+    "turnId": "01a1e4a1-3f69-7680-b57c-910516a1415e",
+    "mode": "default"
+  },
+  "runId": "4630afde-c092-4349-8942-7c95eced792a",
+  "codeRef": {
+    "kind": "method_package",
+    "packageId": "42bd9cc2-68ba-45eb-8e2b-0e7a4f061750",
+    "contentHash": "ebe0504dafc704372815c1aaa3fde38e67f44c14ca5063737755ff81b535f82c",
+    "selectionRevision": 1
+  }
+}

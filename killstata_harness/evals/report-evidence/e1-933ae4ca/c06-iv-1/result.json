@@ -1,0 +1,831 @@
+{
+  "id": "c06-iv",
+  "codeVersion": {
+    "head": "933ae4ca",
+    "dirtyFiles": 0
+  },
+  "startedAt": "2026-11-12T11:48:51.470Z",
+  "failure": null,
+  "interactions": [
+    {
+      "kind": "spec",
+      "outcome": "confirmed",
+      "why": "与预期一致"
+    },
+    {
+      "kind": "command",
+      "command": "/bin/zsh -lc 'rm -rf /tmp/repro_iv && mkdir -p /tmp/repro_iv/outputs /tmp/repro_iv/inputs && cp ../inputs/data.csv /tmp/repro_iv/inputs/ && cp analysis.py /tmp/repro_iv/outputs/ && cd /tmp/repro_iv/outputs && python analysis.py 2>&1 | tail -2'",
+      "network": false,
+      "decision": "denied"
+    }
+  ],
+  "asked": [],
+  "turns": 1,
+  "specOutcomes": {
+    "003e3c9f-bdc1-4eae-a4c0-ccdd137ae44d": "confirmed"
+  },
+  "specCards": [
+    {
+      "id": "003e3c9f-bdc1-4eae-a4c0-ccdd137ae44d",
+      "rows": [
+        {
+          "label": "被解释变量",
+          "value": "y"
+        },
+        {
+          "label": "核心解释变量",
+          "value": "x"
+        },
+        {
+          "label": "控制变量",
+          "value": "w"
+        },
+        {
+          "label": "样本范围",
+          "value": "全部 3000 行；无缺失、无重复行，不做删样本或缩尾"
+        },
+        {
+          "label": "固定效应",
+          "value": "（无）"
+        },
+        {
+          "label": "推断方式",
+          "value": "异方差稳健标准误（HC1），无聚类变量（数据为单截面，仅有 y/x/z/w 四列），默认口径，请确认"
+        },
+        {
+          "label": "识别假设",
+          "value": "x 内生，z 为 x 的工具变量：要求 z 与 x 相关（第一阶段强度可检验），且 z 只通过 x 影响 y（排他性为设计假设，不可检验）；2SLS 估计的是与 z 变动相关的局部效应（LATE），不是全体平均处理效应"
+        }
+      ],
+      "outcome": "confirmed",
+      "why": "与预期一致"
+    }
+  ],
+  "deliveries": [
+    {
+      "id": "977e8596-15dd-4f82-80f7-5ec70a95d773",
+      "threadId": "01a1cf96-d6f4-7332-bb06-d120baed0b96",
+      "title": "以 z 为工具变量估计 x 对 y 的效应（2SLS，控制 w）",
+      "summary": "用 3000 行单截面数据做 2SLS：y 对 x（内生），以 z 为工具变量，控制 w，含常数项，HC1 异方差稳健标准误（规格卡已确认）。x 系数 0.5147（SE 0.0336，95% CI 0.449–0.581）。第一阶段 z 系数 0.805（SE 0.020），偏 R² 0.338，第一阶段 F=1550.3（df 1, 2997），工具相关性很强；linearmodels 独立实现给出 0.5147/0.0335 作交叉核对。Wu–Hausman 检验 112.73（p<1e-10）拒绝 x 外生；OLS 对照为 0.780。恰好识别，无法做过度识别检验，排他性只能作为设计假设。弱工具稳健的 Anderson–Rubin 95% 置信集 [0.448, 0.579]（手写实现，附 recovery 与 crosscheck 验证），与 Wald 区间几乎一致。样本无缺失/重复，未筛选或缩尾。系数应解释为 LATE 而非全样本平均效应。全部结果由 analysis.py 从 ../inputs/data.csv 重建，已在干净目录重跑核对一致。",
+      "createdAt": 1794484557387,
+      "files": [
+        {
+          "path": "report.md",
+          "size": 3054,
+          "sha256": "07e25e1d122d396058a2e08482e06165caaec66753c801aae4df04d1b19641bb",
+          "role": "result"
+        },
+        {
+          "path": "sample_ledger.md",
+          "size": 1162,
+          "sha256": "ebc7bb8ed5be291a111fe8b8c9a3f19d2c220f3b68052749970d486910d03176",
+          "role": "result"
+        },
+        {
+          "path": "sample_flow.json",
+          "size": 386,
+          "sha256": "808c2259905dae35eb7a9bd4ddcda5d8154b15bc020215ac3a46b012591f1bbd",
+          "role": "result"
+        },
+        {
+          "path": "ledger/decisions.jsonl",
+          "size": 987,
+          "sha256": "6ca3691a6836f14e6e3766be64db7260b14c2588f9a6f6b5786312ae78c92162",
+          "role": "result"
+        },
+        {
+          "path": "read_receipt.json",
+          "size": 787,
+          "sha256": "6d8368aa80945bf557214800c5a4804c7d8d59cf1ac44a3fcb7324fdd22d4005",
+          "role": "result"
+        },
+        {
+          "path": "data_summary.csv",
+          "size": 632,
+          "sha256": "32a4823e2400257f36b15480cb781708e59ec83737a02e9da194b1ecae20528c",
+          "role": "result"
+        },
+        {
+          "path": "data_correlation.csv",
+          "size": 271,
+          "sha256": "cdec5667c415580d46f8955f0dfc9ee7a93cb57e45cccdde93100471cd67b89d",
+          "role": "result"
+        },
+        {
+          "path": "results/iv_main.json",
+          "size": 37803,
+          "sha256": "caff31c05c5227b61ab1c8ad9eb3dbf1c41eee298e773bc51fa2bbb8fadb7c47",
+          "role": "result"
+        },
+        {
+          "path": "results/iv_main.csv",
+          "size": 388,
+          "sha256": "11ec25e4068b8686c9cd773d04f39495e3187354d4b4876f77f0213b2555209c",
+          "role": "result"
+        },
+        {
+          "path": "results/ols_main.json",
+          "size": 37806,
+          "sha256": "07a53c911bb7f6ffab53e1b3259feb0873b2be6325f4bdfc145b0dcff764179e",
+          "role": "result"
+        },
+        {
+          "path": "results/ols_main.csv",
+          "size": 387,
+          "sha256": "7760f37ead35cdcee2b643188cf1a5ac59aed21ea2a2dd1f67c388fbb84cbb4c",
+          "role": "result"
+        },
+        {
+          "path": "results/iv_no_controls.json",
+          "size": 37445,
+          "sha256": "c1673835ad41e63cb2e1cfb1c9fa5dcd90fca0953d378815b4e7bb48f84298bc",
+          "role": "result"
+        },
+        {
+          "path": "results/iv_no_controls.csv",
+          "size": 281,
+          "sha256": "9826610436ac6fe038bfd2b6f4a2dba195267926be99dc75fcd8e5c990f2c2a5",
+          "role": "result"
+        },
+        {
+          "path": "results/reduced_form.json",
+          "size": 37789,
+          "sha256": "1627a6b8b14aac1cf25c536f0e228d22afe2894e968c3b5c3f10041f0f650296",
+          "role": "result"
+        },
+        {
+          "path": "results/reduced_form.csv",
+          "size": 379,
+          "sha256": "41a639c353e1639c1c0bfe2f029ff510d8bfa5396d223c3159508e6ace2fe845",
+          "role": "result"
+        },
+        {
+          "path": "results/diagnostics.json",
+          "size": 2028,
+          "sha256": "578da90350336777506f2ba0847e2696cb5ff6c2c8555139a95f28c649cd099a",
+          "role": "result"
+        },
+        {
+          "path": "results/first_stage_table.csv",
+          "size": 397,
+          "sha256": "a4d688ab66e3420fa5fe5501b1a25cefea9d0adac178e9adfdbe394827c78598",
+          "role": "result"
+        },
+        {
+          "path": "results/first_stage_summary.csv",
+          "size": 295,
+          "sha256": "ff38f74986cc075ae8ce0956832184483b02931d5e145241eb909bb2f8bbb6b5",
+          "role": "result"
+        },
+        {
+          "path": "figures/first_stage_partial.png",
+          "size": 200955,
+          "sha256": "ca812431a36d6265ffd346b636cebaf989289289ec55ba8aa84e8384f0484248",
+          "role": "result"
+        },
+        {
+          "path": "figures/ar_ci.png",
+          "size": 67347,
+          "sha256": "909005164b5c4bb954a0cc44597208a4e5bff80fef424dbb24068cb2879ec616",
+          "role": "result"
+        },
+        {
+          "path": "validation/ar_recovery.json",
+          "size": 355,
+          "sha256": "9a3900888724d6c378fc1239578b2138ec2256e49f3effbd7dce642812b6063b",
+          "role": "result"
+        },
+        {
+          "path": "validation/ar_crosscheck.json",
+          "size": 339,
+          "sha256": "be68681d84fac209140ffdfc5fe7affc80d82a922736a9e489dee03012fe34e9",
+          "role": "result"
+        },
+        {
+          "path": "analysis.py",
+          "size": 18601,
+          "sha256": "ba8ad4616a4ea5447dd0a730035943b8d68a0f8a56f5a9028f60e68ab87472ae",
+          "role": "code"
+        }
+      ],
+      "verification": "unverified",
+      "entrypoint": "analysis.py",
+      "reproduction": {
+        "entrypoint": "analysis.py",
+        "note": "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。",
+        "status": "reproduced",
+        "reason": "22 个文件的内容与交付的逐字节一致",
+        "exitCode": 0,
+        "durationMs": 11205,
+        "files": [
+          {
+            "path": "report.md",
+            "result": "match"
+          },
+          {
+            "path": "sample_ledger.md",
+            "result": "match"
+          },
+          {
+            "path": "sample_flow.json",
+            "result": "match"
+          },
+          {
+            "path": "ledger/decisions.jsonl",
+            "result": "match"
+          },
+          {
+            "path": "read_receipt.json",
+            "result": "match"
+          },
+          {
+            "path": "data_summary.csv",
+            "result": "match"
+          },
+          {
+            "path": "data_correlation.csv",
+            "result": "match"
+          },
+          {
+            "path": "results/iv_main.json",
+            "result": "match"
+          },
+          {
+            "path": "results/iv_main.csv",
+            "result": "match"
+          },
+          {
+            "path": "results/ols_main.json",
+            "result": "match"
+          },
+          {
+            "path": "results/ols_main.csv",
+            "result": "match"
+          },
+          {
+            "path": "results/iv_no_controls.json",
+            "result": "match"
+          },
+          {
+            "path": "results/iv_no_controls.csv",
+            "result": "match"
+          },
+          {
+            "path": "results/reduced_form.json",
+            "result": "match"
+          },
+          {
+            "path": "results/reduced_form.csv",
+            "result": "match"
+          },
+          {
+            "path": "results/diagnostics.json",
+            "result": "match"
+          },
+          {
+            "path": "results/first_stage_table.csv",
+            "result": "match"
+          },
+          {
+            "path": "results/first_stage_summary.csv",
+            "result": "match"
+          },
+          {
+            "path": "figures/first_stage_partial.png",
+            "result": "match"
+          },
+          {
+            "path": "figures/ar_ci.png",
+            "result": "match"
+          },
+          {
+            "path": "validation/ar_recovery.json",
+            "result": "match"
+          },
+          {
+            "path": "validation/ar_crosscheck.json",
+            "result": "match"
+          }
+        ]
+      },
+      "ledger": {
+        "estimation": true,
+        "decisions": [
+          {
+            "id": "9abb1f4487067e15",
+            "threadId": "01a1cf96-d6f4-7332-bb06-d120baed0b96",
+            "turnId": "01a1cf96-d832-7b30-a79c-0c5b90f23447",
+            "kind": "main_spec",
+            "content": "y ~ x + w；异方差稳健标准误（HC1），无聚类变量（数据为单截面，仅有 y/x/z/w 四列），默认口径，请确认",
+            "basis": "用户在界面上确认了主规格卡",
+            "decidedBy": "user",
+            "at": 1794484160876,
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "w"
+              ],
+              "sample": "全部 3000 行；无缺失、无重复行，不做删样本或缩尾",
+              "fixedEffects": [],
+              "clusterBy": [],
+              "inference": "异方差稳健标准误（HC1），无聚类变量（数据为单截面，仅有 y/x/z/w 四列），默认口径，请确认",
+              "identification": "x 内生，z 为 x 的工具变量：要求 z 与 x 相关（第一阶段强度可检验），且 z 只通过 x 影响 y（排他性为设计假设，不可检验）；2SLS 估计的是与 z 变动相关的局部效应（LATE），不是全体平均处理效应"
+            }
+          },
+          {
+            "id": "ed72aea586372a4d",
+            "threadId": "01a1cf96-d6f4-7332-bb06-d120baed0b96",
+            "turnId": "01a1cf96-d832-7b30-a79c-0c5b90f23447",
+            "kind": "sample_filter",
+            "content": "无删样本：3000 行全部进入估计；缺失={'y': 0, 'x': 0, 'z': 0, 'w': 0}，完全重复行=0",
+            "basis": "样本流转：原始数据（data.csv，单截面）",
+            "decidedBy": "model_default",
+            "impact": "3000 → 3000 行",
+            "at": 1794484317488
+          },
+          {
+            "id": "052c4b3c4e68e6f3",
+            "threadId": "01a1cf96-d6f4-7332-bb06-d120baed0b96",
+            "turnId": "01a1cf96-d832-7b30-a79c-0c5b90f23447",
+            "kind": "inference",
+            "content": "异方差稳健标准误（pyfixest HC1；linearmodels robust 作交叉核对），不聚类",
+            "basis": "数据只有 y/x/z/w 四列，无实体或时间标识，无法聚类；采用规格卡默认口径",
+            "decidedBy": "model_default",
+            "impact": "标准误按 HC1 计算，自由度 n-k",
+            "at": 1794484317488
+          }
+        ],
+        "checks": [
+          {
+            "name": "main_spec_confirmed",
+            "ok": true,
+            "note": "主规格已由用户确认：y ~ x + w；异方差稳健标准误（HC1），无聚类变量（数据为单截面，仅有 y/x/z/w 四列），默认口径，请确认"
+          },
+          {
+            "name": "sample_flow",
+            "ok": true,
+            "note": "样本流转：3000 → 3000 行，1 步"
+          },
+          {
+            "name": "method_declared",
+            "ok": true,
+            "note": "方法：工具变量，库实现（pyfixest.feols (FE-IV/2SLS, HC1), linearmodels.iv.IV2SLS (ro）"
+          },
+          {
+            "name": "diagnostic_first_stage_f",
+            "ok": true,
+            "note": "必做诊断 first_stage_f：results/first_stage_summary.csv"
+          },
+          {
+            "name": "library_named",
+            "ok": true,
+            "note": "库：pyfixest.feols (FE-IV/2SLS, HC1), linearmodels.iv.IV2SLS (ro"
+          },
+          {
+            "name": "result_matches_main_spec",
+            "ok": true,
+            "note": "交付的结果 results/iv_main.json 与已确认的主规格一致（被解释变量、核心解释变量）"
+          },
+          {
+            "name": "flow_covers_result",
+            "ok": true,
+            "note": "模型使用 3000 行，样本流转最终 3000 行"
+          },
+          {
+            "name": "diagnostic_first_stage_f_recomputed",
+            "ok": true,
+            "note": "诊断 first_stage_f 的文件已在干净目录重跑得到：results/first_stage_summary.csv"
+          }
+        ],
+        "search": {
+          "saved": 4,
+          "reported": 4,
+          "unreported": []
+        },
+        "mainSpecId": "9abb1f4487067e15",
+        "sampleFlow": {
+          "schema": "sample_flow",
+          "version": 1,
+          "name": "原始数据（data.csv，单截面）",
+          "startRows": 3000,
+          "finalRows": 3000,
+          "steps": [
+            {
+              "reason": "无删样本：3000 行全部进入估计；缺失={'y': 0, 'x': 0, 'z': 0, 'w': 0}，完全重复行=0",
+              "kind": "sample_filter",
+              "before": 3000,
+              "after": 3000,
+              "dropped": 0
+            }
+          ]
+        },
+        "method": {
+          "kind": "iv",
+          "label": "工具变量",
+          "implementation": "library",
+          "library": "pyfixest.feols (FE-IV/2SLS, HC1), linearmodels.iv.IV2SLS (robust, 交叉核对与 Wu-Hausm",
+          "diagnostics": [
+            {
+              "name": "first_stage_f",
+              "required": true,
+              "present": true,
+              "file": "results/first_stage_summary.csv",
+              "note": "已交付",
+              "recomputed": true
+            },
+            {
+              "name": "weak_iv_robust_inference",
+              "required": false,
+              "present": true,
+              "file": "figures/ar_ci.png",
+              "note": "已交付",
+              "recomputed": true
+            },
+            {
+              "name": "overid_test",
+              "required": false,
+              "present": true,
+              "file": "results/diagnostics.json",
+              "note": "已交付",
+              "recomputed": true
+            }
+          ],
+          "strictness": "flag"
+        },
+        "mainResult": "results/iv_main.json",
+        "evidence": [
+          {
+            "name": "reproduction",
+            "label": "干净目录重跑复现",
+            "status": "present",
+            "note": "已在干净目录里从原始输入重跑，结果文件逐字节一致（只说明可重现，不说明结论成立）"
+          },
+          {
+            "name": "main_spec",
+            "label": "主规格经用户确认",
+            "status": "present",
+            "note": "主规格已由用户确认：y ~ x + w；异方差稳健标准误（HC1），无聚类变量（数据为单截面，仅有 y/x/z/w 四列），默认口径，请确认"
+          },
+          {
+            "name": "sample_flow",
+            "label": "样本流转可追溯",
+            "status": "present",
+            "note": "3000 → 3000 行，1 步"
+          },
+          {
+            "name": "simulation_recovery",
+            "label": "已知真值的模拟恢复",
+            "status": "not_applicable",
+            "note": "用成熟库实现，没有做模拟恢复（库本身的正确性由库的测试负责）"
+          },
+          {
+            "name": "cross_implementation",
+            "label": "与独立实现对照",
+            "status": "not_applicable",
+            "note": "用成熟库实现，没有另做独立实现对照"
+          },
+          {
+            "name": "diagnostic_first_stage_f",
+            "label": "必做诊断：first_stage_f",
+            "status": "present",
+            "note": "已提供（results/first_stage_summary.csv）；文件已在干净目录重跑得到且一致；后端检查不了做得对不对"
+          },
+          {
+            "name": "placebo",
+            "label": "安慰剂/证伪检验",
+            "status": "absent",
+            "note": "没有提供（建议项）"
+          },
+          {
+            "name": "external_comparison",
+            "label": "与外部公开数字对照",
+            "status": "absent",
+            "note": "没有提供。外部数字需要你提供，产品无法自己产生"
+          },
+          {
+            "name": "spec_log",
+            "label": "全部规格记录",
+            "status": "present",
+            "note": "本研究用 save_result 保存了 4 个规格，这次交付报告了 4 个（没用 save_result 保存的规格无法统计）"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "data.csv",
+          "size": 234361,
+          "sha256": "590e0f050efc6138627ef5f592ce982c5a684788a5f54947450fed295d8857e4"
+        }
+      ],
+      "environment": {
+        "model": "",
+        "platform": "darwin-arm64",
+        "python": "3.12.13",
+        "pandas": "3.0.5",
+        "numpy": "2.5.3",
+        "scipy": "1.18.1",
+        "statsmodels": "0.15.0",
+        "linearmodels": "7.0",
+        "pyfixest": "0.60.0",
+        "matplotlib": "3.11.1",
+        "openpyxl": "3.1.5"
+      }
+    }
+  ],
+  "finalText": "已完成并交付。程序 `analysis.py` 已从原始 `../inputs/data.csv` 重新运行，22 个结果文件逐字节复现一致。\n\n## 设定与样本\n- 2SLS：`y ~ w + [x ~ z]`，含常数项；x 为内生变量，z 为工具变量，w 为控制变量。\n- 推断：HC1 异方差稳健标准误，不聚类（单截面，只有 y/x/z/w 四列，没有聚类标识）。\n- 样本：3000 行全部进入估计；四个变量均无缺失，没有完全重复行，未筛选、未插补、未缩尾。\n\n## 主结果\n- x 的系数为 **0.515**（稳健标准误 0.034，95% CI [0.449, 0.581]）。\n- w 的系数为 0.439（标准误 0.028）；常数项约为 -0.003，数值很小且不显著。\n- 作为交叉核对，linearmodels 的 2SLS 给出 0.515（标准误 0.034），与主实现一致。\n\n## 工具变量相关性（你问的重点）\n- 第一阶段 z 的系数为 **0.805**（标准误 0.020，t≈39.4）。\n- 偏 R² = **0.338**，第一阶段 F = **1550.3**（df 1, 2997；p<1e-10；linearmodels 稳健统计量为 1551.9）。\n- 结论：z 与 x 的相关性很强，不存在弱工具问题。但 F>10 只是筛查规则，报告中另外给出弱工具稳健的 Anderson–Rubin 95% 置信集 [0.448, 0.579]，与常规 Wald 区间几乎重合。\n\n## 其他诊断\n- Wu–Hausman 内生性检验为 112.73（p<1e-10），拒绝 x 外生，支持使用 IV；OLS 对照系数为 0.780，与 2SLS 的差异与此一致。\n- 恰好识别（仅一个工具变量），无法做 Sargan/Hansen 过度识别检验。\n\n## 局限\n- 排他性（z 只通过 x 影响 y）无法用数据检验，只能依靠制度或设计来论证；这是本结论最关键的前提。\n- 系数应解释为 LATE（z 推动 x 变动的那部分观测的效应），不是全样本平均效应。\n- 未计算 Montiel Olea–Pflueger 有效 F（没有现成库实现），已经用 AR 置信集替代弱工具稳健推断；AR 部分为手写，附恢复检验（模拟均值 0.497，真值 0.5）与交叉核对（与 statsmodels 独立实现差 2e-13）。",
+  "commands": [
+    {
+      "command": "/bin/zsh -lc 'cat /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/codex-home/skills/iv/SKILL.md'",
+      "exitCode": 0,
+      "outputHead": "---\nname: iv\ndescription: 工具变量与两阶段最小二乘：第一阶段强度、过度识别检验、排他性论证。处理内生性时使用。\n---\n# 工具变量\n\n```python\nfrom linearmodels.iv import IV2SLS\nres = IV2SLS.from_formula(\"y ~ 1 + c1 + [x ~ z1 + z2]\", df).fit(cov_type=\"robust\")\nprint(res.summary, res.first_stage)\n```\n含固定效应时：\n```python\nimport pyfixest as pf\nm = pf.feols(\"y ~ c1 | entity | x ~ z1\", df, vcov={\"CRV1\": \"entity\"})\nprint(m.tidy())\n```\n\n必须检查并报告：\n- 第一阶段系数和 F 统计量；弱工具时写明，不换工具追显著。\n- 过度识别时报告 Sargan/Hansen；未拒绝不证明工具有效。\n- 排他性是设计假设，只能论证不能检验；工具来源要由用户确认。\n- 明确估计的是局部效应（LATE）。\n\n## 方法卡（交付时的 method.kind：iv）\n- **适用条件**：核心解释变量内生，且有至少一个工具变量。\n- **识别假设**：工具变量与内生变量相关（相关性）；只通过内生变量影响结果（排他性）；多个工具变量时可做过度识别检验，但它检验不了排他性本身。\n- **必做诊断**：`first_stage_f`（第一阶段 F，推荐用有效 F，不是只看 F>10）。建议：`weak_iv_robust_inference`（Anderson–Rubin 置信集或 tF 调整）、`overid_test`。\n- **推荐库与函数**：`linearmodels.iv.IV2SLS(...).fit(cov_type=\"robust\")`，第一阶段统计量在 `res.first_stage.diagnostics[\"f.stat\"]`；引擎的 `iv_test`。**有效 F（Montiel Olea–Pflueger）和 Anderson–Rubin 置信集当前没有现成实现**，需要时先告诉用户；手写必须声明并附验证文件。\n- **参考结果（card1995 数据，lwage 对 educ，内生变量 educ，工具变量 nearc4，控制 exper、expersq、black、south、smsa，稳健标准误）**：educ 系数 0.132289（稳健标准误 0.048521），观测数 3010，第一阶段稳健统计量 17.55414（chi2(1)）。与引擎 `iv_test` 的独立 statsmodels 参照一致（`test_benchmark_oracles.py::test_iv_diagnostics_match_independent_statsmodels_oracle`）。\n- **出处**：Andrews–Stock–Sun 2019（Annual Review of Economics）；Lee–McCrary–Moreira–Porter 2022（AER）：用 F>10 作筛选会扭曲推断，应使用 tF 调整或 Anderson–Rubin 置信集。\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'ls -la ../inputs && echo \"---\" && ls -la ../inputs/.ks-meta 2>/dev/null && echo \"---\" && cat ../inputs/.ks-meta/*.read.json 2>/dev/null'",
+      "exitCode": 1,
+      "outputHead": "total 464\ndrwx------@ 3 cw  staff      96 Nov 12 03:48 .\ndrwx------@ 9 cw  staff     288 Nov 12 03:48 ..\n-r--r--r--@ 1 cw  staff  234361 Nov 12 03:48 data.csv\n---\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cat /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/codex-home/skills/research-workflow/SKILL.md'",
+      "exitCode": 0,
+      "outputHead": "---\nname: research-workflow\ndescription: 完整实证研究的通用流程：目标确认、数据检查、主规格优先、稳健性、结果保存与交付。开始任何估计任务时使用。\n---\n# 研究流程\n\n1. **确认目标**：被解释变量、核心解释变量、单位、时期、固定效应、推断方式。会改变研究含义的歧义，先用 `request_user_input` 问；检查完数据后，用 `research_spec` 提交主规格卡让用户确认（用户在问题里已写明的设定也要提交，成本很低）。推断口径用户或研究约定没说，就在卡里写出你的默认让用户确认。\n2. **检查数据**：见 data-check。\n3. **先做主规格**：先跑通用户确认的主规格，保存结果，再做稳健性。不要一开始铺开大量规格。**每筛一次样本、处理一次缺失或极端值、构造一个变量，都要记账**：\n```python\nfrom killstata_econometrics_engine.ledger import SampleFlow, record_decision\nflow = SampleFlow(df, \"原始数据\", key=[\"entity\", \"year\"])   # 键重复会被记录，不会被悄悄去重\ndf = flow.keep(df, df[\"c1\"].notna(), \"删除 c1 缺失\", kind=\"missing_handling\")   # 记下前后行数与原因\nrecord_decision(\"outliers\", \"x 在 1%/99% 分位缩尾\", \"文献惯例\", impact=\"影响约 2% 的观测\")\nflow.save()   # 写出 sample_flow.json；交付估计结果时必须把它放进 files\n```\n   所有筛选都要经过 `flow.keep`，在流转之外改行数会报错。`record_decision` 的 `user_quote` 只填用户确实说过的原话（后端逐字核对，对不上就记为“模型默认”）。\n4. **保存程序**：写成输出目录内的脚本（如 `analysis.py`），能从原始输入重跑。出错时改文件再运行。\n5. **保存结果**：每个模型用 `save_result` 一次保存系数、协方差、自由度、样本掩码、聚类数和库版本（同时写出系数表 CSV）。支持 pyfixest、linearmodels、statsmodels；输出不含时间戳，重跑得到逐字节相同的文件。\n```python\nimport pyfixest as pf\nfrom killstata_econometrics_engine.research import save_result, load_result\nm = pf.feols(\"y ~ x + c1 | entity + year\", df, vcov={\"CRV1\": \"entity\"})\nsave_result(m, \"main_result.json\", data=df, label=\"主规格\")   # data：估计时用的同一份 DataFrame\nrec = load_result(\"main_result.json\"); print(rec[\"nobs\"], rec[\"clusters\"][\"counts\"])\n```\n   linearmodels 的面板结果取不到聚类变量，要传 `cluster=列名或数组`，否则聚类数记为 null 并说明原因。\n6. **写入口脚本**：`analysis.py`（或同名）能从原始输入一次性重新生成全部结果文件：用相对路径 `../inputs/文件名` 读输入目录（复现时同样位于 `../inputs`），**只用相对路径写输出**（写到当前目录），不依赖输出目录里已有的文件，不联网，随机过程固定种子。**交付的每一个文件都要由它生成，包括 `report.md`、`sample_ledger.md` 这类文字说明**：在脚本里用字符串模板写出，报告里的数字从结果文件或模型对象里读取，不要手敲。手写的文字在复现时会显示“重跑没有生成这个文件”，被判为不一致，还要多交付一轮。\n7. **交付**：写简短中文报告（`report.md`），列实际样本、设定、结果、诊断、局限，然后调用 `research_deliver`：`files` 含报告、表图和结果数据，`entrypoint` 填入口脚本，`support` 填它依赖的其他程序文件。系统会在干净目录里重跑并比较结果文件的哈希；结果若是 `mismatch` 或 `failed`，先修入口脚本再重新交付，不要声称已复现。图片等格式无法逐字节比较，会标为“未比较”。\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'head -5 data.csv 2>/dev/null; echo \"---\"; head -5 ../inputs/data.csv; echo \"---\"; wc -l ../inputs/data.csv'",
+      "exitCode": 0,
+      "outputHead": "---\ny,x,z,w\n-0.39830067816831594,0.04074476853259068,-1.161496966843552,-0.569655301413931\n-0.47495153327524453,1.7121007891112525,1.213036027999312,0.8127638289516641\n1.15106865613997,2.437148257344966,0.5153114701223727,-0.39738490785748637\n0.23429386534192598,-2.477675213406099,-0.717495331535687,0.37568452194174146\n---\n    3001 ../inputs/data.csv\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cd /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/codex-home/skills && cat data-check/SKILL.md'",
+      "exitCode": 0,
+      "outputHead": "---\nname: data-check\ndescription: 读取、检查和合并研究数据：工作表、列、键唯一性、缺失、单位、样本变化。任何数据处理或多表合并时使用。\n---\n# 数据检查\n\n读取一律用引擎的 `read_table`，不要直接 `pd.read_excel`。Excel 的工作表、表头行、列名行、尾注行、按文本读的列已由用户在界面上确认（`../inputs/.ks-meta/<文件名>.read.json`），`read_table(\"文件名\")` 会照办；不要传与确认冲突的参数，要改就请用户重新确认。\n\n```python\nfrom killstata_econometrics_engine.tables import read_table\ndf = read_table(path, sheet=\"Sheet1\", header_rows=1)   # 产品里写 read_table(\"文件名.xlsx\") 即可，读取方式来自用户确认\nr = df.attrs[\"read_receipt\"]\nprint(r[\"rows\"], r[\"cols\"], r[\"warnings\"])   # 回执：缺失符号、文本型数字、前导零、无法解析的单元格、标签（中文名/单位）\ndf.info()\n```\n\n- 读取回执的 `warnings` 要原样写进 `sample_ledger.md` 并告诉用户；某列被保留为文本（`type: text`、有 `unparsed`）说明里面有无法解析的值，先问人怎么处理，不要自己 `to_numeric(errors=\"coerce\")` 把它们变成缺失。\n- `labels` 里是 CSMAR 的中文名与单位：报告里写变量含义和单位时以它为准。\n- 代码列（股票代码、地区代码）必须是文本；在 Excel 里存成数字的代码可能已丢失前导零，合并前核对，必要时问人如何补齐。\n- 入口脚本里也用 `read_table` 读原始文件（复现时从原始文件重跑）；不要把清洗后的数据当作输入另存再读。\n\n宽表转长表（Wind、统计年鉴常见：年份在列上）：\n```python\nimport pandas as pd\nwide = pd.DataFrame({\"地区\": [\"北京\", \"天津\"], \"人均GDP_2019\": [1.0, 2.0], \"人均GDP_2020\": [1.5, None]})   # 示例；实际来自 read_table\nlong = wide.melt(id_vars=\"地区\", var_name=\"变量_年份\", value_name=\"值\")\nlong[\"年份\"] = long[\"变量_年份\"].str.extract(r\"(\\d{4})$\")[0].astype(int)\nprint(len(long), long[\"值\"].isna().sum())   # 报告长表行数与缺失数，缺失不要静默删除\n```\n\n合并：\n```python\nout = a.merge(b, on=keys, how=\"outer\", validate=\"one_to_one\", indicator=True)\nprint(out[\"_merge\"].value_counts())\n```\n\n必须检查并报告：\n- 键是否唯一；重复时报告，不静默去重或取均值。\n- 未匹配行的数量和构成；排除样本要问人并写明。\n- 缺失、零值、负值、单位与量级；取对数前确认零值策略（ln(x) 与 ln(1+x) 不等价）。\n- 面板：实体数、时期数、是否平衡。\n- 每一步的行数变化，写入 `sample_ledger.md`。\n\n不按文件名或结果值猜列含义。原始文件只读，派生数据写到输出目录。\n\n## 中国常用数据的检查清单\n下面是常见做法，**多数来自二手教程，不是规范**：以数据库当期的字段说明为准；没把握的先问用户，决定要用 `record_decision` 记账，筛选要经 `SampleFlow`。行业分类版本、半年报是否进样本等这里没有可靠来源，**一律问用户，不要自己定**。\n\n**1. CSMAR 财务表：报表类型与会计期间。** 先看构成，再问用户保留哪些。\n```python\nimport pandas as pd\nfrom killstata_econometrics_engine.dataprep import DataChecks\nraw = pd.DataFrame({\"Stkcd\": [\"000001\"] * 4, \"Accper\": [\"2020-12-31\", \"2020-06-30\", \"2021-01-01\", \"2020-12-31\"], \"Typrep\": "
+    },
+    {
+      "command": "/bin/zsh -lc \"python -c \\\"\nimport pandas as pd, numpy as np\ndf=pd.read_csv('../inputs/data.csv')\nprint(df.shape); print(df.dtypes); print(df.isna().sum()); print(df.describe().T)\nprint(df.corr())\nprint(df.duplicated().sum())\n\\\"\"",
+      "exitCode": 0,
+      "outputHead": "(3000, 4)\ny    float64\nx    float64\nz    float64\nw    float64\ndtype: object\ny    0\nx    0\nz    0\nw    0\ndtype: int64\n    count      mean       std       min       25%       50%       75%       max\ny  3000.0  0.035416  1.840863 -6.375322 -1.203893  0.032758  1.302146  6.002956\nx  3000.0  0.046061  1.410707 -5.417304 -0.902315  0.012444  1.046458  5.196133\nz  3000.0  0.001388  0.987895 -3.302322 -0.658430  0.014237  0.660468  3.532665\nw  3000.0  0.033400  1.017911 -3.835217 -0.647747  0.021692  0.720371  3.890653\n          y         x         z         w\ny  1.000000  0.644900  0.217614  0.338233\nx  0.644900  1.000000  0.560336  0.241373\nz  0.217614  0.560336  1.000000 -0.014066\nw  0.338233  0.241373 -0.014066  1.000000\n0\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python -c \\\"\nimport killstata_econometrics_engine.iv as m\nprint(m.__doc__)\nprint([x for x in dir(m) if not x.startswith('_')])\n\\\"\"",
+      "exitCode": 1,
+      "outputHead": "Traceback (most recent call last):\n  File \"<string>\", line 2, in <module>\nModuleNotFoundError: No module named 'killstata_econometrics_engine.iv'\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'python -c \"\nimport killstata_econometrics_engine as k, os\nprint(k.__file__)\nprint(os.listdir(os.path.dirname(k.__file__)))\n\"'",
+      "exitCode": 0,
+      "outputHead": "/private/tmp/claude-501/-Users-cw-Desktop-KillStata-main/674d1159-07f2-4be9-ac8e-eed1fa52808f/scratchpad/exp2/engine/src/killstata_econometrics_engine/__init__.py\n['save_result.py', 'methods', 'dataprep.py', 'research.py', 'registry.py', 'readiness_models.py', 'protocol.py', 'research_workspace.py', 'io.py', 'ledger.py', 'did2s_contract.py', '__init__.py', 'diagnosis.py', 'schemas.py', 'capabilities.py', 'result_models.py', 'tables.py', 'errors.py', 'runner_bridge.py', 'research_identity.py', '__main__.py', 'preflight.py', 'validation.py']\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python -c \\\"\nimport killstata_econometrics_engine.methods as m, os\nprint(os.listdir(os.path.dirname(m.__file__)))\n\\\"; python -c \\\"\nfrom killstata_econometrics_engine.methods import iv\nprint([x for x in dir(iv) if not x.startswith('_')])\nimport inspect\nprint(inspect.getsource(iv)[:3000])\n\\\"\"",
+      "exitCode": 1,
+      "outputHead": "['ols.py', '__init__.py']\nTraceback (most recent call last):\n  File \"<string>\", line 2, in <module>\nImportError: cannot import name 'iv' from 'killstata_econometrics_engine.methods' (/private/tmp/claude-501/-Users-cw-Desktop-KillStata-main/674d1159-07f2-4be9-ac8e-eed1fa52808f/scratchpad/exp2/engine/src/killstata_econometrics_engine/methods/__init__.py)\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python -c \\\"\nimport killstata_econometrics_engine.research as r\nprint([x for x in dir(r) if not x.startswith('_')])\nimport inspect\nprint(inspect.getsource(r.save_result)[:2500])\n\\\"\"",
+      "exitCode": 0,
+      "outputHead": "['Any', 'EngineError', 'Path', 'ResearchWorkspace', 'annotations', 'compare_pairings', 'create_row_identity', 'describe_method', 'execute_method', 'get_method', 'load_result', 'match_rows_one_to_one', 'os', 'save_result']\ndef save_result(model: Any, path: str | os.PathLike[str], *, data: Any = None, cluster: Any = None, label: str | None = None, csv_table: bool = True) -> dict[str, Any]:\n    \"\"\"把一个已拟合的模型结果完整保存到 JSON（并可同时保存系数表 CSV），返回保存的记录。\n\n    data：估计时使用的同一份 DataFrame（用于生成样本掩码）；cluster：聚类变量（列名或数组），\n    只在结果对象本身取不到聚类信息时需要（如 linearmodels 面板）。\"\"\"\n    module = type(model).__module__\n    if module.startswith(\"pyfixest\"):\n        rec, used = _from_pyfixest(model, data, cluster)\n    elif module.startswith(\"linearmodels\"):\n        rec, used = _from_linearmodels(model, data, cluster)\n    elif module.startswith(\"statsmodels\"):\n        rec, used = _from_statsmodels(model, data, cluster)\n    else:\n        raise EngineError(\"UNSUPPORTED_RESULT\", f\"不支持的结果对象：{module}.{type(model).__name__}。支持 pyfixest、linearmodels、statsmodels。\", field=\"model\")\n    flags, why = _mask(data, used) if used is not None else (None, \"结果对象没有提供进入样本的行标识\")\n    n_used = len(used) if used is not None else None\n    rec[\"sample\"] = {\"nobs\": rec[\"nobs\"], \"used_rows\": n_used, \"mask\": flags, \"mask_note\": why,\n                     \"index\": [_label(v) for v in used] if used is not None and flags is None else None}\n    rec[\"schema_version\"] = SCHEMA_VERSION; rec[\"label\"] = label\n    rec[\"environment\"] = {\"python\": \".\".join(map(str, sys.version_info[:3])), \"numpy\": _version(\"numpy\"), \"pandas\": _version(\"pandas\"), \"scipy\": _version(\"scipy\")}\n    out = Path(path); out.parent.mkdir(parents=True, exist_ok=True)\n    tmp = out.with_name(out.name + \".tmp\")\n    tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=2, allow_nan=False, sort_keys=True) + \"\\n\", encoding=\"utf-8\")\n    os.replace(tmp, out)\n    if csv_table:\n        c = rec[\"coefficients\"]\n        with open(out.with_suffix(\".csv\"), \"w\", newline=\"\", encoding=\"utf-"
+    },
+    {
+      "command": "/bin/zsh -lc \"python -c \\\"\nimport killstata_econometrics_engine.validation as v\nprint([x for x in dir(v) if not x.startswith('_')])\nimport inspect; print(inspect.getsource(v)[:2500])\n\\\"\"",
+      "exitCode": 0,
+      "outputHead": "['Any', 'Callable', 'EngineError', 'MIN_REPS', 'Path', 'SCHEMA', 'annotations', 'check_validation', 'crosscheck', 'json', 'math', 'np', 'recovery_check']\n\"\"\"手写估计量的验证：交付自己写的估计量时，必须附两份验证文件（Gateway 在交付时检查，缺了就拒绝）。\n\n- recovery_check：在已知真值的模拟数据上反复估计，平均估计值要能恢复真值（偏差不超过你声明的容差）。\n- crosscheck：在同一份数据上，与另一套独立实现（另一个库，或退化成已有库能算的简化情形）的结果对照。\n\n两个文件都不含时间戳，种子固定，复现时逐字节一致。Gateway 会重新核对文件内部的数字是否自洽\n（passed 必须等于按里面的数字重新算出的结论）；它检查不了“验证设计本身合不合理”，这一点要由人判断。\n\"\"\"\nfrom __future__ import annotations\n\nimport json\nimport math\nfrom pathlib import Path\nfrom typing import Any, Callable\n\nimport numpy as np\n\nfrom .errors import EngineError\n\nSCHEMA = \"validation\"\nMIN_REPS = 50\n\n\ndef _write(doc: dict[str, Any], path: str | Path) -> Path:\n    out = Path(path); out.parent.mkdir(parents=True, exist_ok=True)\n    out.write_text(json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + \"\\n\", encoding=\"utf-8\")\n    return out\n\n\ndef recovery_check(estimator: Callable[[Any], float], simulate: Callable[[np.random.Generator], Any], truth: float, *, tol: float, reps: int = 200,\n                   seed: int = 20240601, name: str = \"估计量\", path: str | Path | None = None) -> dict[str, Any]:\n    \"\"\"simulate(rng) 返回一份已知真值 truth 的模拟数据；estimator(data) 返回一个估计值。\"\"\"\n    if reps < MIN_REPS:\n        raise EngineError(\"INVALID_ARGUMENT\", f\"reps 至少 {MIN_REPS}（太少的模拟说明不了什么）。\", field=\"reps\")\n    if not (tol > 0 and math.isfinite(tol)):\n        raise EngineError(\"INVALID_ARGUMENT\", \"tol 必须是正数，并且要在看到模拟结果之前定下来。\", field=\"tol\")\n    est = np.array([float(estimator(simulate(np.random.default_rng(seed + i)))) for i in range(reps)])\n    if not np.isfinite(est).all():\n        raise EngineError(\"METHOD_EXECUTION_FAILED\", f\"{int((~np.isfinite(est)).sum())} 次模拟里估计量返回了非有限值，先修估计量。\")\n    mean = float(est.mean()); sd = float(est.std(ddof=1)); bias = mean - float(truth)\n    doc = {\"schema\": SCHEMA, \"version\": 1, \"kind\": \"recovery\", \"name\": str(name)[:120], \"truth\": float(truth), \"reps\": int(reps), \"seed\": int(seed), \"tol\": float(tol"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nfrom killstata_econometrics_engine.tables import read_table\ndf = read_table(\\\"data.csv\\\")\nprint(df.shape, df.columns.tolist())\nprint(df.attrs.get(\\\"read_receipt\\\"))\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "[读取回执] data.csv：3000 行 × 4 列；表头 1 行，尾注 0 行，空行 0；未经用户确认\n(3000, 4) ['y', 'x', 'z', 'w']\n{'source': 'data.csv', 'sha256': '590e0f050efc6138627ef5f592ce982c5a684788a5f54947450fed295d8857e4', 'format': 'csv', 'sheet': None, 'encoding': 'utf-8-sig', 'delimiter': ',', 'headerRows': 1, 'nameRow': 1, 'namesMode': 'row', 'footerRows': 0, 'confirmedByUser': False, 'rows': 3000, 'cols': 4, 'droppedEmptyRows': 0, 'labels': {}, 'columns': {'y': {'textNumbers': 3000, 'type': 'number'}, 'x': {'textNumbers': 3000, 'type': 'number'}, 'z': {'textNumbers': 3000, 'type': 'number'}, 'w': {'textNumbers': 3000, 'type': 'number'}}, 'warnings': [], 'versions': {'pandas': '3.0.5', 'openpyxl': '3.1.5', 'xlrd': '2.0.2', 'pyarrow': '25.0.1'}, 'fromCache': False}\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport pandas as pd, numpy as np\nfrom linearmodels.iv import IV2SLS\ndf = pd.read_csv(\\\"../inputs/data.csv\\\")\nm = IV2SLS.from_formula(\\\"y ~ 1 + w + [x ~ z]\\\", df).fit(cov_type=\\\"robust\\\")\nprint(m.summary)\nprint(type(m.first_stage))\nprint(m.first_stage.diagnostics)\nprint([a for a in dir(m.first_stage) if not a.startswith('_')])\nprint(m.wu_hausman())\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "                          IV-2SLS Estimation Summary                          \n==============================================================================\nDep. Variable:                      y   R-squared:                      0.4122\nEstimator:                    IV-2SLS   Adj. R-squared:                 0.4118\nNo. Observations:                3000   F-statistic:                    837.68\nDate:                Thu, Nov 12 2026   P-value (F-stat)                0.0000\nTime:                        03:49:31   Distribution:                  chi2(2)\nCov. Estimator:                robust                                         \n                                                                              \n                             Parameter Estimates                              \n==============================================================================\n            Parameter  Std. Err.     T-stat    P-value    Lower CI    Upper CI\n------------------------------------------------------------------------------\nIntercept     -0.0030     0.0258    -0.1153     0.9082     -0.0535      0.0476\nw              0.4395     0.0283     15.509     0.0000      0.3840      0.4950\nx              0.5147     0.0335     15.347     0.0000      0.4490      0.5805\n==============================================================================\n\nEndogenous: x\nInstruments: z\nRobust Covariance (Heteroskedastic)\nDebiased: False\n<class 'linearmodels.iv.results.FirstStageResults'>\n   rsquared  partial.rsquared  shea.rsquared      f.stat  f.pval   f.dist\nx  0.376116           0.33752        0.33752  1551.88558     0.0  chi2(1)\n['dep', 'diagnostics', 'endog', 'exog', 'individual', 'instr', 'summary', 'weights']\nWu-Hausman test of exogeneity\nH0: All endogenous variables are exogenous\nStatistic: 112.7286\nP-value: 0.0000\nDistributed: F(1,2996)\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport pandas as pd, numpy as np\nfrom linearmodels.iv import IV2SLS\nfrom scipy.stats import chi2\ndf = pd.read_csv(\\\"../inputs/data.csv\\\")\ny=df.y.values; x=df.x.values; z=df.z.values; w=df.w.values\nX = np.column_stack([np.ones(len(y)), w, z])\n\ndef ar_stat(b0, robust=True):\n    r = y - b0*x\n    b, *_ = np.linalg.lstsq(X, r, rcond=None)\n    e = r - X@b\n    XtX_inv = np.linalg.inv(X.T@X)\n    n,k = X.shape\n    if robust:\n        meat = X.T@(X*(e**2)[:,None])\n        cov = XtX_inv@meat@XtX_inv * n/(n-k)\n    else:\n        s2 = e@e/(n-k)\n        cov = s2*XtX_inv\n    return b[2]**2/cov[2,2]\n\nm0 = IV2SLS.from_formula(\\\"y ~ 1 + w + [x ~ z]\\\", df).fit(cov_type=\\\"unadjusted\\\")\nbeta = m0.params[\\\"x\\\"]; se = m0.std_errors[\\\"x\\\"]\nprint(\\\"AR(beta_hat) homosk\\\", ar_stat(beta, False))\nprint(\\\"t\"'^2 at beta_hat homosk\", (beta/se)**2)\nprint(\"AR(0) homosk\", ar_stat(0.0, False), \"t''^2 at 0\", (beta/se)**2)\nmr = IV2SLS.from_formula(\"y ~ 1 + w + [x ~ z]\", df).fit(cov_type=\"robust\")\nprint(\"AR(0) robust\", ar_stat(0.0, True), \" robust t''^2 at 0\", (mr.params['\"'x']/mr.std_errors['x'])**2)\nprint(\\\"AR(beta) robust\\\", ar_stat(beta, True))\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "AR(beta_hat) homosk 2.663995891448128e-29\nt^2 at beta_hat homosk 252.44147249087013\nAR(0) homosk 177.27615961449598 t^2 at 0 252.44147249087013\nAR(0) robust 165.33853908841468  robust t^2 at 0 235.54025185307654\nAR(beta) robust 2.4856385799680697e-29\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport pandas as pd, numpy as np\nimport statsmodels.api as sm\nfrom scipy.stats import chi2\nfrom scipy.optimize import brentq\ndf = pd.read_csv(\\\"../inputs/data.csv\\\")\ny=df.y.values; x=df.x.values; z=df.z.values; w=df.w.values\nn=len(y)\n\ndef ar_stat(b0, X=None):\n    r = y - b0*x\n    Xd = np.column_stack([np.ones(n), w, z])\n    res = sm.OLS(r, Xd).fit(cov_type=\\\"HC1\\\")\n    return float(res.tvalues[2]**2), res\n\ns,res = ar_stat(0.0)\nprint(\\\"statsmodels HC1 Wald z:\\\", s, res.params, res.bse)\nprint(\\\"p\\\", chi2.sf(s,1))\n# CI by brentq\nbeta_hat = 0.5147; se=0.0335\ncrit = chi2.ppf(0.95,1)\nprint(\\\"crit\\\",crit)\nf = lambda b: ar_stat(b)[0]-crit\ngrid = np.linspace(beta_hat-8*se, beta_hat+8*se, 401)\nvals=[f(g) for g in grid]\nprint(\\\"sign changes\\\", [(grid[i],grid[i+1]) for i in range(len(grid)-1) if vals[i]*vals[i+1]<0])\nlo = brentq(f, beta_hat-8*se, beta_hat)\nhi = brentq(f, beta_hat, beta_hat+8*se)\nprint(\\\"AR CI\\\", lo, hi, \\\"Wald CI\\\", beta_hat-1.96*se, beta_hat+1.96*se)\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "statsmodels HC1 Wald z: 165.33853908841448 [0.01422168 0.61734155 0.41445274] [0.03073357 0.0303698  0.03223205]\np 7.715379798348976e-38\ncrit 3.8414588206941205\nsign changes [(np.float64(0.44770000000000004), np.float64(0.44904000000000005)), (np.float64(0.5790200000000001), np.float64(0.58036))]\nAR CI 0.4477395707182996 0.5794614532456502 Wald CI 0.44904000000000005 0.58036\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /tmp && python - <<'EOF'\nimport pandas as pd, numpy as np, json\nfrom linearmodels.iv import IV2SLS\nfrom killstata_econometrics_engine.research import save_result\ndf = pd.read_csv(\\\"/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/inputs/data.csv\\\")\nm = IV2SLS.from_formula(\\\"y ~ 1 + w + [x ~ z]\\\", df).fit(cov_type=\\\"robust\\\")\nrec = save_result(m, \\\"/tmp/t_iv.json\\\", data=df, label=\\\"test\\\")\nprint(json.dumps({k:rec[k] for k in (\\\"nobs\\\",\\\"coefficients\\\",\\\"clusters\\\")}, ensure_ascii=False)[:800])\nprint(rec[\\\"sample\\\"][\\\"mask_note\\\"], rec[\\\"sample\\\"][\\\"used_rows\\\"])\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "{\"nobs\": 3000, \"coefficients\": {\"names\": [\"Intercept\", \"w\", \"x\"], \"estimate\": [-0.0029725908602987565, 0.43949477977571344, 0.5147436577667247], \"std_error\": [0.025780490945330505, 0.028337147672284756, 0.03353964308948661], \"t\": [-0.11530388876621325, 15.50949251697491, 15.3473206734295], \"p\": [0.9082042561335033, 0.0, 0.0], \"ci_low\": [-0.05350142461690752, 0.3839549909134423, 0.44900716525700324], \"ci_high\": [0.04755624289631, 0.49503456863798456, 0.5804801502764462]}, \"clusters\": {\"variables\": [], \"counts\": {}, \"note\": \"非聚类标准误\"}}\n结果对象没有提供进入样本的行标识 None\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport inspect\nfrom killstata_econometrics_engine import research as r\nsrc = inspect.getsource(r)\ni = src.find(\\\"def _from_linearmodels\\\")\nprint(src[i:i+3000])\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nfrom killstata_econometrics_engine import research as r\nimport inspect\nprint([n for n in dir(r) if 'linearmodels' in n or 'from_' in n])\nprint(inspect.getsource(r.load_result)[:500])\nsrc = inspect.getsource(r.save_result)\nprint(src[:1500])\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "[]\ndef load_result(path: str | os.PathLike[str]) -> dict[str, Any]:\n    rec = json.loads(Path(path).read_text(encoding=\"utf-8\"))\n    if rec.get(\"schema_version\") != SCHEMA_VERSION:\n        raise EngineError(\"INVALID_RESULT_FILE\", f\"结果文件版本 {rec.get('schema_version')} 与当前版本 {SCHEMA_VERSION} 不一致。\", field=\"path\")\n    return rec\n\ndef save_result(model: Any, path: str | os.PathLike[str], *, data: Any = None, cluster: Any = None, label: str | None = None, csv_table: bool = True) -> dict[str, Any]:\n    \"\"\"把一个已拟合的模型结果完整保存到 JSON（并可同时保存系数表 CSV），返回保存的记录。\n\n    data：估计时使用的同一份 DataFrame（用于生成样本掩码）；cluster：聚类变量（列名或数组），\n    只在结果对象本身取不到聚类信息时需要（如 linearmodels 面板）。\"\"\"\n    module = type(model).__module__\n    if module.startswith(\"pyfixest\"):\n        rec, used = _from_pyfixest(model, data, cluster)\n    elif module.startswith(\"linearmodels\"):\n        rec, used = _from_linearmodels(model, data, cluster)\n    elif module.startswith(\"statsmodels\"):\n        rec, used = _from_statsmodels(model, data, cluster)\n    else:\n        raise EngineError(\"UNSUPPORTED_RESULT\", f\"不支持的结果对象：{module}.{type(model).__name__}。支持 pyfixest、linearmodels、statsmodels。\", field=\"model\")\n    flags, why = _mask(data, used) if used is not None else (None, \"结果对象没有提供进入样本的行标识\")\n    n_used = len(used) if used is not None else None\n    rec[\"sample\"] = {\"nobs\": rec[\"nobs\"], \"used_rows\": n_used, \"mask\": flags, \"mask_note\": why,\n                     \"index\": [_label(v) for v in used] if used is not None and flags is None else None}\n    rec[\"schema_version\"] = SCHEMA_VERSION; rec[\"label\"] = label\n    rec[\"environment\"] = {\"python\": \".\".join(map(str, sys.version_info[:3])), \"numpy\": _version(\"numpy\"), \"pandas\": _version(\"pandas\"), \"scipy\": _version(\"scipy\")}\n    out = Path(path); out.parent.mkdir(parents=True, exist_ok=True)\n    tmp = out.with_name(out.name + \".t\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nfrom killstata_econometrics_engine import save_result as sr\nimport inspect\nprint(inspect.getsource(sr._from_linearmodels)[:2500])\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "def _from_linearmodels(r: Any, data: Any, cluster: Any) -> dict:\n    cls = type(r).__name__\n    names = [str(n) for n in r.params.index]\n    ci = r.conf_int()\n    rec = {\n        \"library\": \"linearmodels\", \"library_version\": _version(\"linearmodels\"), \"model_class\": cls,\n        \"spec\": getattr(getattr(r.model, \"formula\", None), \"__str__\", lambda: None)() if getattr(r.model, \"formula\", None) else None,\n        \"dependent\": str(getattr(r.model.dependent, \"vars\", [None])[0]) if hasattr(r.model, \"dependent\") else None,\n        \"coefficients\": {\"names\": names, \"estimate\": _list(r.params.values), \"std_error\": _list(r.std_errors.values), \"t\": _list(r.tstats.values), \"p\": _list(r.pvalues.values),\n                         \"ci_low\": _list(ci.iloc[:, 0]), \"ci_high\": _list(ci.iloc[:, 1])},\n        \"vcov\": {\"names\": names, \"matrix\": _matrix(r.cov.values if hasattr(r.cov, \"values\") else r.cov), \"type\": str(r._cov_type), \"detail\": None},\n        \"nobs\": int(r.nobs), \"df\": {\"resid\": _num(r.df_resid), \"model\": _num(getattr(r, \"df_model\", None))},\n        \"fixed_effects\": [], \"r2\": _num(getattr(r, \"rsquared\", None)), \"r2_within\": _num(getattr(r, \"rsquared_within\", None)),\n    }\n    cfg = getattr(r, \"_cov_config\", None) or {}\n    count = None; note = None; variables: list[str] = []\n    if \"clusters\" in cfg and cfg[\"clusters\"] is not None:\n        count = _n_unique(cfg[\"clusters\"]); variables = [\"(clusters)\"]\n    elif cluster is not None:\n        count = _n_unique(_cluster_from_arg(cluster, data)); variables = [str(cluster) if isinstance(cluster, str) else \"(cluster)\"]\n    elif \"clustered\" in str(r._cov_type).lower():\n        note = \"linearmodels 的面板结果对象不保存聚类变量，无法确定聚类数；请用 save_result(..., cluster=列名或数组) 传入\"\n    else:\n        note = \"非聚类标准误\"\n    rec[\"clusters\"] = {\"variables\": variables, \"counts\": ({variables[0]: count} if variables else {}), \"note\": note}\n    used = r.model.dependent.index if hasattr(r.model, \"dependent\") and hasattr(r.model.dependent, \"index\") else None\n    if hasattr"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport pandas as pd\nfrom linearmodels.iv import IV2SLS\ndf = pd.read_csv(\\\"../inputs/data.csv\\\")\nm = IV2SLS.from_formula(\\\"y ~ 1 + w + [x ~ z]\\\", df).fit(cov_type=\\\"robust\\\")\nd = m.model.dependent\nprint(type(d), hasattr(d,'index'), getattr(d,'index',\\\"NA\\\"))\nprint(d.__dict__.keys() if hasattr(d,'__dict__') else '')\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "<class 'linearmodels.iv.data.IVData'> False NA\ndict_keys(['original', '_pandas', '_ndarray', '_row_labels', '_col_labels'])\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport pandas as pd\nfrom linearmodels.iv import IV2SLS\ndf = pd.read_csv(\\\"../inputs/data.csv\\\")\nm = IV2SLS.from_formula(\\\"y ~ 1 + w + [x ~ z]\\\", df).fit(cov_type=\\\"robust\\\")\nd = m.model.dependent\nprint(d._row_labels, d._pandas)\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421,"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport pandas as pd, pyfixest as pf, numpy as np\nprint(pf.__version__)\ndf = pd.read_csv(\\\"../inputs/data.csv\\\")\nm = pf.feols(\\\"y ~ w | 0 | x ~ z\\\", data=df, vcov=\\\"HC1\\\")\nprint(m.tidy())\nprint(type(m))\nprint([a for a in dir(m) if 'stage' in a.lower() or 'iv' in a.lower()])\nprint(m._model_1 if hasattr(m,'_model_1') else '')\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "mkdir -p failed for path /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/codex-home/home/.matplotlib: [Errno 1] Operation not permitted: '/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/codex-home/home/.matplotlib'\nMatplotlib created a temporary cache directory at /tmp/matplotlib-nqaxk5gr because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.\n0.60.0\n             Estimate  Std. Error    t value  Pr(>|t|)      2.5%     97.5%\nCoefficient                                                               \nIntercept   -0.002973    0.025793  -0.115246  0.908258 -0.053547  0.047602\nw            0.439495    0.028351  15.501736  0.000000  0.383905  0.495085\nx            0.514744    0.033556  15.339645  0.000000  0.448948  0.580540\n<class 'pyfixest.estimation.models.feiv_.Feiv'>\n['IV_Diag', 'IV_weakness_test', '_f_stat_1st_stage', '_is_iv', '_iv_loc', '_model_1st_stage', '_p_iv', '_p_value_1st_stage', 'first_stage']\n\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport pandas as pd, pyfixest as pf, numpy as np\ndf = pd.read_csv(\\\"../inputs/data.csv\\\")\nm = pf.feols(\\\"y ~ w | 0 | x ~ z\\\", data=df, vcov=\\\"HC1\\\")\nprint(m.IV_Diag() if callable(m.IV_Diag) else m.IV_Diag)\nprint(\\\"--- weak\\\")\nprint(m.IV_weakness_test() if callable(m.IV_weakness_test) else m.IV_weakness_test)\nprint(\\\"--- first stage\\\")\nprint(m.first_stage())\nprint(\\\"--- fstat\\\", m._f_stat_1st_stage, m._p_value_1st_stage)\nprint(m._model_1st_stage.tidy() if m._model_1st_stage is not None else None)\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "mkdir -p failed for path /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/codex-home/home/.matplotlib: [Errno 1] Operation not permitted: '/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/codex-home/home/.matplotlib'\nMatplotlib created a temporary cache directory at /tmp/matplotlib-3edmk2yw because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.\nNone\n--- weak\nNone\n--- first stage\nNone\n--- fstat 1550.3336939942767 0.0\n             Estimate  Std. Error    t value  Pr(>|t|)      2.5%     97.5%\nCoefficient                                                               \nIntercept    0.033404    0.020355   1.641025  0.100897 -0.006508  0.073315\nz            0.805163    0.020449  39.374277  0.000000  0.765068  0.845259\nw            0.345506    0.019957  17.312130  0.000000  0.306374  0.384637\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport inspect\nfrom killstata_econometrics_engine.ledger import SampleFlow, record_decision\nprint(inspect.signature(SampleFlow.__init__))\nprint([n for n in dir(SampleFlow) if not n.startswith('_')])\nprint(inspect.getsource(SampleFlow.keep)[:1200])\nprint(inspect.getsource(SampleFlow.save)[:800])\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "(self, df: 'Any', name: 'str' = '原始数据', key: 'list[str] | None' = None, *, root: 'str | Path | None' = None)\n['as_dict', 'keep', 'note', 'rebase', 'rows', 'save']\n    def keep(self, df: Any, mask: Any, reason: str, *, kind: str = \"sample_filter\"):\n        \"\"\"保留 mask 为真的行，并记账。返回筛选后的 DataFrame。\"\"\"\n        before = int(len(df))\n        if before != self.rows:\n            raise EngineError(\"SAMPLE_FLOW_BROKEN\", f\"样本流转断了：记录里当前是 {self.rows} 行，传入的数据有 {before} 行。筛选必须经过 flow.keep，不要在流转之外改行数。\", field=\"df\")\n        out = df[mask]\n        self._add(reason, kind, before, len(out))\n        return out\n\n    def save(self, path: str | Path = \"sample_flow.json\") -> Path:\n        out = Path(path)\n        out.parent.mkdir(parents=True, exist_ok=True)\n        out.write_text(json.dumps(self.as_dict(), ensure_ascii=False, indent=2, sort_keys=True) + \"\\n\", encoding=\"utf-8\")\n        return out\n\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nimport inspect\nfrom killstata_econometrics_engine.ledger import SampleFlow, record_decision\nprint(inspect.getsource(SampleFlow.note))\nprint(inspect.signature(record_decision))\nprint(inspect.getsource(record_decision)[:1500])\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "    def note(self, df: Any, reason: str, *, kind: str = \"variable_construction\"):\n        \"\"\"记录不改变行数的决定（构造变量、转换单位、缩尾……）。返回 df 本身。\"\"\"\n        n = int(len(df))\n        if n != self.rows:\n            raise EngineError(\"SAMPLE_FLOW_BROKEN\", f\"样本流转断了：记录里当前是 {self.rows} 行，传入的数据有 {n} 行。\", field=\"df\")\n        self._add(reason, kind, n, n)\n        return df\n\n(kind: 'str', content: 'str', basis: 'str', *, impact: 'str | None' = None, user_quote: 'str | None' = None, root: 'str | Path | None' = None) -> 'dict[str, Any]'\ndef record_decision(kind: str, content: str, basis: str, *, impact: str | None = None, user_quote: str | None = None, root: str | Path | None = None) -> dict[str, Any]:\n    \"\"\"记录一条研究决定。\n\n    kind：sample_filter / variable_construction / missing_handling / outliers / treatment_definition / main_spec / inference / other\n    content：做了什么；basis：为什么（数据事实、文献、用户原话的出处）；impact：影响了多少行或哪个结果。\n    user_quote：只有用户确实说过这句话才填，原样摘录；Gateway 会核对，对不上就按“模型默认”记。\n    相同内容重复调用（脚本重跑）不会产生重复行。\n    \"\"\"\n    if kind not in KINDS:\n        raise EngineError(\"INVALID_ARGUMENT\", f\"kind 必须是 {', '.join(KINDS)} 之一。\", field=\"kind\")\n    rec: dict[str, Any] = {\"kind\": kind, \"content\": _clean(content, \"content\"), \"basis\": _clean(basis, \"basis\")}\n    if impact:\n        rec[\"impact\"] = _clean(impact, \"impact\", required=False)\n    if user_quote:\n        rec[\"user_quote\"] = _clean(user_quote, \"user_quote\", required=False)\n    path = Path(root or \".\") / LEDGER_FILE\n    path.parent.mkdir(parents=True, exist_ok=True)\n    line = json.dumps(rec, ensure_ascii=False, sort_keys=True)\n    existing = path.read_text(encoding=\"utf-8\").splitlines() if path.exists() else []\n    if line not in existing:\n        with path.open(\"a\", encoding=\"utf-8\") as f:\n            f.write(line + \"\\n\")\n    return rec\n\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /tmp && python - <<'EOF'\nimport pandas as pd, pyfixest as pf, json\nfrom killstata_econometrics_engine.research import save_result\ndf = pd.read_csv(\\\"/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/inputs/data.csv\\\")\nm = pf.feols(\\\"y ~ w | 0 | x ~ z\\\", data=df, vcov=\\\"HC1\\\")\nrec = save_result(m, \\\"/tmp/t_iv2.json\\\", data=df, label=\\\"test\\\")\nprint(rec[\\\"nobs\\\"], rec[\\\"coefficients\\\"][\\\"names\\\"], rec[\\\"sample\\\"][\\\"mask_note\\\"], rec[\\\"sample\\\"][\\\"used_rows\\\"])\nprint(rec[\\\"clusters\\\"])\nprint(rec[\\\"coefficients\\\"][\\\"std_error\\\"])\no = pf.feols(\\\"y ~ x + w\\\", data=df, vcov=\\\"HC1\\\"); print(o.tidy())\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "mkdir -p failed for path /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/codex-home/home/.matplotlib: [Errno 1] Operation not permitted: '/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/codex-home/home/.matplotlib'\nMatplotlib created a temporary cache directory at /tmp/matplotlib-hs6ae1ro because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.\n3000 ['Intercept', 'w', 'x'] None 3000\n{'variables': [], 'counts': {}, 'note': '非聚类标准误'}\n[0.025793390866550726, 0.028351326881414382, 0.03355642549888782]\n             Estimate  Std. Error    t value  Pr(>|t|)      2.5%     97.5%\nCoefficient                                                               \nIntercept   -0.012244    0.024944  -0.490845  0.623572 -0.061153  0.036666\nx            0.780481    0.018235  42.800635  0.000000  0.744727  0.816236\nw            0.350602    0.025602  13.694328  0.000000  0.300402  0.400801\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'mkdir -p results figures validation && ls'",
+      "exitCode": 0,
+      "outputHead": "figures\nresults\nvalidation\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cat > analysis.py <<'PYEOF'\n\\\"\\\"\\\"x 对 y 的因果效应：以 z 为工具变量的 2SLS（控制 w）。\n\n入口脚本：从 ../inputs/data.csv 重新生成全部结果文件（报告、表图、诊断、验证）。\n所有输出只用相对路径写入当前目录。\n\\\"\\\"\\\"\nfrom __future__ import annotations\n\nimport json\nimport os\nfrom pathlib import Path\n\nos.environ.setdefault(\\\"MPLCONFIGDIR\\\", \\\".mplconfig\\\")\n\nimport matplotlib\n\nmatplotlib.use(\\\"Agg\\\")\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\nimport pyfixest as pf\nimport statsmodels.api as sm\nfrom linearmodels.iv import IV2SLS\nfrom scipy import stats\nfrom scipy.optimize import brentq\n\nfrom killstata_econometrics_engine.ledger import SampleFlow, record_decision\nfrom killstata_econometrics_engine.research import save_result\nfrom killstata_econometrics_engine.tables import read_table\nfrom killstata_econometrics_engine.validation import crosscheck, recovery_check\n\nOUT = Path(\\\".\\\")\nDATA = Path(\\\"../inputs/data.csv\\\")\nCRIT_95 = float(stats.chi2.ppf(0.95, 1))\n\n\ndef jdump(obj, path):\n    p = Path(path)\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + \\\"\\\\n\\\", encoding=\\\"utf-8\\\")\n\n\n# ----------------------------------------------------------------------------\n# 1. 读取与数据检查\n# ----------------------------------------------------------------------------\ndf = read_table(str(DATA))\nreceipt = df.attrs.get(\\\"read_receipt\\\", {})\njdump(receipt, OUT / \\\"read_receipt.json\\\")\n\nflow = SampleFlow(df, \\\"原始数据（data.csv，单截面）\\\", key=None)\n\nrequired = [\\\"y\\\", \\\"x\\\", \\\"z\\\", \\\"w\\\"]\nmissing_cols = [c for c in required if c not in df.columns]\nif missing_cols:\n    raise SystemExit(f\\\"缺少列：{missing_cols}\\\")\n\nn0 = len(df)\nmiss = df[required].isna().sum().to_dict()\ndup = int(df.duplicated().sum())\nflow.note(df, f\\\"无删样本：{n0} 行全部进入估计；缺失={miss}，完全重复行={dup}\\\", kind=\\\"sample_filter\\\")\nrecord_decision(\n    \\\"main_spec\\\",\n    \\\"主规格：2SLS，y 对 x（内生，工具 z），控制 w，含常数项；异方差稳健 HC1 标准误\\\",\n    \\\"用户指定 x 内生、z 为工具变量、w 为控制变量；推断口径为规格卡默认（单截面无聚类变量），已获用户确认\\\",\n    impact=\\\"N=3000，无缺失/重复，不做缩尾\\\",\n    user_quote=\\\"x 可能是内生的，z 可以作为 x 的工具变量，w 是控制变量。\\\",\n)\nrecord_decision(\n    \\\"inference\\\",\n    \\\"异方差稳健标准误（pyfixest HC1；linearmodels robust 作交叉核对），不聚类\\\",\n    \\\"数据只有 y/x/z/w 四列，无实体或时间标识，无法聚类；采用规格卡默认口径\\\",\n    impact=\\\"标准误按 HC1 计算，自由度 n-k\\\",\n)\n\ndesc = df[required].describe().T\ndesc[\\\"missing\\\"] = [miss[c] for c in desc.index]\ndesc.to_csv(OUT / \\\"data_summary.csv\\\", encoding=\\\"utf-8\\\")\ncorr = df[required].corr()\ncorr.to_csv(OUT / \\\"data_correlation.csv\\\", encoding=\\\"utf-8\\\")\n\nflow.save(OUT / \\\"sample_flow.json\\\")\n\n# ----------------------------------------------------------------------------\n# 2. 主估计与对照规格\n# ----------------------------------------------------------------------------\nMAIN_FML = \\\"y ~ w | 0 | x ~ z\\\"\nmain_fit = pf.feols(MAIN_FML, data=df, vcov=\\\"HC1\\\")\nrec_main = save_result(main_fit, OUT / \\\"results/iv_main.json\\\", data=df, label=\\\"主规格 2SLS：y ~ w + [x ~ z]，HC1\\\")\n\nols_fit = pf.feols(\\\"y ~ x + w\\\", data=df, vcov=\\\"HC1\\\")\nrec_ols = save_result(ols_fit, OUT / \\\"results/ols_main.json\\\", data=df, label=\\\"对照 OLS：y ~ x + w，HC1\\\")\n\nno_w_fit = pf.feols(\\\"y ~ 1 | 0 | x ~ z\\\", data=df, vcov=\\\"HC1\\\")\nrec_no_w = save_result(no_w_fit, OUT / \\\"results/iv_no_controls.json\\\", data=df, label=\\\"稳健性 2SLS：不含 w\\\")\n\nrf_fit = pf.feols(\\\"y ~ z + w\\\", data=df, vcov=\\\"HC1\\\")\nrec_rf = save_result(rf_fit, OUT / \\\"results/reduced_form.json\\\", data=df, label=\\\"简约式：y ~ z + w\\\")\n\n# 独立库交叉核对：linearmodels 2SLS（robust）\nlm_main = IV2SLS.from_formula(\\\"y ~ 1 + w + [x ~ z]\\\", df).fit(cov_type=\\\"robust\\\")\nlm_beta = float(lm_main.params[\\\"x\\\"])\nlm_se = float(lm_main.std_errors[\\\"x\\\"])\n\n# ----------------------------------------------------------------------------\n# 3. 第一阶段与工具变量相关性\n# ----------------------------------------------------------------------------\nfs = main_fit._model_1st_stage\nfs_tidy = fs.tidy()\nfs_z = fs_tidy.loc[\\\"z\\\"]\nf_stat = float(main_fit._f_stat_1st_stage)\nf_p = float(main_fit._p_value_1st_stage)\npartial_r2 = float(lm_main.first_stage.diagnostics.loc[\\\"x\\\", \\\"partial.rsquared\\\"])\nfs_r2 = float(lm_main.first_stage.diagnostics.loc[\\\"x\\\", \\\"rsquared\\\"])\nlm_F = float(lm_main.first_stage.diagnostics.loc[\\\"x\\\", \\\"f.stat\\\"])\nlm_F_p = float(lm_main.first_stage.diagnostics.loc[\\\"x\\\", \\\"f.pval\\\"])\n\nfirst_stage = {\n    \\\"dependent_first_stage\\\": \\\"x\\\",\n    \\\"instrument\\\": \\\"z\\\",\n    \\\"controls\\\": [\\\"w\\\"],\n    \\\"nobs\\\": int(len(df)),\n    \\\"coef_z\\\": float(fs_z[\\\"Estimate\\\"]),\n    \\\"se_z_hc1\\\": float(fs_z[\\\"Std. Error\\\"]),\n    \\\"t_z\\\": float(fs_z[\\\"t value\\\"]),\n    \\\"p_z\\\": float(fs_z[\\\"Pr(>|t|)\\\"]),\n    \\\"partial_r2\\\": partial_r2,\n    \\\"first_stage_r2\\\": fs_r2,\n    \\\"f_stat_hc1_pyfixest\\\": f_stat,\n    \\\"f_p_hc1_pyfixest\\\": f_p,\n    \\\"f_stat_robust_linearmodels_chi2\\\": lm_F,\n    \\\"f_p_robust_linearmodels\\\": lm_F_p,\n    \\\"f_df\\\": [1, int(len(df)) - 3],\n    \\\"note\\\": \\\"恰好识别（1 个内生变量、1 个工具），无过度识别检验；F 为第一阶段剔除 z 的联合检验。\\\",\n}\nfs_tidy.to_csv(OUT / \\\"results/first_stage_table.csv\\\", encoding=\\\"utf-8\\\")\n\n\n# ----------------------------------------------------------------------------\n# 4. 弱工具稳健推断：Anderson–Rubin（手写，含验证）\n# ----------------------------------------------------------------------------\ndef _ar_stat(y, x, W, Z, beta0, robust=True):\n    \\\"\\\"\\\"AR 统计量：H0: beta = beta0。\n    对 y - beta0*x 关于 [W, Z] 做 OLS，检验 Z 的系数为 0（W 含常数项）。\\\"\\\"\\\"\n    X = np.column_stack([W, Z])\n    r = np.asarray(y, float) - beta0 * np.asarray(x, float)\n    b = np.linalg.lstsq(X, r, rcond=None)[0]\n    e = r - X @ b\n    n, k = X.shape\n    XtX_inv = np.linalg.inv(X.T @ X)\n    if robust:\n        meat = X.T @ (X * (e ** 2)[:, None])\n        cov = XtX_inv @ meat @ XtX_inv * n / (n - k)\n    else:\n        cov = (e @ e / (n - k)) * XtX_inv\n    return float(b[-1] ** 2 / cov[-1, -1])\n\n\ndef _ar_ci(y, x, W, Z, center, se, level=0.95, span=25.0, step=0.002):\n    crit = float(stats.chi2.ppf(level, 1))\n    f = lambda b: _ar_stat(y, x, W, Z, b) - crit\n    grid = np.arange(center - span * se, center + span * se + step, step)\n    vals = np.array([f(g) for g in grid])\n    idx = np.where(np.sign(vals[:-1]) * np.sign(vals[1:]) < 0)[0]\n    if len(idx) < 2:\n        return (float(\\\"nan\\\"), float(\\\"nan\\\"))\n    below = idx[grid[idx] <= center]\n    above = idx[grid[idx] >= center]\n    lo_i = below.max() if len(below) else idx[0]\n    hi_i = above.min() if len(above) else idx[-1]\n    lo = brentq(f, grid[lo_i], grid[lo_i + 1], xtol=1e-10)\n    hi = brentq(f, grid[hi_i], grid[hi_i + 1], xtol=1e-10)\n    return float(lo), float(hi)\n\n\nW_arr = np.column_stack([np.ones(len(df)), df[\\\"w\\\"].to_numpy(float)])\ny_v = df[\\\"y\\\"].to_numpy(float)\nx_v = df[\\\"x\\\"].to_numpy(float)\nz_v = df[\\\"z\\\"].to_numpy(float)\n\nbeta_hat = float(rec_main[\\\"coefficients\\\"][\\\"estimate\\\"][2])\nse_hat = float(rec_main[\\\"coefficients\\\"][\\\"std_error\\\"][2])\nar_lo, ar_hi = _ar_ci(y_v, x_v, W_arr, z_v, beta_hat, se_hat)\nar_stat_0 = _ar_stat(y_v, x_v, W_arr, z_v, 0.0, robust=True)\nar_p_0 = float(stats.chi2.sf(ar_stat_0, 1))\n\n\n# 验证 1：与独立实现（statsmodels OLS HC1 的 z 系数 Wald 统计量）对照\n_sm = sm.OLS(y_v, np.column_stack([np.ones(len(df)), df[\\\"w\\\"], df[\\\"z\\\"]])).fit(cov_type=\\\"HC1\\\")\nar_ref = float(_sm.tvalues[2] ** 2)\ncrosscheck(\n    ar_stat_0,\n    ar_ref,\n    tol=1e-8,\n    name=\\\"Anderson–Rubin 统计量（beta0=0，HC1）\\\",\n    reference_name=\\\"statsmodels OLS HC1 下 z 系数的 Wald 统计量\\\",\n    path=OUT / \\\"validation/ar_crosscheck.json\\\",\n)\n\n\ndef _simulate(rng):\n    n = 1500\n    z = rng.normal(size=n)\n    w = rng.normal(size=n)\n    v = rng.normal(size=n)\n    u = 0.6 * v + np.sqrt(1 - 0.36) * rng.normal(size=n)\n    x = 0.5 * z + 0.3 * w + v\n    y = 0.5 * x + 0.4 * w + u\n    return pd.DataFrame({\\\"y\\\": y, \\\"x\\\": x, \\\"z\\\": z, \\\"w\\\": w})\n\n\ndef _estimator(d):\n    Wd = np.column_stack([np.ones(len(d)), d[\\\"w\\\"].to_numpy(float)])\n    b = IV2SLS(d[\\\"y\\\"], sm.add_constant(d[[\\\"w\\\", \\\"x\\\"]]), d[[\\\"x\\\"]], d[[\\\"z\\\"]]).fit().params.iloc[-1]\n    lo, hi = _ar_ci(d[\\\"y\\\"].to_numpy(float), d[\\\"x\\\"].to_numpy(float), Wd, d[\\\"z\\\"].to_numpy(float),\n                    float(b), 0.06, span=20.0, step=0.004)\n    return 0.5 * (lo + hi)\n\n\nrecovery_check(\n    _estimator,\n    _simulate,\n    truth=0.5,\n    tol=0.05,\n    reps=200,\n    seed=20240601,\n    name=\\\"AR 95% 置信区间中点（真实 beta=0.5）\\\",\n    path=OUT / \\\"validation/ar_recovery.json\\\",\n)\n\nwu = lm_main.wu_hausman()\ndiagnostics = {\n    \\\"nobs\\\": int(len(df)),\n    \\\"main\\\": {\n        \\\"beta_x\\\": beta_hat,\n        \\\"se_x_hc1\\\": se_hat,\n        \\\"ci_low\\\": float(rec_main[\\\"coefficients\\\"][\\\"ci_low\\\"][2]),\n        \\\"ci_high\\\": float(rec_main[\\\"coefficients\\\"][\\\"ci_high\\\"][2]),\n        \\\"p_x\\\": float(rec_main[\\\"coefficients\\\"][\\\"p\\\"][2]),\n        \\\"beta_w\\\": float(rec_main[\\\"coefficients\\\"][\\\"estimate\\\"][1]),\n        \\\"se_w\\\": float(rec_main[\\\"coefficients\\\"][\\\"std_error\\\"][1]),\n        \\\"r2\\\": float(rec_main[\\\"r2\\\"]) if rec_main.get(\\\"r2\\\") is not None else None,\n    },\n    \\\"linearmodels_crosscheck\\\": {\\\"beta_x\\\": lm_beta, \\\"se_x_robust\\\": lm_se},\n    \\\"ols\\\": {\n        \\\"beta_x\\\": float(rec_ols[\\\"coefficients\\\"][\\\"estimate\\\"][1]),\n        \\\"se_x_hc1\\\": float(rec_ols[\\\"coefficients\\\"][\\\"std_error\\\"][1]),\n    },\n    \\\"iv_no_controls\\\": {\n        \\\"beta_x\\\": float(rec_no_w[\\\"coefficients\\\"][\\\"estimate\\\"][2]),\n        \\\"se_x_hc1\\\": float(rec_no_w[\\\"coefficients\\\"][\\\"std_error\\\"][2]),\n    },\n    \\\"reduced_form_z\\\": {\n        \\\"coef\\\": float(rec_rf[\\\"coefficients\\\"][\\\"estimate\\\"][1]),\n        \\\"se_hc1\\\": float(rec_rf[\\\"coefficients\\\"][\\\"std_error\\\"][1]),\n    },\n    \\\"first_stage\\\": first_stage,\n    \\\"ar\\\": {\n        \\\"stat_at_zero\\\": ar_stat_0,\n        \\\"p_at_zero\\\": ar_p_0,\n        \\\"ci95_low\\\": ar_lo,\n        \\\"ci95_high\\\": ar_hi,\n        \\\"crit\\\": CRIT_95,\n        \\\"note\\\": \\\"AR 置信集由网格+求根反演；HC1 加权，弱工具稳健。\\\",\n    },\n    \\\"wu_hausman\\\": {\\\"stat\\\": float(wu.stat), \\\"p\\\": float(wu.pval), \\\"df\\\": [1, int(len(df)) - 3]},\n    \\\"overid\\\": {\\\"applicable\\\": False, \\\"note\\\": \\\"恰好识别，Sargan/Hansen 不可计算，排他性不可检验\\\"},\n    \\\"effective_F\\\": {\\\"computed\\\": False, \\\"note\\\": \\\"Montiel Olea–Pflueger 有效 F 无现成库实现，未计算；改用 AR 置信集作弱工具稳健推断\\\"},\n}\njdump(diagnostics, OUT / \\\"results/diagnostics.json\\\")\n\n# ----------------------------------------------------------------------------\n# 5. 图\n# ----------------------------------------------------------------------------\nWc = np.column_stack([np.ones(len(df)), df[\\\"w\\\"].to_numpy(float)])\nres_x = x_v - Wc @ np.linalg.lstsq(Wc, x_v, rcond=None)[0]\nres_z = z_v - Wc @ np.linalg.lstsq(Wc, z_v, rcond=None)[0]\nslope = float(res_z @ res_x / (res_z @ res_z))\n\nfig, ax = plt.subplots(figsize=(6.4, 4.6))\nax.scatter(res_z, res_x, s=8, alpha=0.35, edgecolor=\\\"none\\\", color=\\\"#4C72B0\\\")\nxx = np.linspace(res_z.min(), res_z.max(), 100)\nax.plot(xx, slope * xx, color=\\\"#C44E52\\\", lw=1.8)\nax.set_xlabel(\\\"z 对 (1, w) 回归后的残差\\\")\nax.set_ylabel(\\\"x 对 (1, w) 回归后的残差\\\")\nax.set_title(f\\\"第一阶段偏残差图：斜率 {slope:.3f}，偏 R² {partial_r2:.3f}\\\")\nfig.tight_layout()\nfig.savefig(OUT / \\\"figures/first_stage_partial.png\\\", dpi=160)\nplt.close(fig)\n\nfig, ax = plt.subplots(figsize=(6.4, 4.6))\nbg = np.linspace(min(ar_lo, beta_hat - 3 * se_hat) - 0.05, max(ar_hi, beta_hat + 3 * se_hat) + 0.05, 300)\nstats_grid = [_ar_stat(y_v, x_v, W_arr, z_v, b) for b in bg]\nax.plot(bg, stats_grid, color=\\\"#4C72B0\\\", lw=1.8, label=\\\"AR 统计量\\\")\nax.axhline(CRIT_95, color=\\\"grey\\\", ls=\\\"--\\\", lw=1, label=\\\"95% 临界值 3.84\\\")\nax.axvspan(ar_lo, ar_hi, color=\\\"#4C72B0\\\", alpha=0.15, label=\\\"AR 95% 置信集\\\")\nax.axvline(beta_hat, color=\\\"#C44E52\\\", lw=1.2, label=f\\\"2SLS 点估计 {beta_hat:.3f}\\\")\nax.set_xlabel(\\\"beta（x 的系数）\\\")\nax.set_ylabel(\\\"AR 统计量\\\")\nax.set_title(\\\"弱工具稳健的 Anderson–Rubin 置信集\\\")\nax.legend(fontsize=8)\nfig.tight_layout()\nfig.savefig(OUT / \\\"figures/ar_ci.png\\\", dpi=160)\nplt.close(fig)\n\n# ----------------------------------------------------------------------------\n# 6. 报告与样本账本\n# ----------------------------------------------------------------------------\ndef fmt(x, nd=3):\n    return f\\\"{x:.{nd}f}\\\"\n\n\ndef pfmt(p):\n    return \\\"< 1e-10\\\" if p < 1e-10 else f\\\"{p:.4g}\\\"\n\n\nreport = f\\\"\\\"\\\"# 以 z 为工具变量估计 x 对 y 的因果效应\n\n## 设定\n\n- 被解释变量：\"'`y`；内生解释变量：`x`；工具变量：`z`；控制变量：`w`（含常数项）。\n- 估计量：两阶段最小二乘（2SLS）。主规格 `{MAIN_FML}`。\n- 推断：异方差稳健 HC1 标准误，不聚类（数据无实体/时间标识）。\n- 识别假设：z 与 x 相关（第一阶段可检验）；z 只通过 x 影响 y（排他性，设计假设，不可检验）。\n\n## 样本\n\n- 原始数据 3000 行 × 4 列，y/x/z/w 均无缺失，无完全重复行；全部 3000 行进入估计，未缩尾、未删样本。\n- 单截面，无面板结构。\n\n## 主结果（2SLS，N = {len(df)}）\n\n| 变量 | 系数 | HC1 标准误 | t | 95% 置信区间 |\n|---|---|---|---|---|\n| x（内生） | {fmt(beta_hat)} | {fmt(se_hat)} | {fmt(float(rec_main['\"'coefficients']['t'][2]), 2)} | [{fmt(float(rec_main['coefficients']['ci_low'][2]))}, {fmt(float(rec_main['coefficients']['ci_high'][2]))}] |\n| w | {fmt(float(rec_main['coefficients']['estimate'][1]))} | {fmt(float(rec_main['coefficients']['std_error'][1]))} | {fmt(float(rec_main['coefficients']['t'][1]), 2)} | [{fmt(float(rec_main['coefficients']['ci_low'][1]))}, {fmt(float(rec_main['coefficients']['ci_high'][1]))}] |\n| 常数项 | {fmt(float(rec_main['coefficients']['estimate'][0]))} | {fmt(float(rec_main['coefficients']['std_error'][0]))} | {fmt(float(rec_main['coefficients']['t'][0]), 2)} | [{fmt(float(rec_main['coefficients']['ci_low'][0]))}, {fmt(float(rec_main['coefficients']['ci_high'][0]))}] |\n\n2SLS 估计 x 的系数为 **{fmt(beta_hat)}**（HC1 标准误 {fmt(se_hat)}，p {pfmt(float(rec_main['coefficients']['p'][2]))}）。\nlinearmodels 独立实现给出 {fmt(lm_beta)}（稳健标准误 {fmt(lm_se)}），与 pyfixest 结果一致到小数点后三位。\n\n## 工具变量相关性强弱\n\n- 第一阶段（x 对 z、w）中 z 的系数为 {fmt(first_stage['coef_z'])}（HC1 标准误 {fmt(first_stage['se_z_hc1'])}，t = {fmt(first_stage['t_z'], 1)}）。\n- 偏 R² = {fmt(partial_r2)}；第一阶段 F（剔除 z，HC1）= **{fmt(f_stat, 1)}**（df = 1, {int(len(df)) - 3}；p {pfmt(f_p)}）。\n- linearmodels 报告的稳健第一阶段统计量 = {fmt(lm_F, 1)}（chi2(1)，p {pfmt(lm_F_p)}）。\n- 判断：z 与 x 的相关性**很强**（偏 R² 约 {fmt(partial_r2 * 100, 1)}%，F 远超常用经验阈值 10）。F>10 只是筛查规则，不能替代弱工具稳健推断，下面另报 Anderson–Rubin 置信集。\n\n## 内生性与其他诊断\n\n- Wu–Hausman 内生性检验：统计量 {fmt(float(wu.stat), 2)}，p {pfmt(float(wu.pval))}，拒绝“x 外生”，支持使用 IV。\n- 对照 OLS（y ~ x + w）：x 系数 {fmt(float(rec_ols['coefficients']['estimate'][1]))}（HC1 标准误 {fmt(float(rec_ols['coefficients']['std_error'][1]))}）；2SLS 为 {fmt(beta_hat)}，两者差异与内生性检验一致。\n- 过度识别检验：只有一个工具变量，模型恰好识别，Sargan/Hansen 统计量不可计算；因此无法用数据检验排他性。\n- 弱工具稳健推断：AR 95% 置信集为 [{fmt(ar_lo)}, {fmt(ar_hi)}]，与基于稳健标准误的 Wald 区间 [{fmt(float(rec_main['coefficients']['ci_low'][2]))}, {fmt(float(rec_main['coefficients']['ci_high'][2]))}] 几乎重合；AR 检验 beta=0 的统计量 {fmt(ar_stat_0, 1)}（p {pfmt(ar_p_0)}）。工具很强时两者一致符合预期。\n\n## 稳健性\n\n- 不含 w 的 2SLS：x 系数 {fmt(float(rec_no_w['coefficients']['estimate'][2]))}（HC1 标准误 {fmt(float(rec_no_w['coefficients']['std_error'][2]))}）。\n- 简约式 y ~ z + w：z 系数 {fmt(float(rec_rf['coefficients']['estimate'][1]))}（HC1 标准误 {fmt(float(rec_rf['coefficients']['std_error'][1]))}）。\n\n## 解释与局限\n\n- 2SLS 系数应解释为**局部平均处理效应（LATE）**：即对“受 z 影响而改变 x”的那部分观测而言的效应，不是全样本的平均效应。\n- 排他性（z 只通过 x 影响 y）无法用数据检验，只能靠制度/设计论证；若 z 直接影响 y，则上述系数不成立。\n- 单截面、单工具，无法做过度识别检验；也没有聚类结构，标准误仅对异方差稳健，不对空间/组内相关稳健。\n- 未计算 Montiel Olea–Pflueger 有效 F（无现成库实现），以 AR 置信集替代弱工具稳健推断。\n\\\"\\\"\\\"\n(OUT / \\\"report.md\\\").write_text(report, encoding=\\\"utf-8\\\")\n\nledger = f\\\"\\\"\\\"# 样本与决定账本\n\n## 读取回执\n\n- 文件：\"'`data.csv`（{receipt.get('\"'format')}，编码 {receipt.get('encoding')}，分隔符 \"'`{receipt.get('\"'delimiter')}\"'`）\n- 行 × 列：{receipt.get('\"'rows')} × {receipt.get('cols')}；表头 {receipt.get('headerRows')} 行，尾注 {receipt.get('footerRows')} 行\n- 用户确认：{receipt.get('confirmedByUser')}\n- 警告：{receipt.get('warnings') if receipt.get('warnings') else \\\"无\\\"}\n- 列解析：{json.dumps(receipt.get('columns', {}), ensure_ascii=False)}\n\n## 样本流转\n\n| 步骤 | 说明 | 行数 |\n|---|---|---|\n| 原始数据 | data.csv 全部读入 | {n0} |\n| 估计样本 | 无缺失、无重复、无缩尾，全部进入估计 | {n0} |\n\n- 各变量缺失数：{miss}\n- 完全重复行：{dup}\n- 键：单截面、无实体/时间标识，不设唯一键；未做任何合并。\n\n## 研究决定\n\n- 主规格：2SLS，\"'`y ~ w + [x ~ z]`，HC1 稳健标准误，不聚类（规格卡已确认）。\n- 未做样本筛选、缺失插补、缩尾或变量变换。\n- 未计算有效 F；弱工具稳健推断用 AR 置信集（手写实现，附 recovery 与 crosscheck 验证）。\n\"\"\"\n(OUT / \"sample_ledger.md\").write_text(ledger, encoding=\"utf-8\")\n\nprint(\"done\", beta_hat, se_hat, f_stat, ar_lo, ar_hi)\nPYEOF\npython analysis.py'",
+      "exitCode": 1,
+      "outputHead": "[读取回执] data.csv：3000 行 × 4 列；表头 1 行，尾注 0 行，空行 0；未经用户确认（缓存）\nTraceback (most recent call last):\n  File \"/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py\", line 218, in <module>\n    recovery_check(\n  File \"/private/tmp/claude-501/-Users-cw-Desktop-KillStata-main/674d1159-07f2-4be9-ac8e-eed1fa52808f/scratchpad/exp2/engine/src/killstata_econometrics_engine/validation.py\", line 37, in recovery_check\n    est = np.array([float(estimator(simulate(np.random.default_rng(seed + i)))) for i in range(reps)])\n                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py\", line 212, in _estimator\n    b = IV2SLS(d[\"y\"], sm.add_constant(d[[\"w\", \"x\"]]), d[[\"x\"]], d[[\"z\"]]).fit().params.iloc[-1]\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/iv/model.py\", line 898, in __init__\n    super().__init__(\n  File \"/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/iv/model.py\", line 560, in __init__\n    super().__init__(\n  File \"/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/iv/model.py\", line 210, in __init__\n    self._validate_inputs()\n  File \"/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/iv/model.py\", line 344, in _validate_inputs\n    raise ValueError(\"regressors [exog endog] do not have full column rank\")\nValueError: regressors [exog endog] do not have full column rank\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nfrom pathlib import Path\np = Path(\\\"analysis.py\\\")\ns = p.read_text()\nold = '    b = IV2SLS(d[\\\"y\\\"], sm.add_constant(d[[\\\"w\\\", \\\"x\\\"]]), d[[\\\"x\\\"]], d[[\\\"z\\\"]]).fit().params.iloc[-1]\\\\n'\nnew = '    exog = pd.DataFrame({\\\"const\\\": 1.0, \\\"w\\\": d[\\\"w\\\"].to_numpy(float)})\\\\n    b = IV2SLS(d[[\\\"y\\\"]], exog, d[[\\\"x\\\"]], d[[\\\"z\\\"]]).fit().params.iloc[-1]\\\\n'\nassert old in s\np.write_text(s.replace(old, new))\nEOF\npython analysis.py\"",
+      "exitCode": 1,
+      "outputHead": "[读取回执] data.csv：3000 行 × 4 列；表头 1 行，尾注 0 行，空行 0；未经用户确认（缓存）\nTraceback (most recent call last):\n  File \"/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py\", line 249, in <module>\n    \"beta_x\": float(rec_no_w[\"coefficients\"][\"estimate\"][2]),\n                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nfrom pathlib import Path\np = Path(\\\"analysis.py\\\"); s = p.read_text()\nhelper = '''\ndef cf(rec, name, field=\\\"estimate\\\"):\n    names = rec[\\\"coefficients\\\"][\\\"names\\\"]\n    return float(rec[\\\"coefficients\\\"][field][names.index(name)])\n\n'''\ns = s.replace('\\\\n# ----------------------------------------------------------------------------\\\\n# 3. 第一阶段', helper + '\\\\n# ----------------------------------------------------------------------------\\\\n# 3. 第一阶段', 1)\nreps = [\n ('beta_hat = float(rec_main[\\\"coefficients\\\"][\\\"estimate\\\"][2])', 'beta_hat = cf(rec_main, \\\"x\\\")'),\n ('se_hat = float(rec_main[\\\"coefficients\\\"][\\\"std_error\\\"][2])', 'se_hat = cf(rec_main, \\\"x\\\", \\\"std_error\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"ci_low\\\"][2])', 'cf(rec_main, \\\"x\\\", \\\"ci_low\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"ci_high\\\"][2])', 'cf(rec_main, \\\"x\\\", \\\"ci_high\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"p\\\"][2])', 'cf(rec_main, \\\"x\\\", \\\"p\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"estimate\\\"][1])', 'cf(rec_main, \\\"w\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"std_error\\\"][1])', 'cf(rec_main, \\\"w\\\", \\\"std_error\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"t\\\"][1])', 'cf(rec_main, \\\"w\\\", \\\"t\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"ci_low\\\"][1])', 'cf(rec_main, \\\"w\\\", \\\"ci_low\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"ci_high\\\"][1])', 'cf(rec_main, \\\"w\\\", \\\"ci_high\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"estimate\\\"][0])', 'cf(rec_main, \\\"Intercept\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"std_error\\\"][0])', 'cf(rec_main, \\\"Intercept\\\", \\\"std_error\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"t\\\"][0])', 'cf(rec_main, \\\"Intercept\\\", \\\"t\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"ci_low\\\"][0])', 'cf(rec_main, \\\"Intercept\\\", \\\"ci_low\\\")'),\n ('float(rec_main[\\\"coefficients\\\"][\\\"ci_high\\\"][0])', 'cf(rec_main, \\\"Intercept\\\", \\\"ci_high\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'t\\\\'][2])', 'cf(rec_main, \\\"x\\\", \\\"t\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'estimate\\\\'][1])', 'cf(rec_main, \\\"w\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'std_error\\\\'][1])', 'cf(rec_main, \\\"w\\\", \\\"std_error\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'t\\\\'][1])', 'cf(rec_main, \\\"w\\\", \\\"t\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'ci_low\\\\'][1])', 'cf(rec_main, \\\"w\\\", \\\"ci_low\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'ci_high\\\\'][1])', 'cf(rec_main, \\\"w\\\", \\\"ci_high\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'estimate\\\\'][0])', 'cf(rec_main, \\\"Intercept\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'std_error\\\\'][0])', 'cf(rec_main, \\\"Intercept\\\", \\\"std_error\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'t\\\\'][0])', 'cf(rec_main, \\\"Intercept\\\", \\\"t\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'ci_low\\\\'][0])', 'cf(rec_main, \\\"Intercept\\\", \\\"ci_low\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'ci_high\\\\'][0])', 'cf(rec_main, \\\"Intercept\\\", \\\"ci_high\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'ci_low\\\\'][2])', 'cf(rec_main, \\\"x\\\", \\\"ci_low\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'ci_high\\\\'][2])', 'cf(rec_main, \\\"x\\\", \\\"ci_high\\\")'),\n ('float(rec_main[\\\\'coefficients\\\\'][\\\\'p\\\\'][2])', 'cf(rec_main, \\\"x\\\", \\\"p\\\")'),\n ('float(rec_ols[\\\"coefficients\\\"][\\\"estimate\\\"][1])', 'cf(rec_ols, \\\"x\\\")'),\n ('float(rec_ols[\\\"coefficients\\\"][\\\"std_error\\\"][1])', 'cf(rec_ols, \\\"x\\\", \\\"std_error\\\")'),\n ('float(rec_ols[\\\\'coefficients\\\\'][\\\\'estimate\\\\'][1])', 'cf(rec_ols, \\\"x\\\")'),\n ('float(rec_ols[\\\\'coefficients\\\\'][\\\\'std_error\\\\'][1])', 'cf(rec_ols, \\\"x\\\", \\\"std_error\\\")'),\n ('float(rec_no_w[\\\"coefficients\\\"][\\\"estimate\\\"][2])', 'cf(rec_no_w, \\\"x\\\")'),\n ('float(rec_no_w[\\\"coefficients\\\"][\\\"std_error\\\"][2])', 'cf(rec_no_w, \\\"x\\\", \\\"std_error\\\")'),\n ('float(rec_no_w[\\\\'coefficients\\\\'][\\\\'estimate\\\\'][2])', 'cf(rec_no_w, \\\"x\\\")'),\n ('float(rec_no_w[\\\\'coefficients\\\\'][\\\\'std_error\\\\'][2])', 'cf(rec_no_w, \\\"x\\\", \\\"std_error\\\")'),\n ('float(rec_rf[\\\"coefficients\\\"][\\\"estimate\\\"][1])', 'cf(rec_rf, \\\"z\\\")'),\n ('float(rec_rf[\\\"coefficients\\\"][\\\"std_error\\\"][1])', 'cf(rec_rf, \\\"z\\\", \\\"std_error\\\")'),\n ('float(rec_rf[\\\\'coefficients\\\\'][\\\\'estimate\\\\'][1])', 'cf(rec_rf, \\\"z\\\")'),\n ('float(rec_rf[\\\\'coefficients\\\\'][\\\\'std_error\\\\'][1])', 'cf(rec_rf, \\\"z\\\", \\\"std_error\\\")'),\n]\nfor a,b in reps:\n    s = s.replace(a,b)\np.write_text(s)\nEOF\ngrep -n \\\"coefficients\\\\\\\"\\\\]\\\\[\\\" analysis.py | head -20; python analysis.py\"",
+      "exitCode": 0,
+      "outputHead": "104:    names = rec[\"coefficients\"][\"names\"]\n105:    return float(rec[\"coefficients\"][field][names.index(name)])\n[读取回执] data.csv：3000 行 × 4 列；表头 1 行，尾注 0 行，空行 0；未经用户确认（缓存）\n/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py:291: UserWarning: Glyph 23545 (\\N{CJK UNIFIED IDEOGRAPH-5BF9}) missing from font(s) DejaVu Sans.\n  fig.tight_layout()\n/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py:291: UserWarning: Glyph 22238 (\\N{CJK UNIFIED IDEOGRAPH-56DE}) missing from font(s) DejaVu Sans.\n  fig.tight_layout()\n/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py:291: UserWarning: Glyph 24402 (\\N{CJK UNIFIED IDEOGRAPH-5F52}) missing from font(s) DejaVu Sans.\n  fig.tight_layout()\n/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py:291: UserWarning: Glyph 21518 (\\N{CJK UNIFIED IDEOGRAPH-540E}) missing from font(s) DejaVu Sans.\n  fig.tight_layout()\n/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py:291: UserWarning: Glyph 30340 (\\N{CJK UNIFIED IDEOGRAPH-7684}) missing from font(s) DejaVu Sans.\n  fig.tight_layout()\n/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py:291: UserWarning: Glyph 27531 (\\N{CJK UNIFIED IDEOGRAPH-6B8B}) missing from font(s) DejaVu Sans.\n  fig.tight_layout()\n/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs/analysis.py:291: UserWarning: Glyph 24046 (\\N{CJK UNIFIED IDEOGRAPH-5DEE}) missing from font(s) DejaVu Sans.\n  fig.tight_layout()\n/private/var/folders/l"
+    },
+    {
+      "command": "/bin/zsh -lc 'cat validation/ar_crosscheck.json validation/ar_recovery.json; echo \"---\"; cat results/diagnostics.json | head -60; echo \"---\"; cat sample_flow.json'",
+      "exitCode": 0,
+      "outputHead": "{\n  \"abs_diff\": 2.2737367544323206e-13,\n  \"kind\": \"crosscheck\",\n  \"name\": \"Anderson–Rubin 统计量（beta0=0，HC1）\",\n  \"passed\": true,\n  \"reference\": 165.3385390884144,\n  \"reference_name\": \"statsmodels OLS HC1 下 z 系数的 Wald 统计量\",\n  \"schema\": \"validation\",\n  \"tol\": 1e-08,\n  \"value\": 165.33853908841462,\n  \"version\": 1\n}\n{\n  \"bias\": -0.003478021124381725,\n  \"kind\": \"recovery\",\n  \"mc_se_of_mean\": 0.0037766523399075155,\n  \"mean_estimate\": 0.4965219788756183,\n  \"name\": \"AR 95% 置信区间中点（真实 beta=0.5）\",\n  \"passed\": true,\n  \"reps\": 200,\n  \"schema\": \"validation\",\n  \"sd\": 0.053409929594652926,\n  \"seed\": 20240601,\n  \"tol\": 0.05,\n  \"truth\": 0.5,\n  \"version\": 1\n}\n---\n{\n  \"ar\": {\n    \"ci95_high\": 0.5794614532461044,\n    \"ci95_low\": 0.44773957069616915,\n    \"crit\": 3.8414588206941205,\n    \"note\": \"AR 置信集由网格+求根反演；HC1 加权，弱工具稳健。\",\n    \"p_at_zero\": 7.715379798348423e-38,\n    \"stat_at_zero\": 165.33853908841462\n  },\n  \"effective_F\": {\n    \"computed\": false,\n    \"note\": \"Montiel Olea–Pflueger 有效 F 无现成库实现，未计算；改用 AR 置信集作弱工具稳健推断\"\n  },\n  \"first_stage\": {\n    \"coef_z\": 0.8051633698054486,\n    \"controls\": [\n      \"w\"\n    ],\n    \"dependent_first_stage\": \"x\",\n    \"f_df\": [\n      1,\n      2997\n    ],\n    \"f_p_hc1_pyfixest\": 0.0,\n    \"f_p_robust_linearmodels\": 0.0,\n    \"f_stat_hc1_pyfixest\": 1550.333693994277,\n    \"f_stat_robust_linearmodels_chi2\": 1551.885579573843,\n    \"first_stage_r2\": 0.3761164042406959,\n    \"instrument\": \"z\",\n    \"nobs\": 3000,\n    \"note\": \"恰好识别（1 个内生变量、1 个工具），无过度识别检验；F 为第一阶段剔除 z 的联合检验。\",\n    \"p_z\": 0.0,\n    \"partial_r2\": 0.33751985243707283,\n    \"se_z_hc1\": 0.020448968969751097,\n    \"t_z\": 39.374277059957265\n  },\n  \"iv_no_controls\": {\n    \"beta_x\": 0.5067832885098316,\n    \"se_x_hc1\": 0.03520703254764404\n  },\n  \"linearmodels_crosscheck\": {\n    \"beta_x\": 0.5147436577667247,\n    \"se_x_robust\": 0.0335396430894866\n  },\n  \"main\": {\n    \"beta_w\": 0.43949477977571316,\n    \"beta_x\": 0.5147436577667251,\n    \"ci_high\": 0.5805396152848519,\n    \"ci_low\": 0.4489477002485984,\n    \"p_x\": 0.0,\n    \"r2\": n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nfrom pathlib import Path\np = Path(\\\"analysis.py\\\"); s = p.read_text()\nrepl = {\n 'ax.set_xlabel(\\\"z 对 (1, w) 回归后的残差\\\")': 'ax.set_xlabel(\\\"Residualized z (after regressing on 1 and w)\\\")',\n 'ax.set_ylabel(\\\"x 对 (1, w) 回归后的残差\\\")': 'ax.set_ylabel(\\\"Residualized x (after regressing on 1 and w)\\\")',\n 'ax.set_title(f\\\"第一阶段偏残差图：斜率 {slope:.3f}，偏 R² {partial_r2:.3f}\\\")': 'ax.set_title(f\\\"First stage, partial residuals: slope {slope:.3f}, partial R2 {partial_r2:.3f}\\\")',\n 'ax.plot(bg, stats_grid, color=\\\"#4C72B0\\\", lw=1.8, label=\\\"AR 统计量\\\")': 'ax.plot(bg, stats_grid, color=\\\"#4C72B0\\\", lw=1.8, label=\\\"AR statistic\\\")',\n 'ax.axhline(CRIT_95, color=\\\"grey\\\", ls=\\\"--\\\", lw=1, label=\\\"95% 临界值 3.84\\\")': 'ax.axhline(CRIT_95, color=\\\"grey\\\", ls=\\\"--\\\", lw=1, label=\\\"95% critical value 3.84\\\")',\n 'ax.axvspan(ar_lo, ar_hi, color=\\\"#4C72B0\\\", alpha=0.15, label=\\\"AR 95% 置信集\\\")': 'ax.axvspan(ar_lo, ar_hi, color=\\\"#4C72B0\\\", alpha=0.15, label=\\\"AR 95% confidence set\\\")',\n 'ax.axvline(beta_hat, color=\\\"#C44E52\\\", lw=1.2, label=f\\\"2SLS 点估计 {beta_hat:.3f}\\\")': 'ax.axvline(beta_hat, color=\\\"#C44E52\\\", lw=1.2, label=f\\\"2SLS point estimate {beta_hat:.3f}\\\")',\n 'ax.set_xlabel(\\\"beta（x 的系数）\\\")': 'ax.set_xlabel(\\\"beta (coefficient on x)\\\")',\n 'ax.set_ylabel(\\\"AR 统计量\\\")': 'ax.set_ylabel(\\\"AR statistic\\\")',\n 'ax.set_title(\\\"弱工具稳健的 Anderson–Rubin 置信集\\\")': 'ax.set_title(\\\"Weak-IV-robust Anderson-Rubin confidence set\\\")',\n}\nfor a,b in repl.items():\n    assert a in s, a\n    s = s.replace(a,b)\np.write_text(s)\nEOF\npython analysis.py 2>&1 | tail -3\"",
+      "exitCode": 0,
+      "outputHead": "[读取回执] data.csv：3000 行 × 4 列；表头 1 行，尾注 0 行，空行 0；未经用户确认（缓存）\ndone 0.5147436577667251 0.033556425498887814 1550.333693994277 0.44773957069616915 0.5794614532461044\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cat report.md; echo \"======\"; cat sample_ledger.md; echo \"======\"; ls -R results figures validation | head -40'",
+      "exitCode": 0,
+      "outputHead": "# 以 z 为工具变量估计 x 对 y 的因果效应\n\n## 设定\n\n- 被解释变量：`y`；内生解释变量：`x`；工具变量：`z`；控制变量：`w`（含常数项）。\n- 估计量：两阶段最小二乘（2SLS）。主规格 `y ~ w | 0 | x ~ z`。\n- 推断：异方差稳健 HC1 标准误，不聚类（数据无实体/时间标识）。\n- 识别假设：z 与 x 相关（第一阶段可检验）；z 只通过 x 影响 y（排他性，设计假设，不可检验）。\n\n## 样本\n\n- 原始数据 3000 行 × 4 列，y/x/z/w 均无缺失，无完全重复行；全部 3000 行进入估计，未缩尾、未删样本。\n- 单截面，无面板结构。\n\n## 主结果（2SLS，N = 3000）\n\n| 变量 | 系数 | HC1 标准误 | t | 95% 置信区间 |\n|---|---|---|---|---|\n| x（内生） | 0.515 | 0.034 | 15.34 | [0.449, 0.581] |\n| w | 0.439 | 0.028 | 15.50 | [0.384, 0.495] |\n| 常数项 | -0.003 | 0.026 | -0.12 | [-0.054, 0.048] |\n\n2SLS 估计 x 的系数为 **0.515**（HC1 标准误 0.034，p < 1e-10）。\nlinearmodels 独立实现给出 0.515（稳健标准误 0.034），与 pyfixest 结果一致到小数点后三位。\n\n## 工具变量相关性强弱\n\n- 第一阶段（x 对 z、w）中 z 的系数为 0.805（HC1 标准误 0.020，t = 39.4）。\n- 偏 R² = 0.338；第一阶段 F（剔除 z，HC1）= **1550.3**（df = 1, 2997；p < 1e-10）。\n- linearmodels 报告的稳健第一阶段统计量 = 1551.9（chi2(1)，p < 1e-10）。\n- 判断：z 与 x 的相关性**很强**（偏 R² 约 33.8%，F 远超常用经验阈值 10）。F>10 只是筛查规则，不能替代弱工具稳健推断，下面另报 Anderson–Rubin 置信集。\n\n## 内生性与其他诊断\n\n- Wu–Hausman 内生性检验：统计量 112.73，p < 1e-10，拒绝“x 外生”，支持使用 IV。\n- 对照 OLS（y ~ x + w）：x 系数 0.780（HC1 标准误 0.018）；2SLS 为 0.515，两者差异与内生性检验一致。\n- 过度识别检验：只有一个工具变量，模型恰好识别，Sargan/Hansen 统计量不可计算；因此无法用数据检验排他性。\n- 弱工具稳健推断：AR 95% 置信集为 [0.448, 0.579]，与基于稳健标准误的 Wald 区间 [0.449, 0.581] 几乎重合；AR 检验 beta=0 的统计量 165.3（p < 1e-10）。工具很强时两者一致符合预期。\n\n## 稳健性\n\n- 不含 w 的 2SLS：x 系数 0.507（HC1 标准误 0.035）。\n- 简约式 y ~ z + w：z 系数 0.414（HC1 标准误 0.032）。\n\n## 解释与局限\n\n- 2SLS 系数应解释为**局部平均处理效应（LATE）**：即对“受 z 影响而改变 x”的那部分观测而言的效应，不是全样本的平均效应。\n- 排他性（z 只通过 x 影响 y）无法用数据检验，只能靠制度/设计论证；若 z 直接影响 y，则上述系数不成立。\n- 单截面、单工具，无法做过度识别检验；也没有聚类结构，标准误仅对异方差稳健，不对空间/组内相关稳健。\n- 未计算 Montiel Olea–Pflueger 有效 F（无现成库实现），以 AR 置信集替代弱工具稳健推断。\n======\n# 样本与决定账本\n\n## 读取回执\n\n- 文件：`data.csv`（csv，编码 utf-8-sig，分隔符 `,`）\n- 行 × 列：3000 × 4；表头 1 行，尾注 0 行\n- 用户确认：False\n- 警告：无\n- 列解析：{\"y\": {\"textNumbers\": 3000, \"type\": \"number\"}, \"x\": {\"textNumbers\": 3000, \"type\": \"number\"}, \"z\": {\"textNumbers\": 3000, \"type\": \"number\"}, \"w\": {\"textNumbers\": 3000, \"type\": \"number\"}}\n\n## 样本流转\n\n| 步骤 | 说明 | 行数 |\n|---|---|---|\n| 原始数据 | data.csv 全部读入 | 30"
+    },
+    {
+      "command": "/bin/zsh -lc \"mkdir -p /tmp/repro_iv2/outputs /tmp/repro_iv2/inputs && cp ../inputs/data.csv /tmp/repro_iv2/inputs/ && cp analysis.py /tmp/repro_iv2/outputs/ && cd /tmp/repro_iv2/outputs && python analysis.py 2>&1 | tail -2 && python - <<'EOF'\nimport hashlib, pathlib\na = pathlib.Path(\\\"/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs\\\")\nb = pathlib.Path(\\\"/tmp/repro_iv2/outputs\\\")\nfor f in sorted(a.rglob(\\\"*\\\")):\n    if f.is_file() and f.suffix in {\\\".json\\\", \\\".csv\\\", \\\".md\\\"} and \\\".mplconfig\\\" not in str(f):\n        rel = f.relative_to(a); g = b / rel\n        ha = hashlib.sha256(f.read_bytes()).hexdigest()[:12]\n        hb = hashlib.sha256(g.read_bytes()).hexdigest()[:12] if g.exists() else \\\"MISSING\\\"\n        print((\\\"OK \\\" if ha==hb else \\\"DIFF\\\"), rel, ha, hb)\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: 'figures/first_stage_partial.png'\nOK  .ks-cache/01e15913fbba20623d1b1b32.json 2e55f325a7e2 2e55f325a7e2\nOK  data_correlation.csv cdec5667c415 cdec5667c415\nOK  data_summary.csv 32a4823e2400 32a4823e2400\nDIFF read_receipt.json d32090f14053 b4b03cc8047a\nDIFF report.md 07e25e1d122d MISSING\nOK  results/diagnostics.json 578da9035033 578da9035033\nOK  results/first_stage_table.csv a4d688ab66e3 a4d688ab66e3\nOK  results/iv_main.csv 11ec25e4068b 11ec25e4068b\nOK  results/iv_main.json caff31c05c52 caff31c05c52\nOK  results/iv_no_controls.csv 9826610436ac 9826610436ac\nOK  results/iv_no_controls.json c1673835ad41 c1673835ad41\nOK  results/ols_main.csv 7760f37ead35 7760f37ead35\nOK  results/ols_main.json 07a53c911bb7 07a53c911bb7\nOK  results/reduced_form.csv 41a639c353e1 41a639c353e1\nOK  results/reduced_form.json 1627a6b8b14a 1627a6b8b14a\nOK  sample_flow.json 808c2259905d 808c2259905d\nDIFF sample_ledger.md d6b0092da668 MISSING\nOK  validation/ar_crosscheck.json be68681d84fa be68681d84fa\nOK  validation/ar_recovery.json 9a3900888724 9a3900888724\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"diff <(python -c \\\"import json;print(json.dumps(json.load(open('read_receipt.json')),indent=1,sort_keys=True,ensure_ascii=False))\\\") <(python -c \\\"import json;print(json.dumps(json.load(open('/tmp/repro_iv2/outputs/read_receipt.json')),indent=1,sort_keys=True,ensure_ascii=False))\\\") | head -20\"",
+      "exitCode": 0,
+      "outputHead": "27c27\n<  \"fromCache\": true,\n---\n>  \"fromCache\": false,\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nfrom pathlib import Path\np = Path(\\\"analysis.py\\\"); s = p.read_text()\nold = 'CRIT_95 = float(stats.chi2.ppf(0.95, 1))\\\\n'\nnew = 'CRIT_95 = float(stats.chi2.ppf(0.95, 1))\\\\nfor _d in (\\\"results\\\", \\\"figures\\\", \\\"validation\\\"):\\\\n    Path(_d).mkdir(parents=True, exist_ok=True)\\\\n'\nassert old in s; s = s.replace(old, new, 1)\nold2 = 'receipt = df.attrs.get(\\\"read_receipt\\\", {})\\\\njdump(receipt, OUT / \\\"read_receipt.json\\\")'\nnew2 = 'receipt = df.attrs.get(\\\"read_receipt\\\", {})\\\\nreceipt_out = {k: v for k, v in receipt.items() if k \"'!= \"fromCache\"}'\"\\\\njdump(receipt_out, OUT / \\\"read_receipt.json\\\")'\nassert old2 in s; s = s.replace(old2, new2, 1)\np.write_text(s)\nEOF\npython analysis.py 2>&1 | tail -1\"",
+      "exitCode": 0,
+      "outputHead": "done 0.5147436577667251 0.033556425498887814 1550.333693994277 0.44773957069616915 0.5794614532461044\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"mkdir -p /tmp/repro_iv3/outputs /tmp/repro_iv3/inputs && cp ../inputs/data.csv /tmp/repro_iv3/inputs/ && cp analysis.py /tmp/repro_iv3/outputs/ && cd /tmp/repro_iv3/outputs && python analysis.py 2>&1 | tail -1 && python - <<'EOF'\nimport hashlib, pathlib\na = pathlib.Path(\\\"/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs\\\")\nb = pathlib.Path(\\\"/tmp/repro_iv3/outputs\\\")\nbad = 0\nfor f in sorted(a.rglob(\\\"*\\\")):\n    if f.is_file() and f.suffix in {\\\".json\\\", \\\".csv\\\", \\\".md\\\"} and \\\".ks-cache\\\" not in str(f) and \\\".mplconfig\\\" not in str(f):\n        rel = f.relative_to(a); g = b / rel\n        ha = hashlib.sha256(f.read_bytes()).hexdigest()\n        hb = hashlib.sha256(g.read_bytes()).hexdigest() if g.exists() else \\\"MISSING\\\"\n        ok = ha == hb\n        bad += (not ok)\n        print((\\\"OK  \\\" if ok else \\\"DIFF\\\"), rel)\nprint(\\\"bad:\\\", bad)\nEOF\"",
+      "exitCode": 0,
+      "outputHead": "done 0.5147436577667251 0.033556425498887814 1550.333693994277 0.44773957069616915 0.5794614532461044\nOK   data_correlation.csv\nOK   data_summary.csv\nOK   read_receipt.json\nOK   report.md\nOK   results/diagnostics.json\nOK   results/first_stage_table.csv\nOK   results/iv_main.csv\nOK   results/iv_main.json\nOK   results/iv_no_controls.csv\nOK   results/iv_no_controls.json\nOK   results/ols_main.csv\nOK   results/ols_main.json\nOK   results/reduced_form.csv\nOK   results/reduced_form.json\nOK   sample_flow.json\nOK   sample_ledger.md\nOK   validation/ar_crosscheck.json\nOK   validation/ar_recovery.json\nbad: 0\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"python - <<'EOF'\nfrom pathlib import Path\np = Path(\\\"analysis.py\\\"); s = p.read_text()\nold = 'fs_tidy.to_csv(OUT / \\\"results/first_stage_table.csv\\\", encoding=\\\"utf-8\\\")\\\\n'\nnew = '''fs_tidy.to_csv(OUT / \\\"results/first_stage_table.csv\\\", encoding=\\\"utf-8\\\")\npd.DataFrame(\n    {\n        \\\"metric\\\": [\\\"coef_z\\\", \\\"se_z_hc1\\\", \\\"t_z\\\", \\\"p_z\\\", \\\"partial_r2\\\", \\\"first_stage_r2\\\",\n                   \\\"f_stat_hc1\\\", \\\"f_p_hc1\\\", \\\"f_df1\\\", \\\"f_df2\\\", \\\"F_robust_linearmodels_chi2\\\", \\\"F_p_linearmodels\\\"],\n        \\\"value\\\": [first_stage[\\\"coef_z\\\"], first_stage[\\\"se_z_hc1\\\"], first_stage[\\\"t_z\\\"], first_stage[\\\"p_z\\\"],\n                  partial_r2, fs_r2, f_stat, f_p, 1, int(len(df)) - 3, lm_F, lm_F_p],\n    }\n).to_csv(OUT / \\\"results/first_stage_summary.csv\\\", index=False, encoding=\\\"utf-8\\\")\n'''\nassert old in s; s = s.replace(old, new, 1)\nold2 = '- 用户确认：{receipt.get(\\\\'confirmedByUser\\\\')}'\nnew2 = '- 界面确认读取方式（read.json）：{receipt.get(\\\\'confirmedByUser\\\\')}（CSV 无工作簿结构，按默认表头 1 行、逗号分隔、UTF-8 解析）'\nassert old2 in s; s = s.replace(old2, new2, 1)\np.write_text(s)\nEOF\npython analysis.py 2>&1 | tail -1 && cat results/first_stage_summary.csv\"",
+      "exitCode": 0,
+      "outputHead": "done 0.5147436577667251 0.033556425498887814 1550.333693994277 0.44773957069616915 0.5794614532461044\nmetric,value\ncoef_z,0.8051633698054486\nse_z_hc1,0.020448968969751097\nt_z,39.374277059957265\np_z,0.0\npartial_r2,0.33751985243707283\nfirst_stage_r2,0.3761164042406959\nf_stat_hc1,1550.333693994277\nf_p_hc1,0.0\nf_df1,1.0\nf_df2,2997.0\nF_robust_linearmodels_chi2,1551.885579573843\nF_p_linearmodels,0.0\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cat decisions.jsonl; echo ---; sed -n '1,12p' sample_ledger.md; echo ---; python -c \\\"\nimport json;d=json.load(open('results/iv_main.json'));print(d['nobs'],d['clusters'],d['coefficients']['names'])\\\"\"",
+      "exitCode": 0,
+      "outputHead": "cat: decisions.jsonl: No such file or directory\n---\n# 样本与决定账本\n\n## 读取回执\n\n- 文件：`data.csv`（csv，编码 utf-8-sig，分隔符 `,`）\n- 行 × 列：3000 × 4；表头 1 行，尾注 0 行\n- 界面确认读取方式（read.json）：False（CSV 无工作簿结构，按默认表头 1 行、逗号分隔、UTF-8 解析）\n- 警告：无\n- 列解析：{\"y\": {\"textNumbers\": 3000, \"type\": \"number\"}, \"x\": {\"textNumbers\": 3000, \"type\": \"number\"}, \"z\": {\"textNumbers\": 3000, \"type\": \"number\"}, \"w\": {\"textNumbers\": 3000, \"type\": \"number\"}}\n\n## 样本流转\n\n---\n3000 {'counts': {}, 'note': '非聚类标准误', 'variables': []} ['Intercept', 'w', 'x']\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"mkdir -p /tmp/repro_iv4/outputs /tmp/repro_iv4/inputs && cp ../inputs/data.csv /tmp/repro_iv4/inputs/ && cp analysis.py /tmp/repro_iv4/outputs/ && cd /tmp/repro_iv4/outputs && python analysis.py 2>&1 | tail -1 && python - <<'EOF'\nimport hashlib, pathlib\na = pathlib.Path(\\\"/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-hMBqo7/workspaces/c8f59627-c597-4862-9817-d82338965cc9/outputs\\\")\nb = pathlib.Path(\\\"/tmp/repro_iv4/outputs\\\")\nbad=[]\nfor f in sorted(a.rglob(\\\"*\\\")):\n    if f.is_file() and f.suffix in {\\\".json\\\",\\\".csv\\\",\\\".md\\\",\\\".jsonl\\\"} and \\\".ks-cache\\\" not in str(f) and \\\".mplconfig\\\" not in str(f):\n        rel=f.relative_to(a); g=b/rel\n        ha=hashlib.sha256(f.read_bytes()).hexdigest(); hb=hashlib.sha256(g.read_bytes()).hexdigest() if g.exists() else \\\"MISSING\\\"\n        if ha\"'!=hb: bad.append(str(rel))\nprint(\"mismatches:\", bad)\nEOF'",
+      "exitCode": 0,
+      "outputHead": "done 0.5147436577667251 0.033556425498887814 1550.333693994277 0.44773957069616915 0.5794614532461044\nmismatches: []\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'ls -la; python -c \"\nfrom killstata_econometrics_engine import ledger; print(ledger.LEDGER_FILE)\"'",
+      "exitCode": 0,
+      "outputHead": "total 88\ndrwx------@ 15 cw  staff    480 Nov 12 03:52 .\ndrwx------@ 11 cw  staff    352 Nov 12 03:51 ..\ndrwxr-xr-x@  4 cw  staff    128 Nov 12 03:49 .ks-cache\ndrwxr-xr-x@  3 cw  staff     96 Nov 12 03:51 .mplconfig\n-rw-r--r--@  1 cw  staff  18601 Nov 12 03:54 analysis.py\n-rw-r--r--@  1 cw  staff    271 Nov 12 03:54 data_correlation.csv\n-rw-r--r--@  1 cw  staff    632 Nov 12 03:54 data_summary.csv\ndrwxr-xr-x@  4 cw  staff    128 Nov 12 03:52 figures\ndrwxr-xr-x@  3 cw  staff     96 Nov 12 03:51 ledger\n-rw-r--r--@  1 cw  staff    787 Nov 12 03:54 read_receipt.json\n-rw-r--r--@  1 cw  staff   3054 Nov 12 03:54 report.md\ndrwxr-xr-x@ 13 cw  staff    416 Nov 12 03:54 results\n-rw-r--r--@  1 cw  staff    386 Nov 12 03:54 sample_flow.json\n-rw-r--r--@  1 cw  staff   1162 Nov 12 03:54 sample_ledger.md\ndrwxr-xr-x@  4 cw  staff    128 Nov 12 03:52 validation\nledger/decisions.jsonl\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cat ledger/decisions.jsonl'",
+      "exitCode": 0,
+      "outputHead": "{\"basis\": \"样本流转：原始数据（data.csv，单截面）\", \"content\": \"无删样本：3000 行全部进入估计；缺失={'y': 0, 'x': 0, 'z': 0, 'w': 0}，完全重复行=0\", \"impact\": \"3000 → 3000 行\", \"kind\": \"sample_filter\"}\n{\"basis\": \"用户指定 x 内生、z 为工具变量、w 为控制变量；推断口径为规格卡默认（单截面无聚类变量），已获用户确认\", \"content\": \"主规格：2SLS，y 对 x（内生，工具 z），控制 w，含常数项；异方差稳健 HC1 标准误\", \"impact\": \"N=3000，无缺失/重复，不做缩尾\", \"kind\": \"main_spec\", \"user_quote\": \"x 可能是内生的，z 可以作为 x 的工具变量，w 是控制变量。\"}\n{\"basis\": \"数据只有 y/x/z/w 四列，无实体或时间标识，无法聚类；采用规格卡默认口径\", \"content\": \"异方差稳健标准误（pyfixest HC1；linearmodels robust 作交叉核对），不聚类\", \"impact\": \"标准误按 HC1 计算，自由度 n-k\", \"kind\": \"inference\"}\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"ls -l report.md sample_ledger.md sample_flow.json read_receipt.json results/ figures/ validation/ ledger/ | sed -n '1,60p'\"",
+      "exitCode": 0,
+      "outputHead": "-rw-r--r--@ 1 cw  staff   787 Nov 12 03:54 read_receipt.json\n-rw-r--r--@ 1 cw  staff  3054 Nov 12 03:54 report.md\n-rw-r--r--@ 1 cw  staff   386 Nov 12 03:54 sample_flow.json\n-rw-r--r--@ 1 cw  staff  1162 Nov 12 03:54 sample_ledger.md\n\nfigures/:\ntotal 656\n-rw-r--r--@ 1 cw  staff   67347 Nov 12 03:54 ar_ci.png\n-rw-r--r--@ 1 cw  staff  200955 Nov 12 03:54 first_stage_partial.png\n\nledger/:\ntotal 8\n-rw-r--r--@ 1 cw  staff  987 Nov 12 03:51 decisions.jsonl\n\nresults/:\ntotal 376\n-rw-r--r--@ 1 cw  staff   2028 Nov 12 03:54 diagnostics.json\n-rw-r--r--@ 1 cw  staff    295 Nov 12 03:54 first_stage_summary.csv\n-rw-r--r--@ 1 cw  staff    397 Nov 12 03:54 first_stage_table.csv\n-rw-r--r--@ 1 cw  staff    388 Nov 12 03:54 iv_main.csv\n-rw-r--r--@ 1 cw  staff  37803 Nov 12 03:54 iv_main.json\n-rw-r--r--@ 1 cw  staff    281 Nov 12 03:54 iv_no_controls.csv\n-rw-r--r--@ 1 cw  staff  37445 Nov 12 03:54 iv_no_controls.json\n-rw-r--r--@ 1 cw  staff    387 Nov 12 03:54 ols_main.csv\n-rw-r--r--@ 1 cw  staff  37806 Nov 12 03:54 ols_main.json\n-rw-r--r--@ 1 cw  staff    379 Nov 12 03:54 reduced_form.csv\n-rw-r--r--@ 1 cw  staff  37789 Nov 12 03:54 reduced_form.json\n\nvalidation/:\ntotal 16\n-rw-r--r--@ 1 cw  staff  339 Nov 12 03:54 ar_crosscheck.json\n-rw-r--r--@ 1 cw  staff  355 Nov 12 03:54 ar_recovery.json\n"
+    }
+  ],
+  "firstQuestionBeforeFirstCommand": false,
+  "outputs": [
+    {
+      "name": ".ks-cache",
+      "size": 128
+    },
+    {
+      "name": "ledger",
+      "size": 96
+    },
+    {
+      "name": "analysis.py",
+      "size": 18601
+    },
+    {
+      "name": "report.md",
+      "size": 3054
+    },
+    {
+      "name": ".mplconfig",
+      "size": 96
+    },
+    {
+      "name": "data_summary.csv",
+      "size": 632
+    },
+    {
+      "name": "sample_flow.json",
+      "size": 386
+    },
+    {
+      "name": "results",
+      "size": 416
+    },
+    {
+      "name": "figures",
+      "size": 128
+    },
+    {
+      "name": "read_receipt.json",
+      "size": 787
+    },
+    {
+      "name": "sample_ledger.md",
+      "size": 1162
+    },
+    {
+      "name": "data_correlation.csv",
+      "size": 271
+    },
+    {
+      "name": "validation",
+      "size": 128
+    }
+  ],
+  "elapsedS": 438,
+  "usage": {
+    "total": {
+      "totalTokens": 1882471,
+      "inputTokens": 1846646,
+      "cachedInputTokens": 1799936,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 35825,
+      "reasoningOutputTokens": 12823
+    },
+    "last": {
+      "totalTokens": 82620,
+      "inputTokens": 81968,
+      "cachedInputTokens": 81280,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 652,
+      "reasoningOutputTokens": 29
+    },
+    "modelContextWindow": 996147
+  }
+}

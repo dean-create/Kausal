@@ -1,0 +1,13 @@
+{
+  "files": {
+    "apps/gateway/src/runtime-identity.ts": "9a58a67bef74426776c8a7ea1332cfa24367d55dc22ca58c03b0fa98af4266b2",
+    "packages/codex-client/src/rpc.ts": "a77d98aab80cce851bb0efbcc38c8105152fbd44bb3a099accfa9e17ed0b9c34",
+    "packages/codex-client/src/identity.ts": "329310c2eb748368fe6beddf5374f3acf74c49d087cb33dfb4016af801542454",
+    "apps/gateway/test/runtime-identity.test.ts": "77c4c85cdefcb7c807b27838f7348ad4936ac2ef59e10c20985410f8747d98fc",
+    "packages/codex-client/test/process-env.test.ts": "7e160764e28b49b9010f2b0a4d438e5d652c75909ecba98de319f40b51185511"
+  },
+  "baselineFiles": 20,
+  "candidatePinsVerified": 53,
+  "realProviderRequests": 0,
+  "scope": "runtime disk/CLI identity and equivalent SDK environment; no target/Worker/controller"
+}

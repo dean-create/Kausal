@@ -1,0 +1,9 @@
+{
+  "changed_functions": [
+    "_add_v2_fields"
+  ],
+  "other_writer_ast_identical": true,
+  "candidate_file_count": 127,
+  "writer_sha256": "f64c9789197e7a6c41d4e5c9a595a4666a85bed80eb295405e77702120f1ad3b",
+  "test_sha256": "eb9a9e6bc47bf8edab904fe36216a92043ca4c2ef02a9b510042bdb392d2df0f"
+}

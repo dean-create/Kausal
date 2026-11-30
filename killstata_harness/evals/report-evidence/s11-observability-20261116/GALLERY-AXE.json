@@ -1,0 +1,14 @@
+{
+  "light": {
+    "width": 375,
+    "scrollWidth": 360,
+    "states": 7,
+    "violations": []
+  },
+  "dark": {
+    "width": 375,
+    "scrollWidth": 360,
+    "states": 7,
+    "violations": []
+  }
+}

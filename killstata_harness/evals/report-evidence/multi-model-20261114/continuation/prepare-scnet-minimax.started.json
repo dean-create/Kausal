@@ -1,0 +1,22 @@
+{
+  "pid": 49058,
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/http402-continuation-prepare-20261114/Snapshot-multi-03/evals/runner/multi-model-driver.ts",
+    "--prepare-approved",
+    "--target",
+    "scnet-minimax",
+    "--reviewed-sha256",
+    "dd2d030b68b131d2baa26efb5fe9b40e4723af6ad9a7806960aeec00dcbe5851"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/http402-continuation-prepare-20261114/Snapshot-multi-03",
+  "environmentWithoutSecret": {
+    "HOME": "/Users/cw",
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "temporarySecretEnvironment": false
+}

@@ -1,0 +1,25 @@
+{
+  "kind": "did",
+  "n": 2000,
+  "coef": {
+    "did": 0.9281284754326209
+  },
+  "se": {
+    "cluster_plain": {
+      "did": 0.10322502748461314
+    },
+    "cluster_G/(G-1)": {
+      "did": 0.10348406183790572
+    },
+    "cluster_stata_dummy": {
+      "did": 0.10935870238133726
+    },
+    "linearmodels_clustered": {
+      "did": 0.1091122444941289
+    },
+    "pyfixest_CRV1": {
+      "did": 0.10374387661247536
+    }
+  },
+  "reference_doubtful": false
+}

@@ -1,0 +1,16 @@
+services:
+  alpha:
+    image: killstata-harness:phase1-alpha
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.alpha
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - alpha-data:/data
+
+volumes:
+  alpha-data:

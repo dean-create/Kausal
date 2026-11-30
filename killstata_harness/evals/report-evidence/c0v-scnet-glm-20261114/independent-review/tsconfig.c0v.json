@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [
+      "node",
+      "bun-types"
+    ],
+    "typeRoots": [
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-independent-review-20261114/source/node_modules/@types",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-independent-review-20261114/source/node_modules"
+    ],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable",
+      "DOM.AsyncIterable"
+    ]
+  },
+  "include": [
+    "source/apps/gateway/**/*.ts",
+    "source/evals/runner/**/*.ts",
+    "source/packages/codex-client/**/*.ts",
+    "source/packages/model-adapter/**/*.ts",
+    "source/packages/contract/**/*.ts"
+  ]
+}

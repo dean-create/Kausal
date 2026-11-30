@@ -1,0 +1,14 @@
+{
+  "cleanup": true,
+  "requests": 0,
+  "previews": 1,
+  "native": [
+    {
+      "pid": 45304,
+      "exit": 0
+    }
+  ],
+  "ledgerUnchanged": true,
+  "drift": [],
+  "acknowledged": true
+}

@@ -1,0 +1,25 @@
+{
+  "targets": [
+    {
+      "path": "apps/gateway/src/execution-plan.ts",
+      "beforeSHA256": null,
+      "afterSHA256": "e4374731a14d25a7bed3d3bbdb44d011ad86c9cbe1b13cb8325d89679e8b8a0d"
+    },
+    {
+      "path": "apps/gateway/src/ledger.ts",
+      "beforeSHA256": "af20e233eafb7ba8b6d467265ad260849e2365136e878d55ed71f9c65d59f3d2",
+      "afterSHA256": "4d512ccf54d8dd64fb8c9bb003bb48397d210ace06a4b42db66bf27082aab3da"
+    },
+    {
+      "path": "apps/gateway/test/execution-plan.test.ts",
+      "beforeSHA256": null,
+      "afterSHA256": "9c44d2ffb61d823bcd4142249091825ec6f8293c83236bdbe0497d0f34d8d155"
+    }
+  ],
+  "patchSHA256": "66355e7ab6fb0e00bd6104dc26cfda60bf443d2b9476941836e85583e7c81b55",
+  "sharedTypes": {
+    "packages/contract/src/execution-plan.ts": "732c7eba77243012b720b8266ade88864fee83239f33f46958aff065b9eab58d",
+    "packages/contract/src/index.ts": "5fe43cac439ec516ada6a894d89af90c6b765209d04ef8a9c7654a22c90d0a24",
+    "packages/contract/src/data-profile.ts": "7aa88bed606f22300f6dde174a11510df4a3240c9369605eec967a4e4236cc64"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "source": "diagnostic tool result before KILLSTATA_RUNTIME_DIR correction",
+  "exitCode": 71,
+  "stdout": "",
+  "stderr": "sandbox-exec: execvp() of '/Users/cw/.killstata-harness/runtime/venv/bin/python' failed: Operation not permitted\n",
+  "config": "source/.cache/probe-worker-98y08f/probes/040165a0-2f77-4974-84f7-6390f462edc5/codex-home/config.toml"
+}

@@ -1,0 +1,38 @@
+{
+  "findings": [],
+  "related": {
+    "passed": 49,
+    "failed": 0,
+    "subtestsPassed": 46,
+    "expectedWarnings": 1
+  },
+  "independent": {
+    "passed": 3,
+    "failed": 0
+  },
+  "priorityMutation": {
+    "exitCode": 1,
+    "failed": 1,
+    "failure": "wrong exog_names replaced original params.index; exact names assertion failed"
+  },
+  "candidatePinChecks": {
+    "candidate.patch": true,
+    "README.md": true,
+    "baseline.json": true,
+    "red.log": true,
+    "green.log": true,
+    "source/engine/src/killstata_econometrics_engine/save_result.py": true,
+    "source/engine/tests/test_result_metadata_statsmodels.py": true
+  },
+  "reviewSourceUnchanged": true,
+  "reviewSourceFilesChecked": 29,
+  "realBaselineFiles": 28,
+  "realBaselineDrift": [],
+  "changedFunctionsVersusCurrentBaseline": [
+    "_from_statsmodels"
+  ],
+  "producerSchemaVersion": 1,
+  "providerCalls": 0,
+  "productionFilesChanged": false,
+  "scope": "metadata labels only; no LM edits, inference/v2 migration or dependency changes"
+}

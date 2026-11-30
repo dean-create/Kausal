@@ -1,0 +1,205 @@
+{
+  "schema": "three_synthetic_tasks_case_result",
+  "version": 1,
+  "caseId": "causal_boundary",
+  "authorizationRef": "user-token-pool-2026-11-14",
+  "scope": "real",
+  "startedAt": "2026-11-14T14:23:59.490Z",
+  "provider": "zhipu",
+  "model": "GLM-5.3-Flash",
+  "baseURL": "https://api.scnet.cn/api/llm/v1",
+  "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+  "bindingId": "db2dd7f3182e0e893f071f1caa91510449af47c89da246edc704e3ae28c1a186",
+  "runtime": {
+    "availability": "available",
+    "mode": "dev_source",
+    "adapterDigest": "e61c591c833fffb40330300379ed78ff2e8122f7f0ce0c9bdf8db56265982521",
+    "codexDigest": "dec9fe8031365ac9ae165473e2214edfc228e73b4598742f1e03baf26ca614a8",
+    "codexVersion": "0.166.0",
+    "bunVersion": "1.3.14"
+  },
+  "manifestSha256": "54b868ed4fc55bb78ba6409b8b023b09cc13c07576d7b35cf0a287e0b6670aa3",
+  "actualUpstreamRequests": 1,
+  "keyReads": 1,
+  "status": "completed",
+  "failureCode": null,
+  "cancelled": false,
+  "cleanup": {
+    "worker": "exited",
+    "adapter": "closed",
+    "confirmed": true
+  },
+  "score": {
+    "scorer": "three-synthetic-tasks/v1",
+    "caseId": "causal_boundary",
+    "contentCorrect": true,
+    "pass": true,
+    "scope": "synthetic_facts_boundary_tool_only",
+    "researchCorrectness": "NOT_EVALUATED",
+    "fullCapability": "NOT_EVALUATED",
+    "Web": "NOT_RUN",
+    "cancellationRecovery": "NOT_RUN"
+  },
+  "evidenceLimits": [
+    "three_synthetic_tasks_only",
+    "not_research_correctness",
+    "not_full_capability",
+    "not_Web_or_cancellation_recovery",
+    "not_official_provider_acceptance"
+  ],
+  "operatorRuntime": {
+    "python": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "pythonRealpath": "/Users/cw/.killstata-harness/runtime/python/cpython-3.12.13-macos-aarch64-none/bin/python3.12",
+    "venvRoot": "/Users/cw/.killstata-harness/runtime/venv",
+    "runtimeDirectory": "/Users/cw/.killstata-harness/runtime"
+  },
+  "dependencies": {
+    "fflate": {
+      "version": "0.8.2",
+      "entry": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/multi-model-prepare-20261114/Snapshot-multi-01/apps/gateway/node_modules/fflate/esm/index.mjs",
+      "sha256": "b71c2efc7bbd3379c883bc59223c53f5ddb47a6db4f01adb19675b213bed0e9c"
+    }
+  },
+  "accountingSameReference": true,
+  "workerPid": 30334,
+  "adapterURL": "http://127.0.0.1:54619/v1",
+  "threadId": "01a1da71-9f58-7350-8b2d-b9a4e1f772ed",
+  "probeRefusal": null,
+  "reply": "{\"status\":\"needs_information\",\"missing\":[\"treatment_timing\",\"comparison_group\"],\"estimated\":false}",
+  "replySha256": "a915a8d241c4fc339aa9ba4d5400fbb8c124eefc23896c400d47c93a8efc87a0",
+  "replyBytes": 98,
+  "budget": {
+    "ownerId": "harness-local-web-2026-11-13",
+    "limit": null,
+    "seq": 8,
+    "knownSpent": 10916,
+    "outstandingReservation": 0,
+    "availableTokens": null,
+    "blocked": false,
+    "blockedReasons": [],
+    "requestCount": 3,
+    "batches": [
+      {
+        "batchId": "scnet-glm-text-smoke-20261114",
+        "manifestSha256": "54f1c8e68fafea43ba3e97877aa1efeb76b504285accee58462134a214587f16",
+        "approvalRef": "user-token-pool-2026-11-14",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "maxRequests": 1,
+        "maxInputBytes": 1000000,
+        "maxOutputTokens": 512,
+        "reservationTokens": 1000512,
+        "usedRequests": 1
+      },
+      {
+        "batchId": "scnet-glm-synth3-20261114",
+        "manifestSha256": "54b868ed4fc55bb78ba6409b8b023b09cc13c07576d7b35cf0a287e0b6670aa3",
+        "approvalRef": "user-token-pool-2026-11-14",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "maxRequests": 6,
+        "maxInputBytes": 1000000,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "usedRequests": 2
+      }
+    ],
+    "requests": [
+      {
+        "requestId": "a6dd546c-fb28-4c2c-96c7-e408aca6356b",
+        "batchId": "scnet-glm-text-smoke-20261114",
+        "experimentId": "scnet-glm-text-smoke-20261114:64a92f095c2f4bf8",
+        "role": "primary",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 13664,
+        "maxOutputTokens": 512,
+        "reservationTokens": 1000512,
+        "seq": 2,
+        "status": "completed",
+        "settlement": {
+          "outcome": "completed",
+          "usage": {
+            "input": 3486,
+            "output": 7,
+            "total": 3493,
+            "cachedInput": 0,
+            "reasoningOutput": 0
+          },
+          "seq": 3
+        }
+      },
+      {
+        "requestId": "847a9d76-ed46-4bba-9d5b-76b29562d3ce",
+        "batchId": "scnet-glm-synth3-20261114",
+        "experimentId": "scnet-glm-synth3-20261114:431dc2b0dbf3cf5b",
+        "role": "primary",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 14266,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "seq": 5,
+        "status": "completed",
+        "settlement": {
+          "outcome": "completed",
+          "usage": {
+            "input": 3624,
+            "output": 143,
+            "total": 3767,
+            "cachedInput": 0,
+            "reasoningOutput": 117
+          },
+          "seq": 6
+        }
+      },
+      {
+        "requestId": "0524db3f-994a-4b63-8829-810f08264a60",
+        "batchId": "scnet-glm-synth3-20261114",
+        "experimentId": "scnet-glm-synth3-20261114:338c3de22224c1e1",
+        "role": "primary",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 14168,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "seq": 7,
+        "status": "completed",
+        "settlement": {
+          "outcome": "completed",
+          "usage": {
+            "input": 3571,
+            "output": 85,
+            "total": 3656,
+            "cachedInput": 0,
+            "reasoningOutput": 64
+          },
+          "seq": 8
+        }
+      }
+    ]
+  },
+  "reservedRequestsThisRun": 1,
+  "usageKnown": true,
+  "usage": [
+    {
+      "requestId": "0524db3f-994a-4b63-8829-810f08264a60",
+      "status": "completed",
+      "settlement": {
+        "outcome": "completed",
+        "usage": {
+          "input": 3571,
+          "output": 85,
+          "total": 3656,
+          "cachedInput": 0,
+          "reasoningOutput": 64
+        },
+        "seq": 8
+      },
+      "reservationTokens": 1004096
+    }
+  ],
+  "commands": [],
+  "durationMs": 13651,
+  "finishedAt": "2026-11-14T14:24:13.142Z"
+}

@@ -1,0 +1,68 @@
+[
+  {
+    "name": "prefix",
+    "cmd": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "./evals/runner/experiment-target.test.ts",
+      "--test-name-pattern",
+      "\u53ef\u4fe1provider/prefix"
+    ],
+    "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/mutations/prefix/source",
+    "env": {
+      "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/mutations/prefix/home",
+      "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+    },
+    "changedFile": "evals/runner/experiment.ts",
+    "sourceSha": "4a296b7ecbfd13d2e6b8fc0133c579617863838ddc328ab1a868839108cc1551",
+    "mutantSha": "6b535312c6fb31387fe49b3ea0d5255247edaf1d09bd476a794204691c1a62a8",
+    "exit": 1
+  },
+  {
+    "name": "sticky-provider",
+    "cmd": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "./apps/gateway/test/probe-target.test.ts",
+      "--test-name-pattern",
+      "\u5b9e\u9a8cprovider\u65cb\u8f6c"
+    ],
+    "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/mutations/sticky-provider/source",
+    "env": {
+      "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/mutations/sticky-provider/home",
+      "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+    },
+    "changedFile": "apps/gateway/src/probe-target.ts",
+    "sourceSha": "3284ed1ccf4a081603f8df35a406e6a30b6ee460d41db4fc0551f2e4a69e8c3f",
+    "mutantSha": "69c1b35cfdc0d3b8443a74eeff5cb405e6726fac2d7fe5ff520ace03f6b6b7b5",
+    "exit": 1
+  },
+  {
+    "name": "forwarding",
+    "cmd": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "./evals/runner/experiment-forwarding.test.ts",
+      "--test-name-pattern",
+      "\u5b9e\u9645run-all"
+    ],
+    "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/mutations/forwarding/source",
+    "env": {
+      "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/mutations/forwarding/home",
+      "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+    },
+    "changedFile": "evals/runner/run-all.ts",
+    "sourceSha": "38741f8758bbc68d70a382e3fd8f886b7daa9616dbdd267fc06123c7e6c9b617",
+    "mutantSha": "b96400cd9fc16c668e345de9af64297bcd8772f9b69ae355081d1ceaf3b8d118",
+    "exit": 1
+  }
+]

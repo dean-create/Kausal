@@ -1,0 +1,13 @@
+{
+ "id": "c08-ambiguous",
+ "codeVersion": {
+  "head": "fbc4fdd0",
+  "dirtyFiles": 0
+ },
+ "failure": "turn_error:unexpected status 402 Payment Required: 模型服务返回 402：{\"error\":{\"message\":\"Insufficient Balance (request_id: be837590-5838-4d4c-aa79-b7aa4e54f872)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"invalid_request_error\"}}, url: http://127.0.0.1:63996/v1/responses",
+ "elapsedS": 16,
+ "usage": null,
+ "specCards": [],
+ "deliveries": [],
+ "finalText_head": ""
+}

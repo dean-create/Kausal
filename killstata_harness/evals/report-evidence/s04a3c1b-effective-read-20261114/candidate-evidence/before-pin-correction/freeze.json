@@ -1,0 +1,13 @@
+{
+  "baselineFiles": 130,
+  "candidateFiles": 131,
+  "changed": [
+    "engine/src/killstata_econometrics_engine/tables.py",
+    "engine/tests/test_table_read_metadata.py"
+  ],
+  "removed": [],
+  "baselineVsRealDrift": [],
+  "tablesSha256": "5dc1c7bec4c1bd6abf51a9418768ca12e8b16abc41581f0ff16e20577931f81d",
+  "newTestSha256": "4ff458c9ad85bbe75d3e0f714d2bdfbc88ed15cb3fe38150e7447a46c85a9416",
+  "candidateManifestSha256": "3e69cc3c0725d60d0dcdba358657c33f095b32fe50483d2c4cc90d8b31f02430"
+}

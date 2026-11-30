@@ -1,0 +1,13 @@
+{
+  "command": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "run",
+    "--cwd",
+    "apps/web",
+    "typecheck"
+  ],
+  "exitCode": 0,
+  "seconds": 1.687,
+  "realProviderRequests": 0
+}

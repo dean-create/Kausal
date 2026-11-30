@@ -1,0 +1,89 @@
+{
+ "id": "c04-cluster-region",
+ "codeVersion": {
+  "head": "fbc4fdd0",
+  "dirtyFiles": 0
+ },
+ "failure": "turn_error:unexpected status 402 Payment Required: 模型服务返回 402：{\"error\":{\"message\":\"Insufficient Balance (request_id: ec0b9abd-ae99-4484-b08c-65869d2fc123)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"invalid_request_error\"}}, url: http://127.0.0.1:63800/v1/responses",
+ "elapsedS": 122,
+ "usage": {
+  "total": {
+   "totalTokens": 375362,
+   "inputTokens": 366534,
+   "cachedInputTokens": 350848,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 8828,
+   "reasoningOutputTokens": 1172
+  },
+  "last": {
+   "totalTokens": 25092,
+   "inputTokens": 24653,
+   "cachedInputTokens": 24320,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 439,
+   "reasoningOutputTokens": 69
+  },
+  "modelContextWindow": 996147
+ },
+ "specCards": [
+  {
+   "id": "fd83fcf8-51d0-47a1-bbe5-fcddf64b1a3d",
+   "rows": [
+    {
+     "label": "被解释变量",
+     "value": "y"
+    },
+    {
+     "label": "核心解释变量",
+     "value": "x"
+    },
+    {
+     "label": "控制变量",
+     "value": "z"
+    },
+    {
+     "label": "样本范围",
+     "value": "全部 2000 条企业-年份观测（200 家企业 × 2010–2019 年，平衡面板，无缺失，不做缩尾）"
+    },
+    {
+     "label": "固定效应",
+     "value": "firm、year"
+    },
+    {
+     "label": "推断方式",
+     "value": "按 region 聚类稳健标准误（CRV1，pyfixest 默认小样本修正），聚类数 = 20。因聚类数仅 20，另报 wild cluster bootstrap 或 CRV3 作为稳健性参考——如需请告知。（聚类：region）"
+    },
+    {
+     "label": "识别假设",
+     "value": "企业与年份双向固定效应下 x 与 y 的条件相关；地区层级是政策分配层级，region×year 冲击未单独控制，不作强因果解释。"
+    }
+   ],
+   "outcome": "confirmed",
+   "why": "与预期一致"
+  }
+ ],
+ "deliveries": [
+  {
+   "status": "mismatch",
+   "ledger_checks": [
+    [
+     "main_spec_confirmed",
+     true
+    ],
+    [
+     "sample_flow",
+     true
+    ],
+    [
+     "result_matches_main_spec",
+     true
+    ],
+    [
+     "flow_covers_result",
+     true
+    ]
+   ]
+  }
+ ],
+ "finalText_head": "数据已检查：`data.csv` 包含 200 家企业 × 2010–2019 年共 10 年、2000 条观测，企业-年份唯一，无缺失；20 个 region，每 region 10 家，region 在企业内不变（会被企业固定效应吸收）。\n\n现在提交主规格卡确认。"
+}

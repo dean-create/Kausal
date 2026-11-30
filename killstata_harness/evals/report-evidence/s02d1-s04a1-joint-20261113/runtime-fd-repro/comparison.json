@@ -1,0 +1,114 @@
+{
+  "results": [
+    {
+      "host": "bun",
+      "candidate": "pool-kept-open",
+      "samples": 8,
+      "directFDReuse": 0,
+      "newConnectionFailures": 0
+    },
+    {
+      "host": "bun",
+      "candidate": "forced-fd3-reuse",
+      "samples": 12,
+      "directFDReuse": 12,
+      "newConnectionFailures": 11
+    },
+    {
+      "host": "bun",
+      "candidate": "forced-filesink-reuse",
+      "samples": 12,
+      "directFDReuse": 12,
+      "newConnectionFailures": 0
+    },
+    {
+      "host": "node",
+      "candidate": "pool-kept-open",
+      "samples": 4,
+      "directFDReuse": 0,
+      "newConnectionFailures": 0
+    },
+    {
+      "host": "node",
+      "candidate": "forced-fd3-reuse",
+      "samples": 6,
+      "directFDReuse": 6,
+      "newConnectionFailures": 0
+    }
+  ],
+  "example": {
+    "candidate": "forced-fd3-reuse",
+    "kind": "http",
+    "mode": "destroy-before",
+    "i": 1,
+    "child": {
+      "timeout": false,
+      "ready": true,
+      "fdAtSpawn": 10,
+      "fdAtClose": null,
+      "fdEnd": true,
+      "fdClose": true,
+      "fdError": null,
+      "childError": null,
+      "exitCode": null,
+      "signal": "SIGTERM",
+      "forced": false,
+      "addedFDs": [
+        7,
+        8,
+        10
+      ],
+      "fdDestroyedAtClose": true,
+      "childAliveAfterClose": false
+    },
+    "heldFDs": [
+      4,
+      7,
+      8,
+      9
+    ],
+    "reusePrepared": true,
+    "listenerFD": 10,
+    "reusedDirectFD": true,
+    "before": {
+      "fetch": {
+        "ok": true,
+        "status": 200
+      },
+      "freshHttp": {
+        "ok": true,
+        "status": 200
+      }
+    },
+    "after": {
+      "fetch": {
+        "ok": true,
+        "status": 200
+      },
+      "freshHttp": {
+        "ok": false,
+        "name": "Error",
+        "code": "ECONNREFUSED",
+        "errno": null
+      },
+      "independentNode": {
+        "ok": false,
+        "code": "ECONNREFUSED",
+        "errno": -61
+      }
+    },
+    "server": {
+      "stopCalled": false,
+      "stoppedFlag": null,
+      "listening": true,
+      "closeEvents": 0,
+      "serverErrors": []
+    }
+  },
+  "weakRefCollectionConfirmed": false,
+  "projectFailureCausalityConfirmed": false,
+  "sourcePins": {
+    "probe.mjs": "7c911667efce68371b9c311a78ac3fe3cfe10cdb423e2ab052621cfada27f84b",
+    "targeted.mjs": "240264ecca642e79ef475ed0956a2e8589115756378af0f5297ee6f0a61f9406"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "fatal": "",
+  "models": 0,
+  "children": [
+    {
+      "pid": 77251,
+      "code": 0,
+      "signal": null,
+      "exited": true
+    }
+  ],
+  "rpc": [
+    {
+      "method": "hooks/list"
+    },
+    {
+      "method": "config/batchWrite"
+    },
+    {
+      "method": "hooks/list"
+    },
+    {
+      "method": "thread/list"
+    },
+    {
+      "method": "thread/list"
+    },
+    {
+      "method": "thread/list"
+    },
+    {
+      "method": "thread/list"
+    }
+  ],
+  "sourcePins": 228,
+  "sourceDrift": [],
+  "originalUnchanged": true,
+  "elapsedMs": 693704
+}

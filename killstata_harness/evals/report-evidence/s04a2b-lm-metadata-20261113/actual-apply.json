@@ -1,0 +1,17 @@
+{
+  "files": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "ff242dbb881ab9de0efc5fbb15224776eaf530a863cb515ffb17313fee7a63d4",
+    "engine/tests/test_save_result.py": "2f12a48df0d676e5287e61d290d1a25f75b3afe28edecbbc15aa63ed2e9f70a5",
+    "engine/tests/test_result_metadata_linearmodels.py": "bfa2e9df40a35ca558a8ffc6606e9cce62575414b804cdc0793fff754e1eb398",
+    "engine/tests/fixtures/result-v1/panel_named_twoway.json": "91f83a95ca3724413cf7e19b9eaa8173a8b0b8ac759f7207c3ea1202c52e478f",
+    "engine/tests/fixtures/result-v1/iv_twoway.json": "5ebe90914ef4dfbcdfdebd24f6a7fbd57a19e74fa8160280425a0f032a8fd29a",
+    "engine/tests/fixtures/result-v1/README.md": "00f20c29f87674df478153dae2bc7e3ca31e5f4297fd39621709445d57c43eb5"
+  },
+  "baselineFiles": 29,
+  "expectedExternalBaselineChange": "approved SM function only",
+  "preservedStatsmodelsTest": "00ef158db492cdc56f4708f2fb6f538a495536f7493283ae77bf1a739317d3f1",
+  "composedWriterMatchesApprovedLMprefixAndSMsuffix": true,
+  "removedOnlyNewlyUnusedPrivateHelper": true,
+  "schemaVersion": 1,
+  "realProviderRequests": 0
+}

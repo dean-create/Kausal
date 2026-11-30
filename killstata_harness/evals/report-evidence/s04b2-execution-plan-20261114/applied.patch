@@ -1,0 +1,360 @@
+--- /dev/null
++++ b/apps/gateway/src/execution-plan.ts
+@@ -0,0 +1,161 @@
++// 有限执行计划的确认内容；不创建运行、不读取数据、不授予处理或进程权限。
++import { isDataProfileInteger } from "../../../packages/contract/src"
++import type { ExecutionPlan, ExecutionPredicate, ExecutionScalar, ExecutionStep, MainSpec, QuestionCard } from "../../../packages/contract/src"
++
++const MAX_PLAN_BYTES = 48 * 1024
++const fail = (field: string): never => { throw new Error(`execution.${field} 无效、未知或与主规格不一致`) }
++const object = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v)
++function fields(v: unknown, allowed: string[], required = allowed): Record<string, any> {
++  if (!object(v) || Object.keys(v).some(k => !allowed.includes(k)) || required.some(k => !Object.hasOwn(v, k))) return fail("fields")
++  return v
++}
++const text = (v: unknown, field: string, max = 256): string => {
++  if (typeof v !== "string" || !v.trim() || v.includes("\0") || Buffer.byteLength(v) > max || Buffer.from(v).toString("utf8") !== v) return fail(field)
++  return v
++}
++const names = (v: unknown, field: string, minimum = 0, maximum = 30): string[] => {
++  if (!Array.isArray(v) || v.length < minimum || v.length > maximum) return fail(field)
++  const out = v.map(x => text(x, field)); if (new Set(out).size !== out.length) return fail(field); return out
++}
++function choice<T extends string>(v: unknown, choices: readonly T[], field: string): T {
++  if (typeof v !== "string" || !choices.includes(v as T)) return fail(field); return v as T
++}
++const bool = (v: unknown, field: string): boolean => typeof v === "boolean" ? v : fail(field)
++const number = (v: unknown, field: string): number => typeof v === "number" && Number.isFinite(v) && (Number.isInteger(v) ? Number.isSafeInteger(v) : true) ? (Object.is(v, -0) ? 0 : v) : fail(field)
++function scalar(v: unknown, field: string): ExecutionScalar {
++  if (typeof v === "string" && !v.includes("\0") && Buffer.byteLength(v) <= 256 && Buffer.from(v).toString("utf8") === v) return v
++  if (!object(v)) return typeof v === "boolean" ? v : typeof v === "number" ? number(v, field) : text(v, field)
++  fields(v, ["type", "value"])
++  if (v.type === "integer" && isDataProfileInteger(v.value)) return { type: "integer", value: v.value }
++  if (v.type === "date" && typeof v.value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.value)) {
++    const date = new Date(v.value + "T00:00:00.000Z")
++    if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === v.value) return { type: "date", value: v.value }
++  }
++  return fail(field)
++}
++const fallback = <T>(v: T | undefined, defaultValue: T): T => v === undefined ? defaultValue : v
++const alias = (v: unknown): string => { const s = text(v, "frame", 32); if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(s)) return fail("frame"); return s }
++
++function predicate(raw: unknown): ExecutionPredicate {
++  const p = fields(raw, ["column", "op", "value", "values"], ["column", "op"]), column = text(p.column, "predicate.column")
++  if (p.op === "is_missing" || p.op === "not_missing") { fields(p, ["column", "op"]); return { column, op: p.op } }
++  if (p.op === "in" || p.op === "not_in") {
++    fields(p, ["column", "op", "values"])
++    if (!Array.isArray(p.values) || !p.values.length || p.values.length > 100) return fail("predicate.values")
++    const values = p.values.map((v: unknown) => scalar(v, "predicate.values"))
++    if (new Set(values.map(v => JSON.stringify(v))).size !== values.length) return fail("predicate.values")
++    return { column, op: p.op, values }
++  }
++  fields(p, ["column", "op", "value"])
++  const op = choice(p.op, ["eq", "ne", "lt", "le", "gt", "ge"] as const, "predicate.op"), value = scalar(p.value, "predicate.value")
++  if (["lt", "le", "gt", "ge"].includes(op) && typeof value !== "number" && !object(value)) return fail("predicate.value")
++  return { column, op, value }
++}
++
++export function parseExecutionPlan(raw: unknown, spec: MainSpec): ExecutionPlan {
++  let bytes: number
++  try { bytes = Buffer.byteLength(JSON.stringify(raw)) } catch { return fail("json") }
++  if (bytes > MAX_PLAN_BYTES) return fail("size")
++  const p = fields(raw, ["version", "reads", "steps", "data", "model"], ["reads", "steps", "data", "model"])
++  if (fallback(p.version, 1) !== 1) return fail("version")
++  text(spec.dependent, "dependent"); names(spec.explanatory, "explanatory", 1, 10); names(spec.controls, "controls"); names(spec.fixedEffects, "fixedEffects", 0, 10); names(spec.clusterBy, "clusterBy", 0, 2)
++  const regressors = [...spec.explanatory, ...spec.controls]
++  if (new Set(regressors).size !== regressors.length || regressors.includes(spec.dependent)) return fail("regressors")
++  if (!Array.isArray(p.reads) || !p.reads.length || p.reads.length > 10 || !Array.isArray(p.steps) || p.steps.length > 30) return fail("reads/steps")
++  const frames = new Set<string>(), inputs = new Set<string>()
++  const reads = p.reads.map((v: unknown) => {
++    const r = fields(v, ["name", "inputName"]), name = alias(r.name), inputName = text(r.inputName, "inputName", 200)
++    if (inputName !== inputName.trim() || inputName.startsWith(".") || /[\\/\x00-\x1f\x7f]/.test(inputName) || !/\.(csv|tsv|xls|xlsx|xlsm)$/i.test(inputName) || frames.has(name) || inputs.has(inputName)) return fail("reads")
++    frames.add(name); inputs.add(inputName); return { name, inputName }
++  })
++  const input = (v: unknown) => { const name = alias(v); if (!frames.has(name)) return fail("input"); return name }
++  const steps: ExecutionStep[] = p.steps.map((v: unknown) => {
++    if (!object(v)) return fail("step")
++    let step: ExecutionStep
++    if (v.kind === "merge") {
++      fields(v, ["kind", "left", "right", "output", "on", "leftOn", "rightOn", "relationship", "how", "suffixes"], ["kind", "left", "right", "output", "relationship", "how"])
++      if (v.on !== undefined && (v.leftOn !== undefined || v.rightOn !== undefined)) return fail("merge.keys")
++      const leftOn = names(v.on ?? v.leftOn, "leftOn", 1, 10), rightOn = names(v.on ?? v.rightOn, "rightOn", 1, 10)
++      if (leftOn.length !== rightOn.length) return fail("merge.keys")
++      const suffixes = fallback(v.suffixes, ["", "_right"])
++      if (!Array.isArray(suffixes) || suffixes.length !== 2 || suffixes.some(s => typeof s !== "string" || s.includes("\0") || Buffer.byteLength(s) > 32 || Buffer.from(s).toString("utf8") !== s) || suffixes[0] === suffixes[1]) return fail("suffixes")
++      step = { kind: "merge", left: input(v.left), right: input(v.right), output: alias(v.output), leftOn, rightOn,
++        relationship: choice(v.relationship, ["one_to_one", "many_to_one", "one_to_many", "many_to_many"] as const, "relationship"), how: choice(v.how, ["inner", "left", "right", "outer"] as const, "how"), suffixes: [suffixes[0], suffixes[1]] }
++    } else if (v.kind === "filter") {
++      fields(v, ["kind", "input", "output", "predicates", "match", "missing"], ["kind", "input", "output", "predicates"])
++      if (!Array.isArray(v.predicates) || !v.predicates.length || v.predicates.length > 20) return fail("predicates")
++      step = { kind: "filter", input: input(v.input), output: alias(v.output), predicates: v.predicates.map(predicate), match: choice(fallback(v.match, "all"), ["all", "any"] as const, "match"), missing: choice(fallback(v.missing, "exclude"), ["exclude", "include"] as const, "missing") }
++    } else if (v.kind === "winsor") {
++      fields(v, ["kind", "input", "output", "columns", "lower", "upper", "by", "interpolation", "missing"], ["kind", "input", "output", "columns", "lower", "upper"])
++      const lower = number(v.lower, "lower"), upper = number(v.upper, "upper")
++      if (lower < 0 || upper > 1 || lower >= upper) return fail("winsor.quantiles")
++      step = { kind: "winsor", input: input(v.input), output: alias(v.output), columns: names(v.columns, "columns", 1), lower, upper, by: names(fallback(v.by, []), "by", 0, 10),
++        interpolation: choice(fallback(v.interpolation, "linear"), ["linear"] as const, "interpolation"), missing: choice(fallback(v.missing, "preserve"), ["preserve"] as const, "missing") }
++    } else if (v.kind === "unit") {
++      fields(v, ["kind", "input", "output", "column", "factor", "from", "to"])
++      const factor = number(v.factor, "factor"); if (factor <= 0) return fail("factor")
++      step = { kind: "unit", input: input(v.input), output: alias(v.output), column: text(v.column, "column"), factor, from: text(v.from, "from"), to: text(v.to, "to") }
++    } else return fail("kind")
++    if (frames.has(step.output)) return fail("output")
++    frames.add(step.output); return step
++  })
++  const data = input(p.data), m = fields(p.model, ["engine", "intercept", "weights", "vcov", "ssc", "fixef_rm", "collin_tol"], ["vcov"])
++  const engine = choice(fallback(m.engine, "pyfixest.feols@0.60.0"), ["pyfixest.feols@0.60.0"] as const, "engine")
++  const vcov = choice(m.vcov, ["iid", "hetero", "HC1", "HC2", "HC3", "CRV1", "CRV3"] as const, "vcov")
++  if (vcov.startsWith("CRV") !== (spec.clusterBy.length > 0)) return fail("vcov/clusterBy")
++  let weights: ExecutionPlan["model"]["weights"] = null
++  if (m.weights !== undefined && m.weights !== null) { const w = fields(m.weights, ["column", "type"]); weights = { column: text(w.column, "weights.column"), type: choice(w.type, ["aweights", "fweights"] as const, "weights.type") } }
++  const s = m.ssc === undefined ? {} : fields(m.ssc, ["k_adj", "k_fixef", "G_adj", "G_df"], [])
++  const collin_tol = number(fallback(m.collin_tol, 1e-9), "collin_tol"); if (collin_tol <= 0 || collin_tol >= 1) return fail("collin_tol")
++  return { version: 1, reads, steps, data, model: { engine, intercept: bool(fallback(m.intercept, true), "intercept"), weights, vcov,
++    ssc: { k_adj: bool(fallback(s.k_adj, true), "ssc.k_adj"), k_fixef: choice(fallback(s.k_fixef, "nonnested"), ["none", "full", "nonnested"] as const, "ssc.k_fixef"), G_adj: bool(fallback(s.G_adj, true), "ssc.G_adj"), G_df: choice(fallback(s.G_df, "min"), ["min", "conventional"] as const, "ssc.G_df") },
++    fixef_rm: choice(fallback(m.fixef_rm, "singleton"), ["singleton", "none"] as const, "fixef_rm"), collin_tol } }
++}
++
++/** 同一张确认卡完整显示，数值仍是计划值；实际观测与来源核对属于后续run。 */
++export function executionRows(p: ExecutionPlan, hasFixedEffects: boolean): QuestionCard["rows"] {
++  const m = p.model
++  const stepText = (s: ExecutionStep): string => {
++    if (s.kind === "merge") return `${s.left} + ${s.right} → ${s.output}；键 ${s.leftOn.map((key, i) => `${JSON.stringify(key)} ↔ ${JSON.stringify(s.rightOn[i])}`).join("、")}；${s.relationship}；${s.how}；同名列后缀=${JSON.stringify(s.suffixes)}；空键沿pandas匹配语义`
++    if (s.kind === "filter") return `${s.input} → ${s.output}；match=${s.match}；比较结果未知时missing=${s.missing}；${s.predicates.map(v => JSON.stringify(v)).join("；")}`
++    if (s.kind === "winsor") return `${s.input} → ${s.output}；列=${JSON.stringify(s.columns)}；分位数=${s.lower}/${s.upper}；分组=${JSON.stringify(s.by)}；interpolation=${s.interpolation}；missing=${s.missing}`
++    return `${s.input} → ${s.output}；${JSON.stringify(s.column)}：${s.from} → ${s.to}；乘以 ${s.factor}`
++  }
++  return [
++    ...p.reads.map(r => ({ label: `读取 ${r.name}`, value: `${r.inputName}；按当前确认读法；来源绑定待执行` })),
++    ...p.steps.map((s, i) => ({ label: `处理 ${i + 1} · ${s.kind}`, value: stepText(s) })),
++    { label: "实际估计表", value: `${p.data}；确认计划参数，不等于输入来源已绑定或运行已完成` },
++    { label: "估计器与截距", value: `${m.engine}；intercept=${m.intercept}；列/FE/聚类逐字使用本卡字段` },
++    { label: "权重", value: m.weights ? `${m.weights.column}；${m.weights.type}` : "null（无权重）" },
++    { label: "实际协方差", value: `${m.vcov}；distribution=t；ci_level=0.95；df由实际拟合提取` },
++    { label: "小样本修正", value: Object.entries(m.ssc).map(([k, v]) => `${k}=${v}`).join("；") + (!hasFixedEffects ? "；无FE时k_fixef不适用" : "") + (!m.vcov.startsWith("CRV") ? "；非聚类时G_adj/G_df不适用" : "") },
++    { label: "样本与共线处理", value: `模型变量缺失按库规则剔除；fixef_rm=${m.fixef_rm}${hasFixedEffects ? "" : "（无FE，不适用）"}；collin_tol=${m.collin_tol}；共线项按库剔除并在运行时核对` },
++    { label: "说明与授权边界", value: "sample/inference是说明文字，不自动解析或声称语义等价；本次确认以上显式参数和有序处理计划，输入绑定及实际执行另行核验。" },
++  ]
++}
++
++// Schema只描述工具输入；确定性parser仍负责跨字段、引用、精度与完整规格校验。
++const stringSchema = { type: "string", maxLength: 256 }
++const stringArray = { type: "array", maxItems: 30, items: stringSchema }
++const enumSchema = (...values: string[]) => ({ type: "string", enum: values })
++const schemaObject = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: "object", additionalProperties: false, required, properties })
++const scalarSchema = { anyOf: [stringSchema, { type: "number" }, { type: "boolean" }, schemaObject({ type: enumSchema("integer"), value: stringSchema }), schemaObject({ type: enumSchema("date"), value: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" } })] }
++const predicateSchema = { anyOf: [
++  schemaObject({ column: stringSchema, op: enumSchema("eq", "ne", "lt", "le", "gt", "ge"), value: scalarSchema }),
++  schemaObject({ column: stringSchema, op: enumSchema("in", "not_in"), values: { type: "array", minItems: 1, maxItems: 100, items: scalarSchema } }),
++  schemaObject({ column: stringSchema, op: enumSchema("is_missing", "not_missing") }),
++] }
++export const executionPlanSchema = schemaObject({
++  version: { type: "integer", enum: [1] },
++  reads: { type: "array", minItems: 1, maxItems: 10, items: schemaObject({ name: stringSchema, inputName: stringSchema }) },
++  steps: { type: "array", maxItems: 30, items: { anyOf: [
++    schemaObject({ kind: enumSchema("merge"), left: stringSchema, right: stringSchema, output: stringSchema, on: stringArray, leftOn: stringArray, rightOn: stringArray,
++      relationship: enumSchema("one_to_one", "many_to_one", "one_to_many", "many_to_many"), how: enumSchema("inner", "left", "right", "outer"), suffixes: { type: "array", minItems: 2, maxItems: 2, items: { type: "string", maxLength: 32 } } }, ["kind", "left", "right", "output", "relationship", "how"]),
++    schemaObject({ kind: enumSchema("filter"), input: stringSchema, output: stringSchema, predicates: { type: "array", minItems: 1, maxItems: 20, items: predicateSchema }, match: enumSchema("all", "any"), missing: enumSchema("exclude", "include") }, ["kind", "input", "output", "predicates"]),
++    schemaObject({ kind: enumSchema("winsor"), input: stringSchema, output: stringSchema, columns: stringArray, lower: { type: "number" }, upper: { type: "number" }, by: stringArray, interpolation: enumSchema("linear"), missing: enumSchema("preserve") }, ["kind", "input", "output", "columns", "lower", "upper"]),
++    schemaObject({ kind: enumSchema("unit"), input: stringSchema, output: stringSchema, column: stringSchema, factor: { type: "number" }, from: stringSchema, to: stringSchema }),
++  ] } },
++  data: stringSchema,
++  model: schemaObject({ engine: enumSchema("pyfixest.feols@0.60.0"), intercept: { type: "boolean" }, weights: { anyOf: [{ type: "null" }, schemaObject({ column: stringSchema, type: enumSchema("aweights", "fweights") })] },
++    vcov: enumSchema("iid", "hetero", "HC1", "HC2", "HC3", "CRV1", "CRV3"), ssc: schemaObject({ k_adj: { type: "boolean" }, k_fixef: enumSchema("none", "full", "nonnested"), G_adj: { type: "boolean" }, G_df: enumSchema("min", "conventional") }, []), fixef_rm: enumSchema("singleton", "none"), collin_tol: { type: "number" } }, ["vcov"]),
++}, ["reads", "steps", "data", "model"])
+--- a/apps/gateway/src/ledger.ts
++++ b/apps/gateway/src/ledger.ts
+@@ -4,7 +4,7 @@
+ //   与研究约定逐字对上 → convention；其余一律 model_default。模型自述不算数。
+ // - 交付估计结果前必须有：用户确认过的主规格卡、衔接正确的样本流转表，且交付的结果里有与主规格对上的模型。
+ //   这是后端检查，不靠提示词；它能检查“有没有、对不对得上”，检查不了“识别策略合不合理”。
+-import { createHash } from "node:crypto"
++import { createHash, randomUUID } from "node:crypto"
+ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs"
+ import path from "node:path"
+ import type { DataChecksSummary, DecisionBy, EvidenceItem, Reproduction, SearchLog, DecisionKind, DeliveryLedger, LedgerDecision, MainSpec, MethodSummary, QuestionCard, SampleFlow } from "../../../packages/contract/src"
+@@ -12,6 +12,7 @@
+ import { resolveOutput } from "./delivery"
+ import { paths } from "./config"
+ import { listResults, summarize } from "./results"
++import { executionPlanSchema, executionRows, parseExecutionPlan } from "./execution-plan"
+ import type { WorkspacePaths } from "./workspaces"
+ 
+ export const KINDS: DecisionKind[] = ["sample_filter", "variable_construction", "missing_handling", "outliers", "treatment_definition", "main_spec", "inference", "other"]
+@@ -101,7 +102,8 @@
+     fixedEffects: { type: "array", maxItems: 10, items: { type: "string" } },
+     clusterBy: { type: "array", maxItems: 5, items: { type: "string" }, description: "聚类变量；不聚类就留空，并在 inference 里写清用什么标准误" },
+     inference: { type: "string", description: "推断方式与口径，如“企业层面聚类稳健标准误”。口径由用户定：用户或研究约定没说时，写出你的默认并让用户确认" },
+-    identification: { type: "string", description: "识别假设或识别策略；描述性关联就写“只做条件相关，不作因果解释”" } } },
++    identification: { type: "string", description: "识别假设或识别策略；描述性关联就写“只做条件相关，不作因果解释”" },
++    execution: { ...executionPlanSchema, description: "有限受管执行计划；同卡展示全部默认并确认。y/x/controls/FE/cluster直接取本卡字段，不从inference/sample说明文字推断；没有执行计划仍可自由Python，但不能据此获得受管来源认证。" } } },
+ }
+ const list = (v: unknown, field: string, max = 30): string[] => {
+   if (v === undefined || v === null) return []
+@@ -111,26 +113,50 @@
+ const need = (v: unknown, field: string) => { const t = clip(v); if (!t) throw new Error(`${field} 不能为空`); return t }
+ export function parseMainSpec(a: any): MainSpec {
+   if (!a || typeof a !== "object") throw new Error("参数必须是对象")
++  if (a.execution !== undefined) {
++    const exactText = (value: unknown, field: string, max = 256): string => {
++      if (typeof value !== "string" || !value.trim() || value.includes("\0") || Buffer.byteLength(value) > max || Buffer.from(value).toString("utf8") !== value) throw new Error(`${field} 必须是完整有效文本，不能截断或转换`)
++      return value
++    }
++    const exactList = (value: unknown, field: string, max: number): string[] => {
++      if (value === undefined) return []
++      if (!Array.isArray(value) || value.length > max) throw new Error(`${field} 必须是字符串数组`)
++      return value.map(v => exactText(v, field))
++    }
++    const s: MainSpec = { dependent: exactText(a.dependent, "dependent"), explanatory: exactList(a.explanatory, "explanatory", 10), controls: exactList(a.controls, "controls", 30), sample: norm(exactText(a.sample, "sample", MAX_FIELD)),
++      fixedEffects: exactList(a.fixedEffects, "fixedEffects", 10), clusterBy: exactList(a.clusterBy, "clusterBy", 2), inference: norm(exactText(a.inference, "inference", MAX_FIELD)), identification: norm(exactText(a.identification, "identification", MAX_FIELD)) }
++    return { ...s, execution: parseExecutionPlan(a.execution, s) }
++  }
+   const explanatory = list(a.explanatory, "explanatory"); if (!explanatory.length) throw new Error("explanatory（核心解释变量）至少一个")
+   return { dependent: need(a.dependent, "dependent（被解释变量）"), explanatory, controls: list(a.controls, "controls"), sample: need(a.sample, "sample（样本范围）"),
+     fixedEffects: list(a.fixedEffects, "fixedEffects"), clusterBy: list(a.clusterBy, "clusterBy"), inference: need(a.inference, "inference（推断方式，如稳健/聚类及口径）"), identification: need(a.identification, "identification（识别假设或识别策略）") }
+ }
++const cardNames = (s: MainSpec, names: string[], empty = "") => s.execution ? JSON.stringify(names) : names.join("、") || empty
+ export const specCard = (s: MainSpec): QuestionCard => ({
+   title: "主规格卡",
+   rows: [
+-    { label: "被解释变量", value: s.dependent }, { label: "核心解释变量", value: s.explanatory.join("、") }, { label: "控制变量", value: s.controls.join("、") || "（无）" },
+-    { label: "样本范围", value: s.sample }, { label: "固定效应", value: s.fixedEffects.join("、") || "（无）" }, { label: "推断方式", value: s.inference + (s.clusterBy.length ? `（聚类：${s.clusterBy.join("、")}）` : "") },
++    { label: "被解释变量", value: s.dependent }, { label: "核心解释变量", value: cardNames(s, s.explanatory) }, { label: "控制变量", value: cardNames(s, s.controls, "（无）") },
++    { label: "样本范围", value: s.sample }, { label: "固定效应", value: cardNames(s, s.fixedEffects, "（无）") }, { label: "推断方式", value: s.inference + (s.execution || s.clusterBy.length ? `（聚类：${cardNames(s, s.clusterBy)}）` : "") },
+     { label: "识别假设", value: s.identification },
++    ...(s.execution ? executionRows(s.execution, s.fixedEffects.length > 0) : []),
+   ],
+ })
+ export const specSummary = (s: MainSpec) => `${s.dependent} ~ ${s.explanatory.join(" + ")}${s.controls.length ? " + " + s.controls.join(" + ") : ""}${s.fixedEffects.length ? " | " + s.fixedEffects.join(" + ") : ""}；${s.inference}`
+ 
++/** 只比较当前线程最后确认的参数；尚未绑定源/读法，不能据此批准受管运行或跳过来源确认。 */
++export function reusableMainSpec(w: WorkspacePaths, threadId: string, spec: MainSpec): LedgerDecision | undefined {
++  const current = currentMainSpec(w, threadId)
++  if (!current?.spec) return undefined
++  try { return JSON.stringify(parseMainSpec(current.spec)) === JSON.stringify(parseMainSpec(spec)) ? current : undefined } catch { return undefined }
++}
+ export function confirmMainSpec(w: WorkspacePaths, threadId: string, turnId: string | undefined, spec: MainSpec): LedgerDecision {
++  spec = parseMainSpec(spec)
++  const existing = reusableMainSpec(w, threadId, spec); if (existing) return existing
+   const content = specSummary(spec); const at = Date.now()
+-  const d: LedgerDecision = { id: decisionId(threadId, "main_spec", content, String(at)), threadId, turnId, kind: "main_spec", content, basis: "用户在界面上确认了主规格卡", decidedBy: "user", at, spec }
++  const d: LedgerDecision = { id: decisionId(threadId, "main_spec", content, randomUUID()), threadId, turnId, kind: "main_spec", content, basis: "用户在界面上确认了主规格卡", decidedBy: "user", at, spec }
+   putDecision(w, d); return d
+ }
+-export const currentMainSpec = (w: WorkspacePaths, threadId: string): LedgerDecision | undefined => readLedger(w, threadId).filter((d) => d.kind === "main_spec" && d.decidedBy === "user" && d.spec).sort((a, b) => b.at - a.at)[0]
++export const currentMainSpec = (w: WorkspacePaths, threadId: string): LedgerDecision | undefined => readLedger(w, threadId).filter((d) => d.kind === "main_spec" && d.decidedBy === "user" && d.spec).reverse().sort((a, b) => b.at - a.at)[0]
+ 
+ // ---- 样本流转表 ----
+ export function checkSampleFlow(doc: any): string[] {
+--- /dev/null
++++ b/apps/gateway/test/execution-plan.test.ts
+@@ -0,0 +1,109 @@
++import { expect, spyOn, test } from "bun:test"
++import { randomUUID } from "node:crypto"
++import { mkdtempSync, mkdirSync, readFileSync } from "node:fs"
++import path from "node:path"
++import { confirmMainSpec, currentMainSpec, parseMainSpec, readLedger, reusableMainSpec, specCard } from "../src/ledger"
++
++const legacy = () => ({ dependent: "y", explanatory: ["x"], controls: ["size"], sample: "年度企业面板；执行细目见同卡", fixedEffects: ["firm", "year"], clusterBy: ["firm"], inference: "企业聚类；具体修正见执行细目", identification: "条件相关" })
++const plan = (): any => ({ reads: [{ name: "a", inputName: "panel.csv" }, { name: "b", inputName: "controls.xlsx" }], steps: [
++  { kind: "merge", left: "a", right: "b", output: "ab", on: ["firm", "year"], relationship: "one_to_one", how: "left" },
++  { kind: "filter", input: "ab", output: "f", predicates: [{ column: "year", op: "ge", value: 2010 }] },
++  { kind: "winsor", input: "f", output: "w", columns: ["size"], lower: .01, upper: .99 },
++  { kind: "unit", input: "w", output: "u", column: "size", factor: .0001, from: "元", to: "万元" },
++], data: "u", model: { vcov: "CRV1", weights: { column: "freq", type: "fweights" } } })
++const spec = () => ({ ...legacy(), execution: plan() })
++const parse = (change: (s: any) => void) => { const s = spec(); change(s); return () => parseMainSpec(s) }
++
++test("旧卡保持原值；多表四种处理展开全部实际默认但不补来源或权限", () => {
++  expect(parseMainSpec(legacy())).toEqual(legacy())
++  const r = parseMainSpec(spec()) as any
++  expect(r.execution).toMatchObject({ version: 1, model: { engine: "pyfixest.feols@0.60.0", intercept: true, fixef_rm: "singleton", collin_tol: 1e-9,
++    vcov: "CRV1", weights: { column: "freq", type: "fweights" }, ssc: { k_adj: true, k_fixef: "nonnested", G_adj: true, G_df: "min" } } })
++  expect(r.execution.steps[0].suffixes).toEqual(["", "_right"])
++  expect(r.execution.steps[1]).toMatchObject({ match: "all", missing: "exclude" })
++  expect(r.execution.steps[2]).toMatchObject({ by: [], interpolation: "linear", missing: "preserve" })
++  expect(JSON.stringify(r.execution)).not.toMatch(/sha256|approved|runId/)
++})
++
++test("未知字段/类型/枚举与非有限值真正拒绝，不静默当默认", () => {
++  for (const change of [
++    (s: any) => { s.execution.approved = true }, (s: any) => { s.execution.model.vcov = "unknown" },
++    (s: any) => { delete s.execution.model.vcov }, (s: any) => { s.execution.model.intercept = null },
++    (s: any) => { s.execution.model.weights.type = "unknown" }, (s: any) => { s.execution.model.ssc = { k_adj: "true" } },
++    (s: any) => { s.execution.steps[3].factor = NaN }, (s: any) => { s.execution.steps[2].upper = .001 },
++    (s: any) => { s.execution.steps[1].predicates[0].value = null }, (s: any) => { s.execution.steps[0].how = "dedupe" },
++    (s: any) => { s.execution.reads[0].inputName = "../private.csv" }, (s: any) => { s.execution.model.inputSHA256 = "a".repeat(64) },
++    (s: any) => { s.execution.steps[2].columns = ["x", "x"] }, (s: any) => { s.execution.steps[1].predicates[0].op = "eval" },
++  ]) expect(parse(change)).toThrow(/execution/)
++})
++
++test("真实列名/上游帧/聚类与规格一致，不从自由文字填参数", () => {
++  for (const change of [
++    (s: any) => { s.clusterBy = [] }, (s: any) => { s.execution.model.vcov = "iid" },
++    (s: any) => { s.controls = ["x"] }, (s: any) => { s.explanatory = ["x", "x"] },
++    (s: any) => { s.execution.steps[0].left = "future" }, (s: any) => { s.execution.steps[0].output = "a" },
++    (s: any) => { s.execution.data = "absent" }, (s: any) => { s.execution.model.dependent = "other_y" },
++    (s: any) => { s.dependent = 1 }, (s: any) => { s.fixedEffects = ["f".repeat(257)] },
++  ]) expect(parse(change)).toThrow()
++  const s = spec(); s.dependent = " y "; expect(parseMainSpec(s).dependent).toBe(" y ")
++  const noCluster = spec(); noCluster.clusterBy = []; noCluster.execution.model.vcov = "iid"; noCluster.fixedEffects = []
++  expect((parseMainSpec(noCluster) as any).execution.model.vcov).toBe("iid")
++  expect(specCard(parseMainSpec(noCluster)).rows.map(r => r.value).join("\n")).toContain("无FE，不适用")
++})
++
++test("异名键完整对应；精确Int64与显式ISO日期不被数值/日期猜测吞并", () => {
++  const s = spec(); delete s.execution.steps[0].on; s.execution.steps[0].leftOn = ["firm", "year"]; s.execution.steps[0].rightOn = ["company", "period"]
++  s.execution.steps[1].predicates = [{ column: "id", op: "eq", value: { type: "integer", value: "9007199254740993" } }, { column: "date", op: "ge", value: { type: "date", value: "2024-02-29" } }]
++  const p = (parseMainSpec(s) as any).execution
++  expect(p.steps[0]).toMatchObject({ leftOn: ["firm", "year"], rightOn: ["company", "period"] }); expect(p.steps[0].on).toBeUndefined()
++  expect(p.steps[1].predicates).toEqual(s.execution.steps[1].predicates)
++  for (const value of [9007199254740992, { type: "integer", value: "1" }, { type: "integer", value: "09007199254740993" }, { type: "integer", value: "9223372036854775808" }, { type: "date", value: "2023-02-29" }, { type: "date", value: "02/03/2024" }]) {
++    s.execution.steps[1].predicates[0].value = value; expect(() => parseMainSpec(s)).toThrow()
++  }
++  const both = spec(); both.execution.steps[0].leftOn = ["firm"]; expect(() => parseMainSpec(both)).toThrow()
++})
++
++test("同卡展示全部步骤/单位/默认，数量大时不截断最后控制项", () => {
++  const s = spec(); s.controls = Array.from({ length: 30 }, (_, i) => `c${i}`)
++  const parsed = parseMainSpec(s), rows = specCard(parsed).rows, shown = rows.map(r => `${r.label}:${r.value}`).join("\n")
++  for (const term of ["controls.xlsx", "one_to_one", "left", "2010", "0.01", "0.99", "元", "万元", "0.0001", "fweights", "CRV1", "nonnested", "singleton", "1e-9", "c29"]) expect(shown).toContain(term)
++  for (const [key, value] of Object.entries((parsed as any).execution.model.ssc)) expect(shown).toContain(`${key}=${value}`)
++})
++
++test("执行卡保留列数组边界，单列含顿号与两列可辨，legacy展示不变", () => {
++  const one = spec(), two = spec(); one.explanatory = ["x、z"]; two.explanatory = ["x", "z"]
++  const a = parseMainSpec(one), b = parseMainSpec(two)
++  expect(a.explanatory).not.toEqual(b.explanatory); expect(specCard(a)).not.toEqual(specCard(b))
++  const card = specCard(a)
++  expect(card.rows.find(r => r.label === "核心解释变量")!.value).toBe('["x、z"]')
++  expect(card.rows.find(r => r.label === "控制变量")!.value).toBe('["size"]')
++  expect(card.rows.find(r => r.label === "固定效应")!.value).toBe('["firm","year"]')
++  expect(card.rows.find(r => r.label === "推断方式")!.value).toContain('聚类：["firm"]')
++  expect(specCard(parseMainSpec(legacy())).rows.find(r => r.label === "固定效应")!.value).toBe("firm、year")
++})
++
++test("规范化同义默认复用不可变确认，实质变更生成新决定，线程不串", () => {
++  const root = mkdtempSync(path.resolve(import.meta.dir, "../../../../evidence/spec-")), w = { root } as any
++  mkdirSync(path.join(root, "outputs")); const thread = randomUUID()
++  const first = confirmMainSpec(w, thread, "turn-1", parseMainSpec(spec()))
++  const before = readFileSync(path.join(root, "ledger", `${thread}.json`))
++  const equal = spec(); equal.inference = " 企业聚类；具体修正见执行细目  "; equal.execution.model.intercept = true; equal.execution.version = 1; equal.execution.steps[0].suffixes = ["", "_right"]
++  const second = confirmMainSpec(w, thread, "turn-2", parseMainSpec(equal))
++  expect(second).toEqual(first); expect(reusableMainSpec(w, thread, parseMainSpec(equal))).toEqual(first); expect(readFileSync(path.join(root, "ledger", `${thread}.json`))).toEqual(before)
++  expect(readLedger(w, thread)).toHaveLength(1)
++  equal.execution.model.weights.type = "aweights"
++  const third = confirmMainSpec(w, thread, "turn-3", parseMainSpec(equal))
++  expect(third.id).not.toBe(first.id); expect(currentMainSpec(w, thread)!.id).toBe(third.id)
++  expect(confirmMainSpec(w, randomUUID(), "turn-4", parseMainSpec(equal)).id).not.toBe(third.id)
++})
++
++test("同一毫秒实质改变不覆盖旧确认，回到旧方案也不能借较早确认跳过当前卡", () => {
++  const root = mkdtempSync(path.resolve(import.meta.dir, "../../../../evidence/spec-")), w = { root } as any, thread = randomUUID()
++  const clock = spyOn(Date, "now").mockReturnValue(1)
++  try {
++    const first = confirmMainSpec(w, thread, "a", parseMainSpec(spec())), changed = spec(); changed.execution.model.weights = null
++    const second = confirmMainSpec(w, thread, "b", parseMainSpec(changed))
++    expect(second.id).not.toBe(first.id); expect(currentMainSpec(w, thread)!.id).toBe(second.id)
++    expect(readLedger(w, thread)).toHaveLength(2); expect(reusableMainSpec(w, thread, parseMainSpec(spec()))).toBeUndefined()
++  } finally { clock.mockRestore() }
++})

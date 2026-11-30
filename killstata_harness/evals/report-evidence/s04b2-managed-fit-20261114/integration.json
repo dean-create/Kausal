@@ -1,0 +1,33 @@
+{
+  "targets": {
+    "engine/src/killstata_econometrics_engine/managed_fit.py": "c299b79d839804a91bcb5bcf6de2cf0d6951afd880e6833f146eba9cdce42736",
+    "engine/tests/test_managed_fit.py": "96d65e01c21d8a8204d47a10396eef987dd2d85b94913362742a12a504079b1c"
+  },
+  "patchSHA256": "1c9bd42c2fb08febc194c6ce0be7ad8ee33662c3b526eba5542304ef72bf43a9",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "--check",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-fit-impl-20261114/source/.evidence/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-fit-impl-20261114/source/.evidence/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    }
+  ],
+  "validation": "author9/21; independent3+7negative; Root combined pending"
+}

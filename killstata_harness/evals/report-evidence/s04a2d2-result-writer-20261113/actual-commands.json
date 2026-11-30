@@ -1,0 +1,68 @@
+{
+  "related78": {
+    "command": [
+      "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "-B",
+      "-m",
+      "pytest",
+      "tests/test_result_v2_writer.py",
+      "tests/test_result_metadata_pyfixest.py",
+      "tests/test_result_metadata_linearmodels.py",
+      "tests/test_result_metadata_statsmodels.py",
+      "tests/test_result_schema.py",
+      "tests/test_result_validator.py",
+      "tests/test_save_result.py",
+      "tests/test_result_determinism.py",
+      "-q"
+    ],
+    "cwd": "engine",
+    "exitCode": 0,
+    "log": "actual-targeted.log"
+  },
+  "smGroups5": {
+    "command": [
+      "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "-B",
+      "-m",
+      "pytest",
+      "tests/test_result_metadata_statsmodels_groups.py",
+      "-q"
+    ],
+    "cwd": "engine",
+    "exitCode": 0,
+    "log": "actual-sm-groups.log"
+  },
+  "realV2Projection": {
+    "generateCommand": [
+      "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "-B",
+      ".cache/root-v2-projection-20261113/generate.py",
+      ".cache/root-v2-projection-20261113/after-v2"
+    ],
+    "projectCommand": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      ".cache/root-v2-projection-20261113/project.ts",
+      ".cache/root-v2-projection-20261113/after-v2/model.json"
+    ],
+    "cwd": ".",
+    "generateExitCode": 0,
+    "projectExitCode": 0,
+    "logs": [
+      "gateway-projection/after-v2-generate.json",
+      "gateway-projection/after-v2-projection.json"
+    ]
+  },
+  "legacyProjection3": {
+    "command": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "./apps/gateway/test/results-provenance.test.ts"
+    ],
+    "cwd": ".",
+    "exitCode": 0,
+    "log": "gateway-legacy-results.log"
+  },
+  "environmentBoundary": "All commands ran under env -i with explicit PATH/PYTHONPATH and fixed owned temporary/cache directories; public exact env in actual-public-result.json; no real provider credentials were inherited."
+}

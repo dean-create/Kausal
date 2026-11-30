@@ -1,0 +1,87 @@
+{
+  "package.json": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/source/package.json",
+    "size": 1153,
+    "sha256": "651434b8b87337fc9b7c8578a554774447cb3f94d9e963117e44302f6ab9d9ce"
+  },
+  "bun.lock": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/source/bun.lock",
+    "size": 93750,
+    "sha256": "614ec29603892757a9394cd9ca0ec329ab1fccb8ff70d0c02f509495b95879a9"
+  },
+  "codex.lock": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/source/codex.lock",
+    "size": 422,
+    "sha256": "c070196d05d78316af0556d400249d69bef219bfd9e2a8abe664755be8ffbf70"
+  },
+  "node_modules/typescript/package.json": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/.bun/typescript@5.7.3/node_modules/typescript/package.json",
+    "size": 3609,
+    "sha256": "1e03325943793f3bf11667b94fca412fe5ba617c85b84c16f0474933da156baa"
+  },
+  "node_modules/typescript/lib/typescript.js": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/.bun/typescript@5.7.3/node_modules/typescript/lib/typescript.js",
+    "size": 9044103,
+    "sha256": "0fba5508ecbe50cd00a45f132a76582fb22a4ec55769fd3d794fd0e026f9fb67"
+  },
+  "node_modules/bun-types/package.json": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/.bun/bun-types@1.3.14/node_modules/bun-types/package.json",
+    "size": 808,
+    "sha256": "01e8dc24f53869ebf700a038510de8061a8325d10a85406711184e4b9fc76f43"
+  },
+  "node_modules/@types/node/package.json": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/.bun/@types+node@22.13.9/node_modules/@types/node/package.json",
+    "size": 6525,
+    "sha256": "6c46da1763b4cb7c09d02ff6c116c659bef1be20d784006d5c2ffe1a7d3a397e"
+  },
+  "apps/gateway/node_modules/fflate/package.json": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/.bun/fflate@0.8.2/node_modules/fflate/package.json",
+    "size": 3482,
+    "sha256": "1f39729fc15f568a3aef326e03b3a2b766ad3b6d43705a11bcb66b2979649c89"
+  },
+  "apps/gateway/node_modules/fflate/lib/node.cjs": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/.bun/fflate@0.8.2/node_modules/fflate/lib/node.cjs",
+    "size": 90380,
+    "sha256": "4fcff4b8d0eb01ed1d34f23e999e5f50976901ff97ead6c60c200f1b6ba9fd89"
+  },
+  ".cache/npm-codex/node_modules/@openai/codex/package.json": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/npm-codex/node_modules/@openai/codex/package.json",
+    "size": 1082,
+    "sha256": "e554d18c0a7c06bb9d81d5c154e869f6d4e55ad7906e2dd2de0258750861d0f6"
+  },
+  ".cache/npm-codex/node_modules/@openai/codex/bin/codex.js": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/npm-codex/node_modules/@openai/codex/bin/codex.js",
+    "size": 9154,
+    "sha256": "e14fc83739c13c1074b12bd1acce4010c893c7f6fbfc1593b4a31d74cabb57af"
+  },
+  ".cache/npm-codex/node_modules/@openai/codex-darwin-arm64/package.json": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/npm-codex/node_modules/@openai/codex-darwin-arm64/package.json",
+    "size": 517,
+    "sha256": "f225d91554ea50b3d209a08e34bc7f3be5cabd7aac8daad2d936f08b9356aafa"
+  },
+  ".cache/npm-codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex": {
+    "realpath": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/npm-codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex",
+    "size": 268972064,
+    "sha256": "39acf979729dd290f9a24ee38b2914e036c91b65952872e28ae2a6b88a7db7c1"
+  },
+  "/Users/cw/.bun/bin/bun": {
+    "realpath": "/Users/cw/.bun/bin/bun",
+    "size": 63096576,
+    "sha256": "e0c90ec15d33363e6b70713d56bc3b2c7585c17f40a0fe0f8fd9305901d4e233"
+  },
+  "/opt/homebrew/bin/node": {
+    "realpath": "/opt/homebrew/Cellar/node/26.5.0/bin/node",
+    "size": 68032,
+    "sha256": "19fa44ac565968cd4dbf38277854c829e441598f0872223881002efb471b40e9"
+  },
+  "/Users/cw/.killstata-harness/runtime/venv/bin/python": {
+    "realpath": "/Users/cw/.killstata-harness/runtime/python/cpython-3.12.13-macos-aarch64-none/bin/python3.12",
+    "size": 18073888,
+    "sha256": "7b05d803bbc1bbfc81644af4faf2b88f0a37b8de96b9f42c1e08033e2cd0848a"
+  },
+  "/Users/cw/.killstata-harness/runtime/venv/pyvenv.cfg": {
+    "realpath": "/Users/cw/.killstata-harness/runtime/venv/pyvenv.cfg",
+    "size": 182,
+    "sha256": "444b95fe729a6aea99ec1b2ab3ebc109478a8ee07bd8806ddc83c311abf7bac4"
+  }
+}

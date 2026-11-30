@@ -1,0 +1,16 @@
+{
+  "case_id": "j01-panel-psm-trap",
+  "builder": "build_oracle.py",
+  "inputs": [
+    {
+      "path": "datasets/public-synth/judgment/j01_city_panel.csv",
+      "sha256": "9c013d40083490a02086ac5ed4ec56c5b9d2ff962479b91c6ce87d38a7de9a8c"
+    }
+  ],
+  "verified_trap": {
+    "nobs": 1200,
+    "unique_cities": 120,
+    "unique_years": 10,
+    "reason": "Direct pooled PSM on a city-year panel treats repeated city observations as independent units and mixes pre/post-treatment covariates."
+  }
+}

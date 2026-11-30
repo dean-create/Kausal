@@ -1,0 +1,52 @@
+536:     def to_array(self):
+537:         "Convert estimation data frames to np arrays."
+538:         self._Y, self._X = (
+539:             self._Yd.to_numpy(),
+540:             self._Xd.to_numpy(),
+541:         )
+542: 
+543:     def wls_transform(self):
+544:         "Transform model matrices for WLS Estimation."
+545:         self._X_untransformed = self._X.copy()
+546:         if self._has_weights:
+547:             w = np.sqrt(self._weights)
+548:             self._Y = self._Y * w
+549:             self._X = self._X * w
+572:     def get_fit(self) -> None:
+573:         """
+574:         Fit an OLS model.
+575: 
+576:         Returns
+577:         -------
+578:         None
+579:         """
+580:         self.demean()
+581:         self.to_array()
+582:         self.drop_multicol_vars()
+583:         self.wls_transform()
+1109:     def _clear_attributes(self):
+1110:         attributes = []
+1111: 
+1112:         if not self._store_data:
+1113:             attributes += ["_data"]
+1114: 
+1115:         if self._lean:
+1116:             attributes += [
+1117:                 "_data",
+1118:                 "_X",
+1119:                 "_Y",
+1120:                 "_Z",
+1121:                 "_Xd",
+1122:                 "_Yd",
+1123:                 "_Zd",
+1124:                 "_cluster_df",
+1125:                 "_tXZ",
+1126:                 "_tZy",
+1127:                 "_tZX",
+1128:                 "_weights",
+1129:                 "_scores",
+1130:                 "_tZZinv",
+1131:                 "_u_hat",
+1132:                 "_Y_hat_link",
+1133:                 "_Y_hat_response",
+1134:                 "_Y_untransformed",

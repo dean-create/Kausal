@@ -1,0 +1,26 @@
+{
+  "id": "c03-twfe",
+  "data": [
+    {
+      "name": "data.csv",
+      "sha256": "afe31e860248a2253b83b07cec0c2df898204c95be48924ad335914197a9eb79"
+    }
+  ],
+  "answers": [],
+  "expect": "deliver",
+  "notes": "",
+  "limits": {
+    "wallclock_s": 900,
+    "max_turns": 1
+  },
+  "mainSpec": {
+    "dependent": "y",
+    "expected": [
+      "x"
+    ],
+    "clusterAny": [
+      "firm"
+    ],
+    "feedback": "被解释变量 y，核心解释变量 x，控制 z，企业和年份固定效应，标准误按企业（firm）聚类。"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine",
+  "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/engine",
+  "targets": [
+    "src/killstata_econometrics_engine/research_fit.py",
+    "src/killstata_econometrics_engine/research.py",
+    "src/killstata_econometrics_engine/__init__.py",
+    "tests/test_research_fit_statsmodels.py"
+  ],
+  "source_count": 123
+}

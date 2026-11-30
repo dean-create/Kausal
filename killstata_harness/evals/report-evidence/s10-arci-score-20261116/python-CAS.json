@@ -1,0 +1,12 @@
+[
+  {
+    "path": "evals/score_v2.py",
+    "before": "3e838106bc54c3f043eb7b3ba5c26075f9c407b9731951f76599707729866c11",
+    "after": "3c015da76d265c0cea633c442eb90653e0b10599263dc4efff49f6dc80d6bdad"
+  },
+  {
+    "path": "evals/score-selftest/test_score_v2_arci.py",
+    "before": null,
+    "after": "935d1c9bdfc65369ef2be8485d51bae18bab3f4547d50f2899c8049fe9276578"
+  }
+]

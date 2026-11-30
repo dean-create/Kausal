@@ -1,0 +1,338 @@
+{
+  "analysis_sample": {
+    "alignment": "unknown",
+    "count": 47,
+    "derivation_refs": [],
+    "identity_columns": [],
+    "ordered_hash": null,
+    "reason": "未建立受管行身份，旧索引/掩码不能认证源行。",
+    "set_hash": null,
+    "source_refs": []
+  },
+  "clusters": {
+    "counts": {
+      "(clusters)": 8
+    },
+    "note": "实际分组来自库对象；原聚类变量名未知，使用匿名维度。",
+    "variables": [
+      "(clusters)"
+    ]
+  },
+  "coefficients": {
+    "ci_high": [
+      2.8569163024015727,
+      1.3287031726693304
+    ],
+    "ci_low": [
+      1.9680549820400572,
+      0.5414630201632458
+    ],
+    "estimate": [
+      2.412485642220815,
+      0.9350830964162881
+    ],
+    "names": [
+      "x",
+      "c"
+    ],
+    "p": [
+      1.8349766151004587e-12,
+      3.171839469739979e-05
+    ],
+    "std_error": [
+      0.2181861579357386,
+      0.19324151058591196
+    ],
+    "t": [
+      11.057005930373245,
+      4.838934934740979
+    ]
+  },
+  "dependent": "y",
+  "df": {
+    "model": 15.0,
+    "resid": 32.0
+  },
+  "environment": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "python": "3.12.13",
+    "scipy": "1.18.1"
+  },
+  "evidence": {
+    "": {
+      "reason": "独立结果声明，未绑定受管执行；不认证对象未改或研究结论。",
+      "source": "unknown"
+    },
+    "/analysis_sample": {
+      "reason": "未建立受管行身份，旧索引/掩码不能认证源行。",
+      "source": "unknown"
+    },
+    "/analysis_sample/count": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/analysis_sample/ordered_hash": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/analysis_sample/set_hash": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/clusters": {
+      "reason": "实际分组来自库对象；原聚类变量名未知，使用匿名维度。",
+      "source": "unknown"
+    },
+    "/clusters/counts/(clusters)": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/clusters/variables": {
+      "reason": "未认证原聚类变量名，当前名称仅为匿名维度。",
+      "source": "unknown"
+    },
+    "/coefficients": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/dependent": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/df": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/environment": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/fixed_effects": {
+      "reason": "当前对象保存的标签，可能含库生成名，不认证原始输入列。",
+      "source": "library_extracted"
+    },
+    "/identity": {
+      "reason": "未提供受管执行、规格、输入或代码绑定，忽略模型自填身份属性。",
+      "source": "unknown"
+    },
+    "/identity/code_sha256": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/identity/run_id": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/identity/spec_id": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/identity/spec_revision": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/inference": {
+      "reason": "该类/方法/版本或推断配置未在当前OLS/FE白名单内，不能猜测。",
+      "source": "unknown"
+    },
+    "/inference/ci_level": {
+      "reason": "已核库默认无参CI为95%。",
+      "source": "library_extracted"
+    },
+    "/inference/df": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/inference/distribution": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/inference/library_config": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/inference/small_sample": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/label": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/library": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/library_version": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/model_class": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/nobs": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/panel/entities": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/r2": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/r2_within": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/sample": {
+      "reason": "仅旧库标签与调用方data索引比较，不能证明源行对应。",
+      "source": "unknown"
+    },
+    "/sample/index": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/sample/mask": {
+      "reason": "仅依据调用方data索引计算，不能证明同索引内容相同。",
+      "source": "caller_declared"
+    },
+    "/sample/mask_note": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/sample/nobs": {
+      "reason": "库内旧行标签/计数，不认证源行。",
+      "source": "library_extracted"
+    },
+    "/sample/used_rows": {
+      "reason": "库内旧行标签/计数，不认证源行。",
+      "source": "library_extracted"
+    },
+    "/spec": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    },
+    "/vcov": {
+      "reason": null,
+      "source": "library_extracted"
+    },
+    "/vcov/detail": {
+      "reason": "当前对象未保留该值，或值非有限；不补造。",
+      "source": "unknown"
+    }
+  },
+  "fixed_effects": [
+    "entity",
+    "year"
+  ],
+  "identity": {
+    "code_sha256": null,
+    "inputs": [],
+    "run_id": null,
+    "spec_id": null,
+    "spec_revision": null
+  },
+  "inference": {
+    "ci_level": 0.95,
+    "df": 32.0,
+    "distribution": "t",
+    "library_config": {
+      "cov_type": "Clustered"
+    },
+    "small_sample": {
+      "debiased": true,
+      "extra_df": 13,
+      "group_debias": false,
+      "scale": 1.46875
+    }
+  },
+  "label": null,
+  "library": "linearmodels",
+  "library_version": "7.0",
+  "model_class": "PanelEffectsResults",
+  "nobs": 47,
+  "panel": {
+    "entities": 8
+  },
+  "r2": 0.9029891645678491,
+  "r2_within": 0.9019371498120531,
+  "sample": {
+    "index": null,
+    "mask": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "mask_note": null,
+    "nobs": 47,
+    "used_rows": 47
+  },
+  "schema_version": 2,
+  "spec": null,
+  "vcov": {
+    "detail": null,
+    "matrix": [
+      [
+        0.04760519951475906,
+        -0.014984749640311882
+      ],
+      [
+        -0.014984749640311882,
+        0.03734228141352513
+      ]
+    ],
+    "names": [
+      "x",
+      "c"
+    ],
+    "type": "Clustered"
+  }
+}

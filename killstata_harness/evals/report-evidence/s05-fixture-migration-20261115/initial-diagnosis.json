@@ -1,0 +1,7 @@
+{
+  "pid": 76200,
+  "parent": 76198,
+  "observed": "Bun startup wait4, no test output; independent passed invocation uses test before --preload",
+  "stopped": "SIGTERM exact owned child after command verification",
+  "productCodeChanged": false
+}

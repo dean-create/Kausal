@@ -1,0 +1,48 @@
+{
+  "source": {
+    "real_source_assets": 126,
+    "real_drift": [],
+    "baseline_drift": [],
+    "candidate_changes": [
+      "src/killstata_econometrics_engine/save_result.py",
+      "tests/test_result_model_sample_statsmodels.py"
+    ],
+    "candidate_assets": 127
+  },
+  "target": {
+    "passed": 7,
+    "subtests": 16,
+    "warnings": 15,
+    "log": "final-target.log"
+  },
+  "baseline_related": {
+    "passed": 147,
+    "subtests": 462,
+    "warnings": 62,
+    "log": "baseline-related.log"
+  },
+  "candidate_related": {
+    "passed": 154,
+    "subtests": 478,
+    "warnings": 77,
+    "log": "final-related.log"
+  },
+  "compatibility": "11CSV all identical; 10unbound/lost/other-library v2 JSON identical; bound JSON only identity/analysis_sample/evidence changes; legacy4 intact",
+  "mutation_assertion_failures": {
+    "lookup-removed": 1,
+    "attrs-fallback": 4,
+    "matched": 1
+  },
+  "review": {
+    "status": "no_actionable_findings",
+    "evidence_dir": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1b-independent-review-8BSTsZ/evidence",
+    "passed": 97,
+    "subtests": 186,
+    "warnings": 81,
+    "report": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1b-independent-review-8BSTsZ/evidence/review.json",
+    "report_sha256": "4912106f2fbfae2dab8723ca3f045d04e0669784e2f59b00998fcbbfdfb7b4c5"
+  },
+  "applied_real_tree": false,
+  "provider": 0,
+  "private_excel": "NOT_RUN"
+}

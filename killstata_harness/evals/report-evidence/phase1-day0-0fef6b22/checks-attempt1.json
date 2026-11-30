@@ -1,0 +1,68 @@
+{
+  "commit": "0fef6b22",
+  "status": "checks_finished",
+  "results": {
+    "ts": {
+      "command": [
+        "bun",
+        "--no-env-file",
+        "test",
+        "packages",
+        "apps/gateway",
+        "apps/web/test"
+      ],
+      "pid": 12677,
+      "startedAt": "2026-11-13T13:24:24.575022+00:00",
+      "log": "ts.log",
+      "status": "failed",
+      "exitCode": 1,
+      "seconds": 16.06
+    },
+    "python": {
+      "command": [
+        "bun",
+        "--no-env-file",
+        "run",
+        "test:py"
+      ],
+      "pid": 12678,
+      "startedAt": "2026-11-13T13:24:24.576537+00:00",
+      "log": "python.log",
+      "status": "passed",
+      "exitCode": 0,
+      "seconds": 31.11
+    },
+    "typecheck": {
+      "command": [
+        "bun",
+        "--no-env-file",
+        "run",
+        "--cwd",
+        "apps/web",
+        "typecheck"
+      ],
+      "pid": 12679,
+      "startedAt": "2026-11-13T13:24:24.577980+00:00",
+      "log": "typecheck.log",
+      "status": "passed",
+      "exitCode": 0,
+      "seconds": 2.01
+    },
+    "score-evolve": {
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "evals/score-selftest",
+        "evals/evolve",
+        "-q"
+      ],
+      "pid": 12680,
+      "startedAt": "2026-11-13T13:24:24.579644+00:00",
+      "log": "score-evolve.log",
+      "status": "passed",
+      "exitCode": 0,
+      "seconds": 8.02
+    }
+  }
+}

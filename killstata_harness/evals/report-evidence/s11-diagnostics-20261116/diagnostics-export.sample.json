@@ -1,0 +1,103 @@
+{
+  "schema": "killstata_diagnostics_export",
+  "version": 1,
+  "ruleVersion": "s11-a@1",
+  "selection": "thread",
+  "modelAlias": "model-1",
+  "versions": {
+    "productDigest": "baea08a6d451d0c3793457cc25e6b031a12ca420bda0c6388fc348e7b4ad8919",
+    "instructionSource": "new_thread",
+    "modelBinding": "recorded",
+    "historicalRuntime": "unknown"
+  },
+  "coverage": {
+    "outcomes": {
+      "status": "partial",
+      "records": 2,
+      "invalidRows": 0,
+      "omitted": 0
+    },
+    "usage": {
+      "status": "partial",
+      "records": 1,
+      "invalidRows": 0,
+      "omitted": 0
+    },
+    "instructions": {
+      "status": "complete",
+      "records": 1,
+      "invalidRows": 0,
+      "omitted": 0
+    },
+    "answers": {
+      "status": "missing",
+      "records": null,
+      "invalidRows": 0,
+      "omitted": null
+    },
+    "modelBinding": {
+      "status": "complete",
+      "records": 1,
+      "invalidRows": 0,
+      "omitted": 0
+    }
+  },
+  "observed": {
+    "outcomeRecords": {
+      "turn_completed": 1,
+      "turn_halted": 0,
+      "delivery_created": 0,
+      "delivery_refused": 1
+    },
+    "outcomeCounting": "record_rows",
+    "turn": null,
+    "usage": {
+      "source": "unknown",
+      "turn": {
+        "input": null,
+        "output": null,
+        "total": null,
+        "cachedInput": null
+      },
+      "cumulative": {
+        "input": null,
+        "output": null,
+        "total": null,
+        "cachedInput": null
+      },
+      "recordedComplete": false,
+      "rawRequestsVerified": false,
+      "knownRequests": null,
+      "unknownRequests": null,
+      "pendingRequests": null
+    },
+    "answers": null,
+    "cpuMs": null,
+    "modelMs": null,
+    "networkMs": null,
+    "repeatedReads": null,
+    "apiUsageErrors": null,
+    "repairs": null
+  },
+  "candidateCauses": [
+    {
+      "code": "delivery_rework",
+      "evidenceLevel": "candidate"
+    },
+    {
+      "code": "waiting_for_decision",
+      "evidenceLevel": "candidate"
+    },
+    {
+      "code": "incomplete_records",
+      "evidenceLevel": "candidate"
+    }
+  ],
+  "reproducedEvidence": [],
+  "environment": {
+    "context": "current_gateway",
+    "platform": "darwin",
+    "arch": "arm64",
+    "bunVersion": "1.3.14"
+  }
+}

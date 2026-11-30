@@ -1,0 +1,13 @@
+{
+  "run": ".cache/demo-review-binding-green-DuGfgH",
+  "originalScriptSha": "3fe03e0c6bf7b476a42f9cb10d78affa8e24e5a31ab47e995bb70822a6ac8656",
+  "afterScriptSha": "3fe03e0c6bf7b476a42f9cb10d78affa8e24e5a31ab47e995bb70822a6ac8656",
+  "calls": 1,
+  "status": "passed",
+  "reproduction": "reproduced",
+  "expectedInputSha": "c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c",
+  "exportedInputSha": "c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c",
+  "firstHeader": "unit_id,year,x",
+  "acceptedChangedInput": false,
+  "noDrift": true
+}

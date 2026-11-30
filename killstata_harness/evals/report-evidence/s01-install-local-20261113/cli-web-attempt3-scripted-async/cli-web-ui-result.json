@@ -1,0 +1,26 @@
+{
+  "stage": "ui_complete",
+  "status": "failed",
+  "base": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-LTSVGq",
+  "elapsedMs": 219164,
+  "fakeRequests": 3,
+  "ui": {
+    "status": "failed",
+    "browser": "project managed Chromium",
+    "checks": [
+      {
+        "name": "real packaged Web loaded",
+        "ok": true
+      },
+      {
+        "name": "native browser file input completed both real uploads",
+        "ok": true
+      }
+    ],
+    "errors": [],
+    "error": "for: Timeout 120000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: '查看结果', exact: true }) to be visible\n",
+    "body": "KillStata\n我的研究\n新建研究\n今天\n只做本地安装检查：读取两份合成CSV，按unit_id/year内连接，生成行数摘要、说明和复现包。不要估计或解释研究结论。\ndeepseek-flash\n只做本地安装检查：读取两份合成CSV，按unit_id/year内连接，生成行数摘要、说明和复现包。不要估计或解释研究结论。\n本轮研究已结束\n研究对话\n只做本地安装检查：读取两份合成CSV，按unit_id/year内连接，生成行数摘要、说明和复现包。不要估计或解释研究结论。\n换个设定重做\n运行了 2 步\n1 步失败\n2.9s\n\n本地安装检查已完成，请在交付面板查看文件和下载复现包。\n\nsynthetic_panel_outcomes.csv\nsynthetic_panel_predictors.csv\n先出方案"
+  },
+  "drift": [],
+  "providerCalls": 0
+}

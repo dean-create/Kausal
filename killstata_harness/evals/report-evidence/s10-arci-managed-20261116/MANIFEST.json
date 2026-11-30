@@ -1,0 +1,9 @@
+{
+  "purpose": "actual Native spec-confirm-run-v3-D3-fixed-clone, fake upstream only",
+  "maxRequests": 4,
+  "maxNative": 1,
+  "maxCommands": 4,
+  "maxMs": 180000,
+  "remoteProvider": 0,
+  "kind": "trusted reference, package reuse not claimed"
+}

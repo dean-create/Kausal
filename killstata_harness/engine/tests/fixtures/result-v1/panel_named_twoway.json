@@ -1,0 +1,135 @@
+{
+  "clusters": {
+    "counts": {},
+    "note": "linearmodels 的面板结果对象不保存聚类变量，无法确定聚类数；请用 save_result(..., cluster=列名或数组) 传入",
+    "variables": []
+  },
+  "coefficients": {
+    "ci_high": [
+      1.1052808332025847,
+      0.7830267625316669
+    ],
+    "ci_low": [
+      0.15932646224727015,
+      -0.1932254844858194
+    ],
+    "estimate": [
+      0.6323036477249274,
+      0.2949006390229238
+    ],
+    "names": [
+      "x",
+      "c"
+    ],
+    "p": [
+      0.010336000908363507,
+      0.22770856661713146
+    ],
+    "std_error": [
+      0.23247659335401724,
+      0.23992256245047872
+    ],
+    "t": [
+      2.719859400047429,
+      1.2291492555386192
+    ]
+  },
+  "dependent": "y",
+  "df": {
+    "model": 15.0,
+    "resid": 33.0
+  },
+  "environment": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "python": "3.12.13",
+    "scipy": "1.18.1"
+  },
+  "fixed_effects": [],
+  "label": null,
+  "library": "linearmodels",
+  "library_version": "7.0",
+  "model_class": "PanelEffectsResults",
+  "nobs": 48,
+  "panel": {
+    "entities": 8.0
+  },
+  "r2": 0.22128856866511304,
+  "r2_within": 0.23265576979319236,
+  "sample": {
+    "index": null,
+    "mask": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "mask_note": null,
+    "nobs": 48,
+    "used_rows": 48
+  },
+  "schema_version": 1,
+  "spec": null,
+  "vcov": {
+    "detail": null,
+    "matrix": [
+      [
+        0.05404536645748909,
+        0.022616190577861173
+      ],
+      [
+        0.022616190577861173,
+        0.057562835972803865
+      ]
+    ],
+    "names": [
+      "x",
+      "c"
+    ],
+    "type": "Clustered"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "error": "",
+  "localRequests": 4,
+  "reserves": 4,
+  "settlements": 4,
+  "nativeExitCodes": [
+    0
+  ],
+  "allOwnedPidsGone": true,
+  "sourceDriftAtNativeClose": [],
+  "observations": {
+    "coverage": "complete",
+    "counting": "unique_observed_events",
+    "uniqueEvents": 22,
+    "duplicateRows": 0,
+    "conflicts": 0,
+    "invalidRows": 0,
+    "counts": {
+      "questions": 1,
+      "answersReceived": 1,
+      "localApprovals": 0,
+      "localRefusals": 0,
+      "gatewayTools": 1,
+      "gatewayToolFailures": 0,
+      "commands": 1,
+      "failedCommands": 1,
+      "cancelRequested": 0,
+      "cancelAcknowledged": 0,
+      "cancelCompleted": 0,
+      "upstreamObserved": 4,
+      "upstreamAttempts": 4,
+      "upstreamKnown": 4,
+      "upstreamUnknown": 0
+    },
+    "commandDurationMs": 0,
+    "upstreamElapsedMs": 11,
+    "reportedTokens": 48,
+    "versions": {
+      "instructions": "recorded",
+      "runtime": "server_reported",
+      "routing": "recorded"
+    }
+  },
+  "commands": [
+    {
+      "status": "failed",
+      "exitCode": 127
+    }
+  ],
+  "realProvider": 0,
+  "scientificFits": 0
+}

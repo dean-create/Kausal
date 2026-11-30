@@ -1,0 +1,11 @@
+{
+  "baselineFiles": 131,
+  "targetHashes": {
+    "engine/src/killstata_econometrics_engine/tables.py": "1ca3a67076470f9c3001aa4516ede7bfcf938c4ac3258ef67d525d7cf94be173",
+    "engine/tests/test_table_row_id.py": "cee0fb7e55db8a2ac1eea26b5318ceb199300e163e71a83f8a6d53451fc8801e"
+  },
+  "nonTargetDrift": [],
+  "newPathConflicts": [],
+  "candidateManifestFileSha256": "7e1896f36480dd37510e976b0e8b4b6b49a99f313111d4cfa1eadbb272800400",
+  "patchSha256": "29d68061ef758aac99fbe1f45fff6fb6a6f5abac22de5b036e4a506c5181ee19"
+}

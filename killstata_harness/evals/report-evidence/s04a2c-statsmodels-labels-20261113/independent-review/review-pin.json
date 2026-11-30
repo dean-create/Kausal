@@ -1,0 +1,16 @@
+{
+  "files": {
+    "initial-verification.json": "918938fd895822c46b4266e89f4c0670bcf632c1ee885a4fa0f51481ab91e50a",
+    "verification-summary.json": "4294548560711d7b11f05fcbcb65395130286fa5aa9c260178682af6c1fd9d7f",
+    "REVIEW.md": "acbf492b3df0de2faee10e7b36b3045ff3de0ec31c5fe73fa6f2177f707cfcfe",
+    "related.log": "302cabd96d4b9b2a260ac97534229446d3bb4191f0d37e16a5e7a394661ebe35",
+    "independent.log": "0fc440c708b8062bd05d6f72174bb278f97340e23c153cb23a029ed1add7672e",
+    "independent-final.log": "723da7b49f865c5c16be612b377938b0f62f53ccd287966470919961a0c8dce1",
+    "test_review_labels.py": "17f824f97fed2f025f021159d80d3da9feccb86b36e7b695fc82cd25d9b1654c",
+    "priority-mutation.log": "58446f668ae5abbfa624675e299626d11ebec5669d0aac9ec8c3deeee8a11e16",
+    "priority-mutation.diff": "37cf440a5e6b6c98fd632071c514ea4d534f91c82276dbe597d1f20c7d4cda4d",
+    "priority-mutation.json": "cda0292ca1247080ded8a1461aade8c398a0cbd2256888194fe0178da50065a0"
+  },
+  "candidatePinSHA256": "6935d73550d3446ba22a015706bc8d3f8ec85753eda9e6607843483719f05312",
+  "candidateSourceSHA256": "306778e9e4b78ee1bd0ce2646fd2cc4ae0ec32a2d9cd997bba6fbc11e49a2393"
+}

@@ -1,0 +1,87 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "d02-leading-zero-merge",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 480,
+    "nobs_tolerance": 0,
+    "clusters": 80
+  },
+  "targets": [
+    {
+      "name": "数字化转型指数",
+      "metric": "coef",
+      "value": 0.5469008458363459,
+      "se": 0.013680809942015749,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "企业规模",
+      "metric": "coef",
+      "value": 0.34798357045516826,
+      "se": 0.018941126547311216,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "资产负债率",
+      "metric": "coef",
+      "value": -0.6002483753945631,
+      "se": 0.0726773234425616,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "总资产收益率",
+      "metric": "coef",
+      "value": 2.2274544504962104,
+      "se": 0.33111896976631044,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "研发投入占比",
+      "metric": "coef",
+      "value": 4.47217418772416,
+      "se": 0.530713151248945,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "keep_qita_summary_rows",
+      "metric": "数字化转型指数.coef",
+      "naive_value": 0.5957276086941058,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "merge_without_leading_zero_pad",
+      "metric": "sample.nobs",
+      "naive_value": 0,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols@0.60.0",
+    "impl_b": "statsmodels.OLS_LSDV_CRV1@0.15.0",
+    "max_abs_diff": 9.769962616701378e-15,
+    "max_rel_diff": 5.423759344138124e-15
+  }
+}

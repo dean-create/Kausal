@@ -1,0 +1,35 @@
+{
+  "head": "1e8fa9178142601b0edb5f40aef5e0eaba0014db",
+  "ownFiles": {
+    "packages/launcher/src/archive.ts": "e60c32425a7fe0536dadf3448b42d0f05e3fdfe437377e50aaa957971b16b789",
+    "packages/launcher/test/archive.test.ts": "8b2b6173cf850f6969b50b4c073ecd96d0fec4f4a67c0e4f2255330e34333e6f"
+  },
+  "sharedVerifierSha256": "3754e3d02c04ddd8b2726e73c491177594ba6b39933686d72de5d14e6e59cab3",
+  "fflateVersion": "0.8.2",
+  "checks": {
+    "green-final": {
+      "command": [
+        "bun",
+        "--no-env-file",
+        "test",
+        "./packages/launcher/test/archive.test.ts"
+      ],
+      "exitCode": 0
+    },
+    "types-final": {
+      "command": [
+        "apps/web/node_modules/.bin/tsc",
+        "-p",
+        "tsconfig.release.json"
+      ],
+      "exitCode": 0
+    }
+  },
+  "testResult": {
+    "passed": 21,
+    "failed": 0,
+    "assertions": 95
+  },
+  "providerCalls": 0,
+  "mutation": "mutation-results.json"
+}

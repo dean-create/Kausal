@@ -1,0 +1,9 @@
+{
+  "files": {
+    "apps/gateway/src/settings.ts": "44974594ee13f1b9a4920b87a5a46568a7d3fefe5a730736a20990979b2f8f53",
+    "apps/gateway/test/settings-probe-credentials.test.ts": "291fab9ddc4bd7e37b5eb06649a5db8fdfc7e69de6955506395301fec3b833ff"
+  },
+  "baselineFiles": 11,
+  "realProviderRequests": 0,
+  "scope": "private credential capture only; ordinary settings unchanged"
+}

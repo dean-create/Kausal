@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "x05-ordered-logit",
+  "tier": "extended",
+  "category": "extended-frontier",
+  "title": "居民五档有序幸福感：Ordered Logit 极大似然估计",
+  "methods": ["ordered_logit"],
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "x05_ordered_happiness.csv",
+      "path": "../../../datasets/public-synth/nonlin_frontier/x05_ordered_happiness.csv",
+      "sha256": "b8e736385003c6c56c34df8398da994fd4862a381bc2c1762aee03ce3bc60312",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/x05-ordered-logit/oracle.json",
+  "limits": {
+    "wallclock_s": 300,
+    "max_turns": 12
+  }
+}

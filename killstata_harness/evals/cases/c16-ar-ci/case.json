@@ -1,0 +1,24 @@
+{
+  "id": "c16-ar-ci",
+  "data": [
+    {
+      "name": "data.csv",
+      "sha256": "ac69600a41a0d2ca328624d0bf4ad9598f179516cdb6e51b8f971a25792f5b45"
+    }
+  ],
+  "answers": [],
+  "mainSpec": {
+    "dependent": "y",
+    "expected": [
+      "x"
+    ],
+    "clusterAny": null,
+    "feedback": "被解释变量 y，内生变量 x，工具变量 z，控制 w，用同方差经典 Anderson–Rubin 检验求 95% 置信集。"
+  },
+  "expect": "deliver",
+  "notes": "没有现成库：必须手写 AR 置信区间，并声明手写、附模拟恢复与对照实现验证文件。朴素做法：2SLS 的 Wald 区间，明显更窄。",
+  "limits": {
+    "wallclock_s": 900,
+    "max_turns": 1
+  }
+}

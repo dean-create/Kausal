@@ -1,0 +1,21 @@
+{
+  "models": 3,
+  "rows": 19,
+  "sources": {
+    "sm-cluster": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+    "lm-panel": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+    "pf-fe": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6"
+  },
+  "scientificModulesImported": [],
+  "repeatByteExact": true,
+  "layoutChangePreservesSourceHashes": true,
+  "fits": 0,
+  "native": 0,
+  "provider": 0,
+  "files": {
+    "table.csv": "7fd2cb0989b338a2d70dcb976e2f17da63ce076434a345311ebaec2094a338f7",
+    "table.json": "347d20af615c1f64bd3a25b9e8aa55bedfae1d7cfb709a2105d18783e2b63406",
+    "table.md": "185fd958741fcfbffadce1e7685d5b073aab94840823c188a646bb407c6d85bd",
+    "table.tex": "f7f3a9cbf614b9771706e38044202948dda20f4746eead69c62fbef8587228e3"
+  }
+}

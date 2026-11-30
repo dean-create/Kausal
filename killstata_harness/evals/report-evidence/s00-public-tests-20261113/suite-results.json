@@ -1,0 +1,22 @@
+[
+  {
+    "suite": "public",
+    "exitCode": 0,
+    "command": [
+      "bun",
+      "--no-env-file",
+      "scripts/test-py.ts",
+      "--suite=public"
+    ]
+  },
+  {
+    "suite": "private",
+    "exitCode": 0,
+    "command": [
+      "bun",
+      "--no-env-file",
+      "scripts/test-py.ts",
+      "--suite=private"
+    ]
+  }
+]

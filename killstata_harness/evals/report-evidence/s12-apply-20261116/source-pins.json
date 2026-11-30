@@ -1,0 +1,40 @@
+{
+  "head": "71d56ba82ecc959228708637109bf15b588662d3",
+  "sources": {
+    "apps/gateway/src/workspaces.ts": "5702c387ad6b3181372b6b73fc2370194805d603c4ecbe29cf7fa0f296ffff65",
+    "docs/evolution-trials.md": "73abbde45db8acef5dcb499f729edcccc62b452e72dad77ccd2166c46ecc4bad",
+    "evals/CLAUDE.md": "f0e893811e0ddb5b781fc7cdbf7c1598f23be4ba61ddfdb037c0812b8596132e",
+    "evals/evolve/apply-candidate.ts": "6eadfeaf5dad27e690e5cebb2d8b486289b05cfbee3cbd25be4ed3c1f640908e",
+    "evals/evolve/create-applied-workspace.ts": "1ecdf1d5701dc72728fa404637da05333245009be6c92ad213b47e89fefa18ce",
+    "evals/evolve/gate.py": "d128d308970dd46e90750c00cd6df77c6243afbe8a566a5d0b9e7f2a02ebd52a",
+    "evals/evolve/test_evolve.py": "9b2cb7e0929df3dd36c349a7383e35cac0b571d6f0a630b377ab9aa19b5f99be",
+    "evals/runner/promotion-evidence.ts": "c6f33e95b36462f7d108fd7dc37c83a457b0e40e9076c6c1b557230cd0f6da81",
+    "evals/runner/controlled-trial.ts": "33c85211a9facbc38f9ed224e3c8b7ad8b1bcd72e297c2c4e8dcd2b1e66d0230",
+    "evals/runner/controlled-trial.test.ts": "1a350467251cf4f21c7b6300f6f663a232c94a3e0f69e2bc3f6d7d69ad06cbdc",
+    "evals/runner/experiment.ts": "6b9009823ccede2886a6e3b29ed5a245d91c7b649cd61251b7b15a1262df6094",
+    "evals/runner/experiment-cli.test.ts": "2ef968a5a292ca4dd9bf150f55a10b402050809f1490e1e7044dbc451a902d3f",
+    "evals/runner/run-all.ts": "97cfa838b7de3d7d5380e8f5bf04e19beb991f3ff9cbf857bf8707e7a553dba5",
+    "evals/runner/run-all-budget.test.ts": "1e76b283f61706a01bb1ae0eb0be13b75ffa0da2387a949443ab929053f3be2a",
+    "evals/runner/score-v2-run.ts": "c59b84c92dcd647c650d2549d4259081fbaf022080e7d5eec5d4f73d453ab210",
+    "evals/runner/score-v2-run.test.ts": "4186235a96e54dcea97313da5e722b5198ce036c74968059c434877bfafe57f3"
+  },
+  "logs": {
+    "evals/report-evidence/s12-apply-20261116/activation-red.log": "9e051672c50f9466891b1919cefe907974264a1c1906b4bc3670fd25df7d9fef",
+    "evals/report-evidence/s12-apply-20261116/apply-red.log": "5343ee9079aaee0763be9c40b388c87b368ea13cb459e957b5d84a9963541bb5",
+    "evals/report-evidence/s12-apply-20261116/gate-bridge.log": "34e333449de9d5914b16907c48f7df288b5cbc1e992bdcfff7a6c62c746fc283",
+    "evals/report-evidence/s12-apply-20261116/git-late-before.log": "67a8f1201dc5a69c1c2ecf7681ae91fa86322b75e0be8301636e3765f2fa20f1",
+    "evals/report-evidence/s12-apply-20261116/git-late-fixed.log": "99978dbb52b9b8f32729f2954ecc77a28986d29cfe392659f4da3062a9f5d6f6",
+    "evals/report-evidence/s12-apply-20261116/legacy-apply-red.log": "478031f47958cdf9d7d73647fe225be6eea74776bfafa70cb015908fb74ffb44",
+    "evals/report-evidence/s12-apply-20261116/native-01.log": "0ee0808accd73b493395c770c6c780172f346c726a12079187f62538cd35db80",
+    "evals/report-evidence/s12-apply-20261116/output-collision.log": "460bc9486ff6c84426fcdb540cb651aff7fccc0ec1887b05261b028636878072",
+    "evals/report-evidence/s12-apply-20261116/raw-score-before.log": "f820e05effb274d3122300b40365fa131f2e00f5525fb59e648eb8c75dd30ded",
+    "evals/report-evidence/s12-apply-20261116/raw-score-current.log": "ca3264a325b948b273c13c721f26795cbc9f941861f83082fa58dca19eb70280",
+    "evals/report-evidence/s12-apply-20261116/related-first.log": "af036f7c465cc94c32c6809bb33197944bf3662d65ea186eac48e415cdce8883",
+    "evals/report-evidence/s12-apply-20261116/related-focused.log": "0aeca2c501f92ef9460be5b57855f10aaaf87ae0ae0c60d6bd32ef14db864812",
+    "evals/report-evidence/s12-apply-20261116/seal-regression.log": "5e8d5a40802ba4e93c3683536a0e24e3525f761a7faa1b683fec7a543f58a99d",
+    "evals/report-evidence/s12-apply-20261116/seed-red.log": "662bc032293e45cd5044ff1db7c51d3dd8810d97715df1c9a7587fb1151632d6",
+    "evals/report-evidence/s12-apply-20261116/seeded-workspace-first.log": "ca66796cf9e5a7c41a08332928b8debb021c651fb2224a06d630beab65f99636",
+    "evals/report-evidence/s12-apply-20261116/seeded-workspace-second.log": "9d51726da363e2e87aac470fb9d4d521e99e31582686f9d98d1482f5fa1f99e7",
+    "evals/report-evidence/s12-apply-20261116/strict-native.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

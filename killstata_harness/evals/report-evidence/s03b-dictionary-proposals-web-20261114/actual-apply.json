@@ -1,0 +1,51 @@
+{
+  "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-proposals-web-impl-20261114/frozen-web-final",
+  "targets": [
+    {
+      "path": "apps/web/src/api.ts",
+      "beforeSHA256": "9f896614c8ab292078da499817282a99207a582ce0c8b92dbaa00107dba0eb2c",
+      "afterSHA256": "ea50d177bfe061bb2418f8c247cadf4e22abc299d55b172a11570722dd4160c4"
+    },
+    {
+      "path": "apps/web/src/store.ts",
+      "beforeSHA256": "aa954ec12c2bb6c0dd7759d1bb15bdd540386efe089b94269819aef026bcd2af",
+      "afterSHA256": "e3722ce641af50bbd46a43fc3e1e06138ccde04cbafffc1d2a57c102f47bbdb2"
+    },
+    {
+      "path": "apps/web/src/data-dictionary.ts",
+      "beforeSHA256": "134949ffc2d37e5fb49d8a8c62482cc37ee9d7f28bbeedc72132e7f4ac693137",
+      "afterSHA256": "73646944c6d2ef4c7885edb30962862d26343f34273a5550992ed1875288477b"
+    },
+    {
+      "path": "apps/web/src/components/DataDictionary.tsx",
+      "beforeSHA256": "31a546bef6503285993b75555859bd31e92efc18b0267ca89a5da6b2d309a4f9",
+      "afterSHA256": "392ee601abef15948205a60e59a82da03380b2d15154ca96c60a68a7e278185b"
+    },
+    {
+      "path": "apps/web/src/components/DataDictionaryProposals.tsx",
+      "beforeSHA256": null,
+      "afterSHA256": "f3b829c2d8b7fa26148affb2f6591242aff0003ce89a741daaae9580245ad011"
+    },
+    {
+      "path": "apps/web/test/dictionary-proposals.test.ts",
+      "beforeSHA256": null,
+      "afterSHA256": "d9be869410b2db1bf2b6209613ca7502a9ea4337ba9f6881ed03ca296fe3c661"
+    },
+    {
+      "path": "apps/web/test/fixtures/dictionary-proposals-generation.ts",
+      "beforeSHA256": null,
+      "afterSHA256": "7adff80d676ff700b6899b5c113040924802add318a43c262ca3d3bc78c9a60e"
+    },
+    {
+      "path": "apps/web/e2e/dictionary-proposals.e2e.ts",
+      "beforeSHA256": null,
+      "afterSHA256": "e36edc65587e9c9461aceacbac9f824b719c3a031750836360887ad6bddff538"
+    }
+  ],
+  "patchSHA256": "08e28e49bf2eeff806907fa8dd131630568350d2fd0682f8ca7cdc11b1b06b97",
+  "status": "READY_FOR_ROOT_APPLY_NOT_APPLIED",
+  "productionSameAsV1": true,
+  "validation": "UI original 9/10 plus same-node animation-settled axe green; not a full rerun 10/10",
+  "combinedProductionSourceCount": 110,
+  "sourceDrift": []
+}

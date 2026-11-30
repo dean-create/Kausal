@@ -1,0 +1,29 @@
+{
+ "id": "c01-describe",
+ "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"Invalid assistant message: content or tool_calls must be set (request_id: 4220e66b-f78a-4f6e-aba0-28cd977f4519)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+ "turns": 1,
+ "elapsedS": 40,
+ "usage": {
+  "total": {
+   "totalTokens": 32787,
+   "inputTokens": 31123,
+   "cachedInputTokens": 26368,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 1664,
+   "reasoningOutputTokens": 312
+  },
+  "last": {
+   "totalTokens": 8108,
+   "inputTokens": 7695,
+   "cachedInputTokens": 7168,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 413,
+   "reasoningOutputTokens": 115
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "interactions": [],
+ "deliveries_chronological": [],
+ "finalText_head": "我先看一下输入目录里有哪些文件。"
+}

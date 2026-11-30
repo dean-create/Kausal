@@ -1,0 +1,47 @@
+{
+ "id": "c05-did",
+ "failure": null,
+ "turns": 1,
+ "elapsedS": 702,
+ "usage": {
+  "total": {
+   "totalTokens": 4671908,
+   "inputTokens": 4618217,
+   "cachedInputTokens": 4549888,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 53691,
+   "reasoningOutputTokens": 28454
+  },
+  "last": {
+   "totalTokens": 109813,
+   "inputTokens": 108702,
+   "cachedInputTokens": 108288,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 1111,
+   "reasoningOutputTokens": 414
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "interactions": [
+  {
+   "kind": "command",
+   "command": "/bin/zsh -lc 'rm -f run.log && ls -lh report.md analysis.py tables/*.csv figures/*.png'",
+   "network": false,
+   "decision": "denied"
+  }
+ ],
+ "deliveries_chronological": [
+  {
+   "status": "failed",
+   "reason": "入口脚本在干净目录中运行失败（退出码 1）。常见原因：依赖了输出目录里已有的文件、使用了绝对路径写入或需要联网。",
+   "stderrTail": "00gn/T/ks-eval-6urbiR/workspaces/7bfae984-0b70-49d3-947a-b8d3d0954faa/repro/c58b11d0-748b-4d4b-b012-2e94d3d5d169/outputs/inputs/data.csv, /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-6urbiR/workspaces/7bfae984-0b70-49d3-947a-b8d3d0954faa/repro/inputs/data.csv, ../inputs/data.csv\n"
+  },
+  {
+   "status": "reproduced",
+   "reason": "9 个文件的内容与交付的逐字节一致",
+   "stderrTail": ""
+  }
+ ],
+ "finalText_head": "已完成分析，结果已交付到输出目录。\n\n## 主结果\n\n- 样本：200 家企业 × 2010–2019 年，共 2,000 个企业—年观测，平衡面板；处理组 100 家，对照组 100 家。\n- 模型：`y ~ treat:post | firm + year`，企业聚类标准误。\n- **政策效应估计：0.928**（企业聚类 SE = 0.104，95% CI [0.724, 1.133]，p < 0.001）。\n- 组内 R² = 0.046；2×2 原始均值差同为 0.928。\n\n## 平行趋势\n\n事件研究以 2014 年（t = -1）为参照：\n\n| 事件期 | 估计 | SE | p |\n|---|---:|---:|---:|\n| 2010 | -0.006 | 0.209 | 0.976 |\n| 2011 | 0.182 | 0.222 | 0.412 |\n| 2012 | -0.312 | 0.226 | 0.170 |\n| 2013 | -0.020 | 0.215 | 0.928 |\n| 2015 | 0.872 | 0.214 | <0.001 |\n| 2016 | 0.964 | 0.203 | <0.001 |\n| 2017 | 0.983 | 0.219 | <0.001 |\n| 2018 | 0.791 | 0.227 | <0.001 |\n| 201"
+}

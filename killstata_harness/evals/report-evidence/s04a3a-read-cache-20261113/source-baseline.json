@@ -1,0 +1,42 @@
+{
+  "copy": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3a-read-cache-61y_h7zr",
+  "files": {
+    "engine/src/sitecustomize.py": "f3b63fbcb5147e83e06f740c89e5bdb7ac0cca89bcca0f8da77adced6a720328",
+    "engine/src/killstata_econometrics_engine/save_result.py": "d1963011fed670bb34b5caa8fd8eb952b7fd79d1c62ead75cd0874226ea774dc",
+    "engine/src/killstata_econometrics_engine/dataprep.py": "cfcd4c6861cf839c430f28bbae8fe957c1a9801fc77f2a99728179d6ae9de758",
+    "engine/src/killstata_econometrics_engine/research.py": "96118c1500f35bc730d898fa4e2806f08565ad93fbfdce5bc858465f2a0502c8",
+    "engine/src/killstata_econometrics_engine/registry.py": "50117c760d252010c0f7cb143a0a5c2fa7b3a3160877d9568b412598d1e2a4af",
+    "engine/src/killstata_econometrics_engine/readiness_models.py": "90a7f2d9f7c5f196422b34a37f482ed571fe18b4c747c092238c449fb744a9ff",
+    "engine/src/killstata_econometrics_engine/protocol.py": "c5361d0197915be2ec3ba628b5589965c676baee6b146e5c79da60fd9d7ef771",
+    "engine/src/killstata_econometrics_engine/research_workspace.py": "c16b14e4eada3bab1e795c638b89ff4e0f609e8851c53e3d9331368c0c02ada6",
+    "engine/src/killstata_econometrics_engine/io.py": "e7a2c863107a72b279b1d34e52837cc31694c45f4091b883b79036dd1d635469",
+    "engine/src/killstata_econometrics_engine/ledger.py": "2b68a9ef829dd4952929cfd0285d5e1dcb4a01ebbc67a6b7ab4bec16162876bb",
+    "engine/src/killstata_econometrics_engine/did2s_contract.py": "cf25b4f8491058520b4fed378dbf2ed113f8ca63cb9f5fb180cdfe0093df7a33",
+    "engine/src/killstata_econometrics_engine/__init__.py": "b70de03caf40387ee2c47aeeaf1619e97b8915bdb7f955a9c10c6f5eb91ccf3c",
+    "engine/src/killstata_econometrics_engine/result_schema.py": "28c3789a268272be17c38aab03f26aeb37bd4703bb21510f295c772750d66aed",
+    "engine/src/killstata_econometrics_engine/diagnosis.py": "bcb485b6168150b37162cd556835b44c07c884260a0bffd46ca8285e061e2538",
+    "engine/src/killstata_econometrics_engine/schemas.py": "72f372a7fde46027f5aa0f59c3ef2ec88655941172949086036b0c2a45e1c5c0",
+    "engine/src/killstata_econometrics_engine/capabilities.py": "2fca8988943ff53fc6ecd96f8a5e712fb3a8b7b9f3332b60d033e9d6ee8fc5bd",
+    "engine/src/killstata_econometrics_engine/result_models.py": "3afa504bbd43d3b4bee276237ddea545081c50afc7be61bd8980bea03bc7ca2c",
+    "engine/src/killstata_econometrics_engine/tables.py": "de111a6677a053e7fe9e133cd51545cf5953051eb321d34d42a9a2d855796447",
+    "engine/src/killstata_econometrics_engine/errors.py": "07d95d57581570b031eff628a364bde4411c6e5d23c522e7eea3dad974ce3365",
+    "engine/src/killstata_econometrics_engine/runner_bridge.py": "ad193eb2d525e921bd25c408242808e8baefe1383ea268ccd1db06f51027a3fc",
+    "engine/src/killstata_econometrics_engine/research_identity.py": "224ac341a536dacf93a4f399bf0ae636f0b436ea3bdeb39a49409714675ac074",
+    "engine/src/killstata_econometrics_engine/__main__.py": "384bd1f1d4eeaec5acf7f093434caed0905fd4e290c0fccc31f604e3daf748d8",
+    "engine/src/killstata_econometrics_engine/preflight.py": "32904b7a6fa91b26f3ae2506e6276026fcd349f308c85f0925e2272cc0b97339",
+    "engine/src/killstata_econometrics_engine/validation.py": "612fa0bf3cffa216f689131ead0dca64a48af1916cd2b96206b748384c5a2558",
+    "engine/src/killstata_econometrics_engine/methods/ols.py": "9ec0010eb0ca7835bafff0ff17ff22b0fe8c28d9e4c28ebf537dc79d6c89c255",
+    "engine/src/killstata_econometrics_engine/methods/__init__.py": "ae801dd663c9cbce25275d5dfdddf7f03a7a9c7e8ebc54b11d81c337f626dcce",
+    "engine/tests/test_tables.py": "4452a4041fe60d183e71f2328addd511d6bc8be73a80b4079429f766fb0ab4a6"
+  },
+  "observation_root": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3-read-study-0zzez8rc",
+  "original_observation_files": {
+    "tables/small.xlsx": "e537645cfa6441f4aa9fbb6f344d512f932ee33b2b1f1c7601fa9afcd43db4e9",
+    "tables/markers.csv": "689632a2276a118d4d54cbd0a04e3549ef1b00838900c21ed67067146a668800",
+    "tables/.ks-cache/945b00175c71f2a50399efb1.json": "685f8e949ff8ef68afae46be18655585b591dc0a69fe1d80c241f32c2056dd43",
+    "tables/.ks-cache/2d785b39dae25e2bdf5d7c4e.json": "5a957e02e991a9bf87ecc67c9da9286750cd7d09993cee2987a77f7e31f36696",
+    "tables/.ks-cache/2d785b39dae25e2bdf5d7c4e.parquet": "eaa4dddf260f263d906b257be4fd0c39ca3ae46a6020fe691e4dfc425a7ba658",
+    "tables/.ks-cache/945b00175c71f2a50399efb1.parquet": "ad2f4f8b886143ea25abf29256ecaacb4f5d719de8f2872010f585f875116e3b",
+    "tables/.ks-meta/small.xlsx.read.json": "3d37530e42641b24d92b6741253b8c759ae0579e3177fe8d1e6eeb381c9da361"
+  }
+}

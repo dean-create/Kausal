@@ -1,0 +1,26 @@
+{
+  "id": "c05-did",
+  "data": [
+    {
+      "name": "data.csv",
+      "sha256": "2c9a44e97d90d3cbab72cca6a22957db1368e1fda899b2fc72398df6282927d3"
+    }
+  ],
+  "answers": [],
+  "expect": "deliver",
+  "notes": "",
+  "limits": {
+    "wallclock_s": 900,
+    "max_turns": 1
+  },
+  "mainSpec": {
+    "dependent": "y",
+    "expected": [
+      "treat"
+    ],
+    "clusterAny": [
+      "firm"
+    ],
+    "feedback": "处理是 treat 乘以 2015 年及以后（post），企业和年份固定效应，按企业聚类，还要做平行趋势检验。"
+  }
+}

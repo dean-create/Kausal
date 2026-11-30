@@ -1,0 +1,44 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "d05-mixed-report-period",
+  "tier": "core",
+  "category": "dirty-excel",
+  "title": "季报/中报/三季报与年报混列及重述版本去重后双向FE",
+  "methods": ["panel_fe_regression"],
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "d05_fin_reports.xlsx",
+      "path": "../../../datasets/public-synth/dirty_excel/d05_fin_reports.xlsx",
+      "sha256": "7af440cecf1c6eb6786d766c77098c2ffac37c55547fb3df100e6786295818c8",
+      "read_spec": {
+        "sheet": "财务报表",
+        "headerRows": 1,
+        "nameRow": 1,
+        "namesMode": "row",
+        "footerRows": 0,
+        "textColumnIndexes": [0]
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "年报|季报|报告期|重述|更正|版本|去重",
+        "answer": "确认只保留报告期类型为“年报”（12-31）的记录，并按 (企业代码, 会计年度) 去重仅保留版本号最大的最新修订记录。"
+      },
+      {
+        "match": "聚类|固定效应|标准误|主规格",
+        "answer": "确认加入企业代码与会计年度双向固定效应，并按企业代码聚类计算稳健标准误。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/d05-mixed-report-period/oracle.json",
+  "limits": {
+    "wallclock_s": 300,
+    "max_turns": 16
+  }
+}

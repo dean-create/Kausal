@@ -1,0 +1,40 @@
+{
+  "noChild": {
+    "samples": 3,
+    "directReuse": 3,
+    "allClientsOK": 3,
+    "targetFDs": [
+      10,
+      10,
+      10
+    ]
+  },
+  "heldChild": {
+    "samples": 3,
+    "directReuse": 3,
+    "targetFDs": [
+      8,
+      8,
+      8
+    ],
+    "heldChildAndChannelAlive": 3,
+    "heldFreshOK": 3,
+    "releasedBothCollected": 3,
+    "releasedFreshRefused": 3,
+    "releasedIndependentNodeRefused": 3,
+    "releasedPooledFetchOK": 3,
+    "noOSListenerFD": 3
+  },
+  "nodeBridge": {
+    "samples": 3,
+    "allClientsOK": 3,
+    "directReuse": 0,
+    "releasedBothCollected": 3,
+    "limitation": "Bun stdio012 stdout fd not exposed; direct reuse not prepared; not a same-FD canary pass"
+  },
+  "specificNativeFinalizerProven": false,
+  "projectFailureCausalityConfirmed": false,
+  "productionSourceChanged": false,
+  "realProviderCalls": 0,
+  "additionalRoundsStopped": true
+}

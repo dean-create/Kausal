@@ -1,0 +1,18 @@
+{
+  "releaseDirectory": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-final-release-EhAjCD/release",
+  "archive": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-final-release-EhAjCD/release.zip",
+  "archiveSha256": "15f926e5827850f3c8dcfde08f201182a6fd196af8090eb929a087f82621b0ad",
+  "size": 199632661,
+  "manifestSha256": "f26cade4710cc59f9b0740527cd330b4c4b27b1bd29ab975d0014c072f0d06bd",
+  "pin": {
+    "scripts/release.ts": "abd35a4b4b651722e54cf7d06b45942186808b473561261f8d85048aa2558a37",
+    "scripts/release-manifest.ts": "fddc863ff020a9da0719a0d6b5eb186ae59039baa0544a3a9a0b89a2b81bf7ee",
+    "apps/gateway/src/main.ts": "534bbddcdc223d861fe25a90446d49850b3278f70db5a6877f4e96dfc8ce5ad0",
+    "apps/gateway/src/http.ts": "c331256b09e5d06b5c416a935418f56bb5713931ed8f208bc1de18fc2f7e969e",
+    "apps/gateway/src/codex-home.ts": "9a3f313b5d7db06fb9f60e1e6dc24ff2376e0d7ae071d45974bdb46c2047fd28",
+    "apps/web/src/components/Composer.tsx": "2f2e57b06f9e8a65a1e694f53dea1d701eac4dbb3e9c83802963b01e70818684",
+    "packages/codex-client/src/profile.ts": "c0c0916020838307a0e12c59f1f43d63538da7c836566d7349aeb68ca69ac02e"
+  },
+  "drift": [],
+  "providerCalls": 0
+}

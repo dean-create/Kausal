@@ -1,0 +1,22 @@
+{
+  "baselineFiles": 143,
+  "baselineDrift": [],
+  "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d2b-lm-writer-impl-20261114/source",
+  "strip": 0,
+  "patchSHA256": "e1cf0e2a28bfce54d6d4427d79c5207e2d010338415b4f5d14245591690d6a32",
+  "targets": {
+    "engine/src/killstata_econometrics_engine/save_result.py": {
+      "beforeSHA256": "f64c9789197e7a6c41d4e5c9a595a4666a85bed80eb295405e77702120f1ad3b",
+      "sha256": "9933c132a54b176dc3c20b207cd97f91bc6de1c7735f22ebe6207c3908bff756",
+      "bytes": 26151,
+      "lines": 444
+    },
+    "engine/tests/test_result_model_sample_linearmodels.py": {
+      "beforeSHA256": null,
+      "sha256": "8ec66b2e10e62932ea756449a76368f1c77cec07920de0a66545db275af81f66",
+      "bytes": 15951,
+      "lines": 232
+    }
+  },
+  "baseline": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d2b-lm-writer-impl-20261114/evidence/baseline.json"
+}

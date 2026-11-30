@@ -1,0 +1,417 @@
+--- a/engine/src/killstata_econometrics_engine/tables.py
++++ b/engine/src/killstata_econometrics_engine/tables.py
+@@ -32,6 +32,8 @@
+ PROFILE_SAMPLE_ROWS = 20000
+ PREVIEW_ROWS, PREVIEW_COLS = 15, 40
+ BIG_XLSX_BYTES = 30 * 1024 * 1024
++_READ_RULES = {"rawCells": "typed-cells-v1", "names": "header-names-v1",
++               "conversion": "table-conversion-v1", "emptyRows": "raw-empty-kind-only-v1"}
+ _NUM = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
+ _LEADING_ZERO = re.compile(r"^0\d+$")
+ _CJK = re.compile(r"[一-鿿]")
+@@ -685,6 +687,55 @@
+         return _read_table_from_snapshot(path, read_path, _sha256(read_path), asked, na_markers, cache, verbose)
+ 
+ 
++def _ordered_integer_positions(values: Any, minimum: int, maximum: int) -> bool:
++    return (type(values) is list and all(type(v) is int and minimum <= v <= maximum for v in values)
++            and all(a < b for a, b in zip(values, values[1:])))
++
++
++def _valid_cached_receipt(receipt: Any, frame: Any, fmt: str, source_sha256: str,
++                          versions: dict[str, str], python_version: str, na: set[str]) -> bool:
++    if type(receipt) is not dict or receipt["sha256"] != source_sha256 or receipt["format"] != fmt:
++        return False
++    effective = receipt["effectiveReadSpec"]
++    if type(effective) is not dict:
++        return False
++    json.dumps(effective, allow_nan=False)  # JSON读取仍可能接受NaN/Infinity；缓存元数据不能含它们。
++    fixed = {"schema": "killstata_effective_read_spec", "version": 1, "format": fmt,
++             "sourcePositionBase": 1, "sourcePositionUnit": "excel_row" if fmt in EXCEL_FORMATS else "csv_record",
++             "versions": versions, "pythonVersion": python_version, "rules": _READ_RULES, "naMarkers": sorted(na)}
++    if any(effective[k] != v for k, v in fixed.items()):
++        return False
++    if type(effective["version"]) is not int or type(effective["sourcePositionBase"]) is not int:
++        return False
++    hr, fr = effective["headerRows"], effective["footerRows"]
++    nr, mode = effective["nameRow"], effective["namesMode"]
++    if (type(hr) is not int or not 0 <= hr <= 20 or type(fr) is not int or not 0 <= fr <= 200
++            or (hr and (type(nr) is not int or not 1 <= nr <= hr or mode not in {"row", "combine"}))
++            or (not hr and (nr is not None or mode is not None))):
++        return False
++    if (receipt["versions"] != versions or receipt["headerRows"] != hr or receipt["footerRows"] != fr
++            or receipt["nameRow"] != nr
++            or (("combine" if receipt["namesMode"] == "combine" else "row") if hr else None) != mode):
++        return False
++    selected_sheet = effective["sheet"]
++    if fmt in EXCEL_FORMATS:
++        if (type(selected_sheet) is not str or not selected_sheet or effective["encoding"] is not None
++                or effective["delimiter"] is not None):
++            return False
++    elif (selected_sheet is not None or effective["encoding"] not in {"utf-8-sig", "gb18030", "latin-1"}
++          or effective["delimiter"] not in ({"\t"} if fmt == "tsv" else {",", ";", "\t", "|"})
++          or receipt["encoding"] != effective["encoding"] or receipt["delimiter"] != effective["delimiter"]):
++        return False
++    if receipt["sheet"] != selected_sheet or type(effective["mergedHeaderAvailable"]) is not bool:
++        return False
++    count, cols = receipt["rows"], receipt["cols"]
++    return (type(count) is int and count == len(frame) and type(cols) is int and cols == len(frame.columns)
++            and _ordered_integer_positions(effective["textColumnIndexes"], 0, cols - 1)
++            and _ordered_integer_positions(receipt["sourcePositions"], hr + 1, 2**63 - 1)
++            and len(receipt["sourcePositions"]) == count
++            and type(receipt["warnings"]) is list and all(type(w) is str for w in receipt["warnings"]))
++
++
+ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
+                               asked: dict[str, Any], na_markers: tuple, cache: bool, verbose: bool):
+     import pandas as pd
+@@ -701,21 +752,36 @@
+     if fmt not in EXCEL_FORMATS | {"csv", "tsv"}:
+         raise _unsupported(fmt, path)
+ 
+-    key_src = json.dumps({"cacheSchema": 3, "sha": source_sha256, "spec": eff,
++    versions = _versions()
++    python_version = sys.version.split()[0]
++    na = set(na_markers)
++    key_src = json.dumps({"cacheSchema": 4, "sha": source_sha256, "spec": eff,
+                           "textColumnIndexes": (spec or {}).get("textColumnIndexes") or [],
+-                          "na": sorted(na_markers), "v": _versions()}, sort_keys=True, ensure_ascii=False, default=str)
++                          "na": sorted(na), "v": versions, "pythonVersion": python_version,
++                          "rules": _READ_RULES}, sort_keys=True, ensure_ascii=False, default=str)
+     key = hashlib.sha256(key_src.encode()).hexdigest()[:24]
+     cache_dir = Path.cwd() / ".ks-cache"
+-    if cache and (cache_dir / f"{key}.parquet").exists() and (cache_dir / f"{key}.json").exists():
+-        df = pd.read_parquet(cache_dir / f"{key}.parquet")
+-        receipt = json.loads((cache_dir / f"{key}.json").read_text(encoding="utf-8"))
+-        receipt["fromCache"] = True
+-        receipt["source"] = path.name
+-        receipt["confirmedByUser"] = spec is not None
+-        df.attrs["read_receipt"] = receipt
+-        if verbose:
+-            _print_receipt(receipt)
+-        return df
++    parquet_path, receipt_path = cache_dir / f"{key}.parquet", cache_dir / f"{key}.json"
++    cache_occupied = False
++    if cache:
++        try:
++            parquet_exists, receipt_exists = parquet_path.exists(), receipt_path.exists()
++            cache_occupied = parquet_exists or receipt_exists
++            if parquet_exists and receipt_exists:
++                envelope = json.loads(receipt_path.read_text(encoding="utf-8"))
++                if type(envelope) is dict and type(envelope.get("cacheSchema")) is int and envelope["cacheSchema"] == 4:
++                    df = pd.read_parquet(parquet_path)
++                    receipt = envelope["receipt"]
++                    if _valid_cached_receipt(receipt, df, fmt, source_sha256, versions, python_version, na):
++                        receipt["fromCache"] = True
++                        receipt["source"] = path.name
++                        receipt["confirmedByUser"] = spec is not None
++                        df.attrs["read_receipt"] = receipt
++                        if verbose:
++                            _print_receipt(receipt)
++                        return df
++        except Exception:
++            cache_occupied = True  # 坏/不可读pair保原字节，转回稳定源解析，也不写回覆盖。
+ 
+     _, sheets, extra = _load(read_path, sheet=eff["sheet"] if fmt in EXCEL_FORMATS else None)
+     if fmt in EXCEL_FORMATS and eff["sheet"] is None:
+@@ -736,13 +802,16 @@
+ 
+     rows = sh.rows
+     header = rows[:hr]
+-    body = rows[hr: len(rows) - fr if fr else None]
++    positioned_body = list(enumerate(rows, start=1))[hr: len(rows) - fr if fr else None]
++    body = [r for _, r in positioned_body]
+     ncols = max([len(r) for r in rows[:hr]] + [len(r) for r in body] + [0])
+-    formulas = [(i + hr + 1, j + 1) for i, r in enumerate(body) for j, (_, k) in enumerate(r) if k == "formula"]
++    formulas = [(position, j + 1) for position, r in positioned_body for j, (_, k) in enumerate(r) if k == "formula"]
+     if formulas:
+         raise _err("DATA_FORMULA_NO_CACHE", f"{path.name}「{sh.name}」有 {len(formulas)} 个公式单元格没有缓存值（如第 {formulas[0][0]} 行第 {formulas[0][1]} 列），直接读会变成空值。请在 Excel 里打开并保存后重新上传。", details_cells=formulas[:20])
+     empty_rows = sum(1 for r in body if all(k == "empty" for _, k in r))
+-    body = [r for r in body if any(k != "empty" for _, k in r)]
++    kept = [(position, r) for position, r in positioned_body if any(k != "empty" for _, k in r)]
++    source_positions = [position for position, _ in kept]
++    body = [r for _, r in kept]
+     names, labels = _names(header, ncols, nr, mode, sh.merged)
+     text_cols = set(eff["textColumns"] or [])
+     for i in (spec or {}).get("textColumnIndexes") or []:
+@@ -756,22 +825,33 @@
+         "source": path.name, "sha256": source_sha256, "format": fmt, "sheet": sh.name if fmt in EXCEL_FORMATS else None, **extra,
+         "headerRows": hr, "nameRow": nr if hr else None, "namesMode": mode if hr else None, "footerRows": fr,
+         "confirmedByUser": spec is not None, "rows": len(body), "cols": ncols, "droppedEmptyRows": empty_rows,
+-        "labels": labels, "columns": {}, "warnings": [], "versions": _versions(), "fromCache": False,
++        "labels": labels, "columns": {}, "warnings": [], "versions": versions, "fromCache": False,
++        "sourcePositions": source_positions,
++        "effectiveReadSpec": {
++            "schema": "killstata_effective_read_spec", "version": 1, "format": fmt,
++            "sheet": sh.name if fmt in EXCEL_FORMATS else None,
++            "headerRows": hr, "nameRow": nr if hr else None,
++            "namesMode": ("combine" if mode == "combine" else "row") if hr else None, "footerRows": fr,
++            "textColumnIndexes": [j for j, n in enumerate(names) if n in text_cols], "naMarkers": sorted(na),
++            "encoding": extra.get("encoding"), "delimiter": extra.get("delimiter"),
++            "sourcePositionBase": 1, "sourcePositionUnit": "excel_row" if fmt in EXCEL_FORMATS else "csv_record",
++            "mergedHeaderAvailable": sh.merged is not None, "rules": dict(_READ_RULES),
++            "versions": versions, "pythonVersion": python_version,
++        },
+     }
+     if fr:
+         receipt["footerText"] = [" ".join(_show(v, k) for v, k in r if k != "empty")[:120] for r in rows[len(rows) - fr:]]
+     data = {}
+-    na = set(na_markers)
+     for j, n in enumerate(names):
+         cells = [r[j] if j < len(r) else (None, "empty") for r in body]
+         data[n], receipt["columns"][n] = _convert(n, cells, n in text_cols, na, receipt)
+     df = pd.DataFrame(data)
+     df.attrs["read_receipt"] = receipt
+-    if cache:
++    if cache and not cache_occupied:
+         try:
+             cache_dir.mkdir(exist_ok=True)
+-            df.to_parquet(cache_dir / f"{key}.parquet", index=False)
+-            (cache_dir / f"{key}.json").write_text(json.dumps(receipt, ensure_ascii=False, default=str), encoding="utf-8")
++            df.to_parquet(parquet_path, index=False)
++            receipt_path.write_text(json.dumps({"cacheSchema": 4, "receipt": receipt}, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+         except Exception:
+             pass  # 缓存只是加速，失败不影响结果
+     if verbose:
+--- /dev/null
++++ b/engine/tests/test_table_read_metadata.py
+@@ -0,0 +1,239 @@
++"""有效读法、原坐标与声明性缓存；只用公开合成输入。"""
++from copy import deepcopy
++import hashlib
++import json
++import os
++from pathlib import Path
++import sys
++import tempfile
++from types import SimpleNamespace
++import unittest
++from unittest.mock import patch
++
++import pandas as pd
++from openpyxl import Workbook
++
++from killstata_econometrics_engine import tables
++
++
++RULES = {"rawCells": "typed-cells-v1", "names": "header-names-v1",
++         "conversion": "table-conversion-v1", "emptyRows": "raw-empty-kind-only-v1"}
++
++
++def read_hash(spec):
++    raw = json.dumps(spec, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
++    return hashlib.sha256(b"KillStata.read-spec.v1\0" + len(raw).to_bytes(8, "big") + raw).hexdigest()
++
++
++class TableReadMetadataTests(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
++        self.root = Path(self.temp.name); self.inputs = self.root / "inputs"; self.inputs.mkdir()
++        self.outputs = self.root / "outputs"; self.outputs.mkdir()
++        self.previous = Path.cwd(); os.chdir(self.outputs); self.addCleanup(os.chdir, self.previous)
++
++    def read(self, source, **options):
++        return tables.read_table(self.inputs / source, verbose=False, **options)
++
++    def workbook(self, name="rows.xlsx"):
++        wb = Workbook(); ws = wb.active; ws.title = "Data"
++        ws.append(["code", "x"]); ws.append(["001", 1]); ws.append([]); ws.append(["002", 2])
++        ws.append(["注：公开合成"]); wb.save(self.inputs / name)
++        return name
++
++    def metadata(self, frame):
++        receipt = frame.attrs["read_receipt"]
++        self.assertIn("effectiveReadSpec", receipt)
++        self.assertIn("sourcePositions", receipt)
++        return receipt["effectiveReadSpec"], receipt["sourcePositions"]
++
++    def assert_spec(self, spec, **extra):
++        expected = {"schema": "killstata_effective_read_spec", "version": 1, "format": "csv", "sheet": None,
++                    "headerRows": 1, "nameRow": 1, "namesMode": "row", "footerRows": 0,
++                    "textColumnIndexes": [], "naMarkers": sorted(set(tables.NA_MARKERS)),
++                    "encoding": "utf-8-sig", "delimiter": ",", "sourcePositionBase": 1,
++                    "sourcePositionUnit": "csv_record", "mergedHeaderAvailable": True,
++                    "rules": RULES, "versions": tables._versions(), "pythonVersion": sys.version.split()[0]}
++        self.assertEqual(spec, {**expected, **extra})
++
++    def test_xlsx_coordinates_precede_empty_filter_and_exclude_footer(self):
++        name = self.workbook(); original = (self.inputs / name).read_bytes()
++        frame = self.read(name, header_rows=1, footer_rows=1, cache=False)
++        spec, positions = self.metadata(frame)
++        self.assertEqual(positions, [2, 4]); self.assertEqual(frame.x.tolist(), [1, 2])
++        self.assertEqual(list(frame.columns), ["code", "x"]); self.assertEqual(list(frame.index), [0, 1])
++        self.assertEqual(frame.dtypes.astype(str).tolist(), ["string", "Int64"])
++        self.assert_spec(spec, format="xlsx", sheet="Data", footerRows=1, encoding=None, delimiter=None,
++                         sourcePositionUnit="excel_row")
++        self.assertEqual((self.inputs / name).read_bytes(), original)
++
++    def test_csv_positions_count_records_not_quoted_newlines_and_keep_na_rows(self):
++        (self.inputs / "records.csv").write_text('id,note\n1,"a\nb"\n\nNA,NA\n" "," "\n')
++        frame = self.read("records.csv", cache=False); spec, positions = self.metadata(frame)
++        self.assertEqual(positions, [2, 4, 5]); self.assertEqual(frame.note.iloc[0], "a\nb")
++        self.assertTrue(frame.iloc[1:].isna().all().all()); self.assertEqual(len(frame), 3)
++        self.assert_spec(spec)
++
++    def test_spreadsheetml_sparse_rows_keep_original_coordinates(self):
++        xml = '''<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
++ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Sparse"><Table>
++ <Row><Cell><Data ss:Type="String">x</Data></Cell></Row>
++ <Row><Cell><Data ss:Type="Number">1</Data></Cell></Row>
++ <Row ss:Index="4"><Cell><Data ss:Type="Number">2</Data></Cell></Row>
++ <Row><Cell><Data ss:Type="String">注：公开</Data></Cell></Row>
++ </Table></Worksheet></Workbook>'''
++        (self.inputs / "sparse.xls").write_text(xml)
++        frame = self.read("sparse.xls", header_rows=1, footer_rows=1, cache=False)
++        spec, positions = self.metadata(frame)
++        self.assertEqual(positions, [2, 4]); self.assertEqual(frame.x.tolist(), [1, 2])
++        self.assertEqual(spec["format"], "spreadsheetml"); self.assertEqual(spec["sheet"], "Sparse")
++
++    def test_xls_loader_contract_with_stub_keeps_empty_row_positions(self):
++        # 只验证现xlrd API契约，不宣称真实XLS字节解析已验。
++        cells = [SimpleNamespace(ctype=t, value=v) for t, v in ((6, "x"), (2, 1), (0, ""), (2, 2))]
++        sheet = SimpleNamespace(name="Data", nrows=4, ncols=1, visibility=0, merged_cells=[],
++                                cell=lambda i, j: cells[i])
++        module = SimpleNamespace(XL_CELL_EMPTY=0, XL_CELL_BLANK=1, XL_CELL_NUMBER=2,
++                                 XL_CELL_DATE=3, XL_CELL_BOOLEAN=4, XL_CELL_ERROR=5,
++                                 open_workbook=lambda *a, **k: SimpleNamespace(sheets=lambda: [sheet]))
++        (self.inputs / "stub.xls").write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")
++        with patch.dict(sys.modules, {"xlrd": module}):
++            frame = self.read("stub.xls", header_rows=1, cache=False)
++        spec, positions = self.metadata(frame)
++        self.assertEqual(positions, [2, 4]); self.assertEqual(frame.x.tolist(), [1, 2])
++        self.assertEqual(spec["format"], "xls"); self.assertEqual(spec["sourcePositionUnit"], "excel_row")
++
++    def test_header_zero_and_empty_output_have_explicit_metadata(self):
++        (self.inputs / "zero.csv").write_text("1,2\n3,4\n")
++        frame = self.read("zero.csv", header_rows=0, cache=False)
++        spec, positions = self.metadata(frame)
++        self.assertEqual(positions, [1, 2]); self.assert_spec(spec, headerRows=0, nameRow=None, namesMode=None)
++        (self.inputs / "empty.csv").write_text("x\n\n")
++        empty = self.read("empty.csv", cache=False)
++        self.assertEqual(self.metadata(empty)[1], []); self.assertEqual(len(empty), 0)
++
++    def test_equivalent_effective_selections_and_na_iterables_have_same_hash(self):
++        name = self.workbook()
++        first = self.read(name, header_rows=1, footer_rows=1, text_columns=["code"], cache=False)
++        spec, positions = self.metadata(first)
++        metadata = self.inputs / ".ks-meta"; metadata.mkdir()
++        (metadata / (name + ".read.json")).write_text(json.dumps({"sheet": "Data", "headerRows": 1,
++            "footerRows": 1, "textColumnIndexes": [0, 0]}))
++        second = self.read(name, sheet="Data", cache=False)
++        self.assertEqual(self.metadata(second), (spec, positions))
++        self.assertEqual(spec["textColumnIndexes"], [0])
++        (self.inputs / "marks.csv").write_text("x\nNA\n—\n1\n")
++        specs = [self.metadata(self.read("marks.csv", na_markers=value, cache=False))[0]
++                 for value in (["—", "NA", "NA"], {"NA", "—"}, (x for x in ("NA", "—")))]
++        self.assertEqual(specs[0], specs[1]); self.assertEqual(read_hash(specs[0]), read_hash(specs[2]))
++        changed = self.metadata(self.read("marks.csv", na_markers=[], cache=False))[0]
++        self.assertNotEqual(read_hash(specs[0]), read_hash(changed))
++
++    def test_actual_codec_and_delimiter_change_effective_hash(self):
++        specs = []
++        for name, raw, encoding, delimiter in (
++            ("utf.csv", "id,地区\n1,北京\n2,上海\n".encode(), "utf-8-sig", ","),
++            ("gb.csv", "id,地区\n1,北京\n2,上海\n".encode("gb18030"), "gb18030", ","),
++            ("semi.csv", "id;地区\n1;北京\n2;上海\n".encode(), "utf-8-sig", ";"),
++            ("latin.csv", b"id,name\n1,\xff\n", "latin-1", ","),
++            ("tab.tsv", b"id\tx\n1\t2\n", "utf-8-sig", "\t")):
++            (self.inputs / name).write_bytes(raw)
++            spec, _ = self.metadata(self.read(name, cache=False))
++            self.assertEqual(spec["encoding"], encoding); self.assertEqual(spec["delimiter"], delimiter)
++            specs.append(spec)
++        self.assertNotEqual(read_hash(specs[0]), read_hash(specs[1]))
++        self.assertNotEqual(read_hash(specs[0]), read_hash(specs[2]))
++
++    def cached(self):
++        source = self.inputs / "cache.csv"; source.write_text("x\n1\n\n2\n")
++        cold = self.read(source.name)
++        files = list((self.outputs / ".ks-cache").glob("*.json")); self.assertEqual(len(files), 1)
++        return source, cold, files[0], files[0].with_suffix(".parquet")
++
++    def test_cold_hot_no_cache_share_metadata_and_capture_versions_once(self):
++        source, cold, cache_json, _ = self.cached()
++        self.assertEqual(json.loads(cache_json.read_text())["cacheSchema"], 4)
++        with patch.object(tables, "_versions", wraps=tables._versions) as versions:
++            with patch.object(tables, "_load", wraps=tables._load) as load:
++                hot = self.read(source.name)
++        self.assertEqual(versions.call_count, 1); load.assert_not_called()
++        self.assertTrue(hot.attrs["read_receipt"]["fromCache"])
++        with patch.object(tables, "_versions", wraps=tables._versions) as versions:
++            fresh = self.read(source.name, cache=False)
++        self.assertEqual(versions.call_count, 1)
++        self.assertEqual(self.metadata(cold), self.metadata(hot)); self.assertEqual(self.metadata(hot), self.metadata(fresh))
++        pd.testing.assert_frame_equal(cold, hot); pd.testing.assert_frame_equal(hot, fresh)
++        self.assertNotIn("pythonVersion", hot.attrs["read_receipt"]["versions"])
++
++    def test_bad_schema_four_metadata_reparses_and_preserves_both_files(self):
++        source, cold, cache_json, parquet = self.cached(); original_source = source.read_bytes()
++        original = json.loads(cache_json.read_text())
++        self.assertEqual(original.get("cacheSchema"), 4)
++        changes = [lambda e: e["receipt"].pop("effectiveReadSpec"), lambda e: e["receipt"].pop("sourcePositions")]
++        for bad in ([True, 4], [2, 2], [4, 2], [2.0, 4], ["2", 4], [0, 4], [2], [2, 2**63]):
++            changes.append(lambda e, bad=bad: e["receipt"].update(sourcePositions=bad))
++        for field, bad in (("encoding", "utf-8"), ("delimiter", "xx"), ("sheet", "temporary.csv"),
++                           ("rules", {}), ("versions", {}), ("pythonVersion", "0"),
++                           ("nameRow", True), ("sourcePositionBase", True), ("textColumnIndexes", [True])):
++            changes.append(lambda e, field=field, bad=bad: e["receipt"]["effectiveReadSpec"].update({field: bad}))
++        changes.extend((lambda e: e["receipt"].update(sha256="0" * 64),
++                        lambda e: e["receipt"].update(rows=1), lambda e: e.update(cacheSchema=3),
++                        lambda e: e["receipt"].update(cols=999),
++                        lambda e: (e["receipt"].update(cols=999),
++                                   e["receipt"]["effectiveReadSpec"].update(textColumnIndexes=[998]))))
++        for index, change in enumerate(changes):
++            with self.subTest(case=index):
++                envelope = deepcopy(original); change(envelope); cache_json.write_text(json.dumps(envelope))
++                pd.DataFrame({"x": [99, 99]}).to_parquet(parquet, index=False)
++                before = {p: p.read_bytes() for p in (cache_json, parquet)}
++                with patch.object(tables, "_load", wraps=tables._load) as load:
++                    actual = self.read(source.name)
++                self.assertEqual(load.call_count, 1); self.assertEqual(actual.x.tolist(), [1, 2])
++                self.assertEqual(self.metadata(actual), self.metadata(cold))
++                for file, raw in before.items(): self.assertEqual(file.read_bytes(), raw)
++                self.assertEqual(source.read_bytes(), original_source)
++
++    def test_bad_cache_io_and_incomplete_pair_reparse_without_overwrite(self):
++        source, cold, cache_json, parquet = self.cached(); valid_json = cache_json.read_bytes()
++        for broken in ("json", "parquet", "missing-json"):
++            with self.subTest(broken=broken):
++                cache_json.write_bytes(valid_json)
++                pd.DataFrame({"x": [99, 99]}).to_parquet(parquet, index=False)
++                if broken == "json": cache_json.write_bytes(b"{")
++                if broken == "parquet": parquet.write_bytes(b"invalid parquet")
++                if broken == "missing-json": cache_json.rename(cache_json.with_suffix(".held"))
++                before = {p: p.read_bytes() for p in (cache_json, parquet) if p.exists()}
++                with patch.object(tables, "_load", wraps=tables._load) as load:
++                    actual = self.read(source.name)
++                self.assertEqual(load.call_count, 1); self.assertEqual(actual.x.tolist(), [1, 2])
++                self.assertEqual(self.metadata(actual), self.metadata(cold))
++                for file, raw in before.items(): self.assertEqual(file.read_bytes(), raw)
++                if broken == "missing-json": self.assertFalse(cache_json.exists())
++
++    def test_schema_three_entry_is_not_borrowed_or_modified(self):
++        source = self.inputs / "old.csv"; source.write_text("x\n1\n2\n"); raw = source.read_bytes()
++        frame = self.read(source.name, cache=False); versions = frame.attrs["read_receipt"]["versions"]
++        descriptor = {"cacheSchema": 3, "sha": hashlib.sha256(raw).hexdigest(),
++            "spec": {"sheet": None, "headerRows": None, "nameRow": None, "namesMode": None,
++                     "footerRows": None, "textColumns": None}, "textColumnIndexes": [],
++            "na": sorted(tables.NA_MARKERS), "v": versions}
++        key = hashlib.sha256(json.dumps(descriptor, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()[:24]
++        directory = self.outputs / ".ks-cache"; directory.mkdir()
++        parquet, receipt = directory / (key + ".parquet"), directory / (key + ".json")
++        pd.DataFrame({"x": [99, 99]}).to_parquet(parquet, index=False)
++        receipt.write_text(json.dumps({"rows": 2})); before = {p: p.read_bytes() for p in (parquet, receipt)}
++        with patch.object(tables, "_load", wraps=tables._load) as load: actual = self.read(source.name)
++        self.assertEqual(load.call_count, 1); self.assertEqual(actual.x.tolist(), [1, 2])
++        self.assertTrue(self.read(source.name).attrs["read_receipt"]["fromCache"])
++        for file, value in before.items(): self.assertEqual(file.read_bytes(), value)
++        self.assertEqual(source.read_bytes(), raw)
++
++    def test_rule_version_is_shared_by_lookup_and_effective_spec(self):
++        source, _, _, _ = self.cached()
++        changed = {**RULES, "conversion": "table-conversion-test"}
++        with patch.object(tables, "_READ_RULES", changed):
++            with patch.object(tables, "_load", wraps=tables._load) as load: actual = self.read(source.name)
++        self.assertEqual(load.call_count, 1); self.assertEqual(self.metadata(actual)[0]["rules"], changed)
++
++
++if __name__ == "__main__": unittest.main()

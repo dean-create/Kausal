@@ -1,0 +1,66 @@
+{
+  "runs": [
+    {
+      "phase": "before",
+      "fakeRequests": 1,
+      "reserves": 1,
+      "settles": 1,
+      "native": [
+        {
+          "pid": 86866,
+          "exited": true,
+          "code": 0,
+          "signal": null,
+          "gone": true
+        }
+      ],
+      "marker": true,
+      "cases": [],
+      "error": ""
+    },
+    {
+      "phase": "after-02",
+      "fakeRequests": 4,
+      "reserves": 4,
+      "settles": 4,
+      "native": [
+        {
+          "pid": 88567,
+          "exited": true,
+          "code": 0,
+          "signal": null,
+          "gone": true
+        }
+      ],
+      "marker": null,
+      "cases": [
+        {
+          "case": "length-function",
+          "marker": false,
+          "commandStarts": 0,
+          "turnStatus": "failed"
+        },
+        {
+          "case": "length-custom",
+          "marker": false,
+          "commandStarts": 0,
+          "turnStatus": "failed"
+        },
+        {
+          "case": "normal-function",
+          "marker": true,
+          "commandStarts": 1,
+          "turnStatus": "completed"
+        }
+      ],
+      "error": ""
+    }
+  ],
+  "sourcePins": 5,
+  "sourceDrift": [],
+  "realProvider": 0,
+  "scientificFits": 0,
+  "oldFirstPassModified": false,
+  "settlementDelayMs": 1000,
+  "probePurpose": "tool_dispatch_before_terminal_response"
+}

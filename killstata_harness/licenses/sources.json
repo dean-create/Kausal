@@ -1,0 +1,21 @@
+{
+  "Bun-v1.3.14-LICENSE.md": {
+    "source": "https://github.com/oven-sh/bun/blob/bun-v1.3.14/LICENSE.md",
+    "gitBlob": "81069ee8d3b84f21ee32b2a9766643e1de114863",
+    "sha256": "2cb858b2db8fc793bca2093489c5bc8eee615d002cc4924254904044c27a0afa"
+  },
+  "uv-v0.11.26-NOTICE.md": {
+    "source": "https://github.com/astral-sh/uv/tree/0.11.26",
+    "commit": "396ef7ce44e343095f3a5a5e8bc4b0b670ed0f5b",
+    "licenseBlobs": [
+      "014835144877ea9c926d027ece3e1a26290cf481",
+      "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+    ],
+    "sha256": "6df525cff6927718e6ce52c81c938e525e05eba1318f487576ca6cac3481a0f1"
+  },
+  "PSF-Python-3.12-LICENSE.txt": {
+    "source": "https://github.com/python/cpython/blob/v3.12.13/LICENSE",
+    "version": "3.12.13",
+    "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+  }
+}

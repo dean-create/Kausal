@@ -1,0 +1,85 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "m08-event-study-sa",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 2500,
+    "nobs_tolerance": 0,
+    "clusters": 500
+  },
+  "targets": [
+    {
+      "name": "event_0",
+      "metric": "coef",
+      "value": -0.019931816789259618,
+      "se": 0.011857538963453335,
+      "rel_tol": 0.03,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.001
+    },
+    {
+      "name": "event_1",
+      "metric": "coef",
+      "value": -0.050957367065193424,
+      "se": 0.01687067838460978,
+      "rel_tol": 0.03,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.001
+    },
+    {
+      "name": "event_2",
+      "metric": "coef",
+      "value": -0.13725873888939938,
+      "se": 0.03658947596376371,
+      "rel_tol": 0.03,
+      "abs_tol": 0.002,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.001
+    },
+    {
+      "name": "pretrend_wald",
+      "metric": "diagnostic",
+      "value": 5.651822505206887,
+      "se": null,
+      "rel_tol": 0.05,
+      "abs_tol": 0.1,
+      "se_rel_tol": null,
+      "se_abs_tol": null
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "pretrend_wald"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "unsaturated_twfe_event_study_e1_bias",
+      "metric": "event_1.coef",
+      "naive_value": -0.04347237262855464,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "unsaturated_twfe_event_study_e2_se",
+      "metric": "event_2.se",
+      "naive_value": 0.028837407390067443,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "unclustered_hc1_saturated_e2_se",
+      "metric": "event_2.se",
+      "naive_value": 0.03146451779211631,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest==0.60.0 (event_study saturated)",
+    "impl_b": "numpy==2.5.3+statsmodels==0.15.0 (cohort x event FWL + CRV1)",
+    "max_abs_diff": 2.2115642650533118e-13,
+    "max_rel_diff": 1.4165904712414538e-13
+  }
+}

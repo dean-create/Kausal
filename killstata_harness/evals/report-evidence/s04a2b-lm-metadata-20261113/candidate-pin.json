@@ -1,0 +1,58 @@
+{
+  "copy": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a2b-lm-metadata-8tahepbr",
+  "files": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "bf59db8dcda93fcf54325ba13c3520cd16839918fa7682de4c1d96ab7546db24",
+    "engine/tests/test_save_result.py": "2f12a48df0d676e5287e61d290d1a25f75b3afe28edecbbc15aa63ed2e9f70a5",
+    "engine/tests/test_result_metadata_linearmodels.py": "bfa2e9df40a35ca558a8ffc6606e9cce62575414b804cdc0793fff754e1eb398",
+    "engine/tests/fixtures/result-v1/panel_named_twoway.json": "91f83a95ca3724413cf7e19b9eaa8173a8b0b8ac759f7207c3ea1202c52e478f",
+    "engine/tests/fixtures/result-v1/iv_twoway.json": "5ebe90914ef4dfbcdfdebd24f6a7fbd57a19e74fa8160280425a0f032a8fd29a",
+    "engine/tests/fixtures/result-v1/README.md": "00f20c29f87674df478153dae2bc7e3ca31e5f4297fd39621709445d57c43eb5"
+  },
+  "source_baseline_sha256": "d415ee2e07ace5e20a0fbee4a951ee7407d98124a76424dd5f6c8fa364715a8e",
+  "baseline_save_result_sha256": "f43c8cf62d10a0c516adcc04b14ded5992126b59e613c66d9d9bd82b52947e72",
+  "real_source_drift": [
+    "engine/src/killstata_econometrics_engine/save_result.py"
+  ],
+  "pyfixest_and_reader_tests_unchanged": true,
+  "schema_version": 1,
+  "ast": "passed",
+  "patch_sha256": "ae90623a8bfeda42919d83cb1dfe5cdff31bf4ea93dda054c0920ef385a4f5ba",
+  "locked_primary_sources": {
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/panel/results.py": "8163a536a0ce0121dd393146e0aaa324004c7a472bffb1a7ceebce117ee729f1",
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/panel/model.py": "b8ef1eeb804060d456f7613f11ad0ac28a16ead528844520f07916e50e10190c",
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/panel/covariance.py": "0c2724512cfb758c2e1a9800f861539b85fa795b7847499ee887a6bae9342941",
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/panel/data.py": "3ed8df0ef7142eb80f185237bbd34dee536380d66a852cfa88d8f65c19b195e1",
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/iv/results.py": "3a2c886bfd1d1a3d5d06bacfac3d7e6c2e6a8dbbda74723f6351dd4122481721",
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/iv/covariance.py": "19202c4fe9f3f873d2853a35ba60721224d509f4710881486b34c2691ce0597d"
+  },
+  "tests": {
+    "baseline": [
+      46,
+      0,
+      42
+    ],
+    "red_failures": 24,
+    "final": [
+      54,
+      0,
+      63
+    ],
+    "warnings": [
+      "expected NA deletion",
+      "existing legacy rank deficiency"
+    ],
+    "final_log": "green-helper-cleanup.log"
+  },
+  "requirements_lock_sha256": "ac7660cbf248fb60a4dfc1df18bf767fd9ed43d3af740d2bf0aa66de23912e01",
+  "old_fixture_observer_sha256": "7458f69bc51f8e31fb958e1af6f4c9a6ce175e957909a0d73321adffe95819c0",
+  "real_source_expected_external_change": {
+    "owner": "root",
+    "functions": [
+      "_from_statsmodels"
+    ],
+    "current_save_result_sha256": "306778e9e4b78ee1bd0ce2646fd2cc4ae0ec32a2d9cd997bba6fbc11e49a2393"
+  },
+  "helper_cleanup_only": true,
+  "unchanged_before_LM_except_unused_helper_removal": true,
+  "SM_suffix_unchanged_from_candidate_baseline": true
+}

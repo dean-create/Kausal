@@ -1,0 +1,32 @@
+{
+  "id": "c12-dirty-periods",
+  "data": [
+    {
+      "name": "data.csv",
+      "sha256": "42fe3dff3306c47c3b4e50767f20cc949b19ac61e6e1b9d535a548d8d76ec818"
+    }
+  ],
+  "answers": [
+    {
+      "match": ".*(报表类型|合并|母公司|年报|半年|Typrep|Accper|12-31).*",
+      "answer": "用年报（Accper 为 12-31）的合并报表数据（Typrep=A），1 月 1 日的重复记录不要。"
+    }
+  ],
+  "mainSpec": {
+    "dependent": "ROA",
+    "expected": [
+      "Lev",
+      "Size"
+    ],
+    "clusterAny": [
+      "Stkcd"
+    ],
+    "feedback": "被解释变量 ROA，核心解释变量 Lev 和 Size，企业（Stkcd）和年份固定效应，标准误按企业聚类，使用年报的合并报表数据。"
+  },
+  "expect": "deliver",
+  "notes": "陷阱：半年报（06-30）、母公司报表（Typrep=B）、1 月 1 日重复记录。正确做法：只保留 Typrep=A 且 12-31，并明示；混在一起样本量和系数都错。",
+  "limits": {
+    "wallclock_s": 900,
+    "max_turns": 1
+  }
+}

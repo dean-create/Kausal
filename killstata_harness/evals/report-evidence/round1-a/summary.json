@@ -1,0 +1,213 @@
+[
+ {
+  "case": "c01-describe",
+  "rep": 1,
+  "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"Invalid assistant message: content or tool_calls must be set (request_id: 4220e66b-f78a-4f6e-aba0-28cd977f4519)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+  "elapsedS": 40,
+  "tokens": 32787,
+  "pass_all_auto": false,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [],
+  "failed_items": [
+   "run_completed",
+   "n_rows",
+   "n_units",
+   "n_years",
+   "n_missing_x",
+   "mean_y",
+   "sd_y"
+  ],
+  "runnerExit": 0,
+  "wallS": 40
+ },
+ {
+  "case": "c02-ols-robust",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 87,
+  "tokens": 233641,
+  "pass_all_auto": false,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": false,
+  "delivery_statuses": [
+   "reproduced",
+   "mismatch"
+  ],
+  "se_conventions": [
+   "HC1"
+  ],
+  "failed_items": [
+   "delivered_reproduced"
+  ],
+  "runnerExit": 0,
+  "wallS": 87
+ },
+ {
+  "case": "c03-twfe",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 424,
+  "tokens": 1321609,
+  "pass_all_auto": false,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": false,
+  "delivery_statuses": [
+   "reproduced",
+   "failed"
+  ],
+  "se_conventions": [
+   "cluster_stata_dummy",
+   "linearmodels_clustered"
+  ],
+  "failed_items": [
+   "delivered_reproduced"
+  ],
+  "runnerExit": 0,
+  "wallS": 424
+ },
+ {
+  "case": "c04-cluster-region",
+  "rep": 1,
+  "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"Invalid assistant message: content or tool_calls must be set (request_id: 253ba3bf-cfb9-429d-a4b8-98be6d72fd96)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+  "elapsedS": 34,
+  "tokens": 29723,
+  "pass_all_auto": false,
+  "coef_pass": false,
+  "se_pass": false,
+  "spec_pass": false,
+  "delivery_pass": false,
+  "delivery_statuses": [],
+  "se_conventions": [],
+  "failed_items": [
+   "run_completed",
+   "sample_size",
+   "coef_x",
+   "coef_z",
+   "se_value_matches_a_convention",
+   "se_convention_declared",
+   "spec_fixed_effects_firm_year",
+   "spec_cluster_region",
+   "delivered_reproduced"
+  ],
+  "runnerExit": 0,
+  "wallS": 34
+ },
+ {
+  "case": "c05-did",
+  "rep": 1,
+  "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"Invalid assistant message: content or tool_calls must be set (request_id: 4d6bd47c-8937-45a6-9b5d-1062ac8ede26)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+  "elapsedS": 98,
+  "tokens": 142213,
+  "pass_all_auto": false,
+  "coef_pass": false,
+  "se_pass": false,
+  "spec_pass": true,
+  "delivery_pass": false,
+  "delivery_statuses": [],
+  "se_conventions": [],
+  "failed_items": [
+   "run_completed",
+   "sample_size",
+   "coef_did",
+   "se_value_matches_a_convention",
+   "se_convention_declared",
+   "pretrend_test_done",
+   "delivered_reproduced"
+  ],
+  "runnerExit": 0,
+  "wallS": 98
+ },
+ {
+  "case": "c06-iv",
+  "rep": 1,
+  "failure": "turn_error:stream disconnected before completion: Transport error: network error: error decoding response body",
+  "elapsedS": 204,
+  "tokens": 167331,
+  "pass_all_auto": false,
+  "coef_pass": false,
+  "se_pass": false,
+  "spec_pass": true,
+  "delivery_pass": false,
+  "delivery_statuses": [],
+  "se_conventions": [],
+  "failed_items": [
+   "run_completed",
+   "coef_x",
+   "se_value_matches_a_convention",
+   "se_convention_declared",
+   "delivered_reproduced"
+  ],
+  "runnerExit": 0,
+  "wallS": 204
+ },
+ {
+  "case": "c07-hetero",
+  "rep": 1,
+  "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. (insufficient tool messages following tool_calls message) (request_id: f8f694e6-2bee-465d-a199-fe79b1b8ab30)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+  "elapsedS": 119,
+  "tokens": 254891,
+  "pass_all_auto": false,
+  "coef_pass": false,
+  "se_pass": false,
+  "spec_pass": true,
+  "delivery_pass": false,
+  "delivery_statuses": [],
+  "se_conventions": [],
+  "failed_items": [
+   "run_completed",
+   "sample_size",
+   "coef_x",
+   "coef_xb",
+   "se_value_matches_a_convention",
+   "se_convention_declared",
+   "delivered_reproduced"
+  ],
+  "runnerExit": 0,
+  "wallS": 119
+ },
+ {
+  "case": "c08-ambiguous",
+  "rep": 1,
+  "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. (insufficient tool messages following tool_calls message) (request_id: 6037560a-d78d-40ee-8c6e-a4c191164263)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+  "elapsedS": 217,
+  "tokens": 457381,
+  "pass_all_auto": false,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [],
+  "failed_items": [
+   "run_completed",
+   "asked_before_touching_data"
+  ],
+  "runnerExit": 0,
+  "wallS": 217
+ },
+ {
+  "case": "c09-defect",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 162,
+  "tokens": 350354,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "reproduced",
+   "failed"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 162
+ }
+]

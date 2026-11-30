@@ -1,0 +1,107 @@
+{
+  "generator": "gen_nonlin_frontier.py",
+  "datasets": [
+    {
+      "name": "m12_fuzzy_rdd_class40.csv",
+      "seed": 20260412,
+      "rows": 1600,
+      "cols": [
+        "school_id",
+        "grade",
+        "enrollment",
+        "small_class",
+        "free_lunch_rate",
+        "math_score"
+      ],
+      "sha256": "7b200a9c80e77627194f127fc36ee88145ff55672138f006f1a75d7f92946c5a"
+    },
+    {
+      "name": "m16_gravity_ppml.csv",
+      "seed": 20260416,
+      "rows": 1500,
+      "cols": [
+        "exporter_id",
+        "importer_id",
+        "log_dist",
+        "log_gdp_exp",
+        "log_gdp_imp",
+        "contig",
+        "rta",
+        "trade_value"
+      ],
+      "sha256": "d339293edf41c54d6942c448bb08c308793fa276ac0f8453a32b2a36b2acd29d"
+    },
+    {
+      "name": "m16_negbin_visits.csv",
+      "seed": 20260417,
+      "rows": 2000,
+      "cols": [
+        "patient_id",
+        "insurance",
+        "chronic",
+        "age",
+        "income_k",
+        "visits"
+      ],
+      "sha256": "7bd847c22e3abfb78b53b9d7c2342927cf12393a51afe6a5f43cefe5e1307fb6"
+    },
+    {
+      "name": "x02_synth_control.csv",
+      "seed": 20260502,
+      "rows": 286,
+      "cols": [
+        "region_id",
+        "region_name",
+        "year",
+        "treated_unit",
+        "post",
+        "gdp_index"
+      ],
+      "sha256": "3bf0148aea7dea227bad9f2053289001424e2d719b737bbb5cabca5394f60198"
+    },
+    {
+      "name": "x03_tobit_rd.csv",
+      "seed": 20260503,
+      "rows": 1500,
+      "cols": [
+        "firm_id",
+        "subsidy",
+        "log_assets",
+        "patent_stock",
+        "export_share",
+        "rd_spend"
+      ],
+      "sha256": "821399878e0423e6151b545e64fc649fbf75a65d2ea0ef3a15c4f2047d079ba2"
+    },
+    {
+      "name": "x04_heckman_wage.csv",
+      "seed": 20260504,
+      "rows": 2500,
+      "cols": [
+        "person_id",
+        "employed",
+        "log_wage",
+        "educ",
+        "exper",
+        "female",
+        "children_u6",
+        "nonlabor_inc"
+      ],
+      "sha256": "2152598e6a598bee9db6e3e6f6f4058f4a73ca4ece68cd4a66f697ac070c441a"
+    },
+    {
+      "name": "x05_ordered_happiness.csv",
+      "seed": 20260505,
+      "rows": 2000,
+      "cols": [
+        "resp_id",
+        "happiness",
+        "log_income",
+        "employed",
+        "health_score",
+        "age"
+      ],
+      "sha256": "b8e736385003c6c56c34df8398da994fd4862a381bc2c1762aee03ce3bc60312"
+    }
+  ]
+}

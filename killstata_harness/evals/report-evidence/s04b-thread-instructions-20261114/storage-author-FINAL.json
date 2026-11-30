@@ -1,0 +1,31 @@
+{
+  "stage": "pure_private_store_candidate_not_applied",
+  "pin": {
+    "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-instruction-receipts-impl-20261114/source/.evidence/frozen",
+    "patchSHA256": "f4a9cf33d1bca4a0f755a3673b3a9ff8a71e69063d25edd2a5c4eb846cb30713",
+    "targets": {
+      "apps/gateway/src/instruction-snapshots.ts": {
+        "beforeSHA256": null,
+        "sha256": "60a24172ee82e21ec40b92fda4f698813f86d996ca2c29d10f552b7e3c2e5d8d"
+      },
+      "apps/gateway/test/instruction-snapshots.test.ts": {
+        "beforeSHA256": null,
+        "sha256": "0b81e803acacf28237b5e37dba30263135de09635e2985d8ce3a1a8ddf251d79"
+      }
+    },
+    "dependencies": {
+      "apps/gateway/src/execution-snapshot.ts": "ac008d7791f32b2184720b151afdbf89493d72a101336148a927fc5bba43ddeb"
+    }
+  },
+  "targeted": {
+    "exitCode": 0,
+    "passed": 9,
+    "failed": 0,
+    "assertions": 69
+  },
+  "strictExitCode": 0,
+  "targetDrift": [],
+  "providerRequests": 0,
+  "nativeRpcOrWorkspaceChanges": 0,
+  "fullGate": "NOT_RUN_BY_SCOPE"
+}

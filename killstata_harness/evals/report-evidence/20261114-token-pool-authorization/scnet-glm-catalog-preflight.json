@@ -1,0 +1,22 @@
+{
+  "authorizationRef": "user-token-pool-2026-11-14",
+  "kind": "scnet_glm_catalog_preflight",
+  "startedAt": "2026-11-14T11:42:38.280Z",
+  "bunVersion": "1.3.14",
+  "scriptSha256": "4bdb01cd0279cb69bd6135d459b4a5beff62cec1de2dc8771ce1cad5b717e854",
+  "providerMetadataRequests": 1,
+  "inferenceRequests": 0,
+  "credentialValuesRecorded": false,
+  "credentialsPersisted": false,
+  "markdownHardBreakRemoved": true,
+  "endpointHost": "api.scnet.cn",
+  "endpointPath": "/api/llm/v1",
+  "configuredModel": "GLM-5.3-Flash",
+  "httpStatus": 200,
+  "bodyBytes": 1914,
+  "schemaRecognized": true,
+  "modelCount": 32,
+  "configuredModelListed": true,
+  "result": "catalog_received",
+  "endedAt": "2026-11-14T11:42:40.555Z"
+}

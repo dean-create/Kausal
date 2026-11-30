@@ -1,0 +1,137 @@
+{
+  "parent": "bun",
+  "results": [
+    {
+      "i": 0,
+      "pid": 45105,
+      "data": "",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 1,
+      "pid": 45107,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 2,
+      "pid": 45109,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 3,
+      "pid": 45111,
+      "data": "",
+      "stderr": "1 | import{writeSync,closeSync}from'node:fs';writeSync(3,'ready\\n');closeSync(3);setInterval(()=>{},1000)\n                                             ^\nEPIPE: broken pipe, write\n      fd: 3,\n syscall: \"write\",\n   errno: -32,\n    code: \"EPIPE\"\n\n      at /Users/cw/Desktop/KillStata-main/killstata_harness/[eval]:1:42\n\nBun v1.3.14 (macOS arm64)\n",
+      "fdEnd": false,
+      "fdClose": false,
+      "code": 1,
+      "signal": null,
+      "fdDestroyed": false
+    },
+    {
+      "i": 4,
+      "pid": 45113,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 5,
+      "pid": 45115,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 6,
+      "pid": 45117,
+      "data": "",
+      "stderr": "1 | import{writeSync,closeSync}from'node:fs';writeSync(3,'ready\\n');closeSync(3);setInterval(()=>{},1000)\n                                             ^\nEPIPE: broken pipe, write\n      fd: 3,\n syscall: \"write\",\n   errno: -32,\n    code: \"EPIPE\"\n\n      at /Users/cw/Desktop/KillStata-main/killstata_harness/[eval]:1:42\n\nBun v1.3.14 (macOS arm64)\n",
+      "fdEnd": false,
+      "fdClose": false,
+      "code": 1,
+      "signal": null,
+      "fdDestroyed": false
+    },
+    {
+      "i": 7,
+      "pid": 45119,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 8,
+      "pid": 45121,
+      "data": "",
+      "stderr": "1 | import{writeSync,closeSync}from'node:fs';writeSync(3,'ready\\n');closeSync(3);setInterval(()=>{},1000)\n                                             ^\nEPIPE: broken pipe, write\n      fd: 3,\n syscall: \"write\",\n   errno: -32,\n    code: \"EPIPE\"\n\n      at /Users/cw/Desktop/KillStata-main/killstata_harness/[eval]:1:42\n\nBun v1.3.14 (macOS arm64)\n",
+      "fdEnd": false,
+      "fdClose": false,
+      "code": 1,
+      "signal": null,
+      "fdDestroyed": false
+    },
+    {
+      "i": 9,
+      "pid": 45123,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 10,
+      "pid": 45125,
+      "data": "",
+      "stderr": "1 | import{writeSync,closeSync}from'node:fs';writeSync(3,'ready\\n');closeSync(3);setInterval(()=>{},1000)\n                                             ^\nEPIPE: broken pipe, write\n      fd: 3,\n syscall: \"write\",\n   errno: -32,\n    code: \"EPIPE\"\n\n      at /Users/cw/Desktop/KillStata-main/killstata_harness/[eval]:1:42\n\nBun v1.3.14 (macOS arm64)\n",
+      "fdEnd": false,
+      "fdClose": false,
+      "code": 1,
+      "signal": null,
+      "fdDestroyed": false
+    },
+    {
+      "i": 11,
+      "pid": 45127,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    }
+  ]
+}

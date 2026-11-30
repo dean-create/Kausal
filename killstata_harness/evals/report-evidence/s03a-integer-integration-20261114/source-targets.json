@@ -1,0 +1,62 @@
+{
+  "engine/src/killstata_econometrics_engine/tables.py": {
+    "beforeSHA256": "1ca3a67076470f9c3001aa4516ede7bfcf938c4ac3258ef67d525d7cf94be173",
+    "sha256": "f827cce65f69dddb1393e37f2595efa5c6b44e049227c96e462de3caecb55fc7"
+  },
+  "engine/tests/test_tables.py": {
+    "beforeSHA256": "8a673ab252de1e199e7e19344e2c24327b4fc3bd0672d69961fbebbfc49a7dda",
+    "sha256": "0533de0349e461560a50a37c43bd7445611aea0816ddb5b2c72dedbbfa3ef651"
+  },
+  "engine/tests/test_table_read_metadata.py": {
+    "beforeSHA256": "4ff458c9ad85bbe75d3e0f714d2bdfbc88ed15cb3fe38150e7447a46c85a9416",
+    "sha256": "c0c0eeb4027fbe6cd3bcc1d8e01accbe6620ced103c08627ccda198126d734d3"
+  },
+  "engine/src/killstata_econometrics_engine/data_profile.py": {
+    "beforeSHA256": "9a6a241b02bea8f2050e6a0b55b79d7b3edaacd6dbd65c3bc6c094e38c8ce5c7",
+    "sha256": "bd2629e1f74aafdea060b06d3bce03c775ced5e7d20c463454d0a6d32dfdaf5a"
+  },
+  "engine/tests/test_data_profile.py": {
+    "beforeSHA256": "a7175205cb26600fa0fdff844f6ccb6bdb9fdadd8aae03bbbc5b77d714c318ec",
+    "sha256": "90254482ab0bce81e5af84f034e28a4ad114a66c5accc9dc5a34c983f0f84d20"
+  },
+  "packages/contract/src/data-profile.ts": {
+    "beforeSHA256": "5210cd9b622b854423faa78347f50f48de83c65c9091242b31c0c9a609402324",
+    "sha256": "7aa88bed606f22300f6dde174a11510df4a3240c9369605eec967a4e4236cc64"
+  },
+  "packages/contract/src/index.ts": {
+    "beforeSHA256": "11704ced625325257a6d4cbe051c97b97285bf89dd1a6a56dee1f68042c840cd",
+    "sha256": "57a671ae38a1e9e1b98bc417f8bba7241b6cf8f4089acda3b0fb8008dfac506e"
+  },
+  "apps/gateway/src/data-profile.ts": {
+    "beforeSHA256": "8fc53b9a4fd3bfb4f8d80c95733abaee5857f0bec963ccf76f965a2746e97304",
+    "sha256": "145dff64fc916588dcd23189cc2757ea3fb34545dddd3c1e6fc228c1884bbac0"
+  },
+  "apps/gateway/test/data-profile.test.ts": {
+    "beforeSHA256": "6b5a03fddb54ac30f775045bed0a9beb699e088bcdc05dc35b3e313a1604ec40",
+    "sha256": "e97db9a0061584db28b658c45f6231853e9ab5a4dc7d5b9b6f137315b81aa60b"
+  },
+  "apps/web/src/data-profile.ts": {
+    "beforeSHA256": "9e9f9421c1c76521921760ced6bdd14381233130828e9fe5c0a7592904546f75",
+    "sha256": "cfcb9b5d96857c691f6c830b445378f6a6c6a94a4b160be7a92340ba38919e93"
+  },
+  "apps/web/src/components/DataProfile.tsx": {
+    "beforeSHA256": "6502f3f116baec39e4983e39d3c95bcb5b9acce538143925459fed68741b5752",
+    "sha256": "0d73d8d6a24442f52d5b789fd23f019c7d1e9aa08331308c383515cc87102597"
+  },
+  "apps/web/test/data-profile.test.ts": {
+    "beforeSHA256": "0dd3f9b9983b37590a2d48cafed1cd72a059ecee5ad9e67e6cb9aa8e45cdcb37",
+    "sha256": "dc49c2fcf97f35d6c03c62b779e0e2ec86b0200dce50919bedea0c9e3b9e2c29"
+  },
+  "apps/web/test/fixtures/data-profile.json": {
+    "beforeSHA256": "3df22ef1369fa323f173a5c44827db559d710d0d08b5b697f9cd9d135520b91f",
+    "sha256": "3112c5d139743d8c11ebc87171fe77a5df830c895a1f9501e9f7044a1769f669"
+  },
+  "apps/web/src/Gallery.tsx": {
+    "beforeSHA256": "a4b39310d86623ba9169610ed338d9875eaa7425858ad06a4e944ddf43b5d7ac",
+    "sha256": "20da1b68a07a6085af98a6e4adade1bf72a5eb4074cd77e4bf1734fa4f24f796"
+  },
+  "apps/web/e2e/data-profile.e2e.ts": {
+    "beforeSHA256": "f2380579fcfec0552774d87c2186a2279df40b3fcb4f71380c3da54682b3a5fe",
+    "sha256": "682e371c1f9f07970aaea8e80de8ff839ee5c445f131fc5f71643a9f6b3f64a7"
+  }
+}

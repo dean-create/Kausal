@@ -1,0 +1,77 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "p01-city-did-real",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 4709,
+    "nobs_tolerance": 0,
+    "clusters": 277
+  },
+  "targets": [
+    {
+      "name": "did",
+      "metric": "coef",
+      "value": -0.0020906620920244545,
+      "se": 0.0014519838164531132,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "人口规模",
+      "metric": "coef",
+      "value": 0.00849546502874792,
+      "se": 0.008015752879135446,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "经济发展水平",
+      "metric": "coef",
+      "value": -0.005752934854002047,
+      "se": 0.002197248354470446,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "城镇化水平",
+      "metric": "coef",
+      "value": -0.0017587516238916393,
+      "se": 0.0058608338097876295,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "hc1_without_city_clustering",
+      "metric": "did.se",
+      "naive_value": 0.0008498358775879868,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "pooled_ols_without_twfe",
+      "metric": "did.coef",
+      "naive_value": -0.0018760689197700367,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols@0.60.0",
+    "impl_b": "scipy.sparse_FWL_CRV1@1.18.1",
+    "max_abs_diff": 1.951563910473908e-17,
+    "max_rel_diff": 9.334669231908953e-15
+  }
+}

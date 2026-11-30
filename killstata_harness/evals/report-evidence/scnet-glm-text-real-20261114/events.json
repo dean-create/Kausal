@@ -1,0 +1,72 @@
+[
+  {
+    "seq": 3,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 4,
+    "type": "turn.started"
+  },
+  {
+    "seq": 5,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 6,
+    "type": "item.started"
+  },
+  {
+    "seq": 7,
+    "type": "item.completed",
+    "itemType": "userMessage"
+  },
+  {
+    "seq": 8,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 9,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 10,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 11,
+    "type": "item.started"
+  },
+  {
+    "seq": 12,
+    "type": "item.delta"
+  },
+  {
+    "seq": 13,
+    "type": "item.completed",
+    "itemType": "agentMessage",
+    "textSha256": "f4ca743e10ed388fdb5ec9050c89f20868578329f1afdfe038d292ee6fd0777a",
+    "textBytes": 10
+  },
+  {
+    "seq": 14,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 15,
+    "type": "thread.usage"
+  },
+  {
+    "seq": 16,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 17,
+    "type": "turn.completed",
+    "status": "completed"
+  },
+  {
+    "seq": 18,
+    "type": "worker.status",
+    "status": "exited"
+  }
+]

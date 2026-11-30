@@ -1,0 +1,88 @@
+{
+  "spaceId": 82,
+  "observed": {
+    "width": 375,
+    "pageWidth": 375,
+    "sectionWidth": 340,
+    "text": "方法检查刷新自检记录自检通过仅表示包内脚本正常结束，不代表方法正确。包外合成核验另用新生成的数值对照。当前资格：实验候选 · 自检未运行 · 包外合成核验通过当前资格与历史尝试已重新读取。运行包内自检运行独立核验历史尝试：共 1 次，显示最近 1 次。独立核验 · 三组参考均匹配2026/11/16 17:59:42 · 三组参考均匹配 · 退出码 0有界区间匹配 · 双尾区间匹配 · 全实数匹配",
+    "requests": [
+      {
+        "method": "POST",
+        "body": "{\"kind\":\"independent\"}"
+      },
+      {
+        "method": "GET",
+        "body": null
+      }
+    ]
+  },
+  "result": {
+    "schema": "killstata_method_checks_response",
+    "version": 1,
+    "workspaceId": "0c0b90f8-2079-4dab-a0d1-9e9baad427b2",
+    "packageId": "f9fb27d9-d3e4-4140-8d9e-d6df61b5b571",
+    "contentHash": "8a5f1d30c11f2b1c0789341c682fa78ed3a87e199c782f984dce29433b9bc2aa",
+    "records": [
+      {
+        "schema": "killstata_method_check",
+        "version": 1,
+        "checkId": "04725bcf-891c-4b4d-835f-5afa3e38ffa3",
+        "workspaceId": "0c0b90f8-2079-4dab-a0d1-9e9baad427b2",
+        "packageId": "f9fb27d9-d3e4-4140-8d9e-d6df61b5b571",
+        "contentHash": "8a5f1d30c11f2b1c0789341c682fa78ed3a87e199c782f984dce29433b9bc2aa",
+        "kind": "independent",
+        "outcome": "passed",
+        "reasonCode": "comparison_matched",
+        "exitCode": 0,
+        "startedAt": 1794880777185,
+        "completedAt": 1794880782438,
+        "checkerSHA256": "1ad983881d26b3c5cbc48f39dbfb6ddccfa615f002d01521e783acdbb2bb41c1",
+        "environment": {
+          "fingerprint": "8ae8059b8fe6d70f725c28856cd4e3f5163a0c3dd6b23238f377f5247c89bbf2",
+          "pythonVersion": "3.12.13",
+          "dependencies": [
+            {
+              "name": "numpy",
+              "declared": "2.5.3",
+              "actual": "2.5.3"
+            },
+            {
+              "name": "pandas",
+              "declared": "3.0.5",
+              "actual": "3.0.5"
+            },
+            {
+              "name": "scipy",
+              "declared": "1.18.1",
+              "actual": "1.18.1"
+            }
+          ]
+        },
+        "suite": {
+          "id": "ar-f-synthetic",
+          "version": "1",
+          "cases": [
+            {
+              "id": "bounded",
+              "status": "matched"
+            },
+            {
+              "id": "two_rays",
+              "status": "matched"
+            },
+            {
+              "id": "all_real",
+              "status": "matched"
+            }
+          ]
+        }
+      }
+    ],
+    "qualification": {
+      "candidate": true,
+      "selfCheck": "not_run",
+      "independent": "passed"
+    },
+    "independentAvailable": true
+  }
+}

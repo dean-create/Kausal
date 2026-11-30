@@ -1,0 +1,27 @@
+[
+  {
+    "path": "packages/model-adapter/src/stream.ts",
+    "bytes": 9620,
+    "sha256": "d18b4995fb5094986d5e629a8c91dba2501312517023ad25fc7b549781398dde"
+  },
+  {
+    "path": "packages/model-adapter/test/incomplete-tools.test.ts",
+    "bytes": 6113,
+    "sha256": "c801f1469003d0aeb5ae530c356509e507ff18b86faa3fdfeae0c69336267a1b"
+  },
+  {
+    "path": "packages/model-adapter/src/accounting.ts",
+    "bytes": 2279,
+    "sha256": "7d88b114e6692f8cea5a487ec9558b9bb79debf6bf8dc1dc5fada792746e36f3"
+  },
+  {
+    "path": "packages/model-adapter/src/usage.ts",
+    "bytes": 1901,
+    "sha256": "8b17faef42c447fc4ff2feae86ed79fafbbabe115e3cfcc872d180526affe691"
+  },
+  {
+    "path": "packages/model-adapter/src/server.ts",
+    "bytes": 9753,
+    "sha256": "e92fca448b1a07f02f742ee4c3dabd1596773b88738efaf444b4346d0215c86c"
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "kind": "yearbook",
+  "n_obs": 182,
+  "n_provinces": 31,
+  "n_years": 6,
+  "n_missing": 4,
+  "mean_2020": 54248.9,
+  "reference_doubtful": false
+}

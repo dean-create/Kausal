@@ -1,0 +1,71 @@
+{
+  "cleanup": true,
+  "requests": 0,
+  "events": [
+    {
+      "phase": "environment",
+      "pid": 54109,
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "phase": "run",
+      "pid": 54109,
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "phase": "closed",
+      "pid": 54109,
+      "exitCode": 0
+    },
+    {
+      "phase": "run",
+      "pid": 54136,
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "phase": "closed",
+      "pid": 54136,
+      "exitCode": 0
+    },
+    {
+      "phase": "run",
+      "pid": 54138,
+      "exitCode": 0,
+      "timedOut": false
+    },
+    {
+      "phase": "closed",
+      "pid": 54138,
+      "exitCode": 0
+    },
+    {
+      "phase": "closed",
+      "pid": 54096,
+      "exitCode": 0
+    }
+  ],
+  "dependencies": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "scipy": "1.18.1"
+  },
+  "pins": {
+    "apps/gateway/src/method-ar-f-oracle.ts": "54ea6de7cf6e6a33a5c7008999a98d4fd01517e186a805c7f9ee3f933efedb41",
+    "apps/gateway/src/arci-comparison.ts": "9b87d07ac64bf8ce13b1b45b1c8570e186e0244e0ba0151b8c418533d1804f6b",
+    "apps/gateway/src/method-check-records.ts": "1d182d2d0934ec37cbb841204c4aaa26f94aa966d44eff63231eb067610806ef",
+    "apps/gateway/src/method-package-checks.ts": "dafcea56f9efdff41ca05e9d484350b610629cc0123232acd3a07e3bcc84fc02",
+    "apps/gateway/src/method-package-http.ts": "ad8ec4e86eca19187f9e75002cc76db19787e01cef11237450c0f75653ee070a",
+    "apps/web/src/components/MethodChecks.tsx": "05cea2afaab9811f59bc1cfd1b20255d4c7e03fd7ae5daba0b72076c00c6aac9",
+    "packages/contract/src/method-package.ts": "f7bd936b849d5a1b24dc5302336ea22d28fe2a23b050849223e10dcd69df7b79",
+    "packages/contract/src/arci.ts": "23a287baf4bee8f26e12618bbc59fd86ff3c2802ad8941b5a18ae1c7a838f92b",
+    "apps/web/dist/index.html": "571a8a5dd2ec1000cc9bd813253d63e463938532fb219c117211a47ea99a4fe5",
+    "config/method-run.py": "4df4b5e34d44b38a38020ee40f5807993b0e0d29e0d38ef97f4aa106fbcefbdc",
+    "config/method-self-check.py": "61564f6ef11a2b739d46ac8923cb6efdfb3f92d012d61fc9a59ccb89f721035d"
+  },
+  "drift": [],
+  "selectionCount": 0,
+  "stopRequested": true
+}

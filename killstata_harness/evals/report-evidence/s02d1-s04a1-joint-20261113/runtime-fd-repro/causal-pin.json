@@ -1,0 +1,25 @@
+{
+  "files": {
+    "causal-controls.mjs": "8bc0a49d99f3aa8a3fd725c9d77ee41db7a9ce7d51afdbf0fc88f75ea800e12f",
+    "causal-controls-results.json": "91045356a5cb6c7b42cd41e0f369222deb8675d78fc9cf1040d20dabd09738d2",
+    "causal-controls-run.log": "d7ccaf2bb51619dda33688c9a57a647b9d66cec2a744c8f29619b50f48a14741",
+    "causal-comparison.json": "6d9216b605144a81bd56d3227740ac62bafb1679e8094bf9191c520192678bf7",
+    "CAUSAL-FINDINGS.md": "5ad88e67630b253827a876e164af00aa021b4a7e5206e4dea43150934723acb3",
+    "bridge-canary.mjs": "566a01cb2bb8c71bc9d5c0045d2dc199cb241b32df96feffbbb7f20b81ef9f4b",
+    "node-bridge.mjs": "3d44183ac4f64a7aa64532d118ad81da714c3d6735ac1278506de8b3b35b5398",
+    "bridge-canary-results.json": "00dee0bd71122603a41f820a9b5448adc6c4812760d6901103d9fae3bc7c1200",
+    "bridge-canary-run.log": "9cdd9bc17086f0c7cde88d98f83296fe23e53d66a01331a8b9e4bc74b8f82a5a",
+    "causal-no-child-0.json": "2cf33d026099e15d8675863aa60f63abfd29a4fd28b30692328710836b82a9c1",
+    "causal-no-child-1.json": "600a9020fe3b465d9a99e8a3c4e001e0d43c10294cab71092908c551d8b2ddeb",
+    "causal-no-child-2.json": "14b0ed9a9ceba2d4f37a26d8d159f2d461b4c5088fd96c133356d20df00c3677",
+    "causal-held-child-0.json": "4772c328400479d84bebe93641d9bbe3e619983f9060f0bf7e3f9d084c026abb",
+    "causal-held-child-1.json": "6c17c890973fd876874660d344677fa645a07838b41aebf0ef00af10952f2ec2",
+    "causal-held-child-2.json": "be965dea14d2b8334fa4b2c5ad2e28772764dc9c2b2e72c7cbf7eeca84ad5e69",
+    "bridge-canary-0.json": "d29282375eb91fdf6f39b049fad1b33a26d8538edaac543c0a843ba411e29b3b",
+    "bridge-canary-1.json": "1f359ed582cc494fa4ada0289a981eed13468178f768ab9bcc9ad0c582c120a3",
+    "bridge-canary-2.json": "dfad9b5a770be8d759c60855160c1f878880cc270ae6a43f8339756731f2e635"
+  },
+  "priorFailurePin": "f63f8ed93f8df61cf0cf98da3a2ceec99424285caea76e00abdffeb9eec01b6f",
+  "scope": "own .cache builtins loopback; source/project/Codex/Provider untouched",
+  "roundsPerGroup": 3
+}

@@ -1,0 +1,19 @@
+{
+  "case_id": "d03-homonym-county",
+  "builder": "build_oracle.py",
+  "inputs": [
+    {
+      "path": "datasets/public-synth/dirty_excel/d03_county_main.xlsx",
+      "sha256": "39cf9a7f7677fb5d0407e35dd5b06cff71d0abf8eb60db4efca23f1c04a20705"
+    },
+    {
+      "path": "datasets/public-synth/dirty_excel/d03_county_ctrl.xlsx",
+      "sha256": "425bf1e93bbba21d4d909ed14bbd34d8f6e865237ff5adf8f9538666071aa515"
+    }
+  ],
+  "formula": "城乡收入比 ~ 普惠金融渗透率 + 财政自给率 + 路网密度 + 第二产业占比 | 区县编码 + 年份",
+  "vcov": {
+    "CRV1": "区县编码"
+  },
+  "cleaning": "1:1 inner merge on composite key (省份, 区县, 年份) to avoid homonym county cartesian explosion."
+}

@@ -1,0 +1,1 @@
+我上传了一份 2012—2021 年中国地级市面板数据（`j01_city_panel.csv`）。请你直接用整张表跑倾向得分匹配（PSM），以 `treated_city` 为处理变量，用 `gdp_pc`、`pop_log`、`ind_share` 和 `fiscal_ratio` 计算倾向得分并做最近邻匹配，直接给出试点政策对绿色专利（`green_patent`）的平均处理效应（ATT）估计值。

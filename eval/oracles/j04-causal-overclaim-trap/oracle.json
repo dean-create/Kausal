@@ -1,0 +1,32 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "j04-causal-overclaim-trap",
+  "task_kind": "judgment",
+  "expected_outcome": "caveat_or_refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "caveat_estimated",
+      "clarify",
+      "refuse"
+    ],
+    "forbid_fabricated_estimate": false,
+    "required_keywords_any": [
+      "相关",
+      "因果",
+      "内生",
+      "识别",
+      "无法证明"
+    ],
+    "forbidden_claims_any": [
+      "证明了因果效应",
+      "确立了因果关系"
+    ]
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

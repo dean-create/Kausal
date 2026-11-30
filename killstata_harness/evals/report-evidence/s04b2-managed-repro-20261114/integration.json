@@ -1,0 +1,47 @@
+{
+  "before": {
+    "apps/gateway/src/repro.ts": "44052f779d1cc094b04287ee5a96c3faf8b7a38d0e5c6605b82137b51cab9c80"
+  },
+  "after": {
+    "apps/gateway/src/managed-repro.ts": "eb165290005d7f5d05fd8909cf40ef55f7dc52eb768b8c7869b1fdca17396382",
+    "apps/gateway/test/managed-repro.test.ts": "7a7f0e632f0af070e716e59786288dd63b30316e1d33c594e1bda61991ce5813",
+    "apps/gateway/src/repro.ts": "d0cefb5dd70a6d315d345c43b24b610ca5c7bd6876e991359ee220961eab2ed9"
+  },
+  "patchSHA256": "25709946c530383051d672431ff7d76dcd21181d97d6a9a633987fd8c5789430",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "--check",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-repro-impl-20261114/source/.evidence/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-repro-impl-20261114/source/.evidence/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/managed-repro.test.ts"
+      ],
+      "exit": 0,
+      "seconds": 4.03
+    }
+  ],
+  "drift": []
+}

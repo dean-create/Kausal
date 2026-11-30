@@ -1,0 +1,11 @@
+--- candidate
++++ remove-local-close
+@@ -149,7 +149,7 @@
+         await rpc.init(); initialized = true
+         if (rpc.serverVersion !== expected) throw new WorkerInitializationError("version_mismatch")
+       } catch {
+-        try { await rpc.closeAndWait() } catch { throw new WorkerInitializationError("initialization_failed") }
++        try {} catch { throw new WorkerInitializationError("initialization_failed") }
+         throw new WorkerInitializationError(initialized ? "version_mismatch" : "initialization_failed")
+       }
+     }

@@ -1,0 +1,44 @@
+[
+ {
+  "case": "c10-excel-csmar",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 306,
+  "tokens": 2709460,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "reproduced"
+  ],
+  "se_conventions": [
+   "cluster_plain",
+   "cluster_G/(G-1)",
+   "cluster_stata_dummy",
+   "linearmodels_clustered"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 306
+ },
+ {
+  "case": "c11-excel-yearbook",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 64,
+  "tokens": 205871,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "reproduced"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 64
+ }
+]

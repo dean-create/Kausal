@@ -1,0 +1,913 @@
+{
+  "binaryVersion": "codex-cli 0.166.0",
+  "provider": "127.0.0.1 fake only",
+  "results": [
+    {
+      "variant": {
+        "name": "number-text",
+        "context": "number",
+        "modalities": "text"
+      },
+      "status": "completed",
+      "stage": "done",
+      "selectedPresentInList": true,
+      "listInputModalities": [
+        "text"
+      ],
+      "tokenUsage": [
+        {
+          "fieldPresent": true,
+          "window": 31129
+        }
+      ],
+      "fakeRequests": 1,
+      "listCount": 1,
+      "resolvedModel": "synthetic-catalog-model",
+      "turnStatus": "completed",
+      "requestBytesConsumed": 5826,
+      "sessionFileCount": 0,
+      "authFileCount": 0,
+      "homeFiles": [
+        {
+          "file": "logs_2.sqlite-wal",
+          "bytes": 115392
+        },
+        {
+          "file": "memories_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "logs_2.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "memories_1.sqlite-wal",
+          "bytes": 86552
+        },
+        {
+          "file": "queue_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "installation_id",
+          "bytes": 36
+        },
+        {
+          "file": "models.json",
+          "bytes": 1485
+        },
+        {
+          "file": "queue_1.sqlite-wal",
+          "bytes": 82432
+        },
+        {
+          "file": "queue_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "logs_2.sqlite",
+          "bytes": 49152
+        },
+        {
+          "file": "memories_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": ".sandbox_migration",
+          "bytes": 3
+        },
+        {
+          "file": "config.toml",
+          "bytes": 746
+        },
+        {
+          "file": "state_5.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "goals_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-wal",
+          "bytes": 2154792
+        },
+        {
+          "file": "goals_1.sqlite-wal",
+          "bytes": 74192
+        },
+        {
+          "file": "goals_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "state_5.sqlite-shm",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "variant": {
+        "name": "omitted-omitted",
+        "context": "omitted",
+        "modalities": "omitted"
+      },
+      "status": "completed",
+      "stage": "done",
+      "selectedPresentInList": true,
+      "listInputModalities": [
+        "text",
+        "image"
+      ],
+      "tokenUsage": [
+        {
+          "fieldPresent": true,
+          "window": null
+        }
+      ],
+      "fakeRequests": 1,
+      "listCount": 1,
+      "resolvedModel": "synthetic-catalog-model",
+      "turnStatus": "completed",
+      "requestBytesConsumed": 5834,
+      "sessionFileCount": 0,
+      "authFileCount": 0,
+      "homeFiles": [
+        {
+          "file": "logs_2.sqlite-wal",
+          "bytes": 115392
+        },
+        {
+          "file": "queue_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "installation_id",
+          "bytes": 36
+        },
+        {
+          "file": "models.json",
+          "bytes": 1407
+        },
+        {
+          "file": "queue_1.sqlite-wal",
+          "bytes": 82432
+        },
+        {
+          "file": "queue_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "logs_2.sqlite",
+          "bytes": 49152
+        },
+        {
+          "file": "memories_1.sqlite",
+          "bytes": 45056
+        },
+        {
+          "file": ".sandbox_migration",
+          "bytes": 3
+        },
+        {
+          "file": "config.toml",
+          "bytes": 750
+        },
+        {
+          "file": "state_5.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "goals_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-wal",
+          "bytes": 2154792
+        },
+        {
+          "file": "goals_1.sqlite-wal",
+          "bytes": 74192
+        },
+        {
+          "file": "goals_1.sqlite",
+          "bytes": 8192
+        },
+        {
+          "file": "state_5.sqlite-shm",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "variant": {
+        "name": "omitted-text",
+        "context": "omitted",
+        "modalities": "text"
+      },
+      "status": "completed",
+      "stage": "done",
+      "selectedPresentInList": true,
+      "listInputModalities": [
+        "text"
+      ],
+      "tokenUsage": [
+        {
+          "fieldPresent": true,
+          "window": null
+        }
+      ],
+      "fakeRequests": 1,
+      "listCount": 1,
+      "resolvedModel": "synthetic-catalog-model",
+      "turnStatus": "completed",
+      "requestBytesConsumed": 5828,
+      "sessionFileCount": 0,
+      "authFileCount": 0,
+      "homeFiles": [
+        {
+          "file": "logs_2.sqlite-wal",
+          "bytes": 115392
+        },
+        {
+          "file": "memories_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "memories_1.sqlite-wal",
+          "bytes": 86552
+        },
+        {
+          "file": "queue_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "installation_id",
+          "bytes": 36
+        },
+        {
+          "file": "models.json",
+          "bytes": 1435
+        },
+        {
+          "file": "queue_1.sqlite-wal",
+          "bytes": 82432
+        },
+        {
+          "file": "queue_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "logs_2.sqlite",
+          "bytes": 49152
+        },
+        {
+          "file": "memories_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": ".sandbox_migration",
+          "bytes": 3
+        },
+        {
+          "file": "config.toml",
+          "bytes": 747
+        },
+        {
+          "file": "state_5.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "goals_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-wal",
+          "bytes": 2154792
+        },
+        {
+          "file": "goals_1.sqlite-wal",
+          "bytes": 74192
+        },
+        {
+          "file": "goals_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "state_5.sqlite-shm",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "variant": {
+        "name": "null-omitted",
+        "context": "null",
+        "modalities": "omitted"
+      },
+      "status": "completed",
+      "stage": "done",
+      "selectedPresentInList": true,
+      "listInputModalities": [
+        "text",
+        "image"
+      ],
+      "tokenUsage": [
+        {
+          "fieldPresent": true,
+          "window": null
+        }
+      ],
+      "fakeRequests": 1,
+      "listCount": 1,
+      "resolvedModel": "synthetic-catalog-model",
+      "turnStatus": "completed",
+      "requestBytesConsumed": 5828,
+      "sessionFileCount": 0,
+      "authFileCount": 0,
+      "homeFiles": [
+        {
+          "file": "logs_2.sqlite-wal",
+          "bytes": 115392
+        },
+        {
+          "file": "memories_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "logs_2.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "memories_1.sqlite-wal",
+          "bytes": 86552
+        },
+        {
+          "file": "queue_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "installation_id",
+          "bytes": 36
+        },
+        {
+          "file": "models.json",
+          "bytes": 1455
+        },
+        {
+          "file": "queue_1.sqlite-wal",
+          "bytes": 82432
+        },
+        {
+          "file": "queue_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "logs_2.sqlite",
+          "bytes": 49152
+        },
+        {
+          "file": "memories_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": ".sandbox_migration",
+          "bytes": 3
+        },
+        {
+          "file": "config.toml",
+          "bytes": 747
+        },
+        {
+          "file": "state_5.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "goals_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-wal",
+          "bytes": 2154792
+        },
+        {
+          "file": "goals_1.sqlite-wal",
+          "bytes": 74192
+        },
+        {
+          "file": "goals_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "state_5.sqlite-shm",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "variant": {
+        "name": "null-text",
+        "context": "null",
+        "modalities": "text"
+      },
+      "status": "completed",
+      "stage": "done",
+      "selectedPresentInList": true,
+      "listInputModalities": [
+        "text"
+      ],
+      "tokenUsage": [
+        {
+          "fieldPresent": true,
+          "window": null
+        }
+      ],
+      "fakeRequests": 1,
+      "listCount": 1,
+      "resolvedModel": "synthetic-catalog-model",
+      "turnStatus": "completed",
+      "requestBytesConsumed": 5822,
+      "sessionFileCount": 0,
+      "authFileCount": 0,
+      "homeFiles": [
+        {
+          "file": "logs_2.sqlite-wal",
+          "bytes": 115392
+        },
+        {
+          "file": "logs_2.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "memories_1.sqlite-wal",
+          "bytes": 86552
+        },
+        {
+          "file": "queue_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "installation_id",
+          "bytes": 36
+        },
+        {
+          "file": "models.json",
+          "bytes": 1483
+        },
+        {
+          "file": "queue_1.sqlite-wal",
+          "bytes": 82432
+        },
+        {
+          "file": "queue_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "logs_2.sqlite",
+          "bytes": 49152
+        },
+        {
+          "file": "memories_1.sqlite",
+          "bytes": 45056
+        },
+        {
+          "file": ".sandbox_migration",
+          "bytes": 3
+        },
+        {
+          "file": "config.toml",
+          "bytes": 744
+        },
+        {
+          "file": "state_5.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "goals_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-wal",
+          "bytes": 2154792
+        },
+        {
+          "file": "goals_1.sqlite-wal",
+          "bytes": 74192
+        },
+        {
+          "file": "goals_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "state_5.sqlite-shm",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "variant": {
+        "name": "number-omitted",
+        "context": "number",
+        "modalities": "omitted"
+      },
+      "status": "completed",
+      "stage": "done",
+      "selectedPresentInList": true,
+      "listInputModalities": [
+        "text",
+        "image"
+      ],
+      "tokenUsage": [
+        {
+          "fieldPresent": true,
+          "window": 31129
+        }
+      ],
+      "fakeRequests": 1,
+      "listCount": 1,
+      "resolvedModel": "synthetic-catalog-model",
+      "turnStatus": "completed",
+      "requestBytesConsumed": 5832,
+      "sessionFileCount": 0,
+      "authFileCount": 0,
+      "homeFiles": [
+        {
+          "file": "logs_2.sqlite-wal",
+          "bytes": 115392
+        },
+        {
+          "file": "memories_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "logs_2.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "memories_1.sqlite-wal",
+          "bytes": 86552
+        },
+        {
+          "file": "queue_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "installation_id",
+          "bytes": 36
+        },
+        {
+          "file": "models.json",
+          "bytes": 1457
+        },
+        {
+          "file": "queue_1.sqlite-wal",
+          "bytes": 82432
+        },
+        {
+          "file": "queue_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "logs_2.sqlite",
+          "bytes": 49152
+        },
+        {
+          "file": "memories_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": ".sandbox_migration",
+          "bytes": 3
+        },
+        {
+          "file": "config.toml",
+          "bytes": 749
+        },
+        {
+          "file": "state_5.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "goals_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-wal",
+          "bytes": 2154792
+        },
+        {
+          "file": "goals_1.sqlite-wal",
+          "bytes": 74192
+        },
+        {
+          "file": "goals_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "state_5.sqlite-shm",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "variant": {
+        "name": "max-only-text",
+        "context": "max-only",
+        "modalities": "text"
+      },
+      "status": "completed",
+      "stage": "done",
+      "selectedPresentInList": true,
+      "listInputModalities": [
+        "text"
+      ],
+      "tokenUsage": [
+        {
+          "fieldPresent": true,
+          "window": 31129
+        }
+      ],
+      "fakeRequests": 1,
+      "listCount": 1,
+      "resolvedModel": "synthetic-catalog-model",
+      "turnStatus": "completed",
+      "requestBytesConsumed": 5830,
+      "sessionFileCount": 0,
+      "authFileCount": 0,
+      "homeFiles": [
+        {
+          "file": "logs_2.sqlite-wal",
+          "bytes": 115392
+        },
+        {
+          "file": "memories_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "logs_2.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "memories_1.sqlite-wal",
+          "bytes": 86552
+        },
+        {
+          "file": "queue_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "installation_id",
+          "bytes": 36
+        },
+        {
+          "file": "models.json",
+          "bytes": 1484
+        },
+        {
+          "file": "queue_1.sqlite-wal",
+          "bytes": 82432
+        },
+        {
+          "file": "queue_1.sqlite",
+          "bytes": 40960
+        },
+        {
+          "file": "logs_2.sqlite",
+          "bytes": 49152
+        },
+        {
+          "file": "memories_1.sqlite",
+          "bytes": 45056
+        },
+        {
+          "file": ".sandbox_migration",
+          "bytes": 3
+        },
+        {
+          "file": "config.toml",
+          "bytes": 748
+        },
+        {
+          "file": "state_5.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "state_5.sqlite-wal",
+          "bytes": 2154792
+        },
+        {
+          "file": "goals_1.sqlite-wal",
+          "bytes": 74192
+        },
+        {
+          "file": "goals_1.sqlite",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-shm",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "variant": {
+        "name": "runtime-override-unknown",
+        "context": "omitted",
+        "modalities": "text",
+        "override": 16384
+      },
+      "status": "completed",
+      "stage": "done",
+      "selectedPresentInList": true,
+      "listInputModalities": [
+        "text"
+      ],
+      "tokenUsage": [
+        {
+          "fieldPresent": true,
+          "window": 15564
+        }
+      ],
+      "fakeRequests": 1,
+      "listCount": 1,
+      "resolvedModel": "synthetic-catalog-model",
+      "turnStatus": "completed",
+      "requestBytesConsumed": 5852,
+      "sessionFileCount": 0,
+      "authFileCount": 0,
+      "homeFiles": [
+        {
+          "file": "logs_2.sqlite-wal",
+          "bytes": 115392
+        },
+        {
+          "file": "logs_2.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "memories_1.sqlite-wal",
+          "bytes": 86552
+        },
+        {
+          "file": "queue_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "installation_id",
+          "bytes": 36
+        },
+        {
+          "file": "models.json",
+          "bytes": 1435
+        },
+        {
+          "file": "queue_1.sqlite-wal",
+          "bytes": 82432
+        },
+        {
+          "file": "queue_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "logs_2.sqlite",
+          "bytes": 49152
+        },
+        {
+          "file": "memories_1.sqlite",
+          "bytes": 45056
+        },
+        {
+          "file": ".sandbox_migration",
+          "bytes": 3
+        },
+        {
+          "file": "config.toml",
+          "bytes": 788
+        },
+        {
+          "file": "state_5.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "goals_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-wal",
+          "bytes": 2154792
+        },
+        {
+          "file": "goals_1.sqlite-wal",
+          "bytes": 74192
+        },
+        {
+          "file": "goals_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "state_5.sqlite-shm",
+          "bytes": 32768
+        }
+      ]
+    },
+    {
+      "variant": {
+        "name": "unlisted-fallback",
+        "context": "omitted",
+        "modalities": "text",
+        "unlisted": true
+      },
+      "status": "completed",
+      "stage": "done",
+      "selectedPresentInList": false,
+      "listInputModalities": null,
+      "tokenUsage": [
+        {
+          "fieldPresent": true,
+          "window": 258400
+        }
+      ],
+      "fakeRequests": 1,
+      "listCount": 1,
+      "resolvedModel": "synthetic-unlisted-model",
+      "turnStatus": "completed",
+      "requestBytesConsumed": 5306,
+      "sessionFileCount": 0,
+      "authFileCount": 0,
+      "homeFiles": [
+        {
+          "file": "logs_2.sqlite-wal",
+          "bytes": 115392
+        },
+        {
+          "file": "memories_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "memories_1.sqlite-wal",
+          "bytes": 86552
+        },
+        {
+          "file": "queue_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "installation_id",
+          "bytes": 36
+        },
+        {
+          "file": "models.json",
+          "bytes": 1435
+        },
+        {
+          "file": "queue_1.sqlite-wal",
+          "bytes": 82432
+        },
+        {
+          "file": "queue_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "logs_2.sqlite",
+          "bytes": 49152
+        },
+        {
+          "file": "memories_1.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": ".sandbox_migration",
+          "bytes": 3
+        },
+        {
+          "file": "config.toml",
+          "bytes": 753
+        },
+        {
+          "file": "state_5.sqlite",
+          "bytes": 4096
+        },
+        {
+          "file": "goals_1.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-wal",
+          "bytes": 2154792
+        },
+        {
+          "file": "goals_1.sqlite-wal",
+          "bytes": 74192
+        },
+        {
+          "file": "goals_1.sqlite",
+          "bytes": 32768
+        },
+        {
+          "file": "state_5.sqlite-shm",
+          "bytes": 32768
+        }
+      ]
+    }
+  ]
+}

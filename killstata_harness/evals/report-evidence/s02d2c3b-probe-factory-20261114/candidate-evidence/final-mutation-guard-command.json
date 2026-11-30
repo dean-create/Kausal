@@ -1,0 +1,23 @@
+{
+  "name": "guard",
+  "cmd": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./apps/gateway/test/probe-worker-factory.test.ts",
+    "-t",
+    "\u76ee\u6807\u53d8\u5316\u540e\u65e7\u5df2fetch\u8bf7\u6c42\u4ecdknown"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/mutations-final/guard/source",
+  "env": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/tmp",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+  },
+  "exit": 1,
+  "elapsed": 0.1599128246307373,
+  "old": "requestGuard: () => !closed && !signal?.aborted && current()",
+  "new": "requestGuard: () => !closed && !signal?.aborted"
+}

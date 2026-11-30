@@ -1,0 +1,103 @@
+{
+  "case_id": "m08-event-study-sa",
+  "dataset": {
+    "path": "eval/datasets/public-classic/mpdta_did.csv",
+    "sha256": "f570beb5ca6d60589a133541bd264144982e7b59e7a1e59c9b93ad7ac77b710c",
+    "nobs": 2500,
+    "clusters": 500
+  },
+  "specification": "Sun & Abraham (2021) saturated event study: lemp ~ cohort x rel_time | countyreal + year, ref=-1, cluster=countyreal",
+  "impl_a": {
+    "aggregated": {
+      "-4": {
+        "value": 0.0033063566925111577,
+        "se": 0.0245550955318635
+      },
+      "-3": {
+        "value": 0.025021829597553866,
+        "se": 0.018154344410048432
+      },
+      "-2": {
+        "value": 0.024458744971168435,
+        "se": 0.014266792154618173
+      },
+      "0": {
+        "value": -0.019931816789259618,
+        "se": 0.011857538963453335
+      },
+      "1": {
+        "value": -0.050957367065193424,
+        "se": 0.01687067838460978
+      },
+      "2": {
+        "value": -0.13725873888939938,
+        "se": 0.03658947596376371
+      },
+      "3": {
+        "value": -0.10081136308540091,
+        "se": 0.03450427191020624
+      }
+    },
+    "pretrend_wald_chi2": 5.651822505206887,
+    "pretrend_pval": 0.12983474139005569
+  },
+  "impl_b": {
+    "aggregated": {
+      "-4": {
+        "value": 0.003306356692511626,
+        "se": 0.024555095531865006
+      },
+      "-3": {
+        "value": 0.02502182959755515,
+        "se": 0.01815434441004944
+      },
+      "-2": {
+        "value": 0.024458744971169795,
+        "se": 0.014266792154619158
+      },
+      "0": {
+        "value": -0.019931816789259125,
+        "se": 0.011857538963453875
+      },
+      "1": {
+        "value": -0.050957367065190724,
+        "se": 0.016870678384609022
+      },
+      "2": {
+        "value": -0.13725873888939547,
+        "se": 0.036589475963762774
+      },
+      "3": {
+        "value": -0.10081136308539637,
+        "se": 0.034504271910205296
+      }
+    },
+    "pretrend_wald_chi2": 5.651822505207108
+  },
+  "cross_validation": {
+    "impl_a": "pyfixest==0.60.0 (event_study saturated)",
+    "impl_b": "numpy==2.5.3+statsmodels==0.15.0 (cohort x event FWL + CRV1)",
+    "max_abs_diff": 2.2115642650533118e-13,
+    "max_rel_diff": 1.4165904712414538e-13
+  },
+  "naive_traps": [
+    {
+      "label": "unsaturated_twfe_event_study_e1_bias",
+      "metric": "event_1.coef",
+      "naive_value": -0.04347237262855464,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "unsaturated_twfe_event_study_e2_se",
+      "metric": "event_2.se",
+      "naive_value": 0.028837407390067443,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "unclustered_hc1_saturated_e2_se",
+      "metric": "event_2.se",
+      "naive_value": 0.03146451779211631,
+      "exceeds_tolerance": true
+    }
+  ]
+}

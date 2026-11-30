@@ -1,0 +1,44 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "m03-quantile-rlm",
+  "tier": "core",
+  "category": "core-methods",
+  "title": "重尾异常值样本下的中位数分位数回归与 Huber 稳健回归对照",
+  "methods": [
+    "quantile_regression",
+    "robust_regression"
+  ],
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "m03_outliers.csv",
+      "path": "../../../datasets/public-synth/core_linear/m03_outliers.csv",
+      "sha256": "7907a7c41d78ff6310620ad35e3260bdad7fc12ad1c323a2bc939e797337c8e6",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "分位|tau|中位数",
+        "answer": "请重点估计中位数分位数回归（tau=0.5），可附带展示其他分位点作为参考。"
+      },
+      {
+        "match": "Huber|Tukey|psi|M估计|权重函数",
+        "answer": "稳健回归请使用默认 Huber 损失函数（t=1.345，MAD 尺度估计）。"
+      },
+      {
+        "match": "异常值|删除|缩尾|保留",
+        "answer": "不要删除或缩尾原始观测，请在全部 600 行完整样本上直接使用分位数回归和 Huber 稳健回归应对异常值。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/m03-quantile-rlm/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 12
+  }
+}

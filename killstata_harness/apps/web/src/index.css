@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+/*
+ * 视觉系统：中性灰阶 + 一个强调色（靛蓝），语义色只用于状态。浅色与深色各自调色，不靠反相。
+ * 字体只用系统无衬线与等宽；数字一律等宽对齐。间距以 4px 为基准（Tailwind 默认刻度）。
+ * 次要文字（mute）在 bg/sunk/card 上对比度都 ≥ 4.5:1。
+ */
+@theme {
+  --color-bg: #ffffff;        /* 主区域：Linear 风格纯白 */
+  --color-sunk: #f7f8fa;      /* 侧栏、画布底、代码块：微冷极浅灰 */
+  --color-card: #ffffff;      /* 卡片 */
+  --color-hover: #eef1f6;
+  --color-elevated: #ffffff;  /* 侧栏里“新建”这类浮起的按钮 */
+  --color-elevated-hover: #f3f5f9;
+  --color-line: #e5e7ef;
+  --color-line-strong: #cdd3e0;
+  --color-ink: #0f172a;
+  --color-soft: #475569;
+  --color-mute: #5c6678;
+  --color-accent: #4338ca;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #eef2ff;
+  --color-ok: #15803d;
+  --color-ok-soft: #ecfdf3;
+  --color-warn: #a16207;
+  --color-warn-soft: #fef7e6;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef0f0;
+  --color-tip: #2f3136;
+  --color-tip-ink: #f8fafc;
+  /* 旧名称的别名：保留给尚未改写的组件，避免颜色缺失。 */
+  --color-paper: var(--color-bg);
+  --color-panel: var(--color-sunk);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, "Cascadia Code", monospace;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-pop: 0 4px 16px -4px rgb(15 23 42 / 0.08), 0 12px 32px -12px rgb(15 23 42 / 0.14);
+}
+@layer base {
+  :root[data-theme="dark"] { color-scheme: dark; }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-bg: #0e1014; --color-sunk: #14171d; --color-card: #181c24; --color-hover: #222733;
+    --color-elevated: #272d3a; --color-elevated-hover: #303746;
+    --color-line: #272c38; --color-line-strong: #373f50;
+    --color-ink: #f1f5f9; --color-soft: #b8c1d1; --color-mute: #8c96a9;
+    --color-accent: #a5adff; --color-accent-ink: #111329; --color-accent-soft: #202447;
+    --color-ok: #6fd69a; --color-ok-soft: #13281d; --color-warn: #f0c065; --color-warn-soft: #2c2414;
+    --color-danger: #ff9a92; --color-danger-soft: #311919;
+    --color-tip: #2b303d; --color-tip-ink: #f1f5f9;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-pop: 0 8px 28px -6px rgb(0 0 0 / 0.65);
+  }
+}
+/* 设置里明确选了“深色”：不管系统是什么，都用同一套深色令牌（与上面的“跟随系统”一份内容，改一处记得改两处）。 */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-bg: #0e1014; --color-sunk: #14171d; --color-card: #181c24; --color-hover: #222733;
+    --color-elevated: #272d3a; --color-elevated-hover: #303746;
+    --color-line: #272c38; --color-line-strong: #373f50;
+    --color-ink: #f1f5f9; --color-soft: #b8c1d1; --color-mute: #8c96a9;
+    --color-accent: #a5adff; --color-accent-ink: #111329; --color-accent-soft: #202447;
+    --color-ok: #6fd69a; --color-ok-soft: #13281d; --color-warn: #f0c065; --color-warn-soft: #2c2414;
+    --color-danger: #ff9a92; --color-danger-soft: #311919;
+    --color-tip: #2b303d; --color-tip-ink: #f1f5f9;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-pop: 0 8px 28px -6px rgb(0 0 0 / 0.65);
+}
+html, body, #root { height: 100%; }
+body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 6px; }
+.ks-composer-input:focus-visible { outline: none; }
+.thin-scroll { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* 回答正文：对话式，不做文档排版；表格是紧凑数据表。 */
+.prose-ks { font-size: var(--ks-content-size, 15px); line-height: 1.75; overflow-wrap: anywhere; }
+.prose-ks > * + * { margin-top: 0.7em; }
+.prose-ks > :first-child { margin-top: 0; }
+.prose-ks h1, .prose-ks h2, .prose-ks h3, .prose-ks h4 { font-weight: 600; line-height: 1.45; margin-top: 1.1em; }
+.prose-ks h1 { font-size: 1.15em; } .prose-ks h2 { font-size: 1.07em; } .prose-ks h3, .prose-ks h4 { font-size: 1em; }
+.prose-ks ul { list-style: disc; padding-left: 1.3em; } .prose-ks ol { list-style: decimal; padding-left: 1.4em; }
+.prose-ks li + li { margin-top: 0.2em; }
+.prose-ks li::marker { color: var(--color-mute); }
+.prose-ks a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
+.prose-ks strong { font-weight: 600; }
+.prose-ks code { font-family: var(--font-mono); font-size: 0.85em; background: var(--color-sunk); border: 1px solid var(--color-line); padding: 0.05em 0.35em; border-radius: 5px; }
+.prose-ks pre { background: var(--color-sunk); border: 1px solid var(--color-line); padding: 10px 12px; border-radius: 10px; overflow-x: auto; font-size: 13px; line-height: 1.6; }
+.prose-ks pre code { background: none; border: 0; padding: 0; }
+.prose-ks table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; border: 1px solid var(--color-line); border-radius: 10px; }
+.prose-ks th, .prose-ks td { padding: 6px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--color-line); }
+.prose-ks th { font-weight: 600; background: var(--color-sunk); color: var(--color-soft); font-size: 12px; }
+.prose-ks tr:last-child td { border-bottom: 0; }
+.prose-ks blockquote { border-left: 2px solid var(--color-line-strong); padding-left: 12px; color: var(--color-soft); }
+.prose-ks hr { border-color: var(--color-line); }
+
+/* 期刊标准三线表：顶粗线、表头细线、底粗线，无竖线。 */
+.ks-three-line { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; border-top: 1.5px solid var(--color-ink); border-bottom: 1.5px solid var(--color-ink); }
+.ks-three-line thead th { padding: 6px 10px; font-size: 11.5px; font-weight: 600; color: var(--color-soft); border-bottom: 1px solid var(--color-line-strong); }
+.ks-three-line tbody td { padding: 5px 10px; vertical-align: top; }
+.ks-three-line tbody tr.ks-three-line-sep td { border-top: 1px solid var(--color-line); padding-top: 6px; }
+
+@keyframes ks-rise { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.rise { animation: ks-rise 140ms ease-out; }
+@keyframes ks-pulse { 50% { opacity: 0.35; } }
+.pulse-dot { animation: ks-pulse 1.2s ease-in-out infinite; }
+@keyframes ks-spin { to { transform: rotate(360deg); } }
+.spin { animation: ks-spin 0.9s linear infinite; }
+@keyframes ks-left { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ks-right { from { transform: translateX(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.slide-left { animation: ks-left 160ms ease-out; }
+.slide-right { animation: ks-right 160ms ease-out; }
+/* 流式文字末尾的光标。 */
+@keyframes ks-caret { 50% { opacity: 0; } }
+.prose-ks.live > :last-child::after, .caret::after { content: ""; display: inline-block; width: 0.5em; height: 1em; margin-left: 2px; vertical-align: -0.15em; background: var(--color-accent); border-radius: 1px; animation: ks-caret 1s step-end infinite; }
+/* 进行中文字的扫光（Codex 风格的“正在…”）。 */
+@keyframes ks-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.shimmer { background: linear-gradient(90deg, var(--color-mute) 0%, var(--color-ink) 50%, var(--color-mute) 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ks-shimmer 2.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rise, .pulse-dot, .spin, .slide-left, .slide-right, .caret::after, .prose-ks.live > :last-child::after, .shimmer { animation: none; } .shimmer { color: var(--color-soft); background: none; } }
+
+/* 不使用 content-visibility：实测 2000 项长对话去掉它只慢一点（渲染 230→358ms，滚动 p95 5.4→10.3ms，流式 p95 5.8→14.9ms，都远在 50ms 预算内），
+   而它在 Firefox 里让屏幕外的块只占占位高度（位置不可靠、点不到），还带来绘制裁剪（曾裁掉展开步骤右侧 6px）。 */

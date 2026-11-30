@@ -1,0 +1,54 @@
+{
+ "id": "c06-iv",
+ "codeVersion": {
+  "head": "1b687616",
+  "dirtyFiles": 0
+ },
+ "failure": null,
+ "turns": 1,
+ "elapsedS": 271,
+ "usage": {
+  "total": {
+   "totalTokens": 1061749,
+   "inputTokens": 1036571,
+   "cachedInputTokens": 1016960,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 25178,
+   "reasoningOutputTokens": 5681
+  },
+  "last": {
+   "totalTokens": 43243,
+   "inputTokens": 42582,
+   "cachedInputTokens": 42368,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 661,
+   "reasoningOutputTokens": 0
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "commands_count": 23,
+ "deliveries_chronological": [
+  {
+   "status": "failed",
+   "reason": "入口脚本在干净目录中运行失败（退出码 1）。常见原因：依赖了输出目录里已有的文件、使用了绝对路径写入或需要联网。"
+  },
+  {
+   "status": "failed",
+   "reason": "入口脚本在干净目录中运行失败（退出码 1）。常见原因：依赖了输出目录里已有的文件、使用了绝对路径写入或需要联网。"
+  },
+  {
+   "status": "failed",
+   "reason": "入口脚本在干净目录中运行失败（退出码 1）。常见原因：依赖了输出目录里已有的文件、使用了绝对路径写入或需要联网。"
+  },
+  {
+   "status": "mismatch",
+   "reason": "1 个文件与交付的不一致：report.md"
+  },
+  {
+   "status": "reproduced",
+   "reason": "5 个文件的内容与交付的逐字节一致"
+  }
+ ],
+ "finalText_head": "已完成并交付。\n\n## 结论\n\n**2SLS 估计：x 对 y 的效应为 0.515（稳健 SE 0.0335，95% CI [0.449, 0.581]）**，即 x 每增加 1 个单位，y 平均提高约 0.51 个单位。\n\n| 模型 | x 系数 | 稳健 SE | 95% CI |\n|---|---|---|---|\n| OLS（y ~ x + w） | 0.7805 | 0.0182 | [0.745, 0.816] |\n| 第一阶段（x ~ z + w，z 的系数） | 0.8052 | 0.0204 | [0.765, 0.845] |\n| 2SLS（z 工具化 x） | **0.5147** | 0.0335 | [0.449, 0.581] |\n\nOLS 比 2SLS 高 0.266（约 8 个 2SLS 标准误）。这个方向与“x 与误差项正相关、导致向上偏误”一致，因此内"
+}

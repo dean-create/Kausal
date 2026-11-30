@@ -1,0 +1,101 @@
+{
+  "id": "ad867beb-b09c-4919-935e-5c08dfedb11f",
+  "threadId": "01a1e4a1-3ee4-7470-8f39-4bd256172828",
+  "turnId": "01a1e4a1-3f69-7680-b57c-910516a1415e",
+  "kind": "question",
+  "questions": [
+    {
+      "id": "spec",
+      "header": "确认主规格",
+      "question": "请确认这次要估计的主规格。确认后才能交付估计结果；不对的话选“需要修改”并写下要改什么。",
+      "isOther": true,
+      "options": [
+        {
+          "label": "确认，按此规格执行",
+          "description": "按这张卡估计和交付"
+        },
+        {
+          "label": "需要修改",
+          "description": "在下面写明要改什么"
+        }
+      ],
+      "card": {
+        "title": "主规格卡",
+        "rows": [
+          {
+            "label": "被解释变量",
+            "value": "y"
+          },
+          {
+            "label": "核心解释变量",
+            "value": "[\"x\"]"
+          },
+          {
+            "label": "控制变量",
+            "value": "[\"w\"]"
+          },
+          {
+            "label": "样本范围",
+            "value": "16行公开正交合成样本"
+          },
+          {
+            "label": "固定效应",
+            "value": "[]"
+          },
+          {
+            "label": "推断方式",
+            "value": "经典AR-F 95%完整置信集实验候选（聚类：[]）"
+          },
+          {
+            "label": "识别假设",
+            "value": "仅工程协议验收"
+          },
+          {
+            "label": "读取 a",
+            "value": "data.csv；按当前确认读法；来源绑定待执行"
+          },
+          {
+            "label": "实际计算表",
+            "value": "a；全部四角色完整样本，实际行身份待受信执行核对"
+          },
+          {
+            "label": "实验候选与截距",
+            "value": "方法包 42bd9cc2-68ba-45eb-8e2b-0e7a4f061750；contentHash=ebe0504dafc704372815c1aaa3fde38e67f44c14ca5063737755ff81b535f82c；启用修订=1；入口run(frame, parameters)；intercept=true"
+          },
+          {
+            "label": "工具变量",
+            "value": "\"z\""
+          },
+          {
+            "label": "置信集与检验",
+            "value": "同方差经典AR-F；alpha=0.05；95%完整非拒绝集；F(1, n-3)，实际n待执行；包含无界/两段/空集，不回退Wald"
+          },
+          {
+            "label": "样本处理",
+            "value": "missing=error；不自动删行或换变量，缺失/非有限必须在已批准处理步骤明确解决；无FE、权重或聚类"
+          },
+          {
+            "label": "来源边界",
+            "value": "实验候选的内部样本未知；本次确认不授正式交付资格，代码与输入供给、原输出及包外比较分别记录。"
+          },
+          {
+            "label": "预览读取 a",
+            "value": "data.csv；源 SHA256=94ea45c7062147a87bd5d7e82d4c160cc34cafe4f3ccd54941aba7cfabe72a92；bytes=262；读取确认 SHA256=无（默认读取）；有效读取 SHA256=67844ed3a95b9b8727d49cdf07c20e731f501babdc5b3004b231b46b1ca7b9a0；N=16；缺失单元格=0；重复行=0（多余=0）；单位数未知（未声明单位键）；y缺失0，分布float64 min/Q1/median/Q3/max=-3.9/-1.95/0/1.95/3.9，mean=0；x缺失0，分布float64 min/Q1/median/Q3/max=-5/-3.5/0/3.5/5，mean=0；z缺失0，分布float64 min/Q1/median/Q3/max=-1/-1/0/1/1，mean=0；另1项未展示（截断）"
+          },
+          {
+            "label": "预览候选表",
+            "value": "a：N=16；缺失单元格=0；重复行=0（多余=0）；单位数未知（未声明单位键）；y缺失0，分布float64 min/Q1/median/Q3/max=-3.9/-1.95/0/1.95/3.9，mean=0；x缺失0，分布float64 min/Q1/median/Q3/max=-5/-3.5/0/3.5/5，mean=0；z缺失0，分布float64 min/Q1/median/Q3/max=-1/-1/0/1/1，mean=0；另1项未展示（截断）；只预览供给候选的完整数据，尚未执行候选；候选内部实际用行未知。"
+          },
+          {
+            "label": "本次实现版本",
+            "value": "预览固定代码 SHA256=20b13517589f408f69364844e0a33d0416784d25338f0fd5d221a67e75f031a6；Python二进制 SHA256=7b05d803bbc1bbfc81644af4faf2b88f0a37b8de96b9f42c1e08033e2cd0848a"
+          },
+          {
+            "label": "预览完整性",
+            "value": "语义摘要 SHA256=18f62566b37e5a5735b9baa999b123ef232670cc829f25c2efd10ed655289638；分布为float64展示摘要，完整内容另有私有hash核验；本卡一次确认整个处理方案。"
+          }
+        ]
+      }
+    }
+  ]
+}

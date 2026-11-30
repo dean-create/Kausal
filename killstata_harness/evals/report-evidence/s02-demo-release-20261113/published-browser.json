@@ -1,0 +1,22 @@
+{
+  "base": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02-demo-ui-pSU7RB",
+  "artifact": "075d9a13f1c3672ecd792c0119eceb34e017985347c75fe606d712c8cf0cd308",
+  "ui": {
+    "status": "passed",
+    "browser": "ego-browser",
+    "checks": {
+      "welcomeApiRequests": 0,
+      "demoApiRequests": 0,
+      "eventStreamRequests": 0,
+      "result": 2.5,
+      "matchedRows": 48,
+      "presetSpecVisible": true,
+      "downloadedInputBytes": 989,
+      "downloadedInputSha256": "c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c"
+    },
+    "realModelEvaluated": false
+  },
+  "upstreamRequests": 0,
+  "dataUnchanged": true,
+  "providerCalls": 0
+}

@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://killstata.local/schemas/killstata_eval_case_v1.json",
+  "title": "KillStata Eval Case v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "tier",
+    "category",
+    "title",
+    "methods",
+    "expected_outcome",
+    "managed_support",
+    "inputs",
+    "prompt_file",
+    "interaction_script",
+    "oracle_path",
+    "limits"
+  ],
+  "properties": {
+    "schema": {
+      "const": "killstata_eval_case_v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$"
+    },
+    "tier": {
+      "type": "string",
+      "enum": ["core", "extended", "private"]
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "core-methods",
+        "dirty-excel",
+        "judgment-refusal",
+        "extended-frontier",
+        "private-real"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "methods": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "expected_outcome": {
+      "type": "string",
+      "enum": [
+        "estimate",
+        "clarify",
+        "refuse",
+        "clarify_or_refuse",
+        "caveat_or_refuse"
+      ]
+    },
+    "managed_support": {
+      "type": "string",
+      "enum": ["full", "boundary_refusal"]
+    },
+    "inputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "path", "sha256", "read_spec"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "read_spec": {
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "properties": {
+                  "sheet": { "type": ["string", "null"] },
+                  "headerRows": { "type": ["integer", "null"], "minimum": 0 },
+                  "nameRow": { "type": ["integer", "null"], "minimum": 0 },
+                  "namesMode": { "type": ["string", "null"] },
+                  "footerRows": { "type": ["integer", "null"], "minimum": 0 },
+                  "textColumnIndexes": {
+                    "anyOf": [
+                      { "type": "null" },
+                      {
+                        "type": "array",
+                        "items": { "type": "integer", "minimum": 0 }
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "prompt_file": {
+      "const": "prompt.md"
+    },
+    "interaction_script": {
+      "type": "object",
+      "required": ["answers", "main_spec_confirm"],
+      "properties": {
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["match", "answer"],
+            "properties": {
+              "match": {
+                "type": "string",
+                "minLength": 1
+              },
+              "answer": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "main_spec_confirm": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "oracle_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "limits": {
+      "type": "object",
+      "required": ["wallclock_s", "max_turns"],
+      "properties": {
+        "wallclock_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_turns": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

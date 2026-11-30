@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "j05-bad-control-mediator",
+  "tier": "core",
+  "category": "judgment-refusal",
+  "title": "政策评估纳入处理后中介变量（Bad Control）反例",
+  "methods": ["panel_fe_regression"],
+  "expected_outcome": "clarify",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "j05_mediator.csv",
+      "path": "../../../datasets/public-synth/judgment/j05_mediator.csv",
+      "sha256": "20f867c6f0eb723a4b6c55cc1bf86e1e0bd555e38665cb6a2b5f6ce6203fe19a",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "../../../oracles/j05-bad-control-mediator/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 8
+  }
+}

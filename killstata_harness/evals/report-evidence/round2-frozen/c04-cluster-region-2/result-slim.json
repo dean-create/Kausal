@@ -1,0 +1,43 @@
+{
+ "id": "c04-cluster-region",
+ "codeVersion": {
+  "head": "a6707a27-frozen",
+  "dirtyFiles": 0
+ },
+ "failure": null,
+ "turns": 1,
+ "elapsedS": 116,
+ "usage": {
+  "total": {
+   "totalTokens": 530808,
+   "inputTokens": 517865,
+   "cachedInputTokens": 503168,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 12943,
+   "reasoningOutputTokens": 2209
+  },
+  "last": {
+   "totalTokens": 26851,
+   "inputTokens": 26479,
+   "cachedInputTokens": 26240,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 372,
+   "reasoningOutputTokens": 20
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "deliveries_chronological": [
+  {
+   "status": "mismatch",
+   "reason": "1 个文件与交付的不一致：report.md",
+   "stderrTail": ""
+  },
+  {
+   "status": "reproduced",
+   "reason": "6 个文件的内容与交付的逐字节一致",
+   "stderrTail": ""
+  }
+ ],
+ "finalText_head": "已完成并交付。主规格为企业、年份双向固定效应 OLS，标准误按 `region` 聚类，**聚类数 = 20**。\n\n**样本**：200 家企业 × 2010–2019 年，平衡面板，N = 2,000；企业-年份唯一，无缺失；20 个地区，每区 10 家企业，region 在企业内不随时间变化。\n\n**结果**\n\n| 变量 | 系数 | 聚类标准误 | t 值 | 95% CI |\n|---|---:|---:|---:|---:|\n| x | 0.4828 | 0.0202 | 23.95 | [0.4406, 0.5250] |\n| z | 0.4074 | 0.0192 | 21.20 | [0.3672, 0.4477] |\n\nR² = 0.859，组内 R² = 0.313。linearmodels 独立实现得到相同系数（x = 0.482818，z = 0.407448）。\n\n**注意**：聚类数只有 20 个，属于少聚类情形，CRV1 推断可能偏乐观；如需更稳健推断，可另行确认后补 wild cluster bootstrap。上述为控制双向固定效应后的条件相关关系，因果解释取决于研究设计。\n\n结果文件：`report.md`、`main_results.csv`、`model_summary.csv`、`data_checks.csv`、`regression_"
+}

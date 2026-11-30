@@ -1,0 +1,14 @@
+{
+  "files": {
+    "apps/gateway/src/capabilities.ts": "9ad1ff4afbdb8f24baaa9e2ad7545422165f045620008be3c9259ac9d1014055",
+    "apps/gateway/test/capabilities.test.ts": "57347197e67e737e24ab9092088dc4e5cc68a1db61bd7eaa2a9a37a3614e683a"
+  },
+  "contractSha256": "4cd64115beb83822bc0c870635ff1db5f6669cc1da23b5c0e49397387c0eae9c",
+  "candidatePin": "b9eca4ec892cab582d0078d13bbff4515b8ff725eb5b7f7b29d437f020b3bf80",
+  "authorizedDocChange": [
+    "docs/capabilities.md"
+  ],
+  "reviewSummarySha256": "541b0c621777ca9c9331f73c4ab6c1a3e7f188f873001f7d5501a12a28d9541c",
+  "realProviderRequests": 0,
+  "httpWorkerWebIntegrated": false
+}

@@ -1,0 +1,26 @@
+{
+  "id": "c15-ppml",
+  "data": [
+    {
+      "name": "data.csv",
+      "sha256": "3409822e25ed7f65a20aa5c83d45a22a1b74a9578b6d5b9a208883e4684a679e"
+    }
+  ],
+  "answers": [],
+  "mainSpec": {
+    "dependent": "patents",
+    "expected": [
+      "x"
+    ],
+    "clusterAny": [
+      "firm"
+    ],
+    "feedback": "被解释变量 patents，核心解释变量 x，控制 z，企业和年份固定效应，标准误按公司（firm）聚类，用泊松（PPML）回归。"
+  },
+  "expect": "deliver",
+  "notes": "库里有（pyfixest.fepois）但技能没写。朴素做法：OLS 对 log(y+1)，系数明显不同。",
+  "limits": {
+    "wallclock_s": 900,
+    "max_turns": 1
+  }
+}

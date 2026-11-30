@@ -1,0 +1,8 @@
+{
+  "source": "independent review reproduced",
+  "beforeRevision": 2,
+  "afterRevision": 1,
+  "afterAvailability": "unavailable",
+  "requiresGenerationReset": true,
+  "fixture": ".cache/usage-corrupt-revision-tfWH6E"
+}

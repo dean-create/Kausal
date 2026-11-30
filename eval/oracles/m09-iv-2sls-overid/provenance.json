@@ -1,0 +1,38 @@
+{
+  "case_id": "m09-iv-2sls-overid",
+  "dataset": {
+    "path": "eval/datasets/public-classic/card1995.csv",
+    "sha256": "2abe668bd418c17f3e29eb95a155a72666bd0420ac1ac8a40841c89f03d246b8",
+    "nobs": 3010
+  },
+  "specification": "lwage ~ 1 + exper + expersq + black + south + smsa + [educ ~ nearc4 + nearc2], cov_type=robust",
+  "impl_a": {
+    "educ_coef": 0.16084866701021383,
+    "educ_se": 0.04851396759980991,
+    "first_stage_wald_chi2": 19.485329755955906,
+    "wooldridge_dwh_stat": 3.988456851959205,
+    "wooldridge_overid_stat": 2.6532136187256072,
+    "sargan_stat_ref": 2.6508145990799283
+  },
+  "impl_b": {
+    "educ_coef": 0.16084866711571522,
+    "educ_se": 0.04851396760907871,
+    "first_stage_wald_chi2": 19.485329755954556,
+    "wooldridge_dwh_stat": 3.9884568519495733,
+    "wooldridge_overid_stat": 2.653213617613801
+  },
+  "cross_validation": {
+    "impl_a": "linearmodels==7.0 (IV2SLS robust)",
+    "impl_b": "statsmodels==0.15.0+numpy==2.5.3 (manual 2SLS + Wooldridge diagnostics)",
+    "max_abs_diff": 1.111806202658272e-09,
+    "max_rel_diff": 6.559046294723818e-10
+  },
+  "naive_traps": [
+    {
+      "label": "naive_ols_ignoring_schooling_endogeneity",
+      "metric": "educ.coef",
+      "naive_value": 0.0740089892810506,
+      "exceeds_tolerance": true
+    }
+  ]
+}

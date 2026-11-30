@@ -1,0 +1,613 @@
+{
+  "samples": [
+    {
+      "label": "light",
+      "targetBefore": {
+        "target": ".max-w-[45%] > .truncate",
+        "text": "deepseek-flash",
+        "color": "rgb(105, 105, 114)",
+        "background": "rgb(255, 255, 255)",
+        "transition": "color 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), outline-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), text-decoration-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), fill 0.15s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-from 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-via 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-to 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      "targetAfter": {
+        "target": ".max-w-[45%] > .truncate",
+        "text": "deepseek-flash",
+        "color": "rgb(105, 105, 114)",
+        "background": "rgb(255, 255, 255)",
+        "transition": "color 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), outline-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), text-decoration-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), fill 0.15s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-from 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-via 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-to 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      "before": {
+        "scheme": "light",
+        "body": {
+          "color": "rgb(24, 24, 27)",
+          "background": "rgb(255, 255, 255)"
+        },
+        "animations": []
+      },
+      "after": {
+        "scheme": "light",
+        "body": {
+          "color": "rgb(24, 24, 27)",
+          "background": "rgb(255, 255, 255)"
+        },
+        "animations": []
+      },
+      "violations": []
+    },
+    {
+      "label": "dark-immediate",
+      "targetBefore": {
+        "target": ".max-w-[45%] > .truncate",
+        "text": "deepseek-flash",
+        "color": "rgb(147, 147, 158)",
+        "background": "rgb(80, 80, 84)",
+        "transition": "color 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), outline-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), text-decoration-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), fill 0.15s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-from 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-via 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-to 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      "targetAfter": {
+        "target": ".max-w-[45%] > .truncate",
+        "text": "deepseek-flash",
+        "color": "rgb(147, 147, 158)",
+        "background": "rgb(30, 30, 35)",
+        "transition": "color 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), outline-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), text-decoration-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), fill 0.15s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-from 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-via 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-to 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      "before": {
+        "scheme": "dark",
+        "body": {
+          "color": "rgb(236, 236, 241)",
+          "background": "rgb(19, 19, 22)"
+        },
+        "animations": [
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          },
+          {
+            "state": "running",
+            "timing": {
+              "delay": 0,
+              "direction": "normal",
+              "duration": 150,
+              "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+              "endDelay": 0,
+              "fill": "backwards",
+              "iterationStart": 0,
+              "iterations": 1,
+              "activeDuration": 150,
+              "currentIteration": 0,
+              "endTime": 150,
+              "localTime": 75.09999999999994,
+              "progress": 0.7764008180480253
+            }
+          }
+        ]
+      },
+      "after": {
+        "scheme": "dark",
+        "body": {
+          "color": "rgb(236, 236, 241)",
+          "background": "rgb(19, 19, 22)"
+        },
+        "animations": []
+      },
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodes": [
+            {
+              "target": [
+                ".resize-none"
+              ],
+              "html": "<textarea rows=\"1\" aria-label=\"研究问题\" placeholder=\"描述你想对这份数据做什么\" class=\"block w-full resize-none bg-transparent px-4 pt-3 pb-1.5 text-[15px] leading-relaxed outline-none placeholder:text-mute\" style=\"height: 42px; overflow-y: hidden;\"></textarea>",
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.28 (foreground color: #bdbdc1, background color: #505054, font size: 11.3pt (15px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "any": [
+                {
+                  "id": "color-contrast",
+                  "data": {
+                    "fgColor": "#bdbdc1",
+                    "bgColor": "#505054",
+                    "contrastRatio": 4.28,
+                    "fontSize": "11.3pt (15px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  },
+                  "relatedNodes": [
+                    {
+                      "html": "<div class=\"rounded-3xl border bg-card shadow-card transition-colors focus-within:border-line-strong border-line\">",
+                      "target": [
+                        ".rounded-3xl"
+                      ]
+                    }
+                  ],
+                  "impact": "serious",
+                  "message": "Element has insufficient color contrast of 4.28 (foreground color: #bdbdc1, background color: #505054, font size: 11.3pt (15px), font weight: normal). Expected contrast ratio of 4.5:1"
+                }
+              ],
+              "all": [],
+              "none": [],
+              "computed": {
+                "color": "rgb(236, 236, 241)",
+                "background": "rgba(0, 0, 0, 0)",
+                "opacity": "1",
+                "font": "15px / 24.375px -apple-system, \"system-ui\", \"SF Pro Text\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", system-ui, sans-serif",
+                "transition": "all"
+              }
+            },
+            {
+              "target": [
+                "button[title=\"先出方案：模型先给出识别策略、样本和设定，你确认后再执行\"]"
+              ],
+              "html": "<button aria-pressed=\"false\" title=\"先出方案：模型先给出识别策略、样本和设定，你确认后再执行\" class=\"flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-soft hover:bg-hover hover:text-ink\">",
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.3 (foreground color: #bdbdc7, background color: #505054, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "any": [
+                {
+                  "id": "color-contrast",
+                  "data": {
+                    "fgColor": "#bdbdc7",
+                    "bgColor": "#505054",
+                    "contrastRatio": 4.3,
+                    "fontSize": "9.8pt (13px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  },
+                  "relatedNodes": [
+                    {
+                      "html": "<div class=\"rounded-3xl border bg-card shadow-card transition-colors focus-within:border-line-strong border-line\">",
+                      "target": [
+                        ".rounded-3xl"
+                      ]
+                    }
+                  ],
+                  "impact": "serious",
+                  "message": "Element has insufficient color contrast of 4.3 (foreground color: #bdbdc7, background color: #505054, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+                }
+              ],
+              "all": [],
+              "none": [],
+              "computed": {
+                "color": "rgb(189, 189, 199)",
+                "background": "rgba(0, 0, 0, 0)",
+                "opacity": "1",
+                "font": "13px / 19.5px -apple-system, \"system-ui\", \"SF Pro Text\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", system-ui, sans-serif",
+                "transition": "all"
+              }
+            },
+            {
+              "target": [
+                ".max-w-\\[45\\%\\] > .truncate"
+              ],
+              "html": "<span class=\"num min-w-0 truncate\">deepseek-flash</span>",
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.64 (foreground color: #93939e, background color: #505054, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "any": [
+                {
+                  "id": "color-contrast",
+                  "data": {
+                    "fgColor": "#93939e",
+                    "bgColor": "#505054",
+                    "contrastRatio": 2.64,
+                    "fontSize": "9.8pt (13px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  },
+                  "relatedNodes": [
+                    {
+                      "html": "<div class=\"rounded-3xl border bg-card shadow-card transition-colors focus-within:border-line-strong border-line\">",
+                      "target": [
+                        ".rounded-3xl"
+                      ]
+                    }
+                  ],
+                  "impact": "serious",
+                  "message": "Element has insufficient color contrast of 2.64 (foreground color: #93939e, background color: #505054, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+                }
+              ],
+              "all": [],
+              "none": [],
+              "computed": {
+                "color": "rgb(147, 147, 158)",
+                "background": "rgba(0, 0, 0, 0)",
+                "opacity": "1",
+                "font": "",
+                "transition": "all"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "dark-settled",
+      "targetBefore": {
+        "target": ".max-w-[45%] > .truncate",
+        "text": "deepseek-flash",
+        "color": "rgb(147, 147, 158)",
+        "background": "rgb(30, 30, 35)",
+        "transition": "color 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), outline-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), text-decoration-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), fill 0.15s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-from 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-via 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-to 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      "targetAfter": {
+        "target": ".max-w-[45%] > .truncate",
+        "text": "deepseek-flash",
+        "color": "rgb(147, 147, 158)",
+        "background": "rgb(30, 30, 35)",
+        "transition": "color 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), outline-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), text-decoration-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), fill 0.15s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-from 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-via 0.15s cubic-bezier(0.4, 0, 0.2, 1), --tw-gradient-to 0.15s cubic-bezier(0.4, 0, 0.2, 1)"
+      },
+      "before": {
+        "scheme": "dark",
+        "body": {
+          "color": "rgb(236, 236, 241)",
+          "background": "rgb(19, 19, 22)"
+        },
+        "animations": []
+      },
+      "after": {
+        "scheme": "dark",
+        "body": {
+          "color": "rgb(236, 236, 241)",
+          "background": "rgb(19, 19, 22)"
+        },
+        "animations": []
+      },
+      "violations": []
+    }
+  ],
+  "modelRequests": 0
+}

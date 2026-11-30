@@ -1,0 +1,26 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "./apps/web/e2e/data-profile.e2e.ts"
+  ],
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONHASHSEED": "0",
+    "CHROME_PATH": "/Users/cw/.killstata-harness/browsers/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+    "E2E_DARK": "1",
+    "SHOTS": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s03a-integration-20261114",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-browser-actual-20261114/dark/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-browser-actual-20261114/dark/tmp",
+    "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-browser-actual-20261114/dark/jit-cache",
+    "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-browser-actual-20261114/dark/mpl-cache"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 0,
+  "seconds": 21.492,
+  "sourceFiles": 101,
+  "sourceDrift": []
+}

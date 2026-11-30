@@ -1,0 +1,26 @@
+{
+  "targets": [
+    {
+      "path": "apps/gateway/src/research-state.ts",
+      "beforeSHA256": "571894e62f8d4b365aab9e686620bf3cfabc98ed5799aa583f58b6c33fd7f738",
+      "afterSHA256": "b31f06f221e283219a839aa6d64e89b3135aabe53ee48fa82d0fde54ee67defd"
+    },
+    {
+      "path": "apps/gateway/test/research-state.test.ts",
+      "beforeSHA256": "6dbdfaa922cf3fbef9ab3c412dffea8346e359918b5f3ba876ebb6de1d7cb442",
+      "afterSHA256": "bba36db229eb21a1cdbc03226396711a0ece99e43bce0b476a59163807b8fc4f"
+    },
+    {
+      "path": "apps/gateway/src/data-profile.ts",
+      "beforeSHA256": "ed08bb3403dc6c680cd193d629433d040b42afcd62e54ac4afbb3404707f1e00",
+      "afterSHA256": "aa13ee160ba90d0fd4a7aa81f1d239571b6d025819411711515f8ffce254c97f"
+    }
+  ],
+  "mainGate": {
+    "pass": 32,
+    "fail": 0,
+    "expect": 242
+  },
+  "strictExit": 0,
+  "providerCalls": 0
+}

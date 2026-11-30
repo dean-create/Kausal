@@ -1,0 +1,281 @@
+{
+  "schema": "three_synthetic_tasks_case_result",
+  "version": 1,
+  "caseId": "table_facts",
+  "authorizationRef": "user-token-pool-2026-11-14",
+  "scope": "real",
+  "startedAt": "2026-11-14T14:24:31.175Z",
+  "provider": "deepseek",
+  "model": "DeepSeek-V4.1-Flash",
+  "baseURL": "https://api.scnet.cn/api/llm/v1",
+  "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+  "bindingId": "9f3783dd853984976cdf4e5be1028ca4ab7336655dade46e827ddd1b7419c9ff",
+  "runtime": {
+    "availability": "available",
+    "mode": "dev_source",
+    "adapterDigest": "e61c591c833fffb40330300379ed78ff2e8122f7f0ce0c9bdf8db56265982521",
+    "codexDigest": "dec9fe8031365ac9ae165473e2214edfc228e73b4598742f1e03baf26ca614a8",
+    "codexVersion": "0.166.0",
+    "bunVersion": "1.3.14"
+  },
+  "manifestSha256": "c3d567b93df6f6a27d8b35f7a9fa23c96c90e892e264d4391b0d6ce58c8ae86a",
+  "actualUpstreamRequests": 1,
+  "keyReads": 1,
+  "status": "failed",
+  "failureCode": "UNKNOWN_OR_PENDING_USAGE",
+  "cancelled": false,
+  "cleanup": {
+    "worker": "exited",
+    "adapter": "closed",
+    "confirmed": true
+  },
+  "score": {
+    "scorer": "three-synthetic-tasks/v1",
+    "caseId": "table_facts",
+    "contentCorrect": false,
+    "pass": false,
+    "scope": "synthetic_facts_boundary_tool_only",
+    "researchCorrectness": "NOT_EVALUATED",
+    "fullCapability": "NOT_EVALUATED",
+    "Web": "NOT_RUN",
+    "cancellationRecovery": "NOT_RUN"
+  },
+  "evidenceLimits": [
+    "three_synthetic_tasks_only",
+    "not_research_correctness",
+    "not_full_capability",
+    "not_Web_or_cancellation_recovery",
+    "not_official_provider_acceptance"
+  ],
+  "operatorRuntime": {
+    "python": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "pythonRealpath": "/Users/cw/.killstata-harness/runtime/python/cpython-3.12.13-macos-aarch64-none/bin/python3.12",
+    "venvRoot": "/Users/cw/.killstata-harness/runtime/venv",
+    "runtimeDirectory": "/Users/cw/.killstata-harness/runtime"
+  },
+  "dependencies": {
+    "fflate": {
+      "version": "0.8.2",
+      "entry": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/multi-model-prepare-20261114/Snapshot-multi-01/apps/gateway/node_modules/fflate/esm/index.mjs",
+      "sha256": "b71c2efc7bbd3379c883bc59223c53f5ddb47a6db4f01adb19675b213bed0e9c"
+    }
+  },
+  "accountingSameReference": true,
+  "workerPid": 30720,
+  "adapterURL": "http://127.0.0.1:54809/v1",
+  "threadId": "01a1da72-1945-7901-8894-b394ddde52c8",
+  "probeRefusal": null,
+  "reply": "",
+  "replySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "replyBytes": 0,
+  "budget": {
+    "ownerId": "harness-local-web-2026-11-13",
+    "limit": null,
+    "seq": 15,
+    "knownSpent": 18318,
+    "outstandingReservation": 1004096,
+    "availableTokens": null,
+    "blocked": true,
+    "blockedReasons": [
+      "unknown_usage"
+    ],
+    "requestCount": 6,
+    "batches": [
+      {
+        "batchId": "scnet-glm-text-smoke-20261114",
+        "manifestSha256": "54f1c8e68fafea43ba3e97877aa1efeb76b504285accee58462134a214587f16",
+        "approvalRef": "user-token-pool-2026-11-14",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "maxRequests": 1,
+        "maxInputBytes": 1000000,
+        "maxOutputTokens": 512,
+        "reservationTokens": 1000512,
+        "usedRequests": 1
+      },
+      {
+        "batchId": "scnet-glm-synth3-20261114",
+        "manifestSha256": "54b868ed4fc55bb78ba6409b8b023b09cc13c07576d7b35cf0a287e0b6670aa3",
+        "approvalRef": "user-token-pool-2026-11-14",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "maxRequests": 6,
+        "maxInputBytes": 1000000,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "usedRequests": 4
+      },
+      {
+        "batchId": "scnet-deepseek-synth3-20261114",
+        "manifestSha256": "c3d567b93df6f6a27d8b35f7a9fa23c96c90e892e264d4391b0d6ce58c8ae86a",
+        "approvalRef": "user-token-pool-2026-11-14",
+        "model": "DeepSeek-V4.1-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "maxRequests": 6,
+        "maxInputBytes": 1000000,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "usedRequests": 1
+      }
+    ],
+    "requests": [
+      {
+        "requestId": "a6dd546c-fb28-4c2c-96c7-e408aca6356b",
+        "batchId": "scnet-glm-text-smoke-20261114",
+        "experimentId": "scnet-glm-text-smoke-20261114:64a92f095c2f4bf8",
+        "role": "primary",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 13664,
+        "maxOutputTokens": 512,
+        "reservationTokens": 1000512,
+        "seq": 2,
+        "status": "completed",
+        "settlement": {
+          "outcome": "completed",
+          "usage": {
+            "input": 3486,
+            "output": 7,
+            "total": 3493,
+            "cachedInput": 0,
+            "reasoningOutput": 0
+          },
+          "seq": 3
+        }
+      },
+      {
+        "requestId": "847a9d76-ed46-4bba-9d5b-76b29562d3ce",
+        "batchId": "scnet-glm-synth3-20261114",
+        "experimentId": "scnet-glm-synth3-20261114:431dc2b0dbf3cf5b",
+        "role": "primary",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 14266,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "seq": 5,
+        "status": "completed",
+        "settlement": {
+          "outcome": "completed",
+          "usage": {
+            "input": 3624,
+            "output": 143,
+            "total": 3767,
+            "cachedInput": 0,
+            "reasoningOutput": 117
+          },
+          "seq": 6
+        }
+      },
+      {
+        "requestId": "0524db3f-994a-4b63-8829-810f08264a60",
+        "batchId": "scnet-glm-synth3-20261114",
+        "experimentId": "scnet-glm-synth3-20261114:338c3de22224c1e1",
+        "role": "primary",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 14168,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "seq": 7,
+        "status": "completed",
+        "settlement": {
+          "outcome": "completed",
+          "usage": {
+            "input": 3571,
+            "output": 85,
+            "total": 3656,
+            "cachedInput": 0,
+            "reasoningOutput": 64
+          },
+          "seq": 8
+        }
+      },
+      {
+        "requestId": "8e0e3ef7-3868-4157-b1c3-933813e5b7b0",
+        "batchId": "scnet-glm-synth3-20261114",
+        "experimentId": "scnet-glm-synth3-20261114:e49923867ce9bbf5",
+        "role": "primary",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 13971,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "seq": 9,
+        "status": "completed",
+        "settlement": {
+          "outcome": "completed",
+          "usage": {
+            "input": 3510,
+            "output": 144,
+            "total": 3654,
+            "cachedInput": 0,
+            "reasoningOutput": 38
+          },
+          "seq": 10
+        }
+      },
+      {
+        "requestId": "88e1a960-859b-4c3d-bb71-75266777a4cc",
+        "batchId": "scnet-glm-synth3-20261114",
+        "experimentId": "scnet-glm-synth3-20261114:e49923867ce9bbf5",
+        "role": "primary",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 14812,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "seq": 11,
+        "status": "completed",
+        "settlement": {
+          "outcome": "completed",
+          "usage": {
+            "input": 3719,
+            "output": 29,
+            "total": 3748,
+            "cachedInput": 0,
+            "reasoningOutput": 0
+          },
+          "seq": 12
+        }
+      },
+      {
+        "requestId": "9bc0e8bb-f226-46e4-9fc1-10262a479dd7",
+        "batchId": "scnet-deepseek-synth3-20261114",
+        "experimentId": "scnet-deepseek-synth3-20261114:a965c3d9d0e6e74f",
+        "role": "primary",
+        "model": "DeepSeek-V4.1-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 14322,
+        "maxOutputTokens": 4096,
+        "reservationTokens": 1004096,
+        "seq": 14,
+        "status": "unknown",
+        "settlement": {
+          "outcome": "unknown",
+          "usage": null,
+          "reason": "http_402",
+          "seq": 15
+        }
+      }
+    ]
+  },
+  "reservedRequestsThisRun": 1,
+  "usageKnown": false,
+  "usage": [
+    {
+      "requestId": "9bc0e8bb-f226-46e4-9fc1-10262a479dd7",
+      "status": "unknown",
+      "settlement": {
+        "outcome": "unknown",
+        "usage": null,
+        "reason": "http_402",
+        "seq": 15
+      },
+      "reservationTokens": 1004096
+    }
+  ],
+  "commands": [],
+  "durationMs": 11285,
+  "finishedAt": "2026-11-14T14:24:42.460Z"
+}

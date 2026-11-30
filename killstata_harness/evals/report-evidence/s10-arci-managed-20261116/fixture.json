@@ -1,0 +1,17 @@
+{
+  "w": {
+    "root": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-arci-managed-actual-20261116/data/workspaces/762e9a2e-cdc1-4a02-bc03-31e65c08a0db",
+    "inputs": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-arci-managed-actual-20261116/data/workspaces/762e9a2e-cdc1-4a02-bc03-31e65c08a0db/inputs",
+    "outputs": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-arci-managed-actual-20261116/data/workspaces/762e9a2e-cdc1-4a02-bc03-31e65c08a0db/outputs",
+    "deliveries": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-arci-managed-actual-20261116/data/workspaces/762e9a2e-cdc1-4a02-bc03-31e65c08a0db/deliveries",
+    "repro": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-arci-managed-actual-20261116/data/workspaces/762e9a2e-cdc1-4a02-bc03-31e65c08a0db/repro",
+    "codexHome": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-arci-managed-actual-20261116/data/workspaces/762e9a2e-cdc1-4a02-bc03-31e65c08a0db/codex-home"
+  },
+  "scope": {
+    "threadId": "01a1e3fb-46cc-73f2-8b83-353da81a918a",
+    "turnId": "01a1e3fb-4749-7b83-8d33-bb031eb77ef9",
+    "mode": "default"
+  },
+  "runId": "37e8e85d-7962-415b-b5c0-7145eac4108e",
+  "deliveryId": "6fdbb822-4b35-4fa2-9762-3eb389306287"
+}

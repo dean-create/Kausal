@@ -1,0 +1,23 @@
+{
+  "typescript": {
+    "passed": 572,
+    "failed": 0,
+    "files": 67
+  },
+  "python": {
+    "passed": 375,
+    "warnings": 24,
+    "subtests": 673
+  },
+  "evalRunner": {
+    "passed": 55,
+    "failed": 0,
+    "assertions": 242
+  },
+  "sourceFiles": 1278,
+  "sourceDrift": [],
+  "realProviderRequests": 0,
+  "runtimeFaultScope": "Bun1.3.14 parent extra-FD3 child/channel collection closes reused listener in isolated no-project controls; Node consumer fixture removes that tested hazard.",
+  "projectOldFailures": "Prior 4.27s ConnectionRefused and 60s timeout are preserved; no direct trace proves their exact cause or shared cause.",
+  "goalComplete": false
+}

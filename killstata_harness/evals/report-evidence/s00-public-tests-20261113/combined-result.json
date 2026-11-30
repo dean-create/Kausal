@@ -1,0 +1,12 @@
+{
+  "command": [
+    "bun",
+    "--no-env-file",
+    "run",
+    "test:public"
+  ],
+  "exitCode": 0,
+  "sourceDrift": [],
+  "privateInputsPresent": false,
+  "dependenciesReused": true
+}

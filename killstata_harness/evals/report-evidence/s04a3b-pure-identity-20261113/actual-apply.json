@@ -1,0 +1,12 @@
+{
+  "files": {
+    "engine/src/killstata_econometrics_engine/research_identity.py": "7e42d2355dcda33f72d02321544b0bcf998ac42deef18cff5c7f769e804891cf",
+    "engine/src/killstata_econometrics_engine/research.py": "7b13743beb245d7283fd78308769ac8da0c812c1b5ff04d290dd705fc446351b",
+    "engine/src/killstata_econometrics_engine/__init__.py": "209c18a8e4fd2e914310c8a8f964b2ce79a34283dd2415a4d6a116cb5355a034",
+    "engine/tests/test_research_fingerprints.py": "e64b8266522ea7c19c5f387565794df021acf8df7f9c4e57e8a455903c630ab9"
+  },
+  "baselineFiles": 28,
+  "otherDrift": [],
+  "realProviderRequests": 0,
+  "scope": "pure declared read/row identity helpers and exports only; no reader/model binding or source authentication"
+}

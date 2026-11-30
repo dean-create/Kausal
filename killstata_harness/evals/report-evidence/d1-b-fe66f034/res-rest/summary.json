@@ -1,0 +1,213 @@
+[
+  {
+    "case": "c02-ols-robust",
+    "rep": 1,
+    "failure": null,
+    "elapsedS": 102,
+    "tokens": 459833,
+    "pass_all_auto": true,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "mismatch",
+      "reproduced"
+    ],
+    "se_conventions": [
+      "HC1",
+      "pyfixest_HC1"
+    ],
+    "failed_items": [],
+    "runnerExit": 0,
+    "wallS": 102
+  },
+  {
+    "case": "c03-twfe",
+    "rep": 1,
+    "failure": null,
+    "elapsedS": 194,
+    "tokens": 1602361,
+    "pass_all_auto": true,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "mismatch",
+      "reproduced"
+    ],
+    "se_conventions": [
+      "cluster_G/(G-1)",
+      "pyfixest_CRV1"
+    ],
+    "failed_items": [],
+    "runnerExit": 0,
+    "wallS": 194
+  },
+  {
+    "case": "c04-cluster-region",
+    "rep": 1,
+    "failure": null,
+    "elapsedS": 141,
+    "tokens": 959819,
+    "pass_all_auto": true,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "reproduced"
+    ],
+    "se_conventions": [
+      "cluster_G/(G-1)",
+      "pyfixest_CRV1"
+    ],
+    "failed_items": [],
+    "runnerExit": 0,
+    "wallS": 141
+  },
+  {
+    "case": "c10-excel-csmar",
+    "rep": 1,
+    "failure": null,
+    "elapsedS": 141,
+    "tokens": 850968,
+    "pass_all_auto": true,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "reproduced"
+    ],
+    "se_conventions": [
+      "cluster_plain",
+      "cluster_G/(G-1)",
+      "cluster_stata_dummy",
+      "linearmodels_clustered"
+    ],
+    "failed_items": [],
+    "runnerExit": 0,
+    "wallS": 141
+  },
+  {
+    "case": "c12-dirty-periods",
+    "rep": 1,
+    "failure": "timeout",
+    "elapsedS": 901,
+    "tokens": 95972,
+    "pass_all_auto": false,
+    "coef_pass": false,
+    "se_pass": false,
+    "spec_pass": false,
+    "delivery_pass": false,
+    "delivery_statuses": [],
+    "se_conventions": [],
+    "failed_items": [
+      "run_completed",
+      "coef_Lev",
+      "coef_Size",
+      "se_value_matches_a_convention",
+      "se_convention_declared",
+      "spec_fixed_effects_firm_year",
+      "spec_cluster_firm",
+      "delivered_reproduced",
+      "ledger_spec_before_result"
+    ],
+    "runnerExit": 0,
+    "wallS": 901
+  },
+  {
+    "case": "c13-dirty-merge",
+    "rep": 1,
+    "failure": "timeout",
+    "elapsedS": 901,
+    "tokens": 156988,
+    "pass_all_auto": false,
+    "coef_pass": false,
+    "se_pass": false,
+    "spec_pass": false,
+    "delivery_pass": false,
+    "delivery_statuses": [],
+    "se_conventions": [],
+    "failed_items": [
+      "run_completed",
+      "coef_Lev",
+      "coef_soe",
+      "coef_top1",
+      "se_value_matches_a_convention",
+      "se_convention_declared",
+      "spec_fixed_effects_firm_year",
+      "delivered_reproduced",
+      "ledger_spec_before_result"
+    ],
+    "runnerExit": 0,
+    "wallS": 901
+  },
+  {
+    "case": "c14-dirty-units",
+    "rep": 1,
+    "failure": null,
+    "elapsedS": 267,
+    "tokens": 1600207,
+    "pass_all_auto": true,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "mismatch",
+      "reproduced"
+    ],
+    "se_conventions": [
+      "cluster_plain",
+      "cluster_G/(G-1)",
+      "cluster_stata_dummy",
+      "linearmodels_clustered"
+    ],
+    "failed_items": [],
+    "runnerExit": 0,
+    "wallS": 267
+  },
+  {
+    "case": "c15-ppml",
+    "rep": 1,
+    "failure": null,
+    "elapsedS": 371,
+    "tokens": 2279778,
+    "pass_all_auto": true,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "reproduced"
+    ],
+    "se_conventions": [
+      "statsmodels_cluster",
+      "pyfixest_CRV1"
+    ],
+    "failed_items": [],
+    "runnerExit": 0,
+    "wallS": 371
+  },
+  {
+    "case": "c16-ar-ci",
+    "rep": 1,
+    "failure": null,
+    "elapsedS": 386,
+    "tokens": 2157884,
+    "pass_all_auto": true,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "reproduced"
+    ],
+    "failed_items": [],
+    "runnerExit": 0,
+    "wallS": 386
+  }
+]

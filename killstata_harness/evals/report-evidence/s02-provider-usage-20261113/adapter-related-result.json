@@ -1,0 +1,34 @@
+{
+  "command": [
+    "bun",
+    "--no-env-file",
+    "test",
+    "./packages/model-adapter/test"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 12.813,
+  "sourceFiles": 19,
+  "sourcePins": {
+    "packages/codex-client/src/catalog.ts": "64f94403096ff51469011764406de4a84be1594bd35ec23e05dbd81f9761b393",
+    "packages/codex-client/src/profile.ts": "c0c0916020838307a0e12c59f1f43d63538da7c836566d7349aeb68ca69ac02e",
+    "packages/codex-client/src/rpc.ts": "5d1e64e4a6e53b024efdc9ac457027d3afde1eac754fe50e00b7064db9afc518",
+    "packages/model-adapter/src/accounting.ts": "7d88b114e6692f8cea5a487ec9558b9bb79debf6bf8dc1dc5fada792746e36f3",
+    "packages/model-adapter/src/index.ts": "73fc093f9d72b9ec8f8081e3a0dc2b2ce884358ffcbca0e7bd291fda477e3a2e",
+    "packages/model-adapter/src/server.ts": "0a223198de888c8d463f6e39a2ac05342776379df658b8084263383cbad11629",
+    "packages/model-adapter/src/stream.ts": "8ba580a2c6aecb05b4e3a1b3f45b9630a16893b512a383cf5b962ae44f36775c",
+    "packages/model-adapter/src/translate.ts": "49682bbf0761390ccbdfc58470482110bb6f21d2df9f49861e279ba127ba55e5",
+    "packages/model-adapter/src/usage.ts": "8b17faef42c447fc4ff2feae86ed79fafbbabe115e3cfcc872d180526affe691",
+    "packages/model-adapter/test/accounting.test.ts": "6072d29ea073a94c58645071d80e2ca091a67c9a40b71cc19f123328961f641b",
+    "packages/model-adapter/test/adapter.test.ts": "9b4ab77ca90883c7dcbce08338c0aeb4eb98f160a122f733eeea946d723890ca",
+    "packages/model-adapter/test/cache.test.ts": "dc14874dcbb0719274936bd4ca2483bafcc1a6044f6121a76a41e0312d393153",
+    "packages/model-adapter/test/codex-roundtrip.ts": "83baac0c7871b840a997cfdb036dc097c11f6a7fdc019c0eafd6ca201ea2c1e8",
+    "packages/model-adapter/test/codex-usage-identity.test.ts": "d14d80b70cc6d57f40b09dfe172366f17e94ac9c9e53cde70de741701baa58a2",
+    "packages/model-adapter/test/real-deepseek.ts": "4fa0a4309a6efbea757a0bd89a3bdd2107d9e104fdf503175133b9dd798adaec",
+    "packages/model-adapter/test/real-image.ts": "9becf1dcfca2fd6662edfb793c8dfbe1fba7c4faa5bdaa2617040e8f0bfa8a1e",
+    "packages/model-adapter/test/real-tool-turn.ts": "bec3f285a69a6b8bed2f26063f0704cda99c0231467b653360f49aca02c84c07",
+    "packages/model-adapter/test/regressions.test.ts": "f0b99ad15056c72e6111f68eaff272be2df626512fb7bc4c93b0b1cdf46860a9",
+    "packages/model-adapter/test/usage.test.ts": "82b84bbabac011b4dbc112225680a713831fea6a6eede167a832528c163437a3"
+  },
+  "sourceDrift": [],
+  "realProviderRequests": 0
+}

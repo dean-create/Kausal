@@ -1,0 +1,18 @@
+{
+  "python": "3.12.13 (main, Jun 23 2026, 15:44:24) [Clang 22.1.3 ]",
+  "executable": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+  "versions": {
+    "statsmodels": "0.15.0",
+    "patsy": "1.0.3",
+    "pandas": "3.0.5",
+    "numpy": "2.5.3",
+    "linearmodels": "7.0",
+    "pyfixest": "0.60.0"
+  },
+  "source_pins": {
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/statsmodels/regression/linear_model.py": "cede1847a42e4197de93cf138d08804a7b1bc61a181a2476ac14eb5e73f97908",
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/statsmodels/formula/_manager.py": "0e9d46a4e3d2735b39b2180451de96aad9f5d44de8dc9542c342c8baddb88426",
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/statsmodels/base/data.py": "4bcb21b4114f1053a284f8e411e4ec5f7104c4cd03989ab425467f0bf1cdd02d",
+    "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/patsy/missing.py": "335fb9da0445995a7f6748e7c997d3503a9bc8c4db9a1693711b7e3fb1fd276f"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "controllerPid": 30868,
+  "directory": ".cache/s00-bootstrap-5ehx_5c0",
+  "runtime": ".cache/s00-bootstrap-5ehx_5c0/.runtime",
+  "status": "passed",
+  "dependenciesLinked": false,
+  "privateInputsPresent": false,
+  "checks": [
+    {
+      "label": "setup",
+      "command": [
+        "bun",
+        "--no-env-file",
+        "scripts/setup.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 56.75
+    },
+    {
+      "label": "public",
+      "command": [
+        "bun",
+        "--no-env-file",
+        "run",
+        "test:public"
+      ],
+      "exitCode": 0,
+      "seconds": 344.23
+    }
+  ],
+  "sourceDrift": []
+}

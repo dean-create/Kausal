@@ -1,0 +1,12 @@
+[
+  {
+    "python": "/usr/bin/python3",
+    "exit": 0,
+    "output": "synthetic-interpreter-ok\n"
+  },
+  {
+    "python": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "exit": 0,
+    "output": "synthetic-interpreter-ok\n"
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "files": {
+    "FINDINGS.md": "bdfc02e5fd416ae225e8e3f94bfc60efc2bd1fe9462238a0a6649e1df90e6c68",
+    "comparison.json": "c237b11cc5a73bf100ff3fe45ca2878cf0512bc6ba152b095de70eab0e507f56",
+    "failure-1/pin.json": "f63f8ed93f8df61cf0cf98da3a2ceec99424285caea76e00abdffeb9eec01b6f"
+  },
+  "productionSourceChanged": false,
+  "projectRuntimeInvoked": false,
+  "realProviderCalls": 0,
+  "roundsStopped": true
+}

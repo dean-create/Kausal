@@ -1,0 +1,342 @@
+{
+  "version": 2,
+  "note": "每种方法交付时必须附的诊断（required）与建议附的诊断（recommended）。诊断名是固定的英文标识；交付时模型要在 research_deliver 的 method.diagnostics 里按名字指向已交付的文件。后端按结构化字段规则与格式校验核对诊断文件，但仍检查不了“识别与经济解释合不合理”。出处见每项 source。",
+  "kinds": {
+    "ols": { "label": "OLS", "required": [], "recommended": ["cluster_level_matches_assignment"], "source": "Cameron-Gelbach-Miller 2008, REStat 90(3): 聚类层级要与处理分配层级一致；聚类数少（约 5–30）时标准渐近检验会过度拒绝，改用野聚类自助法" },
+    "panel_fe": { "label": "面板固定效应", "required": [], "recommended": ["cluster_level_matches_assignment", "wild_cluster_bootstrap_if_few_clusters"], "source": "同上；Roodman-MacKinnon-Nielsen-Webb 2019, Stata Journal 19(1)" },
+    "did": { "label": "双重差分（单一处理时点）", "required": ["pretrend"], "recommended": ["placebo"], "source": "Callaway-Sant'Anna 2021（事件研究看处理前系数）；CASRAI 平行趋势指南" },
+    "staggered_did": { "label": "交错处理的双重差分", "required": ["pretrend", "heterogeneity_robust_estimator"], "recommended": ["bacon_decomposition", "placebo"], "source": "Goodman-Bacon 2021, J. Econometrics 225(2): 双向固定效应在处理效应随时间变化时有偏（含“已处理单位当对照”的负权重比较）；Callaway-Sant'Anna 2021 只用干净的 2×2 比较" },
+    "event_study": { "label": "事件研究", "required": ["pretrend"], "recommended": ["placebo"], "source": "Callaway-Sant'Anna 2021" },
+    "iv": { "label": "工具变量", "required": ["first_stage_f"], "recommended": ["weak_iv_robust_inference", "overid_test"], "source": "Andrews-Stock-Sun 2019, Annual Review of Economics（报告有效 F）；Lee-McCrary-Moreira-Porter 2022, AER（F>10 筛选会扭曲推断，用 tF 调整或 Anderson-Rubin 置信集）" },
+    "rdd": { "label": "断点回归", "required": ["density_test", "bandwidth_sensitivity"], "recommended": ["placebo_cutoff", "covariate_continuity"], "source": "Cattaneo-Titiunik 2022, Annual Review of Economics (arXiv 2108.09400)" },
+    "psm": { "label": "倾向得分匹配", "required": ["common_support", "balance"], "recommended": ["sensitivity_to_unobservables"], "source": "Caliendo-Kopeinig 2008, J. Economic Surveys 22(1) (IZA DP 1588)" },
+    "other": { "label": "其他方法", "required": [], "recommended": [], "source": "没有预设诊断；请在 summary 里写清方法与理由" }
+  },
+  "validators": {
+    "first_stage_f": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["firstStageFStat", "firstStageF", "first_stage_f", "firstStageStatistic", "effectiveF", "effective_f", "f_stat", "fStat", "f", "stat", "statistic"], "type": "number", "min": 0 }
+        ],
+        [
+          { "path": "weakInstrument.firstStageStatistic", "type": "number", "min": 0 }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "p": { "type": "number", "min": 0, "max": 1 },
+        "pValue": { "type": "number", "min": 0, "max": 1 },
+        "firstStagePValue": { "type": "number", "min": 0, "max": 1 },
+        "partialR2": { "type": "number", "min": 0, "max": 1 },
+        "partialRSquared": { "type": "number", "min": 0, "max": 1 },
+        "instruments": { "type": "integer", "min": 1 },
+        "instrumentCount": { "type": "integer", "min": 1 },
+        "nInstruments": { "type": "integer", "min": 1 },
+        "df": { "type": "integer", "min": 1 },
+        "nobs": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["f", "fstat", "stat", "wald", "chi2", "first"],
+      "textKeywordsAny": ["first_stage", "first-stage", "first stage", "f_stat", "f-stat", "f=", "wald", "chi2", "第一阶段"]
+    },
+    "overid_test": {
+      "aliases": ["overid_or_exclusion"],
+      "anyOfGroups": [
+        [
+          { "anyField": ["stat", "statistic", "jStat", "sargan", "hansen"], "type": "number", "min": 0 }
+        ],
+        [
+          { "path": "applicable", "type": "boolean", "equals": false },
+          { "anyField": ["reason", "note"], "type": "nonEmptyString" }
+        ],
+        [
+          { "path": "overIdentification.sargan.stat", "type": "number", "min": 0 }
+        ],
+        [
+          { "path": "overIdentification.applicable", "type": "boolean", "equals": false },
+          { "path": "overIdentification.reason", "type": "nonEmptyString" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "p": { "type": "number", "min": 0, "max": 1 },
+        "pValue": { "type": "number", "min": 0, "max": 1 },
+        "df": { "type": "integer", "min": 0 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["stat", "sargan", "hansen", "overid", "p", "pval", "pvalue"],
+      "textKeywordsAny": ["overid", "sargan", "hansen", "exclusion", "过度识别", "排除限制"]
+    },
+    "weak_iv_robust_inference": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["stat", "statistic", "fStat", "arStat", "p", "pValue", "ci", "confidenceSet", "arConfidenceSet"], "type": "numberOrNonEmptyCollection" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "p": { "type": "number", "min": 0, "max": 1 },
+        "pValue": { "type": "number", "min": 0, "max": 1 },
+        "nobs": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["ar", "anderson", "rubin", "tf", "ci", "p", "pval", "pvalue", "stat"],
+      "textKeywordsAny": ["anderson", "rubin", "weak", "tf", "confidence", "弱工具"]
+    },
+    "pretrend": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["p", "pValue", "pval", "pretrendPValue", "waldPValue", "jointPValue"], "type": "number", "min": 0, "max": 1 }
+        ],
+        [
+          { "anyField": ["leads", "preCoefficients", "coefficients", "events"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["coef", "estimate", "beta", "p", "pValue"] }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "stat": { "type": "number", "min": 0 },
+        "statistic": { "type": "number", "min": 0 },
+        "waldStat": { "type": "number", "min": 0 },
+        "fStat": { "type": "number", "min": 0 },
+        "df": { "type": "integer", "min": 1 },
+        "nobs": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["coef", "est", "p", "pval", "pvalue", "lead", "event", "time", "se"],
+      "textKeywordsAny": ["pretrend", "pre-trend", "parallel", "lead", "event_time", "平行趋势", "事前"]
+    },
+    "heterogeneity_robust_estimator": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["estimator", "method"], "type": "nonEmptyString" },
+          { "anyField": ["att", "estimate", "overallAtt", "cohorts", "groupTimeEffects", "comparison", "nobs", "cleanComparisons"], "type": "numberOrNonEmptyCollection" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "p": { "type": "number", "min": 0, "max": 1 },
+        "pValue": { "type": "number", "min": 0, "max": 1 },
+        "se": { "type": "number", "min": 0 },
+        "stdError": { "type": "number", "min": 0 },
+        "nobs": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["estimator", "att", "coef", "cohort", "group", "effect"],
+      "textKeywordsAny": ["did2s", "callaway", "sant", "sun", "abraham", "borusyak", "gardner", "estimator", "估计量", "交错"]
+    },
+    "common_support": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["matchedTreatedCount", "inSupportCount", "onSupportCount", "treatedInSupport"], "type": "integer", "min": 0 },
+          { "anyField": ["unmatchedTreatedCount", "offSupportCount", "droppedCount", "treatedOffSupport", "totalTreated"], "type": "integer", "min": 0 }
+        ],
+        [
+          { "anyField": ["shareInSupport", "share_in_support", "overlapShare"], "type": "number", "min": 0, "max": 1 }
+        ],
+        [
+          { "anyField": ["supportLower", "lower_bound"], "type": "number", "min": 0, "max": 1 },
+          { "anyField": ["supportUpper", "upper_bound"], "type": "number", "min": 0, "max": 1 }
+        ],
+        [
+          { "path": "matching.common_support.passed", "type": "boolean" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "nobs": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["support", "matched", "unmatched", "treated", "share", "overlap"],
+      "textKeywordsAny": ["common_support", "common support", "overlap", "matched", "共同支撑", "重叠"]
+    },
+    "balance": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["maxAbsSmd", "max_abs_smd", "weightedMaxAbsSmd", "weighted_max_abs_smd", "smd"], "type": "number", "min": 0 }
+        ],
+        [
+          { "anyField": ["covariates", "variables", "table"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["smd", "smdAfter", "smd_after", "stdDiff", "absSmd"] }
+        ],
+        [
+          { "path": "matching.balance.weighted_max_abs_smd", "type": "number", "min": 0 }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "nobs": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["smd", "diff", "balance", "mean", "var"],
+      "textKeywordsAny": ["smd", "balance", "std_diff", "standardized", "平衡", "标准化差异"]
+    },
+    "density_test": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["p", "pValue", "pval"], "type": "number", "min": 0, "max": 1 }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "stat": { "type": "number" },
+        "statistic": { "type": "number" },
+        "tStat": { "type": "number" },
+        "zStat": { "type": "number" },
+        "cutoff": { "type": "number" },
+        "nLeft": { "type": "integer", "min": 0 },
+        "nRight": { "type": "integer", "min": 0 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["p", "pval", "pvalue", "stat", "density", "z", "t"],
+      "textKeywordsAny": ["density", "mccrary", "rddensity", "binomial", "p=", "p:", "p-value", "p_value", "pvalue", "p值", "密度", "操纵"]
+    },
+    "bandwidth_sensitivity": {
+      "anyOfGroups": [
+        [
+          {
+            "anyField": ["bandwidths", "grid", "specs", "results"],
+            "type": "nonEmptyArray",
+            "itemRequiresObjectGroups": [
+              { "anyField": ["bandwidth", "bw", "h", "multiplier", "factor"], "type": "number", "min": 0, "exclusiveMin": true },
+              { "anyField": ["estimate", "coef", "tau", "att", "pointEstimate"], "type": "number" }
+            ]
+          }
+        ],
+        [
+          { "anyField": ["optimalBandwidth", "h"], "type": "number", "min": 0, "exclusiveMin": true },
+          { "anyField": ["estimates", "results"], "type": "nonEmptyCollection", "collectionValueType": "numberOrMetricObject" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "nobs": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["bandwidth", "bw", "h", "est", "coef", "tau"],
+      "textKeywordsAny": ["bandwidth", "带宽", "h=", "bw"]
+    },
+    "within_info": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["withinR2", "within_r2", "r2Within", "r2_within", "r2"], "type": "number", "min": 0, "max": 1 },
+          { "anyField": ["nobs", "n"], "type": "integer", "min": 1 }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "groups": { "type": "integer", "min": 1 },
+        "feCount": { "type": "integer", "min": 1 },
+        "entityCount": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["within", "r2", "nobs", "groups"],
+      "textKeywordsAny": ["within", "r2", "nobs", "组内"]
+    },
+    "cluster_level_matches_assignment": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["clusterVar", "clusterBy", "assignmentLevel"], "type": "nonEmptyString" },
+          { "anyField": ["nClusters", "clusterCount", "clusters"], "type": "integer", "min": 1 }
+        ],
+        [
+          { "anyField": ["nClusters", "clusterCount"], "type": "integer", "min": 1 }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["cluster", "n_clust", "count", "level"],
+      "textKeywordsAny": ["cluster", "assignment", "聚类"]
+    },
+    "wild_cluster_bootstrap_if_few_clusters": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["p", "pValue", "bootstrapPValue", "nClusters"], "type": "number", "min": 0 }
+        ],
+        [
+          { "path": "applicable", "type": "boolean", "equals": false },
+          { "anyField": ["reason", "note"], "type": "nonEmptyString" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "p": { "type": "number", "min": 0, "max": 1 },
+        "pValue": { "type": "number", "min": 0, "max": 1 },
+        "bootstrapPValue": { "type": "number", "min": 0, "max": 1 },
+        "reps": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["bootstrap", "wild", "p", "pval", "pvalue", "cluster"],
+      "textKeywordsAny": ["wild", "bootstrap", "cluster", "野聚类", "自助"]
+    },
+    "bacon_decomposition": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["components", "groups", "weights", "comparisons"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["weight", "estimate", "coef", "att"] }
+        ],
+        [
+          { "anyField": ["totalWeight", "negativeWeightShare", "treatedVsAlwaysWeight"], "type": "number", "min": 0, "max": 1 }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["weight", "estimate", "type", "group", "bacon"],
+      "textKeywordsAny": ["bacon", "decomposition", "weight", "分解", "权重"]
+    },
+    "placebo": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["p", "pValue", "pval", "coef", "estimate", "att", "meanEstimate"], "type": "number" }
+        ],
+        [
+          { "anyField": ["simulations", "placebos", "results", "estimates"], "type": "nonEmptyCollection" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "p": { "type": "number", "min": 0, "max": 1 },
+        "pValue": { "type": "number", "min": 0, "max": 1 },
+        "reps": { "type": "integer", "min": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["coef", "est", "p", "pval", "pvalue", "fake", "placebo", "diff"],
+      "textKeywordsAny": ["placebo", "falsification", "安慰剂", "证伪"]
+    },
+    "placebo_cutoff": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["cutoffs", "results", "estimates"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["cutoff", "estimate", "coef", "p", "pValue"] }
+        ],
+        [
+          { "anyField": ["cutoff", "placeboCutoff"], "type": "number" },
+          { "anyField": ["p", "pValue", "estimate", "coef"], "type": "number" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "p": { "type": "number", "min": 0, "max": 1 },
+        "pValue": { "type": "number", "min": 0, "max": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["cutoff", "est", "coef", "p", "pval", "pvalue", "tau"],
+      "textKeywordsAny": ["placebo", "cutoff", "安慰剂", "断点"]
+    },
+    "covariate_continuity": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["covariates", "results", "variables"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["p", "pValue", "estimate", "coef", "tau"] }
+        ],
+        [
+          { "anyField": ["p", "pValue", "minPValue"], "type": "number", "min": 0, "max": 1 }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["covariate", "var", "p", "pval", "pvalue", "coef", "est"],
+      "textKeywordsAny": ["covariate", "continuity", "协变量", "连续"]
+    },
+    "sensitivity_to_unobservables": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["gamma", "criticalGamma", "rosenbaumGamma", "breakdownPoint", "delta", "r2dz"], "type": "number", "min": 0 }
+        ],
+        [
+          { "anyField": ["bounds", "grid", "results"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["gamma", "p", "pUpper", "pLower", "bound"] }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["gamma", "bound", "p", "pval", "pvalue", "delta", "sensitivity"],
+      "textKeywordsAny": ["rosenbaum", "gamma", "sensitivity", "unobservable", "敏感性", "不可观测"]
+    }
+  }
+}

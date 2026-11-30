@@ -1,0 +1,6 @@
+{
+  "src/killstata_econometrics_engine/__init__.py": "2a8a257ad21f33775a384c939266d2f34bf9d4e0572cce5ec89e6597e4edf40d",
+  "src/killstata_econometrics_engine/research.py": "dafb6ee7f3cc4606e08eb75e473bb80ca9c43cfb1ad8751453ba635bd3285aed",
+  "src/killstata_econometrics_engine/research_fit.py": "569eaabb4cd879d7c89326ecf838507b5a41003234d2d8b63df0b1a617844844",
+  "tests/test_research_fit_statsmodels.py": "a445a25b702c2876a9a7b3b05e27fb32951157d657b8c07d88e8b9f03b690b0d"
+}

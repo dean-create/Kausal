@@ -1,0 +1,14 @@
+{
+  "inventoryFiles": 168,
+  "sourceDrift": [],
+  "fullSourceMapSha256": "8cba8236468af957ba3877873f56668ec79309aee36eabee1e13312d5f4af806",
+  "manifestSha256": {
+    "scnet-glm": "54b868ed4fc55bb78ba6409b8b023b09cc13c07576d7b35cf0a287e0b6670aa3",
+    "scnet-deepseek": "c3d567b93df6f6a27d8b35f7a9fa23c96c90e892e264d4391b0d6ce58c8ae86a",
+    "scnet-qwen": "ad90dc36ab49f643eba57bbea24a8408b78c018c53b41bc749e0b20a341ae498",
+    "scnet-kimi": "5f850e1352b06d1a2a230fa0415b04327f1d61d53500b7c702776bbbfabb11d3",
+    "scnet-minimax": "be375582884f75f850749c739bf829ed8b679a0753e6792cc8e8df675a62fc7f"
+  },
+  "gitHeadAtFreeze": "6fcd3d4a7d556f64f7ba050c39e82328528fa557",
+  "cleanHeadClaim": false
+}

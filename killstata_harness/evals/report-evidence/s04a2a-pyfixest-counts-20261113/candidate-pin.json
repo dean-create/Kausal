@@ -1,0 +1,29 @@
+{
+  "copy": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a2a-pyfixest-counts-w9ku22lt",
+  "files": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "f43c8cf62d10a0c516adcc04b14ded5992126b59e613c66d9d9bd82b52947e72",
+    "engine/tests/test_result_metadata_pyfixest.py": "4fb33492d20c9306df91bd849af24bb5a8d191cb28b093be50871b0de3330363"
+  },
+  "baseline_save_result_sha256": "f2ad343db00e4059db789a7c37488f9f3d80df30ec6c156c71cb0b266d46888c",
+  "real_source_drift": [],
+  "original_39_tests_unchanged": true,
+  "LM_SM_writer_and_load_tail_unchanged": true,
+  "schema_version": 1,
+  "ast": "passed",
+  "patch_sha256": "e0f8f34e703a6f541b8229aed38962dba979709468671eac7b6df834ce1af1a1",
+  "revision": "frequency-row-alignment",
+  "pyfixest_set_nobs_source": {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/pyfixest/estimation/models/feols_.py",
+    "sha256": "a66526a14706ccd1a48adff649e6205bc0662fc8461384a9d555c821c4e2907a",
+    "lines": [
+      455,
+      472
+    ]
+  },
+  "green": {
+    "tests": 46,
+    "subtests": 42,
+    "warnings": 1
+  },
+  "review_original_green": true
+}

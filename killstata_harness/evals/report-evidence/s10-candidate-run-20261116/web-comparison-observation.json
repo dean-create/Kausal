@@ -1,0 +1,5 @@
+{
+  "text": "candidate/4630afde-c092-4349-8942-7c95eced792a/comparison.json{\"status\":\"matched\",\"checks\":[{\"name\":\"nobs\",\"expected\":16,\"observed\":16,\"status\":\"matched\"},{\"name\":\"alpha\",\"expected\":0.05,\"observed\":0.05,\"status\":\"matched\"},{\"name\":\"dfn\",\"expected\":1,\"observed\":1,\"status\":\"matched\"},{\"name\":\"dfd\",\"expected\":13,\"observed\":13,\"status\":\"matched\"},{\"name\":\"confidence_set_geometry\",\"expected\":[[false,false,true,true,false]],\"observed\":[[false,false,true,true,false]],\"status\":\"matched\"},{\"name\":\"confidence_set_endpoints\",\"expected\":{\"intervals\":[{\"lower\":0.34849598598328924,\"upper\":0.6515040140167105,\"lowerClosed\":true,\"upperClosed\":true}]},\"observed\":{\"intervals\":[{\"lower\":0.34849598598328924,\"upper\":0.6515040140167105,\"lowerClosed\":true,\"upperClosed\":true}]},\"status\":\"matched\"}],\"tolerance\":{\"abs\":1e-10,\"rel\":1e-8}}\n",
+  "width": 375,
+  "scrollWidth": 375
+}

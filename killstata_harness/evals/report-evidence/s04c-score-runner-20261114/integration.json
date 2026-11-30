@@ -1,0 +1,36 @@
+{
+  "manifestPath": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04c-score-runner-impl-20261114/manifest.json",
+  "patchSHA256": "151545409318127f30df6d47cc4e94a39288ff4d70eacb07ab36955d11df1101",
+  "targets": [
+    {
+      "target": "evals/runner/run-one.ts",
+      "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04c-score-runner-impl-20261114/source/evals/runner/run-one.ts",
+      "beforeSHA256": "c73a50918bce075c8b6173dd12e8eba6701ccbc5ed8f9ed2d72cc3e2d55b0a1d",
+      "afterSHA256": "435ff3888286d10fbedd6c34652acb492e3eda0f03ef835dd69a44d0712be8f8",
+      "bytes": 12025
+    },
+    {
+      "target": "evals/runner/run-all.ts",
+      "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04c-score-runner-impl-20261114/source/evals/runner/run-all.ts",
+      "beforeSHA256": "38741f8758bbc68d70a382e3fd8f886b7daa9616dbdd267fc06123c7e6c9b617",
+      "afterSHA256": "647e504ea33e1aedea8bdb4de3fcbf2342150f3520f468708320c4d01fae9170",
+      "bytes": 5329
+    },
+    {
+      "target": "evals/runner/score-v2-run.ts",
+      "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04c-score-runner-impl-20261114/source/evals/runner/score-v2-run.ts",
+      "beforeSHA256": null,
+      "afterSHA256": "6a979b6eab1cfb61e75578592a1498b3f5d0396e74ba31b5b723088be7635373",
+      "bytes": 9802
+    },
+    {
+      "target": "evals/runner/score-v2-run.test.ts",
+      "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04c-score-runner-impl-20261114/source/evals/runner/score-v2-run.test.ts",
+      "beforeSHA256": null,
+      "afterSHA256": "0440b1a432bab7fde87b2120f2c3fb319aa04d5cab23e99cdda16beb7fa699b6",
+      "bytes": 16067
+    }
+  ],
+  "check": 0,
+  "apply": 0
+}

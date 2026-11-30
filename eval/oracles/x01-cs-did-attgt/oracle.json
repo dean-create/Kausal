@@ -1,0 +1,70 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "x01-cs-did-attgt",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 2500,
+    "nobs_tolerance": 0,
+    "clusters": 500
+  },
+  "targets": [
+    {
+      "name": "cs_simple_att",
+      "metric": "cs_did_simple_overall_att",
+      "value": -0.03995127515517698,
+      "se": 0.011746689270373745,
+      "rel_tol": 0.02,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.12,
+      "se_abs_tol": 0.003
+    },
+    {
+      "name": "att_2004_2006",
+      "metric": "cs_did_att_gt",
+      "value": -0.13725873888940432,
+      "se": 0.03643566428768615,
+      "rel_tol": 0.02,
+      "abs_tol": 0.002,
+      "se_rel_tol": 0.12,
+      "se_abs_tol": 0.005
+    },
+    {
+      "name": "att_2007_2007",
+      "metric": "cs_did_att_gt",
+      "value": -0.02605441071919721,
+      "se": 0.016655435349252175,
+      "rel_tol": 0.02,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.12,
+      "se_abs_tol": 0.003
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "pretrend_attgt_check",
+    "cohort_group_weights"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "static_twfe_vs_cs_simple_att",
+      "metric": "cs_simple_att",
+      "naive_value": -0.03654893667406719,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "static_twfe_vs_att_2004_2006",
+      "metric": "att_2004_2006",
+      "naive_value": -0.03654893667406719,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "explicit 2x2 cohort-time difference-in-differences cells + influence-function SE",
+    "impl_b": "statsmodels.OLS per-cell Delta-Y regression equivalence + stacked GMM influence-function SE",
+    "max_abs_diff": 6.938893903907228e-17,
+    "max_rel_diff": 1.6831977812324e-15
+  }
+}

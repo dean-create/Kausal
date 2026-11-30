@@ -1,0 +1,24 @@
+import { DEMO_ID, WEB_BASE_URL } from "./demo-format"
+
+export const WELCOME_KEY = "ks.onboarding.v1"
+export function enterApp() {
+  try { localStorage.setItem(WELCOME_KEY, "1") } catch { /* 浏览器不允许保存偏好时仍可进入。 */ }
+  window.location.assign(`${WEB_BASE_URL}?ks-start=1`)
+}
+
+export default function Welcome() {
+  return (
+    <main aria-label="首次导览" className="thin-scroll flex h-full items-center justify-center overflow-y-auto bg-bg px-5 py-10 text-ink">
+      <div className="w-full max-w-lg text-center">
+        <img src={`${WEB_BASE_URL}logo-96.png`} alt="" aria-hidden width={48} height={48} className="mx-auto mb-5 size-12" />
+        <h1 className="text-[26px] font-semibold tracking-tight">从一个研究问题开始</h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-soft">先看两份合成数据如何连接、确认设定并生成结果，也可以使用自己的模型开始研究。</p>
+        <div className="mt-7 grid gap-3 sm:grid-cols-2">
+          <button onClick={() => window.location.assign(`${WEB_BASE_URL}?ks-demo=${DEMO_ID}`)} className="rounded-xl bg-accent px-4 py-3 text-[14px] font-medium text-accent-ink hover:opacity-90">查看录制演示</button>
+          <button onClick={enterApp} className="rounded-xl border border-line bg-card px-4 py-3 text-[14px] font-medium hover:bg-hover">使用自己的模型开始</button>
+        </div>
+        <p className="mt-4 text-xs leading-relaxed text-mute">演示无需密钥。计算在本机执行；真实研究会把消息和工具输出发送到你配置的模型服务。</p>
+      </div>
+    </main>
+  )
+}

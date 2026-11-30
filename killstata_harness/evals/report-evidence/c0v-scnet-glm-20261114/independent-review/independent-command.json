@@ -1,0 +1,17 @@
+{
+  "cmd": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./independent.test.ts"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-independent-review-20261114",
+  "env": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-independent-review-20261114/home",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-independent-review-20261114/runtime-tmp"
+  },
+  "exit": 0
+}

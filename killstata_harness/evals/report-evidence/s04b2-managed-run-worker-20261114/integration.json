@@ -1,0 +1,49 @@
+{
+  "targets": {
+    "apps/gateway/src/worker.ts": {
+      "before": "305f23fe2ecb486764c66486b05a89bbd61e473b1cb90bbc3e9e27234aaa0df0",
+      "after": "ce7dc1241472e7fbd3aebc6611caa1c78bf642abfecb1f150ac269e0a8ab5e11"
+    },
+    "apps/gateway/test/worker-managed-run.test.ts": {
+      "before": null,
+      "after": "c56e13a94685b8e2c752c17a1793cf22b8e7f6701997fc5dcfd554b992ce75be"
+    }
+  },
+  "patchSHA256": "3bfe9fad66b123eafda2292ab2d71fa3c3d07244ffae0532019d857f96148b97",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "--check",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-run-worker-20261114/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-run-worker-20261114/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/worker-managed-run.test.ts"
+      ],
+      "exit": 0,
+      "seconds": 0.105
+    }
+  ],
+  "drift": []
+}

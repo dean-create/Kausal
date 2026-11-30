@@ -1,0 +1,16 @@
+{
+  "actualSourceCount": 124,
+  "actualSourceDrift": {},
+  "candidateSourceCount": 2017,
+  "candidateSourceDrift": {},
+  "dependencyCount": 17,
+  "dependencyDrift": {},
+  "targets": {
+    "apps/gateway/src/probe-worker.ts": "4b1224526a9f8b602f02e1c48cc0fe0cfb4247d8636ad598b2fa3f5a80002296",
+    "apps/gateway/src/probe-target.ts": "40bf05bf4b3ae54015dee0bfb14b58d0e38297df7a5bb9d6d03bc40200e59eb3",
+    "apps/gateway/src/runtime-identity.ts": "e23526e4f2e0c056c21402355e6ae04b00d2e0960e99aa66401241308ea77b1b",
+    "apps/gateway/test/runtime-identity.test.ts": "61d9f84d53d0ffd9bcbb24845609fcafc6e3f6ed8a8d24d93157df4744157b15",
+    "apps/gateway/test/probe-worker-factory.test.ts": "4112b844e01bfefe7e93d8848a679553186462e75723a6c03bcb013ebc74b56b"
+  },
+  "patchSha256": "c61e6fcece685b9a450b3005a8eaa0ba31baa77def42f61495607e76ae98d851"
+}

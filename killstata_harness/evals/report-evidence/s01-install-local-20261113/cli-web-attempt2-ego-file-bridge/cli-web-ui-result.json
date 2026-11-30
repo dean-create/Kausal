@@ -1,0 +1,18 @@
+{
+  "stage": "ui_complete",
+  "base": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-hUfB1y",
+  "elapsedMs": 783700,
+  "fakeRequests": 3,
+  "ui": {
+    "status": "failed",
+    "browser": "ego-browser",
+    "reason": "File-backed arrayBuffer timed out; upload remained pending; pre-fix UI allowed sending, actual engine DATA_FILE_NOT_FOUND, delivery rejected",
+    "stringUploadStatus": 201,
+    "memoryFileStatus": 201,
+    "fileProbeBytes": 989,
+    "fileProbeRead": "timeout",
+    "productClaimAccepted": false
+  },
+  "drift": [],
+  "providerCalls": 0
+}

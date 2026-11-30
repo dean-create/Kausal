@@ -1,0 +1,91 @@
+[
+  {
+    "name": "related",
+    "command": [
+      "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "engine/tests/test_research_fit_statsmodels.py",
+      "engine/tests/test_research_identity.py",
+      "engine/tests/test_research_fingerprints.py",
+      "engine/tests/test_result_metadata_statsmodels.py",
+      "engine/tests/test_result_metadata_statsmodels_groups.py",
+      "engine/tests/test_result_v2_writer.py",
+      "engine/tests/test_save_result.py",
+      "engine/tests/test_research_api.py"
+    ],
+    "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d",
+    "env": {
+      "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/home",
+      "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/tmp",
+      "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/cache",
+      "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/numba",
+      "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/mpl",
+      "PATH": "/usr/bin:/bin",
+      "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/engine/src",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "exit_code": 1,
+    "elapsed": 4.121222584
+  },
+  {
+    "name": "related-corrected-cache-directory",
+    "command": [
+      "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "engine/tests/test_research_fit_statsmodels.py",
+      "engine/tests/test_research_identity.py",
+      "engine/tests/test_research_fingerprints.py",
+      "engine/tests/test_result_metadata_statsmodels.py",
+      "engine/tests/test_result_metadata_statsmodels_groups.py",
+      "engine/tests/test_result_v2_writer.py",
+      "engine/tests/test_save_result.py",
+      "engine/tests/test_research_api.py"
+    ],
+    "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d",
+    "env": {
+      "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/home",
+      "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/tmp",
+      "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/cache",
+      "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/cache/numba-cache",
+      "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/mpl",
+      "PATH": "/usr/bin:/bin",
+      "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/engine/src",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "exit_code": 0,
+    "elapsed": 3.688542917
+  },
+  {
+    "name": "independent",
+    "command": [
+      "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "engine/tests/test_review_s04a3d1.py"
+    ],
+    "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d",
+    "env": {
+      "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/home",
+      "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/tmp",
+      "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/cache",
+      "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/cache/numba-cache",
+      "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/mpl",
+      "PATH": "/usr/bin:/bin",
+      "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-independent-review-t9wjd8_d/engine/src",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "exit_code": 0,
+    "elapsed": 0.941015417
+  }
+]

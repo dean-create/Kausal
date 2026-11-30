@@ -1,0 +1,9 @@
+import { expect, test } from 'bun:test'
+import path from 'node:path'
+const root=path.resolve(import.meta.dir,'../..')
+for(const entry of ['apps/web/e2e/real.ts','scripts/real-model-check.ts','scripts/record-session.ts'])test(`unapproved ${entry} stops before reading any model key`,async()=>{
+let keys=0,fetches=0,error='';const original=process.env,oldFetch=globalThis.fetch
+process.env=new Proxy(original,{get(t,k){if(k==='DEEPSEEK_API_KEY'){keys++;throw Error('UNAPPROVED_KEY_READ')}return t[k as string]}})
+globalThis.fetch=(async()=>{fetches++;throw Error('UNAPPROVED_FETCH')}) as typeof fetch
+try{try{await import(path.join(root,entry))}catch(e){error=String((e as Error).message)}console.log(JSON.stringify({entry,keys,fetches,error}));expect(keys).toBe(0);expect(fetches).toBe(0)}finally{process.env=original;globalThis.fetch=oldFetch}
+})

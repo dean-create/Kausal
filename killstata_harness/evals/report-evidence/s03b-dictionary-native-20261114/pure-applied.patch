@@ -1,0 +1,176 @@
+--- apps/gateway/src/data-dictionary.ts
++++ apps/gateway/src/data-dictionary.ts
+@@ -3,7 +3,7 @@
+ import { closeSync, constants, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, unlinkSync, writeFileSync } from "node:fs"
+ import type { Stats } from "node:fs"
+ import path from "node:path"
+-import type { DataDictionaryBinding, DataDictionaryChange, DataDictionaryColumn, DataDictionaryProposal, DataDictionaryRelation, DataDictionaryRole, DataDictionarySnapshot, DataDictionaryValues } from "../../../packages/contract/src/data-dictionary"
++import type { DataDictionaryBinding, DataDictionaryChange, DataDictionaryColumn, DataDictionaryProposal, DataDictionaryProposalSummary, DataDictionaryRelation, DataDictionaryRole, DataDictionarySnapshot, DataDictionaryValues } from "../../../packages/contract/src/data-dictionary"
+ 
+ type Workspace = { root: string }
+ export const MAX_DICTIONARY_COLUMNS = 1000, MAX_DICTIONARY_TEXT_BYTES = 1024, MAX_DICTIONARY_FILE_BYTES = 1024 * 1024, MAX_DICTIONARY_RELATIONS = 12
+@@ -162,3 +162,23 @@
+     })
+   })
+ }
++
++
++/** UUID字典顺序，不冒称创建时间或最新；只返回本binding已完整校验的提案摘要。 */
++export function listDictionaryProposals(w: Workspace, source: DataDictionaryBinding, limit = 20): { proposals: DataDictionaryProposalSummary[]; hasMore: boolean } {
++  return guard(() => {
++    if (!uint(limit) || limit < 1 || limit > 20) invalid()
++    const t = target(w, source), directory = path.join(t.directory, "proposals"); if (!directories(directory)) return { proposals: [], hasMore: false }
++    const ids: string[] = []
++    for (const name of readdirSync(directory)) {
++      const stat = lstatSync(path.join(directory, name)); if (!stat.isFile() || stat.isSymbolicLink()) unavailable()
++      if (/^\.dictionary-[a-f0-9-]{36}\.tmp$/.test(name)) continue
++      const id = name.slice(0, -5); if (!uuid(id) || name !== id + ".json") unavailable(); ids.push(id)
++    }
++    const proposals = ids.sort().map(id => {
++      const p = readDictionaryProposal(w, t.binding, id); if (!p) unavailable()
++      return { id, baseRevision: p.baseRevision, digest: p.digest, columns: p.changes.map(c => c.column), relationCount: p.relations?.length ?? 0 }
++    })
++    return { proposals: proposals.slice(0, limit), hasMore: proposals.length > limit }
++  })
++}
+--- apps/gateway/test/data-dictionary.test.ts
++++ apps/gateway/test/data-dictionary.test.ts
+@@ -118,3 +118,15 @@
+   expect(caught).toBeDefined(); expect((caught as { code: string }).code).toBe("dictionary_limit")
+   expect(fs.existsSync(path.join(f.w.root, "data-dictionaries"))).toBe(false)
+ })
++
++test("提案摘要按UUID确定顺序/最多20且无正文，不把坏proposal升格", async () => {
++  const m = await api(), f = fixture(); expect(typeof (m as any).listDictionaryProposals).toBe("function")
++  expect(m.listDictionaryProposals(f.w, f.binding)).toEqual({ proposals: [], hasMore: false })
++  const created = Array.from({ length: 23 }, () => m.proposeDictionary(f.w, f.binding, 0, [{ column: "unit_id", values: { meaning: "PRIVATE_BODY_NOT_IN_SUMMARY" } }]))
++  const r = m.listDictionaryProposals(f.w, f.binding)
++  expect(r.proposals.map(p => p.id)).toEqual(created.map(p => p.id).sort().slice(0, 20)); expect(r.hasMore).toBe(true)
++  expect(r.proposals[0]!.columns).toEqual(["unit_id"]); expect(JSON.stringify(r)).not.toContain("PRIVATE_BODY_NOT_IN_SUMMARY")
++  expect(() => m.listDictionaryProposals(f.w, f.binding, 21)).toThrow(); expect(m.readDictionary(f.w, f.binding).source).toBe("unconfirmed")
++  const file = path.join(directory(f), "proposals", created[0]!.id + ".json"); const bad = JSON.parse(fs.readFileSync(file, "utf8")); bad.source = "user"; fs.writeFileSync(file, JSON.stringify(bad) + "\n")
++  expect(() => m.listDictionaryProposals(f.w, f.binding)).toThrow()
++})
+--- /dev/null
++++ apps/gateway/src/data-dictionary-tool.ts
+@@ -0,0 +1,74 @@
++// 仅解析数据请求与投影语义；owned来源、请求归属和提案发布由调用方负责。
++import type { DataDictionaryChange, DataDictionaryColumn, DataDictionaryRelation, DataDictionaryRole, DataDictionarySnapshot, DataDictionaryValues } from "../../../packages/contract/src/data-dictionary"
++import { DataDictionaryError, MAX_DICTIONARY_RELATIONS, MAX_DICTIONARY_TEXT_BYTES } from "./data-dictionary"
++
++export const MAX_DICTIONARY_TOOL_COLUMNS = 20, MAX_DICTIONARY_MODEL_BYTES = 32 * 1024, MAX_DICTIONARY_MODEL_TEXT = 160
++const freeFields = ["meaning", "unit", "observationUnit", "timeBasis"] as const
++const roles: DataDictionaryRole[] = ["entity_key", "time", "outcome", "treatment", "control", "fixed_effect", "cluster"]
++export type DictionaryToolRelation = { otherInputName: string; expectedInputSHA256: string; expectedReadSpecHash: string; columns: string[]; otherColumns: string[]; meaning: DataDictionaryRelation["meaning"]; note: string | null }
++export type DictionaryToolRequest = { action: "read"; inputName: string; columns?: string[] } | { action: "propose"; inputName: string; expectedInputSHA256: string; expectedReadSpecHash: string; baseRevision: number; expectedDictionaryDigest: string; changes: DataDictionaryChange[]; relations?: DictionaryToolRelation[] }
++type Coverage = { total: number; requested: number; included: number; omitted: number; requestedOmitted: number }
++export type DictionaryModelProjection = {
++  schema: "killstata_data_dictionary_projection"; version: 1; workspaceId: string; inputName: string; inputSHA256: string; readSpecHash: string; revision: number; dictionaryDigest: string; source: DataDictionarySnapshot["source"]
++  columns: (DataDictionaryColumn & { sourceIndex: number })[]
++  relations: { sourceIndex: number; other: { inputName: string; inputSHA256: string; readSpecHash: string }; columns: string[]; otherColumns: string[]; meaning: DataDictionaryRelation["meaning"]; note: string | null; currentness: "historical_reference" }[]
++  coverage: { columns: Coverage; relations: Coverage; budgetOmitted: { columns: number; relations: number } }
++  truncatedFields: { section: "columns" | "relations"; sourceIndex: number; field: string }[]; note: string
++}
++const nameSchema = { type: "string", minLength: 1, maxLength: 1024 }, textSchema = { type: ["string", "null"], maxLength: 1024 }
++const keysSchema = { type: "array", minItems: 1, maxItems: 3, items: nameSchema }
++export const dictionaryToolSpec = {
++  name: "research_dictionary", description: "读取当前数据字典或提交独立模型建议，不执行数据处理、不确认用户语义。read用inputName和可选精确columns，默认前10列；返回内容可有明确截断或省略。propose必须带读回得到的文件/读法SHA、字典revision和digest，建议仍需用户选择并保存；关系只用另一文件名与版本预期，不填写整表列名。",
++  inputSchema: { type: "object", additionalProperties: false, required: ["action", "inputName"], properties: {
++    action: { type: "string", enum: ["read", "propose"] }, inputName: nameSchema, columns: { type: "array", maxItems: 20, items: nameSchema },
++    expectedInputSHA256: { type: "string" }, expectedReadSpecHash: { type: "string" }, baseRevision: { type: "integer", minimum: 0 }, expectedDictionaryDigest: { type: "string" },
++    changes: { type: "array", maxItems: 20, items: { type: "object", additionalProperties: false, required: ["column", "values"], properties: { column: nameSchema, values: { type: "object", additionalProperties: false, properties: { ...Object.fromEntries(freeFields.map(k => [k, textSchema])), roles: { type: "array", maxItems: 7, items: { type: "string", enum: roles } } } } } } },
++    relations: { type: "array", maxItems: 12, items: { type: "object", additionalProperties: false, required: ["otherInputName", "expectedInputSHA256", "expectedReadSpecHash", "columns", "otherColumns", "meaning", "note"], properties: { otherInputName: nameSchema, expectedInputSHA256: { type: "string" }, expectedReadSpecHash: { type: "string" }, columns: keysSchema, otherColumns: keysSchema, meaning: { type: "string", enum: ["same_observation_unit", "different_observation_unit", "unknown"] }, note: textSchema } } },
++  } },
++}
++function invalid(): never { throw new DataDictionaryError("dictionary_invalid") }
++const object = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v)
++const sha = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{64}$/.test(v)
++function text(v: unknown, name = false): string { if (typeof v !== "string" || name && !v || v.includes("\0") || Buffer.from(v).toString("utf8") !== v) invalid(); if (Buffer.byteLength(v) > MAX_DICTIONARY_TEXT_BYTES) throw new DataDictionaryError("dictionary_limit"); return v }
++function inputName(v: unknown): string { const s = text(v, true); if (/[\\/]/.test(s) || s === "." || s === "..") invalid(); return s }
++function fields(v: unknown, required: string[], optional: string[] = []): asserts v is Record<string, any> { if (!object(v) || required.some(k => !Object.hasOwn(v, k)) || Object.keys(v).some(k => !required.includes(k) && !optional.includes(k))) invalid() }
++function names(v: unknown, maximum = 20, minimum = 0): string[] { if (!Array.isArray(v) || v.length < minimum || v.length > maximum) invalid(); const result = v.map(s => text(s, true)); if (new Set(result).size !== result.length) invalid(); return result }
++function values(v: unknown): Partial<DataDictionaryValues> {
++  fields(v, [], [...freeFields, "roles"]); const result: Partial<DataDictionaryValues> = {}
++  for (const key of freeFields) if (Object.hasOwn(v, key)) result[key] = v[key] === null ? null : text(v[key])
++  if (Object.hasOwn(v, "roles")) { if (!Array.isArray(v.roles) || v.roles.length > 7 || new Set(v.roles).size !== v.roles.length || !v.roles.every((r: any) => typeof r === "string" && roles.includes(r as DataDictionaryRole))) invalid(); result.roles = [...v.roles] }
++  return result
++}
++export function parseDictionaryToolRequest(raw: unknown): DictionaryToolRequest {
++  if (!object(raw)) invalid()
++  if (raw.action === "read") { fields(raw, ["action", "inputName"], ["columns"]); return { action: "read", inputName: inputName(raw.inputName), ...(Object.hasOwn(raw, "columns") ? { columns: names(raw.columns) } : {}) } }
++  fields(raw, ["action", "inputName", "expectedInputSHA256", "expectedReadSpecHash", "baseRevision", "expectedDictionaryDigest", "changes"], ["relations"])
++  if (raw.action !== "propose" || !sha(raw.expectedInputSHA256) || !sha(raw.expectedReadSpecHash) || !sha(raw.expectedDictionaryDigest) || !Number.isSafeInteger(raw.baseRevision) || raw.baseRevision < 0 || !Array.isArray(raw.changes) || raw.changes.length > 20) invalid()
++  const seen = new Set<string>(), changes = raw.changes.map((c: unknown) => { fields(c, ["column", "values"]); const column = text(c.column, true); if (seen.has(column)) invalid(); seen.add(column); return { column, values: values(c.values) } })
++  let relations: DictionaryToolRelation[] | undefined
++  if (Object.hasOwn(raw, "relations")) {
++    if (!Array.isArray(raw.relations) || raw.relations.length > MAX_DICTIONARY_RELATIONS) invalid()
++    relations = raw.relations.map((r: unknown) => { fields(r, ["otherInputName", "expectedInputSHA256", "expectedReadSpecHash", "columns", "otherColumns", "meaning", "note"]); const columns = names(r.columns, 3, 1), otherColumns = names(r.otherColumns, 3, 1), otherInputName = inputName(r.otherInputName)
++      if (!sha(r.expectedInputSHA256) || !sha(r.expectedReadSpecHash) || columns.length !== otherColumns.length || otherInputName === raw.inputName || !["same_observation_unit", "different_observation_unit", "unknown"].includes(r.meaning)) invalid()
++      return { otherInputName, expectedInputSHA256: r.expectedInputSHA256, expectedReadSpecHash: r.expectedReadSpecHash, columns, otherColumns, meaning: r.meaning as DataDictionaryRelation["meaning"], note: r.note === null ? null : text(r.note) }
++    })
++  }
++  return { action: "propose", inputName: inputName(raw.inputName), expectedInputSHA256: raw.expectedInputSHA256, expectedReadSpecHash: raw.expectedReadSpecHash, baseRevision: raw.baseRevision, expectedDictionaryDigest: raw.expectedDictionaryDigest, changes, ...(relations === undefined ? {} : { relations }) }
++}
++export function projectDictionaryForModel(snapshot: DataDictionarySnapshot, requested?: string[]): DictionaryModelProjection {
++  if (snapshot.schema !== "killstata_data_dictionary" || snapshot.version !== 1 || !["user", "unconfirmed"].includes(snapshot.source) || !sha(snapshot.digest) || !sha(snapshot.binding.inputSHA256) || !sha(snapshot.binding.readSpecHash)) invalid()
++  const selected = requested === undefined ? snapshot.columns.slice(0, 10).map(c => c.name) : names(requested), set = new Set(selected)
++  if (selected.some(n => !snapshot.binding.columns.includes(n))) invalid()
++  const eligible = snapshot.relations.map((r, sourceIndex) => ({ r, sourceIndex })).filter(({ r }) => r.columns.every(n => set.has(n)))
++  const coverage = (total: number, count: number, included: number): Coverage => ({ total, requested: count, included, omitted: total - included, requestedOmitted: count - included })
++  const result: DictionaryModelProjection = { schema: "killstata_data_dictionary_projection", version: 1, workspaceId: snapshot.binding.workspaceId, inputName: snapshot.binding.inputName, inputSHA256: snapshot.binding.inputSHA256, readSpecHash: snapshot.binding.readSpecHash, revision: snapshot.revision, dictionaryDigest: snapshot.digest, source: snapshot.source, columns: [], relations: [], coverage: { columns: coverage(snapshot.columns.length, selected.length, 0), relations: coverage(snapshot.relations.length, eligible.length, 0), budgetOmitted: { columns: 0, relations: 0 } }, truncatedFields: [], note: "语义声明；null、空角色和unknown仍未知。关系仅历史版本引用，未经当前双方核对不得作合并依据；不授予处理权限或科学认证。" }
++  const clip = (value: string | null, section: "columns" | "relations", sourceIndex: number, field: string) => { if (value === null) return null; const characters = Array.from(value); if (characters.length > 160) result.truncatedFields.push({ section, sourceIndex, field }); return characters.slice(0, 160).join("") }
++  for (const name of selected) { const sourceIndex = snapshot.columns.findIndex(c => c.name === name), c = snapshot.columns[sourceIndex]; if (!c) invalid(); result.columns.push({ sourceIndex, name: c.name, meaning: clip(c.meaning, "columns", sourceIndex, "meaning"), unit: clip(c.unit, "columns", sourceIndex, "unit"), observationUnit: clip(c.observationUnit, "columns", sourceIndex, "observationUnit"), timeBasis: clip(c.timeBasis, "columns", sourceIndex, "timeBasis"), roles: [...c.roles] }) }
++  for (const { r, sourceIndex } of eligible) result.relations.push({ sourceIndex, other: { inputName: r.other.inputName, inputSHA256: r.other.inputSHA256, readSpecHash: r.other.readSpecHash }, columns: [...r.columns], otherColumns: [...r.otherColumns], meaning: r.meaning, note: clip(r.note, "relations", sourceIndex, "note"), currentness: "historical_reference" })
++  const recount = () => { result.coverage.columns = coverage(snapshot.columns.length, selected.length, result.columns.length); result.coverage.relations = coverage(snapshot.relations.length, eligible.length, result.relations.length) }; recount()
++  while (Buffer.byteLength(JSON.stringify(result)) > MAX_DICTIONARY_MODEL_BYTES) {
++    const section = result.relations.length ? "relations" : "columns", removed = result[section].pop(); if (!removed) throw new DataDictionaryError("dictionary_limit")
++    result.coverage.budgetOmitted[section]++; result.truncatedFields = result.truncatedFields.filter(f => f.section !== section || f.sourceIndex !== removed.sourceIndex); recount()
++  }
++  return result
++}
+--- /dev/null
++++ apps/gateway/test/data-dictionary-tool.test.ts
+@@ -0,0 +1,43 @@
++import { expect, test } from "bun:test"
++import { existsSync } from "node:fs"
++import path from "node:path"
++import type { DictionaryToolRequest } from "../src/data-dictionary-tool"
++import type { DataDictionarySnapshot } from "../../../packages/contract/src/data-dictionary"
++async function api() { expect(existsSync(path.resolve(import.meta.dir, "../src/data-dictionary-tool.ts")), "dictionary tool module is missing").toBe(true); return import("../src/data-dictionary-tool") }
++function snapshot(n = 25): DataDictionarySnapshot {
++  const names = Array.from({ length: n }, (_, i) => `col_${i}`)
++  return { schema: "killstata_data_dictionary", version: 1, binding: { workspaceId: "00000000-0000-4000-8000-000000000000", inputName: "panel.csv", inputSHA256: "a".repeat(64), readSpecHash: "b".repeat(64), columns: names }, revision: 3, source: "user", digest: "c".repeat(64),
++    columns: names.map(name => ({ name, meaning: "说明".repeat(100), unit: null, observationUnit: null, timeBasis: null, roles: [] })), relations: [] }
++}
++const propose = (): Extract<DictionaryToolRequest, { action: "propose" }> => ({ action: "propose", inputName: "panel.csv", expectedInputSHA256: "a".repeat(64), expectedReadSpecHash: "b".repeat(64), baseRevision: 3, expectedDictionaryDigest: "c".repeat(64), changes: [{ column: " ID ", values: { meaning: null, roles: ["entity_key"] } }] })
++test("静态工具只声明数据read/propose；parser保精确名字并拒错actor/source/字段/限额", async () => {
++  const m = await api(); expect(m.dictionaryToolSpec.name).toBe("research_dictionary")
++  expect(m.parseDictionaryToolRequest({ action: "read", inputName: "panel.csv", columns: [" ID "] })).toEqual({ action: "read", inputName: "panel.csv", columns: [" ID "] })
++  expect(m.parseDictionaryToolRequest(propose())).toEqual(propose())
++  for (const raw of [{ action: "read", inputName: "panel.csv", source: "user" }, { action: "read", inputName: "panel.csv", workspaceId: "x" }, { action: "read", inputName: "panel.csv", columns: Array.from({ length: 21 }, (_, i) => String(i)) }, { ...propose(), baseRevision: -1 }, { ...propose(), expectedDictionaryDigest: "bad" }, { ...propose(), changes: [{ column: "x", values: { source: "user" } }] }]) expect(() => m.parseDictionaryToolRequest(raw)).toThrow()
++})
++test("compact关系只传版本预期与列映射，未知保持未知", async () => {
++  const m = await api(), raw: Extract<DictionaryToolRequest, { action: "propose" }> = { ...propose(), relations: [{ otherInputName: "other.csv", expectedInputSHA256: "d".repeat(64), expectedReadSpecHash: "e".repeat(64), columns: [" ID "], otherColumns: ["id"], meaning: "unknown", note: null }] }
++  expect(m.parseDictionaryToolRequest(raw)).toEqual(raw)
++  expect(() => m.parseDictionaryToolRequest({ ...raw, relations: [{ ...raw.relations![0], otherColumns: ["a", "b"] }] })).toThrow()
++})
++test("默认前10与定点读保版本/未知，文字实际截断且不改原snapshot", async () => {
++  const m = await api(), s = snapshot(), original = JSON.stringify(s), r = m.projectDictionaryForModel(s)
++  expect(r.columns.length).toBe(10); expect(r.coverage.columns).toMatchObject({ total: 25, requested: 10, included: 10, omitted: 15 })
++  expect(r.columns[0]!.meaning!.length).toBe(160); expect(r.truncatedFields.length).toBe(10); expect(r.dictionaryDigest).toBe(s.digest); expect(r.source).toBe("user")
++  const one = m.projectDictionaryForModel(s, ["col_20"]); expect(one.columns.map(c => c.name)).toEqual(["col_20"]); expect(one.columns[0]!.roles).toEqual([])
++  expect(() => m.projectDictionaryForModel(s, ["COL_20"])).toThrow(); expect(JSON.stringify(s)).toBe(original)
++})
++test("合法长身份保持完整，关系仅历史ref且不泄漏他表完整列名", async () => {
++  const m = await api(), s = snapshot(1), long = "列".repeat(200); s.binding.inputName = "f".repeat(180) + ".csv"; s.binding.columns = [long]; s.columns[0]!.name = long
++  s.relations = [{ other: { ...s.binding, inputName: "other.csv", columns: ["id", "UNRELATED_COLUMN_MUST_NOT_LEAK"] }, columns: [long], otherColumns: ["id"], meaning: "unknown", note: "注".repeat(200) }]
++  const r = m.projectDictionaryForModel(s, [long]); expect(r.columns[0]!.name).toBe(long); expect(r.inputName).toBe(s.binding.inputName)
++  expect(r.relations[0]!.currentness).toBe("historical_reference"); expect(JSON.stringify(r)).not.toContain("UNRELATED_COLUMN_MUST_NOT_LEAK"); expect(r.relations[0]!.meaning).toBe("unknown")
++})
++test("总JSON<=32KiB真实省略超预算行并报告，单合法长列仍可读", async () => {
++  const m = await api(), s = snapshot(20)
++  s.columns.forEach((c, i) => { c.name = String(i).padStart(4, "0") + "x".repeat(1020); c.meaning = "语".repeat(300); c.unit = "单".repeat(300); c.observationUnit = "位".repeat(300); c.timeBasis = "年".repeat(300) }); s.binding.columns = s.columns.map(c => c.name)
++  const r = m.projectDictionaryForModel(s, s.binding.columns)
++  expect(Buffer.byteLength(JSON.stringify(r))).toBeLessThanOrEqual(32768); expect(r.coverage.columns.included).toBeLessThan(20); expect(r.coverage.columns.requestedOmitted).toBeGreaterThan(0)
++  expect(m.projectDictionaryForModel(s, [s.columns[19]!.name]).columns[0]!.name).toBe(s.columns[19]!.name)
++})

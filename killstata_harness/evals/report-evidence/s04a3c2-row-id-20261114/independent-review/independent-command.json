@@ -1,0 +1,22 @@
+{
+  "command": [
+    "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3c2-row-id-review-ronxxuw5/evidence/test_independent_row_id.py",
+    "-q",
+    "-p",
+    "no:cacheprovider"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3c2-row-id-review-ronxxuw5/candidate/engine",
+  "env": {
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3c2-row-id-review-ronxxuw5/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3c2-row-id-review-ronxxuw5/tmp",
+    "PATH": "/usr/bin:/bin",
+    "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3c2-row-id-review-ronxxuw5/candidate/engine/src",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "exit": 0,
+  "elapsedSeconds": 1.7910810419999998
+}

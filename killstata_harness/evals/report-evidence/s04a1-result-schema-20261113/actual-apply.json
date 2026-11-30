@@ -1,0 +1,13 @@
+{
+  "status": "applied_regular_development_patch",
+  "baselineFilesVerified": 25,
+  "files": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "f2ad343db00e4059db789a7c37488f9f3d80df30ec6c156c71cb0b266d46888c",
+    "engine/src/killstata_econometrics_engine/result_schema.py": "68d4aebe1e6fd90e1206f64a6d3190ce956cfd8bd594a3f509325fbf63904fa2",
+    "engine/tests/test_result_schema.py": "dc348fb8d932a70409e3e896378c8f9aca37ada8c61ce7a1f3e4fcc93e416111"
+  },
+  "otherSourceDrift": [],
+  "notEvolutionCandidateApproval": true,
+  "realProviderRequests": 0,
+  "validationPending": "actual tree targeted and joint gate"
+}

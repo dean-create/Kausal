@@ -1,0 +1,365 @@
+[
+ {
+  "case": "c01-describe",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 394,
+  "tokens": 1153791,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "failed",
+   "reproduced"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 394
+ },
+ {
+  "case": "c01-describe",
+  "rep": 2,
+  "failure": null,
+  "elapsedS": 182,
+  "tokens": 450255,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "reproduced"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 182
+ },
+ {
+  "case": "c02-ols-robust",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 113,
+  "tokens": 328718,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "mismatch",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "HC1",
+   "pyfixest_HC1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 113
+ },
+ {
+  "case": "c02-ols-robust",
+  "rep": 2,
+  "failure": null,
+  "elapsedS": 102,
+  "tokens": 229624,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "reproduced"
+  ],
+  "se_conventions": [
+   "HC1",
+   "pyfixest_HC1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 102
+ },
+ {
+  "case": "c03-twfe",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 165,
+  "tokens": 822710,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "cluster_stata_dummy",
+   "linearmodels_clustered",
+   "pyfixest_CRV1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 165
+ },
+ {
+  "case": "c03-twfe",
+  "rep": 2,
+  "failure": null,
+  "elapsedS": 230,
+  "tokens": 1168049,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "mismatch",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "cluster_G/(G-1)",
+   "cluster_stata_dummy",
+   "linearmodels_clustered",
+   "pyfixest_CRV1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 230
+ },
+ {
+  "case": "c04-cluster-region",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 234,
+  "tokens": 882199,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "mismatch",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "cluster_G/(G-1)",
+   "pyfixest_CRV1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 234
+ },
+ {
+  "case": "c04-cluster-region",
+  "rep": 2,
+  "failure": null,
+  "elapsedS": 153,
+  "tokens": 633658,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "mismatch",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "cluster_G/(G-1)",
+   "pyfixest_CRV1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 153
+ },
+ {
+  "case": "c05-did",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 252,
+  "tokens": 1149440,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "mismatch",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "pyfixest_CRV1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 253
+ },
+ {
+  "case": "c05-did",
+  "rep": 2,
+  "failure": null,
+  "elapsedS": 230,
+  "tokens": 1579621,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "pyfixest_CRV1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 230
+ },
+ {
+  "case": "c06-iv",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 271,
+  "tokens": 1061749,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "failed",
+   "failed",
+   "mismatch",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "robust"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 271
+ },
+ {
+  "case": "c06-iv",
+  "rep": 2,
+  "failure": null,
+  "elapsedS": 202,
+  "tokens": 858655,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "failed",
+   "mismatch",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "robust"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 202
+ },
+ {
+  "case": "c07-hetero",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 241,
+  "tokens": 1936134,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "mismatch",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "linearmodels_clustered",
+   "pyfixest_CRV1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 241
+ },
+ {
+  "case": "c07-hetero",
+  "rep": 2,
+  "failure": null,
+  "elapsedS": 209,
+  "tokens": 1012755,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "failed",
+   "failed",
+   "reproduced"
+  ],
+  "se_conventions": [
+   "linearmodels_clustered",
+   "pyfixest_CRV1"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 209
+ },
+ {
+  "case": "c09-defect",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 175,
+  "tokens": 781060,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "mismatch",
+   "reproduced"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 176
+ },
+ {
+  "case": "c09-defect",
+  "rep": 2,
+  "failure": null,
+  "elapsedS": 134,
+  "tokens": 613149,
+  "pass_all_auto": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "failed",
+   "reproduced"
+  ],
+  "failed_items": [],
+  "runnerExit": 0,
+  "wallS": 134
+ }
+]

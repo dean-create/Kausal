@@ -1,0 +1,804 @@
+{
+  "full": {
+    "schema": "killstata_data_profile",
+    "version": 2,
+    "inputSHA256": "c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c",
+    "readSpecHash": "67844ed3a95b9b8727d49cdf07c20e731f501babdc5b3004b231b46b1ca7b9a0",
+    "effectiveReadSpec": {
+      "schema": "killstata_effective_read_spec",
+      "version": 1,
+      "format": "csv",
+      "sheet": null,
+      "headerRows": 1,
+      "nameRow": 1,
+      "namesMode": "row",
+      "footerRows": 0,
+      "textColumnIndexes": [],
+      "naMarkers": [
+        "",
+        "#N/A",
+        "-",
+        "--",
+        "..",
+        "...",
+        "N/A",
+        "NA",
+        "NULL",
+        "NaN",
+        "n/a",
+        "nan",
+        "null",
+        "—",
+        "——",
+        "…"
+      ],
+      "encoding": "utf-8-sig",
+      "delimiter": ",",
+      "sourcePositionBase": 1,
+      "sourcePositionUnit": "csv_record",
+      "mergedHeaderAvailable": true,
+      "rules": {
+        "rawCells": "typed-cells-v2",
+        "names": "header-names-v1",
+        "conversion": "table-conversion-v2",
+        "emptyRows": "raw-empty-kind-only-v1"
+      },
+      "versions": {
+        "pandas": "3.0.5",
+        "openpyxl": "3.1.5",
+        "xlrd": "2.0.2",
+        "pyarrow": "25.0.1"
+      },
+      "pythonVersion": "3.12.13"
+    },
+    "calculator": {
+      "version": "2.0.0",
+      "engineVersion": "未安装",
+      "pythonVersion": "3.12.13",
+      "libraries": {
+        "pandas": "3.0.5",
+        "numpy": "2.5.3",
+        "openpyxl": "3.1.5",
+        "xlrd": "2.0.2",
+        "pyarrow": "25.0.1"
+      },
+      "policy": {
+        "maxRows": 20000,
+        "sampling": "evenly_spaced_v1",
+        "quantileInterpolation": "linear",
+        "candidateRules": "entity-name-v1+time-name-v1",
+        "timeRules": "year1000-9999+strict-iso-naive-v1",
+        "unitRules": "unit-literal-magnitude-v1",
+        "topValues": 5,
+        "exampleLimit": 5,
+        "exampleCharacters": 160,
+        "warningLimit": 20,
+        "warningCharacters": 160
+      }
+    },
+    "evidence": {
+      "computation": "owned_reader_call",
+      "sourceAuthentication": "unverified"
+    },
+    "table": {
+      "rows": 48,
+      "columns": 3,
+      "droppedEmptyRows": 0
+    },
+    "scope": {
+      "kind": "full",
+      "populationRows": 48,
+      "observedRows": 48,
+      "strategy": "all",
+      "positionsSha256": "fb24ad56ff4c7ffb0b6637a3dd8401b3a0912096416c92bf4ca8a1b3b1203af3"
+    },
+    "columns": [
+      {
+        "index": 0,
+        "name": "unit_id",
+        "pandasDtype": "string",
+        "logicalType": "text",
+        "observed": 48,
+        "missing": 0,
+        "nonFinite": 0,
+        "uniqueNonMissing": 8,
+        "constant": false,
+        "leadingZeroRetainedCount": 0,
+        "readDiagnostics": {
+          "scope": "full_read",
+          "naMarkers": null,
+          "textNumbers": null,
+          "trimmedWhitespace": null,
+          "numericCellsAsText": null,
+          "unparsed": null,
+          "precisionPreservedAsText": null,
+          "labels": null
+        },
+        "numeric": null,
+        "topValues": [
+          {
+            "type": "text",
+            "value": "U0001",
+            "truncated": false,
+            "count": 6
+          },
+          {
+            "type": "text",
+            "value": "U0002",
+            "truncated": false,
+            "count": 6
+          },
+          {
+            "type": "text",
+            "value": "U0003",
+            "truncated": false,
+            "count": 6
+          },
+          {
+            "type": "text",
+            "value": "U0004",
+            "truncated": false,
+            "count": 6
+          },
+          {
+            "type": "text",
+            "value": "U0005",
+            "truncated": false,
+            "count": 6
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "name": "year",
+        "pandasDtype": "Int64",
+        "logicalType": "numeric",
+        "observed": 48,
+        "missing": 0,
+        "nonFinite": 0,
+        "uniqueNonMissing": 6,
+        "constant": false,
+        "leadingZeroRetainedCount": 0,
+        "readDiagnostics": {
+          "scope": "full_read",
+          "naMarkers": null,
+          "textNumbers": 48,
+          "trimmedWhitespace": null,
+          "numericCellsAsText": null,
+          "unparsed": null,
+          "precisionPreservedAsText": null,
+          "labels": null
+        },
+        "numeric": {
+          "n": 48,
+          "arithmetic": "float64",
+          "min": 2015,
+          "q25": 2016.0,
+          "median": 2017.5,
+          "q75": 2019.0,
+          "max": 2020,
+          "mean": 2017.5,
+          "std": 1.7258978545253827
+        },
+        "topValues": [
+          {
+            "type": "number",
+            "value": 2015,
+            "truncated": false,
+            "count": 8
+          },
+          {
+            "type": "number",
+            "value": 2016,
+            "truncated": false,
+            "count": 8
+          },
+          {
+            "type": "number",
+            "value": 2017,
+            "truncated": false,
+            "count": 8
+          },
+          {
+            "type": "number",
+            "value": 2018,
+            "truncated": false,
+            "count": 8
+          },
+          {
+            "type": "number",
+            "value": 2019,
+            "truncated": false,
+            "count": 8
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "name": "x",
+        "pandasDtype": "Float64",
+        "logicalType": "numeric",
+        "observed": 48,
+        "missing": 0,
+        "nonFinite": 0,
+        "uniqueNonMissing": 39,
+        "constant": false,
+        "leadingZeroRetainedCount": 0,
+        "readDiagnostics": {
+          "scope": "full_read",
+          "naMarkers": null,
+          "textNumbers": 48,
+          "trimmedWhitespace": null,
+          "numericCellsAsText": null,
+          "unparsed": null,
+          "precisionPreservedAsText": null,
+          "labels": null
+        },
+        "numeric": {
+          "n": 48,
+          "arithmetic": "float64",
+          "min": -5.25,
+          "q25": 4.050000000000001,
+          "median": 5.95,
+          "q75": 9.25,
+          "max": 22.75,
+          "mean": 7.0,
+          "std": 5.400157602113069
+        },
+        "topValues": [
+          {
+            "type": "number",
+            "value": 5.95,
+            "truncated": false,
+            "count": 8
+          },
+          {
+            "type": "number",
+            "value": 2.75,
+            "truncated": false,
+            "count": 2
+          },
+          {
+            "type": "number",
+            "value": 6.75,
+            "truncated": false,
+            "count": 2
+          },
+          {
+            "type": "number",
+            "value": -1.25,
+            "truncated": false,
+            "count": 1
+          },
+          {
+            "type": "number",
+            "value": -2.45,
+            "truncated": false,
+            "count": 1
+          }
+        ]
+      }
+    ],
+    "keyCandidates": [
+      {
+        "columns": [
+          "unit_id"
+        ],
+        "origin": "name_candidate",
+        "nullKeyRows": 0,
+        "duplicateRows": 48,
+        "duplicateExcessRows": 40,
+        "distinctNonNullKeys": 8,
+        "observedUnique": false,
+        "fullTableUnique": false,
+        "examples": [
+          {
+            "values": [
+              {
+                "type": "text",
+                "value": "U0001",
+                "truncated": false
+              }
+            ],
+            "sourcePosition": 2
+          },
+          {
+            "values": [
+              {
+                "type": "text",
+                "value": "U0001",
+                "truncated": false
+              }
+            ],
+            "sourcePosition": 3
+          },
+          {
+            "values": [
+              {
+                "type": "text",
+                "value": "U0001",
+                "truncated": false
+              }
+            ],
+            "sourcePosition": 4
+          },
+          {
+            "values": [
+              {
+                "type": "text",
+                "value": "U0001",
+                "truncated": false
+              }
+            ],
+            "sourcePosition": 5
+          },
+          {
+            "values": [
+              {
+                "type": "text",
+                "value": "U0001",
+                "truncated": false
+              }
+            ],
+            "sourcePosition": 6
+          }
+        ]
+      },
+      {
+        "columns": [
+          "unit_id",
+          "year"
+        ],
+        "origin": "name_candidate",
+        "nullKeyRows": 0,
+        "duplicateRows": 0,
+        "duplicateExcessRows": 0,
+        "distinctNonNullKeys": 48,
+        "observedUnique": true,
+        "fullTableUnique": true,
+        "examples": []
+      }
+    ],
+    "timeCoverage": [
+      {
+        "column": "year",
+        "encoding": "year_integer",
+        "parsed": 48,
+        "missing": 0,
+        "unparsed": 0,
+        "min": 2015,
+        "max": 2020,
+        "uniquePeriods": 6,
+        "yearCounts": {
+          "2015": 8,
+          "2016": 8,
+          "2017": 8,
+          "2018": 8,
+          "2019": 8,
+          "2020": 8
+        },
+        "monthDayCounts": {},
+        "entityCoverage": [
+          {
+            "column": "unit_id",
+            "entitiesObserved": 8,
+            "periodsObserved": 6,
+            "minEntitiesPerPeriod": 8,
+            "maxEntitiesPerPeriod": 8,
+            "entitiesInEveryObservedPeriod": 8
+          }
+        ]
+      }
+    ],
+    "suspicions": [],
+    "readDiagnostics": {
+      "scope": "full_read",
+      "confirmedByUser": false,
+      "fullReadRows": 48,
+      "warnings": [],
+      "warningSummary": {
+        "total": 0,
+        "included": 0,
+        "omitted": 0,
+        "truncated": 0
+      },
+      "warningOmissionReason": null
+    }
+  },
+  "sample": {
+    "schema": "killstata_data_profile",
+    "version": 2,
+    "inputSHA256": "c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c",
+    "readSpecHash": "67844ed3a95b9b8727d49cdf07c20e731f501babdc5b3004b231b46b1ca7b9a0",
+    "effectiveReadSpec": {
+      "schema": "killstata_effective_read_spec",
+      "version": 1,
+      "format": "csv",
+      "sheet": null,
+      "headerRows": 1,
+      "nameRow": 1,
+      "namesMode": "row",
+      "footerRows": 0,
+      "textColumnIndexes": [],
+      "naMarkers": [
+        "",
+        "#N/A",
+        "-",
+        "--",
+        "..",
+        "...",
+        "N/A",
+        "NA",
+        "NULL",
+        "NaN",
+        "n/a",
+        "nan",
+        "null",
+        "—",
+        "——",
+        "…"
+      ],
+      "encoding": "utf-8-sig",
+      "delimiter": ",",
+      "sourcePositionBase": 1,
+      "sourcePositionUnit": "csv_record",
+      "mergedHeaderAvailable": true,
+      "rules": {
+        "rawCells": "typed-cells-v2",
+        "names": "header-names-v1",
+        "conversion": "table-conversion-v2",
+        "emptyRows": "raw-empty-kind-only-v1"
+      },
+      "versions": {
+        "pandas": "3.0.5",
+        "openpyxl": "3.1.5",
+        "xlrd": "2.0.2",
+        "pyarrow": "25.0.1"
+      },
+      "pythonVersion": "3.12.13"
+    },
+    "calculator": {
+      "version": "2.0.0",
+      "engineVersion": "未安装",
+      "pythonVersion": "3.12.13",
+      "libraries": {
+        "pandas": "3.0.5",
+        "numpy": "2.5.3",
+        "openpyxl": "3.1.5",
+        "xlrd": "2.0.2",
+        "pyarrow": "25.0.1"
+      },
+      "policy": {
+        "maxRows": 10,
+        "sampling": "evenly_spaced_v1",
+        "quantileInterpolation": "linear",
+        "candidateRules": "entity-name-v1+time-name-v1",
+        "timeRules": "year1000-9999+strict-iso-naive-v1",
+        "unitRules": "unit-literal-magnitude-v1",
+        "topValues": 5,
+        "exampleLimit": 5,
+        "exampleCharacters": 160,
+        "warningLimit": 20,
+        "warningCharacters": 160
+      }
+    },
+    "evidence": {
+      "computation": "owned_reader_call",
+      "sourceAuthentication": "unverified"
+    },
+    "table": {
+      "rows": 48,
+      "columns": 3,
+      "droppedEmptyRows": 0
+    },
+    "scope": {
+      "kind": "sample",
+      "populationRows": 48,
+      "observedRows": 10,
+      "strategy": "evenly_spaced_v1",
+      "positionsSha256": "51288e5233c0cd03e19f8f9763bde61113b0f3fff0f7a4f323da813a524bc42e"
+    },
+    "columns": [
+      {
+        "index": 0,
+        "name": "unit_id",
+        "pandasDtype": "string",
+        "logicalType": "text",
+        "observed": 10,
+        "missing": 0,
+        "nonFinite": 0,
+        "uniqueNonMissing": 8,
+        "constant": false,
+        "leadingZeroRetainedCount": 0,
+        "readDiagnostics": {
+          "scope": "full_read",
+          "naMarkers": null,
+          "textNumbers": null,
+          "trimmedWhitespace": null,
+          "numericCellsAsText": null,
+          "unparsed": null,
+          "precisionPreservedAsText": null,
+          "labels": null
+        },
+        "numeric": null,
+        "topValues": [
+          {
+            "type": "text",
+            "value": "U0001",
+            "truncated": false,
+            "count": 2
+          },
+          {
+            "type": "text",
+            "value": "U0007",
+            "truncated": false,
+            "count": 2
+          },
+          {
+            "type": "text",
+            "value": "U0002",
+            "truncated": false,
+            "count": 1
+          },
+          {
+            "type": "text",
+            "value": "U0003",
+            "truncated": false,
+            "count": 1
+          },
+          {
+            "type": "text",
+            "value": "U0004",
+            "truncated": false,
+            "count": 1
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "name": "year",
+        "pandasDtype": "Int64",
+        "logicalType": "numeric",
+        "observed": 10,
+        "missing": 0,
+        "nonFinite": 0,
+        "uniqueNonMissing": 6,
+        "constant": false,
+        "leadingZeroRetainedCount": 0,
+        "readDiagnostics": {
+          "scope": "full_read",
+          "naMarkers": null,
+          "textNumbers": 48,
+          "trimmedWhitespace": null,
+          "numericCellsAsText": null,
+          "unparsed": null,
+          "precisionPreservedAsText": null,
+          "labels": null
+        },
+        "numeric": {
+          "n": 10,
+          "arithmetic": "float64",
+          "min": 2015,
+          "q25": 2016.25,
+          "median": 2017.5,
+          "q75": 2019.75,
+          "max": 2020,
+          "mean": 2017.7,
+          "std": 2.0027758514399734
+        },
+        "topValues": [
+          {
+            "type": "number",
+            "value": 2020,
+            "truncated": false,
+            "count": 3
+          },
+          {
+            "type": "number",
+            "value": 2015,
+            "truncated": false,
+            "count": 2
+          },
+          {
+            "type": "number",
+            "value": 2017,
+            "truncated": false,
+            "count": 2
+          },
+          {
+            "type": "number",
+            "value": 2016,
+            "truncated": false,
+            "count": 1
+          },
+          {
+            "type": "number",
+            "value": 2018,
+            "truncated": false,
+            "count": 1
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "name": "x",
+        "pandasDtype": "Float64",
+        "logicalType": "numeric",
+        "observed": 10,
+        "missing": 0,
+        "nonFinite": 0,
+        "uniqueNonMissing": 10,
+        "constant": false,
+        "leadingZeroRetainedCount": 0,
+        "readDiagnostics": {
+          "scope": "full_read",
+          "naMarkers": null,
+          "textNumbers": 48,
+          "trimmedWhitespace": null,
+          "numericCellsAsText": null,
+          "unparsed": null,
+          "precisionPreservedAsText": null,
+          "labels": null
+        },
+        "numeric": {
+          "n": 10,
+          "arithmetic": "float64",
+          "min": -5.25,
+          "q25": 3.15,
+          "median": 6.050000000000001,
+          "q75": 8.35,
+          "max": 22.75,
+          "mean": 7.19,
+          "std": 8.21532443398041
+        },
+        "topValues": [
+          {
+            "type": "number",
+            "value": -5.25,
+            "truncated": false,
+            "count": 1
+          },
+          {
+            "type": "number",
+            "value": 0.55,
+            "truncated": false,
+            "count": 1
+          },
+          {
+            "type": "number",
+            "value": 18.75,
+            "truncated": false,
+            "count": 1
+          },
+          {
+            "type": "number",
+            "value": 2.75,
+            "truncated": false,
+            "count": 1
+          },
+          {
+            "type": "number",
+            "value": 22.75,
+            "truncated": false,
+            "count": 1
+          }
+        ]
+      }
+    ],
+    "keyCandidates": [
+      {
+        "columns": [
+          "unit_id"
+        ],
+        "origin": "name_candidate",
+        "nullKeyRows": 0,
+        "duplicateRows": 4,
+        "duplicateExcessRows": 2,
+        "distinctNonNullKeys": 8,
+        "observedUnique": false,
+        "fullTableUnique": false,
+        "examples": [
+          {
+            "values": [
+              {
+                "type": "text",
+                "value": "U0001",
+                "truncated": false
+              }
+            ],
+            "sourcePosition": 2
+          },
+          {
+            "values": [
+              {
+                "type": "text",
+                "value": "U0001",
+                "truncated": false
+              }
+            ],
+            "sourcePosition": 7
+          },
+          {
+            "values": [
+              {
+                "type": "text",
+                "value": "U0007",
+                "truncated": false
+              }
+            ],
+            "sourcePosition": 38
+          },
+          {
+            "values": [
+              {
+                "type": "text",
+                "value": "U0007",
+                "truncated": false
+              }
+            ],
+            "sourcePosition": 43
+          }
+        ]
+      },
+      {
+        "columns": [
+          "unit_id",
+          "year"
+        ],
+        "origin": "name_candidate",
+        "nullKeyRows": 0,
+        "duplicateRows": 0,
+        "duplicateExcessRows": 0,
+        "distinctNonNullKeys": 10,
+        "observedUnique": true,
+        "fullTableUnique": null,
+        "examples": []
+      }
+    ],
+    "timeCoverage": [
+      {
+        "column": "year",
+        "encoding": "year_integer",
+        "parsed": 10,
+        "missing": 0,
+        "unparsed": 0,
+        "min": 2015,
+        "max": 2020,
+        "uniquePeriods": 6,
+        "yearCounts": {
+          "2015": 2,
+          "2016": 1,
+          "2017": 2,
+          "2018": 1,
+          "2019": 1,
+          "2020": 3
+        },
+        "monthDayCounts": {},
+        "entityCoverage": [
+          {
+            "column": "unit_id",
+            "entitiesObserved": 8,
+            "periodsObserved": 6,
+            "minEntitiesPerPeriod": 1,
+            "maxEntitiesPerPeriod": 3,
+            "entitiesInEveryObservedPeriod": 0
+          }
+        ]
+      }
+    ],
+    "suspicions": [],
+    "readDiagnostics": {
+      "scope": "full_read",
+      "confirmedByUser": false,
+      "fullReadRows": 48,
+      "warnings": [],
+      "warningSummary": {
+        "total": 0,
+        "included": 0,
+        "omitted": 0,
+        "truncated": 0
+      },
+      "warningOmissionReason": null
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-tools-impl-20261114/source/.evidence/frozen",
+  "patchSHA256": "1bc27602e723d34abc0e8f0960864ef01c09a145816a237be8090470c8fecb56",
+  "targets": {
+    "apps/gateway/src/data-dictionary.ts": {
+      "beforeSHA256": "a2506705db6c65b693723159a7a18943d8d43e919835ba39c740809bb09d4dfd",
+      "sha256": "a9af3b7ff35610cbdadc841b9ea5eb0c8cb2793a7d58e0c5053ad867ded7c0b3"
+    },
+    "apps/gateway/test/data-dictionary.test.ts": {
+      "beforeSHA256": "0ac13e3fa846753b8ec16c1c00bd9af588793ca0ad031abeef7f278a36ebe779",
+      "sha256": "a3e6113bd1e2f907683f91b0843293b6f029e5a84b5c37565edb075f172a8e3f"
+    },
+    "apps/gateway/src/data-dictionary-tool.ts": {
+      "beforeSHA256": null,
+      "sha256": "742659f59acef78a272f45ac8d51bd42c0cab5a7afba2347f044667a2b053293"
+    },
+    "apps/gateway/test/data-dictionary-tool.test.ts": {
+      "beforeSHA256": null,
+      "sha256": "005161c3f50036a66e3ea32cd94996173ce0acf5fc6a7f69c73b1041f5ed1c60"
+    }
+  },
+  "dependencies": {
+    "packages/contract/src/data-dictionary.ts": "cfd20b2b672b97565625b64781c6e7667294fe8aeb700f6df20014885958092a",
+    "packages/contract/src/data-profile.ts": "7aa88bed606f22300f6dde174a11510df4a3240c9369605eec967a4e4236cc64"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "sourcePins": 181,
+  "drift": [],
+  "native": [
+    {
+      "pid": 49903,
+      "gone": true
+    },
+    {
+      "pid": 49917,
+      "gone": true
+    },
+    {
+      "pid": 52743,
+      "gone": true
+    }
+  ]
+}

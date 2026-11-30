@@ -1,0 +1,14 @@
+{
+  "command": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./apps/gateway/test/capabilities.test.ts",
+    "./apps/gateway/test/usage.test.ts",
+    "./apps/gateway/test/model-declarations.test.ts",
+    "./packages/codex-client/test/catalog-metadata.test.ts"
+  ],
+  "exitCode": 0,
+  "seconds": 0.174,
+  "realProviderRequests": 0
+}

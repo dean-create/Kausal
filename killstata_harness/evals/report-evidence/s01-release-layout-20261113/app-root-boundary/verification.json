@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "commandCalls": 36,
+  "baselineTargetAccessAllowed": 8,
+  "baselineTargetWritesChangedHash": 4,
+  "candidateTargetAccessDenied": 8,
+  "candidateTargetHashesUnchanged": 4,
+  "pythonSkillBunPositiveCalls": 12,
+  "copiedSkillConfigWriteDenials": 8,
+  "originalTargetAndManifestHashesUnchanged": true,
+  "fixturesRemoved": true,
+  "providerCalls": 0
+}

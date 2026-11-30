@@ -1,0 +1,85 @@
+[
+  {
+    "seq": 3,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 4,
+    "type": "turn.started"
+  },
+  {
+    "seq": 5,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 6,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 7,
+    "type": "item.started"
+  },
+  {
+    "seq": 8,
+    "type": "item.completed",
+    "itemType": "userMessage"
+  },
+  {
+    "seq": 9,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 10,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 11,
+    "type": "notice"
+  },
+  {
+    "seq": 12,
+    "type": "notice"
+  },
+  {
+    "seq": 13,
+    "type": "notice"
+  },
+  {
+    "seq": 14,
+    "type": "notice"
+  },
+  {
+    "seq": 15,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 16,
+    "type": "notice"
+  },
+  {
+    "seq": 17,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 18,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 19,
+    "type": "notice"
+  },
+  {
+    "seq": 20,
+    "type": "thread.usage.snapshot"
+  },
+  {
+    "seq": 21,
+    "type": "turn.completed",
+    "status": "failed"
+  },
+  {
+    "seq": 22,
+    "type": "worker.status",
+    "status": "exited"
+  }
+]

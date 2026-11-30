@@ -1,0 +1,29 @@
+{
+  "name": "killstata-harness",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:web": "bun run --cwd apps/web build",
+    "build:launcher": "bun --no-env-file scripts/build-launcher.ts",
+    "start": "bun apps/gateway/src/main.ts",
+    "test:ts": "bun --no-env-file test packages apps/gateway apps/web/test scripts",
+    "setup": "bun scripts/setup.ts",
+    "doctor": "bun scripts/doctor.ts",
+    "typecheck:release": "tsc -p tsconfig.release.json",
+    "test:py": "bun --no-env-file scripts/test-py.ts",
+    "test:py:public": "bun --no-env-file scripts/test-py.ts --suite=public",
+    "test:py:private": "bun --no-env-file scripts/test-py.ts --suite=private",
+    "test:public": "bun --no-env-file test packages apps/gateway apps/web/test scripts && bun --no-env-file scripts/test-py.ts --suite=public",
+    "test": "bun --no-env-file test packages apps/gateway apps/web/test scripts && bun --no-env-file scripts/test-py.ts",
+    "test:e2e": "bun scripts/e2e.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.9",
+    "bun-types": "1.3.14",
+    "typescript": "5.7.3"
+  }
+}

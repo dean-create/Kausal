@@ -1,0 +1,341 @@
+bun test v1.3.14 (0d9b296a)
+
+apps/web/test/hygiene.test.ts:
+(pass) 路径改写 > 输入/输出目录：绝对路径变成用户的说法，文件名保留 [0.25ms]
+(pass) 路径改写 > 真实命令样本（录像里出现过）：带 /private 前缀、技能目录、find 整个工作区 [0.14ms]
+(pass) 路径改写 > 复现目录、内部目录、运行环境、引擎 [0.09ms]
+(pass) 路径改写 > 数据目录不在默认位置（KILLSTATA_DATA_DIR）也能识别
+(pass) 路径改写 > 反例：用户自己的路径和普通文字不被改写；相似目录名不被误伤 [0.05ms]
+(pass) 路径改写 > 改写后不再含内部路径特征 [0.27ms]
+(pass) 路径改写 > whereLabel：工作区目录给出说明，其他目录不说 [0.02ms]
+(pass) 路径改写 > 录像里每条命令和输出经改写后都不含内部路径 [5.01ms]
+
+apps/web/test/terms.test.ts:
+(pass) 界面文案 > 清单不是空的（提取规则没坏）
+(pass) 界面文案 > 界面文字里没有内部标识符（工具名、协议字段名） [0.08ms]
+(pass) 界面文案 > 用词统一：停止（不说中断/终止）、密钥（不说令牌/token）、研究/这一轮（不说线程/回合）、重试（不说重新尝试） [0.04ms]
+(pass) 界面文案 > 失败的命令说“失败 · 退出码”，不用裸的“退出 N” [0.03ms]
+
+apps/gateway/test/circuit.test.ts:
+(pass) 命令条数 > 超过上限即停，只触发一次，之后不再触发 [0.14ms]
+(pass) 命令条数 > 新一轮重新计数 [0.03ms]
+(pass) 重复错误 > 同一个错误连续出现 N 次才停；数字、路径不同也算同一个 [0.12ms]
+(pass) 重复错误 > 中间成功一次就不算连续；不同的错误不累加 [0.02ms]
+(pass) 重复错误 > 没有输出的失败按退出码归一 [0.01ms]
+(pass) token 预算 > 按累计值的增量计入本轮：新一轮的基线是上一轮结束时的累计值 [0.04ms]
+(pass) token 预算 > 同一个累计值的事件重复送达，不重复计数 [0.02ms]
+(pass) token 预算 > 没有累计值时用 last [0.01ms]
+(pass) 墙钟与内存 > 墙钟超限即停；等用户决定的时间不计入 [0.08ms]
+(pass) 墙钟与内存 > 内存超限即停 [0.03ms]
+(pass) 墙钟与内存 > 回合结束后不再检查 [0.01ms]
+(pass) descendants：按 ps 的父子关系找出所有后代及其内存，不含自己和无关进程 [0.18ms]
+(pass) 回合用量（结果记录用） > end() 返回本回合的命令数、token、不含等待的时长；没有这个回合返回 undefined [0.04ms]
+
+apps/gateway/test/interrupt-pending.test.ts:
+(pass) 提问期间停止 > 待答请求在回合被中断后立即作废：state 不再返回，并发出 interaction.resolved [101.04ms]
+(pass) 提问期间停止 > 作废后再回答这条请求：明确 409，不会报成功 [1.40ms]
+
+apps/gateway/test/gate.test.ts:
+(pass) 闸门规则（保守） > 含系数/标准误列且有数字行的表格 → 触发 [0.22ms]
+(pass) 闸门规则（保守） > 英文列名 coef / Std. Err. / P>|t| 同样触发 [0.05ms]
+(pass) 闸门规则（保守） > 带星号的估计值 → 触发
+(pass) 闸门规则（保守） > 只提到“系数”“标准误”等词、没有表格或星号 → 不触发 [0.01ms]
+(pass) 闸门规则（保守） > 加粗的数字、不含估计列的表格、空文本 → 不触发 [0.03ms]
+(pass) H2 交付闸门（真实 Codex Stop Hook） > 闸门已生效（Hook 已受信任） [0.02ms]
+(pass) H2 交付闸门（真实 Codex Stop Hook） > 给出结果但不交付 → 被要求继续一次 → 交付成功；不标记未交付 [269.37ms]
+(pass) H2 交付闸门（真实 Codex Stop Hook） > 两次都不交付 → 恰好只多继续一次，并标记“结果未交付” [225.21ms]
+(pass) H2 交付闸门（真实 Codex Stop Hook） > 普通问答（没有估计结果）→ 不触发，不标记 [225.45ms]
+(pass) H2 交付闸门（真实 Codex Stop Hook） > 本轮已成功交付 → 之后即使回答里有结果表也不触发 [221.47ms]
+(pass) H2 交付闸门（真实 Codex Stop Hook） > 模型在沙箱内伪造“已交付”标记写不进去 [249.86ms]
+(pass) H2 Hook 异常、超时与不可用时回合仍正常结束 > Hook 脚本异常退出 → 回合正常结束，记录警告，且 Gateway 仍然标记未交付 [290.05ms]
+(pass) H2 Hook 异常、超时与不可用时回合仍正常结束 > Hook 超时 → 回合正常结束，记录警告，不卡死 [2307.60ms]
+(pass) H2 Hook 异常、超时与不可用时回合仍正常结束 > 闸门整体不可用（KILLSTATA_GATE=off）→ 明确提示，退回只标记：不自动发起新回合 [296.63ms]
+
+apps/gateway/test/ledger.test.ts:
+(pass) 主规格确认 > 工具参数无效（缺核心解释变量）→ 明确报错，不弹确认 [85.16ms]
+(pass) 主规格确认 > 用户要求修改：工具返回 confirmed=false 与用户意见，账本里没有主规格 [164.59ms]
+(pass) 主规格确认 > 提问卡带规格卡；用户确认后记入账本（decidedBy=user），事件推送给前端 [167.84ms]
+[codex 93f97d57-7208-4c48-890a-7aaaf63ed61e] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) 交付检查（估计结果） > 没有样本流转表 → 拒绝，并说明怎么补 [1118.91ms]
+(pass) 交付检查（估计结果） > 样本流转表前后对不上（被改过）→ 拒绝 [1109.61ms]
+(pass) 交付检查（估计结果） > 交付的结果与已确认的主规格对不上（被解释变量换了）→ 拒绝 [1116.46ms]
+(pass) 交付检查（估计结果） > 模型使用的行数比样本流转的最终样本还多 → 拒绝（有行数变化没记账） [1120.03ms]
+(pass) 交付检查（估计结果） > 交付文件里没有 save_result 结果 → 拒绝 [335.95ms]
+(pass) 交付检查（估计结果） > 规格卡、流转表、结果都齐且一致 → 交付成功，交付里冻结账本快照与检查结果 [1118.37ms]
+(pass) 交付检查（估计结果） > D2：数据校验文件被改过（匹配数对不上）→ 拒绝 [1133.60ms]
+(pass) 交付检查（估计结果） > D2：数据校验文件正常 → 交付，账本里带合并与变量检查摘要 [1132.47ms]
+(pass) 交付检查（估计结果） > D2：输入目录有多个数据文件、交付里没有合并校验 → 只提示（merge_evidence=false），不拒绝 [1123.40ms]
+(pass) 交付检查（估计结果） > D3：没有声明方法 / 方法类型不认识 → 拒绝 [1214.75ms]
+(pass) 交付检查（估计结果） > D3：did 缺必做诊断 pretrend —— 默认只标出（flag），交付成功；严格程度设为 refuse 则拒绝 [1210.75ms]
+(pass) 交付检查（估计结果） > D3：诊断文件在交付里且有数字 → present；指向不在交付里的文件、或文件里没有数字 → 不算 [1301.85ms]
+(pass) 交付检查（估计结果） > D3：自己手写的估计量没有验证文件 → 拒绝 [1117.48ms]
+(pass) 交付检查（估计结果） > D3：手写估计量的模拟恢复没通过（偏差超容差）→ 拒绝 [1242.51ms]
+(pass) 交付检查（估计结果） > D3：验证文件被改过（passed 与数字对不上）→ 拒绝 [1268.56ms]
+(pass) 交付检查（估计结果） > D3：只把没通过的验证文件的 passed 改成 true（数字没改）→ 拒绝 [1230.96ms]
+(pass) 交付检查（估计结果） > D3：只有模拟恢复、没有对照实现 → 拒绝 [1251.90ms]
+(pass) 交付检查（估计结果） > D3：两份验证文件齐全、自洽、通过 → 交付，账本里带验证摘要 [1410.74ms]
+(pass) 交付检查（估计结果） > E1：手写估计量的验证文件被入口脚本在干净目录重跑得到（逐字节一致）→ 标记 recomputed，证据清单写明已重算 [1417.35ms]
+(pass) 交付检查（估计结果） > E1：手写估计量的验证文件没有对应的入口脚本（无法重算）→ 拒绝 [1263.48ms]
+(pass) 交付检查（估计结果） > E1：验证文件被事后手改（改完仍自洽、仍显示通过，但与重跑结果不同）→ 拒绝 [1414.44ms]
+(pass) 交付检查（估计结果） > E1：被拒绝的交付不留下冻结目录 [1260.51ms]
+(pass) 交付检查（估计结果） > E1：必做诊断——默认只在账本里标“未重算”；严格程度 refuse 时没被重算的必做诊断拒绝；入口脚本重算得到则通过 [1296.36ms]
+(pass) 交付检查（估计结果） > D4：规格搜索记录与证据清单——保存过但没交付的规格被列出来，证据逐项有/无/不适用 [1143.49ms]
+(pass) 交付检查（估计结果） > D4：手写估计量的证据清单里模拟恢复与对照实现为 present；提供了 placebo 与外部对照文件则为 present [1407.46ms]
+(pass) 交付检查（估计结果） > E0：交付被拒、交付成功、回合结束都进结果记录（原因、复现状态、不一致的文件、没过的检查、版本） [1232.73ms]
+[codex 93f97d57-7208-4c48-890a-7aaaf63ed61e] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) 交付检查（估计结果） > 没有确认过主规格的另一个研究：同样的估计结果被拒绝 [88.19ms]
+(pass) 交付检查（估计结果） > 不是估计结果的交付（只有描述性 CSV）不受这些检查约束 [83.98ms]
+[codex 93f97d57-7208-4c48-890a-7aaaf63ed61e] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) 引擎记账：谁做的决定由 Gateway 判定 > 模型默认 / 引用了用户原话且核对通过 / 伪造的原话 / 太短的原话 / 冒充主规格 [248.13ms]
+(pass) 引擎记账：谁做的决定由 Gateway 判定 > 账本在沙箱的写入范围之外：模型改不了、也伪造不了 [165.32ms]
+
+apps/gateway/test/conventions.test.ts:
+(pass) H6 研究约定：保存、读取、上限 > 默认为空；保存后可读；全空白等同于清空 [1.38ms]
+(pass) H6 研究约定：保存、读取、上限 > 超过 8KB 被拒绝（413，不截断、不改原文件）；恰好 8KB 可保存 [1.25ms]
+(pass) H6 研究约定：注入时机与范围 > 约定为空时不注入；有内容时新线程的上游请求里带有它，旧线程沿用创建时的约定，再开新线程才看到修改 [697.80ms]
+(pass) H6 研究约定：模型读不到也写不了；内容不外泄 > 模型在沙箱内读写 conventions.md 都失败，文件内容不变，工具结果里没有内容 [240.98ms]
+[codex 50e596a0-b0c3-491d-86ed-61f98c1c8ee9] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) H6 研究约定：模型读不到也写不了；内容不外泄 > 约定内容不出现在日志、事件、接口响应、输出目录、交付与复现目录里（只在约定文件与 Codex 自己的会话记录中） [183.54ms]
+
+apps/gateway/test/settings.test.ts:
+(pass) 凭据存储 > 保存密钥：文件 0600，接口只返回已配置与来源，不回传密钥 [1.15ms]
+(pass) 凭据存储 > 环境变量优先于凭据文件 [0.32ms]
+(pass) 凭据存储 > 格式不合法的密钥被拒绝；删除后变为未配置 [1.89ms]
+(pass) 连通测试与模型列表 > 读取 /models：返回模型与图片能力；失败信息脱敏 [1.72ms]
+(pass) 连通测试与模型列表 > 没有密钥时明确说明，不发起请求 [0.16ms]
+(pass) 切换厂商：无需重启，线程绑定 > 在 DeepSeek 下创建研究后切换到 Kimi：新请求使用 Kimi 的密钥、模型与字段 [587.08ms]
+(pass) 切换厂商：无需重启，线程绑定 > 切换到通义千问、智谱、MiniMax：各自新研究的请求带对应密钥与模型；只有 MiniMax 带 reasoning_split [1346.39ms]
+(pass) 切换厂商：无需重启，线程绑定 > 旧研究绑定在原厂商：切换后继续发送被 409 拒绝并提示新建研究 [0.43ms]
+(pass) 密钥不出现在任何外部可见位置 > 扫描器自检：故意放入带密钥的文件必须被发现（否则下面的“无泄露”没有意义） [1.57ms]
+(pass) 密钥不出现在任何外部可见位置 > 响应、事件流、日志、工作区文件、前端构建产物都不含密钥 [0.95ms]
+
+apps/gateway/test/outcomes.test.ts:
+(pass) 结果记录 > 追加写在工作区根目录的 outcomes/（不在沙箱可写的 outputs 里），按时间顺序读回 [0.85ms]
+(pass) 结果记录 > 字符串限长并脱敏（密钥不会进记录），数组限长 [0.99ms]
+(pass) 结果记录 > 写入失败不抛错（记录不能影响研究）；坏行被跳过 [0.41ms]
+(pass) 结果记录 > 线程 ID 里的路径字符被清掉，不能借此写到别处 [0.35ms]
+(pass) 可进化层版本 > 内容不变则版本不变；技能、系统提示词、方法诊断表任何一处改动版本都变，且分别体现在对应部分 [0.78ms]
+(pass) 可进化层版本 > 目录不存在也不抛错；仓库里真实的版本是 12 位十六进制 [0.21ms]
+
+apps/gateway/test/protocol-coverage.test.ts:
+(pass) 矩阵与协议快照一致 > 通知：快照里的每一种都已登记，矩阵里没有多余项 [0.03ms]
+(pass) 矩阵与协议快照一致 > 服务端请求：同上
+(pass) 矩阵与协议快照一致 > 条目类型：同上
+(pass) 矩阵与协议快照一致 > 快照与运行时 Codex 实际导出的协议一致（升级 Codex 后这里会失败，提醒重新登记） [107.30ms]
+(pass) 矩阵与协议快照一致 > 每条登记都写了理由 [0.08ms]
+(pass) 矩阵与代码一致 > 通知：声称显示/合并/仅日志的，worker 里有 case；声称有意忽略的，没有 [0.05ms]
+(pass) 矩阵与代码一致 > worker 处理的每个通知都登记过（不会有悄悄新增的处理） [0.02ms]
+(pass) 矩阵与代码一致 > 服务端请求：显示/合并的有 case；拒绝的没有（走 default 明确拒绝） [0.03ms]
+(pass) 矩阵与代码一致 > 条目类型：显示/合并的在 Web 的 Items.tsx 里有渲染；有意忽略的没有 [0.17ms]
+(pass) “有意忽略”的理由站得住 > 依据为配置的，生成的 Codex 配置文本确实满足（出现，或以 ! 开头则不出现） [0.06ms]
+(pass) 文档与矩阵一致 > docs/protocol-coverage.md 是矩阵生成的（改了矩阵没重新生成会失败） [0.24ms]
+
+apps/gateway/test/results-provenance.test.ts:
+(pass) 结果归属 > 文件修改时间在命令时间窗内 → 记 itemId [0.79ms]
+(pass) 结果归属 > 文件修改时间在时间窗之外（另一条并行命令写的）→ 照常出结果卡，但不记归属 [0.34ms]
+(pass) 结果归属 > 没有触发命令（回合结束时的补扫）→ 不记归属 [0.30ms]
+
+apps/gateway/test/providers.test.ts:
+(pass) 国产厂商配置 > moonshot：地址、认证变量、默认模型与注册表一致，且标为未实测 [0.04ms]
+(pass) 国产厂商配置 > moonshot：转换后的请求用注册表的 token 字段，并带上思考相关的固定字段 [0.06ms]
+(pass) 国产厂商配置 > qwen：地址、认证变量、默认模型与注册表一致，且标为未实测
+(pass) 国产厂商配置 > qwen：转换后的请求用注册表的 token 字段，并带上思考相关的固定字段
+(pass) 国产厂商配置 > zhipu：地址、认证变量、默认模型与注册表一致，且标为未实测
+(pass) 国产厂商配置 > zhipu：转换后的请求用注册表的 token 字段，并带上思考相关的固定字段
+(pass) 国产厂商配置 > minimax：地址、认证变量、默认模型与注册表一致，且标为未实测
+(pass) 国产厂商配置 > minimax：转换后的请求用注册表的 token 字段，并带上思考相关的固定字段
+(pass) 国产厂商配置 > 只有 DeepSeek 标为已实测；每个厂商至少有一个以 https 开头的地址 [0.02ms]
+
+apps/gateway/test/steer.test.ts:
+(pass) H3 运行中补充 > 回合进行中补充一句：下一次上游请求能看到，且只出现一次；重复提交（同一 clientRequestId）不重复 [3123.71ms]
+(pass) H3 运行中补充 > 回合结束后补充 / 对另一个空闲线程补充 / 回合号对不上：都被拒绝并给出明确错误码 [3131.78ms]
+(pass) H3 运行中补充 > 有待回答的提问时拒绝补充（必须先处理卡片） [102.02ms]
+
+apps/gateway/test/web-search-off.test.ts:
+(pass) 联网搜索 > 每个工作区的 Codex 配置里 web_search 是 disabled（沙箱本来也禁网） [1.08ms]
+(pass) 联网搜索 > 即使 Codex 被配置成 live/cached 而发来 web_search 工具，适配层也不会把它交给模型 [0.07ms]
+
+apps/gateway/test/h4.test.ts:
+(pass) H4 工具输出限长 > 配置里写入了 tool_output_token_limit [0.11ms]
+(pass) H4 工具输出限长 > 命令输出 20 万行：上游 tool 消息有体积上限并带截断提示，头尾保留；完整输出可经文件按行范围读取 [217.78ms]
+(pass) H4 同一线程连续请求的前缀与缓存用量 > Codex→适配器翻译出的连续 Chat 请求：model/tools 不变，旧 messages 是新 messages 的逐字节前缀 [158.49ms]
+(pass) H4 同一线程连续请求的前缀与缓存用量 > 上游的缓存命中数一路透传到 Gateway 的用量事件 [0.13ms]
+
+apps/gateway/test/plan.test.ts:
+(pass) H5 研究计划 > 模型能看到 update_plan 工具，基础指令里要求多步研究先给计划 [73.21ms]
+(pass) H5 研究计划 > 两次 update_plan（状态推进）→ 两条 plan.updated，/state 只保留最新一份；没有计划的线程没有快照 [74.18ms]
+(pass) 计划快照的清洗 > 状态归一、文字与数量封顶、非法结构被丢弃、线程 ID 不能带路径 [0.12ms]
+
+apps/gateway/test/agent.test.ts:
+(pass) W5 方案模式 > mode=plan：上游收到方案模式说明；<proposed_plan> 变成 plan 条目并有 plan 增量；回到默认模式时说明切回执行 [322.89ms]
+(pass) W5 方案模式 > 默认模式线程的请求里没有任何协作模式说明（不改变原有请求） [163.74ms]
+(pass) W5 方案模式 > 非法 mode 被拒绝 [8.54ms]
+(pass) W6 实时模型结果 > 结果归属：result.saved 带上写出它的命令条目 ID；两条命令各写一个文件，各归各的 [266.39ms]
+(pass) W6 实时模型结果 > 命令写出 save_result 结果文件后推送 result.saved，摘要字段完整；/state 可恢复；同一内容不重复推送 [213.94ms]
+(pass) W6 实时模型结果 > 真实引擎 save_result（pyfixest，合成数据）写出的文件能被识别 [1384.96ms]
+(pass) W6 实时模型结果 > 反例：普通 JSON、超大文件、符号链接（文件与目录）都不产生结果事件 [213.18ms]
+(pass) W6 实时模型结果 > summarize：不是 save_result 的结构返回 null，只取前 12 个系数，非有限数记为 null [0.24ms]
+[codex 964f5ed3-2a7d-4d70-b956-1055fcf41cf3] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+[codex 964f5ed3-2a7d-4d70-b956-1055fcf41cf3] deprecationNotice: Full-history hydration is deprecated for paginated threads; use `excludeTurns: true`, then page with `thread/turns/list` and `thread/items/list`.
+[codex 964f5ed3-2a7d-4d70-b956-1055fcf41cf3] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+[codex 964f5ed3-2a7d-4d70-b956-1055fcf41cf3] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) W7 分叉 > 从第一回合分叉：新研究只含第一回合，原研究不变；继承厂商绑定与交付工具；列表标出来源 [515.98ms]
+[codex 964f5ed3-2a7d-4d70-b956-1055fcf41cf3] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) W7 分叉 > 原研究运行中分叉 → 409；回合号不存在 → 409 [3117.64ms]
+(pass) 提示文字改写（Codex 英文提示 → 用户可读的中文） > humanizeNotice：开发期警告不显示；重试与常见错误改写为中文；未知英文保留原文并加前缀 [0.20ms]
+(pass) 提示文字改写（Codex 英文提示 → 用户可读的中文） > 上游一直返回 500：没有开发期警告、重试提示与最终错误都是中文，回合以 failed 结束 [24163.48ms]
+
+apps/gateway/test/gateway.test.ts:
+(pass) 认证与边界 > 无会话 401；错误 Host/Origin 403；错误启动令牌 401；正确令牌发 HttpOnly cookie [0.96ms]
+(pass) 认证与边界 > 健康信息不含密钥；非法工作区 404 [0.35ms]
+(pass) 文件 > 上传只进输入目录、只读、不可覆盖；路径穿越文件名被清洗 [1.57ms]
+(pass) 文件 > 下载不能越出输出目录 [0.19ms]
+(pass) 回合与交互 > 工作区配置：Skills 注入、research_deliver 可见、无 AGENTS 与内置技能，密钥不外泄给 Codex 配置 [61.63ms]
+(pass) 回合与交互 > 流式文本经 SSE 到达，turn.completed 带状态 [57.61ms]
+(pass) 回合与交互 > 提问转到 Web，回答回到模型；重复回答被拒绝 [110.19ms]
+(pass) 回合与交互 > 交付：真实文件被记录哈希；越界路径与不存在文件被拒绝 [57.52ms]
+[2m2026-11-13T13:27:22.918285Z[0m [31mERROR[0m [2mcodex_core::tools::router[0m[2m:[0m [3merror[0m[2m=[0mexec_command failed: CreateProcess { message: "Rejected(\"rejected by user\")" }
+(pass) 回合与交互 > 执行审批：拒绝后命令不执行，回答发回原请求 [108.93ms]
+(pass) 回合与交互 > 中断：待答回合可中断，状态如实为 interrupted [113.39ms]
+[codex a8c62c13-7f2b-4559-87dc-0119cab08f7c] deprecationNotice: Full-history hydration is deprecated for paginated threads; use `excludeTurns: true`, then page with `thread/turns/list` and `thread/items/list`.
+[codex a8c62c13-7f2b-4559-87dc-0119cab08f7c] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) 回合与交互 > 进程退出：待答请求作废；重启后线程可恢复并继续 [530.15ms]
+(pass) 回合与交互 > 耦合：工作区沙箱内 python、引擎与 Skills 文件可用，输入只读 [260.30ms]
+(pass) 回合与交互 > 中断待答后进程退出：残留请求被作废 [109.40ms]
+(pass) 回合与交互 > 模型目录：无回退元数据警告，apply_patch 可见并能经适配层执行 [171.43ms]
+(pass) 回合与交互 > SSE 重连：旧 boot 的 Last-Event-ID 收到 resync [0.45ms]
+
+apps/gateway/test/hardening.test.ts:
+(pass) 加固：关闭 Codex 的插件市场后台同步 > 配置里 plugins = false；进程启动并空闲数秒后，CODEX_HOME 下没有插件克隆目录 [10202.86ms]
+
+apps/gateway/test/management.test.ts:
+(pass) 工作区 > 改名：控制字符被清除，空名称被拒绝 [4.26ms]
+(pass) 工作区 > 删除：有运行中的研究时拒绝；完成后移入带时间戳的 trash/，内容保留，列表与接口都不再可见 [188.64ms]
+(pass) 研究记录（Codex 自带接口） > 改名后列表标题变化；空名称被拒绝 [2.58ms]
+[codex 3825d7f5-ea8a-4149-8ac9-59b4799e7013] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) 研究记录（Codex 自带接口） > 归档后不在默认列表、出现在归档列表；可恢复；历史仍可读取 [8.85ms]
+[codex 3825d7f5-ea8a-4149-8ac9-59b4799e7013] deprecationNotice: Full-history hydration is deprecated for paginated threads; use `excludeTurns: true`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) 研究记录（Codex 自带接口） > 运行中的研究不能归档 [93.14ms]
+(pass) 下载与删除：路径与符号链接反例 > 正例：正常文件与子目录文件可下载 [1.17ms]
+(pass) 下载与删除：路径与符号链接反例 > 反例（下载）：穿越、绝对路径、符号链接文件、符号链接目录、NUL 都被拒绝，机密不泄露 [0.80ms]
+(pass) 下载与删除：路径与符号链接反例 > 反例（删除输出）：同样的路径被拒绝，符号链接本身与其指向的外部文件都保持不变 [0.45ms]
+(pass) 下载与删除：路径与符号链接反例 > 正例（删除输出）：文件移入工作区 trash/（带时间戳），不真删 [0.36ms]
+(pass) 下载与删除：路径与符号链接反例 > 反例（删除输入）：穿越被清洗为文件名而不存在；符号链接输入被拒绝；正常输入移入 trash/ [0.46ms]
+
+apps/gateway/test/inputs-read.test.ts:
+(pass) Excel 读取说明与确认 > 上传后在沙箱里生成读取说明：识别 CSMAR 三行表头、隐藏工作表、尾注行，状态从解析中变为待确认 [205.43ms]
+(pass) Excel 读取说明与确认 > 未确认读取方式时，后端拒绝开始研究（409 inputs_unconfirmed） [0.38ms]
+(pass) Excel 读取说明与确认 > 确认只接受读取说明里真实存在的工作表与合法范围 [1.59ms]
+(pass) Excel 读取说明与确认 > 确认后可以开始研究；确认文件在沙箱里只读，模型改不了 [104.40ms]
+(pass) Excel 读取说明与确认 > 复现：入口脚本用相对路径 ../inputs 与 read_table 读取，在干净目录里同样可用并逐字节一致 [960.18ms]
+(pass) Excel 读取说明与确认 > CSV 不需要确认；删除 Excel 输入时一并删除读取说明与确认 [1.51ms]
+(pass) Excel 读取说明与确认 > 伪装成 xls 的网页表格：解析失败如实标出，且阻止开始研究 [204.61ms]
+
+apps/gateway/test/delivery.test.ts:
+(pass) 复现重跑 > 成功：确定性脚本在干净目录重跑，结果文件逐字节一致 [86.31ms]
+(pass) 复现重跑 > 结果不一致：脚本含随机数，重跑得到不同的文件 → mismatch，并告知模型不要声称已复现 [84.53ms]
+(pass) 复现重跑 > 脚本失败：抛异常 → failed，返回退出码与 stderr 末尾 [84.50ms]
+(pass) 复现重跑 > 依赖了输出目录里已有的文件：干净目录里读不到 → failed（不会靠残留文件蒙混过关） [84.68ms]
+(pass) 复现重跑 > 越界与副作用：脚本想写原始输入、读主目录、联网，全部被沙箱拒绝（→ failed），原始数据不变 [210.49ms]
+(pass) 复现重跑 > 图片等无法逐字节比较的格式：不判为不一致，也不当作已复现 → not_comparable [84.28ms]
+(pass) 路径越界：交付被拒绝，不产生交付记录 > 穿越 [44.64ms]
+(pass) 路径越界：交付被拒绝，不产生交付记录 > 绝对路径 [44.46ms]
+(pass) 路径越界：交付被拒绝，不产生交付记录 > 不存在 [44.13ms]
+(pass) 路径越界：交付被拒绝，不产生交付记录 > 入口穿越 [44.23ms]
+(pass) 路径越界：交付被拒绝，不产生交付记录 > 入口非 py [45.00ms]
+(pass) 路径越界：交付被拒绝，不产生交付记录 > 依赖穿越 [44.48ms]
+(pass) 路径越界：交付被拒绝，不产生交付记录 > 符号链接文件 [43.94ms]
+(pass) 冻结副本与复现包 > 交付后输出目录里的文件被改写，已交付版本不变；下载的是冻结版本 [84.35ms]
+(pass) 冻结副本与复现包 > 复现包：包含冻结文件、清单（哈希、输入哈希、环境版本、复现结果）与说明 [4.27ms]
+(pass) 冻结副本与复现包 > 没有入口脚本的交付：如实标为未做复现检查 [43.89ms]
+
+apps/gateway/test/circuit-integration.test.ts:
+(pass) 熔断（后端强制） > 死循环：模型不停地发命令 → 超过命令条数上限被停下，已写的文件保留，说明可读 [326.60ms]
+(pass) 熔断（后端强制） > 反复报错：同一个错误连续出现 → 停下并请用户决定（换路径、换数字也算同一个错误） [245.67ms]
+(pass) 熔断（后端强制） > 超 token 预算：累计用量超过预算 → 停下，说明里有已用量与预算 [250.29ms]
+(pass) 熔断（后端强制） > 超时：命令跑个不停 → 墙钟超限被停下，并且遗留的死循环进程被杀掉 [5770.62ms]
+(pass) 熔断（后端强制） > 等你做决定的时间不计入墙钟：提问等了 6 秒（上限 3 秒）也不会被停 [6184.77ms]
+(pass) 熔断（后端强制） > 内存超限：进程吃掉大量内存 → 看门狗停下回合并杀掉该进程 [3870.02ms]
+(pass) 熔断（后端强制） > CPU 上限：沙箱里的 Python 死循环自己被系统终止（不靠 Gateway 的墙钟），命令返回非 0 [2107.48ms]
+(pass) 熔断（后端强制） > 熔断后马上开始新一轮：新回合刚启动的命令不会被上一次的清理误杀 [5377.43ms]
+(pass) 熔断（后端强制） > E0：熔断与回合结束写入结果记录（种类、命令数） [256.89ms]
+(pass) 熔断（后端强制） > 正常研究不受影响：几条正常命令、成功收尾，不会被误停 [165.39ms]
+
+apps/gateway/test/resilience.test.ts:
+(pass) 错误语义：重试不会重复执行工具 > 上游 429 一次后恢复：回合完成，命令只执行一次 [113.76ms]
+(pass) 错误语义：重试不会重复执行工具 > 上游 500 一次后恢复：回合完成，命令只执行一次 [363.35ms]
+(pass) 错误语义：重试不会重复执行工具 > 上游 503 一次后恢复：回合完成，命令只执行一次 [365.07ms]
+(pass) 错误语义：重试不会重复执行工具 > 流在输出中途中断：Codex 重试并最终完成，命令只执行一次 [364.45ms]
+(pass) 错误语义：重试不会重复执行工具 > 持续 401：回合以失败结束并带可读错误，不无限重试 [6477.16ms]
+(pass) H1 研究专用压缩模板 > 手动与自动压缩发给上游的都是研究模板（含全部小节与“未确定”规则），而不是默认的编程交接模板 [232.56ms]
+(pass) H1 研究专用压缩模板 > 压缩后的下一次请求带着摘要的各小节，并且还能继续调用工具 [216.24ms]
+(pass) 上下文压缩 > 手动压缩：摘要经适配器生成，压缩后仍能继续并调用工具 [215.66ms]
+(pass) 上下文压缩 > 自动压缩：用量超过阈值后自动压缩，且对话继续 [111.17ms]
+
+apps/gateway/test/determinism.test.ts:
+(pass) 可复现的数值（固定 Python 哈希种子） > 复现环境与研究环境的配置里都有 PYTHONHASHSEED [0.41ms]
+(pass) 可复现的数值（固定 Python 哈希种子） > 真实行为：固定种子时两次运行逐字节一致；不固定时（对照）两次运行不同，说明测试能抓到问题 [98.61ms]
+
+apps/gateway/test/reliability.test.ts:
+[codex ff5042bf-1f14-4fa8-8af0-d7a24e90c6b5] deprecationNotice: Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.
+[codex ff5042bf-1f14-4fa8-8af0-d7a24e90c6b5] deprecationNotice: Full-history hydration is deprecated for paginated threads; use `excludeTurns: true`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) Gateway 重启后恢复 > 工作区、线程、历史都在；继续对话时模型看到此前的内容 [232.20ms]
+(pass) 进程崩溃与并发 > 同一线程不能并发提交：同时两次只有一次成功，运行中再发被 409 拒绝，完成后可再发 [174.00ms]
+[codex 7e61a1d6-bcf6-4e3c-9cde-92d4879bfa31] deprecationNotice: Full-history hydration is deprecated for paginated threads; use `excludeTurns: true`, then page with `thread/turns/list` and `thread/items/list`.
+(pass) 进程崩溃与并发 > 运行中进程被强制终止：回合如实失败、待答请求作废，之后可以继续 [207.72ms]
+(pass) 流式上传 > 160MB 流式写入：大小一致，内存增长远小于文件大小 [68.68ms]
+(pass) 流式上传 > 声明长度与实际不符（连接中断）：返回错误，不留下半个文件或临时文件 [605.17ms]
+(pass) 流式上传 > 超过上限：413，且不留下文件；同名并发上传只有一个成功 [4.23ms]
+
+packages/model-adapter/test/cache.test.ts:
+(pass) 缓存用量透传 > DeepSeek 的 prompt_cache_hit_tokens → input_tokens_details.cached_tokens [0.96ms]
+(pass) 缓存用量透传 > OpenAI 兼容的 prompt_tokens_details.cached_tokens 同样透传；没有该字段时为 0 [0.24ms]
+(pass) 前缀稳定 > 同一历史多次翻译逐字节一致；追加新输入后，旧部分仍是新请求的逐字节前缀 [0.34ms]
+(pass) 前缀稳定 > 请求里没有时间戳或随机内容 [0.07ms]
+
+packages/model-adapter/test/adapter.test.ts:
+(pass) 请求转换 > instructions/developer→system，reasoning+function_call 合并为一条 assistant，并回传 reasoning_content [0.15ms]
+(pass) 请求转换 > 未知输入项、以及模型不支持时的图片被明确拒绝而不是静默丢弃 [0.30ms]
+(pass) 流式转换 > 思考→文本→完成，带 usage [0.53ms]
+(pass) 流式转换 > 多个并行 tool_call 按 index 拼装参数 [0.26ms]
+(pass) 流式转换 > 流在 finish_reason 之前中断 → response.failed，而不是假装完成 [0.10ms]
+(pass) 流式转换 > 上游流内 error 与坏 JSON → response.failed [0.12ms]
+(pass) 流式转换 > finish_reason=length → incomplete [0.08ms]
+(pass) HTTP 服务 > 429 的 Retry-After 被透传 [2.26ms]
+(pass) HTTP 服务 > 上游 401/429/500 原状态返回，且不泄露密钥 [2.86ms]
+(pass) HTTP 服务 > 未配置密钥 → 401，且不访问上游 [1.47ms]
+(pass) HTTP 服务 > 上游不可达 → 502；成功流端到端转换 [2.32ms]
+(pass) 图片与自由文本工具 > 用户图片转为 image_url 内容；模型不支持图片时明确报错而不是丢弃 [0.12ms]
+(pass) 图片与自由文本工具 > 工具结果里的图片：文本留在 tool 消息，图片作为随后的 user 消息送达 [0.10ms]
+(pass) 图片与自由文本工具 > custom 工具（apply_patch）：请求侧包成 {input} 函数，回程还原为 custom_tool_call，历史项可回放 [0.25ms]
+
+packages/model-adapter/test/regressions.test.ts:
+(pass) 并行工具调用的图片结果（缺 tool 消息 400） > 两个并行看图：两条 tool 消息连续，图片 user 消息在整组之后，图片不丢 [0.16ms]
+(pass) 并行工具调用的图片结果（缺 tool 消息 400） > 图片结果与文本结果混合并行也保持连续 [0.04ms]
+(pass) 并行工具调用的图片结果（缺 tool 消息 400） > 单个看图调用的既有行为不变：assistant → tool → user(图片) [0.03ms]
+(pass) 只有思考的 assistant 消息（空 assistant 400） > 历史里只有 reasoning、没有正文和工具调用时，不得发出 content 为空且无 tool_calls 的 assistant 消息 [0.05ms]
+(pass) 只有思考的 assistant 消息（空 assistant 400） > 既有行为不变：reasoning 与 function_call 合并，思考内容仍回传 [0.04ms]
+(pass) 上游长时间没有首包（流式中断） > 上游 12 秒后才开始输出时，适配层不得提前掐断连接（Bun 默认空闲超时只有 10 秒） [12003.91ms]
+
+packages/codex-client/test/no-legacy-paths.test.ts:
+(pass) 与旧项目解耦 > 没有文件引用 ~/.killstata 或 packages/killstata [74.74ms]
+
+packages/codex-client/test/sandbox.test.ts:
+(pass) Codex 自带沙箱（research 档案） > 正例：可写输出目录 [17.20ms]
+(pass) Codex 自带沙箱（research 档案） > 反例：读不到沙箱外的文件（用户主目录/其他目录） [42.32ms]
+(pass) Codex 自带沙箱（research 档案） > 反例：改不了原始数据 [30.35ms]
+(pass) Codex 自带沙箱（research 档案） > 反例：写不了输出目录之外（含主目录） [15.71ms]
+(pass) Codex 自带沙箱（research 档案） > 反例：默认连不上网 [72.73ms]
+(pass) Codex 自带沙箱（research 档案） > 正例：沙箱内科学计算库可用，且能读输入、写输出 [975.63ms]
+
+packages/codex-client/test/no-home-writes.test.ts:
+(pass) 不写用户的 ~/.codex > bun run doctor 不在 HOME 下创建 .codex [966.98ms]
+(pass) 不写用户的 ~/.codex > Gateway 使用的 app-server 不在 HOME 下创建 .codex [348.67ms]
+
+packages/codex-client/test/sandbox-turn.test.ts:
+(pass) 模型回合内的沙箱 > exec_command 读不到沙箱外文件，上游收到的工具结果不含其内容 [234.30ms]
+
+ 252 pass
+ 0 fail
+ 1287 expect() calls
+Ran 252 tests across 33 files. [142.61s]

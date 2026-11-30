@@ -1,0 +1,53 @@
+{
+  "targets": {
+    "apps/gateway/src/delivery.ts": {
+      "before": "339e0962646ec280df0ddf877d9efb00c675361e6cd6aca1fa4bf8b6521201ee",
+      "after": "3904f57ec8bdd617f190fc88103652a63f9cd62209a6a77a8c2508854ba36c0c"
+    },
+    "apps/gateway/src/ledger.ts": {
+      "before": "e237bc55206433d24ef88bdfc4e097dfb23d57d07681adf6dd133b7be885f32c",
+      "after": "7bf246df5c373546742f70d7044bd37aaf8595267989435a3e31692e92750032"
+    },
+    "apps/gateway/test/delivery-managed.test.ts": {
+      "before": null,
+      "after": "6fe9fd4323c959b8e8f8055fea90d0d19f01d74701580238690cc8248b063a38"
+    }
+  },
+  "patchSHA256": "1ef4c8f48a79ccc0890ec66e19a42e59066a096c91dd4e67ce5c09e14d478863",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "--check",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-delivery-gate-impl-20261114/delivery-managed.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-delivery-gate-impl-20261114/delivery-managed.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/delivery-managed.test.ts"
+      ],
+      "exit": 0,
+      "seconds": 2.541
+    }
+  ],
+  "drift": []
+}

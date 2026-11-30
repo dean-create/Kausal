@@ -1,0 +1,30 @@
+{
+  "status": "candidate-awaiting-root-review",
+  "targets": 12,
+  "sourceFiles": 1352,
+  "sourceDrift": 0,
+  "baseline": {
+    "pass": 53,
+    "fail": 0,
+    "assertions": 367
+  },
+  "finalGate": {
+    "pass": 221,
+    "fail": 0,
+    "assertions": 1927,
+    "files": 20,
+    "seconds": 52.29,
+    "processExit": 0
+  },
+  "typesExit": 0,
+  "webTypesExit": 0,
+  "mutationsRejected": 3,
+  "independentReview": {
+    "pass": 3,
+    "fail": 0,
+    "assertions": 26
+  },
+  "realProviderCalls": 0,
+  "realCredentialReads": 0,
+  "actualRunnerGLMBindings": 2
+}

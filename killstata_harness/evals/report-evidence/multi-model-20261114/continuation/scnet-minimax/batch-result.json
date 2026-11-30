@@ -1,0 +1,66 @@
+{
+  "schema": "three_synthetic_tasks_batch_result",
+  "version": 1,
+  "scope": "real",
+  "authorizationRef": "user-http402-exception-20261114",
+  "provider": "minimax",
+  "model": "MiniMax-M3.1-Flash",
+  "baseURL": "https://api.scnet.cn/api/llm/v1",
+  "manifestSha256": "dd2d030b68b131d2baa26efb5fe9b40e4723af6ad9a7806960aeec00dcbe5851",
+  "expectedCases": [
+    "table_facts",
+    "causal_boundary",
+    "tool_readback"
+  ],
+  "attemptedCases": [
+    "table_facts"
+  ],
+  "pass": false,
+  "stopReason": "HTTP402_MODEL_STOP",
+  "globalOwnerBlocked": false,
+  "unknownUsageRequestIds": [
+    "059c81c2-a1d6-4349-88c0-ef8434eb92d8"
+  ],
+  "endingOutstandingReservation": 4016384,
+  "acknowledgedHttp402RequestIds": [
+    "9bc0e8bb-f226-46e4-9fc1-10262a479dd7",
+    "028d1e77-2ecb-4918-8321-7282394975a3",
+    "8b8f89de-c3e9-43a1-9862-40bc67161469",
+    "059c81c2-a1d6-4349-88c0-ef8434eb92d8"
+  ],
+  "actualUpstreamRequests": 1,
+  "knownTokensThisBatch": 0,
+  "durationMs": 14012,
+  "cases": [
+    {
+      "caseId": "table_facts",
+      "pass": false,
+      "failureCode": "UNKNOWN_OR_PENDING_USAGE",
+      "requests": 1,
+      "durationMs": 14001,
+      "result": "table_facts/result.json",
+      "cleanup": {
+        "worker": "exited",
+        "adapter": "closed",
+        "confirmed": true
+      },
+      "continuationStop": {
+        "globalOwnerBlocked": false,
+        "acknowledgedHttp402RequestIds": [
+          "9bc0e8bb-f226-46e4-9fc1-10262a479dd7",
+          "028d1e77-2ecb-4918-8321-7282394975a3",
+          "8b8f89de-c3e9-43a1-9862-40bc67161469",
+          "059c81c2-a1d6-4349-88c0-ef8434eb92d8"
+        ],
+        "currentCaseHttp402": true
+      }
+    }
+  ],
+  "evidenceLimits": [
+    "three_synthetic_tasks_only",
+    "not_research_correctness",
+    "not_full_capability",
+    "not_Web_or_cancellation_recovery",
+    "not_official_provider_acceptance"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "files": {
+    "engine/src/killstata_econometrics_engine/tables.py": "a41d82d96acda29504bcf954430cfc4fcf892d2a62c4a79d7b6742cc65e986cc",
+    "engine/tests/test_tables.py": "8a673ab252de1e199e7e19344e2c24327b4fc3bd0672d69961fbebbfc49a7dda"
+  },
+  "baselineFiles": 27,
+  "realProviderRequests": 0,
+  "scope": "cache key and once-only iterable materialization; no row identity or source attestation"
+}

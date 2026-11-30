@@ -1,0 +1,29 @@
+{
+  "scope": "S07 B foundations; collector pending",
+  "currentTargets": {
+    "apps/gateway/src/answer-receipts.ts": "99e3017e17c0284168a05958132a836ab6e219d874828652296716bd63be7367",
+    "apps/gateway/src/data-dictionary.ts": "90e248aa10228c95464a12dba370ede813bcf9d4e25540ccaadf65b6109cd653",
+    "apps/gateway/src/data-profile.ts": "ed08bb3403dc6c680cd193d629433d040b42afcd62e54ac4afbb3404707f1e00",
+    "apps/gateway/src/dictionary-service.ts": "9b20f8c2c2bf0286bacc9dccdcd84b720b6c1c43d242b06b8472a9695ee7cf92",
+    "apps/gateway/src/http.ts": "0fcd290b6aea63939e5f2183955190a25b7806e3e9d818be8805377a136a5a1d",
+    "apps/gateway/src/interaction-body.ts": "b5a3f5f1d6f5b53d9b7550338367f1241496c12f96cc26152e4f4bc4f48a6278",
+    "apps/gateway/src/runtime-identity.ts": "1aebf6d63e49cf86864bbba82d46d0c7788082a6ab9eba930ef5ced796819726",
+    "apps/gateway/src/worker.ts": "b284c58ddc8cd7730cc31514ac98e58f9ef95c1c20fa41d40f370a6645f8982d",
+    "apps/gateway/test/answer-receipts.test.ts": "1d6861274cf27f52153d3eb44a84053217597056249fc8ad244737160503fb00",
+    "apps/gateway/test/data-dictionary.test.ts": "12bef8c1d517be83030bdaf590e150dda47af14748888c4877fd36384320537e",
+    "apps/gateway/test/data-profile-existing.test.ts": "026f327dfaf702f507a32ae0892d5d9aac1e9e89f7d4f4e186c77b3243461d30",
+    "apps/gateway/test/interaction-body-http.test.ts": "3d6c08d0fc66747bec8dfa91c749e6b91b7df62c266bcae66041d3223816d1f7",
+    "apps/gateway/test/interaction-body.test.ts": "a64ef883a91b8093c0d7fec88d6e2855069dfeed51df87191d8157890b03941d",
+    "apps/gateway/test/runtime-identity.test.ts": "be28725a36eec00a867ac8fc765a74cfd123e03962dc612f24ff3edf58600918",
+    "apps/gateway/test/worker-managed-approval.test.ts": "e769e1ca5c312cc0f3a7100b19fa8f0f95c049bdbf13d9657351b1fb7a930c2c",
+    "apps/web/src/components/Interaction.tsx": "83f4f30470740ca8466279d84bdc7b1c74bcdfc0d0907d5425d0e0e5aa3f1ff2",
+    "apps/web/test/interaction-receipts.test.ts": "dd184d67afb9019caba53b09aa8ef526761bd53a5d58b5398a4101a0c50ee029",
+    "config/base-instructions.md": "ae858b32e3ea99628a0532d2df35bf480184979775dc08fd46e28ba0f3f25e83",
+    "config/compact-prompt.md": "48d8307deaa03cb7a4f6fad02f6f34e5eea8ac10ab52efbe73a55bdc1c37436f"
+  },
+  "providerCalls": 0,
+  "wholeSuiteClaimed": false,
+  "strictExit": 0,
+  "webBuildExit": 0,
+  "promptChangeScope": "new immutable workspace snapshots only; model effect pending S07 C/approved Provider"
+}

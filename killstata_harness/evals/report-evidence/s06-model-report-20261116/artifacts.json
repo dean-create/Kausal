@@ -1,0 +1,72 @@
+[
+  {
+    "path": "SUMMARY.md",
+    "bytes": 3875,
+    "sha256": "7501474b281aa08906250e451063c239ad4db32373725d898d2a439b8664d855"
+  },
+  {
+    "path": "backend-main.log",
+    "bytes": 1737,
+    "sha256": "51c909d05130deed68d9fdd5d9b44222d5be91d5f727afd1e064d3e0033c5dcf"
+  },
+  {
+    "path": "backend-review.md",
+    "bytes": 2465,
+    "sha256": "6ddeb91dcdec7bad5b9ea94b4a240237007fc9092697292e7310a085cebfb7a6"
+  },
+  {
+    "path": "engineering-evidence.json",
+    "bytes": 1302,
+    "sha256": "0efa26ffb41aced56b8c69f87aea72f29c94e3c50eeb08ef678a12f120d9df07"
+  },
+  {
+    "path": "excel-download.json",
+    "bytes": 125,
+    "sha256": "01361088c54b41f8da6a66bb783d9c06f0c4fa672a0e915922b8d2a7e09e3d62"
+  },
+  {
+    "path": "provenance.json",
+    "bytes": 2186,
+    "sha256": "d7c5d60d5e2a4aca8db2b18051e5f8b98b47643dea6b8db3e310e67011802a5e"
+  },
+  {
+    "path": "schema-boundary.md",
+    "bytes": 590,
+    "sha256": "62ae370def94e4cd543c082e2c5a885bade2adeec91c233820a92f42f180db99"
+  },
+  {
+    "path": "source-pins.json",
+    "bytes": 1732,
+    "sha256": "912b5cd873614abb56726067d8b0d0d39b926a5839bdfc1085d1d4a2932d0672"
+  },
+  {
+    "path": "strict-baseline.json",
+    "bytes": 5133,
+    "sha256": "67f6185a84a48642e93b20e1e122ba748a5f5102346e2252cec0e65fc9365046"
+  },
+  {
+    "path": "ui-main.log",
+    "bytes": 721,
+    "sha256": "0479a3d8a9237177da336f9487989716303836ea97e6b15e969ed670190e3f8c"
+  },
+  {
+    "path": "ui-review.md",
+    "bytes": 2246,
+    "sha256": "e159cb967e55cd04de1a997ac860f1085f2ffad01c18536a20a4a77ad8b34512"
+  },
+  {
+    "path": "web-build.log",
+    "bytes": 1014,
+    "sha256": "30668dfbeefdb3379c88ffeb28b7cc89f6a901f34e6bbb0d022052522f4ad6d9"
+  },
+  {
+    "path": "web-independent-audit.json",
+    "bytes": 440,
+    "sha256": "6eb2d2e9b3063adcb746647254545fec5fb85c12fe1cc29e8fc42f5704e08f50"
+  },
+  {
+    "path": "web375.json",
+    "bytes": 236,
+    "sha256": "72cd1977b8a408e55b4ecd51bd09bc22023a3ea35b69baafb855cdd5f5257828"
+  }
+]

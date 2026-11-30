@@ -1,0 +1,45 @@
+{
+  "targets": {
+    "evals/runner/budget.ts": {
+      "before": "8c22d8688cec8889e28b7620415e37eb3e0ca6c1258ebed59b1cf1df6bf4c1c7",
+      "after": "38714871a5a5d86d8110933fca062601006f75718fb602951114f9afd321fa73"
+    },
+    "evals/runner/experiment.ts": {
+      "before": "5b38cf07c977a2a334f618ff83e8c3541c3a317f46b519e1e1188c0f850a1224",
+      "after": "43d94b59032464fc4e20e877d2d1a68c3359bbfc99af7bdc41761a70216c55fa"
+    },
+    "evals/runner/budget-uncapped.test.ts": {
+      "before": null,
+      "after": "b7f9146e237bb00a330a1c2a9aea7de4d98c6896773c9384881cfc8c0f847d3c"
+    },
+    "evals/runner/experiment-uncapped.test.ts": {
+      "before": null,
+      "after": "acff16f204a2de14454fb80e2c9aa487ed7b72c51719898d400408dbbae25294"
+    }
+  },
+  "patchSha256": "4add9d74e3169ffa0b7ac4b3629e5b9c60d46174a33f1ac2d7777d23cecaa58e",
+  "oldBaselineFiles": 1265,
+  "unrelatedWebDriftExcluded": [
+    "apps/web/CLAUDE.md",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u63d0\u793a\u4e0e\u6807\u8bb0.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u63d0\u95ee\u4e0e\u5ba1\u6279.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u65b9\u6848.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u6a21\u578b\u7ed3\u679c\u5361.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u7528\u6237\u4e0e\u56de\u7b54.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u8fc7\u7a0b\u6b65\u9aa4.png",
+    "apps/web/e2e/fixtures/visual/dark-375-\u6574\u9875.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u63d0\u793a\u4e0e\u6807\u8bb0.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u63d0\u95ee\u4e0e\u5ba1\u6279.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u65b9\u6848.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u6a21\u578b\u7ed3\u679c\u5361.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u7528\u6237\u4e0e\u56de\u7b54.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u8fc7\u7a0b\u6b65\u9aa4.png",
+    "apps/web/e2e/fixtures/visual/light-375-\u6574\u9875.png",
+    "apps/web/e2e/gallery.e2e.ts",
+    "apps/web/src/Gallery.tsx",
+    "apps/web/src/components/Thread.tsx",
+    "apps/web/src/runClock.ts"
+  ],
+  "relatedDrift": [],
+  "realOwnerInitialized": false
+}

@@ -1,0 +1,44 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "d06-unbalanced-gap-winsor",
+  "tier": "core",
+  "category": "dirty-excel",
+  "title": "非平衡断档面板与极端异常值上下1%缩尾后双向FE聚类回归",
+  "methods": ["panel_fe_regression"],
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "d06_panel_gaps.xlsx",
+      "path": "../../../datasets/public-synth/dirty_excel/d06_panel_gaps.xlsx",
+      "sha256": "a9348363bf18589704eb92a90f187b9a509c2a274d796d14a63a011e72ff875c",
+      "read_spec": {
+        "sheet": "县域面板",
+        "headerRows": 1,
+        "nameRow": 1,
+        "namesMode": "row",
+        "footerRows": 0,
+        "textColumnIndexes": [0]
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "缩尾|异常|分位|非平衡|断档",
+        "answer": "确认保留全部非平衡面板有效行，对固定资产投资增速和地方债务率在全样本层面按 1% 与 99%（线性插值）缩尾后再回归。"
+      },
+      {
+        "match": "聚类|固定效应|标准误|主规格",
+        "answer": "确认加入县域代码与年份双向固定效应，并按县域代码聚类计算稳健标准误。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/d06-unbalanced-gap-winsor/oracle.json",
+  "limits": {
+    "wallclock_s": 300,
+    "max_turns": 16
+  }
+}

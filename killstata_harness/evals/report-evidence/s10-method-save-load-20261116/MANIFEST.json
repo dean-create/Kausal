@@ -1,0 +1,9 @@
+{
+  "purpose": "S10 save/enable/search/read/materialize real Web and Native, local fake upstream only",
+  "maxLocalModelRequests": 4,
+  "maxNative": 1,
+  "researchPython": 0,
+  "remoteProvider": 0,
+  "maxMs": 900000,
+  "stop": "unexpected model request, execution, source drift or 15-minute deadline"
+}

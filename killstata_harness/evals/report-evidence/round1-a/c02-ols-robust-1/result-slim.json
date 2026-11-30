@@ -1,0 +1,40 @@
+{
+ "id": "c02-ols-robust",
+ "failure": null,
+ "turns": 1,
+ "elapsedS": 87,
+ "usage": {
+  "total": {
+   "totalTokens": 233641,
+   "inputTokens": 225325,
+   "cachedInputTokens": 210432,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 8316,
+   "reasoningOutputTokens": 1331
+  },
+  "last": {
+   "totalTokens": 24322,
+   "inputTokens": 23931,
+   "cachedInputTokens": 23552,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 391,
+   "reasoningOutputTokens": 0
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "interactions": [],
+ "deliveries_chronological": [
+  {
+   "status": "mismatch",
+   "reason": "1 个文件与交付的不一致：report.md",
+   "stderrTail": ""
+  },
+  {
+   "status": "reproduced",
+   "reason": "11 个文件的内容与交付的逐字节一致",
+   "stderrTail": ""
+  }
+ ],
+ "finalText_head": "已完成。\n\n**主规格**：用混合 OLS 把 y 对 x、z 做回归，并采用 HC1 异方差稳健标准误。实际样本为 200 家企业、2010–2019 年的 2000 个观测；面板平衡，没有缺失值。\n\n**结果**\n- **x 的系数 = 1.1320，稳健标准误 0.0370，t = 30.62，p < 0.001，95% CI [1.0595, 1.2045]**，因此在 1% 水平上显著。\n- z 的系数 = 0.3703（标准误 0.0454，p < 0.001），同样显著。\n- R² = 0.347。\n\n**稳健性检查**\n- HC3：x 的 SE 为 0.0371，结论不变。\n- 按企业聚类（200 个聚类）：x 的 SE 为 0.0557，仍然 p < 0.001。\n- 企业 + 年份双向固定效应、企业聚类：x 系数降至 **0.5045**（SE 0.0239，p < 0.001），z 为 0.3985。\n\n**需要留意的实质问题**：是否加入企业固定效应会明显改变 x 的系数大小（1.132 → 0.504）。混合 OLS 的估计混合了企业之间的差异与企业内部的变化；固定效应只使用企业内部随年份变化的信息。你的问题表述是“y 对 x 和 z 做回归”，所以我把它作为主规格；如果研究目标是同一企业内部 x 变化的影响，应以固定效应结果为准。\n\n以上均为条件相关关系"
+}

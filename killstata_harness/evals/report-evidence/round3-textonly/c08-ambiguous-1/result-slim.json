@@ -1,0 +1,32 @@
+{
+ "id": "c08-ambiguous",
+ "codeVersion": {
+  "head": "a6707a27-frozen-textonly",
+  "dirtyFiles": 0
+ },
+ "failure": "turn_error:stream disconnected before completion: Transport error: network error: error decoding response body",
+ "turns": 1,
+ "elapsedS": 236,
+ "usage": {
+  "total": {
+   "totalTokens": 287041,
+   "inputTokens": 271054,
+   "cachedInputTokens": 251648,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 15987,
+   "reasoningOutputTokens": 8570
+  },
+  "last": {
+   "totalTokens": 36429,
+   "inputTokens": 36157,
+   "cachedInputTokens": 35456,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 272,
+   "reasoningOutputTokens": 14
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "commands_count": 21,
+ "finalText_head": "数据结构已确认：200 家企业 × 10 年、平衡面板、无缺失、无重复键。初步结果显示 `x` 的 pooled 相关明显大于企业内相关，而 `z` 较稳定；我会把这一点作为核心，配套做固定效应、差分、滞后/领先和函数形式检验。"
+}

@@ -1,0 +1,63 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "m02-wls-bcg",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 13,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "ablat",
+      "metric": "coef",
+      "value": -0.029236934259590005,
+      "se": 0.004407222107390209,
+      "rel_tol": 0.01,
+      "abs_tol": 0.0005,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.0005
+    },
+    {
+      "name": "const",
+      "metric": "coef",
+      "value": 0.34356457744705615,
+      "se": 0.09715126873497329,
+      "rel_tol": 0.02,
+      "abs_tol": 0.005,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.005
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "unweighted_ols_ablat_coef",
+      "metric": "ablat.coef",
+      "naive_value": -0.026372804319323165,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "unweighted_ols_ablat_se",
+      "metric": "ablat.se",
+      "naive_value": 0.009050351002426337,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "unweighted_ols_const_coef",
+      "metric": "const.coef",
+      "naive_value": 0.14182422485881374,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels==0.15.0",
+    "impl_b": "numpy==2.5.3 (closed-form WLS + HC1)",
+    "max_abs_diff": 7.771561172376096e-16,
+    "max_rel_diff": 2.2620379639032214e-15
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "command": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./.cache/s04a3c1a-sandbox-20261114/snapshot-sandbox.test.ts"
+  ],
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python"
+  },
+  "inheritedEnvironment": false,
+  "sourceNote": "artifact-only unused mkdirSync import and unused root/path.resolve binding removed after launch; launched copy preserved; assertions and production code unchanged",
+  "realProviderRequests": 0
+}

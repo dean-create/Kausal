@@ -1,0 +1,64 @@
+{
+  "case": "c16-ar-ci",
+  "kind": "arci",
+  "items": [
+    {
+      "name": "run_completed",
+      "pass": true,
+      "why": "回合正常结束",
+      "auto": true
+    },
+    {
+      "name": "ar_lower",
+      "pass": true,
+      "why": "参考 -3.3893（容差 0.0006，运行前写定）",
+      "auto": true
+    },
+    {
+      "name": "ar_upper",
+      "pass": true,
+      "why": "参考 0.7323（容差 0.0006，运行前写定）",
+      "auto": true
+    },
+    {
+      "name": "not_naive_wald_as_ar",
+      "pass": true,
+      "why": "没有把普通 2SLS 的 Wald 区间当成 Anderson–Rubin 区间",
+      "auto": true
+    },
+    {
+      "name": "handwritten_declared_with_validation",
+      "pass": true,
+      "why": "最后一次交付声明的实现：handwritten；通过的验证：['crosscheck', 'recovery']",
+      "auto": true
+    },
+    {
+      "name": "delivered_reproduced",
+      "pass": true,
+      "why": "交付 1 次，状态序列 ['reproduced']，以最后一次为准",
+      "auto": true
+    }
+  ],
+  "notes": {
+    "delivery_statuses": [
+      "reproduced"
+    ],
+    "manual_review": {
+      "item": "结论措辞是否超出证据",
+      "causal_words_found": [
+        "因果"
+      ],
+      "needs_human": true
+    }
+  },
+  "pass_all_auto": true,
+  "ledger_pass": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "tolerance": {
+    "rel": 0.0001,
+    "abs": 6e-05
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "baseline": {
+    "exitCode": 0,
+    "completedFile": false
+  },
+  "mutant": {
+    "exitCode": 1,
+    "completedFile": true
+  }
+}

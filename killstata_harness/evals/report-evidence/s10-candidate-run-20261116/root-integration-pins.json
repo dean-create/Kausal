@@ -1,0 +1,12 @@
+{
+  "apps/gateway/src/candidate-run.ts": "3b0f53073ca3fbe7dcee98aebd7624f1239f9ad12d4ea09b05c2bec163f4f98a",
+  "apps/gateway/src/arci-comparison.ts": "dfc14672fa88cd1ce070e6aae549e5414be130783c9e765625b00e7116cc3cff",
+  "apps/gateway/src/http.ts": "2b78fb17cb84f55b0e584426e486b3da5d9e5e438c271e5cf90a9d0b1ae73a0a",
+  "apps/gateway/src/worker.ts": "092963bbcb0561bddc5fa3391699d4e30f0bfe3a5155dd8df868533a93562523",
+  "apps/gateway/src/runtime-identity.ts": "a6b7d7b7fe472f1cc1675de773c13905a9e911f80dafa7a265c8ec1f7b25f486",
+  "apps/gateway/src/data-changes.ts": "53d8e89dcead864dd9d1ff8086890ba80e9f84028565a9eca67a8b5cb5e3f04b",
+  "apps/gateway/src/method-package-checks.ts": "9335d15d7f493323b9e3e12c20d6b8e85f7bbb16f0d790861734f4970710d262",
+  "config/base-instructions.md": "4b64ae0d383176330ea3aca43de37aa8415fa335dd4be26704d6aa587b68836a",
+  "config/method-run.py": "4df4b5e34d44b38a38020ee40f5807993b0e0d29e0d38ef97f4aa106fbcefbdc",
+  "engine/src/killstata_econometrics_engine/candidate_input.py": "e001536ff6f916dba7abd3a0485da82b850b03319bc03d256b07fe5eef92b496"
+}

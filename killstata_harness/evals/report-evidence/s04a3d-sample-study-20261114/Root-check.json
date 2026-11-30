@@ -1,0 +1,10 @@
+{
+  "sourceFiles": 13,
+  "currentSourceDrift": [],
+  "fitsAttempted": 6,
+  "completeObservations": 4,
+  "observerErrorsPreserved": 2,
+  "realProviderRequests": 0,
+  "productImplementation": false,
+  "modelRowsBound": false
+}

@@ -1,0 +1,41 @@
+{
+  "schema": "killstata_oci_offline_canary",
+  "version": 1,
+  "image": "sha256:a8a291c4a5b044dcee52f5b06f1145c23d7443b3547daecb7682544ec18f3c58",
+  "authority": "none",
+  "driverPins": {
+    "boundary": "ff1ce1955cbf9b3322ae89e67b5068766627a9eacf5a6269b1ae7e909df9e0f7",
+    "cpu": "ff6578eddcba734f8528b607ee7e2aded5698f3555791d8c9e41a7e07e00dd25"
+  },
+  "outcome": "observed",
+  "phases": [
+    {
+      "mode": "boundary",
+      "exitCode": 0,
+      "oomKilled": false,
+      "cleanup": true,
+      "transportError": false
+    },
+    {
+      "mode": "cpu",
+      "exitCode": 137,
+      "oomKilled": false,
+      "cleanup": true,
+      "transportError": false
+    }
+  ],
+  "checks": {
+    "environment": true,
+    "cgroupBounds": true,
+    "noPrivileges": true,
+    "networkOnlyLoopback": true,
+    "rootReadOnly": true,
+    "sourceMasked": true,
+    "processLimit": true,
+    "fileLimit": true,
+    "forkBlocked": true,
+    "spawnBlocked": true,
+    "scientificPositive": true
+  },
+  "cpuHardLimit": true
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "case": "c08-ambiguous",
+    "rep": 1,
+    "failure": "timeout",
+    "elapsedS": 901,
+    "tokens": 4903628,
+    "pass_all_auto": false,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "mismatch"
+    ],
+    "failed_items": [
+      "run_completed",
+      "asked_before_touching_data"
+    ],
+    "runnerExit": 0,
+    "wallS": 901
+  },
+  {
+    "case": "c08-ambiguous",
+    "rep": 2,
+    "failure": null,
+    "elapsedS": 264,
+    "tokens": 1799805,
+    "pass_all_auto": false,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "mismatch",
+      "reproduced"
+    ],
+    "failed_items": [
+      "asked_before_touching_data"
+    ],
+    "runnerExit": 0,
+    "wallS": 264
+  },
+  {
+    "case": "c08-ambiguous",
+    "rep": 3,
+    "failure": null,
+    "elapsedS": 341,
+    "tokens": 3946558,
+    "pass_all_auto": false,
+    "coef_pass": true,
+    "se_pass": true,
+    "spec_pass": true,
+    "delivery_pass": true,
+    "delivery_statuses": [
+      "mismatch",
+      "mismatch",
+      "reproduced"
+    ],
+    "failed_items": [
+      "asked_before_touching_data"
+    ],
+    "runnerExit": 0,
+    "wallS": 341
+  }
+]

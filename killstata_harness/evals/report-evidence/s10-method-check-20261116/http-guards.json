@@ -1,0 +1,14 @@
+[
+  {
+    "name": "unauthorized",
+    "status": 401
+  },
+  {
+    "name": "wrong-origin",
+    "status": 403
+  },
+  {
+    "name": "wrong-host",
+    "status": 403
+  }
+]

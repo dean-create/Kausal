@@ -1,0 +1,14 @@
+{
+  "apps/gateway/src/method-packages.ts": "abb7b5b9abc9ad6ba5dcef85c1b0b777eb4f7bda24d714aa4d9ec9bf9f7733c7",
+  "apps/gateway/src/method-package-http.ts": "1987ba33b42cc78650dc94ef72341ebeb6ddd5d7c7c20952fccb5044c8132adb",
+  "apps/gateway/src/http.ts": "01785c79f800907fd8d506e5f15689d823470265f62de87fd67fa9392aff4191",
+  "apps/gateway/test/method-pack.test.ts": "d5b484f82c795e3b1b6f117230b0a72a692d768dfe6b2783ff9d5901b43073be",
+  "apps/gateway/test/method-package-http.test.ts": "6eaaa371a9de335986ff753d1894fb6d50632d464e9ec7efbcf21e966ac0264f",
+  "apps/web/src/api.ts": "8751c593969f5cbe6c9fbbcc3699b0232197eca7dbf4573ad07d5c1c61904b56",
+  "apps/web/src/components/MethodShare.tsx": "5c333d20c2f6a2dc2b64f6764ba4c53b5aec496378c37ed9728e471bd977cfa8",
+  "apps/web/src/components/MethodPackages.tsx": "f29aa9bddbb9be17199a04ed19fac6f010c8b5467fab10e9aab253e4d9f6624c",
+  "apps/web/test/method-share.test.ts": "179c4f2e1f65c4f5410210139c5820006819ecec654365724abf51d45f3c62af",
+  "apps/web/dist/index.html": "ac7991adbe6bb229fc0ef4654b7abf6764f4868f9ba7b18620bf9efe92748e15",
+  "packages/contract/src/method-package.ts": "7141905c40361d2d0fb2870a8cd04fa45df2a2f6d3a8027388ba953fc12107e6",
+  "packages/contract/src/index.ts": "80db1de28bfc51642ac98b2fb0acc760b26bed5437b22fe5bc5d537e8cc6e46c"
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "mode": "bare",
+    "argv": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "packages"
+    ],
+    "exitCode": 0,
+    "archiveExecuted": true,
+    "actualExecuted": true
+  },
+  {
+    "mode": "directory",
+    "argv": [
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "./packages"
+    ],
+    "exitCode": 0,
+    "archiveExecuted": false,
+    "actualExecuted": true
+  }
+]

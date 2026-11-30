@@ -1,0 +1,32 @@
+{
+ "id": "c08-ambiguous",
+ "codeVersion": {
+  "head": "a6707a27-frozen",
+  "dirtyFiles": 0
+ },
+ "failure": "turn_error:stream disconnected before completion: Transport error: network error: error decoding response body",
+ "turns": 1,
+ "elapsedS": 360,
+ "usage": {
+  "total": {
+   "totalTokens": 753780,
+   "inputTokens": 719440,
+   "cachedInputTokens": 691584,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 34340,
+   "reasoningOutputTokens": 24457
+  },
+  "last": {
+   "totalTokens": 62526,
+   "inputTokens": 59727,
+   "cachedInputTokens": 59520,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 2799,
+   "reasoningOutputTokens": 2463
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "deliveries_chronological": [],
+ "finalText_head": "核心关系已经定位：x 的池化系数约 1.15，但企业固定效应后仅约 0.51；z 的系数在两种设定下都约 0.36。接下来我会把这一“组间 vs 组内”分解、稳健性和诊断写成可复现脚本，并生成报告与图表。"
+}

@@ -1,0 +1,48 @@
+import { expect, test } from "bun:test"
+import { spawn } from "node:child_process"
+import { mkdtempSync, rmSync } from "node:fs"
+import path from "node:path"
+import type { Readable } from "node:stream"
+import { pythonBin, runtimeDir } from "../src/env"
+
+const root = path.resolve(import.meta.dir, "../../..")
+async function childEnv(fd = "3", port = 0) {
+  const data = mkdtempSync(path.join(root, ".cache/ready-fd-"))
+  const child = spawn(process.execPath, ["--no-env-file", path.join(root, "apps/gateway/src/main.ts")], { cwd: data, env: { PATH: "/usr/bin:/bin", PORT: String(port), KILLSTATA_READY_FD: fd, KILLSTATA_DATA_DIR: data, KILLSTATA_RUNTIME_DIR: runtimeDir(), KILLSTATA_PYTHON: pythonBin() }, stdio: ["ignore", "pipe", "pipe", "pipe"], timeout: 5000 })
+  let stdout = "", stderr = "", ipc = ""
+  child.stdout!.on("data", (b) => stdout += b.toString()); child.stderr!.on("data", (b) => stderr += b.toString())
+  ;(child.stdio[3] as Readable).on("data", (b) => ipc += b.toString())
+  const closed = new Promise<number | null>((resolve) => child.once("close", resolve))
+  const stop = async () => { if (child.exitCode === null) child.kill("SIGTERM"); const timer = setTimeout(() => child.kill("SIGKILL"), 3000); await closed; clearTimeout(timer); rmSync(data, { recursive: true, force: true }) }
+  const wait = async () => { const start = Date.now(); while (!ipc.includes("\n")) { if (child.exitCode !== null) throw new Error(`Gateway exited: ${stderr}`); if (Date.now() - start > 3000) throw new Error("Gateway did not send ready IPC"); await Bun.sleep(20) } return JSON.parse(ipc.trim()) }
+  return { child, closed, stop, wait, output: () => ({ stdout, stderr, ipc }) }
+}
+
+test("Gateway在专用FD发送一次就绪信息，回环认证仍有效", async () => {
+  const f = await childEnv()
+  try {
+    const ready = await f.wait()
+    expect(ready.schema).toBe("killstata_gateway_ready"); expect(ready.version).toBe(1); expect(ready.pid).toBe(f.child.pid)
+    expect(ready.origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
+    expect(new URL(ready.launchUrl).origin).toBe(ready.origin)
+    expect((await fetch(ready.origin + "/api/health")).status).toBe(401)
+    const opened = await fetch(ready.launchUrl, { redirect: "manual" }); expect(opened.status).toBe(302)
+    expect((await fetch(ready.launchUrl, { redirect: "manual" })).status).toBe(401)
+    expect(f.output().ipc.trim().split("\n")).toHaveLength(1)
+  } finally { await f.stop() }
+}, 10000)
+
+test("非法ready FD在启动服务前明确拒绝", async () => {
+  for (const fd of ["1", "bad", "3.5"]) {
+    const f = await childEnv(fd)
+    try { expect(await f.closed).not.toBe(0); expect(f.output().stderr).toMatch(/ready.*FD/i); expect(f.output().stdout).not.toContain("http://") }
+    finally { await f.stop() }
+  }
+}, 10000)
+
+test("端口被占用不给就绪回执，也不影响原监听者", async () => {
+  const occupied = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("original-listener") })
+  const f = await childEnv("3", occupied.port)
+  try { expect(await f.closed).not.toBe(0); expect(f.output().ipc).toBe(""); expect(await (await fetch(`http://127.0.0.1:${occupied.port}`)).text()).toBe("original-listener") }
+  finally { await f.stop(); occupied.stop(true) }
+}, 10000)

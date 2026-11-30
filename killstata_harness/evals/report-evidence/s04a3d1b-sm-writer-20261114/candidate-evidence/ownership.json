@@ -1,0 +1,10 @@
+{
+  "root": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1b-sm-writer-bliz7ghc",
+  "real_tree_read_only": true,
+  "production_scope": [
+    "engine/src/killstata_econometrics_engine/save_result.py:_add_v2_fields"
+  ],
+  "new_tests": [
+    "engine/tests/test_result_model_sample_statsmodels.py"
+  ]
+}

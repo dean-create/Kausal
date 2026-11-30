@@ -1,0 +1,21 @@
+{
+  "targeted": {
+    "exitCode": 0,
+    "seconds": 0.065,
+    "pass": 13,
+    "fail": 0,
+    "assertions": 170
+  },
+  "strict": {
+    "exitCode": 0,
+    "seconds": 0.546
+  },
+  "sourceDrift": [],
+  "verifiedFiles": 4,
+  "providerRequests": 0,
+  "patchSHA256": "696f69671e5484543621689882da37038162a1ba3b3c863e510706ab7b9a2a86",
+  "independentCases": 3,
+  "keyFindings": [],
+  "readOnlyDTODependencies": 2,
+  "reviewTestSHA256": "f8b6f4d9cb68dfff1013e60aeaea05b03b6dee9cdd5f638c01423c895f6be2b8"
+}

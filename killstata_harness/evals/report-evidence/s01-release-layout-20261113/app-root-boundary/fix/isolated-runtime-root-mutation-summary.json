@@ -1,0 +1,12 @@
+{
+  "mutation": "remove-runtime-root-deny-from-generated-config-only",
+  "sourceRoot": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/isolated-app-boundary-mutation-tzvEK2/harness",
+  "productionSha256Before": "0cc70196ddc0864c015e221b434e0a551bdaadefe88cae009ebeb745123bc530",
+  "exitCode": 1,
+  "controlFileWritesChangedHash": 4,
+  "modelRequests": 0,
+  "status": "passed",
+  "productionSha256After": "0cc70196ddc0864c015e221b434e0a551bdaadefe88cae009ebeb745123bc530",
+  "productionUnchanged": true,
+  "sourceFixtureRemoved": true
+}

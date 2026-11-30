@@ -1,0 +1,42 @@
+{
+ "id": "c01-describe",
+ "codeVersion": {
+  "head": "1b687616",
+  "dirtyFiles": 0
+ },
+ "failure": null,
+ "turns": 1,
+ "elapsedS": 182,
+ "usage": {
+  "total": {
+   "totalTokens": 450255,
+   "inputTokens": 435407,
+   "cachedInputTokens": 421120,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 14848,
+   "reasoningOutputTokens": 4471
+  },
+  "last": {
+   "totalTokens": 29193,
+   "inputTokens": 28397,
+   "cachedInputTokens": 28160,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 796,
+   "reasoningOutputTokens": 16
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "commands_count": 18,
+ "deliveries_chronological": [
+  {
+   "status": "failed",
+   "reason": "入口脚本在干净目录中运行失败（退出码 1）。常见原因：依赖了输出目录里已有的文件、使用了绝对路径写入或需要联网。"
+  },
+  {
+   "status": "reproduced",
+   "reason": "5 个文件的内容与交付的逐字节一致"
+  }
+ ],
+ "finalText_head": "已完成检查，交付文件已冻结，并已在干净目录中复现（5 个结果文件逐字节一致）。\n\n## 基本情况\n\n| 项目 | 结果 |\n|---|---|\n| 观测数 | 2000 |\n| 企业数 | 200（编号 0–199） |\n| 年份 | 2010–2019，共 10 年 |\n| 面板 | 完全平衡，200×10；`(firm, year)` 重复 0，年份断档 0 |\n| 变量 | `y`、`x` 两个连续变量，另有 `firm`、`year` 两个标识 |\n\n## 描述统计\n\n| 变量 | n | 缺失 | 均值 | 标准差 | 最小值 | 中位数 | 最大值 |\n|---|---:|---:|---:|---:|---:|---:|---:|\n| y | 2000 | 0 (0%) | -0.448 | 2.265 | -7.986 | -0.385 | 6.469 |\n| x | 18"
+}

@@ -1,0 +1,28 @@
+{
+  "baseline": {
+    "apps/gateway/src/gateway-experiment.ts": "83ff2b6f02678be92bf3d911c4d9439ffc4acb6808a2d35c5a223a2e2fdccec1",
+    "apps/gateway/src/http.ts": "203a1041121998533b99e6cc4c7aa5418aa39ec5cd26fcb2321ba85c02018021",
+    "apps/gateway/src/probe-target.ts": "a55af6988613098e6e1822eaa47c33784afce705617580e9b260238f0ed439a6",
+    "apps/gateway/test/probe-target.test.ts": "3d8a508c079b925fbfc1e9fb1477714ceea3c2e84881823134ac1b844aacdf74",
+    "evals/runner/experiment-cli.test.ts": "2912c0cbdbb266b0a6e7f0228b4e60a5c93b4437517b07f58d27832c673c6120",
+    "evals/runner/experiment-cli.ts": "715f32626f15fb9af12e7b7a37b9ac0db1857a53b99e32f2980eb4e52b3c1d79",
+    "evals/runner/experiment.ts": "43d94b59032464fc4e20e877d2d1a68c3359bbfc99af7bdc41761a70216c55fa",
+    "evals/runner/run-all.ts": "33ad987657d436aff408f1d62bd9627dcb13e2e0fe67a7c777c22434459c2001",
+    "evals/runner/run-one.ts": "23b49fdc8f67d1864522cfbbe37cad1805574c6643d12f3573ffdc37bfd4cfbc",
+    "evals/runner/runner.test.ts": "454b9802cf3d8d28bd810aea79fbdbc559438b92b1b9ed4d72eb6d4e3bff26fe"
+  },
+  "candidate": {
+    "apps/gateway/src/gateway-experiment.ts": "37f0d3c7abc2862476c00281d45b90644353c501063638184a62bf5caea60542",
+    "apps/gateway/src/http.ts": "c7aac62865004538265dc7f753473e6439b839f6f4b364df32866d5767843270",
+    "apps/gateway/src/probe-target.ts": "3284ed1ccf4a081603f8df35a406e6a30b6ee460d41db4fc0551f2e4a69e8c3f",
+    "apps/gateway/test/probe-target.test.ts": "55fe1e485fc38648e3b30c52064cbea6599f854253cda8023234d5fa5d41e2d4",
+    "evals/runner/experiment-cli.test.ts": "fad2f2462d2ea0edb4c6061bb9ebe3e69c87974b6f55c2117c4816ab0a372a00",
+    "evals/runner/experiment-cli.ts": "0bb1e98d2554427a463a1fcb8fcfcda2938d1b932d5f7f9e498703fd9728d3f7",
+    "evals/runner/experiment-forwarding.test.ts": "bd60abbb81338c45554baf77c84fd1ba04f6b75ce7f6bf06ce8a8134a3f81598",
+    "evals/runner/experiment-target.test.ts": "1f2ee0777c1bb443fbf0455dd11d19df8ca4bfa22750cac482da133367124041",
+    "evals/runner/experiment.ts": "4a296b7ecbfd13d2e6b8fc0133c579617863838ddc328ab1a868839108cc1551",
+    "evals/runner/run-all.ts": "38741f8758bbc68d70a382e3fd8f886b7daa9616dbdd267fc06123c7e6c9b617",
+    "evals/runner/run-one.ts": "c73a50918bce075c8b6173dd12e8eba6701ccbc5ed8f9ed2d72cc3e2d55b0a1d",
+    "evals/runner/runner.test.ts": "0b4ec5ce70cb79834c8cfeade0acc3ae8bae568b24926b2ad8c33404e15d3331"
+  }
+}

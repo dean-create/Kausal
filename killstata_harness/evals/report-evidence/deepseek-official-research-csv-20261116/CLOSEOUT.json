@@ -1,0 +1,21 @@
+{
+  "label": "csv",
+  "completeSuccess": false,
+  "failure": "turn_error:模型服务报错：Incomplete response returned, reason: max_output_tokens",
+  "manifestSha256": "9a0063a4d189598547871ee5c9b31ecfa398e180bf500c7437ae061c6f45e84c",
+  "newRequests": 9,
+  "knownTokens": 120362,
+  "totalKnownSpent": 154882,
+  "seq": 59,
+  "newUnknown": 0,
+  "oldUnknown": 5,
+  "outstandingReservation": 5020480,
+  "pending": 0,
+  "cleanupConfirmed": true,
+  "sourceDrift": [],
+  "originalPrefixPreserved": true,
+  "credentialLeakHits": [],
+  "strictFailure": "score_v2_run_failed",
+  "excelAllowed": false,
+  "retryAllowed": false
+}

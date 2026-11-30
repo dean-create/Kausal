@@ -1,0 +1,57 @@
+{
+  "targeted": {
+    "exitCode": 0,
+    "seconds": 0.984,
+    "pass": 18,
+    "fail": 0,
+    "assertions": 184
+  },
+  "strict": {
+    "exitCode": 0,
+    "seconds": 1.186
+  },
+  "combinedSources": 12,
+  "sourceDrift": [],
+  "nativeRequests": 5,
+  "children": [
+    {
+      "pid": 62749,
+      "exitCode": 0,
+      "signalCode": null
+    },
+    {
+      "pid": 62882,
+      "exitCode": 0,
+      "signalCode": null
+    },
+    {
+      "pid": 62928,
+      "exitCode": 0,
+      "signalCode": null
+    },
+    {
+      "pid": 63031,
+      "exitCode": 0,
+      "signalCode": null
+    }
+  ],
+  "permissionPositive": {
+    "exitCode": 0,
+    "stdout": "review-public-control",
+    "stderr": ""
+  },
+  "permissionNegative": {
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "cat: /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instruction-review-20261114/source/.cache/independent-review-wK68Rr/data/workspaces/be662ac8-bdf2-4a3f-b54e-f3adfc328aad/codex-home/harness-threads/01a1db34-84d5-7692-b260-573d27a549ab.json: Operation not permitted\n"
+  },
+  "providerRequests": 0,
+  "strictInitialFixtureFailure": {
+    "exitCode": 2,
+    "reason": "review copy omitted launcher process-group.ts; original log retained; only read-only support copied"
+  },
+  "reviewTestSHA256": "8f8a0aad95279bb880394553fad18da036670b3cba682c0a554feb15122e8290",
+  "callerPatchSHA256": "af906bc0a60ec662b602b980c767682803681ff647b89d11a6fe46044f7c7b91",
+  "storagePatchSHA256": "f4a9cf33d1bca4a0f755a3673b3a9ff8a71e69063d25edd2a5c4eb846cb30713",
+  "keyFindings": []
+}

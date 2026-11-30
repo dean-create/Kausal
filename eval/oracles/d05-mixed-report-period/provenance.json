@@ -1,0 +1,15 @@
+{
+  "case_id": "d05-mixed-report-period",
+  "builder": "build_oracle.py",
+  "inputs": [
+    {
+      "path": "datasets/public-synth/dirty_excel/d05_fin_reports.xlsx",
+      "sha256": "7af440cecf1c6eb6786d766c77098c2ffac37c55547fb3df100e6786295818c8"
+    }
+  ],
+  "formula": "净资产收益率 ~ ESG评分 + 资产负债率 + 企业规模 | 企业代码 + 会计年度",
+  "vcov": {
+    "CRV1": "企业代码"
+  },
+  "cleaning": "Filter 报告期类型 == '年报' (12-31), sort by 版本号 ascending and deduplicate (企业代码, 会计年度) keeping last."
+}

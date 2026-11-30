@@ -1,0 +1,32 @@
+{
+  "files": 1352,
+  "ownSourceDrift": [],
+  "candidateDrift": [],
+  "realTargetBaselineDrift": [],
+  "authorMutationAudit": [
+    {
+      "name": "prefix",
+      "sourceSHA": "4a296b7ecbfd13d2e6b8fc0133c579617863838ddc328ab1a868839108cc1551",
+      "mutantSHA": "6b535312c6fb31387fe49b3ea0d5255247edaf1d09bd476a794204691c1a62a8",
+      "pinsMatch": true,
+      "businessAssertionFailure": true,
+      "diff": "--- \n+++ \n@@ -87,7 +87,7 @@\n     need(obj(approval) && approval.schema === \"killstata_experiment_approval\" && approval.version === 1 && approval.manifestSha256 === manifestSha256 && text(approval.approvalRef, 512) && uint(approval.approvedAt) && uint(approval.expiresAt) && approval.approvedAt >= m.createdAt && approval.approvedAt <= t && approval.expiresAt > t && approval.expiresAt <= m.expiresAt, \"APPROVAL\", \"Approval does not bind this exact manifest or has expired\")\n     need(obj(m.sourcePins) && JSON.stringify(Object.entries(m.sourcePins).sort()) === JSON.stringify(Object.entries(captureExperimentSourcePins(policy)).sort()), \"STALE_SOURCE\", \"Source pins do not match the approved source\")\n     need(obj(m.scorer) && relative(m.scorer.path) && sha(m.scorer.sha256) && m.sourcePins[m.scorer.path] === m.scorer.sha256 && text(m.scorer.version), \"SCORER\", \"Scorer version and source pin are required\")\n-    need(Array.isArray(m.roles) && m.roles.length > 0 && m.roles.every(id) && new Set(m.roles).size === m.roles.length && text(m.model) && (policy.modelPrefix === undefined || m.model.startsWith(policy.modelPrefix)) && canonicalURL(m.baseURL) === canonicalURL(policy.allowedBaseURL), \"SCOPE\", \"Unapproved model provider or endpoint scope\")\n+    need(Array.isArray(m.roles) && m.roles.length > 0 && m.roles.every(id) && new Set(m.roles).size === m.roles.length && text(m.model) && true && canonicalURL(m.baseURL) === canonicalURL(policy.allowedBaseURL), \"SCOPE\", \"Unapproved model provider or endpoint scope\")\n     need([m.maxRequests, m.maxOutputTokens, m.reservationTokens, m.estimatedTokens].every((n) => uint(n) && n > 0) && uint(m.maxInputBytes) && m.maxOutputTokens <= m.reservationTokens && (policy.limit === null || m.estimatedTokens <= policy.limit), \"SCOPE\", \"Invalid request or token reservation limits\")\n     need(obj(m.stopConditions) && [\"unknownUsage\", \"provider402\", \"scopeViolation\", \"caseFailure\"].every((key) => m.stopConditions[key] === \"stop\"), \"SCOPE\", \"Required experiment stop conditions are missing\")\n     need(Array.isArray(m.cases) && m.cases.length > 0 && new Set(m.cases.map((c: any) => c.id)).size === m.cases.length, \"CASE\", \"Approved cases must be nonempty and unique\")\n"
+    },
+    {
+      "name": "sticky-provider",
+      "sourceSHA": "3284ed1ccf4a081603f8df35a406e6a30b6ee460d41db4fc0551f2e4a69e8c3f",
+      "mutantSHA": "69c1b35cfdc0d3b8443a74eeff5cb405e6726fac2d7fe5ff520ace03f6b6b7b5",
+      "pinsMatch": true,
+      "businessAssertionFailure": true,
+      "diff": "--- \n+++ \n@@ -124,7 +124,7 @@\n     if (experimentChanged || !experiment) return false\n     try {\n       const e = experiment, now = options.experiment\n-      if (now !== e.context || (now.providerId === undefined ? \"deepseek\" : now.providerId) !== e.providerId || now.upstream !== e.upstreamRef || now.accounting !== e.accounting || now.controlDir !== e.controlDir || e.accounting.maxOutputTokens !== e.cap || e.accounting.reserve !== e.reserve || e.accounting.settle !== e.settle || !sameUpstream(upstreamCopy(now.upstream, true), e.upstream)) experimentChanged = true\n+      if (now !== e.context || now.upstream !== e.upstreamRef || now.accounting !== e.accounting || now.controlDir !== e.controlDir || e.accounting.maxOutputTokens !== e.cap || e.accounting.reserve !== e.reserve || e.accounting.settle !== e.settle || !sameUpstream(upstreamCopy(now.upstream, true), e.upstream)) experimentChanged = true\n     } catch { experimentChanged = true }\n     return !experimentChanged\n   }\n"
+    },
+    {
+      "name": "forwarding",
+      "sourceSHA": "38741f8758bbc68d70a382e3fd8f886b7daa9616dbdd267fc06123c7e6c9b617",
+      "mutantSHA": "b96400cd9fc16c668e345de9af64297bcd8772f9b69ae355081d1ceaf3b8d118",
+      "pinsMatch": true,
+      "businessAssertionFailure": true,
+      "diff": "--- \n+++ \n@@ -18,7 +18,7 @@\n for (const c of prepared.manifest.cases) {\n   for (const role of prepared.manifest.roles) for (let rep = 1; rep <= c.reps && !stopped; rep++) {\n     const dir = path.join(out, `${c.id}-${role}-${rep}`), started = Date.now()\n-    const args = [\"--no-env-file\", path.join(root, \"evals/runner/run-one.ts\"), \"--manifest\", cli.manifestPath, \"--approval\", cli.approvalPath, \"--case\", c.id, \"--rep\", String(rep), \"--role\", role, \"--out\", dir, ...(cli.offlineFixture ? [\"--offline-fixture\", cli.offlineFixture] : []), ...(cli.target === \"scnet-glm\" ? [\"--target\", cli.target] : [])]\n+    const args = [\"--no-env-file\", path.join(root, \"evals/runner/run-one.ts\"), \"--manifest\", cli.manifestPath, \"--approval\", cli.approvalPath, \"--case\", c.id, \"--rep\", String(rep), \"--role\", role, \"--out\", dir, ...(cli.offlineFixture ? [\"--offline-fixture\", cli.offlineFixture] : []), ...[]]\n     const child = spawnSync(process.execPath, args, { cwd: root, env: process.env, encoding: \"utf8\", timeout: 3600_000 })\n     const hits = existsSync(dir) ? scanDir(dir, cli.scanLiterals) : []\n     if (hits.length) throw new Error(\"Experiment stopped: key scanner rejected output\")\n"
+    }
+  ]
+}

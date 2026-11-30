@@ -1,0 +1,70 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "x05-ordered-logit",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 2000,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "ologit_log_income",
+      "metric": "ordered_logit_log_odds",
+      "value": 0.9085629169441555,
+      "se": 0.048624159558403636,
+      "rel_tol": 0.015,
+      "abs_tol": 0.015,
+      "se_rel_tol": 0.06,
+      "se_abs_tol": 0.01
+    },
+    {
+      "name": "ologit_employed",
+      "metric": "ordered_logit_log_odds",
+      "value": 0.9727362117767379,
+      "se": 0.09137345696893968,
+      "rel_tol": 0.015,
+      "abs_tol": 0.015,
+      "se_rel_tol": 0.06,
+      "se_abs_tol": 0.01
+    },
+    {
+      "name": "ologit_health_score",
+      "metric": "ordered_logit_log_odds",
+      "value": 0.6032607777878597,
+      "se": 0.04257825129096567,
+      "rel_tol": 0.015,
+      "abs_tol": 0.015,
+      "se_rel_tol": 0.06,
+      "se_abs_tol": 0.01
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "threshold_ordering_check",
+    "proportional_odds_awareness"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "continuous_ols_on_1to5_scale_log_income",
+      "metric": "ologit_log_income",
+      "naive_value": 0.555050969731974,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "continuous_ols_on_1to5_scale_employed",
+      "metric": "ologit_employed",
+      "naive_value": 0.579342831002232,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.miscmodels.ordinal_model.OrderedModel(distr='logit')",
+    "impl_b": "scipy.optimize.minimize(L-BFGS-B) hand-written cumulative logit MLE + Hessian SE",
+    "max_abs_diff": 2.0438162273705984e-10,
+    "max_rel_diff": 4.3684265814395397e-10
+  }
+}

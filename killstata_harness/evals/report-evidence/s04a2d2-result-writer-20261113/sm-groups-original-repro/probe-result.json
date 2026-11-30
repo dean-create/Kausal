@@ -1,0 +1,61 @@
+{
+  "actualGroupShape": [
+    48,
+    2
+  ],
+  "actualCounts": [
+    8,
+    6
+  ],
+  "current": {
+    "variables": [
+      "(groups)"
+    ],
+    "counts": {
+      "(groups)": 8
+    },
+    "note": null
+  },
+  "candidate": {
+    "variables": [
+      "(groups)"
+    ],
+    "counts": {
+      "(groups)": 8
+    },
+    "note": null
+  },
+  "candidateEvidence": {
+    "/clusters": {
+      "source": "unknown",
+      "reason": "聚类原名/分组来源仍需独立核对。"
+    },
+    "/clusters/variables": {
+      "source": "unknown",
+      "reason": "原聚类变量名未保留，当前名称仅为匿名维度。"
+    },
+    "/clusters/counts/(groups)": {
+      "source": "library_extracted",
+      "reason": null
+    },
+    "/clusters/note": {
+      "source": "unknown",
+      "reason": "当前对象未保留该值，或值非有限；不补造。"
+    }
+  },
+  "distribution": {
+    "distribution": "t",
+    "df": 5.0,
+    "ci_level": 0.95,
+    "small_sample": {
+      "use_correction": true,
+      "adjust_df": true
+    },
+    "library_config": {
+      "cov_type": "cluster",
+      "use_t": true
+    }
+  },
+  "finiteSE": true,
+  "nobs": 48
+}

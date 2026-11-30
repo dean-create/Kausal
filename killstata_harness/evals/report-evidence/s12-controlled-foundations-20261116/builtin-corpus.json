@@ -1,0 +1,59 @@
+{
+  "actualBuiltinLibrary": true,
+  "fullSkillCount": 7,
+  "queries": [
+    {
+      "ruleVersion": "metadata_idf@1",
+      "sourceProductDigest": "baea08a6d451d0c3793457cc25e6b031a12ca420bda0c6388fc348e7b4ad8919",
+      "querySHA256": "18325403d46d5b122f8deeb9d4597719ec93626528caa1bd43eeabf642068ecf",
+      "names": [
+        "data-check",
+        "panel-fe",
+        "research-workflow"
+      ],
+      "fallback": null
+    },
+    {
+      "ruleVersion": "metadata_idf@1",
+      "sourceProductDigest": "baea08a6d451d0c3793457cc25e6b031a12ca420bda0c6388fc348e7b4ad8919",
+      "querySHA256": "4c39712692bcac24b61dc75a7b48a79f6b1ae29c8483a11b0428f7dfb94eb193",
+      "names": [
+        "data-check",
+        "iv",
+        "research-workflow"
+      ],
+      "fallback": null
+    },
+    {
+      "ruleVersion": "metadata_idf@1",
+      "sourceProductDigest": "baea08a6d451d0c3793457cc25e6b031a12ca420bda0c6388fc348e7b4ad8919",
+      "querySHA256": "239a74c4fa9dbd143d0ffd3278c6e802a610cca6ddfff9b58c9f76efc7f2d87c",
+      "names": [
+        "data-check",
+        "rdd",
+        "research-workflow"
+      ],
+      "fallback": null
+    },
+    {
+      "ruleVersion": "metadata_idf@1",
+      "sourceProductDigest": "baea08a6d451d0c3793457cc25e6b031a12ca420bda0c6388fc348e7b4ad8919",
+      "querySHA256": "b16cdbe27af9325ca331f0bbdc9ee757fda51442e8eb0845bd5173ffd1c75c87",
+      "names": [
+        "data-check",
+        "did",
+        "iv",
+        "panel-fe",
+        "psm",
+        "rdd",
+        "research-workflow"
+      ],
+      "fallback": "no_match"
+    }
+  ],
+  "realProvider": 0,
+  "native": 0,
+  "scientificFits": 0,
+  "helpersExecuted": 0,
+  "notAnEffectTrial": true
+}

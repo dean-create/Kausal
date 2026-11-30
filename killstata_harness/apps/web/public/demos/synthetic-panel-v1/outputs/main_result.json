@@ -1,0 +1,126 @@
+{
+  "clusters": {
+    "counts": {
+      "unit_id": 8
+    },
+    "note": null,
+    "variables": [
+      "unit_id"
+    ]
+  },
+  "coefficients": {
+    "ci_high": [
+      2.958577425287448
+    ],
+    "ci_low": [
+      2.041422574712552
+    ],
+    "estimate": [
+      2.5
+    ],
+    "names": [
+      "x"
+    ],
+    "p": [
+      3.92624704059763e-06
+    ],
+    "std_error": [
+      0.19393247150305387
+    ],
+    "t": [
+      12.891085131974055
+    ]
+  },
+  "dependent": "y",
+  "df": {
+    "k": 1,
+    "t_dist": 7.0
+  },
+  "environment": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "python": "3.12.13",
+    "scipy": "1.18.1"
+  },
+  "fixed_effects": [
+    "unit_id",
+    "year"
+  ],
+  "label": "合成演示：双向固定效应",
+  "library": "pyfixest",
+  "library_version": "0.60.0",
+  "model_class": "Feols",
+  "nobs": 48,
+  "r2": 0.9947618132025172,
+  "r2_within": 0.9750390015600624,
+  "sample": {
+    "index": null,
+    "mask": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "mask_note": null,
+    "nobs": 48,
+    "used_rows": 48
+  },
+  "schema_version": 1,
+  "spec": "y ~ x | unit_id + year",
+  "vcov": {
+    "detail": "CRV1",
+    "matrix": [
+      [
+        0.0376098035032828
+      ]
+    ],
+    "names": [
+      "x"
+    ],
+    "type": "CRV"
+  }
+}

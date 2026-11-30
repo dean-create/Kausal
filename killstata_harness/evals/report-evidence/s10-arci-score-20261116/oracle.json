@@ -1,0 +1,206 @@
+{
+  "schema": "killstata_score_v2_oracle",
+  "version": 1,
+  "caseId": "synthetic-arci-walsh16",
+  "taskKind": "arci",
+  "estimator": "killstata.ar_f@1",
+  "requiredSections": [
+    "engineering",
+    "numerical",
+    "necessaryDecisions",
+    "delivery"
+  ],
+  "expected": {
+    "engineering": [
+      {
+        "name": "research_roles",
+        "pointer": "/semantic/roles",
+        "value": {
+          "dependent": "y",
+          "explanatory": [
+            "x"
+          ],
+          "controls": [
+            "w"
+          ],
+          "fixedEffects": [],
+          "clusterBy": []
+        },
+        "comparison": "exact",
+        "required": true
+      },
+      {
+        "name": "research_execution",
+        "pointer": "/semantic/plan",
+        "value": {
+          "reads": [
+            {
+              "inputName": "data.csv"
+            }
+          ],
+          "steps": [],
+          "data": "input:data.csv",
+          "model": {
+            "engine": "killstata.ar_f@1",
+            "intercept": true,
+            "alpha": 0.05,
+            "instrument": "z",
+            "missing": "error"
+          }
+        },
+        "comparison": "exact",
+        "required": true
+      },
+      {
+        "name": "input_read_identity",
+        "pointer": "/semantic/inputs",
+        "value": [
+          {
+            "inputName": "data.csv",
+            "content_sha256": "94ea45c7062147a87bd5d7e82d4c160cc34cafe4f3ccd54941aba7cfabe72a92",
+            "read_sha256": "67844ed3a95b9b8727d49cdf07c20e731f501babdc5b3004b231b46b1ca7b9a0"
+          }
+        ],
+        "comparison": "exact",
+        "required": true
+      },
+      {
+        "name": "physical_mapping",
+        "pointer": "/facts/run/observations/fit/used_mapping",
+        "value": [
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:2"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:3"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:4"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:5"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:6"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:7"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:8"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:9"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:10"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:11"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:12"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:13"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:14"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:15"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:16"
+          ],
+          [
+            "row:v2:739b01235cb35caedd3cb9220f2962951aae670d458e37b98d073ad30d1f2893:17"
+          ]
+        ],
+        "comparison": "exact",
+        "required": true
+      },
+      {
+        "name": "physical_count",
+        "pointer": "/facts/run/observations/fit/physical_count",
+        "value": 16,
+        "comparison": "exact",
+        "required": true
+      }
+    ],
+    "numerical": [
+      {
+        "name": "nobs",
+        "pointer": "/main/nobs",
+        "value": 16,
+        "comparison": "numeric",
+        "required": true
+      },
+      {
+        "name": "alpha",
+        "pointer": "/main/alpha",
+        "value": 0.05,
+        "comparison": "numeric",
+        "required": true
+      },
+      {
+        "name": "dfn",
+        "pointer": "/main/dfn",
+        "value": 1,
+        "comparison": "numeric",
+        "required": true
+      },
+      {
+        "name": "dfd",
+        "pointer": "/main/dfd",
+        "value": 13,
+        "comparison": "numeric",
+        "required": true
+      },
+      {
+        "name": "confidence_set",
+        "pointer": "/main/confidenceSet",
+        "value": {
+          "intervals": [
+            {
+              "lower": 0.3484959859832889,
+              "upper": 0.6515040140167111,
+              "lowerClosed": true,
+              "upperClosed": true
+            }
+          ]
+        },
+        "comparison": "numeric",
+        "required": true
+      }
+    ],
+    "necessaryDecisions": [
+      {
+        "name": "approved_ar_f_model",
+        "pointer": "/facts/run/spec/execution/model",
+        "value": {
+          "engine": "killstata.ar_f@1",
+          "intercept": true,
+          "alpha": 0.05,
+          "instrument": "z",
+          "missing": "error"
+        },
+        "comparison": "exact",
+        "required": true
+      }
+    ],
+    "delivery": [
+      {
+        "name": "fixed_replay",
+        "pointer": "/manifest/reproduction/status",
+        "value": "reproduced",
+        "comparison": "exact",
+        "required": true
+      }
+    ]
+  },
+  "tolerance": {
+    "rel": 1e-10,
+    "abs": 1e-10
+  }
+}

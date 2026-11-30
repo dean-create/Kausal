@@ -1,0 +1,21 @@
+{
+  "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-profile-20261114/source",
+  "targets": {
+    "engine/src/killstata_econometrics_engine/data_profile.py": {
+      "beforeSHA256": "9a6a241b02bea8f2050e6a0b55b79d7b3edaacd6dbd65c3bc6c094e38c8ce5c7",
+      "sha256": "bd2629e1f74aafdea060b06d3bce03c775ced5e7d20c463454d0a6d32dfdaf5a"
+    },
+    "engine/tests/test_data_profile.py": {
+      "beforeSHA256": "a7175205cb26600fa0fdff844f6ccb6bdb9fdadd8aae03bbbc5b77d714c318ec",
+      "sha256": "90254482ab0bce81e5af84f034e28a4ad114a66c5accc9dc5a34c983f0f84d20"
+    }
+  },
+  "patch": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-profile-20261114/candidate.patch",
+  "patchSHA256": "19b39240ec6ed03df6519b3d493363e9a8874d38748f439e6c4924a78eb4c181",
+  "readerDependency": {
+    "file": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-reader-20261114/source/engine/src/killstata_econometrics_engine/tables.py",
+    "sha256": "196429e329330fa727f086b6af22928984ea3257646b0b1068c8e1a1a5e84535",
+    "combined": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-profile-20261114/combined/engine",
+    "includedInProfilePatch": false
+  }
+}

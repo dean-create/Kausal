@@ -1,0 +1,4 @@
+{
+  "apps/gateway/src/method-packages.ts": "b7ede593d0d6b7d4c3a8b9cb7c78f7e40420b15a2bfad6aa6df0049ce0048b33",
+  "apps/gateway/test/method-pack.test.ts": "e559117d4e7fbd493fc66a42568bb939ee38ccf4dda6c6d206b23d914f6ea708"
+}

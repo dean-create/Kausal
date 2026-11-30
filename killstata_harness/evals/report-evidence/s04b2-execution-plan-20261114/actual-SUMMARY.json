@@ -1,0 +1,54 @@
+{
+  "gates": {
+    "targeted": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/execution-plan.test.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "env": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-execution-plan-actual-20261114/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-execution-plan-actual-20261114/tmp"
+      },
+      "exitCode": 0,
+      "seconds": 0.04
+    },
+    "new-runtime": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/runtime-identity.test.ts",
+        "--test-name-pattern",
+        "^\u56fa\u5b9aTarget\u6765\u6e90execution-plan"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "env": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-execution-plan-actual-20261114/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-execution-plan-actual-20261114/tmp"
+      },
+      "exitCode": 0,
+      "seconds": 1.154
+    }
+  },
+  "sourcePins": {
+    "apps/gateway/src/execution-plan.ts": "e4374731a14d25a7bed3d3bbdb44d011ad86c9cbe1b13cb8325d89679e8b8a0d",
+    "apps/gateway/src/ledger.ts": "4d512ccf54d8dd64fb8c9bb003bb48397d210ace06a4b42db66bf27082aab3da",
+    "apps/gateway/test/execution-plan.test.ts": "9c44d2ffb61d823bcd4142249091825ec6f8293c83236bdbe0497d0f34d8d155",
+    "apps/gateway/src/runtime-identity.ts": "c9ad04c6796ca763f351b809f2f3a692971ec75663872b6f66a2846843144ab0",
+    "apps/gateway/test/runtime-identity.test.ts": "a96698b1420c2cc20d877afa7b333d38fde2e2a8e3a13fc126e87d23873d27fc"
+  },
+  "sourceDrift": [],
+  "workerSkipWired": false,
+  "managedRunReady": false
+}

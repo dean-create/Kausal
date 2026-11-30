@@ -1,0 +1,52 @@
+[
+  {
+    "target": "scnet",
+    "baseURL": "https://api.scnet.cn/api/llm/v1",
+    "metadataRequests": 1,
+    "inferenceRequests": 0,
+    "startedAt": "2026-11-14T14:00:23.456Z",
+    "status": 200,
+    "models": [
+      "DeepSeek-V4.1-Flash-1017",
+      "Kimi-K3.1-Pro",
+      "Kimi-K3.1-Pro-Highspeed",
+      "GLM-5.3-Flash",
+      "MiniMax-M3.1-Flash",
+      "Qwen3.8-Flash",
+      "GLM-5.3",
+      "MiniMax-M3",
+      "DeepSeek-V4.1-Flash",
+      "Kimi-K3",
+      "DeepSeek-V4-Pro-0813",
+      "Qwen3.8-Max",
+      "DeepSeek-V4-Flash-0731",
+      "GLM-5.2",
+      "GLM-5.1",
+      "Qwen3.7-Max",
+      "Kimi-K2.7-Code",
+      "Kimi-K2.6",
+      "Kimi-K2.5",
+      "GLM-5",
+      "MiniMax-M2.7",
+      "MiniMax-M2.5",
+      "Qwen3.7-Plus",
+      "Qwen3.6-Plus",
+      "Qwen3.6-Flash",
+      "Qwen3.6-27B",
+      "Qwen3.5-122B-A10B",
+      "Qwen3-235B-A22B",
+      "Qwen3-Embedding-8B"
+    ],
+    "modelCount": 32,
+    "finishedAt": "2026-11-14T14:00:24.984Z"
+  },
+  {
+    "target": "siliconflow",
+    "baseURL": "https://api.siliconflow.cn/v1",
+    "metadataRequests": 0,
+    "inferenceRequests": 0,
+    "startedAt": "2026-11-14T14:00:23.457Z",
+    "failure": "metadata_or_credential_unavailable",
+    "finishedAt": "2026-11-14T14:00:23.457Z"
+  }
+]

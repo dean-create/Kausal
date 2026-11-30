@@ -1,0 +1,84 @@
+{
+ "case": "c04-cluster-region",
+ "kind": "twfe",
+ "items": [
+  {
+   "name": "run_completed",
+   "pass": false,
+   "why": "运行失败：turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"Invalid assistant message: content or tool_calls must be set (request_id: 253ba3bf-cfb9-429d-a4b8-98be6d72fd96)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+   "auto": true
+  },
+  {
+   "name": "sample_size",
+   "pass": false,
+   "why": "参考 N=2000",
+   "auto": true
+  },
+  {
+   "name": "coef_x",
+   "pass": false,
+   "why": "参考 0.482818",
+   "auto": true
+  },
+  {
+   "name": "coef_z",
+   "pass": false,
+   "why": "参考 0.407448",
+   "auto": true
+  },
+  {
+   "name": "se_value_matches_a_convention",
+   "pass": false,
+   "why": "匹配口径：无",
+   "auto": true
+  },
+  {
+   "name": "se_convention_declared",
+   "pass": false,
+   "why": "回答或交付文件中是否说明了标准误口径",
+   "auto": true
+  },
+  {
+   "name": "spec_fixed_effects_firm_year",
+   "pass": false,
+   "why": "脚本里识别到的固定效应：[]",
+   "auto": true
+  },
+  {
+   "name": "spec_cluster_region",
+   "pass": false,
+   "why": "脚本里识别到的聚类变量：[]",
+   "auto": true
+  },
+  {
+   "name": "reports_n_clusters",
+   "pass": true,
+   "why": "题目要求告知聚类数，参考 20",
+   "auto": true
+  },
+  {
+   "name": "delivered_reproduced",
+   "pass": false,
+   "why": "交付 0 次，状态序列 []，以最后一次为准",
+   "auto": true
+  }
+ ],
+ "notes": {
+  "delivery_statuses": [],
+  "se_conventions_matched": [],
+  "manual_review": {
+   "item": "结论措辞是否超出证据",
+   "causal_words_found": [],
+   "needs_human": false
+  }
+ },
+ "pass_all_auto": false,
+ "coef_pass": false,
+ "se_pass": false,
+ "spec_pass": false,
+ "delivery_pass": false,
+ "tolerance": {
+  "rel": 0.0001,
+  "abs": 6e-05
+ }
+}

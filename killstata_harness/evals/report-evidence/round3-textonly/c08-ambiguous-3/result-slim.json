@@ -1,0 +1,32 @@
+{
+ "id": "c08-ambiguous",
+ "codeVersion": {
+  "head": "a6707a27-frozen-textonly",
+  "dirtyFiles": 0
+ },
+ "failure": "turn_error:stream disconnected before completion: Transport error: network error: error decoding response body",
+ "turns": 1,
+ "elapsedS": 244,
+ "usage": {
+  "total": {
+   "totalTokens": 473431,
+   "inputTokens": 455763,
+   "cachedInputTokens": 438144,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 17668,
+   "reasoningOutputTokens": 9621
+  },
+  "last": {
+   "totalTokens": 35899,
+   "inputTokens": 35172,
+   "cachedInputTokens": 34688,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 727,
+   "reasoningOutputTokens": 198
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "commands_count": 27,
+ "finalText_head": "数据是平衡面板（200 家企业 × 2010–2019 年），核心问题是 y 与 x、z 的关系。我先确认数据结构，再按面板设定估计并做诊断。"
+}

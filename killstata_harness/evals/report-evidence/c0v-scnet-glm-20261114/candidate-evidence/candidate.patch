@@ -1,0 +1,539 @@
+--- a/apps/gateway/src/gateway-experiment.ts
++++ b/apps/gateway/src/gateway-experiment.ts
+@@ -1,4 +1,5 @@
+ // 后端可信实验配置；仅共享类型，不创建实验或读取凭据。
+ import type { AdapterAccounting } from "../../../packages/model-adapter/src/accounting"
+ import type { Upstream } from "../../../packages/model-adapter/src/server"
+-export type GatewayExperiment = { accounting: AdapterAccounting; upstream: Upstream; controlDir: string }
++export type ExperimentProviderId = "deepseek" | "zhipu"
++export type GatewayExperiment = { accounting: AdapterAccounting; upstream: Upstream; controlDir: string; providerId?: ExperimentProviderId }
+--- a/apps/gateway/src/http.ts
++++ b/apps/gateway/src/http.ts
+@@ -72,9 +72,10 @@
+ 
+ export function startGateway(opts: { port?: number; experiment?: GatewayExperiment } = {}) {
+   const experiment = opts.experiment
++  if (experiment && experiment.providerId !== undefined && experiment.providerId !== "deepseek" && experiment.providerId !== "zhipu") throw new Error("可信实验厂商无效")
+   if (experiment && (!experiment.upstream.model || !experiment.upstream.apiKey || !path.isAbsolute(experiment.controlDir))) throw new Error("可信实验配置缺少模型、凭据或固定控制目录")
+   const selectedModel = () => experiment?.upstream.model ?? model.id
+-  const selectedProvider = () => experiment ? "deepseek" : model.provider
++  const selectedProvider = () => experiment ? experiment.providerId === undefined ? "deepseek" : experiment.providerId : model.provider
+   const selectedKey = () => experiment ? experiment.upstream.apiKey : model.apiKey()
+   const launchToken = randomBytes(24).toString("base64url")
+   let launchTokenUsed = false
+@@ -221,7 +222,7 @@
+         const body = (await req.json()) as any; const text = String(body.text ?? "").trim()
+         if (!text) return fail(400, "内容不能为空")
+         const bound = bindingOf(id, tid)
+-        if (bound && bound.provider !== model.provider) return json({ error: "该研究绑定的厂商与当前设置不同，换厂商请新建研究。", code: "provider_mismatch" }, 409)
++        if (bound && bound.provider !== selectedProvider()) return json({ error: "该研究绑定的厂商与当前设置不同，换厂商请新建研究。", code: "provider_mismatch" }, 409)
+         try { return json(await w.steer(tid, text, body.turnId ? String(body.turnId) : undefined, body.clientRequestId ? String(body.clientRequestId) : undefined), 202) }
+         catch (e) { if (e instanceof SteerError) return json({ error: e.message, code: e.code }, 409); throw e }
+       }
+@@ -230,7 +231,7 @@
+         const bound = bindingOf(id, tid)
+         try {
+           const nid = await w.fork(tid, body.lastTurnId ? String(body.lastTurnId) : undefined)
+-          bind(id, nid, bound ?? { provider: model.provider, model: model.id }) // 分叉继承原研究的厂商绑定
++          bind(id, nid, bound ?? { provider: selectedProvider(), model: selectedModel() }) // 分叉继承原研究的厂商绑定
+           return json({ id: nid }, 201)
+         } catch (e) { if (e instanceof ForkError) return json({ error: e.message, code: e.code }, 409); throw e }
+       }
+--- a/apps/gateway/src/probe-target.ts
++++ b/apps/gateway/src/probe-target.ts
+@@ -3,7 +3,7 @@
+ import path from "node:path"
+ import { captureProbeCredential, probeCredentialInfo, resolveUpstreamConfig } from "./settings"
+ import type { RuntimeIdentity } from "./runtime-identity"
+-import type { GatewayExperiment } from "./gateway-experiment"
++import type { ExperimentProviderId, GatewayExperiment } from "./gateway-experiment"
+ import type { Upstream } from "../../../packages/model-adapter/src/server"
+ import type { AdapterAccounting } from "../../../packages/model-adapter/src/accounting"
+ 
+@@ -101,7 +101,7 @@
+ 
+ export function createProbeTargetSource(options: { runtime: RuntimeProbe; bootId: string; probeVersion: string; experiment?: GatewayExperiment }) {
+   const { runtime, bootId, probeVersion } = options, experimentMode = options.experiment !== undefined
+-  let experiment: { context: GatewayExperiment; upstreamRef: Upstream; upstream: Upstream; accounting: AdapterAccounting; cap: number; reserve: AdapterAccounting["reserve"]; settle: AdapterAccounting["settle"]; controlDir: string } | undefined
++  let experiment: { context: GatewayExperiment; providerId: ExperimentProviderId; upstreamRef: Upstream; upstream: Upstream; accounting: AdapterAccounting; cap: number; reserve: AdapterAccounting["reserve"]; settle: AdapterAccounting["settle"]; controlDir: string } | undefined
+   let experimentChanged = false
+   let observedBinding: string | undefined, revision = 0
+   const observe = (value: Snapshot | Unavailable) => {
+@@ -113,16 +113,18 @@
+   if (experimentMode) {
+     try {
+       const context = options.experiment!
++      const providerId = context.providerId === undefined ? "deepseek" : context.providerId
++      if (providerId !== "deepseek" && providerId !== "zhipu") throw Error("invalid experiment provider")
+       const upstream = upstreamCopy(context.upstream, true), accounting = context.accounting, controlDir = context.controlDir
+       if (!accounting || !Number.isSafeInteger(accounting.maxOutputTokens) || accounting.maxOutputTokens <= 0 || typeof accounting.reserve !== "function" || typeof accounting.settle !== "function" || !text(controlDir) || !path.isAbsolute(controlDir)) throw Error("invalid experiment")
+-      experiment = { context, upstreamRef: context.upstream, upstream, accounting, cap: accounting.maxOutputTokens, reserve: accounting.reserve, settle: accounting.settle, controlDir }
++      experiment = { context, providerId, upstreamRef: context.upstream, upstream, accounting, cap: accounting.maxOutputTokens, reserve: accounting.reserve, settle: accounting.settle, controlDir }
+     } catch { experimentChanged = true }
+   }
+   function experimentCurrent(): boolean {
+     if (experimentChanged || !experiment) return false
+     try {
+       const e = experiment, now = options.experiment
+-      if (now !== e.context || now.upstream !== e.upstreamRef || now.accounting !== e.accounting || now.controlDir !== e.controlDir || e.accounting.maxOutputTokens !== e.cap || e.accounting.reserve !== e.reserve || e.accounting.settle !== e.settle || !sameUpstream(upstreamCopy(now.upstream, true), e.upstream)) experimentChanged = true
++      if (now !== e.context || (now.providerId === undefined ? "deepseek" : now.providerId) !== e.providerId || now.upstream !== e.upstreamRef || now.accounting !== e.accounting || now.controlDir !== e.controlDir || e.accounting.maxOutputTokens !== e.cap || e.accounting.reserve !== e.reserve || e.accounting.settle !== e.settle || !sameUpstream(upstreamCopy(now.upstream, true), e.upstream)) experimentChanged = true
+     } catch { experimentChanged = true }
+     return !experimentChanged
+   }
+@@ -132,7 +134,7 @@
+     if (experimentMode) {
+       if (!experimentCurrent()) return unavailable("target_changed")
+       const upstream = experiment!.upstream, generation = "experiment-boot:" + bootId
+-      return { upstream, generation, runtime: facts, info: infoFor(upstream, "deepseek", generation, facts, probeVersion) }
++      return { upstream, generation, runtime: facts, info: infoFor(upstream, experiment!.providerId, generation, facts, probeVersion) }
+     }
+     let upstream: Upstream, providerId: string
+     try {
+--- a/apps/gateway/test/probe-target.test.ts
++++ b/apps/gateway/test/probe-target.test.ts
+@@ -224,3 +224,22 @@
+   const target = await captured(normal().source)
+   expect(target.upstream.apiKey).toBe(opaque)
+ })
++test("GLM实验metadata/provider binding精确，accounting保同ref且无normal读取", async () => {
++  const { exp, accounting } = experiment(); (exp as any).providerId = "zhipu"; exp.upstream.model = "GLM-5.3-Flash"
++  const forbidden = spyOn(settings, "resolveUpstreamConfig").mockImplementation(() => { throw Error("normal route forbidden") })
++  const make = () => createProbeTargetSource({ runtime: runtime(), bootId: "bootA", probeVersion: "probe/v1", experiment: exp })
++  const meta = await ready(make()), target = await captured(make())
++  expect(meta).toMatchObject({ providerId: "zhipu", modelId: "GLM-5.3-Flash" }); expect(Object.keys(meta).sort()).toEqual(["availability", "bindingId", "modelId", "providerId"])
++  expect(target.accounting).toBe(accounting); expect(target.upstream).toEqual(exp.upstream); expect(target.isCurrent()).toBe(true)
++  delete (exp as any).providerId; expect((await ready(make())).bindingId).not.toBe(meta.bindingId); expect(forbidden).not.toHaveBeenCalled()
++})
++test("实验provider旋转后恢复也使capture永久false，非法provider不fallback", async () => {
++  const { exp } = experiment(), source = createProbeTargetSource({ runtime: runtime(), bootId: "bootA", probeVersion: "probe/v1", experiment: exp }), target = await captured(source)
++  ;(exp as any).providerId = "zhipu"; expect(target.isCurrent()).toBe(false); expect((await source.metadata()).availability).toBe("unavailable")
++  delete (exp as any).providerId; expect(target.isCurrent()).toBe(false)
++  for (const providerId of [null, "", "glm", "moonshot", 1]) {
++    const invalid = { ...experiment().exp, providerId } as any
++    const value = await createProbeTargetSource({ runtime: runtime(), bootId: "bootA", probeVersion: "probe/v1", experiment: invalid }).metadata()
++    expect(value.availability).toBe("unavailable"); expect(Object.keys(value).sort()).toEqual(["availability", "reasonCode"])
++  }
++})
+--- a/evals/runner/experiment-cli.test.ts
++++ b/evals/runner/experiment-cli.test.ts
+@@ -40,3 +40,20 @@
+     expect({ status: result.status, value: JSON.parse(result.stdout.trim()) }).toEqual({ status: 0, value: { keys: 0, fetches: 0, error: "ARGS" } })
+   }
+ })
++test("真实target仅deepseek/scnet-glm，fixture不得与任何显式target混用", () => {
++  const real = ["--manifest", "m", "--approval", "a", "--out", path.join(ROOT, ".cache/target-output")]
++  expect(parseExperimentCLI(real, "all").target).toBe("deepseek")
++  expect(parseExperimentCLI([...real, "--target", "scnet-glm"], "all").target).toBe("scnet-glm")
++  for (const value of ["glm", "zhipu", "https://api.scnet.cn/api/llm/v1"]) expect(() => parseExperimentCLI([...real, "--target", value], "all")).toThrow()
++  for (const target of ["deepseek", "scnet-glm"]) expect(() => parseExperimentCLI([...fixture().args, "--target", target], "one")).toThrow()
++})
++test("fixture显式zhipu/prefix只用固定fakekey，坏provider/prefix真拒", () => {
++  const cli = parseExperimentCLI(fixture({ provider: "zhipu", modelPrefix: "GLM-" }).args, "one")
++  expect(cli.offline).toBe(true); expect(cli.readKey()).toBe("synthetic-offline-runner-key")
++  for (const extra of [{ provider: null }, { provider: "glm" }, { provider: "moonshot" }, { modelPrefix: "" }, { modelPrefix: null }]) expect(() => parseExperimentCLI(fixture(extra).args, "one")).toThrow()
++})
++test("target key闭包parse时0读取；SCNet只读SCNET且scanner不借DEE，缺SCNET不fallback", () => {
++  const code = `import {parseExperimentCLI} from ${JSON.stringify(path.join(ROOT, "evals/runner/experiment-cli.ts"))};let reads=[];const env={PATH:process.env.PATH,DEEPSEEK_API_KEY:'synthetic-deepseek-key',SCNET_API_KEY:'synthetic-scnet-key'};process.env=new Proxy(env,{get(t,k){if(k==='DEEPSEEK_API_KEY'||k==='SCNET_API_KEY')reads.push(k);return t[k]}});const args=['--manifest','m','--approval','a','--out',${JSON.stringify(path.join(ROOT, ".cache/target-key-out"))}];const glm=parseExperimentCLI([...args,'--target','scnet-glm'],'all');const before=[...reads],scanBefore=[...glm.scanLiterals];const key=glm.readKey(),scanAfter=[...glm.scanLiterals];delete env.SCNET_API_KEY;const absent=glm.readKey();const defaultCLI=parseExperimentCLI(args,'all');const defaultKey=defaultCLI.readKey();console.log(JSON.stringify({before,scanBefore,key,scanAfter,absent,defaultKey,reads}))`
++  const child = spawnSync(process.execPath, ["--no-env-file", "-e", code], { cwd: ROOT, env: { PATH: process.env.PATH }, encoding: "utf8", timeout: 10000 })
++  expect(child.status).toBe(0); expect(JSON.parse(child.stdout.trim())).toEqual({ before: [], scanBefore: [], key: "synthetic-scnet-key", scanAfter: ["synthetic-scnet-key"], absent: "", defaultKey: "synthetic-deepseek-key", reads: ["SCNET_API_KEY", "SCNET_API_KEY", "DEEPSEEK_API_KEY"] })
++})
+--- a/evals/runner/experiment-cli.ts
++++ b/evals/runner/experiment-cli.ts
+@@ -14,11 +14,14 @@
+   return full
+ }
+ export function parseExperimentCLI(args: string[], mode: "one" | "all") {
+-  const allowed = new Set(["--manifest", "--approval", "--out", "--offline-fixture", ...(mode === "one" ? ["--case", "--rep", "--role"] : [])]), values = new Map<string, string>()
++  const allowed = new Set(["--manifest", "--approval", "--out", "--offline-fixture", "--target", ...(mode === "one" ? ["--case", "--rep", "--role"] : [])]), values = new Map<string, string>()
+   for (let i = 0; i < args.length; i += 2) { const name = args[i]!, value = args[i + 1]; need(allowed.has(name) && !values.has(name) && value && !value.startsWith("--"), "Use --manifest/--approval/--out; owner, limit and task counts cannot be overridden"); values.set(name, value) }
+   need(values.has("--manifest") && values.has("--approval") && values.has("--out"), "Reviewed manifest and fixed-control approval are required before Gateway or key access")
++  const target = values.get("--target") ?? "deepseek"
++  need(target === "deepseek" || target === "scnet-glm", "Unknown experiment target")
+   let factory: ReturnType<typeof createExperimentFactory>, controlDirectory = PLAN_CONTROL_DIR, sourceRoot = ROOT
+   const offlineFixture = values.get("--offline-fixture")
++  need(!offlineFixture || !values.has("--target"), "Offline fixtures cannot select a real experiment target")
+   if (offlineFixture) {
+     const file = fixturePath(offlineFixture), stat = lstatSync(file); need(stat.isFile() && stat.size <= 16384, "Invalid offline fixture file")
+     const v = JSON.parse(readFileSync(file, "utf8"))
+@@ -27,17 +30,18 @@
+     const endpoint = new URL(v.allowedBaseURL)
+     need(endpoint.protocol === "http:" && endpoint.hostname === "127.0.0.1" && !!endpoint.port && !endpoint.username && !endpoint.password && !endpoint.search && !endpoint.hash, "Offline endpoint must be fixed HTTP 127.0.0.1 without userinfo or query")
+     need(Array.isArray(v.sourcePaths) && v.sourcePaths.length > 0 && v.sourcePaths.every((p: unknown) => typeof p === "string"), "Offline source pin paths are required")
+-    factory = createExperimentFactory({ sourceRoot, controlDirectory, ownerId: v.ownerId, limit: v.limit, sourcePaths: v.sourcePaths, allowedBaseURL: endpoint.href.replace(/\/$/, "") } satisfies ExperimentPolicy)
++    factory = createExperimentFactory({ sourceRoot, controlDirectory, ownerId: v.ownerId, limit: v.limit, sourcePaths: v.sourcePaths, allowedBaseURL: endpoint.href.replace(/\/$/, ""), provider: v.provider, modelPrefix: v.modelPrefix } satisfies ExperimentPolicy)
+     fixturePath(values.get("--manifest")); fixturePath(values.get("--approval"))
+-  } else factory = createPlanExperimentFactory()
++  } else factory = createPlanExperimentFactory(target)
+   const outputDirectory = path.resolve(values.get("--out")!)
+   need(!within(controlDirectory, outputDirectory) && !within(outputDirectory, controlDirectory), "Experiment outputs cannot overlap the fixed control owner")
+   let selection: RunSelection | undefined
+   if (mode === "one") { const rep = Number(values.get("--rep")); need(values.has("--case") && values.has("--role") && Number.isSafeInteger(rep) && rep > 0, "Single-case execution requires approved --case/--rep/--role"); selection = { caseId: values.get("--case")!, rep, role: values.get("--role")! } }
+-  return { factory, sourceRoot, controlDirectory, manifestPath: path.resolve(values.get("--manifest")!), approvalPath: path.resolve(values.get("--approval")!), outputDirectory, selection, offline: !!offlineFixture, offlineFixture: offlineFixture ? path.resolve(offlineFixture) : undefined,
++  const scanLiterals = offlineFixture ? [OFFLINE_KEY] : target === "scnet-glm" ? [] as string[] : undefined
++  return { factory, sourceRoot, controlDirectory, target, manifestPath: path.resolve(values.get("--manifest")!), approvalPath: path.resolve(values.get("--approval")!), outputDirectory, selection, offline: !!offlineFixture, offlineFixture: offlineFixture ? path.resolve(offlineFixture) : undefined,
+     // 测试模式不接触环境中的任何模型密钥；Bun预加载.env只能由启动方的--no-env-file防止。
+-    readKey: offlineFixture ? () => OFFLINE_KEY : () => process.env.DEEPSEEK_API_KEY ?? "",
+-    scanLiterals: offlineFixture ? [OFFLINE_KEY] : undefined,
++    readKey: offlineFixture ? () => OFFLINE_KEY : target === "scnet-glm" ? () => { const key = process.env.SCNET_API_KEY ?? ""; scanLiterals![0] = key; return key } : () => process.env.DEEPSEEK_API_KEY ?? "",
++    scanLiterals,
+   }
+ }
+ 
+--- /dev/null
++++ b/evals/runner/experiment-forwarding.test.ts
+@@ -0,0 +1,24 @@
++import { expect, test } from "bun:test"
++import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
++import { spawnSync } from "node:child_process"
++import path from "node:path"
++import { endpointId } from "../../packages/model-adapter/src/accounting"
++const ROOT = path.resolve(import.meta.dir, "../..")
++
++test("实际run-all通过有限spawn记录转交scnet-glm，摘要记录实际provider/model/endpoint且父0key/0fetch", () => {
++  const dir = mkdtempSync(path.join(ROOT, ".cache/target-forwarding-")), out = path.join(dir, "out")
++  const original = readFileSync(path.join(ROOT, "evals/runner/run-all.ts"), "utf8")
++  expect(original.split('import { spawnSync } from "node:child_process"')).toHaveLength(2)
++  const instrumented = original.replace('import { spawnSync } from "node:child_process"', 'const spawnSync = (globalThis as any).recordSyntheticSpawn')
++    .replace('const root = path.resolve(import.meta.dir, "../..")', `const root = ${JSON.stringify(ROOT)}`)
++    .replaceAll('"./scan"', JSON.stringify(path.join(ROOT, "evals/runner/scan"))).replaceAll('"./experiment-cli"', JSON.stringify(path.join(ROOT, "evals/runner/experiment-cli")))
++    .replaceAll('"../../packages/model-adapter/src/accounting"', JSON.stringify(path.join(ROOT, "packages/model-adapter/src/accounting")))
++  const entry = path.join(dir, "instrumented-run-all.ts"); writeFileSync(entry, instrumented)
++  const code = `import {mock} from 'bun:test';import {mkdirSync,readFileSync} from 'node:fs';let keys=0,fetches=0,spawns=[];process.env=new Proxy(process.env,{get(t,k){if(k==='DEEPSEEK_API_KEY'||k==='SCNET_API_KEY'){keys++;throw Error('KEY')}return t[k]}});globalThis.fetch=async()=>{fetches++;throw Error('FETCH')};globalThis.recordSyntheticSpawn=(bin,args)=>{spawns.push({bin,args});return {status:1}};const manifest={provider:'zhipu',model:'GLM-5.3-Flash',baseURL:'https://api.scnet.cn/api/llm/v1',cases:[{id:'synthetic',directory:'unused',reps:1}],roles:['primary']};mock.module(${JSON.stringify(path.join(ROOT, "evals/runner/experiment-cli.ts"))},()=>({parseExperimentCLI(){return {factory:{prepare(){return {manifest,manifestSha256:'synthetic-manifest'}}},target:'scnet-glm',manifestPath:'synthetic-manifest',approvalPath:'synthetic-approval',outputDirectory:${JSON.stringify(out)},controlDirectory:'synthetic-unused-control',sourceRoot:'synthetic-source',scanLiterals:[]}},createExperimentOutputDirectory(p){mkdirSync(p);return p}}));await import(${JSON.stringify(entry)});process.exitCode=0;console.log(JSON.stringify({keys,fetches,spawns,summary:JSON.parse(readFileSync(${JSON.stringify(path.join(out, "summary.json"))},'utf8'))}))`
++  const child = spawnSync(process.execPath, ["--no-env-file", "-e", code], { cwd: ROOT, env: { PATH: process.env.PATH }, encoding: "utf8", timeout: 10000 })
++  expect(child.status).toBe(0); const result = JSON.parse(child.stdout.trim().split("\n").at(-1)!)
++  expect({ keys: result.keys, fetches: result.fetches }).toEqual({ keys: 0, fetches: 0 }); expect(result.spawns).toHaveLength(1)
++  const args: string[] = result.spawns[0].args
++  expect(args[args.indexOf("--target") + 1]).toBe("scnet-glm"); expect(args).not.toContain("--offline-fixture")
++  expect(result.summary[0]).toMatchObject({ provider: "zhipu", model: "GLM-5.3-Flash", endpointId: endpointId("https://api.scnet.cn/api/llm/v1"), failure: "runner_error", runnerExit: 1 })
++})
+--- /dev/null
++++ b/evals/runner/experiment-target.test.ts
+@@ -0,0 +1,146 @@
++import { expect, test } from "bun:test"
++import { createHash } from "node:crypto"
++import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
++import { spawnSync } from "node:child_process"
++import path from "node:path"
++import { BudgetOwner } from "./budget"
++import { createExperimentFactory, createPlanExperimentFactory, type ExperimentPolicy } from "./experiment"
++import { endpointId } from "../../packages/model-adapter/src/accounting"
++import { startAdapter } from "../../packages/model-adapter/src/server"
++import { bindingOf } from "../../apps/gateway/src/bindings"
++
++const ROOT = path.resolve(import.meta.dir, "../.."), hash = (v: string | Buffer) => createHash("sha256").update(v).digest("hex")
++function fixture(provider = "deepseek", baseURL = "http://127.0.0.1:12345/v1", extra: object = {}, limit: number | null = 1000) {
++  const dir = mkdtempSync(path.join(ROOT, ".cache/experiment-target-")), sourceRoot = path.join(dir, "source"), controlDirectory = path.join(dir, "control")
++  mkdirSync(path.join(sourceRoot, "cases/c1"), { recursive: true }); mkdirSync(controlDirectory)
++  writeFileSync(path.join(sourceRoot, "main.ts"), "export const synthetic = true\n"); writeFileSync(path.join(sourceRoot, "score.py"), "print('synthetic')\n")
++  const files = { "case.json": JSON.stringify({ id: "c1", data: [] }), "prompt.txt": "synthetic question" }
++  for (const [file, value] of Object.entries(files)) writeFileSync(path.join(sourceRoot, "cases/c1", file), value)
++  BudgetOwner.create(controlDirectory, { ownerId: "synthetic-target-owner", limit })
++  mkdirSync(path.join(controlDirectory, "approvals"))
++  const policy = { sourceRoot, controlDirectory, ownerId: "synthetic-target-owner", limit, sourcePaths: ["main.ts", "score.py"], allowedBaseURL: baseURL, ...extra } as ExperimentPolicy
++  const factory = createExperimentFactory(policy), sourcePins = factory.sourcePins(), now = Date.now()
++  const manifest: any = { schema: "killstata_experiment_manifest", version: 1, experimentId: "target-1", batchId: "target-1", provider, createdAt: now - 1000, expiresAt: now + 120000, sourcePins,
++    scorer: { path: "score.py", sha256: sourcePins["score.py"], version: "synthetic" }, roles: ["primary"], model: provider === "zhipu" ? "GLM-5.3-Flash" : "deepseek-synthetic", baseURL,
++    maxRequests: 1, maxInputBytes: 10000, maxOutputTokens: 32, reservationTokens: 80, estimatedTokens: 80, stopConditions: { unknownUsage: "stop", provider402: "stop", scopeViolation: "stop", caseFailure: "stop" },
++    cases: [{ id: "c1", directory: "cases/c1", reps: 1, files: Object.fromEntries(Object.entries(files).map(([file, value]) => [file, hash(value)])), preset: { mainSpecCard: null, answers: [], readSpecs: {} } }] }
++  const manifestPath = path.join(dir, "manifest.json"), approvalPath = path.join(controlDirectory, "approvals/a.json")
++  function approve() { writeFileSync(manifestPath, JSON.stringify(manifest)); writeFileSync(approvalPath, JSON.stringify({ schema: "killstata_experiment_approval", version: 1, manifestSha256: hash(readFileSync(manifestPath)), approvalRef: "synthetic-target-reference", approvedAt: now, expiresAt: now + 100000 })) }
++  approve()
++  return { dir, sourceRoot, controlDirectory, policy, factory, manifest, manifestPath, approvalPath, approve, selection: { caseId: "c1", rep: 1, role: "primary" } }
++}
++
++test("默认DeepSeek start packet保旧字段与会计同ref", () => {
++  const f = fixture(); f.factory.prepare(f.manifestPath, f.approvalPath)
++  const run = f.factory.openRun(f.manifestPath, f.approvalPath, f.selection)
++  try {
++    const packet = run.start({ readKey: () => "synthetic-key", start: options => options })
++    expect(Object.keys(packet)).toEqual(["accounting", "model", "baseURL", "apiKey"]); expect(packet.accounting).toBe(run.accounting)
++  } finally { run.close() }
++})
++
++for (const provider of ["deepseek", "zhipu"]) test(`${provider} factory实际fake请求精确model/URL，会计同ref且批次数尽后0新增`, async () => {
++  const requests: any[] = []
++  const upstream = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) { requests.push({ url: req.url, authorization: req.headers.get("authorization"), body: await req.json() }); return new Response(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "synthetic" }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 4 } })}\n\ndata: [DONE]\n\n`) } })
++  const baseURL = `http://127.0.0.1:${upstream.port}/v1`, f = fixture(provider, baseURL, provider === "zhipu" ? { provider, modelPrefix: "GLM-" } : {})
++  let keys = 0
++  try {
++    f.factory.prepare(f.manifestPath, f.approvalPath); const run = f.factory.openRun(f.manifestPath, f.approvalPath, f.selection)
++    let adapter: ReturnType<typeof startAdapter> | undefined
++    try {
++      const packet = run.start({ readKey() { keys++; return "synthetic-key" }, start: options => options })
++      expect(packet.accounting).toBe(run.accounting)
++      if (provider === "zhipu") expect(packet).toHaveProperty("providerId", "zhipu"); else expect(packet).not.toHaveProperty("providerId")
++      adapter = startAdapter({ accounting: packet.accounting, model: packet.model, upstreamBaseURL: packet.baseURL, apiKey: () => packet.apiKey })
++      const send = () => fetch(`http://127.0.0.1:${adapter!.port}/v1/responses`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: f.manifest.model, input: [] }) })
++      const first = await send(); expect(first.status).toBe(200); expect(await first.text()).toContain("response.completed")
++      const second = await send(); expect(second.status).toBe(409); await second.text()
++      expect(requests).toHaveLength(1); expect(requests[0]).toMatchObject({ url: baseURL + "/chat/completions", authorization: "Bearer synthetic-key", body: { model: f.manifest.model, max_tokens: 32 } })
++      expect(run.snapshot()).toMatchObject({ knownSpent: 14, outstandingReservation: 0, requestCount: 1 }); expect(keys).toBe(1)
++    } finally { adapter?.stop(true); run.close() }
++  } finally { upstream.stop(true) }
++})
++
++test("可信provider/prefix policy先拒坏值；错manifest provider/前缀/endpoint在0key/0start处拒绝", () => {
++  const good = fixture()
++  for (const provider of [null, "", "glm", "moonshot", 1]) expect(() => createExperimentFactory({ ...good.policy, provider } as any)).toThrow()
++  for (const modelPrefix of [null, "", " ", "x".repeat(129), "\n", 1]) expect(() => createExperimentFactory({ ...good.policy, modelPrefix } as any)).toThrow()
++  for (const mode of ["provider", "prefix", "endpoint"]) {
++    const f = fixture("zhipu", undefined, { provider: "zhipu", modelPrefix: "GLM-" }); let keys = 0, starts = 0
++    if (mode === "provider") f.manifest.provider = "deepseek"
++    if (mode === "prefix") f.manifest.model = "glm-5.3-Flash"
++    if (mode === "endpoint") f.manifest.baseURL = "http://127.0.0.1:1/v1"
++    f.approve()
++    expect(() => { f.factory.prepare(f.manifestPath, f.approvalPath); const run = f.factory.openRun(f.manifestPath, f.approvalPath, f.selection); try { run.start({ readKey() { keys++; return "synthetic" }, start() { starts++ } }) } finally { run.close() } }).toThrow()
++    expect({ keys, starts }).toEqual({ keys: 0, starts: 0 }); expect(readFileSync(path.join(f.controlDirectory, "ledger.jsonl"), "utf8").trim().split("\n")).toHaveLength(1)
++  }
++})
++
++for (const unknown of [false, true]) test(`换provider同owner${unknown ? "unknown仍停排" : "known累计不重置"}`, () => {
++  const f = fixture(undefined, undefined, {}, null); f.factory.prepare(f.manifestPath, f.approvalPath); const run = f.factory.openRun(f.manifestPath, f.approvalPath, f.selection)
++  const meta = { requestId: "r1", threadId: null, turnId: null, model: f.manifest.model, endpointId: endpointId(f.manifest.baseURL), inputBytes: 10, maxOutputTokens: 32, startedAt: Date.now() }
++  try {
++    run.start({ readKey: () => "synthetic", start: ({ accounting }) => { accounting.reserve(meta); if (unknown) expect(() => accounting.settle(meta, { outcome: "unknown", reason: "synthetic_missing_usage" })).toThrow(); else accounting.settle(meta, { outcome: "completed", rawUsage: { prompt_tokens: 10, completion_tokens: 4 } }) } })
++  } finally { run.close() }
++  f.manifest.provider = "zhipu"; f.manifest.model = "GLM-5.3-Flash"; f.manifest.experimentId = "target-2"; f.manifest.batchId = "target-2"; f.approve()
++  const second = createExperimentFactory({ ...f.policy, provider: "zhipu", modelPrefix: "GLM-" } as any)
++  if (unknown) { let code: unknown; try { second.prepare(f.manifestPath, f.approvalPath) } catch (error) { code = (error as any).code } expect(code).toBe("HALTED") }
++  else {
++    second.prepare(f.manifestPath, f.approvalPath); const next = second.openRun(f.manifestPath, f.approvalPath, f.selection)
++    try { expect(next.snapshot()).toMatchObject({ knownSpent: 14, requestCount: 1 }) } finally { next.close() }
++  }
++  const owner = BudgetOwner.open(f.controlDirectory, { expectedOwnerId: f.policy.ownerId, expectedLimit: null })
++  try { expect(owner.snapshot()).toMatchObject({ knownSpent: unknown ? 0 : 14, outstandingReservation: unknown ? 80 : 0, blocked: unknown }) } finally { owner.close() }
++})
++
++test("plan target固定官方DeepSeek/SCNet GLM；无owner也可verify，错误target/路由/prefix/provider真拒且0key/0fetch", () => {
++  const f = fixture(), home = path.join(f.dir, "synthetic-home"); mkdirSync(home)
++  const code = `import {mkdirSync,writeFileSync,readFileSync} from "node:fs";import path from "node:path";import {createHash} from "node:crypto";import {createPlanExperimentFactory,PLAN_CONTROL_DIR} from ${JSON.stringify(path.join(ROOT, "evals/runner/experiment.ts"))};let keys=0,fetches=0;process.env=new Proxy(process.env,{get(t,k){if(k==='SCNET_API_KEY'||k==='DEEPSEEK_API_KEY'){keys++;throw Error('KEY')}return t[k]}});globalThis.fetch=async()=>{fetches++;throw Error('FETCH')};const seed=JSON.parse(readFileSync(${JSON.stringify(f.manifestPath)},'utf8'));mkdirSync(path.join(PLAN_CONTROL_DIR,'approvals'),{recursive:true});let checks=[];for(const [target,provider,model,baseURL,ok] of [[undefined,'deepseek','synthetic','https://api.deepseek.com/v1',true],['deepseek','deepseek','synthetic','https://api.deepseek.com/v1',true],['scnet-glm','zhipu','GLM-5.3-Flash','https://api.scnet.cn/api/llm/v1',true],['scnet-glm','deepseek','GLM-5.3-Flash','https://api.scnet.cn/api/llm/v1',false],['scnet-glm','zhipu','glm-5.3-Flash','https://api.scnet.cn/api/llm/v1',false],['scnet-glm','zhipu','GLM-5.3-Flash','https://api.scnet.cn/v1',false],['unknown','zhipu','GLM-5.3-Flash','https://api.scnet.cn/api/llm/v1',false],[null,'zhipu','GLM-5.3-Flash','https://api.scnet.cn/api/llm/v1',false]]){let accepted=false;try{const factory=createPlanExperimentFactory(target);const sourcePins=factory.sourcePins();const m={...seed,provider,model,baseURL,sourcePins,scorer:{path:'evals/score.py',sha256:sourcePins['evals/score.py'],version:'synthetic'},cases:seed.cases.map(c=>({...c,directory:${JSON.stringify(path.relative(ROOT, path.join(f.sourceRoot, "cases/c1")))}}))};const file=${JSON.stringify(path.join(f.dir, "plan-manifest.json"))};writeFileSync(file,JSON.stringify(m));const ap=path.join(PLAN_CONTROL_DIR,'approvals/a.json');writeFileSync(ap,JSON.stringify({schema:'killstata_experiment_approval',version:1,manifestSha256:createHash('sha256').update(readFileSync(file)).digest('hex'),approvalRef:'synthetic-only',approvedAt:Date.now(),expiresAt:m.expiresAt}));factory.verify(file,ap);accepted=true}catch{}checks.push({target:target??null,accepted,ok})};console.log(JSON.stringify({checks,keys,fetches}))`
++  const child = spawnSync(process.execPath, ["--no-env-file", "-e", code], { cwd: ROOT, env: { PATH: process.env.PATH, HOME: home }, encoding: "utf8", timeout: 20000 })
++  expect(child.status).toBe(0)
++  const value = JSON.parse(child.stdout.trim()); expect(value.keys).toBe(0); expect(value.fetches).toBe(0); expect(value.checks.every((c: any) => c.accepted === c.ok)).toBe(true)
++  expect(() => (createPlanExperimentFactory as any)("unknown")).toThrow()
++})
++
++for (const provider of ["deepseek", "zhipu"]) test(`${provider} factory→Gateway实际Codex线程/steer/无绑定fork均沿实验归属`, async () => {
++  let requests = 0, unblock: () => void = () => {}
++  const gate = new Promise<void>(resolve => { unblock = resolve })
++  const bodies: any[] = []
++  const upstream = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) { requests++; bodies.push({ url: req.url, body: await req.json() }); await gate; return new Response(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "synthetic completed" }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 4 } })}\n\ndata: [DONE]\n\n`) } })
++  const baseURL = `http://127.0.0.1:${upstream.port}/v1`, f = fixture(provider, baseURL, provider === "zhipu" ? { provider, modelPrefix: "GLM-" } : {})
++  const originalData = process.env.KILLSTATA_DATA_DIR; process.env.KILLSTATA_DATA_DIR = path.join(f.dir, "data")
++  f.manifest.maxInputBytes = 1000000; f.approve()
++  f.factory.prepare(f.manifestPath, f.approvalPath); const run = f.factory.openRun(f.manifestPath, f.approvalPath, f.selection)
++  const { startGateway } = await import("../../apps/gateway/src/http")
++  const gateway = run.start({ readKey: () => "synthetic-key", start: ({ accounting, model, baseURL, apiKey, providerId }) => startGateway({ port: 0, experiment: { accounting, upstream: { model, baseURL, apiKey }, controlDir: f.controlDirectory, ...(providerId === undefined ? {} : { providerId }) } }) })
++  const origin = `http://127.0.0.1:${gateway.server.port}`, headers = { origin, cookie: `ks_session=${gateway.session}`, "content-type": "application/json" }
++  const request = (method: string, route: string, body?: unknown) => fetch(origin + route, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
++  const until = async (check: () => boolean) => { const deadline = Date.now() + 15000; while (!check()) { if (Date.now() > deadline) throw Error("synthetic gateway deadline"); await Bun.sleep(20) } }
++  try {
++    const workspace = await (await request("POST", "/api/workspaces", { name: "synthetic target" })).json()
++    const route = `/api/workspaces/${workspace.id}`, thread = await (await request("POST", route + "/threads")).json()
++    expect(bindingOf(workspace.id, thread.id)).toEqual({ provider, model: f.manifest.model })
++    const first = await request("POST", route + `/threads/${thread.id}/turns`, { text: "synthetic only" }); expect(first.status).toBe(202); const started = await first.json()
++    await until(() => requests === 1)
++    const steer = await request("POST", route + `/threads/${thread.id}/steer`, { text: "synthetic addendum", turnId: started.turnId }); expect(steer.status).toBe(202); await steer.text()
++    unblock(); await until(() => !gateway.workers.get(workspace.id)!.hasActive() && run.snapshot().knownSpent === 14)
++    expect(bodies).toHaveLength(1); expect(bodies[0]).toMatchObject({ url: baseURL + "/chat/completions", body: { model: f.manifest.model, max_tokens: 32 } })
++    const bindingsFile = path.join(process.env.KILLSTATA_DATA_DIR!, "workspaces", workspace.id, "thread-bindings.json")
++    writeFileSync(bindingsFile, "{}")
++    const forked = await request("POST", route + `/threads/${thread.id}/fork`, {}); expect(forked.status).toBe(201); const fork = await forked.json()
++    expect(bindingOf(workspace.id, fork.id)).toEqual({ provider, model: f.manifest.model }); expect(run.snapshot().requestCount).toBe(1)
++  } finally {
++    unblock(); await Promise.all([...gateway.workers.values()].map(worker => worker.stopAndWait())); gateway.stop(); run.close(); upstream.stop(true)
++    if (originalData === undefined) delete process.env.KILLSTATA_DATA_DIR; else process.env.KILLSTATA_DATA_DIR = originalData
++  }
++}, 45000)
++
++test("Gateway非法实验provider直接拒绝，不静默默认", async () => {
++  const { startGateway } = await import("../../apps/gateway/src/http")
++  const accounting = { maxOutputTokens: 32, reserve() {}, settle() {} }
++  for (const providerId of [null, "", "glm", "moonshot", 1]) {
++    let gateway: ReturnType<typeof startGateway> | undefined
++    try { expect(() => { gateway = startGateway({ port: 0, experiment: { accounting, upstream: { model: "synthetic", baseURL: "http://127.0.0.1:1/v1", apiKey: "synthetic-key" }, controlDir: "/synthetic-control", providerId } as any }) }).toThrow() }
++    finally { gateway?.stop() }
++  }
++})
+--- a/evals/runner/experiment.ts
++++ b/evals/runner/experiment.ts
+@@ -6,19 +6,20 @@
+ import { BudgetOwner, type BatchGrant, type BudgetSnapshot } from "./budget"
+ import { endpointId, type AdapterAccounting } from "../../packages/model-adapter/src/accounting"
+ import type { QuestionCard } from "../../packages/contract/src"
++import type { ExperimentProviderId } from "../../apps/gateway/src/gateway-experiment"
+ 
+ export const PLAN_OWNER_ID = "harness-local-web-2026-11-13"
+ export const PLAN_LIMIT = null
+ // 只计算路径，不初始化真实owner；跨源码/frozen副本保持同一宿主控制目录。
+ export const PLAN_CONTROL_DIR = path.join(homedir(), ".killstata-harness/eval-control", PLAN_OWNER_ID)
+-export type ExperimentPolicy = { sourceRoot: string; controlDirectory: string; ownerId: string; limit: number | null; sourcePaths: string[]; allowedBaseURL: string; now?: () => number }
++export type ExperimentPolicy = { sourceRoot: string; controlDirectory: string; ownerId: string; limit: number | null; sourcePaths: string[]; allowedBaseURL: string; provider?: ExperimentProviderId; modelPrefix?: string; now?: () => number }
+ export type ExperimentPreset = { mainSpecCard: QuestionCard | null; answers: { match: string; answer: string }[]; readSpecs: Record<string, unknown> }
+ export type ExperimentCase = { id: string; directory: string; reps: number; files: Record<string, string>; preset: ExperimentPreset }
+-export type ExperimentManifest = { schema: "killstata_experiment_manifest"; version: 1; experimentId: string; batchId: string; provider: "deepseek"; createdAt: number; expiresAt: number; sourcePins: Record<string, string>; scorer: { path: string; sha256: string; version: string }; roles: string[]; model: string; baseURL: string; maxRequests: number; maxInputBytes: number; maxOutputTokens: number; reservationTokens: number; estimatedTokens: number; stopConditions: { unknownUsage: "stop"; provider402: "stop"; scopeViolation: "stop"; caseFailure: "stop" }; cases: ExperimentCase[] }
++export type ExperimentManifest = { schema: "killstata_experiment_manifest"; version: 1; experimentId: string; batchId: string; provider: ExperimentProviderId; createdAt: number; expiresAt: number; sourcePins: Record<string, string>; scorer: { path: string; sha256: string; version: string }; roles: string[]; model: string; baseURL: string; maxRequests: number; maxInputBytes: number; maxOutputTokens: number; reservationTokens: number; estimatedTokens: number; stopConditions: { unknownUsage: "stop"; provider402: "stop"; scopeViolation: "stop"; caseFailure: "stop" }; cases: ExperimentCase[] }
+ export type RunSelection = { caseId: string; rep: number; role: string }
+ export type ApprovedRunSpec = RunSelection & { manifestSha256: string; experimentId: string; caseDirectory: string; caseSpec: any; prompt: string; files: Record<string, Buffer>; preset: ExperimentPreset; scorer: ExperimentManifest["scorer"] }
+-export type ExperimentStart = { accounting: AdapterAccounting; model: string; baseURL: string; apiKey: string }
+-export type ApprovedRun = { accounting: AdapterAccounting; upstream: { model: string; baseURL: string }; controlDirectory: string; runSpec: ApprovedRunSpec; snapshot(): BudgetSnapshot; close(): void; start<T>(deps: { readKey(): string; start(options: ExperimentStart): T }): T }
++export type ExperimentStart = { accounting: AdapterAccounting; model: string; baseURL: string; apiKey: string; providerId?: ExperimentProviderId }
++export type ApprovedRun = { accounting: AdapterAccounting; providerId: ExperimentProviderId; upstream: { model: string; baseURL: string }; controlDirectory: string; runSpec: ApprovedRunSpec; snapshot(): BudgetSnapshot; close(): void; start<T>(deps: { readKey(): string; start(options: ExperimentStart): T }): T }
+ export class ExperimentError extends Error { constructor(readonly code: string, message: string) { super(message); this.name = "ExperimentError" } }
+ const obj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v)
+ const id = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v)
+@@ -71,7 +72,10 @@
+ }
+ export function createExperimentFactory(rawPolicy: ExperimentPolicy) {
+   need(rawPolicy.limit === null || uint(rawPolicy.limit) && rawPolicy.limit > 0, "SCOPE", "Invalid experiment owner limit")
+-  const policy = { ...rawPolicy, sourcePaths: [...rawPolicy.sourcePaths], sourceRoot: path.resolve(rawPolicy.sourceRoot), controlDirectory: path.resolve(rawPolicy.controlDirectory) }
++  const provider = rawPolicy.provider === undefined ? "deepseek" : rawPolicy.provider
++  need(provider === "deepseek" || provider === "zhipu", "SCOPE", "Invalid experiment provider")
++  need(rawPolicy.modelPrefix === undefined || text(rawPolicy.modelPrefix, 128) && rawPolicy.modelPrefix.trim() === rawPolicy.modelPrefix, "SCOPE", "Invalid experiment model prefix")
++  const policy = { ...rawPolicy, provider, sourcePaths: [...rawPolicy.sourcePaths], sourceRoot: path.resolve(rawPolicy.sourceRoot), controlDirectory: path.resolve(rawPolicy.controlDirectory) }
+   const now = policy.now ?? Date.now
+   function inspect(manifestPath: string, approvalPath: string) {
+     const manifestBytes = readFileSync(manifestPath); need(manifestBytes.length <= 256 * 1024, "MANIFEST", "Manifest is too large")
+@@ -79,11 +83,11 @@
+     const approval = json(bytes(policy.controlDirectory, inside(policy.controlDirectory, approvalPath), 16384))
+     need(path.relative(path.join(policy.controlDirectory, "approvals"), path.resolve(approvalPath)).split(path.sep).every((p) => p && p !== ".." && p !== "."), "APPROVAL", "Approval must be inside the fixed control approvals directory")
+     const t = now()
+-    need(obj(m) && m.schema === "killstata_experiment_manifest" && m.version === 1 && id(m.experimentId) && id(m.batchId) && m.provider === "deepseek" && uint(m.createdAt) && uint(m.expiresAt) && m.createdAt <= t && m.expiresAt > t, "MANIFEST", "Invalid or expired experiment manifest")
++    need(obj(m) && m.schema === "killstata_experiment_manifest" && m.version === 1 && id(m.experimentId) && id(m.batchId) && m.provider === policy.provider && uint(m.createdAt) && uint(m.expiresAt) && m.createdAt <= t && m.expiresAt > t, "MANIFEST", "Invalid or expired experiment manifest")
+     need(obj(approval) && approval.schema === "killstata_experiment_approval" && approval.version === 1 && approval.manifestSha256 === manifestSha256 && text(approval.approvalRef, 512) && uint(approval.approvedAt) && uint(approval.expiresAt) && approval.approvedAt >= m.createdAt && approval.approvedAt <= t && approval.expiresAt > t && approval.expiresAt <= m.expiresAt, "APPROVAL", "Approval does not bind this exact manifest or has expired")
+     need(obj(m.sourcePins) && JSON.stringify(Object.entries(m.sourcePins).sort()) === JSON.stringify(Object.entries(captureExperimentSourcePins(policy)).sort()), "STALE_SOURCE", "Source pins do not match the approved source")
+     need(obj(m.scorer) && relative(m.scorer.path) && sha(m.scorer.sha256) && m.sourcePins[m.scorer.path] === m.scorer.sha256 && text(m.scorer.version), "SCORER", "Scorer version and source pin are required")
+-    need(Array.isArray(m.roles) && m.roles.length > 0 && m.roles.every(id) && new Set(m.roles).size === m.roles.length && text(m.model) && canonicalURL(m.baseURL) === canonicalURL(policy.allowedBaseURL), "SCOPE", "Unapproved model provider or endpoint scope")
++    need(Array.isArray(m.roles) && m.roles.length > 0 && m.roles.every(id) && new Set(m.roles).size === m.roles.length && text(m.model) && (policy.modelPrefix === undefined || m.model.startsWith(policy.modelPrefix)) && canonicalURL(m.baseURL) === canonicalURL(policy.allowedBaseURL), "SCOPE", "Unapproved model provider or endpoint scope")
+     need([m.maxRequests, m.maxOutputTokens, m.reservationTokens, m.estimatedTokens].every((n) => uint(n) && n > 0) && uint(m.maxInputBytes) && m.maxOutputTokens <= m.reservationTokens && (policy.limit === null || m.estimatedTokens <= policy.limit), "SCOPE", "Invalid request or token reservation limits")
+     need(obj(m.stopConditions) && ["unknownUsage", "provider402", "scopeViolation", "caseFailure"].every((key) => m.stopConditions[key] === "stop"), "SCOPE", "Required experiment stop conditions are missing")
+     need(Array.isArray(m.cases) && m.cases.length > 0 && new Set(m.cases.map((c: any) => c.id)).size === m.cases.length, "CASE", "Approved cases must be nonempty and unique")
+@@ -144,12 +148,12 @@
+           settle(meta, terminal) { const result = owner.settle(meta.requestId, terminal); need(result.outcome !== "unknown", "UNKNOWN_USAGE", "Unknown terminal usage halted the experiment owner") },
+         }
+         const runSpec: ApprovedRunSpec = { ...selection, manifestSha256: approved.manifestSha256, experimentId: manifest.experimentId, caseDirectory: path.join(policy.sourceRoot, selected.scope.directory), caseSpec: structuredClone(selected.spec), prompt: selected.files["prompt.txt"]!.toString("utf8").trim(), files: selected.files, preset: structuredClone(selected.scope.preset), scorer: structuredClone(manifest.scorer) }
+-        return { accounting, upstream: { model: manifest.model, baseURL: manifest.baseURL }, controlDirectory: policy.controlDirectory, runSpec, snapshot: () => owner.snapshot(), close() { if (!closed) { closed = true; owner.close() } },
++        return { accounting, providerId: manifest.provider, upstream: { model: manifest.model, baseURL: manifest.baseURL }, controlDirectory: policy.controlDirectory, runSpec, snapshot: () => owner.snapshot(), close() { if (!closed) { closed = true; owner.close() } },
+           start<T>(deps: { readKey(): string; start(options: ExperimentStart): T }): T {
+             need(!active && !closed, "RUN_STARTED", "An approved run can only start once")
+             revalidate()
+             ready(); const apiKey = deps.readKey(); need(typeof apiKey === "string" && !!apiKey.trim(), "KEY", "Approved experiment has no key")
+-            active = true; return deps.start({ accounting, model: manifest.model, baseURL: manifest.baseURL, apiKey })
++            active = true; return deps.start({ accounting, model: manifest.model, baseURL: manifest.baseURL, apiKey, ...(manifest.provider === "zhipu" ? { providerId: manifest.provider } : {}) })
+           },
+         }
+       } catch (e) { owner.close(); throw e }
+@@ -157,8 +161,11 @@
+   }
+ }
+ 
+-export function createPlanExperimentFactory() {
++export type PlanExperimentTarget = "deepseek" | "scnet-glm"
++export function createPlanExperimentFactory(target: PlanExperimentTarget = "deepseek") {
++  need(target === "deepseek" || target === "scnet-glm", "SCOPE", "Unknown experiment target")
+   return createExperimentFactory({ sourceRoot: path.resolve(import.meta.dir, "../.."), controlDirectory: PLAN_CONTROL_DIR, ownerId: PLAN_OWNER_ID, limit: PLAN_LIMIT, allowedBaseURL: "https://api.deepseek.com/v1",
++    ...(target === "scnet-glm" ? { provider: "zhipu", allowedBaseURL: "https://api.scnet.cn/api/llm/v1", modelPrefix: "GLM-" } : {}),
+     sourcePaths: ["apps/gateway/src", "apps/gateway/hooks", "packages/codex-client/src", "packages/model-adapter/src", "packages/contract/src", "engine/src", "engine/python", "engine/requirements.lock", "engine/pyproject.toml", "config", "skills", "evals/runner", "evals/score.py", "codex.lock", "package.json", "bun.lock"] })
+ }
+ 
+--- a/evals/runner/run-all.ts
++++ b/evals/runner/run-all.ts
+@@ -6,6 +6,7 @@
+ import { homedir } from "node:os"
+ import { scanDir } from "./scan"
+ import { createExperimentOutputDirectory, parseExperimentCLI } from "./experiment-cli"
++import { endpointId } from "../../packages/model-adapter/src/accounting"
+ 
+ const cli = parseExperimentCLI(process.argv.slice(2), "all")
+ const prepared = cli.factory.prepare(cli.manifestPath, cli.approvalPath)
+@@ -17,7 +18,7 @@
+ for (const c of prepared.manifest.cases) {
+   for (const role of prepared.manifest.roles) for (let rep = 1; rep <= c.reps && !stopped; rep++) {
+     const dir = path.join(out, `${c.id}-${role}-${rep}`), started = Date.now()
+-    const args = ["--no-env-file", path.join(root, "evals/runner/run-one.ts"), "--manifest", cli.manifestPath, "--approval", cli.approvalPath, "--case", c.id, "--rep", String(rep), "--role", role, "--out", dir, ...(cli.offlineFixture ? ["--offline-fixture", cli.offlineFixture] : [])]
++    const args = ["--no-env-file", path.join(root, "evals/runner/run-one.ts"), "--manifest", cli.manifestPath, "--approval", cli.approvalPath, "--case", c.id, "--rep", String(rep), "--role", role, "--out", dir, ...(cli.offlineFixture ? ["--offline-fixture", cli.offlineFixture] : []), ...(cli.target === "scnet-glm" ? ["--target", cli.target] : [])]
+     const child = spawnSync(process.execPath, args, { cwd: root, env: process.env, encoding: "utf8", timeout: 3600_000 })
+     const hits = existsSync(dir) ? scanDir(dir, cli.scanLiterals) : []
+     if (hits.length) throw new Error("Experiment stopped: key scanner rejected output")
+@@ -34,7 +35,7 @@
+       } catch { result.failure = "approval_or_source_changed_before_scoring" }
+     }
+     const failure = child.status !== 0 ? "runner_error" : !current ? "missing_or_stale_result" : result.failure ?? null
+-    const row = { case: c.id, rep, role, manifestSha256: prepared.manifestSha256, failure, elapsedS: result.elapsedS, tokens: current ? result.actualTokens ?? null : null, knownTokenSubtotal: current ? result.knownTokenSubtotal ?? null : null,
++    const row = { case: c.id, rep, role, manifestSha256: prepared.manifestSha256, provider: prepared.manifest.provider, model: prepared.manifest.model, endpointId: endpointId(prepared.manifest.baseURL), failure, elapsedS: result.elapsedS, tokens: current ? result.actualTokens ?? null : null, knownTokenSubtotal: current ? result.knownTokenSubtotal ?? null : null,
+       pass_all_auto: score.pass_all_auto ?? false, coef_pass: score.coef_pass, se_pass: score.se_pass, spec_pass: score.spec_pass, delivery_pass: score.delivery_pass,
+       delivery_statuses: score.notes?.delivery_statuses, se_conventions: score.notes?.se_conventions_matched, failed_items: (score.items ?? []).filter((i: any) => !i.pass).map((i: any) => i.name),
+       runnerExit: child.status, wallS: Math.round((Date.now() - started) / 1000), budget: current ? result.budget : undefined }
+--- a/evals/runner/run-one.ts
++++ b/evals/runner/run-one.ts
+@@ -6,6 +6,8 @@
+ import { tmpdir } from "node:os"
+ import path from "node:path"
+ import { createExperimentOutputDirectory, parseExperimentCLI } from "./experiment-cli"
++import { endpointId } from "../../packages/model-adapter/src/accounting"
++import { scanDir } from "./scan"
+ 
+ const cli = parseExperimentCLI(process.argv.slice(2), "one")
+ const approved = cli.factory.openRun(cli.manifestPath, cli.approvalPath, cli.selection!)
+@@ -15,9 +17,9 @@
+ const budgetBefore = approved.snapshot().knownSpent
+ const dataDir = mkdtempSync(path.join(tmpdir(), "ks-eval-")); process.env.KILLSTATA_DATA_DIR = dataDir
+ 
+-const g = await approved.start({ readKey: cli.readKey, start: async ({ accounting, model, baseURL, apiKey }) => {
++const g = await approved.start({ readKey: cli.readKey, start: async ({ accounting, model, baseURL, apiKey, providerId }) => {
+   const { startGateway } = await import("../../apps/gateway/src/http")
+-  return startGateway({ port: 0, experiment: { accounting, upstream: { model, baseURL, apiKey }, controlDir: approved.controlDirectory } })
++  return startGateway({ port: 0, experiment: { accounting, upstream: { model, baseURL, apiKey }, controlDir: approved.controlDirectory, ...(providerId === undefined ? {} : { providerId }) } })
+ } }).catch((error) => { approved.close(); throw error })
+ const base = `http://127.0.0.1:${g.server.port}`; const origin = base
+ const red = (s: string) => s.replace(/sk-[A-Za-z0-9_-]{16,}/g, "sk-***")
+@@ -143,9 +145,10 @@
+ result.budget = approved.snapshot()
+ result.knownTokenSubtotal = result.budget.knownSpent - budgetBefore
+ result.actualTokens = result.budget.blocked || result.budget.outstandingReservation > 0 ? null : result.knownTokenSubtotal
+-result.experiment = { manifestSha256: approved.runSpec.manifestSha256, experimentId: approved.runSpec.experimentId, ...cli.selection }
++result.experiment = { manifestSha256: approved.runSpec.manifestSha256, experimentId: approved.runSpec.experimentId, ...cli.selection, provider: approved.providerId, model: approved.upstream.model, endpointId: endpointId(approved.upstream.baseURL) }
+ approved.close()
+ writeFileSync(path.join(outDir, "events.jsonl"), events.map((e) => red(JSON.stringify(e))).join("\n"))
+ writeFileSync(path.join(outDir, "result.json"), red(JSON.stringify(result, null, 2)))
++if (cli.target === "scnet-glm" && scanDir(outDir, cli.scanLiterals).length) throw new Error("Experiment stopped: key scanner rejected output")
+ console.log(JSON.stringify({ id: spec.id, failure: result.failure, turns: result.turns, elapsedS: result.elapsedS, deliveries: (result.deliveries ?? []).length, asked: result.asked.length, interactions: result.interactions.length }))
+ process.exit(0)
+--- a/evals/runner/runner.test.ts
++++ b/evals/runner/runner.test.ts
+@@ -44,17 +44,17 @@
+   writeFileSync(path.join(dir, "reference.json"), '{"synthetic":true}')
+   return dir
+ }
+-async function run(mode: string, wallclock = 60, options: { all?: boolean; reps?: number; allEntry?: string } = {}) {
++async function run(mode: string, wallclock = 60, options: { all?: boolean; reps?: number; allEntry?: string; provider?: "zhipu" } = {}) {
+   let mutate: (() => void) | undefined
+   const up = fake(mode, () => mutate?.()), base = mkdtempSync(path.join(root, ".cache/runner-approved-")), sourceRoot = path.join(base, "source"), controlDirectory = path.join(base, "control"), out = path.join(base, "out")
+   const dir = caseDir(path.join(sourceRoot, "case"), wallclock), sha = (b: string | Buffer) => createHash("sha256").update(b).digest("hex")
+   if (mode === "mutate-reference") mutate = () => writeFileSync(path.join(dir, "reference.json"), '{"synthetic":"changed-during-run"}')
+   writeFileSync(path.join(sourceRoot, "runner-pin.ts"), readFileSync(path.join(root, "evals/runner/run-one.ts")))
+   writeFileSync(path.join(sourceRoot, "scorer.py"), "import json,sys\nfrom pathlib import Path\nPath(sys.argv[2], 'score.json').write_text(json.dumps({'pass_all_auto': True}))\n")
+-  const policy = { sourceRoot, controlDirectory, ownerId: "synthetic-runner-owner", limit: 1000, sourcePaths: ["runner-pin.ts", "scorer.py"], allowedBaseURL: `http://127.0.0.1:${up.port}/v1` }
++  const policy = { sourceRoot, controlDirectory, ownerId: "synthetic-runner-owner", limit: 1000, sourcePaths: ["runner-pin.ts", "scorer.py"], allowedBaseURL: `http://127.0.0.1:${up.port}/v1`, ...(options.provider ? { provider: options.provider, modelPrefix: "GLM-" } : {}) }
+   mkdirSync(controlDirectory); BudgetOwner.create(controlDirectory, { ownerId: policy.ownerId, limit: policy.limit }); mkdirSync(path.join(controlDirectory, "approvals"))
+-  const now = Date.now(), manifest = { schema: "killstata_experiment_manifest", version: 1, provider: "deepseek", experimentId: "synthetic-runner", batchId: "synthetic-batch", createdAt: now - 1000, expiresAt: now + 120000,
+-    sourcePins: Object.fromEntries(policy.sourcePaths.map((f) => [f, sha(readFileSync(path.join(sourceRoot, f)))])), scorer: { path: "scorer.py", sha256: sha(readFileSync(path.join(sourceRoot, "scorer.py"))), version: "synthetic" }, roles: ["primary"], model: "deepseek-chat", baseURL: policy.allowedBaseURL,
++  const now = Date.now(), manifest = { schema: "killstata_experiment_manifest", version: 1, provider: options.provider ?? "deepseek", experimentId: "synthetic-runner", batchId: "synthetic-batch", createdAt: now - 1000, expiresAt: now + 120000,
++    sourcePins: Object.fromEntries(policy.sourcePaths.map((f) => [f, sha(readFileSync(path.join(sourceRoot, f)))])), scorer: { path: "scorer.py", sha256: sha(readFileSync(path.join(sourceRoot, "scorer.py"))), version: "synthetic" }, roles: ["primary"], model: options.provider ? "GLM-5.3-Flash" : "deepseek-chat", baseURL: policy.allowedBaseURL,
+     maxRequests: 4, maxInputBytes: 1000000, maxOutputTokens: 100, reservationTokens: 200, estimatedTokens: 400, stopConditions: { unknownUsage: "stop", provider402: "stop", scopeViolation: "stop", caseFailure: "stop" },
+     cases: [{ id: "fake", directory: "case", reps: options.reps ?? 1, files: Object.fromEntries(["case.json", "prompt.txt", "data.csv", "reference.json"].map((f) => [f, sha(readFileSync(path.join(dir, f)))])), preset: { mainSpecCard: null, readSpecs: {}, answers: [] } }] }
+   const manifestPath = path.join(base, "manifest.json"), approvalPath = path.join(controlDirectory, "approvals/approval.json"), policyPath = path.join(base, "offline.json")
+@@ -109,6 +109,13 @@
+     expect(summary.map((r: any) => r.tokens)).toEqual([105, 105])
+     expect(summary.map((r: any) => r.budget.knownSpent)).toEqual([105, 210])
+     expect(readdirSync(path.join(controlDirectory, "runs"))).toHaveLength(2)
++  }, 150000)
++  test("GLM offline parent/两个真实child保provider分组与同owner累计，不选真实target", async () => {
++    const { out, summary, requests, exit } = await run("success", 60, { all: true, reps: 2, provider: "zhipu" })
++    expect(exit).toBe(0); expect(requests).toBe(2); expect(summary.map((row: any) => row.budget.knownSpent)).toEqual([105, 210])
++    for (const row of summary) expect(row).toMatchObject({ provider: "zhipu", model: "GLM-5.3-Flash" })
++    const result = JSON.parse(readFileSync(path.join(out, "fake-primary-1/result.json"), "utf8"))
++    expect(result.experiment).toMatchObject({ provider: "zhipu", model: "GLM-5.3-Flash", endpointId: summary[0].endpointId })
+   }, 150000)
+   test("unknown失败停止整个批次，不自动启动第二rep或重试上游", async () => {
+     const { summary, requests, exit } = await run("error", 60, { all: true, reps: 2 })

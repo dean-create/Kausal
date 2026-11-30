@@ -1,0 +1,24 @@
+{
+  "owned": {
+    "evals/runner/experiment.ts": "6111ca033d37f1af7654200bb4c222e7a30397efcf7ee73d86d3d7f880402fce",
+    "evals/runner/experiment.test.ts": "3230c0068406b4dd191b4c476d939fccd26405c1bea2ffc69f5737e49aeebec5",
+    "evals/runner/experiment-cli.ts": "715f32626f15fb9af12e7b7a37b9ac0db1857a53b99e32f2980eb4e52b3c1d79",
+    "evals/runner/experiment-cli.test.ts": "2912c0cbdbb266b0a6e7f0228b4e60a5c93b4437517b07f58d27832c673c6120",
+    "evals/runner/run-one.ts": "23b49fdc8f67d1864522cfbbe37cad1805574c6643d12f3573ffdc37bfd4cfbc",
+    "evals/runner/run-all.ts": "33ad987657d436aff408f1d62bd9627dcb13e2e0fe67a7c777c22434459c2001",
+    "evals/runner/runner.test.ts": "454b9802cf3d8d28bd810aea79fbdbc559438b92b1b9ed4d72eb6d4e3bff26fe",
+    "packages/model-adapter/test/real-image.ts": "9becf1dcfca2fd6662edfb793c8dfbe1fba7c4faa5bdaa2617040e8f0bfa8a1e",
+    "packages/model-adapter/test/real-deepseek.ts": "4fa0a4309a6efbea757a0bd89a3bdd2107d9e104fdf503175133b9dd798adaec",
+    "packages/model-adapter/test/real-tool-turn.ts": "bec3f285a69a6b8bed2f26063f0704cda99c0231467b653360f49aca02c84c07"
+  },
+  "dependencies": {
+    "evals/runner/budget.ts": "8c22d8688cec8889e28b7620415e37eb3e0ca6c1258ebed59b1cf1df6bf4c1c7",
+    "evals/runner/scan.ts": "b8fac84c58bd52fa9a60a29b879abb144dc5d249ee055e8caa39e943ddd35721",
+    "packages/model-adapter/src/accounting.ts": "7d88b114e6692f8cea5a487ec9558b9bb79debf6bf8dc1dc5fada792746e36f3",
+    "packages/model-adapter/src/server.ts": "0a223198de888c8d463f6e39a2ac05342776379df658b8084263383cbad11629",
+    "packages/model-adapter/src/stream.ts": "8ba580a2c6aecb05b4e3a1b3f45b9630a16893b512a383cf5b962ae44f36775c",
+    "apps/gateway/src/http.ts": "512711f36baadd914c8ded365a114fb56f36d383d2fe59df746663a656d442df",
+    "apps/gateway/src/worker.ts": "1914f8198c0f4f8fd406f8fefe38c7c995f4cb6e2af9f51a3f15d4f7839c5949",
+    "apps/gateway/src/codex-home.ts": "58fe13070e51417d56b1a17292e607184872b1d6c8f0a80735a65d1832bcf49d"
+  }
+}

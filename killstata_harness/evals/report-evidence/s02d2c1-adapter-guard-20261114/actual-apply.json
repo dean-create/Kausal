@@ -1,0 +1,11 @@
+{
+  "targetHashes": {
+    "packages/model-adapter/src/server.ts": "66d7684bec0c91d6799f48907be875093e9328bca0ec3532b34466aaaa28a298",
+    "packages/model-adapter/test/request-guard.test.ts": "7bc2e1cce68c0b686ec2e7f3f116beef4b4bda912a9e393432e965e9b7ebe251"
+  },
+  "baselineFiles": 18,
+  "newPathConflicts": [],
+  "nonTargetDrift": [],
+  "candidatePinFileSha256": "ca79cd2a803e446e64ad96add8b7edc93192e7142322b43ce7579f8d9e9bea44",
+  "patchSha256": "99339f73f8274fcf288d665d58dbbfa96358c838f80c16967bbca03ee9888289"
+}

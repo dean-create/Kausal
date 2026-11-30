@@ -1,0 +1,29 @@
+{
+ "id": "c04-cluster-region",
+ "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"Invalid assistant message: content or tool_calls must be set (request_id: 253ba3bf-cfb9-429d-a4b8-98be6d72fd96)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+ "turns": 1,
+ "elapsedS": 34,
+ "usage": {
+  "total": {
+   "totalTokens": 29723,
+   "inputTokens": 28220,
+   "cachedInputTokens": 20736,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 1503,
+   "reasoningOutputTokens": 426
+  },
+  "last": {
+   "totalTokens": 10771,
+   "inputTokens": 10141,
+   "cachedInputTokens": 7424,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 630,
+   "reasoningOutputTokens": 408
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "interactions": [],
+ "deliveries_chronological": [],
+ "finalText_head": "数据已查清：平衡面板 200 家企业 × 2010–2019 共 10 年，20 个地区、每区 10 家；`region` 在企业内不随时间变化（嵌套于 firm），因此地区 FE 会被企业 FE 吸收。现在跑主规格。"
+}

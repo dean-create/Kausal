@@ -1,0 +1,97 @@
+{
+  "platform": "darwin",
+  "node": "v26.5.0",
+  "modelCalls": 0,
+  "results": [
+    {
+      "pid": 44133,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    },
+    {
+      "pid": 44136,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    },
+    {
+      "pid": 44138,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    },
+    {
+      "pid": 44140,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    },
+    {
+      "pid": 44142,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    },
+    {
+      "pid": 44144,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    },
+    {
+      "pid": 44146,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    },
+    {
+      "pid": 44148,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    },
+    {
+      "pid": 44150,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    },
+    {
+      "pid": 44152,
+      "signalError": "EPERM",
+      "ps": "Z",
+      "exit": {
+        "code": 23,
+        "signal": null
+      }
+    }
+  ]
+}

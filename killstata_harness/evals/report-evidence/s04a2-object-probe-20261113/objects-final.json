@@ -1,0 +1,3472 @@
+{
+  "versions": {
+    "pyfixest": "0.60.0",
+    "linearmodels": "7.0",
+    "statsmodels": "0.15.0",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "scipy": "1.18.1"
+  },
+  "seed": 20261113,
+  "reports": [
+    {
+      "case": "pf_twfe",
+      "library": "pyfixest",
+      "class": "Feols",
+      "method": "feols",
+      "is_iv": false,
+      "input_rows": 49,
+      "nobs": 47,
+      "used_index": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "na_index": {
+        "type": "frozenset"
+      },
+      "names": [
+        "x"
+      ],
+      "fixed_effects": "unit_id + year",
+      "ssc_dict": {
+        "k_adj": true,
+        "k_fixef": "nonnested",
+        "G_adj": true,
+        "G_df": "min"
+      },
+      "ssc_vector": [
+        [
+          1.314285714285714
+        ]
+      ],
+      "df_t": 7.0,
+      "df_k": 7,
+      "vcov_type": "CRV",
+      "vcov_detail": "CRV1",
+      "cluster_names": [
+        "unit_id"
+      ],
+      "actual_cluster_counts": {
+        "unit_id": 8
+      },
+      "effective_G": [
+        8,
+        8,
+        8
+      ],
+      "confint_signature": "(alpha: float = 0.05, keep: list | str | None = None, drop: list | str | None = None, exact_match: bool | None = False, joint: bool = False, seed: int | None = None, reps: int = 10000) -> pandas.DataFrame",
+      "inference": {
+        "critical95": [
+          2.3646242515927844
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.364624251592784,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "schema": 1,
+        "names": [
+          "x"
+        ],
+        "fixed_effects": [
+          "unit_id",
+          "year"
+        ],
+        "clusters": {
+          "variables": [
+            "unit_id"
+          ],
+          "counts": {
+            "unit_id": 8
+          },
+          "note": null
+        },
+        "used_rows": 47
+      }
+    },
+    {
+      "case": "pf_twoway",
+      "library": "pyfixest",
+      "class": "Feols",
+      "method": "feols",
+      "is_iv": false,
+      "input_rows": 49,
+      "nobs": 47,
+      "used_index": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "na_index": {
+        "type": "frozenset"
+      },
+      "names": [
+        "x"
+      ],
+      "fixed_effects": "unit_id + year",
+      "ssc_dict": {
+        "k_adj": true,
+        "k_fixef": "nonnested",
+        "G_adj": true,
+        "G_df": "min"
+      },
+      "ssc_vector": [
+        1.2266666666666666,
+        1.2266666666666666,
+        -1.2266666666666666
+      ],
+      "df_t": 5.0,
+      "df_k": 2,
+      "vcov_type": "CRV",
+      "vcov_detail": "CRV1",
+      "cluster_names": [
+        "unit_id",
+        "year"
+      ],
+      "actual_cluster_counts": {
+        "unit_id": 8,
+        "year": 6
+      },
+      "effective_G": [
+        6,
+        6,
+        6
+      ],
+      "confint_signature": "(alpha: float = 0.05, keep: list | str | None = None, drop: list | str | None = None, exact_match: bool | None = False, joint: bool = False, seed: int | None = None, reps: int = 10000) -> pandas.DataFrame",
+      "inference": {
+        "critical95": [
+          2.5705818356363155
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.5705818356363146,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "schema": 1,
+        "names": [
+          "x"
+        ],
+        "fixed_effects": [
+          "unit_id",
+          "year"
+        ],
+        "clusters": {
+          "variables": [
+            "unit_id",
+            "year"
+          ],
+          "counts": {
+            "unit_id": 6,
+            "year": 6
+          },
+          "note": null
+        },
+        "used_rows": 47
+      }
+    },
+    {
+      "case": "pf_reordered",
+      "library": "pyfixest",
+      "class": "Feols",
+      "method": "feols",
+      "is_iv": false,
+      "input_rows": 49,
+      "nobs": 47,
+      "used_index": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        46,
+        47,
+        48
+      ],
+      "na_index": {
+        "type": "frozenset"
+      },
+      "names": [
+        "x"
+      ],
+      "fixed_effects": "unit_id + year",
+      "ssc_dict": {
+        "k_adj": true,
+        "k_fixef": "nonnested",
+        "G_adj": true,
+        "G_df": "min"
+      },
+      "ssc_vector": [
+        [
+          1.314285714285714
+        ]
+      ],
+      "df_t": 7.0,
+      "df_k": 7,
+      "vcov_type": "CRV",
+      "vcov_detail": "CRV1",
+      "cluster_names": [
+        "unit_id"
+      ],
+      "actual_cluster_counts": {
+        "unit_id": 8
+      },
+      "effective_G": [
+        8,
+        8,
+        8
+      ],
+      "confint_signature": "(alpha: float = 0.05, keep: list | str | None = None, drop: list | str | None = None, exact_match: bool | None = False, joint: bool = False, seed: int | None = None, reps: int = 10000) -> pandas.DataFrame",
+      "inference": {
+        "critical95": [
+          2.3646242515927844
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.364624251592784,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "schema": 1,
+        "names": [
+          "x"
+        ],
+        "fixed_effects": [
+          "unit_id",
+          "year"
+        ],
+        "clusters": {
+          "variables": [
+            "unit_id"
+          ],
+          "counts": {
+            "unit_id": 8
+          },
+          "note": null
+        },
+        "used_rows": 47
+      }
+    },
+    {
+      "case": "lm_default",
+      "library": "linearmodels",
+      "class": "PanelEffectsResults",
+      "input_rows": 49,
+      "nobs": 48,
+      "names": [
+        "x"
+      ],
+      "included_effects": [
+        "Entity",
+        "Time"
+      ],
+      "model_entity_effects": true,
+      "model_time_effects": true,
+      "model_index_names": [
+        "unit_id",
+        "year"
+      ],
+      "used_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ],
+        [
+          "SINGLE",
+          2015
+        ]
+      ],
+      "model_dependent_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ],
+        [
+          "SINGLE",
+          2015
+        ]
+      ],
+      "not_null_count": 48,
+      "singleton_drop_count": 0,
+      "debiased": true,
+      "df_resid": 33,
+      "df_model": 15,
+      "cov_type": "Clustered",
+      "cov_config_present": false,
+      "cov_object_class": "ClusteredCovariance",
+      "actual_cluster_dimension_counts": [
+        9
+      ],
+      "cov_object": {
+        "debiased": true,
+        "extra_df": 14,
+        "scale": 1.4545454545454546,
+        "group_debias": false
+      },
+      "fit_kwargs": {
+        "debiased": true,
+        "auto_df": true,
+        "count_effects": true,
+        "group_debias": false,
+        "singletons": true
+      },
+      "confint_signature": "(level: 'float' = 0.95) -> 'DataFrame'",
+      "inference": {
+        "critical95": [
+          2.0345152974493383
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.0345152974493383,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "caller_cluster": null,
+      "v1": {
+        "names": [
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "linearmodels 的面板结果对象不保存聚类变量，无法确定聚类数；请用 save_result(..., cluster=列名或数组) 传入"
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "lm_normal_no_corrections",
+      "library": "linearmodels",
+      "class": "PanelEffectsResults",
+      "input_rows": 48,
+      "nobs": 48,
+      "names": [
+        "x"
+      ],
+      "included_effects": [
+        "Entity",
+        "Time"
+      ],
+      "model_entity_effects": true,
+      "model_time_effects": true,
+      "model_index_names": [
+        "unit_id",
+        "year"
+      ],
+      "used_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2018
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ]
+      ],
+      "model_dependent_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2018
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ]
+      ],
+      "not_null_count": 48,
+      "singleton_drop_count": 0,
+      "debiased": false,
+      "df_resid": 34,
+      "df_model": 14,
+      "cov_type": "Clustered",
+      "cov_config_present": false,
+      "cov_object_class": "ClusteredCovariance",
+      "actual_cluster_dimension_counts": [
+        8
+      ],
+      "cov_object": {
+        "debiased": false,
+        "extra_df": 0,
+        "scale": 1.0,
+        "group_debias": false
+      },
+      "fit_kwargs": {
+        "debiased": false,
+        "auto_df": false,
+        "count_effects": false,
+        "group_debias": false,
+        "singletons": true
+      },
+      "confint_signature": "(level: 'float' = 0.95) -> 'DataFrame'",
+      "inference": {
+        "critical95": [
+          1.959963984540054
+        ],
+        "normal95": 1.959963984540054,
+        "t95": null,
+        "p_matches_t": null,
+        "p_matches_normal": true,
+        "ci90_is_narrower": true
+      },
+      "caller_cluster": null,
+      "v1": {
+        "names": [
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "linearmodels 的面板结果对象不保存聚类变量，无法确定聚类数；请用 save_result(..., cluster=列名或数组) 传入"
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "lm_t_group_debias",
+      "library": "linearmodels",
+      "class": "PanelEffectsResults",
+      "input_rows": 48,
+      "nobs": 48,
+      "names": [
+        "x"
+      ],
+      "included_effects": [
+        "Entity",
+        "Time"
+      ],
+      "model_entity_effects": true,
+      "model_time_effects": true,
+      "model_index_names": [
+        "unit_id",
+        "year"
+      ],
+      "used_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2018
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ]
+      ],
+      "model_dependent_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2018
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ]
+      ],
+      "not_null_count": 48,
+      "singleton_drop_count": 0,
+      "debiased": true,
+      "df_resid": 34,
+      "df_model": 14,
+      "cov_type": "Clustered",
+      "cov_config_present": false,
+      "cov_object_class": "ClusteredCovariance",
+      "actual_cluster_dimension_counts": [
+        8
+      ],
+      "cov_object": {
+        "debiased": true,
+        "extra_df": 13,
+        "scale": 1.411764705882353,
+        "group_debias": true
+      },
+      "fit_kwargs": {
+        "debiased": true,
+        "auto_df": true,
+        "count_effects": true,
+        "group_debias": true,
+        "singletons": true
+      },
+      "confint_signature": "(level: 'float' = 0.95) -> 'DataFrame'",
+      "inference": {
+        "critical95": [
+          2.0322445093177186
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.0322445093177186,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "caller_cluster": null,
+      "v1": {
+        "names": [
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "linearmodels 的面板结果对象不保存聚类变量，无法确定聚类数；请用 save_result(..., cluster=列名或数组) 传入"
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "lm_drop_singleton",
+      "library": "linearmodels",
+      "class": "PanelEffectsResults",
+      "input_rows": 49,
+      "nobs": 47,
+      "names": [
+        "x"
+      ],
+      "included_effects": [
+        "Entity",
+        "Time"
+      ],
+      "model_entity_effects": true,
+      "model_time_effects": true,
+      "model_index_names": [
+        "unit_id",
+        "year"
+      ],
+      "used_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ]
+      ],
+      "model_dependent_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ]
+      ],
+      "not_null_count": 48,
+      "singleton_drop_count": 1,
+      "debiased": true,
+      "df_resid": 33,
+      "df_model": 14,
+      "cov_type": "Robust",
+      "cov_config_present": false,
+      "cov_object_class": "HeteroskedasticCovariance",
+      "actual_cluster_dimension_counts": [],
+      "cov_object": {
+        "debiased": true,
+        "extra_df": 13,
+        "scale": 1.4242424242424243,
+        "group_debias": null
+      },
+      "fit_kwargs": {
+        "debiased": true,
+        "auto_df": true,
+        "count_effects": true,
+        "group_debias": false,
+        "singletons": false
+      },
+      "confint_signature": "(level: 'float' = 0.95) -> 'DataFrame'",
+      "inference": {
+        "critical95": [
+          2.0345152974493383
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.0345152974493383,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "caller_cluster": null,
+      "v1": {
+        "names": [
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "非聚类标准误"
+        },
+        "used_rows": 47
+      }
+    },
+    {
+      "case": "lm_wrong_caller_cluster",
+      "library": "linearmodels",
+      "class": "PanelEffectsResults",
+      "input_rows": 49,
+      "nobs": 48,
+      "names": [
+        "x"
+      ],
+      "included_effects": [
+        "Entity",
+        "Time"
+      ],
+      "model_entity_effects": true,
+      "model_time_effects": true,
+      "model_index_names": [
+        "unit_id",
+        "year"
+      ],
+      "used_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ],
+        [
+          "SINGLE",
+          2015
+        ]
+      ],
+      "model_dependent_index": [
+        [
+          "U0",
+          2015
+        ],
+        [
+          "U0",
+          2016
+        ],
+        [
+          "U0",
+          2017
+        ],
+        [
+          "U0",
+          2019
+        ],
+        [
+          "U0",
+          2020
+        ],
+        [
+          "U1",
+          2015
+        ],
+        [
+          "U1",
+          2016
+        ],
+        [
+          "U1",
+          2017
+        ],
+        [
+          "U1",
+          2018
+        ],
+        [
+          "U1",
+          2019
+        ],
+        [
+          "U1",
+          2020
+        ],
+        [
+          "U2",
+          2015
+        ],
+        [
+          "U2",
+          2016
+        ],
+        [
+          "U2",
+          2017
+        ],
+        [
+          "U2",
+          2018
+        ],
+        [
+          "U2",
+          2019
+        ],
+        [
+          "U2",
+          2020
+        ],
+        [
+          "U3",
+          2015
+        ],
+        [
+          "U3",
+          2016
+        ],
+        [
+          "U3",
+          2017
+        ],
+        [
+          "U3",
+          2018
+        ],
+        [
+          "U3",
+          2019
+        ],
+        [
+          "U3",
+          2020
+        ],
+        [
+          "U4",
+          2015
+        ],
+        [
+          "U4",
+          2016
+        ],
+        [
+          "U4",
+          2017
+        ],
+        [
+          "U4",
+          2018
+        ],
+        [
+          "U4",
+          2019
+        ],
+        [
+          "U4",
+          2020
+        ],
+        [
+          "U5",
+          2015
+        ],
+        [
+          "U5",
+          2016
+        ],
+        [
+          "U5",
+          2017
+        ],
+        [
+          "U5",
+          2018
+        ],
+        [
+          "U5",
+          2019
+        ],
+        [
+          "U5",
+          2020
+        ],
+        [
+          "U6",
+          2015
+        ],
+        [
+          "U6",
+          2016
+        ],
+        [
+          "U6",
+          2017
+        ],
+        [
+          "U6",
+          2018
+        ],
+        [
+          "U6",
+          2019
+        ],
+        [
+          "U6",
+          2020
+        ],
+        [
+          "U7",
+          2015
+        ],
+        [
+          "U7",
+          2016
+        ],
+        [
+          "U7",
+          2017
+        ],
+        [
+          "U7",
+          2018
+        ],
+        [
+          "U7",
+          2019
+        ],
+        [
+          "U7",
+          2020
+        ],
+        [
+          "SINGLE",
+          2015
+        ]
+      ],
+      "not_null_count": 48,
+      "singleton_drop_count": 0,
+      "debiased": true,
+      "df_resid": 33,
+      "df_model": 15,
+      "cov_type": "Clustered",
+      "cov_config_present": false,
+      "cov_object_class": "ClusteredCovariance",
+      "actual_cluster_dimension_counts": [
+        9
+      ],
+      "cov_object": {
+        "debiased": true,
+        "extra_df": 14,
+        "scale": 1.4545454545454546,
+        "group_debias": false
+      },
+      "fit_kwargs": {
+        "debiased": true,
+        "auto_df": true,
+        "count_effects": true,
+        "group_debias": false,
+        "singletons": true
+      },
+      "confint_signature": "(level: 'float' = 0.95) -> 'DataFrame'",
+      "inference": {
+        "critical95": [
+          2.0345152974493383
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.0345152974493383,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "caller_cluster": "year values",
+      "v1": {
+        "names": [
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [
+            "(cluster)"
+          ],
+          "counts": {
+            "(cluster)": 6
+          },
+          "note": null
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "sm_array",
+      "library": "statsmodels",
+      "class": "RegressionResultsWrapper",
+      "input_rows": 48,
+      "nobs": 48.0,
+      "params_type": "ndarray",
+      "exog_names": [
+        "const",
+        "x1"
+      ],
+      "param_index": null,
+      "dependent": "y",
+      "formula": null,
+      "row_labels": null,
+      "missing_row_idx": null,
+      "use_t": true,
+      "df_resid": 46.0,
+      "df_resid_inference": null,
+      "effective_inference_df": 46.0,
+      "cov_type": "nonrobust",
+      "cov_kwds_keys": [
+        "description"
+      ],
+      "use_correction": null,
+      "adjust_df": null,
+      "group_type": "NoneType",
+      "group_name": null,
+      "actual_cluster_dimension_counts": [],
+      "confint_signature": "(alpha=0.05)",
+      "inference": {
+        "critical95": [
+          2.0128955989194286,
+          2.012895598919429
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.012895598919429,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "names": [
+          "x0",
+          "x1"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "非聚类标准误"
+        },
+        "used_rows": null
+      }
+    },
+    {
+      "case": "sm_hc1_direct",
+      "library": "statsmodels",
+      "class": "RegressionResultsWrapper",
+      "input_rows": 49,
+      "nobs": 48.0,
+      "params_type": "Series",
+      "exog_names": [
+        "Intercept",
+        "x"
+      ],
+      "param_index": [
+        "Intercept",
+        "x"
+      ],
+      "dependent": "y",
+      "formula": "y ~ x",
+      "row_labels": [
+        "r000",
+        "r001",
+        "r002",
+        "r004",
+        "r005",
+        "r006",
+        "r007",
+        "r008",
+        "r009",
+        "r010",
+        "r011",
+        "r012",
+        "r013",
+        "r014",
+        "r015",
+        "r016",
+        "r017",
+        "r018",
+        "r019",
+        "r020",
+        "r021",
+        "r022",
+        "r023",
+        "r024",
+        "r025",
+        "r026",
+        "r027",
+        "r028",
+        "r029",
+        "r030",
+        "r031",
+        "r032",
+        "r033",
+        "r034",
+        "r035",
+        "r036",
+        "r037",
+        "r038",
+        "r039",
+        "r040",
+        "r041",
+        "r042",
+        "r043",
+        "r044",
+        "r045",
+        "r046",
+        "r047",
+        "single-row"
+      ],
+      "missing_row_idx": [
+        3
+      ],
+      "use_t": false,
+      "df_resid": 46.0,
+      "df_resid_inference": null,
+      "effective_inference_df": null,
+      "cov_type": "HC1",
+      "cov_kwds_keys": [
+        "use_t",
+        "adjust_df",
+        "description"
+      ],
+      "use_correction": null,
+      "adjust_df": false,
+      "group_type": "NoneType",
+      "group_name": null,
+      "actual_cluster_dimension_counts": [],
+      "confint_signature": "(alpha=0.05)",
+      "inference": {
+        "critical95": [
+          1.9599639845400536,
+          1.959963984540054
+        ],
+        "normal95": 1.959963984540054,
+        "t95": null,
+        "p_matches_t": null,
+        "p_matches_normal": true,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "names": [
+          "Intercept",
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "非聚类标准误"
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "sm_cluster_t",
+      "library": "statsmodels",
+      "class": "RegressionResultsWrapper",
+      "input_rows": 48,
+      "nobs": 48.0,
+      "params_type": "Series",
+      "exog_names": [
+        "Intercept",
+        "x"
+      ],
+      "param_index": [
+        "Intercept",
+        "x"
+      ],
+      "dependent": "y",
+      "formula": "y ~ x",
+      "row_labels": [
+        "r000",
+        "r001",
+        "r002",
+        "r004",
+        "r005",
+        "r006",
+        "r007",
+        "r008",
+        "r009",
+        "r010",
+        "r011",
+        "r012",
+        "r013",
+        "r014",
+        "r015",
+        "r016",
+        "r017",
+        "r018",
+        "r019",
+        "r020",
+        "r021",
+        "r022",
+        "r023",
+        "r024",
+        "r025",
+        "r026",
+        "r027",
+        "r028",
+        "r029",
+        "r030",
+        "r031",
+        "r032",
+        "r033",
+        "r034",
+        "r035",
+        "r036",
+        "r037",
+        "r038",
+        "r039",
+        "r040",
+        "r041",
+        "r042",
+        "r043",
+        "r044",
+        "r045",
+        "r046",
+        "r047",
+        "single-row"
+      ],
+      "missing_row_idx": [],
+      "use_t": true,
+      "df_resid": 46.0,
+      "df_resid_inference": 8,
+      "effective_inference_df": 8,
+      "cov_type": "cluster",
+      "cov_kwds_keys": [
+        "use_t",
+        "adjust_df",
+        "groups",
+        "use_correction",
+        "description"
+      ],
+      "use_correction": true,
+      "adjust_df": true,
+      "group_type": "Series",
+      "group_name": "unit_id",
+      "actual_cluster_dimension_counts": [
+        9
+      ],
+      "confint_signature": "(alpha=0.05)",
+      "inference": {
+        "critical95": [
+          2.3060041352041662,
+          2.306004135204166
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.306004135204166,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "names": [
+          "Intercept",
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [
+            "(groups)"
+          ],
+          "counts": {
+            "(groups)": 9
+          },
+          "note": null
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "sm_cluster_normal",
+      "library": "statsmodels",
+      "class": "RegressionResultsWrapper",
+      "input_rows": 48,
+      "nobs": 48.0,
+      "params_type": "Series",
+      "exog_names": [
+        "Intercept",
+        "x"
+      ],
+      "param_index": [
+        "Intercept",
+        "x"
+      ],
+      "dependent": "y",
+      "formula": "y ~ x",
+      "row_labels": [
+        "r000",
+        "r001",
+        "r002",
+        "r004",
+        "r005",
+        "r006",
+        "r007",
+        "r008",
+        "r009",
+        "r010",
+        "r011",
+        "r012",
+        "r013",
+        "r014",
+        "r015",
+        "r016",
+        "r017",
+        "r018",
+        "r019",
+        "r020",
+        "r021",
+        "r022",
+        "r023",
+        "r024",
+        "r025",
+        "r026",
+        "r027",
+        "r028",
+        "r029",
+        "r030",
+        "r031",
+        "r032",
+        "r033",
+        "r034",
+        "r035",
+        "r036",
+        "r037",
+        "r038",
+        "r039",
+        "r040",
+        "r041",
+        "r042",
+        "r043",
+        "r044",
+        "r045",
+        "r046",
+        "r047",
+        "single-row"
+      ],
+      "missing_row_idx": [],
+      "use_t": false,
+      "df_resid": 46.0,
+      "df_resid_inference": null,
+      "effective_inference_df": null,
+      "cov_type": "cluster",
+      "cov_kwds_keys": [
+        "use_t",
+        "adjust_df",
+        "groups",
+        "use_correction",
+        "description"
+      ],
+      "use_correction": false,
+      "adjust_df": false,
+      "group_type": "Series",
+      "group_name": "unit_id",
+      "actual_cluster_dimension_counts": [
+        9
+      ],
+      "confint_signature": "(alpha=0.05)",
+      "inference": {
+        "critical95": [
+          1.9599639845400547,
+          1.959963984540054
+        ],
+        "normal95": 1.959963984540054,
+        "t95": null,
+        "p_matches_t": null,
+        "p_matches_normal": true,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "names": [
+          "Intercept",
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [
+            "(groups)"
+          ],
+          "counts": {
+            "(groups)": 9
+          },
+          "note": null
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "sm_explicit_dummies",
+      "library": "statsmodels",
+      "class": "RegressionResultsWrapper",
+      "input_rows": 49,
+      "nobs": 48.0,
+      "params_type": "Series",
+      "exog_names": [
+        "Intercept",
+        "C(unit_id)[T.U0]",
+        "C(unit_id)[T.U1]",
+        "C(unit_id)[T.U2]",
+        "C(unit_id)[T.U3]",
+        "C(unit_id)[T.U4]",
+        "C(unit_id)[T.U5]",
+        "C(unit_id)[T.U6]",
+        "C(unit_id)[T.U7]",
+        "C(year)[T.2016]",
+        "C(year)[T.2017]",
+        "C(year)[T.2018]",
+        "C(year)[T.2019]",
+        "C(year)[T.2020]",
+        "x"
+      ],
+      "param_index": [
+        "Intercept",
+        "C(unit_id)[T.U0]",
+        "C(unit_id)[T.U1]",
+        "C(unit_id)[T.U2]",
+        "C(unit_id)[T.U3]",
+        "C(unit_id)[T.U4]",
+        "C(unit_id)[T.U5]",
+        "C(unit_id)[T.U6]",
+        "C(unit_id)[T.U7]",
+        "C(year)[T.2016]",
+        "C(year)[T.2017]",
+        "C(year)[T.2018]",
+        "C(year)[T.2019]",
+        "C(year)[T.2020]",
+        "x"
+      ],
+      "dependent": "y",
+      "formula": "y ~ x + C(unit_id) + C(year)",
+      "row_labels": [
+        "r000",
+        "r001",
+        "r002",
+        "r004",
+        "r005",
+        "r006",
+        "r007",
+        "r008",
+        "r009",
+        "r010",
+        "r011",
+        "r012",
+        "r013",
+        "r014",
+        "r015",
+        "r016",
+        "r017",
+        "r018",
+        "r019",
+        "r020",
+        "r021",
+        "r022",
+        "r023",
+        "r024",
+        "r025",
+        "r026",
+        "r027",
+        "r028",
+        "r029",
+        "r030",
+        "r031",
+        "r032",
+        "r033",
+        "r034",
+        "r035",
+        "r036",
+        "r037",
+        "r038",
+        "r039",
+        "r040",
+        "r041",
+        "r042",
+        "r043",
+        "r044",
+        "r045",
+        "r046",
+        "r047",
+        "single-row"
+      ],
+      "missing_row_idx": [
+        3
+      ],
+      "use_t": false,
+      "df_resid": 33.0,
+      "df_resid_inference": null,
+      "effective_inference_df": null,
+      "cov_type": "HC1",
+      "cov_kwds_keys": [
+        "use_t",
+        "adjust_df",
+        "description"
+      ],
+      "use_correction": null,
+      "adjust_df": false,
+      "group_type": "NoneType",
+      "group_name": null,
+      "actual_cluster_dimension_counts": [],
+      "confint_signature": "(alpha=0.05)",
+      "inference": {
+        "critical95": [
+          1.9599639845400536,
+          1.959963984540054,
+          1.9599639845400538,
+          1.959963984540054,
+          1.959963984540054,
+          1.959963984540054,
+          1.9599639845400543,
+          1.959963984540054,
+          1.959963984540054,
+          1.959963984540054,
+          1.9599639845400543,
+          1.9599639845400536,
+          1.959963984540054,
+          1.9599639845400543,
+          1.959963984540054
+        ],
+        "normal95": 1.959963984540054,
+        "t95": null,
+        "p_matches_t": null,
+        "p_matches_normal": true,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "names": [
+          "Intercept",
+          "C(unit_id)[T.U0]",
+          "C(unit_id)[T.U1]",
+          "C(unit_id)[T.U2]",
+          "C(unit_id)[T.U3]",
+          "C(unit_id)[T.U4]",
+          "C(unit_id)[T.U5]",
+          "C(unit_id)[T.U6]",
+          "C(unit_id)[T.U7]",
+          "C(year)[T.2016]",
+          "C(year)[T.2017]",
+          "C(year)[T.2018]",
+          "C(year)[T.2019]",
+          "C(year)[T.2020]",
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "非聚类标准误"
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "pf_ols",
+      "library": "pyfixest",
+      "class": "Feols",
+      "method": "feols",
+      "is_iv": false,
+      "input_rows": 49,
+      "nobs": 48,
+      "used_index": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48
+      ],
+      "na_index": {
+        "type": "frozenset"
+      },
+      "names": [
+        "Intercept",
+        "x"
+      ],
+      "fixed_effects": null,
+      "ssc_dict": {
+        "k_adj": true,
+        "k_fixef": "nonnested",
+        "G_adj": true,
+        "G_df": "min"
+      },
+      "ssc_vector": [
+        1.0434782608695652
+      ],
+      "df_t": 46,
+      "df_k": 2,
+      "vcov_type": "hetero",
+      "vcov_detail": "hetero",
+      "raw_clustervar": null,
+      "is_clustered": false,
+      "cluster_names": [],
+      "actual_cluster_counts": {},
+      "effective_G": [],
+      "confint_signature": "(alpha: float = 0.05, keep: list | str | None = None, drop: list | str | None = None, exact_match: bool | None = False, joint: bool = False, seed: int | None = None, reps: int = 10000) -> pandas.DataFrame",
+      "inference": {
+        "critical95": [
+          2.0128955989194286,
+          2.012895598919429
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.012895598919429,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "schema": 1,
+        "names": [
+          "Intercept",
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "非聚类标准误"
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "sm_hc1_posthoc",
+      "library": "statsmodels",
+      "class": "OLSResults",
+      "input_rows": 49,
+      "nobs": 48.0,
+      "params_type": "ndarray",
+      "exog_names": [
+        "Intercept",
+        "x"
+      ],
+      "param_index": null,
+      "dependent": "y",
+      "formula": "y ~ x",
+      "row_labels": [
+        "r000",
+        "r001",
+        "r002",
+        "r004",
+        "r005",
+        "r006",
+        "r007",
+        "r008",
+        "r009",
+        "r010",
+        "r011",
+        "r012",
+        "r013",
+        "r014",
+        "r015",
+        "r016",
+        "r017",
+        "r018",
+        "r019",
+        "r020",
+        "r021",
+        "r022",
+        "r023",
+        "r024",
+        "r025",
+        "r026",
+        "r027",
+        "r028",
+        "r029",
+        "r030",
+        "r031",
+        "r032",
+        "r033",
+        "r034",
+        "r035",
+        "r036",
+        "r037",
+        "r038",
+        "r039",
+        "r040",
+        "r041",
+        "r042",
+        "r043",
+        "r044",
+        "r045",
+        "r046",
+        "r047",
+        "single-row"
+      ],
+      "missing_row_idx": [
+        3
+      ],
+      "use_t": true,
+      "df_resid": 46.0,
+      "df_resid_inference": null,
+      "effective_inference_df": 46.0,
+      "cov_type": "HC1",
+      "cov_kwds_keys": [
+        "use_t",
+        "adjust_df",
+        "description"
+      ],
+      "use_correction": null,
+      "adjust_df": false,
+      "group_type": "NoneType",
+      "group_name": null,
+      "actual_cluster_dimension_counts": [],
+      "confint_signature": "(alpha=0.05)",
+      "inference": {
+        "critical95": [
+          2.0128955989194286,
+          2.012895598919429
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.012895598919429,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "names": [
+          "x0",
+          "x1"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "非聚类标准误"
+        },
+        "used_rows": 48
+      }
+    }
+  ],
+  "checks": [
+    "15 successful supported OLS/FE reports after correcting only probe assumptions",
+    "versions match committed lock",
+    "root source unchanged",
+    "pyfixest actual 8/6 differs from effective G6 and old exported6/6",
+    "pyfixest drops missing plus singleton with t7",
+    "pyfixest heteroskedastic OLS is t with df46",
+    "LM keeps singleton by default and records two effects but old exportFE empty",
+    "LM explicit drop removes one row",
+    "caller year groups6 cannot stand in for fitted entity groups9",
+    "same statsmodels HC1 label gives distinct actual inference path",
+    "array parameter labels retained in model but old writer renames const",
+    "posthoc keeps formula model labels yet old array fallback renames",
+    "statsmodels cluster inference uses G-1 not residual46",
+    "LM inference changes with debiased",
+    "every requested 90 interval narrower than default95"
+  ],
+  "root_before": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "f2ad343db00e4059db789a7c37488f9f3d80df30ec6c156c71cb0b266d46888c",
+    "engine/src/killstata_econometrics_engine/result_schema.py": "68d4aebe1e6fd90e1206f64a6d3190ce956cfd8bd594a3f509325fbf63904fa2",
+    "engine/tests/test_save_result.py": "1a6c73d50691026c77d98ed290728c8db99da05880cac984b0000a1af89deb0d",
+    "engine/tests/test_result_schema.py": "dc348fb8d932a70409e3e896378c8f9aca37ada8c61ce7a1f3e4fcc93e416111",
+    "engine/requirements.lock": "ac7660cbf248fb60a4dfc1df18bf767fd9ed43d3af740d2bf0aa66de23912e01"
+  },
+  "root_after": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "f2ad343db00e4059db789a7c37488f9f3d80df30ec6c156c71cb0b266d46888c",
+    "engine/src/killstata_econometrics_engine/result_schema.py": "68d4aebe1e6fd90e1206f64a6d3190ce956cfd8bd594a3f509325fbf63904fa2",
+    "engine/tests/test_save_result.py": "1a6c73d50691026c77d98ed290728c8db99da05880cac984b0000a1af89deb0d",
+    "engine/tests/test_result_schema.py": "dc348fb8d932a70409e3e896378c8f9aca37ada8c61ce7a1f3e4fcc93e416111",
+    "engine/requirements.lock": "ac7660cbf248fb60a4dfc1df18bf767fd9ed43d3af740d2bf0aa66de23912e01"
+  },
+  "provider_requests": 0,
+  "scope": "object extraction observations, not execution authentication or scientific acceptance"
+}

@@ -1,0 +1,54 @@
+[
+  {
+    "name": "welcome actual build no api/worker/provider/write",
+    "ok": true
+  },
+  {
+    "name": "actual public corpus accepted",
+    "ok": true,
+    "detail": {
+      "files": 13,
+      "events": 23
+    }
+  },
+  {
+    "name": "demo no api/EventSource/worker/provider/write",
+    "ok": true
+  },
+  {
+    "name": "readonly actions absent",
+    "ok": true
+  },
+  {
+    "name": "actual final content and result",
+    "ok": true,
+    "detail": {
+      "answer": "已交付合成两表的固定效应结果、检查记录与可重跑程序。实际系数见结果卡；这是预设流程演示，未运行其他稳健性，不作因果解释。",
+      "articles": 1
+    }
+  },
+  {
+    "name": "actual result compare no api",
+    "ok": true
+  },
+  {
+    "name": "exit waits past full replay without effects",
+    "ok": true,
+    "detail": []
+  },
+  {
+    "name": "malformed permissions.reason validator acceptance",
+    "ok": true
+  },
+  {
+    "name": "malformed permissions.reason crashes rendering instead of alert",
+    "ok": true,
+    "detail": {
+      "errors": [
+        "Error: Minified React error #31; visit https://react.dev/errors/31?args[]=object%20with%20keys%20%7Bbroken%7D for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "alert": 0,
+      "root": ""
+    }
+  }
+]

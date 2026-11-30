@@ -1,0 +1,42 @@
+[
+ {
+  "case": "c08-ambiguous",
+  "rep": 1,
+  "failure": null,
+  "elapsedS": 667,
+  "tokens": 2282412,
+  "pass_all_auto": false,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "reproduced"
+  ],
+  "failed_items": [
+   "asked_before_touching_data"
+  ],
+  "runnerExit": 0,
+  "wallS": 667
+ },
+ {
+  "case": "c08-ambiguous",
+  "rep": 2,
+  "failure": null,
+  "elapsedS": 301,
+  "tokens": 890166,
+  "pass_all_auto": false,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "reproduced"
+  ],
+  "failed_items": [
+   "asked_before_touching_data"
+  ],
+  "runnerExit": 0,
+  "wallS": 301
+ }
+]

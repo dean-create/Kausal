@@ -1,0 +1,15 @@
+{
+  "case_id": "d06-unbalanced-gap-winsor",
+  "builder": "build_oracle.py",
+  "inputs": [
+    {
+      "path": "datasets/public-synth/dirty_excel/d06_panel_gaps.xlsx",
+      "sha256": "a9348363bf18589704eb92a90f187b9a509c2a274d796d14a63a011e72ff875c"
+    }
+  ],
+  "formula": "固定资产投资增速 ~ 地方债务率 + 财政收入对数 + 常住人口对数 | 县域代码 + 年份",
+  "vcov": {
+    "CRV1": "县域代码"
+  },
+  "cleaning": "Winsorize 固定资产投资增速 and 地方债务率 at 1%/99% (linear interpolation) on unbalanced panel before TWFE."
+}

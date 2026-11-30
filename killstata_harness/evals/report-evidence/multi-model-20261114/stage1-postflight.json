@@ -1,0 +1,59 @@
+{
+  "checks": [
+    {
+      "model": "GLM-5.3-Flash",
+      "case": "table_facts",
+      "workerPid": 30062,
+      "workerExited": true,
+      "adapterPort": 54527,
+      "connectErrno": 61,
+      "adapterClosed": true
+    },
+    {
+      "model": "GLM-5.3-Flash",
+      "case": "causal_boundary",
+      "workerPid": 30334,
+      "workerExited": true,
+      "adapterPort": 54619,
+      "connectErrno": 61,
+      "adapterClosed": true
+    },
+    {
+      "model": "GLM-5.3-Flash",
+      "case": "tool_readback",
+      "workerPid": 30504,
+      "workerExited": true,
+      "adapterPort": 54690,
+      "connectErrno": 61,
+      "adapterClosed": true
+    },
+    {
+      "model": "DeepSeek-V4.1-Flash",
+      "case": "table_facts",
+      "workerPid": 30720,
+      "workerExited": true,
+      "adapterPort": 54809,
+      "connectErrno": 61,
+      "adapterClosed": true
+    }
+  ],
+  "sourceFiles": 168,
+  "sourceDrift": [],
+  "ledgerSha256": "ef095d79e6e57d15a0a8be68284c589196feb8627b5313209829693118bfd89c",
+  "ledgerRows": 16,
+  "ledgerLastSeq": 15,
+  "knownSpent": 18318,
+  "unknownSettlements": [
+    {
+      "schema": "killstata_experiment_budget",
+      "version": 2,
+      "seq": 15,
+      "at": 1794666276019,
+      "kind": "settle",
+      "requestId": "9bc0e8bb-f226-46e4-9fc1-10262a479dd7",
+      "outcome": "unknown",
+      "usage": null,
+      "reason": "http_402"
+    }
+  ]
+}

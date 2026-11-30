@@ -1,0 +1,27 @@
+[
+  {
+    "path": "SUMMARY.md",
+    "bytes": 1107,
+    "sha256": "65c29343f473ae00651cc0c112b8adcdb1b78375f4a3ca3007e5d456f795e0c6"
+  },
+  {
+    "path": "independent-review.md",
+    "bytes": 2532,
+    "sha256": "39af6f2e508c45227ad160900bc1116550341707059e55b26d8b1f990f617406"
+  },
+  {
+    "path": "main.log",
+    "bytes": 2882,
+    "sha256": "c81a7318ac45592e095211cd9ea27095110329e9553553b7b7b13decf52d6b42"
+  },
+  {
+    "path": "source-pins.json",
+    "bytes": 500,
+    "sha256": "50867dbef8f9719c2b139991d77af2b521fdf2162128320133688d8189c32b5d"
+  },
+  {
+    "path": "strict.json",
+    "bytes": 1169,
+    "sha256": "d8173f81c131cd416330ffc6a42269c020b7204b1db743c771bef92131f79834"
+  }
+]

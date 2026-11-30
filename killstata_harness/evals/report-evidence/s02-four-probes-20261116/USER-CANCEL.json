@@ -1,0 +1,66 @@
+{
+  "sent": true,
+  "tabTarget": "",
+  "view": {
+    "target": {
+      "availability": "available",
+      "bindingId": "91b718056be65db27d22d980589afedaa09b157e773560d0b363ac30d49ef000",
+      "providerId": "deepseek",
+      "modelId": "synthetic-s02-next"
+    },
+    "snapshot": {
+      "schema": "killstata_capability_snapshot",
+      "version": 1,
+      "bindingId": "91b718056be65db27d22d980589afedaa09b157e773560d0b363ac30d49ef000",
+      "revision": 5,
+      "runId": "e8bd8117-082b-44a4-9c0e-e39cb92c1806",
+      "updatedAt": 1794847990378,
+      "availability": "available",
+      "checks": {
+        "text_reply": {
+          "status": "unknown",
+          "reasonCode": "cancelled",
+          "checkedAt": 1794847990367,
+          "evidence": {
+            "modelRequests": 1,
+            "toolReceipts": 0
+          }
+        },
+        "tool_readback": {
+          "status": "unknown",
+          "reasonCode": "not_checked",
+          "checkedAt": null,
+          "evidence": {
+            "modelRequests": 0,
+            "toolReceipts": 0
+          }
+        },
+        "tool_chain": {
+          "status": "unknown",
+          "reasonCode": "not_checked",
+          "checkedAt": null,
+          "evidence": {
+            "modelRequests": 0,
+            "toolReceipts": 0
+          }
+        },
+        "turn_cancel": {
+          "status": "unknown",
+          "reasonCode": "not_checked",
+          "checkedAt": null,
+          "evidence": {
+            "modelRequests": 0,
+            "toolReceipts": 0
+          }
+        }
+      }
+    },
+    "running": false,
+    "activeCheck": null,
+    "usage": {
+      "knownTokens": 0,
+      "unknownRequests": 1
+    }
+  },
+  "ui": "模型能力自检模型列表属于服务声明。自检最多发出7次真实请求，每次输出上限256 token，可能产生模型费用；图片与上下文窗口另行验证。短文本回复已取消工具调用与回读未验证连续工具调用未验证回合取消未验证本次已知用量：0 token；1次用量未知运行能力自检"
+}

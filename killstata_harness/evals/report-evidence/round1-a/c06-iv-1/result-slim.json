@@ -1,0 +1,29 @@
+{
+ "id": "c06-iv",
+ "failure": "turn_error:stream disconnected before completion: Transport error: network error: error decoding response body",
+ "turns": 1,
+ "elapsedS": 204,
+ "usage": {
+  "total": {
+   "totalTokens": 167331,
+   "inputTokens": 154737,
+   "cachedInputTokens": 146688,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 12594,
+   "reasoningOutputTokens": 8965
+  },
+  "last": {
+   "totalTokens": 21290,
+   "inputTokens": 20982,
+   "cachedInputTokens": 20736,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 308,
+   "reasoningOutputTokens": 38
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "interactions": [],
+ "deliveries_chronological": [],
+ "finalText_head": "数据已确认，只有一张表、3000 行；没有缺失值，也没有重复行；变量均为连续变量，且包含负值，因此不做对数变换。下面按 y 对 x（用 z 作工具变量，并控制 w）估计，并做第一阶段和弱工具诊断。"
+}

@@ -1,0 +1,12 @@
+[
+  {
+    "suite": "public",
+    "exitCode": 2,
+    "command": [
+      "bun",
+      "--no-env-file",
+      "scripts/test-py.ts",
+      "--suite=public"
+    ]
+  }
+]

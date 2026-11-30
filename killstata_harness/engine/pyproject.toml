@@ -1,0 +1,50 @@
+[project]
+name = "killstata-econometrics-engine"
+version = "0.2.0"
+description = "Standalone Python engine for KillStata econometric methods"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic==2.13.2",
+  "pandas==3.0.5",
+  "numpy==2.5.3",
+  "scipy==1.18.1",
+  "statsmodels==0.15.0",
+  "linearmodels==7.0",
+  "pyfixest==0.60.0",
+  "rdrobust==2.0.0",
+  "matplotlib==3.11.1",
+  "scikit-learn==1.9.0",
+  "pyarrow==25.0.1",
+  "openpyxl==3.1.5",
+  "python-docx==1.2.0",
+]
+
+[tool.killstata]
+protocol-version = 2
+registry-version = 3
+
+[tool.ruff]
+target-version = "py311"
+src = ["src", "tests"]
+extend-exclude = [".cache", "__pycache__", "results", "report-evidence"]
+
+[tool.ruff.lint]
+# 轻量化配置：仅开启语法错误、未定义符号/死代码与高危运行时陷阱，不启用行宽与排版规则
+select = [
+  "E9",   # 语法与 AST 解析错误
+  "E722", # 禁止裸 except:（避免吞掉 SystemExit / CPU 超时信号）
+  "F",    # Pyflakes：未定义变量(F821)、重复字典键(F601)、无用导入(F401)/变量(F841)等
+  "B006", # 禁止可变默认参数（如 def f(x=[])）
+  "B007", # 循环控制变量未使用
+  "B012", # 禁止 finally 块中使用 return/break/continue 吞掉异常
+  "B015", # 无意义的比较表达式（遗漏赋值或 assert）
+  "B018", # 无意义的独立表达式语句
+]
+ignore = [
+  "F403", # 允许受控的 star import
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+"**/test_*.py" = ["F811", "B018"]
+

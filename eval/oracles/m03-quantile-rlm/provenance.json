@@ -1,0 +1,88 @@
+{
+  "case_id": "m03-quantile-rlm",
+  "dataset": {
+    "path": "eval/datasets/public-synth/core_linear/m03_outliers.csv",
+    "sha256": "7907a7c41d78ff6310620ad35e3260bdad7fc12ad1c323a2bc939e797337c8e6",
+    "nobs": 600
+  },
+  "specification": "y ~ 1 + x + z1 + z2; median QuantReg (tau=0.5) & Huber RLM (t=1.345, MAD scale)",
+  "impl_a": {
+    "quantreg_coef": {
+      "const": 2.9021691731121058,
+      "x": 2.1252199615291323,
+      "z1": -1.1948360164306875,
+      "z2": 0.8528252736725652
+    },
+    "quantreg_se": {
+      "const": 0.10636989468755069,
+      "x": 0.04031609643489924,
+      "z1": 0.04793689482782405,
+      "z2": 0.09522674668675664
+    },
+    "rlm_coef": {
+      "const": 2.8344887374114074,
+      "x": 2.1777720988568268,
+      "z1": -1.1954072053908738,
+      "z2": 0.8474544553412302
+    },
+    "rlm_se": {
+      "const": 0.09451948539270576,
+      "x": 0.035824578930558626,
+      "z1": 0.042596362850215556,
+      "z2": 0.08461776820304702
+    },
+    "rlm_scale": 0.9224945595283309
+  },
+  "impl_b": {
+    "quantreg_coef": {
+      "const": 2.9021691731121058,
+      "x": 2.125219961529132,
+      "z1": -1.1948360164306868,
+      "z2": 0.8528252736725652
+    },
+    "quantreg_se": {
+      "const": 0.10636989468755066,
+      "x": 0.04031609643489924,
+      "z1": 0.04793689482782405,
+      "z2": 0.09522674668675664
+    },
+    "rlm_coef": {
+      "const": 2.834488737411401,
+      "x": 2.1777720988568268,
+      "z1": -1.1954072053908742,
+      "z2": 0.8474544553412382
+    },
+    "rlm_se": {
+      "const": 0.09451948539270554,
+      "x": 0.03582457893055858,
+      "z1": 0.042596362850215515,
+      "z2": 0.08461776820304687
+    },
+    "rlm_scale": 0.9224945595283296
+  },
+  "aux_statsmodels_quantreg_ref": {
+    "coef_x": 2.1252197662197485,
+    "se_x": 0.0403160950114867,
+    "abs_diff_vs_lp": 1.9530938377698703e-07
+  },
+  "cross_validation": {
+    "impl_a": "scipy.optimize.linprog(highs-ds)==1.18.1 + statsmodels.RLM==0.15.0",
+    "impl_b": "sklearn.QuantileRegressor(highs-ipm)==1.9.0 + numpy_irls==2.5.3",
+    "max_abs_diff": 7.993605777301127e-15,
+    "max_rel_diff": 9.432490120171002e-15
+  },
+  "naive_traps": [
+    {
+      "label": "naive_ols_pulled_by_outliers_vs_quantreg",
+      "metric": "quantreg_q50_x.coef",
+      "naive_value": 6.416866751880618,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "naive_ols_pulled_by_outliers_vs_rlm",
+      "metric": "rlm_huber_x.coef",
+      "naive_value": 6.416866751880618,
+      "exceeds_tolerance": true
+    }
+  ]
+}

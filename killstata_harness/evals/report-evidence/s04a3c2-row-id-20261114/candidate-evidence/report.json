@@ -1,0 +1,117 @@
+{
+  "scope": "a3c2 isolated opt-in row identity; actual tree not modified",
+  "freeze": {
+    "baselineSourceCount": 131,
+    "candidateSourceCount": 132,
+    "changed": [
+      "engine/src/killstata_econometrics_engine/tables.py",
+      "engine/tests/test_table_row_id.py"
+    ],
+    "removed": [],
+    "baselineVsRealDrift": [],
+    "targets": {
+      "engine/src/killstata_econometrics_engine/tables.py": "1ca3a67076470f9c3001aa4516ede7bfcf938c4ac3258ef67d525d7cf94be173",
+      "engine/tests/test_table_row_id.py": "cee0fb7e55db8a2ac1eea26b5318ceb199300e163e71a83f8a6d53451fc8801e"
+    },
+    "baselineManifest": {
+      "path": "baseline-sources.json",
+      "fileSha256": "b5b580d02358cf8e1b3341b0a4528da84646ac7f7f16e7bf467614be8cec8f20"
+    },
+    "candidateManifest": {
+      "path": "candidate-sources.json",
+      "fileSha256": "7e1896f36480dd37510e976b0e8b4b6b49a99f313111d4cfa1eadbb272800400",
+      "canonicalMappingSha256": "f99b401f24f493a2d695e5e8efb4bffd4eb111c2fa01d8fbd6cd51c50f171068"
+    },
+    "targetedSourcePinsMatchFinal": true,
+    "patchFileSha256": "29d68061ef758aac99fbe1f45fff6fb6a6f5abac22de5b036e4a506c5181ee19"
+  },
+  "behavior": [
+    "None preserves the schema4 cache path and does not call identity functions",
+    "Non-None reuses _text before file IO; exact existing-column conflicts reject even for empty frames",
+    "Opt-in always parses the stable source copy with cache disabled; appends a nullable StringDtype column and a five-field declared receipt",
+    "Original columns, values, dtypes and index remain unchanged; receipt cols/columns/labels keep source-table meaning"
+  ],
+  "validation": {
+    "targeted": {
+      "passed": 201,
+      "subtests": 571,
+      "warnings": 16,
+      "pytestReportedSeconds": 13.78,
+      "processElapsedSeconds": 14.270783791000001,
+      "command": "targeted-command.json",
+      "log": "targeted.log",
+      "sourceDrift": []
+    },
+    "mutations": [
+      {
+        "name": "continuous-positions",
+        "exit": 1,
+        "candidateTablesSha256": "1ca3a67076470f9c3001aa4516ede7bfcf938c4ac3258ef67d525d7cf94be173",
+        "mutantTablesSha256": "ba21373b0d9f7ac3efde8bc286a8deea8f6aed86cb14b1cf35c47b444a25ea2a",
+        "test": "test_actual_csv_xml_xlsx_positions_match_manual_identity_oracle",
+        "commandRecord": "mutation-continuous-positions-command.json",
+        "log": "mutation-continuous-positions.log"
+      },
+      {
+        "name": "alias-in-spec",
+        "exit": 1,
+        "candidateTablesSha256": "1ca3a67076470f9c3001aa4516ede7bfcf938c4ac3258ef67d525d7cf94be173",
+        "mutantTablesSha256": "fd0ec653c77eb87e9e0ca658040876eda0f30469a5642c2335fa2c29e126878a",
+        "test": "test_alias_and_filename_do_not_enter_spec_or_namespace",
+        "commandRecord": "mutation-alias-in-spec-command.json",
+        "log": "mutation-alias-in-spec.log"
+      },
+      {
+        "name": "cache-bypass-removed",
+        "exit": 1,
+        "candidateTablesSha256": "1ca3a67076470f9c3001aa4516ede7bfcf938c4ac3258ef67d525d7cf94be173",
+        "mutantTablesSha256": "48277e8ab682106c31c2de62c7890fa265745071914e696e08374aa93463a38e",
+        "test": "test_normal_and_poisoned_cache_are_neither_read_nor_written",
+        "commandRecord": "mutation-cache-bypass-removed-command.json",
+        "log": "mutation-cache-bypass-removed.log"
+      }
+    ],
+    "unchangedContract": {
+      "allTopLevelNodesExceptReadTableUnchanged": true,
+      "identityHelperBytesUnchanged": true,
+      "saveResultBytesUnchanged": true
+    }
+  },
+  "adversarialChecks": [
+    {
+      "failure": "Invent contiguous coordinates after filtering",
+      "verification": "CSV [2,4,5], SpreadsheetML [2,5], XLSX [2,4] checked against existing helper and manual framing oracle; contiguous-number mutation fails"
+    },
+    {
+      "failure": "Alias or filename changes source namespace",
+      "verification": "Same bytes with distinct filenames and exact legal aliases give identical IDs; alias-in-spec mutation fails"
+    },
+    {
+      "failure": "Borrow mutable cache values/coordinates or write identity metadata back",
+      "verification": "Normal, structurally valid poisoned and partial cache pairs require real _load, zero cache reads/writes and retained bytes; bypass-removed mutation fails"
+    }
+  ],
+  "redAndCorrectionEvidence": [
+    {
+      "log": "red.log",
+      "reason": "Original read_table did not accept row_id_column"
+    },
+    {
+      "log": "green.log",
+      "reason": "First implementation put field into _err details; two new raises changed to explicit EngineError field. Cache test initially intercepted library metadata reads; instrument narrowed to .ks-cache without changing production IO behavior."
+    }
+  ],
+  "boundaries": [
+    "Only offline synthetic inputs; no Provider/model calls, private Excel reads, CLI, dependency installation, commit or push",
+    "Full public suite intentionally not repeated by author; Root runs it after actual application",
+    "No real XLS fixture added; existing stub limitation remains",
+    "rowIdentity evidence remains declared; no model binding, managed/verified/matched or source authentication",
+    "Large XLSX repeated parse cost remains unmeasured"
+  ],
+  "skills": [
+    "test-driven-development",
+    "verification-before-completion",
+    "systematic-debugging"
+  ],
+  "handoff": "Frozen for independent review. Root owns application and PLAN/PROGRESS updates."
+}

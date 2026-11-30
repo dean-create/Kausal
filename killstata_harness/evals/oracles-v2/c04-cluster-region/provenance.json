@@ -1,0 +1,30 @@
+{
+  "schema": "killstata_numeric_oracle_provenance",
+  "version": 1,
+  "caseId": "c04-cluster-region",
+  "input": {
+    "path": "evals/cases/c04-cluster-region/data.csv",
+    "sha256": "834720395d6652bffafcf7bdc34965ab465265f9a74ff0edfb07e3bd9b8bce7c",
+    "bytes": 138845
+  },
+  "builder": {
+    "path": "evals/oracles-v2/build_numeric.py",
+    "sha256": "e67bcd45b7a2e92b9514bfdc30a3141fffe84a4d5e780ffa8c916172f4372f26"
+  },
+  "numericSHA256": "72dd4de2d0413511c23272cfec97054f89f00641554374880d01923f17a67612",
+  "numericTolerance": {
+    "rel": 1e-08,
+    "abs": 1e-10
+  },
+  "integerComparison": "exact",
+  "libraryVersions": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "scipy": "1.18.1",
+    "statsmodels": "0.15.0",
+    "linearmodels": "7.0"
+  },
+  "inferencePolicy": "CRV1 k_fixef=nonnested, K adjustment (N-1)/(N-df_k), G/(G-1), Student-t G-1",
+  "status": "numeric_reference_only; scorer-v2 assembly and sample oracle pending",
+  "sourceByteBinding": "hash and numeric parsing consume identical bytes; input SHA must match existing case.json"
+}

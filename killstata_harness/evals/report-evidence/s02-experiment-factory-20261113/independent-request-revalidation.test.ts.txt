@@ -1,0 +1,21 @@
+import { expect, test } from 'bun:test'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { BudgetOwner } from '../../evals/runner/budget'
+import { createExperimentFactory } from '../../evals/runner/experiment'
+import { startAdapter } from '../../packages/model-adapter/src/server'
+const hash=(v:string|Buffer)=>createHash('sha256').update(v).digest('hex')
+for(const mode of ['expiry','source'])test(`approved run rejects next upstream request after ${mode} changes`,async()=>{
+let calls=0,keys=0,now=2000;const up=Bun.serve({hostname:'127.0.0.1',port:0,fetch(){calls++;return new Response(`data: ${JSON.stringify({choices:[{index:0,delta:{content:'ok'},finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:4,total_tokens:14}})}\n\ndata: [DONE]\n\n`)}})
+const dir=mkdtempSync(path.join(import.meta.dir,`${mode}-`)),sourceRoot=path.join(dir,'source'),controlDirectory=path.join(dir,'control'),baseURL=`http://127.0.0.1:${up.port}/v1`
+mkdirSync(path.join(sourceRoot,'cases/c1'),{recursive:true});mkdirSync(controlDirectory);writeFileSync(path.join(sourceRoot,'main.ts'),'synthetic');writeFileSync(path.join(sourceRoot,'scorer.py'),'synthetic')
+const files={'case.json':JSON.stringify({id:'c1',data:[]}),'prompt.txt':'synthetic'};for(const[f,b]of Object.entries(files))writeFileSync(path.join(sourceRoot,'cases/c1',f),b)
+BudgetOwner.create(controlDirectory,{ownerId:'synthetic-review',limit:1000});mkdirSync(path.join(controlDirectory,'approvals'))
+const factory=createExperimentFactory({sourceRoot,controlDirectory,ownerId:'synthetic-review',limit:1000,sourcePaths:['main.ts','scorer.py'],allowedBaseURL:baseURL,now:()=>now})
+const pins=factory.sourcePins(),manifest={schema:'killstata_experiment_manifest',version:1,experimentId:'one',batchId:'one',provider:'deepseek',createdAt:1000,expiresAt:10000,sourcePins:pins,scorer:{path:'scorer.py',sha256:pins['scorer.py'],version:'synthetic'},roles:['primary'],model:'fake',baseURL,maxRequests:4,maxInputBytes:10000,maxOutputTokens:20,reservationTokens:80,estimatedTokens:100,stopConditions:{unknownUsage:'stop',provider402:'stop',scopeViolation:'stop',caseFailure:'stop'},cases:[{id:'c1',directory:'cases/c1',reps:1,files:Object.fromEntries(Object.entries(files).map(([f,b])=>[f,hash(b)])),preset:{mainSpecCard:null,answers:[],readSpecs:{}}}]}
+const manifestPath=path.join(dir,'manifest.json'),approvalPath=path.join(controlDirectory,'approvals/a.json');writeFileSync(manifestPath,JSON.stringify(manifest));writeFileSync(approvalPath,JSON.stringify({schema:'killstata_experiment_approval',version:1,manifestSha256:hash(readFileSync(manifestPath)),approvalRef:'synthetic-only',approvedAt:1500,expiresAt:9000}))
+factory.prepare(manifestPath,approvalPath);const run=factory.openRun(manifestPath,approvalPath,{caseId:'c1',rep:1,role:'primary'}),adapter=run.start({readKey(){keys++;return'synthetic'},start({accounting,apiKey,model,baseURL}){return startAdapter({accounting,upstreamBaseURL:baseURL,apiKey:()=>apiKey,model})}})
+const send=()=>fetch(`http://127.0.0.1:${adapter.port}/v1/responses`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:'fake',input:[]})})
+try{await(await send()).text();if(mode==='expiry')now=20000;else writeFileSync(path.join(sourceRoot,'main.ts'),'changed-after-first-fetch');const next=await send();await next.text();console.log(JSON.stringify({mode,status:next.status,calls,keys,knownSpent:run.snapshot().knownSpent}));expect(next.status).toBe(409);expect(calls).toBe(1)}finally{adapter.stop(true);up.stop(true);run.close()}
+})

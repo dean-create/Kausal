@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "x03-tobit-censored",
+  "tier": "extended",
+  "category": "extended-frontier",
+  "title": "企业零值左删失研发支出：标准左删失 Tobit 极大似然估计",
+  "methods": ["tobit"],
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "x03_tobit_rd.csv",
+      "path": "../../../datasets/public-synth/nonlin_frontier/x03_tobit_rd.csv",
+      "sha256": "821399878e0423e6151b545e64fc649fbf75a65d2ea0ef3a15c4f2047d079ba2",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/x03-tobit-censored/oracle.json",
+  "limits": {
+    "wallclock_s": 300,
+    "max_turns": 12
+  }
+}

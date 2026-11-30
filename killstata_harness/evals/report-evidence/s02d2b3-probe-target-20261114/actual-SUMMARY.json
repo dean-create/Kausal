@@ -1,0 +1,39 @@
+{
+  "gates": {
+    "related": {
+      "passed": 106,
+      "failed": 0,
+      "assertions": 825
+    },
+    "gateway-settings": {
+      "passed": 10,
+      "failed": 0,
+      "assertions": 41
+    },
+    "sdk-init": {
+      "passed": 1,
+      "failed": 0,
+      "assertions": 13
+    },
+    "dev-smoke": {
+      "passed": 1,
+      "failed": 0,
+      "assertions": 13
+    }
+  },
+  "strictTypesExitCode": 0,
+  "sourceFiles": 55,
+  "sourceDrift": [],
+  "exitCodes": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "realProviderRequests": 0,
+  "inspectionHomeMovedAfterSuccessfulCLIExit": true,
+  "candidatePinSha256": "c508efec317722ea210823d5347f106561b3269086ea4e72feb7cc4775b332c1",
+  "realTargetGuardConnected": false,
+  "controllerOrHTTPProbeConnected": false
+}

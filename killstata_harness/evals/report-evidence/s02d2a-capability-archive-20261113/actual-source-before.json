@@ -1,0 +1,10 @@
+{
+  "apps/gateway/src/capabilities.ts": "9ad1ff4afbdb8f24baaa9e2ad7545422165f045620008be3c9259ac9d1014055",
+  "apps/gateway/test/capabilities.test.ts": "57347197e67e737e24ab9092088dc4e5cc68a1db61bd7eaa2a9a37a3614e683a",
+  "packages/contract/src/index.ts": "4cd64115beb83822bc0c870635ff1db5f6669cc1da23b5c0e49397387c0eae9c",
+  "apps/gateway/src/usage.ts": "da33135fc2aef13a5d02b4f51af6e2957a2b4e6060be6e735a39159895c453b8",
+  "apps/gateway/test/usage.test.ts": "d4d9d633084773558b1b4246e79b3c65a0178479150a174b23733d2404e1203e",
+  "packages/codex-client/test/catalog-metadata.test.ts": "aa283acdf0b3a0f160370b6d43c468659998fb55d62afe00c083ccd73cee4b2e",
+  "apps/gateway/src/settings.ts": "122a88e1c6038f50744ead97912125e7c66b0d670f01cf0f5916f2e7ea85e090",
+  "apps/gateway/test/model-declarations.test.ts": "f6b734835c6e415eddf5444aca25de61ee99de27c7f8af7073a475f2fdbc3144"
+}

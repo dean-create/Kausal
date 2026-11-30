@@ -1,0 +1,20 @@
+[
+  {
+    "file": "src/killstata_econometrics_engine/__init__.py",
+    "status": "changed",
+    "changed_definitions": []
+  },
+  {
+    "file": "src/killstata_econometrics_engine/research.py",
+    "status": "changed",
+    "changed_definitions": []
+  },
+  {
+    "file": "src/killstata_econometrics_engine/research_fit.py",
+    "status": "new"
+  },
+  {
+    "file": "tests/test_research_fit_statsmodels.py",
+    "status": "new"
+  }
+]

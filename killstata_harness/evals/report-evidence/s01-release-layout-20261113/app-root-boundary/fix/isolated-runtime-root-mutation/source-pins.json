@@ -1,0 +1,8 @@
+{
+  "apps/gateway/src/codex-home.ts": "0cc70196ddc0864c015e221b434e0a551bdaadefe88cae009ebeb745123bc530",
+  "packages/codex-client/src/profile.ts": "c0c0916020838307a0e12c59f1f43d63538da7c836566d7349aeb68ca69ac02e",
+  "packages/codex-client/src/rpc.ts": "5d1e64e4a6e53b024efdc9ac457027d3afde1eac754fe50e00b7064db9afc518",
+  "packages/codex-client/test/tmp-app-boundary.test.ts": "d8521519a94ea3122db5958ff59a12401cd8eb66ff4185dc3c44825720ce005a",
+  "scripts/release.ts": "a2d456a916caf003271d5bc7531d90c77d7d5034d13888a96884487c463e6dcf",
+  "scripts/release-manifest.ts": "036a847dd67232f0fe6b5bb6f9e5cdd9376c62c8433def5e6713c87317d3d2e0"
+}

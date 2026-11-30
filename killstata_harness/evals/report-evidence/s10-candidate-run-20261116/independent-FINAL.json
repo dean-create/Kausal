@@ -1,0 +1,89 @@
+{
+  "scope": "S10 E2 independent finite review",
+  "status": "closed_no_actionable_findings",
+  "classes": 3,
+  "distinctScenarios": 7,
+  "firstRun": {
+    "exit": 1,
+    "passed": 2,
+    "failed": 1,
+    "assertions": 725,
+    "failure": "class-2 review total timeout 60s; all expected terminal facts present"
+  },
+  "targetedRun": {
+    "exit": 0,
+    "passed": 1,
+    "filtered": 2,
+    "failed": 0,
+    "assertions": 276,
+    "change": "only class-2 review total timeout 60s to 120s"
+  },
+  "productionPins": 104,
+  "productionPinDrift": [],
+  "integrationPins": 10,
+  "integrationPinDrift": [],
+  "actualResearchPython": 0,
+  "actualFits": 0,
+  "native": 0,
+  "provider": 0,
+  "blockedSyntheticPythonPrefixAttempts": 2,
+  "activeReviewProcesses": [],
+  "internalSample": "unknown",
+  "independent": "unverified",
+  "completedOrD3Granted": false,
+  "boundary": "finite execution doubles and real Node approval/preview/FS; actual OS/Native/Web/new-data oracle acceptance remains Root-only",
+  "artifacts": {
+    "REVIEW.md": {
+      "sha256": "4725cf34d4d3ead4f5fb7a5d54786c519107423da7cfd4c0c294396f731f1cc6",
+      "bytes": 6111
+    },
+    "fixture.ts": {
+      "sha256": "a76d5c5e211219a670b4da757b44ec0b5c5f36796098b55bb54041e01caa5793",
+      "bytes": 9829
+    },
+    "independent.test.ts": {
+      "sha256": "66a597f9c11c5bcde6205079be848254a9d36a9b1931dbb5db944007a804d559",
+      "bytes": 11773
+    },
+    "independent-before-timeout.ts": {
+      "sha256": "2671a2caab9592153813760236c09984ba31f4706e2105a741215907885508cf",
+      "bytes": 11772
+    },
+    "negative-first.log": {
+      "sha256": "0f505bb0fb0025a069d4776de3b9251d784525cefbdbd27e306b1b8bc9186927",
+      "bytes": 585
+    },
+    "negative-timeout-target.log": {
+      "sha256": "cca5d7bd249d5af89b59fdbcd6e8cba13eb4322ed23abe778476201a2d2575c2",
+      "bytes": 302
+    },
+    "pins-before.json": {
+      "sha256": "df61f70d41eae089d3939628809c0635bba3e9545486fcf71e4137907ffaef58",
+      "bytes": 17627
+    },
+    "pins-after-first.json": {
+      "sha256": "06e57917011759c01820c16d7c31206b4cda25d249a2ae6fda77827e411a4521",
+      "bytes": 17203
+    },
+    "pins-after-target.json": {
+      "sha256": "06e57917011759c01820c16d7c31206b4cda25d249a2ae6fda77827e411a4521",
+      "bytes": 17203
+    },
+    "integration-pins-verified.json": {
+      "sha256": "7a6dedfe18e5ed132d1a8b948d28113c4b00923ecbb759f8d06c7dc050f48d35",
+      "bytes": 2400
+    },
+    "observations-1794836706407.json": {
+      "sha256": "58574989bd92ca912d1b8943831f51df31b63eb2ec475bc18dcb2a5f27aea093",
+      "bytes": 3282
+    },
+    "observations-1794836785759.json": {
+      "sha256": "f329f6c4ebf42592ac5b1d8c183fc3cc032848373ac6580757e29200e734af89",
+      "bytes": 1345
+    }
+  },
+  "skills": [
+    "verification-before-completion",
+    "systematic-debugging"
+  ]
+}

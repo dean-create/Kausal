@@ -1,0 +1,16 @@
+{
+  "suggestedFilename": "killstata-diagnostics.json",
+  "bytes": 2239,
+  "sha256": "f2a7166a3e5219b7cebf96e250d09d7c234cb4ca948de5231aa2643de6bd15a4",
+  "exactPreview": true,
+  "keyboardScroll": {
+    "before": 0,
+    "after": 0
+  },
+  "privacy": {
+    "canaryAbsent": true,
+    "scopeAbsent": true
+  },
+  "schema": "killstata_diagnostics_export",
+  "selection": "thread"
+}

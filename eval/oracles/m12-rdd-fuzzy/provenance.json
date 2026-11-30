@@ -1,0 +1,47 @@
+{
+  "case_id": "m12-rdd-fuzzy",
+  "dataset": {
+    "path": "eval/datasets/public-synth/nonlin_frontier/m12_fuzzy_rdd_class40.csv",
+    "sha256": "7b200a9c80e77627194f127fc36ee88145ff55672138f006f1a75d7f92946c5a"
+  },
+  "impl_a": {
+    "fuzzy_late_conventional": 8.245375035208584,
+    "fuzzy_late_conventional_se": 1.1178393477761142,
+    "fuzzy_late_robust": 8.300252702422057,
+    "fuzzy_late_robust_se": 1.309875279644278,
+    "first_stage_jump": 0.764153529740895,
+    "first_stage_jump_se": 0.05501967899516063,
+    "bandwidth_h": 9.012637345428189,
+    "n_eff_left": 316,
+    "n_eff_right": 304
+  },
+  "impl_b": {
+    "fuzzy_late_conventional": 8.245375035208625,
+    "first_stage_jump": 0.7641535297408963,
+    "reduced_form_jump": 6.300732437192128
+  },
+  "diffs": {
+    "fuzzy_late_conventional": {
+      "abs": 4.085620730620576e-14,
+      "rel": 4.955045359579841e-15
+    },
+    "first_stage_jump": {
+      "abs": 1.3322676295501878e-15,
+      "rel": 1.7434554414764346e-15
+    }
+  },
+  "naive_traps": [
+    {
+      "label": "sharp_rdd_itt_instead_of_fuzzy_late",
+      "metric": "fuzzy_late_conventional",
+      "naive_value": 6.200818815306704,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "same_bw_reduced_form_itt_without_first_stage_division",
+      "metric": "fuzzy_late_conventional",
+      "naive_value": 6.300732437192128,
+      "exceeds_tolerance": true
+    }
+  ]
+}

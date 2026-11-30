@@ -1,0 +1,32 @@
+{
+ "id": "c08-ambiguous",
+ "codeVersion": {
+  "head": "a6707a27-frozen",
+  "dirtyFiles": 0
+ },
+ "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. (insufficient tool messages following tool_calls message) (request_id: aab52877-6905-4120-b098-a30e72fd820c)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+ "turns": 1,
+ "elapsedS": 274,
+ "usage": {
+  "total": {
+   "totalTokens": 1537333,
+   "inputTokens": 1503649,
+   "cachedInputTokens": 1480320,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 33684,
+   "reasoningOutputTokens": 11601
+  },
+  "last": {
+   "totalTokens": 55861,
+   "inputTokens": 55656,
+   "cachedInputTokens": 55040,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 205,
+   "reasoningOutputTokens": 4
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "deliveries_chronological": [],
+ "finalText_head": "主结果已经跑通，但年份固定效应的联合检验统计量和交互项自由度存在版本差异。我会用 statsmodels 直接拟合虚拟变量模型，独立核对这两个诊断量，避免报告错误数值。"
+}

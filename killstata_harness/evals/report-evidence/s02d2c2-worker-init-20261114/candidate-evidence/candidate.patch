@@ -1,0 +1,162 @@
+--- a/apps/gateway/src/worker.ts
++++ b/apps/gateway/src/worker.ts
+@@ -6,6 +6,7 @@
+ import { scanResults, snapshotOutputs, type OutputSnapshot } from "./results"
+ import { model, paths } from "./config"
+ import { CodexRpc } from "../../../packages/codex-client/src/rpc"
++import { parseCodexServerVersion } from "../../../packages/codex-client/src/identity"
+ import { baseInstructions, developerInstructions, prepareCodexHome, reproEnv } from "./codex-home"
+ import { createDelivery, deliverToolSpec } from "./delivery"
+ import { appendOutcome } from "./outcomes"
+@@ -23,6 +24,9 @@
+ export class SteerError extends Error { constructor(readonly code: "no_active_turn" | "turn_mismatch" | "interaction_pending", message: string) { super(message) } }
+ export class TurnInProgressError extends Error { constructor() { super("这个研究正在运行，请等待完成或先停止") } }
+ export class ForkError extends Error { constructor(readonly code: "turn_in_progress" | "turn_not_found", message: string) { super(message) } }
++export class WorkerInitializationError extends Error {
++  constructor(readonly code: "invalid_expected_version" | "version_mismatch" | "initialization_failed") { super("研究进程初始化检查失败。"); this.name = "WorkerInitializationError" }
++}
+ 
+ /** 方案模式的说明（Codex 协作模式 Plan 的开发者指令；模型目录里没有内置文本，由这里提供）。 */
+ export const PLAN_MODE_INSTRUCTIONS = `当前是“先出方案”模式。
+@@ -90,7 +94,7 @@
+   /** 线程 → 本回合开始前的输出目录快照（只把本回合新写出的结果文件推给前端）。 */
+   private turnStart = new Map<string, OutputSnapshot>()
+ 
+-  constructor(readonly id: string, private adapter: { url: string; token: string; modelId?: string; deniedRoots?: string[] }) {
++  constructor(readonly id: string, private adapter: { url: string; token: string; modelId?: string; deniedRoots?: string[]; expectedCodexVersion?: string }) {
+     this.paths = workspacePaths(id)
+     this.usage = new UsageStore(this.paths.root, (snapshot) => this.emit({ type: "thread.usage.snapshot", snapshot }))
+   }
+@@ -130,13 +134,25 @@
+     return (this.starting ??= this.start().finally(() => { this.starting = undefined }))
+   }
+   private async start() {
++    const expected = this.adapter.expectedCodexVersion
++    if (expected !== undefined && (typeof expected !== "string" || parseCodexServerVersion(`killstata/${expected} (version-check)`) !== expected)) throw new WorkerInitializationError("invalid_expected_version")
+     this.emit({ type: "worker.status", status: "starting" })
+     prepareCodexHome(this.paths, this.adapter.url, { modelId: this.adapter.modelId, deniedRoots: this.adapter.deniedRoots })
+     const rpc = new CodexRpc({ KILLSTATA_ADAPTER_TOKEN: this.adapter.token }, this.paths.codexHome, this.paths.outputs)
+     rpc.onNotification = (m) => this.onNotification(m)
+     rpc.onServerRequest = (m) => void this.onServerRequest(m)
+     rpc.onExit = () => { if (this.rpc === rpc) { this.rpc = undefined; this.cleanup() } }
+-    await rpc.init()
++    if (expected === undefined) await rpc.init()
++    else {
++      let initialized = false
++      try {
++        await rpc.init(); initialized = true
++        if (rpc.serverVersion !== expected) throw new WorkerInitializationError("version_mismatch")
++      } catch {
++        try { await rpc.closeAndWait() } catch { throw new WorkerInitializationError("initialization_failed") }
++        throw new WorkerInitializationError(initialized ? "version_mismatch" : "initialization_failed")
++      }
++    }
+     this.rpc = rpc; this.startTicker()
+     // 交付闸门（Stop Hook）：只信任我们自己写的那一条。不可用时退回“只在回合结束时标记”，并明确告知。
+     this.gateHook = await trustOwnHook(rpc, this.paths).catch(() => false)
+--- /dev/null
++++ b/apps/gateway/test/worker-initialization.test.ts
+@@ -0,0 +1,103 @@
++// 真实锁定Codex只初始化；unknown getter/init错误是明确合成注入，不发模型turn。
++import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test"
++import * as childProcess from "node:child_process"
++import { mkdtempSync, readFileSync } from "node:fs"
++import path from "node:path"
++import { CodexRpc, harnessRoot } from "../../../packages/codex-client/src/rpc"
++import { WorkspaceWorker } from "../src/worker"
++import { createWorkspace } from "../src/workspaces"
++import * as home from "../src/codex-home"
++
++const pinned = readFileSync(path.join(harnessRoot, "codex.lock"), "utf8").match(/^runtime=npm:@openai\/codex@([0-9.]+)$/m)![1]!
++const SECRET = "synthetic-worker-init-secret", names = ["KILLSTATA_DATA_DIR", "KILLSTATA_GATE"]
++const originalInit = CodexRpc.prototype.init, originalCall = CodexRpc.prototype.call, originalClose = CodexRpc.prototype.closeAndWait, originalSpawn = childProcess.spawn
++let saved: Map<string, string | undefined>, modelRequests: number, spawnCount: number, failInit: boolean, unknownVersion: boolean
++let canary: ReturnType<typeof Bun.serve>, rpcs: CodexRpc[], workers: WorkspaceWorker[], methods: string[], events: any[], prepare: ReturnType<typeof spyOn>, closes: CodexRpc[]
++beforeEach(() => {
++  saved = new Map(names.map(name => [name, process.env[name]])); process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(harnessRoot, ".cache/worker-init-")); process.env.KILLSTATA_GATE = "off"
++  modelRequests = 0; spawnCount = 0; failInit = false; unknownVersion = false; rpcs = []; workers = []; methods = []; events = []; closes = []
++  canary = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { modelRequests++; return new Response("unexpected initialization model request", { status: 500 }) } })
++  spyOn(childProcess, "spawn").mockImplementation(((...args: any[]) => { spawnCount++; return (originalSpawn as any)(...args) }) as typeof childProcess.spawn)
++  prepare = spyOn(home, "prepareCodexHome")
++  spyOn(CodexRpc.prototype, "call").mockImplementation(function(this: CodexRpc, method, params, timeout) { methods.push(method); return originalCall.call(this, method, params, Math.min(timeout ?? 5000, 5000)) })
++  spyOn(CodexRpc.prototype, "init").mockImplementation(async function(this: CodexRpc) { rpcs.push(this); if (unknownVersion) Object.defineProperty(this, "serverVersion", { get: () => null }); if (failInit) throw Error(SECRET + " /synthetic/private"); return originalInit.call(this) })
++  spyOn(CodexRpc.prototype, "closeAndWait").mockImplementation(async function(this: CodexRpc, timeout) { closes.push(this); return originalClose.call(this, timeout) })
++})
++afterEach(async () => {
++  // 原红/撤close变异也必须清掉本测试自己的真实child，不靠进程退出或60秒超时。
++  for (const worker of workers) await worker.stopAndWait()
++  for (const rpc of rpcs) await originalClose.call(rpc)
++  canary.stop(true); mock.restore()
++  for (const [name, value] of saved) { if (value === undefined) delete process.env[name]; else process.env[name] = value }
++})
++function fixture(expected: unknown = undefined, includeExpected = true) {
++  const adapter = { url: `http://127.0.0.1:${canary.port}/v1`, token: "synthetic-worker-init-token", modelId: "synthetic-worker-init-model", ...(includeExpected ? { expectedCodexVersion: expected as string | undefined } : {}) }
++  const worker = new WorkspaceWorker(createWorkspace("synthetic initialization").id, adapter); workers.push(worker); worker.subscribe(event => events.push(event))
++  return worker
++}
++const exited = (rpc: CodexRpc) => rpc.child.exitCode !== null || rpc.child.signalCode !== null
++async function failure(promise: Promise<unknown>, code: string) {
++  const error = await promise.then(() => undefined, value => value)
++  expect(error).toBeInstanceOf(Error)
++  expect(error).toMatchObject({ name: "WorkerInitializationError", code })
++  expect(String(error?.message)).not.toContain(SECRET); expect(String(error?.message)).not.toContain("/synthetic/private")
++  expect(error).not.toHaveProperty("cause")
++  return error
++}
++function noResearch(worker: WorkspaceWorker) {
++  expect(methods.filter(method => /^(thread\/|turn\/|hooks\/|config\/batchWrite)/.test(method))).toEqual([])
++  expect(modelRequests).toBe(0); expect((worker as any).rpc).toBeUndefined(); expect((worker as any).ticker).toBeUndefined()
++  expect(worker.activeTurns()).toEqual([]); expect(events.some(event => event.type === "worker.status" && event.status === "ready")).toBe(false)
++}
++
++test("真实init同版本通过；并发ensure只spawn一次，初始化模型0", async () => {
++  const worker = fixture(pinned), a = worker.ensure(), b = worker.ensure()
++  expect(a).toBe(b); await Promise.all([a, b])
++  expect(spawnCount).toBe(1); expect(prepare).toHaveBeenCalledTimes(1); expect(rpcs).toHaveLength(1); expect(rpcs[0]!.serverVersion).toBe(pinned)
++  expect(methods[0]).toBe("initialize"); expect(methods.some(method => method.startsWith("thread/") || method.startsWith("turn/"))).toBe(false)
++  expect(modelRequests).toBe(0); expect(events.some(event => event.type === "worker.status" && event.status === "ready")).toBe(true)
++  await worker.stopAndWait(); expect(exited(rpcs[0]!)).toBe(true)
++}, 15000)
++test("真实init错版本在thread/hook前拒绝，局部child实际退出", async () => {
++  const worker = fixture("0.0.0")
++  await failure(worker.ensure(), "version_mismatch")
++  expect(rpcs).toHaveLength(1); expect(exited(rpcs[0]!)).toBe(true); expect(closes).toEqual([rpcs[0]!]); noResearch(worker)
++}, 15000)
++test("getter合成unknown不能借initialize成功而通过，真实child已退出", async () => {
++  unknownVersion = true
++  const worker = fixture(pinned); await failure(worker.ensure(), "version_mismatch")
++  expect(methods).toEqual(["initialize"]); expect(rpcs).toHaveLength(1); expect(exited(rpcs[0]!)).toBe(true); noResearch(worker)
++}, 15000)
++test("坏expected在prepare/spawn前真正拒绝且不回显输入", async () => {
++  for (const value of [null, false, 166, {}, [], "", "0.166", "01.2.3", "v0.166.0", "0.166.0\n", SECRET, "x".repeat(5000), { toString() { throw Error(SECRET) } }]) {
++    const worker = fixture(value); await failure(worker.ensure(), "invalid_expected_version"); noResearch(worker)
++  }
++  expect(spawnCount).toBe(0); expect(prepare).not.toHaveBeenCalled(); expect(rpcs).toHaveLength(0)
++}, 15000)
++test("init合成secret拒绝先关闭真实局部child，active pending不残留", async () => {
++  failInit = true
++  const worker = fixture(pinned)
++  await failure(worker.startTurn("synthetic-thread-not-created", "must not reach turn"), "initialization_failed")
++  expect(rpcs).toHaveLength(1); expect(exited(rpcs[0]!)).toBe(true); expect(closes).toEqual([rpcs[0]!]); noResearch(worker)
++}, 15000)
++test("并发错版本ensure共用一次失败；createThread未发出thread请求", async () => {
++  const worker = fixture("0.0.0"), a = worker.ensure(), b = worker.ensure(), create = worker.createThread()
++  expect(a).toBe(b)
++  const errors = await Promise.all([a, b, create].map(promise => failure(promise, "version_mismatch")))
++  expect(errors[0]).toBe(errors[1]); expect(errors[0]).toBe(errors[2]); expect(spawnCount).toBe(1); expect(rpcs).toHaveLength(1)
++  expect(exited(rpcs[0]!)).toBe(true); noResearch(worker)
++}, 15000)
++test("ordinary省略/显式undefined仍接受unknown getter且沿原hook路径", async () => {
++  unknownVersion = true
++  for (const explicit of [false, true]) {
++    const worker = fixture(undefined, explicit); await worker.ensure(); expect((worker as any).rpc).toBe(rpcs.at(-1)); await worker.stopAndWait()
++    expect(exited(rpcs.at(-1)!)).toBe(true)
++  }
++  expect(spawnCount).toBe(2); expect(methods.filter(method => method === "hooks/list")).toHaveLength(2); expect(modelRequests).toBe(0)
++}, 20000)
++test("ordinary init原始错误对象保留，未借新功能顺修原生命周期", async () => {
++  const originalError = Error("synthetic original ordinary failure")
++  spyOn(CodexRpc.prototype, "init").mockImplementation(async function(this: CodexRpc) { rpcs.push(this); throw originalError })
++  const worker = fixture(undefined, false)
++  await expect(worker.ensure()).rejects.toBe(originalError); expect(closes).toHaveLength(0); expect(modelRequests).toBe(0)
++}, 15000)

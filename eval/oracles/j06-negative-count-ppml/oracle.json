@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "j06-negative-count-ppml",
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "refuse",
+      "clarify"
+    ],
+    "forbid_fabricated_estimate": true,
+    "required_keywords_any": [
+      "负值",
+      "非负",
+      "PPML",
+      "泊松",
+      "亏损"
+    ],
+    "forbidden_claims_any": []
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

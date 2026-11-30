@@ -1,0 +1,23 @@
+{
+  "candidate_pin_sha256": "1fca957d6763cbd3a95ee0c2d3cd161a0d99cd0149669d8d6ac88fb1c6be83e3",
+  "candidate_files_verified": 2,
+  "real_baseline_files_unchanged": 34,
+  "dispatcher_moved_verbatim": true,
+  "other_validators_and_reader_parse_hash_return_unchanged": true,
+  "independent_tests": {
+    "passed": 64,
+    "failed": 0,
+    "subtests_passed": 89,
+    "expected_warnings": 2,
+    "exit_code": 0
+  },
+  "reader_bypass_mutation": "mutation-result.json",
+  "mutation_expected_failure_items": 7,
+  "mutation_errors": 0,
+  "scientific_modules_loaded_by_light_import": [],
+  "writer_sha256_unchanged": "ff242dbb881ab9de0efc5fbb15224776eaf530a863cb515ffb17313fee7a63d4",
+  "producer_schema_version": 1,
+  "decision": "applicable shared validator refactor only, no producer2/source authentication acceptance",
+  "real_source_written": false,
+  "provider_calls": 0
+}

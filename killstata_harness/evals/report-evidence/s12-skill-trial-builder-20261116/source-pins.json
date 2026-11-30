@@ -1,0 +1,54 @@
+{
+  "evals/evolve/prepare-skill-trial.ts": {
+    "sha256": "6f09305a101aaaba768ec5fac7d82a255bc6eaf84f47678577870e397cd069aa",
+    "bytes": 15995
+  },
+  "evals/evolve/prepare-skill-trial.test.ts": {
+    "sha256": "3fd28662bd236e2a56273202db83d7d38ef2ad01e03fa8e6809873e737a31578",
+    "bytes": 12320
+  },
+  "evals/evolve/prepare-skill-trial-integration.test.ts": {
+    "sha256": "cd08e2aedeb365024ab83027bcd3e727cf0dc397393c52c5caabb0495bd4d668",
+    "bytes": 4969
+  },
+  "evals/runner/experiment.ts": {
+    "sha256": "f5ec016d31de84f4c1326f215529853b4ab5b3e7dab370c3cafb08c9d8207c9d",
+    "bytes": 30305
+  },
+  "evals/runner/experiment-source-closure.test.ts": {
+    "sha256": "16c4fa5c37a2ffe1969c75e3257bf0a546f47d6150b388bb44471174526a6a35",
+    "bytes": 1447
+  },
+  "evals/runner/controlled-trial.ts": {
+    "sha256": "fbbab9a039cee80492271326e5ef78529161a77c8dd6c5397d1cd37b895e7802",
+    "bytes": 12791
+  },
+  "evals/evolve/evolution_control.py": {
+    "sha256": "6a0eff2c452b3fd47b079ceb60c0dcd0dadb00464b79d0731b7ff873c87a32b7",
+    "bytes": 2359
+  },
+  "evals/evolve/evolution_governance.py": {
+    "sha256": "7ceddaae96849bb53bebdf0c55e57811de7e9a2ccbb776651a6baa06653f5814",
+    "bytes": 4971
+  },
+  "evals/evolve/evolution_records.py": {
+    "sha256": "8fe731db153e2e7755d96c019afbfa399982c12cd6b07ead9e2a5e19b1ff3011",
+    "bytes": 18575
+  },
+  "evals/evolve/evolution_trials.py": {
+    "sha256": "c487333dbef16afe77659835cb0a72f36361dc0dc6e775f0b6b0ec42e224d168",
+    "bytes": 8321
+  },
+  "evals/evolve/trial-scope.ts": {
+    "sha256": "f67720ad5ce40f6d5a33e2aa3e36162bed44b78368e567c0923729aea8fce4bb",
+    "bytes": 4492
+  },
+  "apps/gateway/src/execution-snapshot.ts": {
+    "sha256": "342709faf5dc3ad0bb34f580207507921f967aef19eaca14cc3c1e97fc6378ec",
+    "bytes": 22559
+  },
+  "docs/evolution-trials.md": {
+    "sha256": "b90a63d1752442dfe82fd8730cd02ba05e1428369406bac716174c2262d6a09f",
+    "bytes": 3712
+  }
+}

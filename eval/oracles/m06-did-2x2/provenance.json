@@ -1,0 +1,60 @@
+{
+  "case_id": "m06-did-2x2",
+  "dataset": {
+    "path": "eval/datasets/public-classic/card_krueger_public_long.csv",
+    "sha256": "34b674c88dfa994f571ebb4489a86cdb08b452c5645cb96954ea1036959a7bed",
+    "nobs": 794,
+    "clusters": 410
+  },
+  "specification": "fte ~ treated * t, vcov=CRV1(source_row)",
+  "impl_a": {
+    "library": "pyfixest==0.60.0",
+    "coef": {
+      "Intercept": 23.331168831168778,
+      "treated": -2.8917607314803098,
+      "t": -2.1655844155843647,
+      "treated:t": 2.753605782980533
+    },
+    "se": {
+      "Intercept": 1.3465359586407613,
+      "treated": 1.439546193052364,
+      "t": 1.218024733024075,
+      "treated:t": 1.3066070124191356
+    }
+  },
+  "impl_b": {
+    "library": "statsmodels==0.15.0",
+    "coef": {
+      "Intercept": 23.33116883116881,
+      "treated": -2.8917607314803377,
+      "t": -2.1655844155843433,
+      "treated:t": 2.7536057829805296
+    },
+    "se": {
+      "Intercept": 1.3465359586407506,
+      "treated": 1.4395461930523636,
+      "t": 1.2180247330240537,
+      "treated:t": 1.3066070124191214
+    }
+  },
+  "cross_validation": {
+    "impl_a": "pyfixest==0.60.0",
+    "impl_b": "statsmodels==0.15.0",
+    "max_abs_diff": 3.197442310920451e-14,
+    "max_rel_diff": 1.7500697231229112e-14
+  },
+  "naive_traps": [
+    {
+      "label": "post_period_only_cross_section_diff",
+      "metric": "treated:t.coef",
+      "naive_value": -0.13815494849976595,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "unclustered_hc1_se",
+      "metric": "treated:t.se",
+      "naive_value": 1.795450809605742,
+      "exceeds_tolerance": true
+    }
+  ]
+}

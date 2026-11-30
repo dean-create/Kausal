@@ -1,0 +1,242 @@
+{
+  "status": "CANDIDATE_V2_READY",
+  "sourceFiles": 1189,
+  "sourceDrift": [],
+  "mainTargetChanges": [],
+  "patchSHA256": "a9b462b8df426e01110fb60cea1ea785124ce1fd67bc3b50fd0f3c5c5da6dde5",
+  "targets": {
+    "killstata_harness/evals/runner/budget.ts": {
+      "beforeSHA256": "38714871a5a5d86d8110933fca062601006f75718fb602951114f9afd321fa73",
+      "sha256": "885662aa74f45bd3c9426f29fcb9628fce4de27762742172e5b12aa090ee2d27",
+      "bytes": 24055
+    },
+    "killstata_harness/evals/runner/experiment.ts": {
+      "beforeSHA256": "e639c81a93e0028b94b040969fe27451f0e197c8fad10905278c7d8553ffa800",
+      "sha256": "41345b1eb15669c90de0b4da7eb63f4be3481f6b4be50c8c44ada228301e71f1",
+      "bytes": 20214
+    },
+    "killstata_harness/evals/runner/budget-http402.test.ts": {
+      "beforeSHA256": null,
+      "sha256": "4a1e7993d8a4b63c1cdc2872dd93598f753db9d4c50137db61f417997d4db8bb",
+      "bytes": 11281
+    },
+    "killstata_harness/evals/runner/experiment-http402.test.ts": {
+      "beforeSHA256": null,
+      "sha256": "5589233954dbdb3789dfecca71f19e0914d278dd5ef69d8a889fe213f88064dc",
+      "bytes": 8083
+    }
+  },
+  "realProviderRequests": 0,
+  "realOwnerAccesses": 0,
+  "realKeyReads": 0,
+  "gates": {
+    "original-red": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./evals/runner/budget-http402.test.ts",
+        "-t",
+        "^\u4e00\u6b21\u6709\u9650402"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/source",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/original-red/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/original-red/tmp",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONHASHSEED": "0",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/original-red/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/original-red/mpl-cache",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/original-red/xdg-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 1,
+      "seconds": 0.083,
+      "realProviderRequests": 0,
+      "realOwnerAccesses": 0,
+      "realKeyReads": 0,
+      "passed": 0,
+      "failed": 1,
+      "assertions": 1
+    },
+    "hard-halt-red": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./evals/runner/budget-http402.test.ts",
+        "-t",
+        "^\u663e\u5f0f\u540c\u540dhalt"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/source",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-red/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-red/tmp",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONHASHSEED": "0",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-red/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-red/mpl-cache",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-red/xdg-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 1,
+      "seconds": 0.053,
+      "realProviderRequests": 0,
+      "realOwnerAccesses": 0,
+      "realKeyReads": 0,
+      "passed": 0,
+      "failed": 2,
+      "assertions": 3
+    },
+    "hard-halt-green": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./evals/runner/budget-http402.test.ts",
+        "./evals/runner/experiment-http402.test.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/source",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-green/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-green/tmp",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONHASHSEED": "0",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-green/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-green/mpl-cache",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/hard-halt-green/xdg-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 0.07,
+      "realProviderRequests": 0,
+      "realOwnerAccesses": 0,
+      "realKeyReads": 0,
+      "passed": 10,
+      "failed": 0,
+      "assertions": 88
+    },
+    "final-related-v2": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./evals/runner/budget.test.ts",
+        "./evals/runner/budget-uncapped.test.ts",
+        "./evals/runner/budget-http402.test.ts",
+        "./evals/runner/experiment.test.ts",
+        "./evals/runner/experiment-uncapped.test.ts",
+        "./evals/runner/experiment-http402.test.ts",
+        "./apps/gateway/test/experiment-budget.test.ts",
+        "./packages/model-adapter/test/accounting.test.ts",
+        "./packages/model-adapter/test/request-guard.test.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/source",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-related-v2/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-related-v2/tmp",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONHASHSEED": "0",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-related-v2/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-related-v2/mpl-cache",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-related-v2/xdg-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 10.155,
+      "realProviderRequests": 0,
+      "realOwnerAccesses": 0,
+      "realKeyReads": 0,
+      "passed": 92,
+      "failed": 0,
+      "assertions": 748
+    },
+    "final-types-v2": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "--strict",
+        "--target",
+        "ES2022",
+        "--module",
+        "ESNext",
+        "--moduleResolution",
+        "Bundler",
+        "--skipLibCheck",
+        "--types",
+        "node,bun-types",
+        "--lib",
+        "ES2022,DOM,DOM.Iterable,DOM.AsyncIterable",
+        "evals/runner/budget.ts",
+        "evals/runner/experiment.ts",
+        "evals/runner/budget-http402.test.ts",
+        "evals/runner/experiment-http402.test.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/source",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-types-v2/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-types-v2/tmp",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONHASHSEED": "0",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-types-v2/jit-cache",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-types-v2/mpl-cache",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0h-http402-impl-20261114/final-types-v2/xdg-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 2.992,
+      "realProviderRequests": 0,
+      "realOwnerAccesses": 0,
+      "realKeyReads": 0
+    }
+  },
+  "mutations": [
+    {
+      "name": "scope",
+      "exitCode": 1,
+      "businessAssertionFailed": true
+    },
+    {
+      "name": "failed-batch",
+      "exitCode": 1,
+      "businessAssertionFailed": true
+    },
+    {
+      "name": "other-unknown",
+      "exitCode": 1,
+      "businessAssertionFailed": true
+    },
+    {
+      "name": "factory-key-guard",
+      "exitCode": 1,
+      "businessAssertionFailed": true
+    },
+    {
+      "name": "hard-halt-filter",
+      "exitCode": 1,
+      "businessAssertionFailed": true
+    }
+  ]
+}

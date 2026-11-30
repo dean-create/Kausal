@@ -1,0 +1,91 @@
+{
+  "results": {
+    "pure": {
+      "command": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/settings-probe-credentials.test.ts",
+        "./apps/gateway/test/settings-metadata.test.ts",
+        "./apps/gateway/test/providers.test.ts",
+        "./packages/codex-client/test/catalog-metadata.test.ts"
+      ],
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2b1-actual-20261113/tmp",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 0.143,
+      "realProviderRequests": 0
+    },
+    "gateway-settings": {
+      "command": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/settings.test.ts"
+      ],
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2b1-actual-20261113/tmp",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 2.829,
+      "realProviderRequests": 0
+    },
+    "strict-types": {
+      "command": [
+        "/Users/cw/.bun/bin/bun",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "--strict",
+        "--target",
+        "ES2022",
+        "--module",
+        "ESNext",
+        "--moduleResolution",
+        "Bundler",
+        "--skipLibCheck",
+        "--types",
+        "node,bun-types",
+        "--lib",
+        "ES2022,DOM,DOM.Iterable,DOM.AsyncIterable",
+        "apps/gateway/src/settings.ts",
+        "apps/gateway/test/settings-probe-credentials.test.ts",
+        "packages/contract/src/index.ts"
+      ],
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2b1-actual-20261113/tmp",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 0.63,
+      "realProviderRequests": 0
+    }
+  },
+  "pureTests": {
+    "passed": 49,
+    "failed": 0,
+    "expectCalls": 402
+  },
+  "gatewaySettingsTests": {
+    "passed": 10,
+    "failed": 0,
+    "expectCalls": 41,
+    "realCodexFakeUpstream": true
+  },
+  "sourceFiles": 42,
+  "drift": [],
+  "realProviderRequests": 0,
+  "realCredentialReads": 0,
+  "priorInfrastructureFailure": "before-node-path/diagnosis.json; controlled PATH omitted Node, no product source/assertion/timeout change"
+}

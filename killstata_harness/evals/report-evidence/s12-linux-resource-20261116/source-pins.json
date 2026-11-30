@@ -1,0 +1,40 @@
+{
+  "head": "71d56ba82ecc959228708637109bf15b588662d3",
+  "sources": {
+    "docs/evolution-trials.md": "399e143789b42e9f243567a45540e11e6436e7c09d132a2532d0215f23466b66",
+    "evals/evolve/oci-offline-canary.ts": "faf7f057a37833f343a33d19c7bc81ec5327551461c71d78ccc5dd869890210e",
+    "evals/evolve/oci-offline-canary.test.ts": "bee5e9e5f50187f8d5c432fa9788534cbdf493acec62cd36c68e4dfa637db299",
+    "evals/evolve/oci_offline_boundary.py": "ff1ce1955cbf9b3322ae89e67b5068766627a9eacf5a6269b1ae7e909df9e0f7",
+    "evals/evolve/test_oci_offline_boundary.py": "853eea20abc5799031806d55cb3319be2c924e1ca1727d9604c262c6e7b1a2d5",
+    "evals/evolve/offline_resource_canary.py": "ff6578eddcba734f8528b607ee7e2aded5698f3555791d8c9e41a7e07e00dd25",
+    "evals/evolve/resource-canary.ts": "3e9f52d96c38ad8185e1ddf6f736a5d45084de6a5549ce6b59fd71756703fe09"
+  },
+  "files": {
+    "evals/report-evidence/s12-linux-resource-20261116/01-cancellation.txt": "dea81287d2fe6cfb520e812c39feab45b3d41f298e9f23ead45cd37d4431baae",
+    "evals/report-evidence/s12-linux-resource-20261116/01-native.exit": "9d9b18720961e9b4689fd763b85e7b6f36160ccd3a8a1c9ddc5103bb0f66c396",
+    "evals/report-evidence/s12-linux-resource-20261116/02-no-mount-positive.log": "49f6c34299d87422cda606156dc68882a7bcfaf01ada4742dbaeee01f5684b85",
+    "evals/report-evidence/s12-linux-resource-20261116/03-tar-native.log": "cd19afe5d50dd3d83745968d11045bdd33e2d4f878ff55633cdb1a463bc5214b",
+    "evals/report-evidence/s12-linux-resource-20261116/05-native-initialize.log": "f829e1d9b5165158a1b6e41937b54fbecd4764396566b32069a95c604382c1a4",
+    "evals/report-evidence/s12-linux-resource-20261116/06-native-with-config.log": "3c8ecbd1a4af28137e9448d020f20306a912043c5383a46bb124b1c56a3ee7da",
+    "evals/report-evidence/s12-linux-resource-20261116/07-red.log": "32cc53bfbcc76ebd754c416176a1d6e8a687f0b852291bb470d92bf1702f9629",
+    "evals/report-evidence/s12-linux-resource-20261116/10-oci-first.json": "ff431b5616a79920bc1ab8e73eca9e359a4eb341f0bb94913643e828340ffaa2",
+    "evals/report-evidence/s12-linux-resource-20261116/11-oci-with-volume-index.json": "4289a523c4a80a2812bd5ce5a6d73f15d5b4ddb22893544073caa290d36915a1",
+    "evals/report-evidence/s12-linux-resource-20261116/12-interface-facts.log": "b14ffdd63be5652dedb60ab623cdad3ec317103424aa651a07a7600e3e1cc00e",
+    "evals/report-evidence/s12-linux-resource-20261116/13-network-red.log": "75c201bba7e3333fd0d6697b3c802fe6c5bd0fa13afb5705587fdc2305de5500",
+    "evals/report-evidence/s12-linux-resource-20261116/14-network-green.log": "fcd476841e8af121ff907e81a92a59579b64c007b70cb79f9d096806f703fc7e",
+    "evals/report-evidence/s12-linux-resource-20261116/16-oci-final.json": "7d9e415688554d05a92c3d130d49ecac1854d54bf1f621acdbee18ab07229de2",
+    "evals/report-evidence/s12-linux-resource-20261116/17-bun-final.log": "44ef05864787fe4f34857f754cd549ff99a47bdaaac5240eff1e1b463bf47564",
+    "evals/report-evidence/s12-linux-resource-20261116/18-py-final.log": "49fe519117eb3a1a0dbce40d1dab9c45780991249ad6d7555781869efa04df51",
+    "evals/report-evidence/s12-linux-resource-20261116/19-ts-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evals/report-evidence/s12-linux-resource-20261116/20-wait4.log": "a144b77ae0d71a5207590ad6442a60706c39fbda4cd1f38c6a1a33b9eadc702d",
+    "evals/report-evidence/s12-linux-resource-20261116/21-fixed-probes.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evals/report-evidence/s12-linux-resource-20261116/21-owned-jobs.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evals/report-evidence/s12-linux-resource-20261116/SPEC.md": "c923bf6b044ce2e4d41b7119338fee35bc07bd82d8685cf2dd90e63aa417af2a",
+    "evals/report-evidence/s12-linux-resource-20261116/SUMMARY.md": "3fc517323f7f45facc3fdfbd1c0df13aea91706d71e34a9a7f2506991849b491",
+    "evals/report-evidence/s12-linux-resource-20261116/control-flow-compare-after.log": "0f458e9bd832bd17044bbb13ab4f79545dd6ab1a143a5e8670b75f12546bf938",
+    "evals/report-evidence/s12-linux-resource-20261116/control-flow-compare-before.log": "aa543353e89cf6a1cc487308f4ccfd4f045cefc72105928ac182c58f8dd718da",
+    "evals/report-evidence/s12-linux-resource-20261116/source-and-test-pins.txt": "3db166568ee26d8ab7d3c1081dd3c0b1cc28fd718449385839246ef66f234ca2",
+    "evals/report-evidence/s12-linux-resource-20261116/stage-sha256.json": "456225db0cf72b7237433d26b47de60c9a135d56661688f86cf18d9cd3040c5c",
+    "evals/report-evidence/s12-linux-resource-20261116/stage-with-config-sha256.json": "da8b1931855e8e994a1c188dd2eb87d82617bdce0203c61a0298e3d9eff2f139"
+  }
+}

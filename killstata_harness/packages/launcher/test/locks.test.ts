@@ -1,0 +1,82 @@
+import { afterEach, expect, test } from "bun:test"
+import { spawn } from "node:child_process"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import path from "node:path"
+
+const root = path.resolve(import.meta.dir, "../../.."), dirs: string[] = []
+afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }) })
+async function fixture() {
+  expect(existsSync(path.join(root, "packages/launcher/src/locks.ts")), "launcher lock module is missing").toBe(true)
+  const api = await import("../src/locks")
+  const dir = mkdtempSync(path.join(root, ".cache/launcher-lock-")); dirs.push(dir)
+  writeFileSync(path.join(dir, ".killstata-install.json"), '{"schema":"killstata_install_root","version":1}')
+  return { ...api, dir }
+}
+
+test("重复启动不抢占，原启动者释放后可重新启动", async () => {
+  const f = await fixture(), lock = f.acquireLauncherLock(f.dir)
+  expect(() => f.acquireLauncherLock(f.dir)).toThrow(/running|启动|in progress/i)
+  lock.release(); f.acquireLauncherLock(f.dir).release()
+  expect(existsSync(path.join(f.dir, ".run.lock"))).toBe(false)
+})
+
+test("修复只移除确认已退出的自有锁，保留环境/当前版本及用户文件", async () => {
+  const f = await fixture()
+  const child = spawn(Bun.which("node")!, ["-e", ""], { stdio: "ignore" }); await new Promise((resolve) => child.once("close", resolve))
+  const key = "a".repeat(64), env = path.join(f.dir, "runtime/environments", key); mkdirSync(env, { recursive: true })
+  for (const [file, schema] of [[".run.lock", "killstata_launcher_lock"], [".activation.lock", "killstata_activation_lock"], [`runtime/environments/${key}/.prepare.lock`, "killstata_preparation_lock"]]) writeFileSync(path.join(f.dir, file!), JSON.stringify({ schema, version: 1, pid: child.pid, environmentId: key, state: "idle" }))
+  writeFileSync(path.join(f.dir, "user.txt"), "keep-user"); writeFileSync(path.join(env, "ready.json"), "keep-ready"); writeFileSync(path.join(f.dir, "current.json"), "keep-current")
+  const repaired = f.recoverInterruptedPreparation(f.dir)
+  expect(repaired).toHaveLength(3)
+  expect(readFileSync(path.join(f.dir, "user.txt"), "utf8")).toBe("keep-user")
+  expect(readFileSync(path.join(env, "ready.json"), "utf8")).toBe("keep-ready")
+  expect(readFileSync(path.join(f.dir, "current.json"), "utf8")).toBe("keep-current")
+})
+
+test("活进程或未知格式不修复，不盲杀进程", async () => {
+  const f = await fixture(), file = path.join(f.dir, ".run.lock")
+  writeFileSync(file, JSON.stringify({ schema: "killstata_launcher_lock", version: 1, pid: process.pid, state: "idle" }))
+  const bytes = readFileSync(file)
+  expect(() => f.recoverInterruptedPreparation(f.dir)).toThrow(/running|alive|运行/i)
+  expect(readFileSync(file)).toEqual(bytes)
+  writeFileSync(file, '{"schema":"foreign","pid":123}')
+  expect(() => f.recoverInterruptedPreparation(f.dir)).toThrow(/unknown|invalid|未知/i)
+  expect(existsSync(file)).toBe(true)
+})
+
+test("锁或环境路径符号链接不允许修复穿越", async () => {
+  const f = await fixture(), target = path.join(f.dir, "user.txt"); writeFileSync(target, "keep")
+  symlinkSync(target, path.join(f.dir, ".run.lock"))
+  expect(() => f.recoverInterruptedPreparation(f.dir)).toThrow(/unsafe|symbolic/i)
+  expect(readFileSync(target, "utf8")).toBe("keep")
+})
+
+test("父进程退出但准备子进程组仍活着时不移除锁", async () => {
+  const f = await fixture()
+  const parent = spawn(Bun.which("node")!, ["-e", ""], { stdio: "ignore" }); await new Promise((resolve) => parent.once("close", resolve))
+  const child = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" })
+  const closed = new Promise((resolve) => child.once("close", resolve))
+  const key = "a".repeat(64), dir = path.join(f.dir, "runtime/environments", key); mkdirSync(dir, { recursive: true })
+  try {
+    for (const [file, schema] of [[path.join(dir, ".prepare.lock"), "killstata_preparation_lock"], [path.join(f.dir, ".run.lock"), "killstata_launcher_lock"]]) {
+      writeFileSync(file!, JSON.stringify({ schema, version: 1, environmentId: key, pid: parent.pid, state: "running", processGroup: child.pid }))
+      expect(() => f.recoverInterruptedPreparation(f.dir)).toThrow(/child|group|running|进程/i)
+      expect(existsSync(file!)).toBe(true); rmSync(file!)
+    }
+  } finally { process.kill(-child.pid!, "SIGTERM"); await closed }
+})
+
+test("运行锁记录启动窗口与实际组身份，活组未退出不能release", async () => {
+  const f = await fixture(), lock = f.acquireLauncherLock(f.dir), file = path.join(f.dir, ".run.lock")
+  lock.setProcess(0)
+  expect(JSON.parse(readFileSync(file, "utf8")).state).toBe("starting")
+  expect(() => lock.release()).toThrow(/unknown|confirm|starting/i)
+  const child = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" }), closed = new Promise((resolve) => child.once("close", resolve))
+  try {
+    lock.setProcess(child.pid!)
+    const record = JSON.parse(readFileSync(file, "utf8")); expect(record.state).toBe("running"); expect(record.processGroup).toBe(child.pid)
+    expect(() => lock.release()).toThrow(/group|running|alive/i)
+  } finally { process.kill(-child.pid!, "SIGTERM"); await closed }
+  lock.setProcess(null); lock.release()
+  expect(existsSync(file)).toBe(false)
+})

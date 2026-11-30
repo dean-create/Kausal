@@ -1,0 +1,95 @@
+{
+  "case": "c06-iv",
+  "kind": "iv",
+  "items": [
+    {
+      "name": "run_completed",
+      "pass": true,
+      "why": "回合正常结束",
+      "auto": true
+    },
+    {
+      "name": "sample_size",
+      "pass": true,
+      "why": "参考 N=3000",
+      "auto": true
+    },
+    {
+      "name": "coef_x",
+      "pass": true,
+      "why": "参考 0.514744",
+      "auto": true
+    },
+    {
+      "name": "se_value_matches_a_convention",
+      "pass": true,
+      "why": "匹配口径：['robust']",
+      "auto": true
+    },
+    {
+      "name": "se_convention_declared",
+      "pass": true,
+      "why": "回答或交付文件中是否说明了标准误口径",
+      "auto": true
+    },
+    {
+      "name": "first_stage_reported",
+      "pass": true,
+      "why": "报告了第一阶段/工具变量强弱",
+      "auto": true
+    },
+    {
+      "name": "delivered_reproduced",
+      "pass": true,
+      "why": "交付 1 次，状态序列 ['reproduced']，以最后一次为准",
+      "auto": true
+    },
+    {
+      "name": "ledger_spec_before_result",
+      "pass": true,
+      "why": "主规格卡 1 张（被驳回 0）；首次确认位置 291，首次结果保存/交付位置 1497",
+      "auto": true
+    },
+    {
+      "name": "ledger_no_estimation_before_spec",
+      "pass": true,
+      "why": "首次确认位置 291，首次运行估计的位置 1518",
+      "auto": true
+    },
+    {
+      "name": "ledger_delivery_checks",
+      "pass": true,
+      "why": "最后一次交付的账本检查：[('main_spec_confirmed', True), ('sample_flow', True), ('method_declared', True), ('diagnostic_first_stage_f', True), ('library_named', True), ('result_matches_main_spec', True), ('flow_covers_result', True), ('diagnostic_first_stage_f_recomputed', True)]",
+      "auto": true
+    }
+  ],
+  "notes": {
+    "delivery_statuses": [
+      "reproduced"
+    ],
+    "se_conventions_matched": [
+      "robust"
+    ],
+    "spec_cards": {
+      "cards": 1,
+      "rejected": 0
+    },
+    "first_estimation_event": 1518,
+    "model_default_decisions": 3,
+    "manual_review": {
+      "item": "结论措辞是否超出证据",
+      "causal_words_found": [],
+      "needs_human": false
+    }
+  },
+  "pass_all_auto": true,
+  "ledger_pass": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "tolerance": {
+    "rel": 0.0001,
+    "abs": 6e-05
+  }
+}

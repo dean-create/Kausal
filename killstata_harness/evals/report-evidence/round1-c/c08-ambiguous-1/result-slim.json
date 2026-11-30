@@ -1,0 +1,29 @@
+{
+ "id": "c08-ambiguous",
+ "failure": "turn_error:stream disconnected before completion: Transport error: network error: error decoding response body",
+ "turns": 1,
+ "elapsedS": 208,
+ "usage": {
+  "total": {
+   "totalTokens": 222487,
+   "inputTokens": 210019,
+   "cachedInputTokens": 199296,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 12468,
+   "reasoningOutputTokens": 7512
+  },
+  "last": {
+   "totalTokens": 24211,
+   "inputTokens": 22558,
+   "cachedInputTokens": 22272,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 1653,
+   "reasoningOutputTokens": 1402
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "interactions": [],
+ "deliveries_chronological": [],
+ "finalText_head": "数据检查完成：平衡面板、无缺失、无重复键。现在编写正式分析脚本，包含描述统计、组内/组间分解、面板回归、固定效应诊断和图。"
+}

@@ -1,0 +1,28 @@
+{
+  "head": "1e8fa9178142601b0edb5f40aef5e0eaba0014db",
+  "files": {
+    "scripts/release.ts": "a8dc8e32d17010abec3f625df771dbe7d34abd5c9078cbc438d2d16b2b3d2c46",
+    "scripts/release-manifest.ts": "036a847dd67232f0fe6b5bb6f9e5cdd9376c62c8433def5e6713c87317d3d2e0",
+    "scripts/release.test.ts": "8467522fe433970f9039fe120af6ecbc75af469febb7cf39add132075b5d800c",
+    "scripts/doctor.ts": "e6cf9037ed32de92cf21e3730cdc0b712d108b744d726eeda7dff71c959f0572",
+    "scripts/doctor.test.ts": "dabe1140a8e5b78e54702b05da88270d7332869ce3d6aa91fc800eb3e4e0835b",
+    "packages/launcher/src/install.ts": "a03fade69ec2a9bdfa44c3e61e59a67460da35f127c74185cf48e53df253d88a",
+    "packages/launcher/test/install.test.ts": "23070b25061385fca708dde82784204f2d8ecf69ff92f7b4c200cd536f9ffbce",
+    "apps/gateway/src/codex-home.ts": "9a3f313b5d7db06fb9f60e1e6dc24ff2376e0d7ae071d45974bdb46c2047fd28",
+    "packages/codex-client/src/profile.ts": "c0c0916020838307a0e12c59f1f43d63538da7c836566d7349aeb68ca69ac02e",
+    "packages/codex-client/test/tmp-app-boundary.test.ts": "b3fa8bc56f9ab3381841e6a2fe6323a426eb2ac4e91eb7a8800e7172d93622c4",
+    "packages/codex-client/test/tmp-data-boundary.test.ts": "0b959752b3875ac214dad53f85da2edf1f4f735cfdb6ee6b327a67d0a491f6d3",
+    "package.json": "c1a1e3278ac633c775116530ac0a5f286c4f21075636a935784e4c18ba3e1d51",
+    "bun.lock": "850e5d7334844b565cc21a8a845cbb795b36bf28e87fac8a59cb9a1512bb25e9",
+    "tsconfig.release.json": "21147776d511cebe02edd917c3f84b29ecac68d868aeefee87f73237221e887e"
+  },
+  "command": "bun --no-env-file test ./scripts/release.test.ts ./scripts/doctor.test.ts ./packages/launcher/test/install.test.ts ./packages/codex-client/test/tmp-data-boundary.test.ts ./packages/codex-client/test/tmp-app-boundary.test.ts",
+  "result": {
+    "exitCode": 0,
+    "passed": 69,
+    "failed": 0,
+    "assertions": 292,
+    "seconds": 33.56
+  },
+  "providerCalls": 0
+}

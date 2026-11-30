@@ -1,0 +1,95 @@
+[
+  {
+    "case": "glm-csv-fe-public",
+    "role": "baseline",
+    "rep": 1,
+    "manifestSha256": "4fd99d9398717935a6b8e5337d201c5da3cf34f1a91fc61fe0e6fc42f7d32a6c",
+    "scorerVersion": "2.1.0",
+    "sourceHashes": {
+      "descriptor": {
+        "sha256": "2bf95bb109aa5a02e9c66651415f8538f44515bf77c2be032f61c534d735b368",
+        "bytes": 1978
+      },
+      "manifest": {
+        "path": "manifest.json",
+        "sha256": "3352eab83134e4e8e5736f3a7dd0eaa001a0c439bf5cdc2220446f77fb468fb5",
+        "bytes": 16596
+      },
+      "facts": {
+        "path": "facts.json",
+        "sha256": "25711e104e154e2fc8dc691dd7c5f234df2a717566844644a2385b7bcafc6f57",
+        "bytes": 60414
+      },
+      "files": [
+        {
+          "path": "managed/a4aa2f59-9a53-41b9-b636-5953a871c5af/model.result.json",
+          "sha256": "8d5fc8c63e30b58e577a1125a45f47fb4ef30b90087a5ca78b19c96c9c150cb1",
+          "bytes": 8139,
+          "role": "result"
+        },
+        {
+          "path": "managed/a4aa2f59-9a53-41b9-b636-5953a871c5af/model.result.csv",
+          "sha256": "f769fdddaf509c3ded65813ddd9ae4b0ddfec390ccf653cb6abf47ce015870dd",
+          "bytes": 153,
+          "role": "result"
+        },
+        {
+          "path": "managed/a4aa2f59-9a53-41b9-b636-5953a871c5af/run.observed.json",
+          "sha256": "e4a11ff126c09380403060a5710a98f282ba44199a453682674d6addf2bd01d7",
+          "bytes": 61276,
+          "role": "result"
+        },
+        {
+          "path": "managed/a4aa2f59-9a53-41b9-b636-5953a871c5af/data.preview.observed.json",
+          "sha256": "25760ba36eb7cf3f4143579cdbf67d8ab18b75fc595a4e5b7a4d5118d4c0e7ab",
+          "bytes": 134249,
+          "role": "result"
+        },
+        {
+          "path": "report.md",
+          "sha256": "b799244dc1d7a0ab162bde412a15a391697f672c7a11620bcb552d3e23168119",
+          "bytes": 3260,
+          "role": "result"
+        },
+        {
+          "path": "merge_evidence.json",
+          "sha256": "68ddb2fe83648b9605e2707543b190f49ffbb586d756b111d0ee6535ab23f667",
+          "bytes": 2177,
+          "role": "result"
+        },
+        {
+          "path": "sample_ledger.md",
+          "sha256": "3d45b65912272101d919455c4faa90427d47cd402e283330fd988cd05846572d",
+          "bytes": 1245,
+          "role": "result"
+        },
+        {
+          "path": "build_evidence.py",
+          "sha256": "2956466658349685860432862f35ceb52472d8ab046a74bb303556449fe7eb4d",
+          "bytes": 7574,
+          "role": "result"
+        }
+      ]
+    },
+    "sections": {
+      "engineering": {
+        "required": true,
+        "status": "matched"
+      },
+      "numerical": {
+        "required": true,
+        "status": "matched"
+      },
+      "necessaryDecisions": {
+        "required": true,
+        "status": "unknown"
+      },
+      "delivery": {
+        "required": true,
+        "status": "unknown"
+      }
+    },
+    "completeSuccess": false,
+    "failure": null
+  }
+]

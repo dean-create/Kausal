@@ -1,0 +1,13 @@
+{
+  "width": 375,
+  "pageWidth": 375,
+  "sectionWidth": 351,
+  "preview": "请把以下旧研究规格作为待确认的建议。根据当前数据和研究问题提出新的主规格卡，等我确认后再估计。\n来源研究：01a1e71c-ea9a-75a2-9c56-cc5822ea67d8，决定：6d8bf2a1a44a24d5。\n{\n  \"dependent\": \"y\",\n  \"explanatory\": [\n    \"x\"\n  ],\n  \"controls\": [],\n  \"sample\": \"合成四行\",\n  \"fixedEffects\": [],\n  \"clusterBy\": [],\n  \"inference\": \"iid\",\n  \"identification\": \"描述相关\",\n  \"execution\": {\n    \"version\": 1,\n    \"reads\": [\n      {\n        \"name\": \"a\",\n        \"inputName\": \"panel.csv\"\n      }\n    ],\n    \"steps\": [],\n    \"data\": \"a\",\n    \"model\": {\n      \"engine\": \"pyfixest.feols@0.60.0\",\n      \"intercept\": true,\n      \"weights\": null,\n      \"vcov\": \"iid\",\n      \"ssc\": {\n        \"k_adj\": true,\n        \"k_fixef\": \"nonnested\",\n        \"G_adj\": true,\n        \"G_df\": \"min\"\n      },\n      \"fixef_rm\": \"singleton\",\n      \"collin_tol\": 1e-9\n    }\n  }\n}",
+  "forgotten": true,
+  "index": {
+    "workspaceId": "64226723-ef1f-47a4-833c-a2ad4a5ad60e",
+    "revision": 2,
+    "references": []
+  },
+  "spaceId": 81
+}

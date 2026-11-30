@@ -1,0 +1,31 @@
+{
+  "targets": {
+    "apps/gateway/src/http.ts": "a80bf6cb8937e73661b443f51a0321c202dd2c309a0afccac66961f12f6c4f11",
+    "apps/gateway/src/runtime-identity.ts": "67ce3fee9846ab8c412aae08586d84977eca8c91ca399c273677ef0951fe6a02",
+    "apps/gateway/test/runtime-identity.test.ts": "4aea89ac69349aa35788f907bc9ef1623384a2c24763640570ac3ef4d6ddf1be"
+  },
+  "commands": [
+    {
+      "argv": [
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/.bin/tsc",
+        "-p",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s04b2-managed-run-web-20261114/tsconfig.json"
+      ],
+      "exit": 0,
+      "seconds": 0.782
+    },
+    {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/runtime-identity.test.ts",
+        "-t",
+        "\u56fa\u5b9aTarget\u6765\u6e90(managed-code|managed-run)"
+      ],
+      "exit": 0,
+      "seconds": 2.122
+    }
+  ],
+  "drift": []
+}

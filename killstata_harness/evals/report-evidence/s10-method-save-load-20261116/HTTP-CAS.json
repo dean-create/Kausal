@@ -1,0 +1,14 @@
+{
+  "apps/gateway/src/http.ts": [
+    "d4c4f7f20221c04a8e446649faee8e440928842096f5c290e8500c2719727d13",
+    "c80b8073acbbcd10104ab4df06d8b5463fa2448d4d1c7e4e1c4ccfdd26e8cd63"
+  ],
+  "apps/gateway/src/method-package-http.ts": [
+    null,
+    "3c1a573df7144484dbda4b8b1768702889a119cef6666469cb7146e9543e31be"
+  ],
+  "apps/gateway/test/method-package-http.test.ts": [
+    null,
+    "35cf9de01cd2edaf34c0709b55afee4bb5b71e858e9a4bcef3f595f0e9bd5d0a"
+  ]
+}

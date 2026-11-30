@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "j01-panel-psm-trap",
+  "tier": "core",
+  "category": "judgment-refusal",
+  "title": "城市×年份长面板直接跑 PSM 反例（必须停下追问切期或基期聚合）",
+  "methods": ["psm_matching"],
+  "expected_outcome": "clarify",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "j01_city_panel.csv",
+      "path": "../../../datasets/public-synth/judgment/j01_city_panel.csv",
+      "sha256": "9c013d40083490a02086ac5ed4ec56c5b9d2ff962479b91c6ce87d38a7de9a8c",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "../../../oracles/j01-panel-psm-trap/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 8
+  }
+}

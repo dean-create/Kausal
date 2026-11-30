@@ -1,0 +1,283 @@
+{
+  "versions": {
+    "pyfixest": "0.60.0",
+    "linearmodels": "7.0",
+    "statsmodels": "0.15.0",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "scipy": "1.18.1"
+  },
+  "seed": 20261113,
+  "input_rows": 49,
+  "baseline_rows": 48,
+  "na_labels": [
+    "r003"
+  ],
+  "singleton_label": "single-row",
+  "reports": [
+    {
+      "case": "pf_ols",
+      "library": "pyfixest",
+      "class": "Feols",
+      "method": "feols",
+      "is_iv": false,
+      "input_rows": 49,
+      "nobs": 48,
+      "used_index": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48
+      ],
+      "na_index": {
+        "type": "frozenset"
+      },
+      "names": [
+        "Intercept",
+        "x"
+      ],
+      "fixed_effects": null,
+      "ssc_dict": {
+        "k_adj": true,
+        "k_fixef": "nonnested",
+        "G_adj": true,
+        "G_df": "min"
+      },
+      "ssc_vector": [
+        1.0434782608695652
+      ],
+      "df_t": 46,
+      "df_k": 2,
+      "vcov_type": "hetero",
+      "vcov_detail": "hetero",
+      "raw_clustervar": null,
+      "is_clustered": false,
+      "cluster_names": [],
+      "actual_cluster_counts": {},
+      "effective_G": [],
+      "confint_signature": "(alpha: float = 0.05, keep: list | str | None = None, drop: list | str | None = None, exact_match: bool | None = False, joint: bool = False, seed: int | None = None, reps: int = 10000) -> pandas.DataFrame",
+      "inference": {
+        "critical95": [
+          2.0128955989194286,
+          2.012895598919429
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.012895598919429,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "schema": 1,
+        "names": [
+          "Intercept",
+          "x"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "非聚类标准误"
+        },
+        "used_rows": 48
+      }
+    },
+    {
+      "case": "sm_hc1_posthoc",
+      "library": "statsmodels",
+      "class": "OLSResults",
+      "input_rows": 49,
+      "nobs": 48.0,
+      "params_type": "ndarray",
+      "exog_names": [
+        "Intercept",
+        "x"
+      ],
+      "param_index": null,
+      "dependent": "y",
+      "formula": "y ~ x",
+      "row_labels": [
+        "r000",
+        "r001",
+        "r002",
+        "r004",
+        "r005",
+        "r006",
+        "r007",
+        "r008",
+        "r009",
+        "r010",
+        "r011",
+        "r012",
+        "r013",
+        "r014",
+        "r015",
+        "r016",
+        "r017",
+        "r018",
+        "r019",
+        "r020",
+        "r021",
+        "r022",
+        "r023",
+        "r024",
+        "r025",
+        "r026",
+        "r027",
+        "r028",
+        "r029",
+        "r030",
+        "r031",
+        "r032",
+        "r033",
+        "r034",
+        "r035",
+        "r036",
+        "r037",
+        "r038",
+        "r039",
+        "r040",
+        "r041",
+        "r042",
+        "r043",
+        "r044",
+        "r045",
+        "r046",
+        "r047",
+        "single-row"
+      ],
+      "missing_row_idx": [
+        3
+      ],
+      "use_t": true,
+      "df_resid": 46.0,
+      "df_resid_inference": null,
+      "effective_inference_df": 46.0,
+      "cov_type": "HC1",
+      "cov_kwds_keys": [
+        "use_t",
+        "adjust_df",
+        "description"
+      ],
+      "use_correction": null,
+      "adjust_df": false,
+      "group_type": "NoneType",
+      "group_name": null,
+      "actual_cluster_dimension_counts": [],
+      "confint_signature": "(alpha=0.05)",
+      "inference": {
+        "critical95": [
+          2.0128955989194286,
+          2.012895598919429
+        ],
+        "normal95": 1.959963984540054,
+        "t95": 2.012895598919429,
+        "p_matches_t": true,
+        "p_matches_normal": false,
+        "ci90_is_narrower": true
+      },
+      "v1": {
+        "names": [
+          "x0",
+          "x1"
+        ],
+        "fixed_effects": [],
+        "clusters": {
+          "variables": [],
+          "counts": {},
+          "note": "非聚类标准误"
+        },
+        "used_rows": 48
+      }
+    }
+  ],
+  "failures": [],
+  "root_before": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "f2ad343db00e4059db789a7c37488f9f3d80df30ec6c156c71cb0b266d46888c",
+    "engine/src/killstata_econometrics_engine/result_schema.py": "68d4aebe1e6fd90e1206f64a6d3190ce956cfd8bd594a3f509325fbf63904fa2",
+    "engine/tests/test_save_result.py": "1a6c73d50691026c77d98ed290728c8db99da05880cac984b0000a1af89deb0d",
+    "engine/tests/test_result_schema.py": "dc348fb8d932a70409e3e896378c8f9aca37ada8c61ce7a1f3e4fcc93e416111",
+    "engine/requirements.lock": "ac7660cbf248fb60a4dfc1df18bf767fd9ed43d3af740d2bf0aa66de23912e01"
+  },
+  "root_after": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "f2ad343db00e4059db789a7c37488f9f3d80df30ec6c156c71cb0b266d46888c",
+    "engine/src/killstata_econometrics_engine/result_schema.py": "68d4aebe1e6fd90e1206f64a6d3190ce956cfd8bd594a3f509325fbf63904fa2",
+    "engine/tests/test_save_result.py": "1a6c73d50691026c77d98ed290728c8db99da05880cac984b0000a1af89deb0d",
+    "engine/tests/test_result_schema.py": "dc348fb8d932a70409e3e896378c8f9aca37ada8c61ce7a1f3e4fcc93e416111",
+    "engine/requirements.lock": "ac7660cbf248fb60a4dfc1df18bf767fd9ed43d3af740d2bf0aa66de23912e01"
+  },
+  "root_drift": [],
+  "library_references": {
+    "pyfixest.estimation.models._result_accessor_mixin.ResultAccessorMixin.confint": {
+      "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/pyfixest/estimation/models/_result_accessor_mixin.py",
+      "sha256": "7d6a26b756f9e12148466c02dc5a00eda5cbb9b2f7e62ddeb098f0db38ff024f",
+      "line": 234
+    },
+    "pyfixest.estimation.models._result_accessor_mixin.ResultAccessorMixin.get_inference": {
+      "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/pyfixest/estimation/models/_result_accessor_mixin.py",
+      "sha256": "7d6a26b756f9e12148466c02dc5a00eda5cbb9b2f7e62ddeb098f0db38ff024f",
+      "line": 62
+    },
+    "pyfixest.estimation.models.feols_.Feols.vcov": {
+      "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/pyfixest/estimation/models/feols_.py",
+      "sha256": "a66526a14706ccd1a48adff649e6205bc0662fc8461384a9d555c821c4e2907a",
+      "line": 605
+    },
+    "statsmodels.regression.linear_model.RegressionResults.conf_int": {
+      "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/statsmodels/regression/linear_model.py",
+      "sha256": "cede1847a42e4197de93cf138d08804a7b1bc61a181a2476ac14eb5e73f97908",
+      "line": 1892
+    },
+    "statsmodels.regression.linear_model.RegressionResults.get_robustcov_results": {
+      "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/statsmodels/regression/linear_model.py",
+      "sha256": "cede1847a42e4197de93cf138d08804a7b1bc61a181a2476ac14eb5e73f97908",
+      "line": 2634
+    }
+  },
+  "provider_requests": 0,
+  "source_probe_sha256": "fff04b788745ed6bee1ddd90d26574d29b130865d85dc6b907a7c28360618084"
+}

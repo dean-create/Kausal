@@ -1,0 +1,16 @@
+{
+  "candidateSourceCount": 118,
+  "candidateDrift": [],
+  "actualBaselineCount": 117,
+  "actualDrift": [],
+  "finiteErrorScan": {
+    "logs": [
+      "green-first.log",
+      "related-final.log",
+      "gateway-settings-final.log",
+      "types-final.log"
+    ],
+    "secretHits": [],
+    "unhandledHits": []
+  }
+}

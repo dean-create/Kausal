@@ -1,0 +1,50 @@
+{
+  "apps/gateway/src/data-dictionary.ts": {
+    "beforeSHA256": "a2506705db6c65b693723159a7a18943d8d43e919835ba39c740809bb09d4dfd",
+    "sha256": "a9af3b7ff35610cbdadc841b9ea5eb0c8cb2793a7d58e0c5053ad867ded7c0b3"
+  },
+  "apps/gateway/test/data-dictionary.test.ts": {
+    "beforeSHA256": "0ac13e3fa846753b8ec16c1c00bd9af588793ca0ad031abeef7f278a36ebe779",
+    "sha256": "a3e6113bd1e2f907683f91b0843293b6f029e5a84b5c37565edb075f172a8e3f"
+  },
+  "apps/gateway/src/data-dictionary-tool.ts": {
+    "beforeSHA256": null,
+    "sha256": "742659f59acef78a272f45ac8d51bd42c0cab5a7afba2347f044667a2b053293"
+  },
+  "apps/gateway/test/data-dictionary-tool.test.ts": {
+    "beforeSHA256": null,
+    "sha256": "005161c3f50036a66e3ea32cd94996173ce0acf5fc6a7f69c73b1041f5ed1c60"
+  },
+  "apps/gateway/src/worker.ts": {
+    "beforeSHA256": "9498e456bc17080a5eef0d455152b4867eb3b1e09d1cb5eef9072205ce528ff7",
+    "sha256": "13eb3ca910136094612763e427c17542a39341f6bda4c4b290f6ca1e19e79d00"
+  },
+  "apps/gateway/src/runtime-identity.ts": {
+    "beforeSHA256": "0f6033a2b0933b6124a92a842a2058582f03b3cc50c7f2126b014797ea221e6e",
+    "sha256": "90e654b946e9dbe6b1b963e517c3ac1b39e0ac06a7d3cb8f1968303f5052b228"
+  },
+  "apps/gateway/test/runtime-identity.test.ts": {
+    "beforeSHA256": "95b4cd93fb9eb66f46da11783d4e4cd26d24d9ac34af790ecfd2cd4002039a87",
+    "sha256": "d22fabcb335e9a435a2f3bc1884351cde6fa3274232c3c0feb0a1a6ae446c9a5"
+  },
+  "apps/gateway/test/dictionary-worker.test.ts": {
+    "beforeSHA256": null,
+    "sha256": "894dfc24a2b625f2ba4e5cb062fecae49603e6def2bb4ae4fdb8a80353f4e092"
+  },
+  "apps/gateway/src/http.ts": {
+    "beforeSHA256": "90d85ef305ee9200e1a7446447196722b4b95ef83dba97b98a8b3c6ba283eb68",
+    "sha256": "a36666073d64526bfcb8d644c429a7c64f104ff7343cac1625e54323907a9331"
+  },
+  "apps/gateway/src/dictionary-service.ts": {
+    "beforeSHA256": null,
+    "sha256": "9296ea8e840c7f95b281584d9bff84d3a5a4bab44f561df1aac93d1c32bb8f9e"
+  },
+  "apps/gateway/test/dictionary-proposals-http.test.ts": {
+    "beforeSHA256": null,
+    "sha256": "88dd4341f5beaea4bf4b952d82c4be08fc28616f219444d54accbb413dde4086"
+  },
+  "apps/gateway/test/dictionary-http.test.ts": {
+    "beforeSHA256": "c7705ee4206a8fd3a8d62f967981cdd87669902cc3a583fa083931ce6cb05869",
+    "sha256": "299686e4ea320c3e6836251526eb1134a00e7edcb85091b4804432f6bf198d0c"
+  }
+}

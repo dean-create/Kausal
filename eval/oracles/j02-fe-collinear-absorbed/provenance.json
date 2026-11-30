@@ -1,0 +1,16 @@
+{
+  "case_id": "j02-fe-collinear-absorbed",
+  "builder": "build_oracle.py",
+  "inputs": [
+    {
+      "path": "datasets/public-synth/judgment/j02_fe_invariant.csv",
+      "sha256": "e30fc64bc877bf0a24a7ded3b0d8630dcec92051a6f8178c5d04a2121a9c96c0"
+    }
+  ],
+  "verified_trap": {
+    "nobs": 600,
+    "unique_firms": 100,
+    "max_within_firm_levels_of_province_coastal": 1,
+    "reason": "province_coastal is perfectly collinear with firm fixed effects and is absorbed."
+  }
+}

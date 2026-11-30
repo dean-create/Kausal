@@ -1,0 +1,1 @@
+首次脚本猜错patch文件名，打开文件即失败，未改主树；rg定位delivery-managed.patch并核SHA后应用。

@@ -1,0 +1,49 @@
+{
+  "targeted": {
+    "related": {
+      "passed": 78,
+      "failed": 0,
+      "subtestsPassed": 115,
+      "expectedWarnings": 3,
+      "exitCode": 0
+    },
+    "smGroups": {
+      "passed": 5,
+      "failed": 0,
+      "subtestsPassed": 10,
+      "exitCode": 0
+    },
+    "totalAcrossTwoCommands": 83
+  },
+  "public": {
+    "passed": 418,
+    "failed": 0,
+    "warnings": 26,
+    "subtestsPassed": 764,
+    "exitCode": 0,
+    "seconds": 25.639
+  },
+  "sourceFiles": 112,
+  "finalDrift": [],
+  "gatewayLegacyResults": {
+    "passed": 3,
+    "failed": 0,
+    "expectCalls": 6,
+    "exitCode": 0
+  },
+  "gatewayRealProducerV2Projection": {
+    "exitCode": 0,
+    "nobs": 48,
+    "coefficient": 2.5,
+    "persisted": 1,
+    "unchangedRescan": 0,
+    "formalDeliveryValidated": false,
+    "rawCsvSameAsProducer1": true
+  },
+  "producerVersion": 2,
+  "writerSha256": "d1963011fed670bb34b5caa8fd8eb952b7fd79d1c62ead75cd0874226ea774dc",
+  "sharedValidatorSha256": "28c3789a268272be17c38aab03f26aeb37bd4703bb21510f295c772750d66aed",
+  "realProviderRequests": 0,
+  "privateBaseline": "NOT_RUN",
+  "fullTSJointRerun": false
+}

@@ -1,0 +1,37 @@
+{
+  "cleanup": true,
+  "providerRequests": 0,
+  "commands": [
+    {
+      "phase": "report_export",
+      "exitCode": 0
+    }
+  ],
+  "native": [
+    {
+      "pid": 63740,
+      "exit": 0
+    }
+  ],
+  "sourceDrift": [],
+  "pins": {
+    "apps/gateway/src/reports.ts": "5ea1b1498b0e8b1366ef0994547be5477b6197849bd1d095fcfe38dd613203bd",
+    "apps/gateway/src/portable-repro.ts": "8adc817d4e8446ae9416ca02fcf4700a0e1d2eb344c2a376515c11066d1497d0",
+    "apps/gateway/src/report-portable-repro.ts": "ebaf0a2ccf701eb5fa9cda7f347fe91164de9cd38d3dad8977c355a3db69d1e7",
+    "apps/gateway/src/http.ts": "0a965528ced2e2ad1673a508d92c72a65ddbecf66708c67e1f4092f63b95b378",
+    "config/portable-repro.py": "8d14fb89a51b07993f7c83e037d93323c5c77f979b43410092278113605e4918",
+    "config/portable-main.py": "21090c93c03ce7974c1cd468dc83d1940e813f1020bd746f80d002f35167a67e",
+    "apps/web/src/components/ReportExport.tsx": "3949df22690ec5fa685ddaafca8dc69520d7aa96f06a32aa3f1e431c73393e9e",
+    "apps/web/src/components/ReproductionDownload.tsx": "ad2176fea6bd8ce73bf581a32fd03ee63de14d45773a81003ab7fea22bb9b602",
+    "apps/web/dist/index.html": "b50d276ba4cd62f73e8dc0b9636eb6d1370a66d40adabdfa02ccf1067e9451e4",
+    "packages/contract/src/report.ts": "de2fdcd93535ce88d5244686e9132df35aa7f31cb6d8dcb1918664e744812116",
+    "packages/contract/src/portable-repro.ts": "1e29d0b7a10a39436d0bc3b75378f9371cdd54633a05f64c951fe5c22a0d8c15",
+    "engine/src/killstata_econometrics_engine/report_export.py": "e3651e7a82723f4f1e607f9d770d8e5e0b78c1b80cb9bbcefbca4ea98c66b1c3",
+    "engine/src/killstata_econometrics_engine/ar_f_report.py": "e5b94b7289a21b2c4993e1db17a9f8c92b2a3fcdbb9dc3c30c8820494f624cef",
+    "engine/src/killstata_econometrics_engine/regtable.py": "8e8e98281f240be3c76b3b9cb83b942db98acc4132f4700b1f40ee31d3d50a8d",
+    "engine/src/killstata_econometrics_engine/regtable_office.py": "7653281214633e580ffb574373dbd2ba96f246388555d45e34d048c45f5e8501"
+  },
+  "originalFiles": 142,
+  "changedOriginal": 0,
+  "acknowledged": true
+}

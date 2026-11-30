@@ -1,0 +1,19 @@
+{
+  "baselineFiles": 97,
+  "baselineDrift": [],
+  "patchSHA256": "548859983579e2cf399a429b3731dc8460e62ac3ab97c476d2126e62b2eb150e",
+  "targets": {
+    "killstata_harness/engine/src/killstata_econometrics_engine/data_profile.py": {
+      "bytes": 38661,
+      "lines": 586,
+      "mainExists": false,
+      "sha256": "9a6a241b02bea8f2050e6a0b55b79d7b3edaacd6dbd65c3bc6c094e38c8ce5c7"
+    },
+    "killstata_harness/engine/tests/test_data_profile.py": {
+      "bytes": 34893,
+      "lines": 547,
+      "mainExists": false,
+      "sha256": "a7175205cb26600fa0fdff844f6ccb6bdb9fdadd8aae03bbbc5b77d714c318ec"
+    }
+  }
+}

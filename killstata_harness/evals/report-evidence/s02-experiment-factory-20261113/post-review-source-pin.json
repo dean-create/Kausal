@@ -1,0 +1,27 @@
+{
+  "owned": {
+    "evals/runner/experiment.ts": "5b38cf07c977a2a334f618ff83e8c3541c3a317f46b519e1e1188c0f850a1224",
+    "evals/runner/experiment.test.ts": "904bb9ca13e36a3296bac4bce12b6feb7178ed022c3a741e0457895941742366",
+    "evals/runner/experiment-cli.ts": "715f32626f15fb9af12e7b7a37b9ac0db1857a53b99e32f2980eb4e52b3c1d79",
+    "evals/runner/experiment-cli.test.ts": "2912c0cbdbb266b0a6e7f0228b4e60a5c93b4437517b07f58d27832c673c6120",
+    "evals/runner/run-one.ts": "23b49fdc8f67d1864522cfbbe37cad1805574c6643d12f3573ffdc37bfd4cfbc",
+    "evals/runner/run-all.ts": "33ad987657d436aff408f1d62bd9627dcb13e2e0fe67a7c777c22434459c2001",
+    "evals/runner/runner.test.ts": "454b9802cf3d8d28bd810aea79fbdbc559438b92b1b9ed4d72eb6d4e3bff26fe",
+    "packages/model-adapter/test/real-image.ts": "9becf1dcfca2fd6662edfb793c8dfbe1fba7c4faa5bdaa2617040e8f0bfa8a1e",
+    "packages/model-adapter/test/real-deepseek.ts": "4fa0a4309a6efbea757a0bd89a3bdd2107d9e104fdf503175133b9dd798adaec",
+    "packages/model-adapter/test/real-tool-turn.ts": "bec3f285a69a6b8bed2f26063f0704cda99c0231467b653360f49aca02c84c07",
+    "apps/web/e2e/real.ts": "dfb718251e2f2a18f135a36518b869fb3c73f8fdfd326ca39fea938893a26887",
+    "scripts/real-model-check.ts": "44ca9a032ba811a603570a92dad9d3ce3e39c7f3ff3e8ba19c5eaaad167eab74",
+    "scripts/record-session.ts": "877b7e0a9bbedc6796649eba7f37fc68817898e9fa4da17aef6c31407080ac07"
+  },
+  "dependencies": {
+    "evals/runner/budget.ts": "8c22d8688cec8889e28b7620415e37eb3e0ca6c1258ebed59b1cf1df6bf4c1c7",
+    "evals/runner/scan.ts": "b8fac84c58bd52fa9a60a29b879abb144dc5d249ee055e8caa39e943ddd35721",
+    "packages/model-adapter/src/accounting.ts": "7d88b114e6692f8cea5a487ec9558b9bb79debf6bf8dc1dc5fada792746e36f3",
+    "packages/model-adapter/src/server.ts": "0a223198de888c8d463f6e39a2ac05342776379df658b8084263383cbad11629",
+    "packages/model-adapter/src/stream.ts": "8ba580a2c6aecb05b4e3a1b3f45b9630a16893b512a383cf5b962ae44f36775c",
+    "apps/gateway/src/http.ts": "05abe63c72e54214970b3d4823e11348265e9ff58380654db7d649995be5aba4",
+    "apps/gateway/src/worker.ts": "fe111f5608c655e1b074555bdf0730c3d5bd92ff87b135d7100c748550093751",
+    "apps/gateway/src/codex-home.ts": "58fe13070e51417d56b1a17292e607184872b1d6c8f0a80735a65d1832bcf49d"
+  }
+}

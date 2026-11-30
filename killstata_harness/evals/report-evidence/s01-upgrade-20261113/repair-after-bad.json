@@ -1,0 +1,6 @@
+{
+  "status": 0,
+  "stdout": "已清理 0 个已退出进程的锁；研究与环境文件保持原样。\n",
+  "stderr": "",
+  "runLockPresent": false
+}

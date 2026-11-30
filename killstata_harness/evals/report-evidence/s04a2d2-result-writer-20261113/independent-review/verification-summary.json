@@ -1,0 +1,24 @@
+{
+  "candidate_pin_sha256": "6d8e6e51a701b182e524b33e7461504c84a11cae51cead8d03d54434cd663599",
+  "writer_sha256": "d1963011fed670bb34b5caa8fd8eb952b7fd79d1c62ead75cd0874226ea774dc",
+  "candidate_files_verified": 10,
+  "real_baseline_files_unchanged": 36,
+  "shared_schema_unchanged": "28c3789a268272be17c38aab03f26aeb37bd4703bb21510f295c772750d66aed",
+  "archived_pre_sm_files_verified": 76,
+  "independent_tests": {
+    "passed": 83,
+    "failed": 0,
+    "subtests_passed": 125,
+    "expected_warnings": 3,
+    "exit_code": 0
+  },
+  "mutation_results": "mutation-results.json",
+  "normal_to_t_failures": 2,
+  "prewrite_bypass_failures": 4,
+  "mutation_errors": 0,
+  "pinned_same_object_core_csv_pairs_verified": 6,
+  "decision": "applicable producer2 candidate; real-tree public Python and Gateway v2 projection remain root followup",
+  "science_acceptance": "structure and locked-library numerical behavior only, no identification/source/object-authentication claim",
+  "real_source_written": false,
+  "provider_calls": 0
+}

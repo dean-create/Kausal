@@ -1,0 +1,17 @@
+{
+  "targetHashes": {
+    "apps/gateway/src/workspaces.ts": "30b68202218c58b0ca7fd450f44f6790f00d25d0dc3b10491878d0e3f61481dc",
+    "apps/gateway/src/codex-home.ts": "b8204748ae2e01fe4ae2dc72da00a03d1d3b7f459cea6d2ea7c69ce6744871ee",
+    "apps/gateway/src/worker.ts": "bcbb4ea6908b74f7ee53bb6a903fec3c3942df0d9a21e34b692b88ea6d2a7834",
+    "apps/gateway/src/runtime-identity.ts": "213b02322d791d1a92a9d434d91f3373c078baee5a5b8a9d6b7874f91eb7c046",
+    "apps/gateway/test/runtime-identity.test.ts": "a6dd0ca059c8592ccc439a79308b49816163e43d61cb74b2bbd55dec7d1e22c4",
+    "apps/gateway/test/probe-paths.test.ts": "5dd8d0f246a7eec8b08ed2e26a4bb875fc1edb39c525a0576aeb65951bd63865",
+    "apps/gateway/test/probe-home.test.ts": "29eea0557d3d0be7c4da7f45916b0a35875a8bede96dfa09e6555c58718a3e39",
+    "apps/gateway/test/probe-worker.test.ts": "a85d6f0c79b17f8f5ff8fe518e63481bf4265be7d5a0fcc9bd9f084f2edc3ffe"
+  },
+  "baselineFiles": 118,
+  "newPathConflicts": [],
+  "nonTargetDrift": [],
+  "candidatePinFileSha256": "9f6f4c71244430a17fdf7b9149d689fed917895bdfbfab82504242817717619f",
+  "patchSha256": "8805f469244ddf28a701dc750a35f5c6b78a1e470f9c2bfd7fb4fb74d4af780a"
+}

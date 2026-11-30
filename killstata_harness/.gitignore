@@ -1,0 +1,12 @@
+.codex-home/
+node_modules/
+*.log
+.cache/
+packages/codex-client/generated/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+# Private evolution records and model drafts.
+.evolution/
+drafts/

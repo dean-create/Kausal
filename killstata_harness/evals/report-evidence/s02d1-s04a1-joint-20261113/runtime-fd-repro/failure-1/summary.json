@@ -1,0 +1,242 @@
+{
+  "versions": {
+    "driverNode": "26.5.0",
+    "driverBun": null
+  },
+  "reports": [
+    {
+      "host": "bun",
+      "cases": [
+        {
+          "candidate": "fd3-fixed-listener",
+          "kind": "http",
+          "mode": null,
+          "childRuntime": "bun",
+          "rounds": 12,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-fixed-listener",
+          "kind": "http",
+          "mode": null,
+          "childRuntime": "node",
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-fixed-listener",
+          "kind": "bun",
+          "mode": null,
+          "childRuntime": "bun",
+          "rounds": 12,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-fixed-listener",
+          "kind": "bun",
+          "mode": null,
+          "childRuntime": "node",
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-reused-listener",
+          "kind": "http",
+          "mode": "destroy-before",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-reused-listener",
+          "kind": "http",
+          "mode": "destroy-after",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-reused-listener",
+          "kind": "http",
+          "mode": "gc",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-reused-listener",
+          "kind": "bun",
+          "mode": "destroy-before",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-reused-listener",
+          "kind": "bun",
+          "mode": "destroy-after",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-reused-listener",
+          "kind": "bun",
+          "mode": "gc",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "file-sink",
+          "kind": "http",
+          "mode": "single-end-gc",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "file-sink",
+          "kind": "http",
+          "mode": "double-end",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "file-sink",
+          "kind": "http",
+          "mode": "double-end-gc",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "file-sink",
+          "kind": "bun",
+          "mode": "single-end-gc",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "file-sink",
+          "kind": "bun",
+          "mode": "double-end",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "file-sink",
+          "kind": "bun",
+          "mode": "double-end-gc",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        }
+      ],
+      "workerExit": {
+        "code": 0,
+        "signal": null
+      },
+      "deadlineReached": false,
+      "stderrBytes": 0
+    },
+    {
+      "host": "node",
+      "cases": [
+        {
+          "candidate": "fd3-fixed-listener",
+          "kind": "http",
+          "mode": null,
+          "childRuntime": "bun",
+          "rounds": 12,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-fixed-listener",
+          "kind": "http",
+          "mode": null,
+          "childRuntime": "node",
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-reused-listener",
+          "kind": "http",
+          "mode": "destroy-before",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-reused-listener",
+          "kind": "http",
+          "mode": "destroy-after",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        },
+        {
+          "candidate": "fd3-reused-listener",
+          "kind": "http",
+          "mode": "gc",
+          "childRuntime": null,
+          "rounds": 4,
+          "fd3WriteErrors": [],
+          "httpFailures": [],
+          "reusedDirectFD": 0
+        }
+      ],
+      "workerExit": {
+        "code": 0,
+        "signal": null
+      },
+      "deadlineReached": false,
+      "stderrBytes": 0
+    }
+  ],
+  "scriptSha256": "7c911667efce68371b9c311a78ac3fe3cfe10cdb423e2ab052621cfada27f84b",
+  "scope": "builtins only, loopback only, no project/Codex/Provider"
+}

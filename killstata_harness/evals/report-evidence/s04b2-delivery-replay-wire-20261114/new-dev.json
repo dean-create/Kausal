@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./apps/gateway/test/runtime-identity.test.ts",
+    "-t",
+    "\u56fa\u5b9aTarget\u6765\u6e90(managed-delivery|managed-repro|delivery|repro)\u7f3a\u5931"
+  ],
+  "exit": 0,
+  "seconds": 4.116
+}

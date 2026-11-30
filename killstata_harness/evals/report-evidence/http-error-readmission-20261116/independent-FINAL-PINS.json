@@ -1,0 +1,43 @@
+{
+  "schema": "http_error_readmission_independent_review_final",
+  "version": 1,
+  "sourceRoot": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+  "sourcePins": {
+    "evals/runner/budget.ts": "7d9c9afd6ab6add24f5b13522b5b9912033ff1c5f205f37f5af7cafad75d61ff",
+    "evals/runner/experiment.ts": "c87a74f039d57e70332655dd1dce11dd53a3341f760f8936113fae45b3fa56b7",
+    "evals/runner/http-error-readmit.ts": "88f3af61a44289ab1bd26aa0e8dc06905df75f5d8269d2fe338c20cd30caa067",
+    "packages/model-adapter/src/usage.ts": "8b17faef42c447fc4ff2feae86ed79fafbbabe115e3cfcc872d180526affe691",
+    "packages/model-adapter/src/accounting.ts": "7d88b114e6692f8cea5a487ec9558b9bb79debf6bf8dc1dc5fada792746e36f3"
+  },
+  "runs": [
+    {
+      "categories": ["A", "B"],
+      "command": "bun --no-env-file .cache/http-error-readmission-review-20261116/independent-review.ts /Users/cw/Desktop/KillStata-main/killstata_harness AB",
+      "exitCode": 0,
+      "script": "independent-review-AB-frozen.ts",
+      "scriptSHA256": "9319fd440d5de6ec6fad6bcb16221bcdef4ba717aad950296108c2938255d17c",
+      "log": "A-B.log",
+      "logSHA256": "e41e9f37bef9f0b1ffa28acb6455cb16869afefe7b13110e62b43bb97a9ef185",
+      "result": "RESULT-AB.json",
+      "resultSHA256": "e41e9f37bef9f0b1ffa28acb6455cb16869afefe7b13110e62b43bb97a9ef185"
+    },
+    {
+      "categories": ["C"],
+      "command": "bun --no-env-file .cache/http-error-readmission-review-20261116/independent-review.ts /Users/cw/Desktop/KillStata-main/killstata_harness C",
+      "exitCode": 0,
+      "script": "independent-review-C-frozen.ts",
+      "scriptSHA256": "995647902178cc4f46be7f821fa09e2b610a2d183300dbe26959e5c2db6c9962",
+      "log": "C.log",
+      "logSHA256": "ba2116c6ffa052fd2f4ca83900868624afb51b5ba7053cca0607275f5c013eb7",
+      "result": "RESULT-C.json",
+      "resultSHA256": "ba2116c6ffa052fd2f4ca83900868624afb51b5ba7053cca0607275f5c013eb7"
+    }
+  ],
+  "sourceUnchangedDuringEachRun": true,
+  "pendingFindings": [],
+  "providerCalls": 0,
+  "nativeProcesses": 0,
+  "researchPythonCalls": 0,
+  "realOwnerOrKeyReads": 0,
+  "limit": "Finite synthetic owners, pure replay and fake factory only; no author green suite rerun or real admission"
+}

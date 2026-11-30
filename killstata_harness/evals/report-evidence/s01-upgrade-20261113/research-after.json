@@ -1,0 +1,288 @@
+{
+  "root": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-tYJp76/研究 data",
+  "files": [
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/.sandbox_migration",
+      "size": 3,
+      "mode": 384,
+      "sha256": "2d27fbdf4e8ca207afbfa388ca9172fbcc6c70e534af2476b3b704f87debadcf"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/config.toml",
+      "size": 8348,
+      "mode": 384,
+      "sha256": "c714c09de3e8a55f75e598dc914707630ce11c1ea05d18fc9d3e505001b29907"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/gate/01a1d671-230a-79b1-8da5-0b067e8ccc73.delivered",
+      "size": 1,
+      "mode": 420,
+      "sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/goals_1.sqlite",
+      "size": 4096,
+      "mode": 420,
+      "sha256": "4eeb710c739848e62f0d53d04057e17375b4af741c9b441f2a546f6ed860c79f"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/goals_1.sqlite-shm",
+      "size": 32768,
+      "mode": 420,
+      "sha256": "2c27f8ba2e299aa988f3c9b52df3c3f214a9dba080ef003c9603494fb91b825a"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/goals_1.sqlite-wal",
+      "size": 74192,
+      "mode": 420,
+      "sha256": "86f817579fdd0de068c4d56d6b017bd232b39d195c7639b9551018fefbc23049"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/hooks.json",
+      "size": 615,
+      "mode": 420,
+      "sha256": "a3440506f723dac0253598591178c57c083c266fa2d13e4fe3307b11b313f3f8"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/installation_id",
+      "size": 36,
+      "mode": 420,
+      "sha256": "952c66a4c02b143b3c7f6da9e2370e12290bfb51da22374e3e2d73a4329431ad"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/logs_2.sqlite",
+      "size": 49152,
+      "mode": 420,
+      "sha256": "4e80176fa838fa58f6fd4f8a9585b23772cc47dd46817fbc5da8d99bbd148620"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/logs_2.sqlite-shm",
+      "size": 32768,
+      "mode": 420,
+      "sha256": "6c654c485c291dab5828268cca8aab04f6e4d0b4d57d8dd3ef288646c9fc0f3a"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/logs_2.sqlite-wal",
+      "size": 115392,
+      "mode": 420,
+      "sha256": "7bfa972d8795f808ad5542508ac377d33d4491b2b9c60b8ca86515044c32b231"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/memories_1.sqlite",
+      "size": 4096,
+      "mode": 420,
+      "sha256": "4eeb710c739848e62f0d53d04057e17375b4af741c9b441f2a546f6ed860c79f"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/memories_1.sqlite-shm",
+      "size": 32768,
+      "mode": 420,
+      "sha256": "0285f41f9dd36b050b1aab0eb623fc67a01f8c74428d5e19dacb91037bacb187"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/memories_1.sqlite-wal",
+      "size": 86552,
+      "mode": 420,
+      "sha256": "7a8879bfdfcca8bd5f9a3875aeed3b5a01d5d1fff7441f641ee4bc0edab1d71c"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/model-catalog.json",
+      "size": 1282,
+      "mode": 420,
+      "sha256": "98e2b18c5f2ce0dad9717afc29ecc9f9f8adfdfdd92d09b514bd10b081996898"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/queue_1.sqlite",
+      "size": 8192,
+      "mode": 420,
+      "sha256": "159e0738ab3f0c07944322e306c15abeba5cab239c678980920d8e318c79f33b"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/queue_1.sqlite-shm",
+      "size": 32768,
+      "mode": 420,
+      "sha256": "5b1297c592332ec02935d1ac574d32b36867ee36ffdf0a2ec068cebf68a857a8"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/queue_1.sqlite-wal",
+      "size": 82432,
+      "mode": 420,
+      "sha256": "6ef693f69a9118d0028fb08fe1be8100d77a38c9255141442e2311dbb93a5d44"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/sessions/2026/11/13/rollout-2026-11-13T11-45-01-01a1d671-2296-74b0-bdb0-dba558e04727.jsonl",
+      "size": 53143,
+      "mode": 420,
+      "sha256": "0784db1e51a23117189729b6a8550678f67f4ef3c405ffb7ce976b05e8674065"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/skills/data-check/SKILL.md",
+      "size": 6649,
+      "mode": 420,
+      "sha256": "8635f056d73b714a118bd917a9999e5dd3585388e4d7b9f8d3117047367f44ec"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/skills/did/SKILL.md",
+      "size": 2881,
+      "mode": 420,
+      "sha256": "0d491c9d2439b9361dfd4126b0c3136df5307c9fb442c8718b55c6fcfa06a634"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/skills/iv/SKILL.md",
+      "size": 2331,
+      "mode": 420,
+      "sha256": "82d4315b63c9640d94054549d8f98d103145ac705780c9dfc8d9b9aad134c93b"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/skills/panel-fe/SKILL.md",
+      "size": 2464,
+      "mode": 420,
+      "sha256": "2537b995eb17f1ab33513c73d13692420164bbbf2c883debcdf4fcebeb4d42a4"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/skills/psm/SKILL.md",
+      "size": 1957,
+      "mode": 420,
+      "sha256": "29ffb811a1daeb7da1e81e480b57f317c18fd6847f996a32719923fd2d6e8c2d"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/skills/rdd/SKILL.md",
+      "size": 1818,
+      "mode": 420,
+      "sha256": "09118c8c12c93cbd113bb5e58b70628e25831e290be3d76f8524d87c83cefbf7"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/skills/research-workflow/SKILL.md",
+      "size": 4068,
+      "mode": 420,
+      "sha256": "17dc2c7b7ef2393809d62c94fc4333091689bae71099496f8329709260b52506"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/state_5.sqlite",
+      "size": 4096,
+      "mode": 420,
+      "sha256": "4eeb710c739848e62f0d53d04057e17375b4af741c9b441f2a546f6ed860c79f"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/state_5.sqlite-shm",
+      "size": 32768,
+      "mode": 420,
+      "sha256": "8b80ada18272cce9b703ca51f1f2a33258fc69b94f433b0fddd264f2046603e7"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/state_5.sqlite-wal",
+      "size": 2513232,
+      "mode": 420,
+      "sha256": "5998b6faf3b3a82bc914040cbcadda8bdd70acf5b0d0f46cded4d62295ac2eff"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/thread-writer-locks/.coordination.lock",
+      "size": 0,
+      "mode": 420,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/codex-home/thread_history_1.sqlite",
+      "size": 90112,
+      "mode": 420,
+      "sha256": "b42c30a5dd673da3ca86100e6ae54863ad09b43beb968cbd822cb2e8ee5e7432"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/deliveries/63529a5d-8b0b-45a3-8ab7-c3c0913e8fcc/files/install-smoke.md",
+      "size": 94,
+      "mode": 420,
+      "sha256": "d2c65650a4c5843f2f593ff0541778fdc094f1ad7ea4d31d80b5cc3ddc41cc12"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/deliveries/63529a5d-8b0b-45a3-8ab7-c3c0913e8fcc/files/run.py",
+      "size": 590,
+      "mode": 420,
+      "sha256": "bed67647a417bd50c3452aa7100eaca0aa39f2e176a75469c66933e12abcb4a3"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/deliveries/63529a5d-8b0b-45a3-8ab7-c3c0913e8fcc/files/sample-summary.csv",
+      "size": 38,
+      "mode": 420,
+      "sha256": "ec395e7dec06e81dcc834f3818fbaca4ea3c1c6e6b1480629790814287db3fbe"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/deliveries/63529a5d-8b0b-45a3-8ab7-c3c0913e8fcc.json",
+      "size": 2096,
+      "mode": 420,
+      "sha256": "2f1303c9140580cbb4d57dab6648ccc5aff046ab2e2088f41fee6df426b21966"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/inputs/synthetic_panel_outcomes.csv",
+      "size": 1115,
+      "mode": 292,
+      "sha256": "47ea4a98eb6f1a8cb51ee695fdc352f0ff5f220c42c17f6fb98c2b6c71b24c92"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/inputs/synthetic_panel_predictors.csv",
+      "size": 989,
+      "mode": 292,
+      "sha256": "c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/outcomes/01a1d671-2296-74b0-bdb0-dba558e04727.jsonl",
+      "size": 546,
+      "mode": 420,
+      "sha256": "3394c003d1e17cf4e3e633ca5a9315aad8584e66b3cd81b488e5f00113a137f0"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/outputs/.ks-cache/690f5e829c59936297608c87.json",
+      "size": 610,
+      "mode": 420,
+      "sha256": "a9c05e4c158db26b86d3c20ee1acebf9fcd5c9075163ee4959349d50703430ed"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/outputs/.ks-cache/690f5e829c59936297608c87.parquet",
+      "size": 5609,
+      "mode": 420,
+      "sha256": "82a23654256eff5c3a6a5bb49640de079d4fd517e35077069a8f91114f393f01"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/outputs/.ks-cache/a634c63feb46dd4bdc3ae41e.json",
+      "size": 612,
+      "mode": 420,
+      "sha256": "f8fea8b3978ea3ca3c5fd545a60e29e58aec0997dc1cb9dd04dcd56e71f71a5c"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/outputs/.ks-cache/a634c63feb46dd4bdc3ae41e.parquet",
+      "size": 5543,
+      "mode": 420,
+      "sha256": "272dacae498078729596840332c7f6eb8db678b83c30cd8e98d2c3b4aeab78f1"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/outputs/install-smoke.md",
+      "size": 94,
+      "mode": 420,
+      "sha256": "d2c65650a4c5843f2f593ff0541778fdc094f1ad7ea4d31d80b5cc3ddc41cc12"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/outputs/run.py",
+      "size": 590,
+      "mode": 420,
+      "sha256": "bed67647a417bd50c3452aa7100eaca0aa39f2e176a75469c66933e12abcb4a3"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/outputs/sample-summary.csv",
+      "size": 38,
+      "mode": 420,
+      "sha256": "ec395e7dec06e81dcc834f3818fbaca4ea3c1c6e6b1480629790814287db3fbe"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/thread-bindings.json",
+      "size": 89,
+      "mode": 420,
+      "sha256": "9cc1937bb41729842d51309d74a5b37f1bd9f12141cb88861a99334c35f09dd9"
+    },
+    {
+      "path": "workspaces/28012653-1f62-4aa8-a442-3d80afb4f57e/workspace.json",
+      "size": 93,
+      "mode": 420,
+      "sha256": "5ad3ab9788cef755637d2d59f083ebffef342d4a9314da0378c43e3d663b8ae3"
+    }
+  ],
+  "changed": []
+}

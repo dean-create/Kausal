@@ -1,0 +1,14 @@
+{
+  "oldMissingPinCasesFailed": 4,
+  "actualRelatedPassed": 38,
+  "actualRelatedAssertions": 202,
+  "newScope": [
+    "packages/launcher/src",
+    "scripts/release-manifest.ts"
+  ],
+  "factorySha256": "bbe75ec2a292d2daa9e2e423b2dd95139e30c33c888338ef1f42988040223ef1",
+  "testSha256": "5c44c857e87e06060039b74384204cceb7032f4b6f8a23ef90264ddf780879bd",
+  "actualRemoteRequests": 0,
+  "actualOwnerAccesses": 0,
+  "setupErrorsSeparateFromFeatureRed": true
+}

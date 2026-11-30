@@ -1,0 +1,308 @@
+--- engine/src/killstata_econometrics_engine/tables.py
++++ engine/src/killstata_econometrics_engine/tables.py
+@@ -20,6 +20,7 @@
+ import re
+ import sys
+ from importlib import metadata
++from decimal import Decimal, InvalidOperation
+ from pathlib import Path
+ from typing import Any, Iterable
+ from xml.etree import ElementTree as ET
+@@ -32,8 +33,8 @@
+ PROFILE_SAMPLE_ROWS = 20000
+ PREVIEW_ROWS, PREVIEW_COLS = 15, 40
+ BIG_XLSX_BYTES = 30 * 1024 * 1024
+-_READ_RULES = {"rawCells": "typed-cells-v1", "names": "header-names-v1",
+-               "conversion": "table-conversion-v1", "emptyRows": "raw-empty-kind-only-v1"}
++_READ_RULES = {"rawCells": "typed-cells-v2", "names": "header-names-v1",
++               "conversion": "table-conversion-v2", "emptyRows": "raw-empty-kind-only-v1"}
+ _NUM = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
+ _LEADING_ZERO = re.compile(r"^0\d+$")
+ _CJK = re.compile(r"[一-鿿]")
+@@ -248,7 +249,7 @@
+                 else:
+                     t, s = data.get(f"{_SS}Type"), "".join(data.itertext())
+                     if t == "Number":
+-                        v = (float(s) if s.strip() else None, "number" if s.strip() else "empty")
++                        v = (s if s.strip() else None, "number" if s.strip() else "empty")
+                     elif t == "DateTime":
+                         try:
+                             v = (_dt.datetime.fromisoformat(s.strip()), "date")
+@@ -338,9 +339,16 @@
+     return str(v)
+ 
+ 
+-def _text_number(s: str) -> float | None:
++def _text_number(s: str) -> Decimal | float | None:
+     t = s.strip().replace(",", "").replace("，", "").replace(" ", "")
+-    return float(t) if _NUM.match(t) else None
++    if not _NUM.match(t):
++        return None
++    try:
++        number = Decimal(t)
++    except InvalidOperation:
++        return None
++    # 保留既有科学计数溢出的非有限值计数；不展开巨大指数或构造巨型 int。
++    return float(number) if "e" in t.lower() and not math.isfinite(float(number)) else number
+ 
+ 
+ def _row_is_data(row: list[Cell]) -> bool:
+@@ -622,10 +630,11 @@
+             parsed.append(t)
+         elif k == "number":
+             kinds.add("number")
+-            parsed.append(float(v))
++            number = _text_number(v) if isinstance(v, str) else v
++            parsed.append(float(v) if number is None else number)
+         elif k == "bool":
+             kinds.add("number")
+-            parsed.append(float(v))
++            parsed.append(int(v))
+         elif k == "date":
+             kinds.add("date")
+             parsed.append(v)
+@@ -639,12 +648,32 @@
+         info["textNumbers"] = text_num
+     if trimmed:
+         info["trimmedWhitespace"] = trimmed
++    def whole(value: Any) -> bool:
++        return (value.is_finite() and value == value.to_integral_value()) if isinstance(value, Decimal) else (isinstance(value, int) or math.isfinite(value) and float(value).is_integer())
++    numbers = [v for v in parsed if isinstance(v, (Decimal, int, float))]
++    if kinds == {"number"} and all(whole(v) and -(2**63) <= v <= 2**63 - 1 for v in numbers):
++        info["type"] = "number"
++        return pd.Series([None if v is None else int(v) for v in parsed], dtype="Int64"), info
++    precision = []
++    for value in numbers:
++        if whole(value) and not -(2**63) <= value <= 2**63 - 1:
++            precision.append("integer_out_of_int64")
++        elif isinstance(value, Decimal):
++            approximate = float(value)
++            if value != 0 and approximate == 0:
++                precision.append("float64_underflow")
++            elif (abs(value) > 2**53 - 1 or not whole(value) and approximate.is_integer()) and Decimal.from_float(approximate) != value:
++                precision.append("float64_precision_loss")
++        elif isinstance(value, int) and int(float(value)) != value:
++            precision.append("float64_precision_loss")
++    if precision:
++        info["precisionPreservedAsText"] = {"count": len(precision), "reasons": sorted(set(precision))}
++        rep["warnings"].append(f"「{name}」有 {len(precision)} 个数值无法在当前数值类型中无损表示；为保护精度，整列按原始值保留为文本，没有自动去重或补回来源精度。")
++        parsed = [None if k == "empty" or k == "text" and str(v).strip() in na else _show(v, k).strip() for v, k in cells]
++        kinds.add("text")
+     if kinds == {"number"}:
+-        s = pd.Series(parsed, dtype="Float64")
+-        if s.dropna().apply(lambda x: float(x).is_integer()).all():
+-            s = s.astype("Int64")
+         info["type"] = "number"
+-        return s, info
++        return pd.Series([None if v is None else float(v) for v in parsed], dtype="Float64"), info
+     if kinds == {"date"}:
+         info["type"] = "date"
+         return pd.to_datetime(pd.Series(parsed, dtype="object")), info
+@@ -657,7 +686,7 @@
+     if inner_space:
+         info["innerWhitespace"] = inner_space
+         rep["warnings"].append(f"「{name}」有 {inner_space} 个值内部含空格（如“北  京”），合并前请统一写法；读取时没有改动。")
+-    return pd.Series([None if x is None else _show(x, "number") if isinstance(x, float) else str(x) for x in parsed], dtype="string"), info
++    return pd.Series([None if x is None else _show(float(x), "number") if isinstance(x, (float, Decimal)) else str(x) for x in parsed], dtype="string"), info
+ 
+ 
+ def read_table(
+--- engine/tests/test_tables.py
++++ engine/tests/test_tables.py
+@@ -307,5 +307,183 @@
+             del os.environ["KILLSTATA_INPUTS"]
+ 
+ 
++
++class TestIntegerPrecision(Base):
++    def csv(self, text, name="integer.csv"):
++        p = self.root / "inputs" / name
++        p.write_text(text, encoding="utf-8")
++        return p
++
++    def test_adjacent_large_integers_and_int64_bounds_survive_na_and_hot_cache(self):
++        import pandas as pd
++        values = [9007199254740992, 9007199254740993, -(2**63), 2**63 - 1]
++        p = self.csv("id\n" + "\n".join(map(str, values)) + "\nNA\n")
++        original = p.read_bytes()
++        cold = read_table(p.name, verbose=False)
++        self.assertEqual(str(cold.id.dtype), "Int64")
++        self.assertEqual(cold.id.iloc[:4].tolist(), values)
++        self.assertTrue(pd.isna(cold.id.iloc[4]))
++        self.assertEqual(cold.id.nunique(), 4)
++        hot = read_table(p.name, verbose=False)
++        self.assertTrue(hot.attrs["read_receipt"]["fromCache"])
++        self.assertTrue(hot.equals(cold))
++        self.assertEqual(p.read_bytes(), original)
++
++    def test_decimal_and_scientific_integral_spellings_do_not_bypass_exactness(self):
++        p = self.csv("id\n9007199254740993\n9007199254740993.0\n9.007199254740993e15\n9007199254740994\nNA\n")
++        frame = read_table(p.name, cache=False, verbose=False)
++        self.assertEqual(str(frame.id.dtype), "Int64")
++        self.assertEqual(frame.id.iloc[:4].tolist(), [9007199254740993] * 3 + [9007199254740994])
++        self.assertEqual(frame.id.nunique(), 2)
++        self.assertNotIn("precisionPreservedAsText", frame.attrs["read_receipt"]["columns"]["id"])
++
++    def test_precision_risk_columns_keep_original_tokens_with_explicit_diagnostic(self):
++        cases = [
++            (["9007199254740993", "0.5"], "float64_precision_loss", 1),
++            (["9007199254740993", "not-a-number"], "float64_precision_loss", 1),
++            (["9007199254740993.25", "0.5"], "float64_precision_loss", 1),
++            (["9223372036854775808", "9223372036854775809"], "integer_out_of_int64", 2),
++            (["-9223372036854775809", "-9223372036854775810"], "integer_out_of_int64", 2),
++            (["1e-100000000", "2"], "float64_underflow", 1),
++        ]
++        for i, (tokens, reason, count) in enumerate(cases):
++            with self.subTest(tokens=tokens):
++                p = self.csv("id\n" + "\n".join(tokens) + "\nNA\n", name=f"risk{i}.csv")
++                original = p.read_bytes()
++                frame = read_table(p.name, verbose=False)
++                self.assertEqual(str(frame.id.dtype), "string")
++                self.assertEqual(frame.id.iloc[:2].tolist(), tokens)
++                self.assertTrue(frame.id.isna().iloc[2])
++                info = frame.attrs["read_receipt"]["columns"]["id"]
++                self.assertEqual(info["type"], "text")
++                self.assertEqual(info["precisionPreservedAsText"], {"count": count, "reasons": [reason]})
++                self.assertTrue(any("精度" in w and "文本" in w for w in frame.attrs["read_receipt"]["warnings"]))
++                self.assertTrue(read_table(p.name, verbose=False).equals(frame))
++                self.assertEqual(p.read_bytes(), original)
++
++    def test_xlsx_native_integer_cells_do_not_pass_through_float(self):
++        import io
++        import zipfile
++        wb = Workbook(); ws = wb.active; ws.title = "Data"
++        ws.append(["id"]); ws.append([11]); ws.append([22])
++        target = io.BytesIO(); wb.save(target)
++        p = self.root / "inputs" / "native.xlsx"
++        with zipfile.ZipFile(io.BytesIO(target.getvalue())) as original, zipfile.ZipFile(p, "w") as exact:
++            for entry in original.infolist():
++                raw = original.read(entry.filename)
++                if entry.filename == "xl/worksheets/sheet1.xml":
++                    raw = raw.replace(b"<v>11</v>", b"<v>9007199254740992</v>").replace(b"<v>22</v>", b"<v>9007199254740993</v>")
++                exact.writestr(entry, raw)
++        self.confirm(p.name, sheet="Data", headerRows=1)
++        original = p.read_bytes(); spec = self.root / "inputs/.ks-meta/native.xlsx.read.json"; original_spec = spec.read_bytes()
++        frame = read_table(p.name, verbose=False)
++        self.assertEqual(frame.id.tolist(), [9007199254740992, 9007199254740993])
++        self.assertEqual(str(frame.id.dtype), "Int64")
++        self.assertEqual(p.read_bytes(), original)
++        self.assertEqual(spec.read_bytes(), original_spec)
++
++    def test_spreadsheetml_number_tokens_keep_integer_precision_and_fallback_spelling(self):
++        for i, (tokens, expected_type) in enumerate([
++            (["9007199254740992", "9007199254740993"], "Int64"),
++            (["9007199254740993.0", "0.5"], "string"),
++        ]):
++            with self.subTest(tokens=tokens):
++                xml = XLS_XML.replace('ss:Type="Number">12<', f'ss:Type="Number">{tokens[0]}<').replace('ss:Type="Number">7<', f'ss:Type="Number">{tokens[1]}<')
++                p = self.root / "inputs" / f"tokens{i}.xls"; p.write_text(xml, encoding="utf-8")
++                original = p.read_bytes()
++                frame = read_table(p.name, sheet="基准样本", header_rows=1, cache=False, verbose=False)
++                self.assertEqual(str(frame.employment.dtype), expected_type)
++                self.assertEqual(frame.employment.tolist(), list(map(int, tokens)) if i == 0 else tokens)
++                self.assertEqual(p.read_bytes(), original)
++
++    def test_large_fraction_lost_to_float_integer_preserves_original_tokens(self):
++        for i, tokens in enumerate([
++            ["4503599627370496", "4503599627370496.5"],
++            ["9007199254740990", "9007199254740990.5"],
++            ["-4503599627370496", "-4503599627370496.5"],
++            ["-9007199254740990", "-9007199254740990.5"],
++        ]):
++            with self.subTest(tokens=tokens):
++                p = self.csv("id\n" + "\n".join(tokens) + "\nNA\n", name=f"lost-fraction{i}.csv")
++                original = p.read_bytes()
++                frame = read_table(p.name, verbose=False)
++                self.assertEqual(str(frame.id.dtype), "string")
++                self.assertEqual(frame.id.iloc[:2].tolist(), tokens)
++                self.assertEqual(frame.id.nunique(), 2)
++                self.assertTrue(frame.id.isna().iloc[2])
++                self.assertEqual(frame.attrs["read_receipt"]["columns"]["id"]["precisionPreservedAsText"], {"count": 1, "reasons": ["float64_precision_loss"]})
++                self.assertTrue(read_table(p.name, verbose=False).equals(frame))
++                self.assertEqual(p.read_bytes(), original)
++
++    def test_representable_fraction_below_integer_spacing_boundary_stays_float(self):
++        for i, tokens in enumerate([
++            ["2251799813685248", "2251799813685248.5"],
++            ["-2251799813685248", "-2251799813685248.5"],
++            ["0.1", "1.25"],
++        ]):
++            with self.subTest(tokens=tokens):
++                p = self.csv("x\n" + "\n".join(tokens) + "\n", name=f"exact-fraction{i}.csv")
++                frame = read_table(p.name, cache=False, verbose=False)
++                self.assertEqual(str(frame.x.dtype), "Float64")
++                self.assertEqual(frame.x.tolist(), list(map(float, tokens)))
++                self.assertEqual(frame.x.nunique(), 2)
++                self.assertNotIn("precisionPreservedAsText", frame.attrs["read_receipt"]["columns"]["x"])
++
++    def test_exactly_representable_large_integer_can_share_float_column(self):
++        p = self.csv("id\n10000000000000000\n0.5\n")
++        frame = read_table(p.name, cache=False, verbose=False)
++        self.assertEqual(str(frame.id.dtype), "Float64")
++        self.assertEqual(frame.id.tolist(), [10000000000000000.0, 0.5])
++        self.assertNotIn("precisionPreservedAsText", frame.attrs["read_receipt"]["columns"]["id"])
++
++    def test_native_excel_finite_float_integer_outside_int64_is_transparent_text(self):
++        wb = Workbook(); ws = wb.active; ws.title = "Data"
++        ws.append(["id"]); ws.append([1e20]); ws.append([0.5])
++        p = self.root / "inputs" / "out-of-range.xlsx"; wb.save(p)
++        frame = read_table(p.name, sheet="Data", header_rows=1, cache=False, verbose=False)
++        self.assertEqual(str(frame.id.dtype), "string")
++        self.assertEqual(frame.id.tolist(), ["1e+20", "0.5"])
++        self.assertEqual(frame.attrs["read_receipt"]["columns"]["id"]["precisionPreservedAsText"], {"count": 1, "reasons": ["integer_out_of_int64"]})
++
++    def test_old_conversion_cache_is_preserved_and_not_reused(self):
++        from unittest.mock import patch
++        from killstata_econometrics_engine import tables
++        p = self.csv("id\n9007199254740992\n9007199254740993\n")
++        original = p.read_bytes()
++        with patch.dict(tables._READ_RULES, {"rawCells": "typed-cells-v1", "conversion": "table-conversion-v1"}):
++            old = read_table(p.name, verbose=False)
++            old.id = [9007199254740992, 9007199254740992]
++            cache = Path.cwd() / ".ks-cache"
++            parquet = next(cache.glob("*.parquet"))
++            old.to_parquet(parquet, index=False)
++        files = {f: f.read_bytes() for f in cache.iterdir()}
++        actual = read_table(p.name, verbose=False)
++        self.assertFalse(actual.attrs["read_receipt"]["fromCache"])
++        self.assertEqual(actual.id.tolist(), [9007199254740992, 9007199254740993])
++        self.assertEqual(actual.attrs["read_receipt"]["effectiveReadSpec"]["rules"]["conversion"], "table-conversion-v2")
++        self.assertEqual(actual.attrs["read_receipt"]["effectiveReadSpec"]["rules"]["rawCells"], "typed-cells-v2")
++        self.assertTrue(read_table(p.name, verbose=False).attrs["read_receipt"]["fromCache"])
++        for file, raw in files.items():
++            self.assertEqual(file.read_bytes(), raw)
++        self.assertEqual(p.read_bytes(), original)
++
++    def test_normal_decimals_nonfinite_leading_zeros_and_explicit_text_keep_existing_semantics(self):
++        import math
++        p = self.csv("x,code,huge\n0.1,0001,1e100000000\n1.25,0002,-1e309\nNA,0003,2\n")
++        frame = read_table(p.name, cache=False, verbose=False)
++        self.assertEqual(str(frame.x.dtype), "Float64")
++        self.assertEqual(frame.x.iloc[:2].tolist(), [0.1, 1.25])
++        self.assertEqual(frame.code.tolist(), ["0001", "0002", "0003"])
++        self.assertTrue(math.isinf(frame.huge.iloc[0]) and frame.huge.iloc[0] > 0)
++        self.assertTrue(math.isinf(frame.huge.iloc[1]) and frame.huge.iloc[1] < 0)
++        self.assertEqual(frame.huge.iloc[2], 2)
++        forced = read_table(p.name, text_columns=["huge"], cache=False, verbose=False)
++        self.assertEqual(forced.huge.tolist(), ["1e100000000", "-1e309", "2"])
++        self.assertNotIn("precisionPreservedAsText", forced.attrs["read_receipt"]["columns"]["huge"])
++        with self.assertRaises(EngineError) as e:
++            read_table(p.name, text_columns=["missing"], cache=False, verbose=False)
++        self.assertEqual(e.exception.code, "DATA_COLUMN_MISSING")
++
++
+ if __name__ == "__main__":
+     unittest.main()
+--- engine/tests/test_table_read_metadata.py
++++ engine/tests/test_table_read_metadata.py
+@@ -16,8 +16,8 @@
+ from killstata_econometrics_engine import tables
+ 
+ 
+-RULES = {"rawCells": "typed-cells-v1", "names": "header-names-v1",
+-         "conversion": "table-conversion-v1", "emptyRows": "raw-empty-kind-only-v1"}
++RULES = {"rawCells": "typed-cells-v2", "names": "header-names-v1",
++         "conversion": "table-conversion-v2", "emptyRows": "raw-empty-kind-only-v1"}
+ 
+ 
+ def read_hash(spec):

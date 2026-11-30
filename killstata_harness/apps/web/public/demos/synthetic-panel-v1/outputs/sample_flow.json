@@ -1,0 +1,24 @@
+{
+  "finalRows": 48,
+  "keyCheck": {
+    "duplicated_rows": 0,
+    "key": [
+      "unit_id",
+      "year"
+    ],
+    "null_key_rows": 0
+  },
+  "name": "公开 predictors 表",
+  "schema": "sample_flow",
+  "startRows": 48,
+  "steps": [
+    {
+      "after": 48,
+      "before": 48,
+      "dropped": 0,
+      "kind": "sample_filter",
+      "reason": "合并 predictors 与 outcomes（one_to_one，inner）：匹配 48，仅左 0，仅右 2"
+    }
+  ],
+  "version": 1
+}

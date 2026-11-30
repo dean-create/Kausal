@@ -1,0 +1,101 @@
+[
+  {
+    "name": "bounded",
+    "path": "bounded.ar-f.json",
+    "result": {
+      "schema": "killstata_ar_f_result",
+      "version": 1,
+      "nobs": 8,
+      "alpha": 0.05,
+      "dfn": 1,
+      "dfd": 5,
+      "confidenceSet": {
+        "intervals": [
+          {
+            "lower": 0.19994093585497041,
+            "upper": 0.8000590641450299,
+            "lowerClosed": true,
+            "upperClosed": true
+          }
+        ]
+      }
+    },
+    "sha256": "b52cd882c62d0e168c3efd6551d5992382651ec76e6e5381ac643d398bf36ca9",
+    "bytes": 309,
+    "provenanceVerified": false
+  },
+  {
+    "name": "rays",
+    "path": "rays.ar-f.json",
+    "result": {
+      "schema": "killstata_ar_f_result",
+      "version": 1,
+      "nobs": 8,
+      "alpha": 0.05,
+      "dfn": 1,
+      "dfd": 5,
+      "confidenceSet": {
+        "intervals": [
+          {
+            "lower": null,
+            "upper": -1.5402839049562718,
+            "lowerClosed": false,
+            "upperClosed": true
+          },
+          {
+            "lower": 1.565924335158369,
+            "upper": null,
+            "lowerClosed": true,
+            "upperClosed": false
+          }
+        ]
+      }
+    },
+    "sha256": "8911aff31543464dd7e0fc345f993e54ebe1edae816636b00c591b89f3359c3d",
+    "bytes": 430,
+    "provenanceVerified": false
+  },
+  {
+    "name": "all",
+    "path": "all.ar-f.json",
+    "result": {
+      "schema": "killstata_ar_f_result",
+      "version": 1,
+      "nobs": 8,
+      "alpha": 0.05,
+      "dfn": 1,
+      "dfd": 5,
+      "confidenceSet": {
+        "intervals": [
+          {
+            "lower": null,
+            "upper": null,
+            "lowerClosed": false,
+            "upperClosed": false
+          }
+        ]
+      }
+    },
+    "sha256": "774d43702375ca6b462f9f5f2219cac25d0a2841d8bb13b4484bcc816f5868db",
+    "bytes": 282,
+    "provenanceVerified": false
+  },
+  {
+    "name": "empty",
+    "path": "empty.ar-f.json",
+    "result": {
+      "schema": "killstata_ar_f_result",
+      "version": 1,
+      "nobs": 8,
+      "alpha": 0.05,
+      "dfn": 1,
+      "dfd": 5,
+      "confidenceSet": {
+        "intervals": []
+      }
+    },
+    "sha256": "117182939b8b02b31ac9ab67932f59b0fef4541b71c8d080f4044733cb9b7051",
+    "bytes": 156,
+    "provenanceVerified": false
+  }
+]

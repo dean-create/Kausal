@@ -1,0 +1,7 @@
+{
+  "cause": "cache directory named numba became an importable namespace package in cwd",
+  "before_origin": null,
+  "before_has_njit": false,
+  "after_spec": "None",
+  "fix": "renamed only own temporary cache to numba-cache; no dependency or production change"
+}

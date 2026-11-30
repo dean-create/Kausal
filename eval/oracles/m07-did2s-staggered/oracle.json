@@ -1,0 +1,71 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "m07-did2s-staggered",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 2000,
+    "nobs_tolerance": 0,
+    "clusters": 200
+  },
+  "targets": [
+    {
+      "name": "att",
+      "metric": "coef",
+      "value": 4.096397827047594,
+      "se": 0.2258737285972858,
+      "rel_tol": 0.01,
+      "abs_tol": 0.01,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.01
+    },
+    {
+      "name": "event_0",
+      "metric": "coef",
+      "value": 1.1115463532062873,
+      "se": 0.08735126074603262,
+      "rel_tol": 0.01,
+      "abs_tol": 0.01,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.01
+    },
+    {
+      "name": "event_1",
+      "metric": "coef",
+      "value": 1.8536951743174694,
+      "se": 0.10840680679320372,
+      "rel_tol": 0.01,
+      "abs_tol": 0.01,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.01
+    },
+    {
+      "name": "event_2",
+      "metric": "coef",
+      "value": 2.8098488524761445,
+      "se": 0.1631208850627047,
+      "rel_tol": 0.01,
+      "abs_tol": 0.01,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.01
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "static_twfe_negative_weight_bias",
+      "metric": "att.coef",
+      "naive_value": 1.4681833008130085,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest==0.60.0 (did2s)",
+    "impl_b": "numpy==2.5.3 (independent Gardner 2-stage GMM)",
+    "max_abs_diff": 9.059419880941277e-14,
+    "max_rel_diff": 8.150285280328961e-14
+  }
+}

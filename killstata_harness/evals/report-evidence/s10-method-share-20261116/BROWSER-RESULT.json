@@ -1,0 +1,36 @@
+{
+  "width": 375,
+  "pageWidth": 375,
+  "sectionWidth": 340,
+  "files": [
+    "README.md",
+    "check.py",
+    "example.py",
+    "method.py"
+  ],
+  "sourceText": "# 分享样例\n<script>不应执行()</script>\n",
+  "sourceScriptTags": 0,
+  "calls": [
+    {
+      "path": "preview",
+      "method": "POST"
+    }
+  ],
+  "after": {
+    "calls": [
+      {
+        "path": "preview",
+        "method": "POST"
+      },
+      {
+        "path": "export",
+        "method": "POST"
+      }
+    ],
+    "focused": null
+  },
+  "filename": "killstata-method-3667ae19d909.json",
+  "bytes": 1394,
+  "sha256": "c05e4c875b86b76f13752525ab2aebb83c35dad67f4506be0448e0cc3e06fbb4",
+  "matches": true
+}

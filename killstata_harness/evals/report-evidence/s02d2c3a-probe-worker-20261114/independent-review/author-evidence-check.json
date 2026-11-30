@@ -1,0 +1,30 @@
+{
+  "authorSixFieldByteComparison": {
+    "rendered": true,
+    "config": true,
+    "catalog": true,
+    "hooks": true,
+    "skills": true,
+    "threadParams": true
+  },
+  "mutationDiffPaths": {
+    "ordinary-paths": [
+      [
+        "apps/gateway/src/worker.ts",
+        "changed"
+      ]
+    ],
+    "restore-domain-tools": [
+      [
+        "apps/gateway/src/worker.ts",
+        "changed"
+      ]
+    ],
+    "accept-command-approval": [
+      [
+        "apps/gateway/src/worker.ts",
+        "changed"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "case_id": "d02-leading-zero-merge",
+  "builder": "build_oracle.py",
+  "inputs": [
+    {
+      "path": "datasets/public-synth/dirty_excel/d02_left_firms.xlsx",
+      "sha256": "8941811886efc4653cab45aebfad0164dab77018649085ae5b39a8548e2a4096"
+    },
+    {
+      "path": "datasets/public-synth/dirty_excel/d02_right_fin.xlsx",
+      "sha256": "07334f93dc065fe89519d21f3dd238f8dccfe1d5e7288816fbc760e5afcca32f"
+    }
+  ],
+  "formula": "绿色专利对数 ~ 数字化转型指数 + 企业规模 + 资产负债率 + 总资产收益率 + 研发投入占比 | 股票代码 + 年份",
+  "vcov": {
+    "CRV1": "股票代码"
+  },
+  "cleaning": "Filter right table 地区 != '其他', zero-pad right 股票代码 to 6 digits, 1:1 inner merge on (股票代码, 年份)."
+}

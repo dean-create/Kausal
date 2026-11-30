@@ -1,0 +1,1 @@
+Root verification setup used an extra killstata_harness path component while cwd already was Harness; mkdir failed before creating scripts or starting tests. Corrected h=Path.cwd(); no product change.

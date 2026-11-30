@@ -1,0 +1,50 @@
+# Web
+- **界面与文案极简克制原则**：坚持简洁、优雅、直觉优先，严禁堆砌冗余副标题、大段不必要解释说明、多余向导步骤条以及内部术语或机器腔文案；控件标题与状态本身已自明时不得额外配解释句，仅在存在真实风险、不可逆操作或非显而易见约束时给出一句极简自然中文提示。
+- 中文优先；颜色用 index.css 里的令牌，浅色/深色都要过 axe 对比度（次要文字不低于 4.5:1）。
+- 状态以 Gateway 事件为准，不自造结果；未执行的内容不展示为结果；流式增量按帧合并（store.ts），重连/resync 后在回合结束时对账一次。
+- 模态框统一用 `useModalFocus`（焦点循环、Esc、关闭后还焦点）；所有按钮要有可访问名称；窄屏无横向滚动。
+- 视觉：Linear/Vercel 冷灰精密风格 + 高对比靛蓝强调色，系统无衬线与等宽对齐数字；浅色/深色在 `index.css` 各自定义令牌（`bg/sunk/card/hover/line/ink/soft/mute/accent/ok/warn/danger`），含期刊三线表 `.ks-three-line` 样式，旧名 `paper/panel` 只是别名。
+- 布局：默认极简聚焦单栏（「左研究列表 + 居中对话」，不展示顶栏四步进度条；传数据或交付时不自动弹出右侧画布，点击数据胶囊、结果卡或右上角画布开关才滑出；顶栏 `<WorkflowStageBadge />` 严格异常驱动，仅在门禁阻断/告警或存在待核验项时露出极简胶囊，点击直达画布；顶栏 `<ModeBadge />` 始终显示当前研究模式「标准模式 / 严格受管」并提供一键切换新建研究弹层，严格受管模式下 `<Composer />` 隐藏无关的「先出方案」按钮）。右侧**画布**（`Canvas.tsx`）收敛为 4 个职责单一、零互相跳转的两字主标签（`数据` / `结果` / `产物` / `审计`）：
+  - `数据`：顶部异常时置 `<DataQualityGateAlert />`（无跨页签跳转），下方只读原始数据列表 + `DataProfileCard`（7 项 `DataProfileSuspicionCode` 白名单）+ `<DataDictionary />`（预拉取摘要、一致性警告定位列、跨研究建议仅填空白草稿且需人工点保存）；
+  - `结果`：`<ResultsCompare />` 严格限定当前研究，单模型默认展示干净期刊三线表并配 `表 / 图` 切换，≥2 个模型时显示紧凑模型对比条，彻底隐藏工程向的 `独立复算验证`（源码 `Verification.tsx` 及单测保留不删）、`研究分支` 与 `本地方法`；
+  - `产物`：顶部精简 `DeliveryPanelCard`（论文表图与复现包下载去重：不叠放多个复现包或重复表图包/交付包链接，支持 `managed` 与 `script_reproduced` 双轨 `package.zip` 导出，移除重复账本摘要与方法包草稿跳转），下方经 `isInternalProtocolFile` 智能分层，默认展示学者可读产出（脚本/图表/表/报告），`managed/`、`ledger/`、`sample_flow.json`、`data_checks.json` 等内部协议文件收进底部默认折叠的「内部记录文件」；
+  - `审计`：以「研究决定账本」与「你回答过的问题」为 C 位，顶部 `<WorkflowAuditCard />` 与顶栏 `<WorkflowStageBadge />` 统一经 `visiblePendingValidators` 过滤无前端操作入口的死胡同 `oracle_verification`，仅在存在门禁记录或可操作待核验项时渲染紧凑摘要（无 5 步向导条、无跨页签跳转），彻底移出 `可复用决定`、`研究事实溯源` 与 `本研究诊断`（排错日志改名「运行排错日志」迁入设置 → 通用页底部，导出文件名 `kausal-diagnostics.json`，保持内部 `killstata_diagnostics_export` v1 白名单与 `reproducedEvidence.length === 0` 边界）。
+  窄屏两侧都是抽屉；`panelOpen` 与 `drawerOpen` 分开。首页为「一框定乾坤」（标志 + 标题 + 项目与 `标准模式 / 方案模式 / 严格受管` 选择器 + 集成拖拽/`+` 上传的输入框 + 1 行快捷胶囊）；侧栏「新建研究」提供组合下拉（主点击新建标准模式，右侧下拉直选「标准模式 / 严格受管」）。`api.ts` `api.state(id, threadId)` 透传当前研究筛选参数接收可选 `workflowStage` / `dataQualityGate` / `pendingValidators` / `qualityGate` 字段（`store.ts` `preserveRef` 保 `deliveries` 引用稳定）；诊断与数据智能浏览器测试见 `e2e/upgrade-diagnostics.e2e.ts` 与 `e2e/data-intelligence.e2e.ts`。
+- 智能体流：过程步骤按回合合并（`buildBlocks`），默认收成极简 1 行（进行中显动态中文动作与步数，完成后收成“类别 · N 步”，偏好选“详细”才自动展开明细）；方案（`plan` 条目）放在本回合末尾且全部 `completed` 并在回合结束时自动隐藏（`PlanPanel`）；模型结果卡（`Results.tsx`）支持期刊三线表与内嵌 SVG 95% CI 系数图切换，标“已交付”或“过程结果”（不加显著性星号），异常才高亮；待决定卡片固定在输入框上方，主规格卡公式化预览且长文两行可展开，等待决定时隐藏重复的底部 `RunBar`，不渲染 `<Usage />`。
+- 滚动跟随：只有用户操作（滚轮/触摸/按键/拖动滚动条，`touched`）才停止跟随，排版变化（缩放、收起、停靠区变高）后继续贴底；出现待决定卡片时回到最新内容。改滚动逻辑必须过 `ux.e2e.ts`。
+- 提示文字在 Gateway 的 `humanizeNotice` 里改写成中文；前端清掉过时的“正在重试”（`notice.retrying`）。被停止的回合标“已停止”（`stopped`）。
+- store 的流式增量按帧合并；用户直接操作的受控控件状态（勾选、开关、分页）用 `setNow` 立即通知，否则会先被渲染回旧值。
+- 浏览器测试在 `e2e/`，默认用 `~/.kausal/browsers`（回退 `~/.killstata-harness/browsers`）的 Chromium（`bun run setup browser`），或 `CHROME_PATH`；测量性能时不要用 `getByRole(name)` 轮询（自身会造成卡顿）。
+- 真实 DeepSeek 与根 `data/` 联调边界：日常前端改动优先使用单测、构建与自动化离线 E2E（`bun run test:e2e`，模拟上游与合成夹具），**不必每次修改后都跑真实模型测试以节省 token**；仅在用户明确要求或阶段性/核心链路联调验收时，才启动真实官方 DeepSeek（`https://api.deepseek.com/v1`，按根 `AGENTS.md` 从后端环境变量/`.env`/`token.md` 注入，密钥绝不进前端）与仓库根 `data/` 下真实 Excel（`did.xlsx`、`gf.xlsx`、`test_datasets.xlsx`，只读）。
+- 真实模型名称与厂商检索筛选（`ModelChip.tsx`、`Settings.tsx`、`ModelsSettings.tsx`、`ProvidersSettings.tsx`、`api.ts`、`store.ts`）：顶栏/输入框模型徽标与设置「模型」页必须优先展示 Gateway 从 `/models` 返回的真实模型名称（`health.modelName`），悬浮或副行展示底层模型 ID，不得前端硬编码。设置「模型」页只负责厂商与默认模型配置（内联展开 19 家内置厂商手风琴 [含 18 家国内主流与免密钥本地 `Ollama` 预设]、`+ 添加模型提供商` 支持内置搜索筛选与自定义 OpenAI/Anthropic 兼容 API 接入及无落盘「测试连接」），不放推理/上下文开关与图片勾选框；默认支持发送图片并在非多模态模型拒收时给出中文兜底提示；输入框右下角提供 `<ContextWindowRing />` 上下文进度圆环与三级级联浮层 `<ModelChip />`（悬停任意模型即可在独立二级卡预览并在三级子菜单按模型动态适配切换思考强度与上下文窗口，按模型独立记忆偏好）。已移除旧二级连接弹窗、模型能力自检弹窗及独立「厂商」标签页。
+- 密钥不得进入 DOM、localStorage、日志。
+- 运行中输入框可补充（`steer`），回合已结束时自动改为新回合；有待决定卡片时发送禁用。计划面板、未交付警告（`UndeliveredNote`）、研究约定对话框（`Conventions.tsx`）都要过浅色/深色 axe。
+- a11y 浏览器测试按浅色/深色/键盘分三个进程运行（`A11Y_PART`，见 `scripts/e2e.ts`）。
+
+- 真实模型的对话窗口走查脚本 `apps/web/e2e/real.ts` 已调用 `rejectLegacyRealEntry` 禁用（受 `experiment.test.ts` 回归测试保护，勿删）；真实批改走 `evals/runner/run-all.ts`。提问卡出现时空输入框会让出焦点，数字键才能直接作答。
+- 标志与图标：以 `src/logo-art.ts` 24×24 几何 Kausal 徽标为源，`Logo.tsx` 直接画 SVG（`currentColor`），`apps/web/scripts/make-logo.ts` 生成 `public/{logo-96,favicon,apple-touch-icon}.png`（不要替换成带底色的图片）；图标装饰性（`alt=""`、`aria-hidden`），不替代文字名称。
+- 协议覆盖：Codex 的每种通知/请求/条目类型在 `apps/gateway/src/protocol-coverage.ts` 登记处理方式与理由（文档 `docs/protocol-coverage.md` 由它生成）。新增或改动条目类型的渲染（`Items.tsx`）必须同步矩阵，否则 `protocol-coverage.test.ts` 失败；升级 Codex 后先 `bun scripts/protocol-snapshot.ts --check` 看有哪些新类型。
+- 信息卫生（`src/hygiene.ts` 的 `tidyPaths`，有单元测试和真实录像样本）：命令、命令输出、思考里的数据目录绝对路径（含 Windows 盘符/UNC/`%ENV%`/`.kausal(?:-app)?` 与 POSIX 路径）、工作区 ID、运行环境路径一律改写成“输入目录/输出目录/复现目录/技能目录/工作区/运行环境/计量引擎”；展开的命令说明“在××目录运行”。只改显示，不改 Gateway 里的原始内容。新增显示原始文本的地方必须过这个函数。
+- 回放（`e2e/replay*.ts`）：`scripts/record-session.ts` 同属已禁用旧入口（受 `experiment.test.ts` 保护），既有脱敏会话素材在 `e2e/fixtures/sessions/`；`?ks-replay=1` 才暴露的钩子把事件按原样喂给真实界面。`replay.e2e.ts` 每段会话一个进程（一个进程只能起一个 Gateway），检查内容卫生、`budgets.ts` 里的性能预算、流式与一次性注入一致。`replay-baseline.ts` 输出改前改后对比数据。
+- “回到底部”按钮放在右侧边缘，不压在正文栏上（有测试）。
+- 状态画廊（`src/Gallery.tsx`，网址带 `?ks-gallery=1`，界面里没有入口，单独分包）：每个部件的每种状态一次铺开。新增部件或状态要同步加进画廊。`gallery.e2e.ts` 做 axe（含所有状态的对比度）、375/680（≈200% 缩放）/768/1360/1920 宽度无横向滚动、减少动画、视觉回归（`e2e/fixtures/visual/`，差异上限 0.3%）。改了界面样子：先看新截图确认对，再 `UPDATE_BASELINE=1 bun apps/web/e2e/gallery.e2e.ts`（浅色深色各跑一次），并看 git diff 里的图。
+- 文案：`bun scripts/ui-strings.ts` 导出全部界面字符串到 `docs/ui-strings.md`；`test/terms.test.ts` 规定界面文字里不能出现内部标识符（research_deliver、save_result、Codex 等），用词统一（停止、密钥、研究/这一轮、重试；失败的命令写“失败 · 退出码 N”）。
+- 可滚动的输出区（`Pre`）必须能用键盘聚焦并有名称；超过 15 行写“共 N 行”。
+- 结果卡溯源：`result.saved.itemId` 是写出结果文件的命令条目（修改时间落在命令运行时间内才记）；结果卡在右下角提供“查看这一步”按钮通过 `focusStep` 展开所在步骤组、滚到并高亮；平滑滚动尊重 `prefers-reduced-motion`。
+- 不使用 `content-visibility`：实测收益小（2000 项渲染 230→358ms 仍远在预算内），在 Firefox 里屏幕外的块位置不可靠，还带来绘制裁剪。回放测试检查“任何非有意的裁剪（overflow:hidden / contain / content-visibility）不能裁到内容”。
+- 滚动跟随：结果卡“查看这一步”的平滑滚动可能持续一两秒，聚焦时把 `touched` 设到未来并放手（`Thread.tsx`），期间不因“靠近底部”重新贴底。
+- 跨浏览器：`browsers.e2e.ts` 跑 Firefox 主流程（没装就跳过并说明）；WebKit 在本机不稳定，默认不跑（`INCLUDE_WEBKIT=1` 才跑）。装浏览器：`PLAYWRIGHT_BROWSERS_PATH=~/.kausal/browsers bun node_modules/.bun/playwright-core@1.49.1/node_modules/playwright-core/cli.js install firefox webkit`。**调试脚本不要放 /tmp**：那里没有 node_modules，Bun 会拉一个更新版本的 playwright-core，和已装浏览器对不上。
+- 整应用多宽度：`widths.e2e.ts`（375/680≈200% 缩放/768/1280/1920）；预算在 `e2e/budgets.ts`。
+
+- 交付与审计边界：正常情况下主卡片保持极简，仅在出现真实异常（复现未通过、模型默认决定、缺/未重算诊断、量级或合并异常等）时正面警示；超极简交付卡正面仅留标题、状态（区分 `受管零 Shell 已复现` / `脚本重放已复现`，仅当 `verification === "verified"` 时在主结果展示单行 `跨库独立复算一致` 且支持 `CrossCheckBadge` 悬停/点击查看 `oracleId`、`checkedAt` 与核心指标一致摘要，`unverified` 严格零噪音）、图表预览与核心下载按钮（有论文表时为「下载论文表」+「下载复现包」/「下载表图包」，纯诊断交付隐藏空表块并仅给「下载交付包」），支持导出基于已确认主规格的静态 Stata `.do` 伴随参考脚本（`ReportExport.tsx`），扩展包安装走 `Interaction.tsx`/`Items.tsx` `approve_packages` 人工审批卡；格式选择、7 项排版表单与原文件清单收进唯一「展开全部」抽屉且不重复渲染同 URL 下载按钮；数据画像使用紧凑变量列表与微型完整度条。浏览器测试：`ledger.e2e.ts`、`breaker.e2e.ts`、`read.e2e.ts`（浅色/深色 axe）。
+- 过程显示规则（`src/display.ts`，纯函数有单测，画廊 e2e 检查接线）：`liveActionText` 输出运行中极简中文动作；思考折叠行只显示一行预览；过程组收起后的标题按类别写（“查看了文件、运行了程序”，最多三类，超过加“等”，后面跟“· N 步”和失败数）；`formatElapsed` 是已用时间的统一写法。参考了 deepseek-harness 的聊天前端，规则按我们的场景改写。
+- 左栏与设置页的版式参照 deepseek-harness 与 opencode（MIT；结构借鉴，品牌和颜色用我们自己的）：左栏 = 头部（标志 + 3 图标操作）、统一“新建研究”主按钮、“研究约定”与“从本机导入数据”入口、“工作区”区块（搜索 / 3 段 `ViewMenu`），底部“设置”；首页常驻项目下拉与 `ResearchModeChip`（`标准模式` / `方案模式` / `严格受管`），前端默认直接创建普通研究线程（保留后端受管能力与历史受管线程的“受管”徽标展示），设置窗口固定尺寸 = 左侧两项导航（通用 / 模型）+ 右侧可滚动单栏（「通用」无冗余页头副标题，含语言、主题卡、字号步进器、工作步骤展示、页内切换的 `ShortcutsEditor` 与繁忙发送行为；「模型」页内联展开厂商手风琴与 `+ 添加模型提供商` 面板，消除嵌套二级弹窗；`focus.ts` 用嵌套栈保证 `Esc`/焦点仅作用于最顶层弹窗）。**不在界面里解释密钥存放位置**（草稿显隐小眼睛保存后立即清空；不展示「环境变量 · 只读」，密钥输入框始终可写并优先保存到本地凭据文件，文件损坏时展示脱敏 `credentialsError`）。
+- 界面偏好在 `src/prefs.ts`（外观 / 字号 / 工作步骤展示 / 设置页停留的页 `general | model | providers`），只存浏览器、读出来逐项校验（`test/prefs.test.ts`）；“详细”档步骤结束后保持展开，“紧凑”档已完成的思考不露预览。
+- “从本机导入数据”（`LocalImport.tsx` ↔ Gateway `local-files.ts`）：应用内目录浏览 + 复制进工作区输入目录，原文件不动；禁区由后端按真实路径拒绝，前端不做第二套判断。
+- 发送：先显示自己的话，再建线程、开回合（`store.ts` 的 `send`）；新研究很慢时用户也立刻看到反馈（`send-latency.e2e.ts`）。输入框没超过最大高度不出滚动条。新研究首条提示词 ≥ 15 字或含换行时，`send` 会在回合受理后静默异步调用 `api.autoTitleThread` 提炼研究标题并刷新侧栏与顶栏（演示模式与短提示零额外请求，失败静默不报红）。
+- 提交混着别的会话未提交的改动时，用按行号精确暂存，不要用带上下文的 `git apply`（相邻改动会被合并进来）；暂存后把索引导出到临时目录单独检查能否编译。
+- 线程列表带绿色“受管”标记（含跨项目折叠缓存列表）；整页刷新后原生 `dynamicToolCall` 虽不重现，但 `Thread.tsx` 依据 Gateway 权威 `deliveries` 在对话末尾挂载 `DeliverySummaryCard`，并在画布「产物」页恢复完整详情，不在前端自造交付状态。
+- 第一波 UI/UX 与全栈收口新增硬约定：
+  - **输入框焦点与草稿隔离**：`index.css` 仅将 `outline: none` 作用域限定于 `.ks-composer-input:focus-visible`（不全局去掉其它 `textarea` 焦点框）；按研究内存隔离草稿存在 `store.ts` 模块级 `Map`（key `threadId ?? "__new__:" + workspaceId`，绝不写 `localStorage`，删除工作区/归档研究时清理），`Thread.tsx` 对同级 `<PlanPanel>` 与 `<Composer>` 必须使用带不同前缀的 `key`（`plan:` / `composer:`）避免兄弟节点重 key 冲突。
+  - **状态健壮性与竞态守卫**：`Notice.retryable` 默认 `false`，仅后端已受理的回合级失败（`turn.completed` 带错、非自动重试 error notice）展示「重试」，`send()`/`steer()` 请求阶段失败原文已恢复输入框不设 `retryable: true`；`store.ts` 区分 `threadSelection`（显式切研究）与 `threadReadSeq`（含 `quiet` 读线程），配合 `turnEpoch`/`pendingTurnOps` 防止 SSE 重连静默对账与在途 `send()`/`steer()` 互相打断；`ReadConfirm` 自动弹窗去重键放在 `store.ts` 模块级 `Set`（`${workspaceId}:${path}:${modifiedAt}`），点“稍后”后不再自动复弹、删后重传因 `modifiedAt` 变化自动复弹。
+  - **Portal 与画布规范**：`ModelChip` 与 `ContextWindowRing` 的 `fixed` 浮层通过 `createPortal(..., document.body)` 渲染（带 `typeof document !== "undefined"` SSR 守卫）规避 Firefox 下 `@container` 成为 `fixed` 基准块导致的偏移，且 `onPointer` 同时校验 `wrap` 与浮层容器；`Preview.tsx` 采用 `res.body.getReader()` 流式读取 300KB+1 字节即 `cancel()` 截断、图片预览带白色画布底色；`MarkdownPreview` 与 `Items.tsx` `MdTd` 仅对纯数值单元格右对齐；`WorkflowAuditCard` 仅在上方存在 `gate` 时过滤 `data_quality_gate` 去重；账本汇总条区分 `你确认`、`研究约定` 与 `模型默认`。

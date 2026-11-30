@@ -1,0 +1,26 @@
+{
+  "command": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "scripts/test-py.ts",
+    "--suite=public"
+  ],
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "PYTHONHASHSEED": "0",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a2b-lm-metadata-8tahepbr/tmp",
+    "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a2b-lm-metadata-8tahepbr/mpl-cache",
+    "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a2b-lm-metadata-8tahepbr/jit-cache",
+    "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a2b-lm-metadata-8tahepbr/xdg-cache"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 0,
+  "seconds": 24.9,
+  "sourceFiles": 107,
+  "drift": [],
+  "realProviderRequests": 0,
+  "privateBaseline": "NOT_RUN"
+}

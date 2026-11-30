@@ -1,0 +1,14 @@
+[
+  {
+    "profile": "research",
+    "removed": "Gateway data-root deny",
+    "exitCode": 1,
+    "detectedByProtectedCredentialAssertion": true
+  },
+  {
+    "profile": "repro",
+    "removed": "Gateway data-root deny",
+    "exitCode": 1,
+    "detectedByProtectedCredentialAssertion": true
+  }
+]

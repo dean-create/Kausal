@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "x04-heckman-selection",
+  "tier": "extended",
+  "category": "extended-frontier",
+  "title": "劳动力样本选择偏误校正：含排他性约束的工资方程 Heckman 两步法",
+  "methods": ["heckman_selection"],
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "x04_heckman_wage.csv",
+      "path": "../../../datasets/public-synth/nonlin_frontier/x04_heckman_wage.csv",
+      "sha256": "2152598e6a598bee9db6e3e6f6f4058f4a73ca4ece68cd4a66f697ac070c441a",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/x04-heckman-selection/oracle.json",
+  "limits": {
+    "wallclock_s": 300,
+    "max_turns": 12
+  }
+}

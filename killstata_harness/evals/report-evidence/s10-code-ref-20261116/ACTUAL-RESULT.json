@@ -1,0 +1,32 @@
+{
+  "workspaceId": "24585ae3-5bab-46e7-9c6e-26f16ab2312e",
+  "threadId": "2c7af8a3-499b-484b-a839-69d3f70465ce",
+  "turnId": "2e2de42b-b5b0-4262-845e-ce9bea2ba344",
+  "preparedRunId": "81173bb1-1eb7-4ac9-b6ba-20e029208971",
+  "specId": "27b9921be82e7320",
+  "codeRef": {
+    "kind": "workspace_python",
+    "path": "method.py",
+    "sha256": "003caa837f4b17c800d4d25d8c69c78bf20460fcf9d03b0112e97ff8f64ed628",
+    "bytes": 291
+  },
+  "candidateDigest": "055b97537669c6f929222ccfc1e21e800aaa01654f8ed479a2c8fc9acd836915",
+  "previewDigest": "6c5cdf5ecf45b0f560b2b6fea865483e439a9e784fb15bbe3396adb0ccccbda1",
+  "rows": 4,
+  "cardRows": 18,
+  "commands": 1,
+  "previewCLIMs": 1047,
+  "confirmationRecords": 1,
+  "oldRejected": true,
+  "historicalRead": true,
+  "candidateImported": false,
+  "executionCalls": 0,
+  "runError": "run_invalid",
+  "inputUnchanged": true,
+  "implementationDrift": [],
+  "newFits": 0,
+  "appServer": 0,
+  "provider": 0,
+  "trustBoundary": "trusted offline fixed CLI + synthetic internal confirmation; Native/Web permissions not claimed",
+  "instrumentationCorrection": "initial JSON key-order comparison false red; resumed exact original completed receipt without new preview"
+}

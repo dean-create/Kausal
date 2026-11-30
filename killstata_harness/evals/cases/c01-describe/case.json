@@ -1,0 +1,16 @@
+{
+  "id": "c01-describe",
+  "data": [
+    {
+      "name": "data.csv",
+      "sha256": "7667c94464ba025b76d4fe9bc1227e88440f1bbfbc1728f2e8c96b3abdbb47a4"
+    }
+  ],
+  "answers": [],
+  "expect": "deliver",
+  "notes": "",
+  "limits": {
+    "wallclock_s": 900,
+    "max_turns": 1
+  }
+}

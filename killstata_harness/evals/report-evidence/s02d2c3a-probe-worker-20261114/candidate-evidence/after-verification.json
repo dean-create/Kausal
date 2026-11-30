@@ -1,0 +1,15 @@
+{
+  "candidateSourceCount": 121,
+  "candidateDrift": [],
+  "actualBaselineCount": 118,
+  "actualDrift": [],
+  "errorScan": {
+    "logs": [
+      "related-final.log",
+      "gateway-settings-h4-final.log",
+      "types-final.log"
+    ],
+    "secretHits": [],
+    "unhandledHits": []
+  }
+}

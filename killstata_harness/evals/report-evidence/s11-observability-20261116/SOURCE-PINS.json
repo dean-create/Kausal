@@ -1,0 +1,62 @@
+[
+  {
+    "path": "apps/gateway/src/observations.ts",
+    "bytes": 21723,
+    "sha256": "0cd9bf5ff50dca3f1db30fdc0d76c27833d979fede096b4241c04b165646147c"
+  },
+  {
+    "path": "apps/gateway/src/worker.ts",
+    "bytes": 95126,
+    "sha256": "fae760a2f7875b8202246a5907c62537196586ca8c93a5e37ad86ea2a4960df0"
+  },
+  {
+    "path": "apps/gateway/src/http.ts",
+    "bytes": 60262,
+    "sha256": "76db8b8569ad89f6dfb8ce84377bdda7b1c5bc989cb8794da9eb7b2a34bbeea6"
+  },
+  {
+    "path": "apps/gateway/src/diagnostics.ts",
+    "bytes": 16521,
+    "sha256": "59dfa152487ba2716190b3f39235b713dc4a83423c2f2d3298b01b23a0a55dc1"
+  },
+  {
+    "path": "apps/gateway/src/outcomes.ts",
+    "bytes": 3460,
+    "sha256": "ff26a79deb7a1fb9dd5b6602891a45a919ff737f31ceb41e276db268ba471b12"
+  },
+  {
+    "path": "apps/gateway/src/runtime-identity.ts",
+    "bytes": 17216,
+    "sha256": "81ff7bb1ba4773cd72276fed1e1a64256e8644eedf594728afa786387c590865"
+  },
+  {
+    "path": "packages/contract/src/diagnostics.ts",
+    "bytes": 3873,
+    "sha256": "1ccc2aa4c435e1654d5215ed17d8f510f15e80c2f09b5304ffc2c3b0afe689da"
+  },
+  {
+    "path": "packages/contract/src/index.ts",
+    "bytes": 16380,
+    "sha256": "3876dc84ec385903f29d0055e8e5a0d1fab99bffe023f6883ea02a419363f2b6"
+  },
+  {
+    "path": "apps/web/src/components/Diagnostics.tsx",
+    "bytes": 15849,
+    "sha256": "fa5bb8ddaa49c4b32b1ef942fd49e36f65104b7f5b4c32a5a5b33c79e89945bf"
+  },
+  {
+    "path": "apps/web/src/Gallery.tsx",
+    "bytes": 20974,
+    "sha256": "e4b8bc9ee8d69f2375aca2bdce5b25ba3bfd6ad8a5d56acad9c4fa75ddab0fd4"
+  },
+  {
+    "path": "evals/evolve/mine.py",
+    "bytes": 12322,
+    "sha256": "2dc5aa7b641368d7eaa3ed8591717984833a1e92c1d7b9e98eb3a85415158835"
+  },
+  {
+    "path": "evals/evolve/mine_v2.py",
+    "bytes": 36358,
+    "sha256": "d440c66bb117053e2e5481e0293172a69da85facdce7b96d241174d12bf5eeee"
+  }
+]

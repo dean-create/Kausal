@@ -1,0 +1,26 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "./apps/web/e2e/dictionary.e2e.ts"
+  ],
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONHASHSEED": "0",
+    "CHROME_PATH": "/Users/cw/.killstata-harness/browsers/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+    "E2E_DARK": "0",
+    "SHOTS": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-web-impl-20261114/.evidence",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-web-impl-20261114/.evidence/light/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-web-impl-20261114/.evidence/light/tmp",
+    "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-web-impl-20261114/.evidence/light/jit-cache",
+    "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-web-impl-20261114/.evidence/light/mpl-cache"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 0,
+  "seconds": 11.559,
+  "sourceFiles": 107,
+  "sourceDrift": []
+}

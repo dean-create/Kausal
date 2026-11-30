@@ -1,0 +1,263 @@
+{
+  "gates": {
+    "caller-boot": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/thread-instructions.test.ts",
+        "./apps/gateway/test/execution-snapshot-boot.test.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/source",
+      "env": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/tmp",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 0.904
+    },
+    "probe-wire": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/probe-worker.test.ts",
+        "--test-name-pattern",
+        "^probe\u7ebf\u7a0b\u7a7aDomain"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/source",
+      "env": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/tmp",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 0.045
+    },
+    "runtime-source": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/runtime-identity.test.ts",
+        "--test-name-pattern",
+        "\u56fa\u5b9aTarget\u6765\u6e90instruction-snapshots"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/source",
+      "env": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/tmp",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 1.225
+    },
+    "conventions-compat": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/conventions.test.ts",
+        "--test-name-pattern",
+        "\u7ea6\u5b9a\u4e3a\u7a7a\u65f6\u4e0d\u6ce8\u5165|\u7ea6\u5b9a\u5185\u5bb9\u4e0d\u51fa\u73b0\u5728\u65e5\u5fd7"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/source",
+      "env": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/tmp",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 1.77
+    },
+    "strict": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "--strict",
+        "--target",
+        "ES2022",
+        "--module",
+        "ESNext",
+        "--moduleResolution",
+        "Bundler",
+        "--skipLibCheck",
+        "--types",
+        "node,bun-types",
+        "--lib",
+        "ES2022,DOM,DOM.Iterable,DOM.AsyncIterable",
+        "apps/gateway/src/workspaces.ts",
+        "apps/gateway/src/codex-home.ts",
+        "apps/gateway/src/worker.ts",
+        "apps/gateway/src/conventions.ts",
+        "apps/gateway/src/runtime-identity.ts",
+        "apps/gateway/test/runtime-identity.test.ts",
+        "apps/gateway/test/execution-snapshot-boot.test.ts",
+        "apps/gateway/test/probe-worker.test.ts",
+        "apps/gateway/test/thread-instructions.test.ts",
+        "apps/gateway/src/instruction-snapshots.ts",
+        "apps/gateway/src/execution-snapshot.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/source",
+      "env": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/tmp",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 2,
+      "seconds": 3.086
+    },
+    "strict-final": {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "--strict",
+        "--target",
+        "ES2022",
+        "--module",
+        "ESNext",
+        "--moduleResolution",
+        "Bundler",
+        "--skipLibCheck",
+        "--types",
+        "node,bun-types",
+        "--lib",
+        "ES2022,DOM,DOM.Iterable,DOM.AsyncIterable",
+        "apps/gateway/src/workspaces.ts",
+        "apps/gateway/src/codex-home.ts",
+        "apps/gateway/src/worker.ts",
+        "apps/gateway/src/conventions.ts",
+        "apps/gateway/src/runtime-identity.ts",
+        "apps/gateway/test/runtime-identity.test.ts",
+        "apps/gateway/test/execution-snapshot-boot.test.ts",
+        "apps/gateway/test/probe-worker.test.ts",
+        "apps/gateway/test/thread-instructions.test.ts",
+        "apps/gateway/src/instruction-snapshots.ts",
+        "apps/gateway/src/execution-snapshot.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/source",
+      "env": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/tmp",
+        "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b-thread-instructions-impl-20261114/run/mpl-cache"
+      },
+      "inheritedEnvironment": false,
+      "exitCode": 0,
+      "seconds": 3.035
+    }
+  },
+  "sourceBefore": {
+    "apps/gateway/src/workspaces.ts": "10ed3ee918577e5f7091df8869ed43ab203cb1ae005a486117f0c216ae8b8979",
+    "apps/gateway/src/codex-home.ts": "9ee930fbcdeaffad363b507f41e21568222874b9fb24f9582598131926c31c55",
+    "apps/gateway/src/worker.ts": "8d01059cc4f238cb1cdd15e5ea3cec66b4bce2af399f9463686011398f0dab82",
+    "apps/gateway/src/conventions.ts": "3015d2ab2eb26f6a64d6d560bc25e7bbae3bb4088511dfaabb011313a9ae5781",
+    "apps/gateway/src/runtime-identity.ts": "0f6033a2b0933b6124a92a842a2058582f03b3cc50c7f2126b014797ea221e6e",
+    "apps/gateway/test/runtime-identity.test.ts": "95b4cd93fb9eb66f46da11783d4e4cd26d24d9ac34af790ecfd2cd4002039a87",
+    "apps/gateway/test/execution-snapshot-boot.test.ts": "38d21e7939a2a08b03be570c31aaefe92991d57ec86de8eb4833fce2bdcceb1f",
+    "apps/gateway/test/probe-worker.test.ts": "dca926b602a7ce40fd285e20b0b658fa24a4a9246d37af903945755d0323a606",
+    "apps/gateway/test/thread-instructions.test.ts": "68e1ae8821640317d71e27a0181a050231f4e992c19b61e7341769c7cf9b1206",
+    "apps/gateway/src/instruction-snapshots.ts": "60a24172ee82e21ec40b92fda4f698813f86d996ca2c29d10f552b7e3c2e5d8d",
+    "apps/gateway/src/execution-snapshot.ts": "ac008d7791f32b2184720b151afdbf89493d72a101336148a927fc5bba43ddeb"
+  },
+  "sourceAfter": {
+    "apps/gateway/src/workspaces.ts": "10ed3ee918577e5f7091df8869ed43ab203cb1ae005a486117f0c216ae8b8979",
+    "apps/gateway/src/codex-home.ts": "9ee930fbcdeaffad363b507f41e21568222874b9fb24f9582598131926c31c55",
+    "apps/gateway/src/worker.ts": "8d01059cc4f238cb1cdd15e5ea3cec66b4bce2af399f9463686011398f0dab82",
+    "apps/gateway/src/conventions.ts": "3015d2ab2eb26f6a64d6d560bc25e7bbae3bb4088511dfaabb011313a9ae5781",
+    "apps/gateway/src/runtime-identity.ts": "0f6033a2b0933b6124a92a842a2058582f03b3cc50c7f2126b014797ea221e6e",
+    "apps/gateway/test/runtime-identity.test.ts": "95b4cd93fb9eb66f46da11783d4e4cd26d24d9ac34af790ecfd2cd4002039a87",
+    "apps/gateway/test/execution-snapshot-boot.test.ts": "38d21e7939a2a08b03be570c31aaefe92991d57ec86de8eb4833fce2bdcceb1f",
+    "apps/gateway/test/probe-worker.test.ts": "dca926b602a7ce40fd285e20b0b658fa24a4a9246d37af903945755d0323a606",
+    "apps/gateway/test/thread-instructions.test.ts": "68e1ae8821640317d71e27a0181a050231f4e992c19b61e7341769c7cf9b1206",
+    "apps/gateway/src/instruction-snapshots.ts": "60a24172ee82e21ec40b92fda4f698813f86d996ca2c29d10f552b7e3c2e5d8d",
+    "apps/gateway/src/execution-snapshot.ts": "ac008d7791f32b2184720b151afdbf89493d72a101336148a927fc5bba43ddeb"
+  },
+  "sourceDrift": [],
+  "remoteProviderRequests": 0,
+  "privateBaseline": "NOT_RUN",
+  "strictTypeOnlyProof": {
+    "identicalEmittedJS": true
+  },
+  "finalTargets": {
+    "apps/gateway/src/workspaces.ts": {
+      "beforeSHA256": "05ef803d131258efc66c601e98294a356c58ff16d328bb19352dde9a754349ec",
+      "sha256": "10ed3ee918577e5f7091df8869ed43ab203cb1ae005a486117f0c216ae8b8979"
+    },
+    "apps/gateway/src/codex-home.ts": {
+      "beforeSHA256": "457229ae04fb66b5afdb634cef74c28c3e4562c5fa968df578e22d4b5cc0955f",
+      "sha256": "9ee930fbcdeaffad363b507f41e21568222874b9fb24f9582598131926c31c55"
+    },
+    "apps/gateway/src/worker.ts": {
+      "beforeSHA256": "1364363eef96116ca2b42f0cfe7149569022025bfbfa131f428df83046244195",
+      "sha256": "8d01059cc4f238cb1cdd15e5ea3cec66b4bce2af399f9463686011398f0dab82"
+    },
+    "apps/gateway/src/conventions.ts": {
+      "beforeSHA256": "72dc7e985a2e87256c0e7cfc8fee745d127cafacdbcc9690071fe05908451315",
+      "sha256": "23607ddeb6f960f5d62345b837137e0c6ecaebadda77c51f1d4f602c336459e9"
+    },
+    "apps/gateway/src/runtime-identity.ts": {
+      "beforeSHA256": "3101b876ec92066e279a69eae2a126841ff0e0a4093004767578bcdba4ecbfe2",
+      "sha256": "0f6033a2b0933b6124a92a842a2058582f03b3cc50c7f2126b014797ea221e6e"
+    },
+    "apps/gateway/test/runtime-identity.test.ts": {
+      "beforeSHA256": "d973389d3652c4833b24076d931fb7113cfaddcc9fbc6bca465093c2b1c12772",
+      "sha256": "95b4cd93fb9eb66f46da11783d4e4cd26d24d9ac34af790ecfd2cd4002039a87"
+    },
+    "apps/gateway/test/execution-snapshot-boot.test.ts": {
+      "beforeSHA256": "ec24591f67f0486f5413da2daf5dcac0ac790c43e50f23bf5d1cbfd2ffae57cc",
+      "sha256": "38d21e7939a2a08b03be570c31aaefe92991d57ec86de8eb4833fce2bdcceb1f"
+    },
+    "apps/gateway/test/probe-worker.test.ts": {
+      "beforeSHA256": "a85d6f0c79b17f8f5ff8fe518e63481bf4265be7d5a0fcc9bd9f084f2edc3ffe",
+      "sha256": "dca926b602a7ce40fd285e20b0b658fa24a4a9246d37af903945755d0323a606"
+    },
+    "apps/gateway/test/thread-instructions.test.ts": {
+      "beforeSHA256": null,
+      "sha256": "68e1ae8821640317d71e27a0181a050231f4e992c19b61e7341769c7cf9b1206"
+    }
+  },
+  "dependencies": {
+    "apps/gateway/src/execution-snapshot.ts": "ac008d7791f32b2184720b151afdbf89493d72a101336148a927fc5bba43ddeb",
+    "apps/gateway/src/instruction-snapshots.ts": "60a24172ee82e21ec40b92fda4f698813f86d996ca2c29d10f552b7e3c2e5d8d"
+  }
+}

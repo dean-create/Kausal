@@ -1,0 +1,400 @@
+{
+  "scriptSha256": "566a01cb2bb8c71bc9d5c0045d2dc199cb241b32df96feffbbb7f20b81ef9f4b",
+  "bridgeSha256": "3d44183ac4f64a7aa64532d118ad81da714c3d6735ac1278506de8b3b35b5398",
+  "scope": "Bun parent stdio012 only -> Node bridge owns extra3 -> fixed Bun child; builtins/loopback only; no project/Codex/Provider",
+  "rows": [
+    {
+      "i": 0,
+      "workerExit": {
+        "code": 0,
+        "signal": null
+      },
+      "stderrBytes": 0,
+      "row": {
+        "candidate": "node-bridge",
+        "i": 0,
+        "host": "bun",
+        "phase": "done",
+        "child": {
+          "parentStdoutFD": null,
+          "bridge": {
+            "runtime": "node-bridge-to-bun",
+            "ready": true,
+            "fd3": 16,
+            "fdClosed": true,
+            "childExited": true,
+            "forced": false
+          },
+          "stderrBytes": 0,
+          "exitCode": 0,
+          "signal": null,
+          "forced": false
+        },
+        "heldFDs": [],
+        "reusePrepared": false,
+        "listenerFD": 4,
+        "reusedDirectFD": false,
+        "before": {
+          "fetch": {
+            "ok": true,
+            "status": 200
+          },
+          "freshHttp": {
+            "ok": true,
+            "status": 200
+          }
+        },
+        "gcHeldRequested": true,
+        "held": {
+          "childAlive": true,
+          "channelAlive": true,
+          "finalized": {
+            "child": false,
+            "channel": false
+          },
+          "checks": {
+            "fetch": {
+              "ok": true,
+              "status": 200
+            },
+            "freshHttp": {
+              "ok": true,
+              "status": 200
+            }
+          },
+          "server": {
+            "stopCalled": false,
+            "stoppedFlag": null,
+            "listening": true,
+            "closeEvents": 0,
+            "serverErrors": []
+          }
+        },
+        "releasePasses": [
+          {
+            "pass": 0,
+            "gcRequested": true,
+            "childAlive": false,
+            "channelAlive": false,
+            "finalized": {
+              "child": true,
+              "channel": true
+            }
+          },
+          {
+            "pass": 1,
+            "gcRequested": true,
+            "childAlive": false,
+            "channelAlive": false,
+            "finalized": {
+              "child": true,
+              "channel": true
+            }
+          },
+          {
+            "pass": 2,
+            "gcRequested": true,
+            "childAlive": false,
+            "channelAlive": false,
+            "finalized": {
+              "child": true,
+              "channel": true
+            }
+          }
+        ],
+        "after": {
+          "checks": {
+            "fetch": {
+              "ok": true,
+              "status": 200
+            },
+            "freshHttp": {
+              "ok": true,
+              "status": 200
+            },
+            "independentNode": {
+              "ok": true,
+              "status": 200
+            }
+          },
+          "childAlive": false,
+          "channelAlive": false,
+          "finalized": {
+            "child": true,
+            "channel": true
+          },
+          "server": {
+            "stopCalled": false,
+            "stoppedFlag": null,
+            "listening": true,
+            "closeEvents": 0,
+            "serverErrors": []
+          },
+          "osListenerFD": 4
+        }
+      }
+    },
+    {
+      "i": 1,
+      "workerExit": {
+        "code": 0,
+        "signal": null
+      },
+      "stderrBytes": 0,
+      "row": {
+        "candidate": "node-bridge",
+        "i": 1,
+        "host": "bun",
+        "phase": "done",
+        "child": {
+          "parentStdoutFD": null,
+          "bridge": {
+            "runtime": "node-bridge-to-bun",
+            "ready": true,
+            "fd3": 16,
+            "fdClosed": true,
+            "childExited": true,
+            "forced": false
+          },
+          "stderrBytes": 0,
+          "exitCode": 0,
+          "signal": null,
+          "forced": false
+        },
+        "heldFDs": [],
+        "reusePrepared": false,
+        "listenerFD": 4,
+        "reusedDirectFD": false,
+        "before": {
+          "fetch": {
+            "ok": true,
+            "status": 200
+          },
+          "freshHttp": {
+            "ok": true,
+            "status": 200
+          }
+        },
+        "gcHeldRequested": true,
+        "held": {
+          "childAlive": true,
+          "channelAlive": true,
+          "finalized": {
+            "child": false,
+            "channel": false
+          },
+          "checks": {
+            "fetch": {
+              "ok": true,
+              "status": 200
+            },
+            "freshHttp": {
+              "ok": true,
+              "status": 200
+            }
+          },
+          "server": {
+            "stopCalled": false,
+            "stoppedFlag": null,
+            "listening": true,
+            "closeEvents": 0,
+            "serverErrors": []
+          }
+        },
+        "releasePasses": [
+          {
+            "pass": 0,
+            "gcRequested": true,
+            "childAlive": false,
+            "channelAlive": false,
+            "finalized": {
+              "child": true,
+              "channel": true
+            }
+          },
+          {
+            "pass": 1,
+            "gcRequested": true,
+            "childAlive": false,
+            "channelAlive": false,
+            "finalized": {
+              "child": true,
+              "channel": true
+            }
+          },
+          {
+            "pass": 2,
+            "gcRequested": true,
+            "childAlive": false,
+            "channelAlive": false,
+            "finalized": {
+              "child": true,
+              "channel": true
+            }
+          }
+        ],
+        "after": {
+          "checks": {
+            "fetch": {
+              "ok": true,
+              "status": 200
+            },
+            "freshHttp": {
+              "ok": true,
+              "status": 200
+            },
+            "independentNode": {
+              "ok": true,
+              "status": 200
+            }
+          },
+          "childAlive": false,
+          "channelAlive": false,
+          "finalized": {
+            "child": true,
+            "channel": true
+          },
+          "server": {
+            "stopCalled": false,
+            "stoppedFlag": null,
+            "listening": true,
+            "closeEvents": 0,
+            "serverErrors": []
+          },
+          "osListenerFD": 4
+        }
+      }
+    },
+    {
+      "i": 2,
+      "workerExit": {
+        "code": 0,
+        "signal": null
+      },
+      "stderrBytes": 0,
+      "row": {
+        "candidate": "node-bridge",
+        "i": 2,
+        "host": "bun",
+        "phase": "done",
+        "child": {
+          "parentStdoutFD": null,
+          "bridge": {
+            "runtime": "node-bridge-to-bun",
+            "ready": true,
+            "fd3": 16,
+            "fdClosed": true,
+            "childExited": true,
+            "forced": false
+          },
+          "stderrBytes": 0,
+          "exitCode": 0,
+          "signal": null,
+          "forced": false
+        },
+        "heldFDs": [],
+        "reusePrepared": false,
+        "listenerFD": 4,
+        "reusedDirectFD": false,
+        "before": {
+          "fetch": {
+            "ok": true,
+            "status": 200
+          },
+          "freshHttp": {
+            "ok": true,
+            "status": 200
+          }
+        },
+        "gcHeldRequested": true,
+        "held": {
+          "childAlive": true,
+          "channelAlive": true,
+          "finalized": {
+            "child": false,
+            "channel": false
+          },
+          "checks": {
+            "fetch": {
+              "ok": true,
+              "status": 200
+            },
+            "freshHttp": {
+              "ok": true,
+              "status": 200
+            }
+          },
+          "server": {
+            "stopCalled": false,
+            "stoppedFlag": null,
+            "listening": true,
+            "closeEvents": 0,
+            "serverErrors": []
+          }
+        },
+        "releasePasses": [
+          {
+            "pass": 0,
+            "gcRequested": true,
+            "childAlive": false,
+            "channelAlive": false,
+            "finalized": {
+              "child": true,
+              "channel": true
+            }
+          },
+          {
+            "pass": 1,
+            "gcRequested": true,
+            "childAlive": false,
+            "channelAlive": false,
+            "finalized": {
+              "child": true,
+              "channel": true
+            }
+          },
+          {
+            "pass": 2,
+            "gcRequested": true,
+            "childAlive": false,
+            "channelAlive": false,
+            "finalized": {
+              "child": true,
+              "channel": true
+            }
+          }
+        ],
+        "after": {
+          "checks": {
+            "fetch": {
+              "ok": true,
+              "status": 200
+            },
+            "freshHttp": {
+              "ok": true,
+              "status": 200
+            },
+            "independentNode": {
+              "ok": true,
+              "status": 200
+            }
+          },
+          "childAlive": false,
+          "channelAlive": false,
+          "finalized": {
+            "child": true,
+            "channel": true
+          },
+          "server": {
+            "stopCalled": false,
+            "stoppedFlag": null,
+            "listening": true,
+            "closeEvents": 0,
+            "serverErrors": []
+          },
+          "osListenerFD": 4
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+.DS_Store
+node_modules
+.worktrees
+.env
+.idea
+.vscode
+*~
+tmp
+dist
+ts-dist
+.turbo
+/result
+a.out
+target
+.direnv/
+
+# 本地开发与运行产物
+logs/
+.playwright-cli/
+*.bun-build
+.killstata
+results
+.test-logs/
+.tmp-e2e-logs/
+**/__pycache__/
+*.py[cod]
+.pytest_cache
+.venv-dev/
+tsconfig.tsbuildinfo
+killstata_output_*/
+temp_data_for_regression*
+
+# 删除的文件不真删：移入 trash/（加时间戳前缀），不入库
+trash/
+
+# 用户原始数据与私有笔记（不入库）
+data/
+HUMAN.md
+tool.md
+business.md
+
+# 本地试用凭据（绝不入库）
+/token.md
+
+# 根目录 /eval/ 评测集：私有真实数据、运行结果与缓存（绝不入库）
+eval/datasets/private-real/
+eval/results/
+eval/.cache/
+
+# 内部竞品对标、演示录屏草稿与外部通用设计技能（不入库）
+competitor_analysis/
+duibiu.md
+demo/
+.agents/skills/banner-design/
+.agents/skills/brand/
+.agents/skills/design/
+.agents/skills/design-system/
+.agents/skills/slides/
+.agents/skills/ui-styling/
+.agents/skills/ui-ux-pro-max/

@@ -1,0 +1,49 @@
+{
+  "targets": {
+    "apps/gateway/src/worker.ts": {
+      "before": "ce7dc1241472e7fbd3aebc6611caa1c78bf642abfecb1f150ac269e0a8ab5e11",
+      "after": "6967897b98610643149528f7f6ae7c4ea755b781cd40b762af41f5013fd9af1a"
+    },
+    "apps/gateway/test/worker-delivery-scope.test.ts": {
+      "before": null,
+      "after": "00af596468dad91c0a4553ee8616d62267a25767b0b8c719aeecf678bf97431a"
+    }
+  },
+  "patchSHA256": "0aa4cdad6f582e74c662c5e402eef8d2768305dce8882dd780fed2c1a911ff8a",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "--check",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-delivery-worker-scope-20261114/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-delivery-worker-scope-20261114/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/worker-delivery-scope.test.ts"
+      ],
+      "exit": 0,
+      "seconds": 0.043
+    }
+  ],
+  "drift": []
+}

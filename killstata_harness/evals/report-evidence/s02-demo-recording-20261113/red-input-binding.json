@@ -1,0 +1,11 @@
+{
+  "run": ".cache/demo-review-binding-copy-o3RPmV",
+  "originalScriptSha": "92afa8d1bba44a69a6397ede11e86ef59153e60cb3fded9b902e861fe3717b1e",
+  "calls": 3,
+  "status": "passed",
+  "reproduction": "reproduced",
+  "expectedInputSha": "c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c",
+  "exportedInputSha": "6257a9cb3f33d5b0b7abdbbbd87f9e57bffa494d260c476767ad6e495e99e2a7",
+  "firstHeader": "Xnit_id,year,x",
+  "acceptedChangedInput": true
+}

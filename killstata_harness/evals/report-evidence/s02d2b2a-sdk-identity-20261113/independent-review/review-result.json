@@ -1,0 +1,33 @@
+{
+  "candidate_pin_sha256": "0e688ea6dcbf7fa2fae77cace97234b4adb49b149c232b86795c9a2071378985",
+  "candidate_pinned_files": 22,
+  "candidate_drift": [],
+  "real_baseline_files": 7,
+  "real_baseline_drift": [],
+  "copied_source_drift": [],
+  "rpc_outside_declared_changes_verbatim": true,
+  "pure_tests": {
+    "pass": 15,
+    "fail": 0,
+    "assertions": 118
+  },
+  "independent_tests": {
+    "pass": 3,
+    "fail": 0,
+    "assertions": 19
+  },
+  "sealed_init_evidence": {
+    "log_sha256": "bf623346c32c719027ded3f5f1db44e6774c7fc8cd04672d707c1b61dada876e",
+    "serverVersion": "0.166.0",
+    "clientVersion": "0.0.0",
+    "rpcMethods": [
+      "initialize"
+    ],
+    "modelRequests": 0,
+    "childExited": true,
+    "not_rerun_by_reviewer": true
+  },
+  "reviewer_codex_processes_started": 0,
+  "reviewer_provider_requests": 0,
+  "independent_test_sha256": "55db6a5290468b4710fb4dbf2937edceda43f19b96ce26e17e4d81c65b63b4bb"
+}

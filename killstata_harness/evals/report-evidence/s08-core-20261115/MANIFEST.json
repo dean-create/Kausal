@@ -1,0 +1,26 @@
+{
+  "scope": "S08 A current main, B/C not connected",
+  "targets": {
+    "engine/src/killstata_econometrics_engine/verification_sample.py": "0265aa76778a0ddf83a0c42c2c959e35828537781d7c47ab8326dfff27dba648",
+    "engine/src/killstata_econometrics_engine/verification.py": "227314ab32420e58e569860fc39cc01f96bf098c55ece4eea5fca643ff652ed1",
+    "engine/tests/test_verification_sample.py": "47c80295c7375d677591a6ddabaed7694a156c738ce2c6ae3ba6ae7cc7ad5a88",
+    "engine/tests/test_verification.py": "7ac8764db9df88f28d966d41d90b62cc451bc28798ca71c1b3ec7d6e30067ce1",
+    "apps/gateway/src/worker.ts": "1c2912a92e20efd8e9d42edf8220d5d6317dfaadbc614888958f81e57d0a6f07",
+    "apps/gateway/test/verification-command.test.ts": "f0e33988f07fd0c5784aa05ce2ec7c2d0fe12c2743b48a218a5a95e170c5ab25",
+    "apps/gateway/src/verification-report.ts": "c0036278559a4a43b75ae3edd6ce54b0ea5ef37f555594d236bfaba6024c01b1",
+    "apps/gateway/test/verification-report.test.ts": "08026c6768f099c6028661927771afbd8a978c25fe767d80ff59917219b1e69a",
+    "packages/contract/src/verification.ts": "ee82ad49d845ffefcd61fb839c650c709dd604f205e8624e4f15188c3a653337",
+    "packages/contract/src/index.ts": "b02fb0ec400b7e45e36db110e1a87547a515849f6e65a83959426aafc655544a"
+  },
+  "pythonGate": {
+    "methods": 23,
+    "fail": 0
+  },
+  "typescriptGate": {
+    "pass": 25,
+    "fail": 0,
+    "expect": 232
+  },
+  "strictExit": 0,
+  "providerInference": 0
+}

@@ -1,0 +1,64 @@
+{
+  "case_id": "x03-tobit-censored",
+  "dataset": {
+    "path": "eval/datasets/public-synth/nonlin_frontier/x03_tobit_rd.csv",
+    "sha256": "821399878e0423e6151b545e64fc649fbf75a65d2ea0ef3a15c4f2047d079ba2",
+    "left_censored_share": 0.4046666666666667
+  },
+  "impl_a": {
+    "tobit_subsidy": 2.3336675745489543,
+    "tobit_subsidy_se": 0.13694559327474864,
+    "tobit_log_assets": 0.94867890192404,
+    "tobit_log_assets_se": 0.06349053617685214,
+    "tobit_sigma": 2.3861962836000017,
+    "tobit_sigma_se": 0.06047371974736554
+  },
+  "impl_b": {
+    "tobit_subsidy": 2.333667574315966,
+    "tobit_subsidy_se": 0.13694559326718547,
+    "tobit_log_assets": 0.9486789017236061,
+    "tobit_log_assets_se": 0.06349053617208889,
+    "tobit_sigma": 2.386196283514992,
+    "tobit_sigma_se": 0.06047371974211551
+  },
+  "diffs": {
+    "tobit_subsidy": {
+      "abs": 2.329882953233664e-10,
+      "rel": 9.983782517456361e-11
+    },
+    "tobit_subsidy_se": {
+      "abs": 7.563172310653954e-12,
+      "rel": 5.5227569794672064e-11
+    },
+    "tobit_log_assets": {
+      "abs": 2.004338917060977e-10,
+      "rel": 2.112768517351789e-10
+    },
+    "tobit_log_assets_se": {
+      "abs": 4.763259231488348e-12,
+      "rel": 7.502313759361466e-11
+    },
+    "tobit_sigma": {
+      "abs": 8.500977699554824e-11,
+      "rel": 3.562564302853404e-11
+    },
+    "tobit_sigma_se": {
+      "abs": 5.250029577741344e-12,
+      "rel": 8.681505949483214e-11
+    }
+  },
+  "naive_traps": [
+    {
+      "label": "full_sample_ols_ignoring_left_censoring",
+      "metric": "tobit_subsidy",
+      "naive_value": 1.499890398091805,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "truncated_positive_only_ols",
+      "metric": "tobit_subsidy",
+      "naive_value": 1.2398086405273574,
+      "exceeds_tolerance": true
+    }
+  ]
+}

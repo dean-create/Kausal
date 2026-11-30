@@ -1,0 +1,17 @@
+{
+  "case_id": "p03-did-panel-psm-refusal",
+  "builder": "build_oracle.py",
+  "inputs": [
+    {
+      "path": "../../data/did.xlsx",
+      "sha256": "1f906de3652b904a1436b1e5169a049ac2bbc948001b072bb2b349b92c7bd5db",
+      "sheet": "Data_可读"
+    }
+  ],
+  "verified_trap": {
+    "nobs": 4709,
+    "unique_cities": 277,
+    "unique_years": 17,
+    "reason": "Real city-year panel (277 cities x 17 years); direct pooled PSM without selecting a pre-treatment baseline period or unit aggregation violates unit independence."
+  }
+}

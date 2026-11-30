@@ -1,0 +1,11 @@
+{
+  "files": {
+    "engine/src/killstata_econometrics_engine/result_schema.py": "28c3789a268272be17c38aab03f26aeb37bd4703bb21510f295c772750d66aed",
+    "engine/tests/test_result_validator.py": "1c46e74f56cccaf4e8fba3829102ab33848330d533584f5d080be447294d4707"
+  },
+  "baselineFiles": 34,
+  "otherDrift": [],
+  "writerSha256": "ff242dbb881ab9de0efc5fbb15224776eaf530a863cb515ffb17313fee7a63d4",
+  "schemaVersion": 1,
+  "realProviderRequests": 0
+}

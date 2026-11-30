@@ -1,0 +1,22 @@
+{
+  "cmd": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./apps/gateway/test/runtime-identity.test.ts",
+    "-t",
+    "\u56fa\u5b9aTarget\u5b9e\u9645\u65b0\u589e\u56db\u6e90",
+    "--timeout",
+    "15000"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/runtime-baseline/source",
+  "env": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/tmp",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+  },
+  "exit": 1,
+  "elapsed": 15.72923493385315
+}

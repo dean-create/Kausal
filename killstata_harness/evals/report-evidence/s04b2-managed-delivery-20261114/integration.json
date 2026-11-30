@@ -1,0 +1,40 @@
+{
+  "targets": {
+    "apps/gateway/src/managed-delivery.ts": {
+      "before": null,
+      "after": "504602ed15dab05d5d28f8b94fd1d8cbba61e7e3c6845ded2cd2a9a0eb949bfd"
+    },
+    "apps/gateway/test/managed-delivery.test.ts": {
+      "before": null,
+      "after": "5466b420d60f5d70985c751b486defc08ba606e7b7db6147f0049803a659ec65"
+    }
+  },
+  "patchSHA256": "a73235cffb4e86576aae5e92813d0a0565b56bacf02bf15ff6b992d11d88bca9",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "--check",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-delivery-impl-20261114/managed-delivery.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-delivery-impl-20261114/managed-delivery.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    }
+  ],
+  "drift": [],
+  "root_validation": "caller integration pending; author6/45 independent7/57 limitedstrict0"
+}

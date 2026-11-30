@@ -1,0 +1,403 @@
+--- evals/runner/budget.ts
++++ evals/runner/budget.ts
+@@ -10,7 +10,7 @@
+ export type Reservation = BudgetRequest & { reservationTokens: number; seq: number }
+ export type SettlementInput = { outcome: "completed" | "incomplete" | "unknown"; rawUsage?: unknown; reason?: string }
+ export type Settlement = { outcome: "completed" | "incomplete" | "unknown"; usage: ReportedUsage | null; reason?: string; seq: number }
+-export type BudgetSnapshot = { ownerId: string; limit: number; seq: number; knownSpent: number; outstandingReservation: number; availableTokens: number | null; blocked: boolean; blockedReasons: string[]; requestCount: number; batches: (BatchGrant & { usedRequests: number })[]; requests: (Reservation & { status: "pending" | Settlement["outcome"]; settlement?: Settlement })[] }
++export type BudgetSnapshot = { ownerId: string; limit: number | null; seq: number; knownSpent: number; outstandingReservation: number; availableTokens: number | null; blocked: boolean; blockedReasons: string[]; requestCount: number; batches: (BatchGrant & { usedRequests: number })[]; requests: (Reservation & { status: "pending" | Settlement["outcome"]; settlement?: Settlement })[] }
+ type Tracked = { reservation: Reservation; settlement?: Settlement }
+ type Row = Record<string, any>
+ const SCHEMA = "killstata_experiment_budget"
+@@ -67,21 +67,21 @@
+   private poisoned = false
+   private closed = false
+   private fileStamp = ""
+-  private constructor(private directory: string, private ownerId: string, private limit: number, private fd: number, private lock: ReturnType<typeof claim>) { this.file = path.join(directory, "ledger.jsonl") }
++  private constructor(private directory: string, private ownerId: string, private limit: number | null, private fd: number, private lock: ReturnType<typeof claim>) { this.file = path.join(directory, "ledger.jsonl") }
+ 
+-  static create(directory: string, options: { ownerId: string; limit: number }): void {
+-    if (!id(options.ownerId) || !positive(options.limit)) fail("INVALID_INPUT", "Invalid budget owner header")
++  static create(directory: string, options: { ownerId: string; limit: number | null }): void {
++    if (!id(options.ownerId) || options.limit !== null && !positive(options.limit)) fail("INVALID_INPUT", "Invalid budget owner header")
+     const root = path.resolve(directory)
+     try { lstatSync(root) } catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; mkdirSync(root, { mode: 0o700 }) }
+     rootPath(root)
+     if (readdirSync(root).length) fail("OWNER_EXISTS", "Budget initialization requires a new or empty owned directory")
+     chmodSync(root, 0o700)
+     const fd = openSync(path.join(root, "ledger.jsonl"), "wx", 0o600)
+-    try { writeAll(fd, Buffer.from(JSON.stringify({ schema: SCHEMA, version: 1, seq: 0, at: Date.now(), kind: "owner", ownerId: options.ownerId, limit: options.limit }) + "\n")) }
++    try { writeAll(fd, Buffer.from(JSON.stringify({ schema: SCHEMA, version: options.limit === null ? 2 : 1, seq: 0, at: Date.now(), kind: "owner", ownerId: options.ownerId, limit: options.limit }) + "\n")) }
+     finally { closeSync(fd) }
+   }
+-  static open(directory: string, options: { expectedOwnerId: string; expectedLimit: number }): BudgetOwner {
+-    if (!id(options.expectedOwnerId) || !positive(options.expectedLimit)) fail("INVALID_INPUT", "Invalid expected budget owner")
++  static open(directory: string, options: { expectedOwnerId: string; expectedLimit: number | null }): BudgetOwner {
++    if (!id(options.expectedOwnerId) || options.expectedLimit !== null && !positive(options.expectedLimit)) fail("INVALID_INPUT", "Invalid expected budget owner")
+     const root = rootPath(directory), gate = claim(path.join(root, ".opening.lock"), options.expectedOwnerId)
+     let lock: ReturnType<typeof claim> | undefined, fd: number | undefined
+     try {
+@@ -116,7 +116,11 @@
+   }
+   private live() { if (this.closed) fail("CLOSED", "Budget owner is closed"); if (this.poisoned) fail("WRITE_FAILED", "Budget persistence failed; owner is halted") }
+   private ready() { this.live(); if (this.blocked.size) fail("HALTED", "Budget owner has unresolved or conflicting usage") }
+-  private outstanding() { return [...this.requests.values()].reduce((n, r) => n + (!r.settlement || r.settlement.outcome === "unknown" ? r.reservation.reservationTokens : 0), 0) }
++  private outstanding() {
++    const total = [...this.requests.values()].reduce((n, r) => n + BigInt(!r.settlement || r.settlement.outcome === "unknown" ? r.reservation.reservationTokens : 0), 0n)
++    if (total > BigInt(Number.MAX_SAFE_INTEGER)) fail("RANGE_EXCEEDED", "Outstanding reservations exceed the safe integer range")
++    return Number(total)
++  }
+   private admission(r: BudgetRequest) {
+     if (this.blocked.size) fail("HALTED", "Budget owner is halted")
+     if (this.requests.has(r.requestId)) fail("DUPLICATE_REQUEST", "Request ID has already been reserved")
+@@ -124,7 +128,9 @@
+     if (!grant || r.model !== grant.model || r.endpointId !== grant.endpointId || r.inputBytes > grant.maxInputBytes || r.maxOutputTokens > grant.maxOutputTokens) fail("BATCH_SCOPE", "Request exceeds the approved batch scope")
+     const used = [...this.requests.values()].filter((x) => x.reservation.batchId === r.batchId).length
+     if (used >= grant.maxRequests) fail("BATCH_SCOPE", "Approved batch request count is exhausted")
+-    if (BigInt(this.knownSpent) + BigInt(this.outstanding()) + BigInt(grant.reservationTokens) > BigInt(this.limit)) fail("LIMIT_EXCEEDED", "Insufficient remaining budget for the approved reservation")
++    const reservedTotal = BigInt(this.knownSpent) + BigInt(this.outstanding()) + BigInt(grant.reservationTokens)
++    if (this.limit !== null && reservedTotal > BigInt(this.limit)) fail("LIMIT_EXCEEDED", "Insufficient remaining budget for the approved reservation")
++    if (this.limit === null && reservedTotal > BigInt(Number.MAX_SAFE_INTEGER)) fail("RANGE_EXCEEDED", "Approved reservation exceeds the safe integer accounting range")
+     return grant
+   }
+   private apply(row: Row) {
+@@ -148,10 +154,10 @@
+           settled = { outcome: "unknown", usage: null, reason: row.reason, seq: row.seq }; this.blocked.add("unknown_usage")
+         } else {
+           const usage = normalizedUsage(row.usage)
+-          if (!usage || !uint(this.knownSpent + usage.total)) fail("CORRUPT_LEDGER", "Invalid known usage")
++          if (!usage || BigInt(this.knownSpent) + BigInt(usage.total) > BigInt(Number.MAX_SAFE_INTEGER)) fail("CORRUPT_LEDGER", "Invalid known usage")
+           settled = { outcome: row.outcome, usage, seq: row.seq }; this.knownSpent += usage.total
+           if (usage.total > request.reservation.reservationTokens) this.blocked.add("reservation_exceeded")
+-          if (this.knownSpent + this.outstanding() - request.reservation.reservationTokens > this.limit) this.blocked.add("limit_exceeded")
++          if (this.limit !== null && BigInt(this.knownSpent) + BigInt(this.outstanding()) - BigInt(request.reservation.reservationTokens) > BigInt(this.limit)) this.blocked.add("limit_exceeded")
+         }
+         request.settlement = settled; return
+       }
+@@ -173,7 +179,7 @@
+         if (!line || line.length > 65536) fail("CORRUPT_LEDGER", "Invalid budget ledger line")
+         let row: Row
+         try { row = JSON.parse(line) } catch { fail("CORRUPT_LEDGER", "Invalid budget ledger JSON; no bytes removed") }
+-        if (!obj(row) || row.schema !== SCHEMA || row.version !== 1 || row.seq !== expectedSeq || !uint(row.at)) fail("CORRUPT_LEDGER", "Budget ledger schema or sequence is invalid")
++        if (!obj(row) || row.schema !== SCHEMA || row.version !== (this.limit === null ? 2 : 1) || row.seq !== expectedSeq || !uint(row.seq) || !uint(row.at)) fail("CORRUPT_LEDGER", "Budget ledger schema or sequence is invalid")
+         if (expectedSeq === 0) {
+           if (row.kind !== "owner" || row.ownerId !== this.ownerId || row.limit !== this.limit) fail("OWNER_MISMATCH", "Budget owner ID or limit does not match the fixed control owner")
+         } else this.apply(row)
+@@ -186,7 +192,8 @@
+   }
+   private append(kind: string, fields: Row) {
+     this.live()
+-    const row = { schema: SCHEMA, version: 1, seq: this.seq + 1, at: Date.now(), kind, ...fields }
++    if (this.limit === null && !uint(this.seq + 1)) fail("RANGE_EXCEEDED", "Budget sequence exceeds the safe integer range")
++    const row = { schema: SCHEMA, version: this.limit === null ? 2 : 1, seq: this.seq + 1, at: Date.now(), kind, ...fields }
+     try {
+       if (!readSmall(path.join(this.directory, ".writer.lock")).equals(this.lock.bytes)) throw Error("writer lock changed")
+       const pathStat = lstatSync(this.file), openStat = fstatSync(this.fd)
+@@ -212,7 +219,7 @@
+     if (!request) { this.append("halt", { reason: "unreserved_settlement" }); fail("UNKNOWN_REQUEST", "Cannot settle an unreserved request") }
+     const value: SettlementInput = obj(input) && ["completed", "incomplete", "unknown"].includes(input.outcome) ? input : { outcome: "unknown", reason: "invalid_settlement" }
+     const usage = value.outcome === "unknown" ? undefined : parseReportedUsage(value.rawUsage)
+-    const proposed: Omit<Settlement, "seq"> = usage && (request.settlement !== undefined || uint(this.knownSpent + usage.total))
++    const proposed: Omit<Settlement, "seq"> = usage && (request.settlement !== undefined || BigInt(this.knownSpent) + BigInt(usage.total) <= BigInt(Number.MAX_SAFE_INTEGER))
+       ? { outcome: value.outcome as "completed" | "incomplete", usage }
+       : { outcome: "unknown", usage: null, reason: safeReason(value.reason, value.outcome === "unknown" ? "unknown_final_usage" : "missing_or_invalid_usage") }
+     if (request.settlement) {
+@@ -225,7 +232,7 @@
+   }
+   snapshot(): BudgetSnapshot {
+     const outstandingReservation = this.outstanding(), blocked = this.blocked.size > 0 || this.poisoned
+-    return structuredClone({ ownerId: this.ownerId, limit: this.limit, seq: this.seq, knownSpent: this.knownSpent, outstandingReservation, availableTokens: blocked ? null : this.limit - this.knownSpent - outstandingReservation, blocked, blockedReasons: [...this.blocked], requestCount: this.requests.size,
++    return structuredClone({ ownerId: this.ownerId, limit: this.limit, seq: this.seq, knownSpent: this.knownSpent, outstandingReservation, availableTokens: blocked || this.limit === null ? null : this.limit - this.knownSpent - outstandingReservation, blocked, blockedReasons: [...this.blocked], requestCount: this.requests.size,
+       batches: [...this.grants.values()].map((grant) => ({ ...grant, usedRequests: [...this.requests.values()].filter((r) => r.reservation.batchId === grant.batchId).length })),
+       requests: [...this.requests.values()].map((r) => ({ ...r.reservation, status: r.settlement?.outcome ?? "pending", ...(r.settlement ? { settlement: r.settlement } : {}) })) })
+   }
+--- evals/runner/experiment.ts
++++ evals/runner/experiment.ts
+@@ -8,10 +8,10 @@
+ import type { QuestionCard } from "../../packages/contract/src"
+ 
+ export const PLAN_OWNER_ID = "harness-local-web-2026-11-13"
+-export const PLAN_LIMIT = 10_000_000
++export const PLAN_LIMIT = null
+ // 只计算路径，不初始化真实owner；跨源码/frozen副本保持同一宿主控制目录。
+ export const PLAN_CONTROL_DIR = path.join(homedir(), ".killstata-harness/eval-control", PLAN_OWNER_ID)
+-export type ExperimentPolicy = { sourceRoot: string; controlDirectory: string; ownerId: string; limit: number; sourcePaths: string[]; allowedBaseURL: string; now?: () => number }
++export type ExperimentPolicy = { sourceRoot: string; controlDirectory: string; ownerId: string; limit: number | null; sourcePaths: string[]; allowedBaseURL: string; now?: () => number }
+ export type ExperimentPreset = { mainSpecCard: QuestionCard | null; answers: { match: string; answer: string }[]; readSpecs: Record<string, unknown> }
+ export type ExperimentCase = { id: string; directory: string; reps: number; files: Record<string, string>; preset: ExperimentPreset }
+ export type ExperimentManifest = { schema: "killstata_experiment_manifest"; version: 1; experimentId: string; batchId: string; provider: "deepseek"; createdAt: number; expiresAt: number; sourcePins: Record<string, string>; scorer: { path: string; sha256: string; version: string }; roles: string[]; model: string; baseURL: string; maxRequests: number; maxInputBytes: number; maxOutputTokens: number; reservationTokens: number; estimatedTokens: number; stopConditions: { unknownUsage: "stop"; provider402: "stop"; scopeViolation: "stop"; caseFailure: "stop" }; cases: ExperimentCase[] }
+@@ -70,6 +70,7 @@
+   return Object.keys(v.readSpecs).every(relative)
+ }
+ export function createExperimentFactory(rawPolicy: ExperimentPolicy) {
++  need(rawPolicy.limit === null || uint(rawPolicy.limit) && rawPolicy.limit > 0, "SCOPE", "Invalid experiment owner limit")
+   const policy = { ...rawPolicy, sourcePaths: [...rawPolicy.sourcePaths], sourceRoot: path.resolve(rawPolicy.sourceRoot), controlDirectory: path.resolve(rawPolicy.controlDirectory) }
+   const now = policy.now ?? Date.now
+   function inspect(manifestPath: string, approvalPath: string) {
+@@ -83,7 +84,7 @@
+     need(obj(m.sourcePins) && JSON.stringify(Object.entries(m.sourcePins).sort()) === JSON.stringify(Object.entries(captureExperimentSourcePins(policy)).sort()), "STALE_SOURCE", "Source pins do not match the approved source")
+     need(obj(m.scorer) && relative(m.scorer.path) && sha(m.scorer.sha256) && m.sourcePins[m.scorer.path] === m.scorer.sha256 && text(m.scorer.version), "SCORER", "Scorer version and source pin are required")
+     need(Array.isArray(m.roles) && m.roles.length > 0 && m.roles.every(id) && new Set(m.roles).size === m.roles.length && text(m.model) && canonicalURL(m.baseURL) === canonicalURL(policy.allowedBaseURL), "SCOPE", "Unapproved model provider or endpoint scope")
+-    need([m.maxRequests, m.maxOutputTokens, m.reservationTokens, m.estimatedTokens].every((n) => uint(n) && n > 0) && uint(m.maxInputBytes) && m.maxOutputTokens <= m.reservationTokens && m.estimatedTokens <= policy.limit, "SCOPE", "Invalid request or token reservation limits")
++    need([m.maxRequests, m.maxOutputTokens, m.reservationTokens, m.estimatedTokens].every((n) => uint(n) && n > 0) && uint(m.maxInputBytes) && m.maxOutputTokens <= m.reservationTokens && (policy.limit === null || m.estimatedTokens <= policy.limit), "SCOPE", "Invalid request or token reservation limits")
+     need(obj(m.stopConditions) && ["unknownUsage", "provider402", "scopeViolation", "caseFailure"].every((key) => m.stopConditions[key] === "stop"), "SCOPE", "Required experiment stop conditions are missing")
+     need(Array.isArray(m.cases) && m.cases.length > 0 && new Set(m.cases.map((c: any) => c.id)).size === m.cases.length, "CASE", "Approved cases must be nonempty and unique")
+     const cases = new Map<string, { scope: ExperimentCase; files: Record<string, Buffer>; spec: any }>()
+@@ -123,7 +124,7 @@
+       try {
+         const registered = owner.snapshot().batches.find((b) => b.batchId === grant.batchId)
+         need(registered && Object.keys(grant).every((k) => (registered as any)[k] === (grant as any)[k]), "UNAPPROVED", "Batch grant must be prepared by the trusted parent first")
+-        const ready = () => { const view = owner.snapshot(); need(!view.blocked && view.availableTokens !== null && view.availableTokens >= grant.reservationTokens && view.batches.find((b) => b.batchId === grant.batchId)!.usedRequests < grant.maxRequests, "HALTED", "Experiment owner is blocked or exhausted") }
++        const ready = () => { const view = owner.snapshot(); need(!view.blocked && (view.limit === null || view.availableTokens !== null && view.availableTokens >= grant.reservationTokens) && view.batches.find((b) => b.batchId === grant.batchId)!.usedRequests < grant.maxRequests, "HALTED", "Experiment owner is blocked or exhausted") }
+         ready()
+         const runs = path.join(policy.controlDirectory, "runs")
+         try { mkdirSync(runs, { mode: 0o700 }) } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e }
+--- evals/runner/budget-uncapped.test.ts
++++ evals/runner/budget-uncapped.test.ts
+@@ -0,0 +1,125 @@
++import { expect, test } from "bun:test"
++import { closeSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
++import path from "node:path"
++import { BudgetOwner } from "./budget"
++
++const ROOT = path.resolve(import.meta.dir, "../.."), ownerId = "synthetic-uncapped-owner"
++const control = () => mkdtempSync(path.join(ROOT, ".cache/budget-uncapped-"))
++const expected = (expectedLimit: number | null = null) => ({ expectedOwnerId: ownerId, expectedLimit })
++const grant = (extra: object = {}) => ({ batchId: "batch-1", manifestSha256: "a".repeat(64), approvalRef: "synthetic-user-authorization", model: "fake-model", endpointId: "fake-loopback", maxRequests: 2, maxInputBytes: 1000, maxOutputTokens: 20, reservationTokens: 6_000_000, ...extra })
++const request = (requestId = "r1", extra: object = {}) => ({ requestId, batchId: "batch-1", experimentId: "experiment-1", role: "primary", model: "fake-model", endpointId: "fake-loopback", inputBytes: 100, maxOutputTokens: 20, ...extra })
++const known = (total = 6_000_000) => ({ outcome: "completed" as const, rawUsage: { prompt_tokens: total - 1, completion_tokens: 1, total_tokens: total } })
++function fresh() { const dir = control(); BudgetOwner.create(dir, { ownerId, limit: null }); return { dir, owner: BudgetOwner.open(dir, expected()) } }
++const ledger = (dir: string) => path.join(dir, "ledger.jsonl")
++
++test("显式null用v2持久累计超过旧10M，同owner跨批次与重开不归零", () => {
++  const { dir, owner } = fresh()
++  owner.registerBatch(grant())
++  for (const id of ["r1", "r2"]) { owner.reserve(request(id)); owner.settle(id, known()) }
++  expect(owner.snapshot()).toMatchObject({ limit: null, knownSpent: 12_000_000, availableTokens: null, outstandingReservation: 0, blocked: false })
++  expect(() => owner.reserve(request("over-count"))).toThrow()
++  const before = readFileSync(ledger(dir), "utf8"); owner.settle("r2", known()); expect(readFileSync(ledger(dir), "utf8")).toBe(before)
++  owner.close()
++  const reopened = BudgetOwner.open(dir, expected())
++  try {
++    reopened.registerBatch(grant({ batchId: "batch-2" })); reopened.reserve(request("r3", { batchId: "batch-2", experimentId: "experiment-2" })); reopened.settle("r3", known())
++    expect(reopened.snapshot()).toMatchObject({ knownSpent: 18_000_000, requestCount: 3, blocked: false })
++    expect(reopened.snapshot().batches.map((b) => b.usedRequests)).toEqual([2, 1])
++    expect(readFileSync(ledger(dir), "utf8").trim().split("\n").every((line) => JSON.parse(line).version === 2)).toBe(true)
++  } finally { reopened.close() }
++})
++
++test("null pending重开转unknown保预留，并拒同owner新批次；重复unknown幂等", () => {
++  const { dir, owner } = fresh(); owner.registerBatch(grant()); owner.reserve(request()); owner.close()
++  const reopened = BudgetOwner.open(dir, expected())
++  try {
++    expect(reopened.snapshot()).toMatchObject({ knownSpent: 0, outstandingReservation: 6_000_000, availableTokens: null, blocked: true, blockedReasons: ["unknown_usage"] })
++    const before = readFileSync(ledger(dir), "utf8")
++    reopened.settle("r1", { outcome: "unknown", reason: "recovered_pending" })
++    expect(readFileSync(ledger(dir), "utf8")).toBe(before)
++    expect(() => reopened.registerBatch(grant({ batchId: "new-batch" }))).toThrow()
++    expect(() => reopened.reserve(request("new", { experimentId: "new-experiment" }))).toThrow()
++  } finally { reopened.close() }
++})
++
++test("null仍校验范围/重复request，并持久阻断冲突usage及超预留", () => {
++  for (const mode of ["conflict", "over-reservation"] as const) {
++    const { dir, owner } = fresh(); owner.registerBatch(grant())
++    for (const extra of [{ batchId: "other" }, { model: "other" }, { endpointId: "other" }, { inputBytes: 1001 }, { maxOutputTokens: 21 }]) expect(() => owner.reserve(request("bad", extra))).toThrow()
++    owner.reserve(request()); expect(() => owner.reserve(request())).toThrow()
++    owner.settle("r1", known(mode === "conflict" ? 100 : 6_000_001))
++    if (mode === "conflict") expect(() => owner.settle("r1", known(101))).toThrow()
++    expect(owner.snapshot()).toMatchObject({ knownSpent: mode === "conflict" ? 100 : 6_000_001, outstandingReservation: 0, blocked: true })
++    owner.close(); const reopened = BudgetOwner.open(dir, expected())
++    try { expect(reopened.snapshot().blocked).toBe(true); expect(() => reopened.reserve(request("next"))).toThrow() } finally { reopened.close() }
++  }
++})
++
++test("仅null或正安全整数有效，缺省/undefined及坏limit不造文件或改旧账", () => {
++  for (const limit of [undefined, NaN, Infinity, true, false, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, "100"]) {
++    const dir = control(); expect(() => BudgetOwner.create(dir, { ownerId, limit } as any)).toThrow()
++    expect(() => BudgetOwner.create(dir, { ownerId } as any)).toThrow()
++  }
++  const { dir, owner } = fresh(); owner.close(); const before = readFileSync(ledger(dir), "utf8")
++  for (const expectedLimit of [undefined, NaN, Infinity, true, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) expect(() => BudgetOwner.open(dir, { expectedOwnerId: ownerId, expectedLimit } as any)).toThrow()
++  expect(() => BudgetOwner.open(dir, { expectedOwnerId: ownerId } as any)).toThrow()
++  expect(readFileSync(ledger(dir), "utf8")).toBe(before)
++})
++
++test("v1有限/v2无总额跨mode、混record或未知version拒绝且保字节", () => {
++  for (const limit of [1000, null]) {
++    const dir = control(); BudgetOwner.create(dir, { ownerId, limit }); const before = readFileSync(ledger(dir), "utf8")
++    expect(JSON.parse(before).version).toBe(limit === null ? 2 : 1)
++    expect(() => BudgetOwner.open(dir, expected(limit === null ? 1000 : null))).toThrow()
++    expect(readFileSync(ledger(dir), "utf8")).toBe(before)
++  }
++  for (const version of [1, 3]) {
++    const { dir, owner } = fresh(); owner.registerBatch(grant()); owner.close()
++    const rows = readFileSync(ledger(dir), "utf8").trim().split("\n").map((s) => JSON.parse(s)); rows[1].version = version
++    const changed = rows.map((r) => JSON.stringify(r)).join("\n") + "\n"; writeFileSync(ledger(dir), changed)
++    expect(() => BudgetOwner.open(dir, expected())).toThrow(); expect(readFileSync(ledger(dir), "utf8")).toBe(changed)
++  }
++  const { dir, owner } = fresh(); owner.close()
++  const unknownHeader = readFileSync(ledger(dir), "utf8").replace('"version":2', '"version":3'); writeFileSync(ledger(dir), unknownHeader)
++  expect(() => BudgetOwner.open(dir, expected())).toThrow(); expect(readFileSync(ledger(dir), "utf8")).toBe(unknownHeader)
++})
++
++test("null的安全整数表示范围仍有限，reserve溢出先拒且不舍入/追加", () => {
++  const { dir, owner } = fresh()
++  try {
++    owner.registerBatch(grant({ reservationTokens: Number.MAX_SAFE_INTEGER })); owner.reserve(request())
++    const before = readFileSync(ledger(dir), "utf8")
++    expect(() => owner.reserve(request("overflow"))).toThrow()
++    expect(readFileSync(ledger(dir), "utf8")).toBe(before)
++    expect(owner.snapshot()).toMatchObject({ outstandingReservation: Number.MAX_SAFE_INTEGER, knownSpent: 0, requestCount: 1, blocked: false })
++  } finally { owner.close() }
++})
++
++test("null累计known溢出降unknown保原已知账/预留，不伪造舍入usage", () => {
++  const { dir, owner } = fresh()
++  owner.registerBatch(grant({ reservationTokens: Number.MAX_SAFE_INTEGER - 1 })); owner.reserve(request()); owner.settle("r1", known(Number.MAX_SAFE_INTEGER - 2))
++  owner.registerBatch(grant({ batchId: "small", maxOutputTokens: 1, reservationTokens: 1 })); owner.reserve(request("r2", { batchId: "small", maxOutputTokens: 1 }))
++  expect(owner.settle("r2", known(4))).toMatchObject({ outcome: "unknown", usage: null })
++  expect(owner.snapshot()).toMatchObject({ knownSpent: Number.MAX_SAFE_INTEGER - 2, outstandingReservation: 1, blocked: true })
++  owner.close(); const reopened = BudgetOwner.open(dir, expected())
++  try { expect(reopened.snapshot()).toMatchObject({ knownSpent: Number.MAX_SAFE_INTEGER - 2, outstandingReservation: 1, blocked: true }) } finally { reopened.close() }
++})
++
++test("null seq表示范围溢出在落盘前拒绝", () => {
++  const { dir, owner } = fresh(); const before = readFileSync(ledger(dir), "utf8")
++  try {
++    (owner as unknown as { seq: number }).seq = Number.MAX_SAFE_INTEGER
++    expect(() => owner.registerBatch(grant())).toThrow()
++    expect(readFileSync(ledger(dir), "utf8")).toBe(before)
++    expect(owner.snapshot().seq).toBe(Number.MAX_SAFE_INTEGER)
++  } finally { owner.close() }
++})
++
++test("null写失败保原账且阻断后续reserve", () => {
++  const { dir, owner } = fresh(); owner.registerBatch(grant()); const before = readFileSync(ledger(dir), "utf8")
++  closeSync((owner as unknown as { fd: number }).fd)
++  try {
++    expect(() => owner.reserve(request())).toThrow(); expect(owner.snapshot().blocked).toBe(true)
++    expect(() => owner.reserve(request("next"))).toThrow(); expect(readFileSync(ledger(dir), "utf8")).toBe(before)
++  } finally { owner.close() }
++})
+--- evals/runner/experiment-uncapped.test.ts
++++ evals/runner/experiment-uncapped.test.ts
+@@ -0,0 +1,118 @@
++import { expect, test } from "bun:test"
++import { createHash } from "node:crypto"
++import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
++import path from "node:path"
++import { BudgetOwner } from "./budget"
++import { createExperimentFactory, PLAN_LIMIT, PLAN_OWNER_ID, type ExperimentPolicy } from "./experiment"
++import { startAdapter } from "../../packages/model-adapter/src/server"
++
++const ROOT = path.resolve(import.meta.dir, "../.."), hash = (v: string | Buffer) => createHash("sha256").update(v).digest("hex")
++function fixture(baseURL = "http://127.0.0.1:12345/v1", limit: number | null = null) {
++  const dir = mkdtempSync(path.join(ROOT, ".cache/experiment-uncapped-")), sourceRoot = path.join(dir, "source"), controlDirectory = path.join(dir, "control")
++  mkdirSync(path.join(sourceRoot, "cases/c1"), { recursive: true }); mkdirSync(controlDirectory)
++  writeFileSync(path.join(sourceRoot, "main.ts"), "export const synthetic = true\n"); writeFileSync(path.join(sourceRoot, "score.py"), "print('synthetic')\n")
++  const files = { "case.json": JSON.stringify({ id: "c1", data: [{ name: "data.csv" }] }), "prompt.txt": "synthetic question", "data.csv": "x,y\n1,2\n" }
++  for (const [name, bytes] of Object.entries(files)) writeFileSync(path.join(sourceRoot, "cases/c1", name), bytes)
++  BudgetOwner.create(controlDirectory, { ownerId: "synthetic-uncapped-owner", limit }); mkdirSync(path.join(controlDirectory, "approvals"))
++  let now = 2000
++  const policy: ExperimentPolicy = { sourceRoot, controlDirectory, ownerId: "synthetic-uncapped-owner", limit, sourcePaths: ["main.ts", "score.py"], allowedBaseURL: baseURL, now: () => now }
++  const factory = createExperimentFactory(policy), pins = factory.sourcePins()
++  const manifest: any = { schema: "killstata_experiment_manifest", version: 1, experimentId: "experiment-1", batchId: "batch-1", provider: "deepseek", createdAt: 1000, expiresAt: 10000, sourcePins: pins, scorer: { path: "score.py", sha256: pins["score.py"], version: "synthetic-v1" }, roles: ["primary"], model: "fake-model", baseURL, maxRequests: 2, maxInputBytes: 2000, maxOutputTokens: 32, reservationTokens: 6_000_000, estimatedTokens: 12_000_000, stopConditions: { unknownUsage: "stop", provider402: "stop", scopeViolation: "stop", caseFailure: "stop" }, cases: [{ id: "c1", directory: "cases/c1", reps: 1, files: Object.fromEntries(Object.entries(files).map(([f, b]) => [f, hash(b)])), preset: { mainSpecCard: null, answers: [], readSpecs: {} } }] }
++  const manifestPath = path.join(dir, "manifest.json"), approvalPath = path.join(controlDirectory, "approvals/a.json")
++  function approve() { writeFileSync(manifestPath, JSON.stringify(manifest)); writeFileSync(approvalPath, JSON.stringify({ schema: "killstata_experiment_approval", version: 1, manifestSha256: hash(readFileSync(manifestPath)), approvalRef: "synthetic-20261114-user-authorization", approvedAt: 1500, expiresAt: 9000 })) }
++  approve()
++  return { dir, sourceRoot, controlDirectory, factory, policy, manifest, manifestPath, approvalPath, approve, selection: { caseId: "c1", rep: 1, role: "primary" }, expire: () => now = 20000 }
++}
++const frame = (usage?: unknown) => `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "synthetic" }, finish_reason: "stop" }], ...(usage === undefined ? {} : { usage }) })}\n\ndata: [DONE]\n\n`
++const send = (adapter: ReturnType<typeof startAdapter>, extra: object = {}) => fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: "fake-model", input: [], ...extra }) })
++
++test("计划只改显式null总额，owner身份保留", () => {
++  expect(PLAN_LIMIT).toBeNull(); expect(PLAN_OWNER_ID).toBe("harness-local-web-2026-11-13")
++})
++
++test("null factory超10M可prepare/start并逐次记账，真实假上游到有限次数即拒；新批次保累计", async () => {
++  let calls = 0, keys = 0
++  const fake = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { calls++; return new Response(frame({ prompt_tokens: 5_999_999, completion_tokens: 1, total_tokens: 6_000_000 })) } })
++  const f = fixture(`http://127.0.0.1:${fake.port}/v1`)
++  const execute = async () => {
++    f.factory.prepare(f.manifestPath, f.approvalPath); const run = f.factory.openRun(f.manifestPath, f.approvalPath, f.selection)
++    const adapter = run.start({ readKey() { keys++; return "synthetic" }, start: ({ accounting, model, baseURL, apiKey }) => startAdapter({ accounting, model, upstreamBaseURL: baseURL, apiKey: () => apiKey }) })
++    try {
++      const bad = await send(adapter, { max_output_tokens: 33 }); expect(bad.status).toBe(400); await bad.text()
++      const oversized = await send(adapter, { input: [{ role: "user", content: "x".repeat(3000) }] }); expect(oversized.status).toBe(409); await oversized.text()
++      for (let n = 0; n < 2; n++) { const response = await send(adapter); expect(response.status).toBe(200); expect(await response.text()).toContain("response.completed") }
++      const exhausted = await send(adapter); expect(exhausted.status).toBe(409); await exhausted.text()
++      expect(run.snapshot()).toMatchObject({ limit: null, availableTokens: null, blocked: false, outstandingReservation: 0 })
++      return run.snapshot().knownSpent
++    } finally { adapter.stop(true); run.close() }
++  }
++  try {
++    expect(await execute()).toBe(12_000_000); expect({ calls, keys }).toEqual({ calls: 2, keys: 1 })
++    expect(() => f.factory.openRun(f.manifestPath, f.approvalPath, f.selection)).toThrow()
++    f.manifest.experimentId = "experiment-2"; f.manifest.batchId = "batch-2"; f.approve()
++    expect(await execute()).toBe(24_000_000); expect({ calls, keys }).toEqual({ calls: 4, keys: 2 })
++  } finally { fake.stop(true) }
++})
++
++for (const mode of ["missing-usage", "provider402"] as const) test(`null ${mode}后同会计新Adapter/新experiment/重开均不新增fetch`, async () => {
++  let calls = 0, keys = 0
++  const fake = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { calls++; return mode === "provider402" ? new Response("synthetic", { status: 402 }) : new Response(frame()) } })
++  const f = fixture(`http://127.0.0.1:${fake.port}/v1`); f.factory.prepare(f.manifestPath, f.approvalPath)
++  const run = f.factory.openRun(f.manifestPath, f.approvalPath, f.selection)
++  const options = run.start({ readKey() { keys++; return "synthetic" }, start: (value) => value })
++  const adapters: ReturnType<typeof startAdapter>[] = []
++  try {
++    for (let n = 0; n < 2; n++) {
++      const adapter = startAdapter({ accounting: options.accounting, model: options.model, upstreamBaseURL: options.baseURL, apiKey: () => options.apiKey }); adapters.push(adapter)
++      const response = await send(adapter); const body = await response.text()
++      if (n === 0 && mode === "missing-usage") expect(body).toContain("response.failed")
++      if (n === 1) expect(response.status).toBe(409)
++    }
++    expect({ calls, keys }).toEqual({ calls: 1, keys: 1 }); expect(run.snapshot()).toMatchObject({ knownSpent: 0, outstandingReservation: 6_000_000, availableTokens: null, blocked: true })
++  } finally { for (const adapter of adapters) adapter.stop(true); run.close(); fake.stop(true) }
++  f.manifest.experimentId = "new-experiment"; f.manifest.batchId = "new-batch"; f.approve()
++  expect(() => f.factory.prepare(f.manifestPath, f.approvalPath)).toThrow()
++  expect(() => f.factory.openRun(f.manifestPath, f.approvalPath, f.selection)).toThrow()
++  expect({ calls, keys }).toEqual({ calls: 1, keys: 1 })
++  const owner = BudgetOwner.open(f.controlDirectory, { expectedOwnerId: "synthetic-uncapped-owner", expectedLimit: null })
++  try { expect(owner.snapshot()).toMatchObject({ blocked: true, outstandingReservation: 6_000_000, requestCount: 1 }) } finally { owner.close() }
++})
++
++for (const mode of ["expiry", "source", "case", "approval"] as const) test(`null factory逐请求复核${mode}，第二次真实假上游0新增`, async () => {
++  let calls = 0, keys = 0
++  const fake = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { calls++; return new Response(frame({ prompt_tokens: 10, completion_tokens: 4 })) } })
++  const f = fixture(`http://127.0.0.1:${fake.port}/v1`); f.factory.prepare(f.manifestPath, f.approvalPath)
++  const run = f.factory.openRun(f.manifestPath, f.approvalPath, f.selection)
++  const adapter = run.start({ readKey() { keys++; return "synthetic" }, start: ({ accounting, model, baseURL, apiKey }) => startAdapter({ accounting, model, upstreamBaseURL: baseURL, apiKey: () => apiKey }) })
++  try {
++    const first = await send(adapter); expect(first.status).toBe(200); await first.text()
++    if (mode === "expiry") f.expire()
++    if (mode === "source") writeFileSync(path.join(f.sourceRoot, "main.ts"), "changed")
++    if (mode === "case") writeFileSync(path.join(f.sourceRoot, "cases/c1/data.csv"), "changed")
++    if (mode === "approval") { const approval = JSON.parse(readFileSync(f.approvalPath, "utf8")); approval.approvalRef = "different-authorization"; writeFileSync(f.approvalPath, JSON.stringify(approval)) }
++    const second = await send(adapter); expect(second.status).toBe(409); await second.text()
++    expect({ calls, keys }).toEqual({ calls: 1, keys: 1 }); expect(run.snapshot()).toMatchObject({ knownSpent: 14, requestCount: 1 })
++  } finally { adapter.stop(true); run.close(); fake.stop(true) }
++})
++
++test("null factory错批准与坏/缺estimate、越界scope在读key/start前拒绝；有限mode保估计上限", () => {
++  for (const mode of ["approval", "estimate-zero", "estimate-missing", "estimate-overflow", "output", "requests"] as const) {
++    const f = fixture(); let keys = 0, starts = 0
++    if (mode === "approval") writeFileSync(f.approvalPath, "{}")
++    if (mode === "estimate-zero") f.manifest.estimatedTokens = 0
++    if (mode === "estimate-missing") delete f.manifest.estimatedTokens
++    if (mode === "estimate-overflow") f.manifest.estimatedTokens = Number.MAX_SAFE_INTEGER + 1
++    if (mode === "output") f.manifest.maxOutputTokens = 6_000_001
++    if (mode === "requests") f.manifest.cases[0].reps = 3
++    if (mode !== "approval") f.approve()
++    expect(() => { const run = f.factory.openRun(f.manifestPath, f.approvalPath, f.selection); try { run.start({ readKey() { keys++; return "synthetic" }, start() { starts++ } }) } finally { run.close() } }).toThrow()
++    expect({ keys, starts }).toEqual({ keys: 0, starts: 0 })
++    expect(readFileSync(path.join(f.controlDirectory, "ledger.jsonl"), "utf8").trim().split("\n")).toHaveLength(1)
++  }
++  const limited = fixture(undefined, 1000); expect(() => limited.factory.prepare(limited.manifestPath, limited.approvalPath)).toThrow()
++})
++
++test("factory坏policy limit在verify之前真拒，不将undefined当无总额", () => {
++  const f = fixture()
++  for (const limit of [undefined, NaN, Infinity, true, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) expect(() => createExperimentFactory({ ...f.policy, limit } as any).verify(f.manifestPath, f.approvalPath)).toThrow()
++})

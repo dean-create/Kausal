@@ -1,0 +1,11 @@
+--- research_fit.py
++++ research_fit.py
+@@ -159,7 +159,7 @@
+                 or _missing_positions(model, len(input_ids)) != missing):
+             return result
+         missing_set = set(missing)
+-        used_ids = tuple(row for i, row in enumerate(input_ids) if i not in missing_set)
++        used_ids = tuple(row for row, flag in zip(input_ids, private_data.index.isin(model.data.row_labels)) if flag)
+         endog, exog = _design(result, model, len(used_ids))
+         used_frame = pd.DataFrame(used_ids, columns=columns, dtype=object)
+         used_summary = hash_row_identities(used_frame, components=declarations)

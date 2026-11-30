@@ -1,0 +1,960 @@
+{
+  "baseline": {
+    "totals": {
+      "pass": 1412,
+      "skip": 3,
+      "fail": 61,
+      "error": 1
+    },
+    "scope": {
+      "tests": 1476,
+      "files": 201,
+      "seconds": 514.61
+    },
+    "recordCounts": {
+      "fail": 60
+    },
+    "errors": [
+      {
+        "file": "apps/gateway/test/protocol-coverage.test.ts",
+        "line": 2270
+      }
+    ],
+    "unnamedOutcomeRows": 14
+  },
+  "current": {
+    "totals": {
+      "pass": 1539,
+      "skip": 3,
+      "fail": 44,
+      "error": 1
+    },
+    "scope": {
+      "tests": 1586,
+      "files": 202,
+      "seconds": 651.02
+    },
+    "recordCounts": {
+      "pass": 1539,
+      "fail": 44,
+      "skip": 6
+    },
+    "errors": [
+      {
+        "file": "apps/gateway/test/report-portable-repro.test.ts",
+        "line": 460
+      }
+    ]
+  },
+  "matchedOriginalNamedFailures": {
+    "no_matching_row": 14,
+    "fail": 19,
+    "pass": 27
+  },
+  "unmatchedCurrentFailures": 25,
+  "records": [
+    {
+      "file": "packages/codex-client/test/tmp-data-boundary.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 19
+      },
+      "new": null
+    },
+    {
+      "file": "packages/codex-client/test/tmp-app-boundary.test.ts",
+      "name": "独立临时运行时根的命名权限档案 > research显式系统Python仍能用标准库读取输入写入输出",
+      "old": {
+        "status": "fail",
+        "line": 35
+      },
+      "new": {
+        "status": "fail",
+        "line": 256
+      }
+    },
+    {
+      "file": "packages/codex-client/test/tmp-app-boundary.test.ts",
+      "name": "独立临时运行时根的命名权限档案 > repro显式系统Python仍能用标准库读取输入写入输出",
+      "old": {
+        "status": "fail",
+        "line": 49
+      },
+      "new": {
+        "status": "fail",
+        "line": 272
+      }
+    },
+    {
+      "file": "packages/codex-client/test/tmp-app-boundary.test.ts",
+      "name": "运行时根与随包runtime重合时配置有效、控制文件拒绝且Python与Bun可用",
+      "old": {
+        "status": "fail",
+        "line": 63
+      },
+      "new": {
+        "status": "fail",
+        "line": 286
+      }
+    },
+    {
+      "file": "apps/gateway/test/method-package-http.test.ts",
+      "name": "显式预览与下载同一方法资源，错误SHA/请求/身份和改源均拒绝",
+      "old": {
+        "status": "fail",
+        "line": 83
+      },
+      "new": {
+        "status": "fail",
+        "line": 371
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-run-preview.test.ts",
+      "name": "冻结真实事实的fake执行：正常可完成，取消/字节/观测/locator变异均不发布新completed",
+      "old": {
+        "status": "fail",
+        "line": 104
+      },
+      "new": {
+        "status": "fail",
+        "line": 629
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-run-preview.test.ts",
+      "name": "direct-locators：复用冻结事实的fake成功返回四原receipt定位，取消/失败无完成响应",
+      "old": {
+        "status": "fail",
+        "line": 117
+      },
+      "new": {
+        "status": "fail",
+        "line": 643
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-source.test.ts",
+      "name": "branch只选child私有固定code；live修改不影响，旧父无cache不补签",
+      "old": {
+        "status": "fail",
+        "line": 2072
+      },
+      "new": {
+        "status": "fail",
+        "line": 2661
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-source.test.ts",
+      "name": "显式复制的Node group给出原parent身份descriptor，parentgone后仍读child source",
+      "old": {
+        "status": "fail",
+        "line": 2088
+      },
+      "new": {
+        "status": "fail",
+        "line": 2682
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-source.test.ts",
+      "name": "已选cache的原preview/index/pair bytes及links变动均拒绝",
+      "old": {
+        "status": "fail",
+        "line": 2104
+      },
+      "new": {
+        "status": "fail",
+        "line": 2698
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-source.test.ts",
+      "name": "父cache缺index或旧version不复制、不生成descriptor，固定代码仍可选择",
+      "old": {
+        "status": "fail",
+        "line": 2120
+      },
+      "new": {
+        "status": "fail",
+        "line": 2714
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-source.test.ts",
+      "name": "已创建分支允许重新导入活动输入，旧私有来源保持且缓存失效",
+      "old": {
+        "status": "fail",
+        "line": 2136
+      },
+      "new": {
+        "status": "fail",
+        "line": 2731
+      }
+    },
+    {
+      "file": "apps/gateway/test/interrupt-pending.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2142
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/gate.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2146
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/research-state-worker.test.ts",
+      "name": "服务parser拒坏input时只转发一次原始参数，不读source/exec/确认/预算，外部scope不能覆盖原生scope",
+      "old": {
+        "status": "fail",
+        "line": 2166
+      },
+      "new": {
+        "status": "fail",
+        "line": 3058
+      }
+    },
+    {
+      "file": "apps/gateway/test/research-state-worker.test.ts",
+      "name": "channel只由Worker注入：工具model/HTTPhttp，客户端伪channel仍只到共享parser并拒绝",
+      "old": {
+        "status": "fail",
+        "line": 2191
+      },
+      "new": {
+        "status": "fail",
+        "line": 3102
+      }
+    },
+    {
+      "file": "apps/gateway/test/ledger.test.ts",
+      "name": "旧自由估计的过程核对（不授正式交付） > E0：真实Gateway记strict拒绝/描述性交付/回合；受控fake重放核mismatch与版本",
+      "old": {
+        "status": "fail",
+        "line": 2211
+      },
+      "new": {
+        "status": "fail",
+        "line": 3193
+      }
+    },
+    {
+      "file": "apps/gateway/test/conventions.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2215
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/settings.test.ts",
+      "name": "切换厂商：无需重启，线程绑定 > 在 DeepSeek 下创建研究后切换到 Kimi：新请求使用 Kimi 的密钥、模型与字段",
+      "old": {
+        "status": "fail",
+        "line": 2228
+      },
+      "new": {
+        "status": "pass",
+        "line": 3221
+      }
+    },
+    {
+      "file": "apps/gateway/test/settings.test.ts",
+      "name": "切换厂商：无需重启，线程绑定 > 切换到通义千问、智谱、MiniMax：各自新研究的请求带对应密钥与模型；只有 MiniMax 带 reasoning_split",
+      "old": {
+        "status": "fail",
+        "line": 2242
+      },
+      "new": {
+        "status": "fail",
+        "line": 3235
+      }
+    },
+    {
+      "file": "apps/gateway/test/settings.test.ts",
+      "name": "切换厂商：无需重启，线程绑定 > 旧研究绑定在原厂商：切换后继续发送被 409 拒绝并提示新建研究",
+      "old": {
+        "status": "fail",
+        "line": 2256
+      },
+      "new": {
+        "status": "pass",
+        "line": 3236
+      }
+    },
+    {
+      "file": "apps/gateway/test/settings.test.ts",
+      "name": "密钥不出现在任何外部可见位置 > 扫描器自检：故意放入带密钥的文件必须被发现（否则下面的“无泄露”没有意义）",
+      "old": {
+        "status": "fail",
+        "line": 2266
+      },
+      "new": {
+        "status": "pass",
+        "line": 3237
+      }
+    },
+    {
+      "file": "apps/gateway/test/steer.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2291
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/web-search-off.test.ts",
+      "name": "联网搜索 > 每个工作区的 Codex 配置里 web_search 是 disabled（沙箱本来也禁网）",
+      "old": {
+        "status": "fail",
+        "line": 2306
+      },
+      "new": {
+        "status": "pass",
+        "line": 3441
+      }
+    },
+    {
+      "file": "apps/gateway/test/h4.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2309
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/plan.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2313
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/agent.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2331
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/gateway.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2334
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/hardening.test.ts",
+      "name": "加固：关闭 Codex 的插件市场后台同步 > 配置里 plugins = false；进程启动并空闲数秒后，CODEX_HOME 下没有插件克隆目录",
+      "old": {
+        "status": "fail",
+        "line": 2349
+      },
+      "new": {
+        "status": "pass",
+        "line": 3658
+      }
+    },
+    {
+      "file": "apps/gateway/test/management.test.ts",
+      "name": "工作区 > 改名：控制字符被清除，空名称被拒绝",
+      "old": {
+        "status": "fail",
+        "line": 2365
+      },
+      "new": {
+        "status": "pass",
+        "line": 3759
+      }
+    },
+    {
+      "file": "apps/gateway/test/management.test.ts",
+      "name": "工作区 > 删除：有运行中的研究时拒绝；完成后移入带时间戳的 trash/，内容保留，列表与接口都不再可见",
+      "old": {
+        "status": "fail",
+        "line": 2377
+      },
+      "new": {
+        "status": "pass",
+        "line": 3760
+      }
+    },
+    {
+      "file": "apps/gateway/test/management.test.ts",
+      "name": "研究记录（Codex 自带接口） > (unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2378
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/management.test.ts",
+      "name": "下载与删除：路径与符号链接反例 > (unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2391
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/inputs-read.test.ts",
+      "name": "Excel 读取说明与确认 > 上传后在沙箱里生成读取说明：识别 CSMAR 三行表头、隐藏工作表、尾注行，状态从解析中变为待确认",
+      "old": {
+        "status": "fail",
+        "line": 2407
+      },
+      "new": {
+        "status": "pass",
+        "line": 3822
+      }
+    },
+    {
+      "file": "apps/gateway/test/inputs-read.test.ts",
+      "name": "Excel 读取说明与确认 > 未确认读取方式时，后端拒绝开始研究（409 inputs_unconfirmed）",
+      "old": {
+        "status": "fail",
+        "line": 2421
+      },
+      "new": {
+        "status": "pass",
+        "line": 3823
+      }
+    },
+    {
+      "file": "apps/gateway/test/inputs-read.test.ts",
+      "name": "Excel 读取说明与确认 > 确认只接受读取说明里真实存在的工作表与合法范围",
+      "old": {
+        "status": "fail",
+        "line": 2435
+      },
+      "new": {
+        "status": "pass",
+        "line": 3824
+      }
+    },
+    {
+      "file": "apps/gateway/test/inputs-read.test.ts",
+      "name": "Excel 读取说明与确认 > 确认后可以开始研究；确认文件在沙箱里只读，模型改不了",
+      "old": {
+        "status": "fail",
+        "line": 2447
+      },
+      "new": {
+        "status": "pass",
+        "line": 3825
+      }
+    },
+    {
+      "file": "apps/gateway/test/inputs-read.test.ts",
+      "name": "Excel 读取说明与确认 > 复现：入口脚本用相对路径 ../inputs 与 read_table 读取，在干净目录里同样可用并逐字节一致",
+      "old": {
+        "status": "fail",
+        "line": 2459
+      },
+      "new": {
+        "status": "pass",
+        "line": 3826
+      }
+    },
+    {
+      "file": "apps/gateway/test/inputs-read.test.ts",
+      "name": "Excel 读取说明与确认 > CSV 不需要确认；删除 Excel 输入时一并删除读取说明与确认",
+      "old": {
+        "status": "fail",
+        "line": 2470
+      },
+      "new": {
+        "status": "pass",
+        "line": 3827
+      }
+    },
+    {
+      "file": "apps/gateway/test/inputs-read.test.ts",
+      "name": "Excel 读取说明与确认 > 伪装成 xls 的网页表格：解析失败如实标出，且阻止开始研究",
+      "old": {
+        "status": "fail",
+        "line": 2483
+      },
+      "new": {
+        "status": "pass",
+        "line": 3828
+      }
+    },
+    {
+      "file": "apps/gateway/test/delivery.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2501
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > 死循环：模型不停地发命令 → 超过命令条数上限被停下，已写的文件保留，说明可读",
+      "old": {
+        "status": "fail",
+        "line": 2518
+      },
+      "new": {
+        "status": "pass",
+        "line": 4031
+      }
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > 反复报错：同一个错误连续出现 → 停下并请用户决定（换路径、换数字也算同一个错误）",
+      "old": {
+        "status": "fail",
+        "line": 2533
+      },
+      "new": {
+        "status": "pass",
+        "line": 4032
+      }
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > 超 token 预算：累计用量超过预算 → 停下，说明里有已用量与预算",
+      "old": {
+        "status": "fail",
+        "line": 2548
+      },
+      "new": {
+        "status": "pass",
+        "line": 4033
+      }
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > 超时：命令跑个不停 → 墙钟超限被停下，并且遗留的死循环进程被杀掉",
+      "old": {
+        "status": "fail",
+        "line": 2563
+      },
+      "new": {
+        "status": "fail",
+        "line": 4046
+      }
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > 等你做决定的时间不计入墙钟：提问等了 6 秒（上限 3 秒）也不会被停",
+      "old": {
+        "status": "fail",
+        "line": 2578
+      },
+      "new": {
+        "status": "pass",
+        "line": 4047
+      }
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > 内存超限：进程吃掉大量内存 → 看门狗停下回合并杀掉该进程",
+      "old": {
+        "status": "fail",
+        "line": 2593
+      },
+      "new": {
+        "status": "pass",
+        "line": 4048
+      }
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > CPU 上限：沙箱里的 Python 死循环自己被系统终止（不靠 Gateway 的墙钟），命令返回非 0",
+      "old": {
+        "status": "fail",
+        "line": 2608
+      },
+      "new": {
+        "status": "pass",
+        "line": 4049
+      }
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > 熔断后马上开始新一轮：新回合刚启动的命令不会被上一次的清理误杀",
+      "old": {
+        "status": "fail",
+        "line": 2623
+      },
+      "new": {
+        "status": "pass",
+        "line": 4050
+      }
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > E0：熔断与回合结束写入结果记录（种类、命令数）",
+      "old": {
+        "status": "fail",
+        "line": 2634
+      },
+      "new": {
+        "status": "pass",
+        "line": 4051
+      }
+    },
+    {
+      "file": "apps/gateway/test/circuit-integration.test.ts",
+      "name": "熔断（后端强制） > 正常研究不受影响：几条正常命令、成功收尾，不会被误停",
+      "old": {
+        "status": "fail",
+        "line": 2649
+      },
+      "new": {
+        "status": "pass",
+        "line": 4052
+      }
+    },
+    {
+      "file": "apps/gateway/test/resilience.test.ts",
+      "name": "(unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2652
+      },
+      "new": null
+    },
+    {
+      "file": "apps/gateway/test/portable-repro.test.ts",
+      "name": "独立12行既有真实读取确认随原字节入包，缺确认明确拒绝且不补live文件",
+      "old": {
+        "status": "fail",
+        "line": 2657
+      },
+      "new": {
+        "status": "pass",
+        "line": 4179
+      }
+    },
+    {
+      "file": "apps/gateway/test/determinism.test.ts",
+      "name": "可复现的数值（固定 Python 哈希种子） > 复现环境与研究环境的配置里都有 PYTHONHASHSEED",
+      "old": {
+        "status": "fail",
+        "line": 2672
+      },
+      "new": {
+        "status": "fail",
+        "line": 4193
+      }
+    },
+    {
+      "file": "apps/gateway/test/reliability.test.ts",
+      "name": "Gateway 重启后恢复 > 工作区、线程、历史都在；继续对话时模型看到此前的内容",
+      "old": {
+        "status": "fail",
+        "line": 2688
+      },
+      "new": {
+        "status": "pass",
+        "line": 4234
+      }
+    },
+    {
+      "file": "apps/gateway/test/reliability.test.ts",
+      "name": "进程崩溃与并发 > 同一线程不能并发提交：同时两次只有一次成功，运行中再发被 409 拒绝，完成后可再发",
+      "old": {
+        "status": "fail",
+        "line": 2709
+      },
+      "new": {
+        "status": "pass",
+        "line": 4235
+      }
+    },
+    {
+      "file": "apps/gateway/test/reliability.test.ts",
+      "name": "进程崩溃与并发 > 运行中进程被强制终止：回合如实失败、待答请求作废，之后可以继续",
+      "old": {
+        "status": "fail",
+        "line": 2719
+      },
+      "new": {
+        "status": "pass",
+        "line": 4236
+      }
+    },
+    {
+      "file": "apps/gateway/test/reliability.test.ts",
+      "name": "流式上传 > (unnamed)",
+      "old": {
+        "status": "fail",
+        "line": 2731
+      },
+      "new": null
+    },
+    {
+      "file": "apps/web/test/terms.test.ts",
+      "name": "界面文案 > 用词统一：停止（不说中断/终止）、密钥（不说令牌/token）、研究/这一轮（不说线程/回合）、重试（不说重新尝试）",
+      "old": {
+        "status": "fail",
+        "line": 2753
+      },
+      "new": {
+        "status": "fail",
+        "line": 4337
+      }
+    },
+    {
+      "file": "apps/web/test/report-refresh.test.ts",
+      "name": "已挂载报告在所属typed完成后只GET列表，保留已填表单与有效已选版本",
+      "old": {
+        "status": "fail",
+        "line": 2765
+      },
+      "new": {
+        "status": "fail",
+        "line": 4496
+      }
+    },
+    {
+      "file": "apps/gateway/test/branch-source.test.ts",
+      "name": "private copy reads after parent removal and rejects changed bytes or an incomplete descriptor",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 308
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-arci-python.test.ts",
+      "name": "同N换行/读法/role/params/df/拓扑/字面量和环境伪造均不发布private completed",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 375
+      }
+    },
+    {
+      "file": "apps/gateway/test/report-portable-repro.test.ts",
+      "name": "v2保留真实C1全部分析字节，报告版本/源/角色准确且重复同ZIP",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 457
+      }
+    },
+    {
+      "file": "apps/gateway/test/report-portable-repro.test.ts",
+      "name": "错误归属/多模型/模型路径hashbytes或缺九产物确拒，不静默遗漏",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 496
+      }
+    },
+    {
+      "file": "apps/gateway/test/report-portable-repro.test.ts",
+      "name": "合法主结果交付别名保留，只靠原主JSON字节绑定且不改报告metadata路径",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 513
+      }
+    },
+    {
+      "file": "apps/gateway/test/report-portable-repro.test.ts",
+      "name": "新报告执行前已captured固定代码；坏sidecar硬错，live变化不改原报告",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 530
+      }
+    },
+    {
+      "file": "apps/gateway/test/report-portable-repro.test.ts",
+      "name": "无sidecar旧报告仅exact指纹可恢复；漂移/半目标不覆盖",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 547
+      }
+    },
+    {
+      "file": "apps/gateway/test/report-portable-repro.test.ts",
+      "name": "链接/限额/中途改写/取消被拒，错误文案不泄路径",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 564
+      }
+    },
+    {
+      "file": "apps/gateway/test/report-portable-repro.test.ts",
+      "name": "冻结报告的3CI/5SE原bytes分别保留；显式真实来源不写回",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 581
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-source.test.ts",
+      "name": "branch私有目录存在时，缺失/损坏/链接marker或缺失source都拒绝，不fallback",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 2663
+      }
+    },
+    {
+      "file": "apps/gateway/test/method-package-checks.test.ts",
+      "name": "执行中取消和迟到scope变化不发布passed，未知exitCode保持null",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 2864
+      }
+    },
+    {
+      "file": "apps/gateway/test/method-package-checks.test.ts",
+      "name": "包/暂存/环境/checker在执行期间变化实际拒绝，保留非passed尝试",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 2866
+      }
+    },
+    {
+      "file": "apps/gateway/test/protocol-coverage.test.ts",
+      "name": "矩阵与代码一致 > 通知：声称显示/合并/仅日志的，worker 里有 case；声称有意忽略的，没有",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 3287
+      }
+    },
+    {
+      "file": "apps/gateway/test/h4.test.ts",
+      "name": "H4 工具输出限长 > 命令输出 20 万行：上游 tool 消息有体积上限并带截断提示，头尾保留；完整输出可经文件按行范围读取",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 3473
+      }
+    },
+    {
+      "file": "apps/gateway/test/agent.test.ts",
+      "name": "W5 方案模式 > 默认模式线程的请求里没有任何协作模式说明（不改变原有请求）",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 3528
+      }
+    },
+    {
+      "file": "apps/gateway/test/branch-cache-integration.test.ts",
+      "name": "child uses copied parent code and cache after parent is moved, while its own confirmation stays required",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 3799
+      }
+    },
+    {
+      "file": "apps/gateway/test/delivery-snapshot.test.ts",
+      "name": "真实v2核对冻结A后live改为B，清单和原工作区账本仍绑定A",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 3960
+      }
+    },
+    {
+      "file": "apps/gateway/test/delivery-snapshot.test.ts",
+      "name": "真实v2冻结错误规格后live改回正确仍拒绝，过程错误定位保留",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 3980
+      }
+    },
+    {
+      "file": "apps/gateway/test/portable-repro.test.ts",
+      "name": "真实v2私有reader+真实发布：仅主JSON仍收齐四expected，重复同ZIP且所有原文件不变",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 4088
+      }
+    },
+    {
+      "file": "apps/gateway/test/portable-repro.test.ts",
+      "name": "历史主规格仍可打包；live数据变化不借用，CSV优先已发布冻结否则只原repro",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 4106
+      }
+    },
+    {
+      "file": "apps/gateway/test/portable-repro.test.ts",
+      "name": "复合包复用同一来源校验，不重新压缩也能拒绝后续来源变化",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 4124
+      }
+    },
+    {
+      "file": "apps/gateway/test/portable-repro.test.ts",
+      "name": "非受管/v1/错归属/坏主结果/重复JSON key在归档前拒绝",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 4142
+      }
+    },
+    {
+      "file": "apps/gateway/test/portable-repro.test.ts",
+      "name": "固定input/code/preview/CSV/确认声明缺失或坏字节拒绝，无live补源",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 4160
+      }
+    },
+    {
+      "file": "apps/gateway/test/portable-repro.test.ts",
+      "name": "文件/祖先链接、声明外容量和打包中改写或取消均拒绝；缺源不执行补齐",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 4178
+      }
+    },
+    {
+      "file": "apps/gateway/test/managed-delivery.test.ts",
+      "name": "(unnamed)",
+      "old": null,
+      "new": {
+        "status": "fail",
+        "line": 4221
+      }
+    }
+  ]
+}

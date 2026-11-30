@@ -1,0 +1,32 @@
+{
+  "command": [
+    "/Users/cw/.bun/bin/bun",
+    "node_modules/typescript/bin/tsc",
+    "--noEmit",
+    "--strict",
+    "--target",
+    "ES2022",
+    "--module",
+    "ESNext",
+    "--moduleResolution",
+    "Bundler",
+    "--skipLibCheck",
+    "--types",
+    "node,bun-types",
+    "--lib",
+    "ES2022,DOM,DOM.Iterable,DOM.AsyncIterable",
+    "apps/gateway/src/settings.ts",
+    "apps/gateway/test/settings-probe-credentials.test.ts",
+    "packages/contract/src/index.ts"
+  ],
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2b1-actual-20261113/tmp",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 0,
+  "seconds": 0.63,
+  "realProviderRequests": 0
+}

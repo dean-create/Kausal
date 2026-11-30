@@ -1,0 +1,35 @@
+{
+  "head": "71d56ba82ecc959228708637109bf15b588662d3",
+  "sources": {
+    "docs/evolution-trials.md": "356205643095ba9e47a4141d7e6905dff3997720a97723ac501b7a1b603f73ad",
+    "evals/evolve/evolution_control.py": "cdfe1dbddf0ccf8e2f8df1419ea83dc9b9afc14d2059dd047aa15b9e65502fe3",
+    "evals/evolve/evolution_governance.py": "7ceddaae96849bb53bebdf0c55e57811de7e9a2ccbb776651a6baa06653f5814",
+    "evals/evolve/evolution_offline.py": "249a0fbf2aa11cf8ea5aca9f81661c1478eb9b232488557a2130f1e897e7a231",
+    "evals/evolve/evolution_records.py": "7fe9b4e4d594fdc4e48ec502fd147aa1133a1917f630defc9ab108fc32b73264",
+    "evals/evolve/evolution_trials.py": "c487333dbef16afe77659835cb0a72f36361dc0dc6e775f0b6b0ec42e224d168",
+    "evals/evolve/prepare-skill-trial.ts": "5c06251fb5f4b305c2766041f474aea970ca6d839e3d93d2542bf788af9f6ca4",
+    "evals/evolve/test_evolution_offline.py": "f061dbd8b98d56a33b6d8bc6916b25d029c0e870e809fe0b6ede8515ce6831a6",
+    "evals/runner/controlled-trial.ts": "aab1899e9bedab39cf19273434fe591836d7b631053422c63652a0c014432fb6",
+    "evals/runner/controlled-trial.test.ts": "52c900892040312183a87bd068a6fb5813dfeec5328323a862b85928de1062ec",
+    "evals/runner/experiment.ts": "f5ec016d31de84f4c1326f215529853b4ab5b3e7dab370c3cafb08c9d8207c9d",
+    "evals/runner/trial-summary.test.ts": "b245bc68f47a120d24616feae45150d3077f32974d26c62312360a6a2b71c22c",
+    "apps/gateway/src/execution-snapshot.ts": "342709faf5dc3ad0bb34f580207507921f967aef19eaca14cc3c1e97fc6378ec"
+  },
+  "logs": {
+    "evals/report-evidence/s12-text-offline-20261116/01-original-red.log": "d20c3b4d0820584d49ddb37c402d4c67b6bda5e620ce32e65c5c9019ee4257e0",
+    "evals/report-evidence/s12-text-offline-20261116/04-runner-admission-red.log": "13451f40f06b5ee33c045ab0b574409abcfb5b80d7748cda11caf3c41425d6fc",
+    "evals/report-evidence/s12-text-offline-20261116/07-builder-red.log": "545cc4e10e437a1f02d08dbe1d203dec371f04393b7646473cfcdf4a69060ad1",
+    "evals/report-evidence/s12-text-offline-20261116/09-review-red.log": "dd77545b6fcd7247132186f3a4795341495da3e2bc4f89d145e5bed46e8882b6",
+    "evals/report-evidence/s12-text-offline-20261116/11-typescript.log": "ffae3b23c6c34dd621f45df1135626349053ff40557265f90b05a2c2a1d6fa47",
+    "evals/report-evidence/s12-text-offline-20261116/12-python.log": "dc15d4791afb5fffd705a7899e90fdc153a15eda62ebc6e64c9d8f8ed9d3366e",
+    "evals/report-evidence/s12-text-offline-20261116/14-empty-library-repro.log": "a97c8a7b9f16b228367ca9ba51aaf3af7a148be67ee7f1632b46c4e8a73362f0",
+    "evals/report-evidence/s12-text-offline-20261116/15-empty-library-green.log": "2936511a154e6e64b3e722caa01927aa8e24595fb89d686a738abd0707ef5bea",
+    "evals/report-evidence/s12-text-offline-20261116/16-strict-ts-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evals/report-evidence/s12-text-offline-20261116/late_governance.after-readiness-fix.log": "bea1c0e404855bd38b12b9b2bedd3fb6515a7b3b0a4dbd75c2085505eb17d9c6",
+    "evals/report-evidence/s12-text-offline-20261116/late_governance.log": "c36b018176f011fd1f0c07402938108cbd7e95b7f39ef8db09a1eaec3f41ece4",
+    "evals/report-evidence/s12-text-offline-20261116/offline_policy.after-first-fixes.log": "df2bc08337612a60a5a1cd14266b9a82b5512a9cd8a4d77d51d8281c6dc09628",
+    "evals/report-evidence/s12-text-offline-20261116/offline_policy.log": "f1ebc5326cebf46b6b7fe20e17327965f99d92ae49f6bbfbb9d62bdc0bc9a741",
+    "evals/report-evidence/s12-text-offline-20261116/prepare_probe.after-empty-fix.log": "404d842b801f41d129ed4d7d55ca6b2813cdad2f2b0f33c9e10775486ac41dfb",
+    "evals/report-evidence/s12-text-offline-20261116/prepare_probe.slot.log": "910118913210f62640c5722c15894586e9d275f8787d956c9f65d43a216f2a2e"
+  }
+}

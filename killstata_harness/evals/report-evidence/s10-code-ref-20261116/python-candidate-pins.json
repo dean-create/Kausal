@@ -1,0 +1,143 @@
+{
+  "frozenAt": "2026-11-16T12:27:43.904696+00:00",
+  "candidates": [
+    {
+      "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-code-ref-python-20261116/source/engine/src/killstata_econometrics_engine/managed_data.py",
+      "target": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/managed_data.py",
+      "sha256": "cf48ad8f1838d97ec30a07d72b12db95c2e78a1c82b171fe8c24a72a4254e72f",
+      "bytes": 26079,
+      "baseSHA256": "d596a63ce7a53bd20cbfb942c1d3a6a917ef8f28ac34d6b59b3d6e2c55cf38d3",
+      "baseBytes": 24271
+    },
+    {
+      "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-code-ref-python-20261116/source/engine/src/killstata_econometrics_engine/managed_execution.py",
+      "target": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/managed_execution.py",
+      "sha256": "eccc493f2b1fdd999037eabdfd7174b9a5846df09dcf71565b8093f9eac30f78",
+      "bytes": 18055,
+      "baseSHA256": "391a750251e91a13a16c31332f8085614880010228884fd3a7671b726e9cb322",
+      "baseBytes": 17852
+    },
+    {
+      "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-code-ref-python-20261116/source/apps/gateway/src/prefix-cache.ts",
+      "target": "/Users/cw/Desktop/KillStata-main/killstata_harness/apps/gateway/src/prefix-cache.ts",
+      "sha256": "251df9f312c91ef57349bebfadad5766c0b7a51b72c50ce106345dc55cbbc143",
+      "bytes": 33765,
+      "baseSHA256": "bb4854f72bd631908ae22e874e4ecf4c6865fc34a0ea7698af6efaa192fe3f7e",
+      "baseBytes": 33580
+    },
+    {
+      "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-code-ref-python-20261116/source/engine/tests/test_execution_code_ref.py",
+      "target": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/tests/test_execution_code_ref.py",
+      "sha256": "8ced1674233f85d4024a3eb5150bfbfca27ce3d0a064f769a1faa5dd0b2f7704",
+      "bytes": 8860,
+      "targetAbsent": true
+    },
+    {
+      "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-code-ref-python-20261116/source/apps/gateway/test/prefix-cache-code-ref.test.ts",
+      "target": "/Users/cw/Desktop/KillStata-main/killstata_harness/apps/gateway/test/prefix-cache-code-ref.test.ts",
+      "sha256": "d9d18d04316d5a03c33357a582d1e6c4cc8478b6cc572ed31d8fa6d3ca8d4306",
+      "bytes": 3864,
+      "targetAbsent": true
+    }
+  ],
+  "sources": [
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/managed_data.py",
+      "initialSHA256": "d596a63ce7a53bd20cbfb942c1d3a6a917ef8f28ac34d6b59b3d6e2c55cf38d3",
+      "currentSHA256": "d596a63ce7a53bd20cbfb942c1d3a6a917ef8f28ac34d6b59b3d6e2c55cf38d3",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/managed_execution.py",
+      "initialSHA256": "391a750251e91a13a16c31332f8085614880010228884fd3a7671b726e9cb322",
+      "currentSHA256": "391a750251e91a13a16c31332f8085614880010228884fd3a7671b726e9cb322",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/apps/gateway/src/prefix-cache.ts",
+      "initialSHA256": "bb4854f72bd631908ae22e874e4ecf4c6865fc34a0ea7698af6efaa192fe3f7e",
+      "currentSHA256": "bb4854f72bd631908ae22e874e4ecf4c6865fc34a0ea7698af6efaa192fe3f7e",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/prefix_cache.py",
+      "initialSHA256": "b0d9ae4025a2b0e46927af8a12671f0f05f6fa1b2c993c2f3b4e136989db8737",
+      "currentSHA256": "b0d9ae4025a2b0e46927af8a12671f0f05f6fa1b2c993c2f3b4e136989db8737",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/apps/gateway/src/execution-plan.ts",
+      "initialSHA256": "4ebb3ddf84856b97bbff6f4d34db54cdd0c92c46bff99220ba6ba9db5cadbd18",
+      "currentSHA256": "781d6244db47b8cee891cca8039422ca50c16fd83698d154eb3cf30889e751b2",
+      "unchanged": false
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/packages/contract/src/execution-plan.ts",
+      "initialSHA256": "2894bd4a39aca6082a439f7dcde38565224f9877140b61799ec917a3aa72a34b",
+      "currentSHA256": "2894bd4a39aca6082a439f7dcde38565224f9877140b61799ec917a3aa72a34b",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-code-ref-protocol-20261116/SPEC.md",
+      "initialSHA256": "74d3ac50ea6ac87c3607f9d7d56842152b212b128236b450941524644b942462",
+      "currentSHA256": "74d3ac50ea6ac87c3607f9d7d56842152b212b128236b450941524644b942462",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/tests/test_managed_data.py",
+      "initialSHA256": "8d500abe578cde5cffb45cb06ef6ecc69e51a1b1efeeb472e294ecb7b58e7189",
+      "currentSHA256": "8d500abe578cde5cffb45cb06ef6ecc69e51a1b1efeeb472e294ecb7b58e7189",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/tests/test_managed_execution.py",
+      "initialSHA256": "791f363cd7e3811b652232302f0786906d4092864d3d8e07dfeaca9e69ffa64d",
+      "currentSHA256": "791f363cd7e3811b652232302f0786906d4092864d3d8e07dfeaca9e69ffa64d",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/tests/test_managed_execution_preview.py",
+      "initialSHA256": "dc6efb1e3eed395fc7185e88a3f7faf04067f5a5f575151f276f6725feb14c98",
+      "currentSHA256": "dc6efb1e3eed395fc7185e88a3f7faf04067f5a5f575151f276f6725feb14c98",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/tests/test_managed_execution_arci.py",
+      "initialSHA256": "d671eab2281bf29808c5dc2866d14b3e91632d540b2b0490f1f0d2b82febd0a7",
+      "currentSHA256": "d671eab2281bf29808c5dc2866d14b3e91632d540b2b0490f1f0d2b82febd0a7",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/apps/gateway/test/prefix-cache.test.ts",
+      "initialSHA256": "1f9f11efea4f55a7e763347c261e0813a144f993eac5283e78af7ca242356d43",
+      "currentSHA256": "1f9f11efea4f55a7e763347c261e0813a144f993eac5283e78af7ca242356d43",
+      "unchanged": true
+    }
+  ],
+  "pythonVerification": {
+    "methods": 9,
+    "subtests": 55,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "oldSelected": 5,
+    "fits": 0,
+    "Native": 0,
+    "Provider": 0
+  },
+  "nodeVerification": {
+    "methods": 6,
+    "assertions": 76,
+    "failures": 0,
+    "filteredOut": 33,
+    "log": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-code-ref-python-20261116/logs/node-green.log"
+  },
+  "pythonPrefixCacheUnchanged": true,
+  "nodeRuntimeMirrorByteExact": true,
+  "nodeParserWrapper": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-code-ref-python-20261116/logs/runtime/apps/gateway/src/execution-plan.ts",
+  "newFits": 0,
+  "Native": 0,
+  "Provider": 0,
+  "legacyC16AndSeedsRuns": 0,
+  "mainTreeWrites": 0
+}

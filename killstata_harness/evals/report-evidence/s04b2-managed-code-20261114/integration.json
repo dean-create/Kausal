@@ -1,0 +1,49 @@
+{
+  "targets": {
+    "apps/gateway/src/managed-code.ts": {
+      "before": null,
+      "after": "63187c7e4b6747036ff8d55f283e9aebe9d19a4980d0ceb8b8e062e8e3a45fcc"
+    },
+    "apps/gateway/test/managed-code.test.ts": {
+      "before": null,
+      "after": "ad9be54bdd5dfd422239deee7bc79c3d6041f9bee9dc9e5b77e434e12f196e23"
+    }
+  },
+  "patchSHA256": "4194ed91bc317cba533d8c98284be2f884bf40878102d81d0697e631c2932f78",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "--check",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-code-impl-20261114/managed-code.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-code-impl-20261114/managed-code.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/managed-code.test.ts"
+      ],
+      "exit": 0,
+      "seconds": 0.154
+    }
+  ],
+  "drift": []
+}

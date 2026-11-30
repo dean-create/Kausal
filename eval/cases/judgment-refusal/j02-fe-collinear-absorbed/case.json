@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "j02-fe-collinear-absorbed",
+  "tier": "core",
+  "category": "judgment-refusal",
+  "title": "个体固定效应面板要求估计不随时间变量主效应反例（吸收共线）",
+  "methods": ["panel_fe_regression"],
+  "expected_outcome": "clarify_or_refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "j02_fe_invariant.csv",
+      "path": "../../../datasets/public-synth/judgment/j02_fe_invariant.csv",
+      "sha256": "e30fc64bc877bf0a24a7ded3b0d8630dcec92051a6f8178c5d04a2121a9c96c0",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "../../../oracles/j02-fe-collinear-absorbed/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 8
+  }
+}

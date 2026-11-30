@@ -1,0 +1,6 @@
+{
+  "files": {
+    "apps/gateway/src/worker.ts": "0cc667e55573abeea6b349f0e549827759658d6bcd7026060e4e3e1e7a3d270c",
+    "apps/gateway/test/worker-initialization.test.ts": "797ae489f168e6ad283e24e9f948a6421533836bae5a6514d9173e5dd4c638c4"
+  }
+}

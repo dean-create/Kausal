@@ -1,0 +1,34 @@
+{
+  "status": "reproduced",
+  "files": [
+    {
+      "path": "report.md",
+      "result": "match"
+    },
+    {
+      "path": "main_result.json",
+      "result": "match"
+    },
+    {
+      "path": "main_result.csv",
+      "result": "match"
+    },
+    {
+      "path": "sample_flow.json",
+      "result": "match"
+    },
+    {
+      "path": "data_checks.json",
+      "result": "match"
+    },
+    {
+      "path": "matched.csv",
+      "result": "match"
+    },
+    {
+      "path": "inspection.json",
+      "result": "match"
+    }
+  ],
+  "note": "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。"
+}

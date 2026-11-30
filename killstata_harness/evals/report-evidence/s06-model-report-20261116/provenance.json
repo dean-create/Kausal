@@ -1,0 +1,52 @@
+[
+  {
+    "path": "backend-main.log",
+    "originalSHA256": "51c909d05130deed68d9fdd5d9b44222d5be91d5f727afd1e064d3e0033c5dcf",
+    "publicSHA256": "51c909d05130deed68d9fdd5d9b44222d5be91d5f727afd1e064d3e0033c5dcf"
+  },
+  {
+    "path": "ui-main.log",
+    "originalSHA256": "0479a3d8a9237177da336f9487989716303836ea97e6b15e969ed670190e3f8c",
+    "publicSHA256": "0479a3d8a9237177da336f9487989716303836ea97e6b15e969ed670190e3f8c"
+  },
+  {
+    "path": "web-build.log",
+    "originalSHA256": "30668dfbeefdb3379c88ffeb28b7cc89f6a901f34e6bbb0d022052522f4ad6d9",
+    "publicSHA256": "30668dfbeefdb3379c88ffeb28b7cc89f6a901f34e6bbb0d022052522f4ad6d9"
+  },
+  {
+    "path": "backend-review.md",
+    "originalSHA256": "6ddeb91dcdec7bad5b9ea94b4a240237007fc9092697292e7310a085cebfb7a6",
+    "publicSHA256": "6ddeb91dcdec7bad5b9ea94b4a240237007fc9092697292e7310a085cebfb7a6"
+  },
+  {
+    "path": "ui-review.md",
+    "originalSHA256": "e159cb967e55cd04de1a997ac860f1085f2ffad01c18536a20a4a77ad8b34512",
+    "publicSHA256": "e159cb967e55cd04de1a997ac860f1085f2ffad01c18536a20a4a77ad8b34512"
+  },
+  {
+    "path": "strict-baseline.json",
+    "originalSHA256": "132f37890913694e70c85e5215221f1c16d22cd8bfaf24b77dfdc17b4922eb71",
+    "publicSHA256": "67f6185a84a48642e93b20e1e122ba748a5f5102346e2252cec0e65fc9365046"
+  },
+  {
+    "path": "schema-boundary.md",
+    "originalSHA256": "62ae370def94e4cd543c082e2c5a885bade2adeec91c233820a92f42f180db99",
+    "publicSHA256": "62ae370def94e4cd543c082e2c5a885bade2adeec91c233820a92f42f180db99"
+  },
+  {
+    "path": "web-independent-audit.json",
+    "originalSHA256": "6eb2d2e9b3063adcb746647254545fec5fb85c12fe1cc29e8fc42f5704e08f50",
+    "publicSHA256": "6eb2d2e9b3063adcb746647254545fec5fb85c12fe1cc29e8fc42f5704e08f50"
+  },
+  {
+    "path": "excel-download.json",
+    "originalSHA256": "01361088c54b41f8da6a66bb783d9c06f0c4fa672a0e915922b8d2a7e09e3d62",
+    "publicSHA256": "01361088c54b41f8da6a66bb783d9c06f0c4fa672a0e915922b8d2a7e09e3d62"
+  },
+  {
+    "path": "web375.json",
+    "originalSHA256": "72cd1977b8a408e55b4ecd51bd09bc22023a3ea35b69baafb855cdd5f5257828",
+    "publicSHA256": "72cd1977b8a408e55b4ecd51bd09bc22023a3ea35b69baafb855cdd5f5257828"
+  }
+]

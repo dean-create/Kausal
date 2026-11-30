@@ -1,0 +1,161 @@
+--- a/packages/codex-client/src/rpc.ts
++++ b/packages/codex-client/src/rpc.ts
+@@ -1,16 +1,19 @@
+ // 最小 app-server JSON-RPC 客户端（stdio）。
+ import { spawn, type ChildProcess } from "node:child_process"
+ import path from "node:path"
++import { codexLauncherPath, parseCodexServerVersion } from "./identity"
+ export const harnessRoot = path.resolve(import.meta.dir, "../../..")
+ export const codexHome = path.join(harnessRoot, ".codex-home")
+ export class CodexRpc {
+   child: ChildProcess; notes: any[] = []; serverRequests: any[] = []
+   private buf = ""; private id = 0; private waiters = new Map<number, (m: any) => void>()
++  private serverVersionValue: string | null = null
++  get serverVersion(): string | null { return this.serverVersionValue }
+   onNotification?: (m: any) => void
+   onServerRequest?: (m: any) => void
+   onExit?: (code: number | null) => void
+   constructor(env: Record<string, string> = {}, home = codexHome, cwd = harnessRoot) {
+-    this.child = spawn(path.join(harnessRoot, ".cache/npm-codex/node_modules/.bin/codex"), ["app-server", "--listen", "stdio://"], {
++    this.child = spawn(codexLauncherPath(harnessRoot), ["app-server", "--listen", "stdio://"], {
+       env: { PATH: process.env.PATH ?? "", HOME: path.join(home, "home"), CODEX_HOME: home, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost", ...env },
+       stdio: ["pipe", "pipe", "inherit"], cwd })
+     this.child.on("exit", (code) => this.onExit?.(code))
+@@ -32,7 +35,7 @@
+     return m.result
+   }
+   respond(id: number | string, result: unknown) { this.child.stdin!.write(JSON.stringify({ id, result }) + "\n") }
+-  async init() { await this.call("initialize", { clientInfo: { name: "killstata", title: "KillStata", version: "0.0.0" }, capabilities: { experimentalApi: true } }); this.child.stdin!.write(JSON.stringify({ method: "initialized" }) + "\n") }
++  async init() { const m = await this.call("initialize", { clientInfo: { name: "killstata", title: "KillStata", version: "0.0.0" }, capabilities: { experimentalApi: true } }); this.serverVersionValue = parseCodexServerVersion(m?.result?.userAgent); this.child.stdin!.write(JSON.stringify({ method: "initialized" }) + "\n") }
+   close() { this.child.kill("SIGTERM") }
+   /** 终止并等待进程真正退出；超时后强制结束。删除目录之前必须等它，否则退出中的进程会把目录重新建出来。 */
+   async closeAndWait(timeoutMs = 5000) {
+--- /dev/null
++++ b/packages/codex-client/src/identity.ts
+@@ -0,0 +1,11 @@
++import path from "node:path"
++
++export const codexLauncherPath = (root: string) => path.join(root, ".cache/npm-codex/node_modules/.bin/codex")
++
++/** 只读取本客户端的服务端build头；尾部killstata;0.0.0是客户端版本。 */
++export function parseCodexServerVersion(userAgent: unknown): string | null {
++  if (typeof userAgent !== "string" || userAgent.length > 4096 || /[\x00-\x1f\x7f]/.test(userAgent)) return null
++  const head = /^killstata\/((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?) \(/.exec(userAgent)
++  if (!head || head[2]?.split(".").some(part => /^0[0-9]+$/.test(part))) return null
++  return head[1]!
++}
+--- /dev/null
++++ b/packages/codex-client/test/identity.test.ts
+@@ -0,0 +1,59 @@
++import { describe, expect, test } from "bun:test"
++import path from "node:path"
++import { codexLauncherPath, parseCodexServerVersion } from "../src/identity"
++import { CodexRpc } from "../src/rpc"
++
++const ua = (version = "0.166.0") => `killstata/${version} (Mac OS 26.6.2; arm64) terminal/1.0 (killstata; 0.0.0)`
++
++describe("Codex launcher和有限服务端版本", () => {
++  test("launcher路径完全沿用旧join，含搬移/空格/Unicode/相对路径", () => {
++    for (const root of ["/release", "/moved install/中文", "relative/root", "", "/", ".", "/a/../b"])
++      expect(codexLauncherPath(root)).toBe(path.join(root, ".cache/npm-codex/node_modules/.bin/codex"))
++  })
++  test("只取killstata服务端头版本，不借客户端尾部0.0.0", () => {
++    expect(parseCodexServerVersion(ua())).toBe("0.166.0")
++    expect(parseCodexServerVersion(ua().replace("killstata; 0.0.0", "killstata; 99.88.77"))).toBe("0.166.0")
++    for (const version of ["0.0.0", "1.2.3", "1.2.3-alpha.1", "1.2.3+build.01", "1.2.3-rc.2+build.9"])
++      expect(parseCodexServerVersion(ua(version))).toBe(version)
++  })
++  test("其它originator/嵌入式匹配/坏版本/缺边界确实返回null", () => {
++    for (const value of ["codex_cli_rs/0.166.0 (OS) (killstata; 0.0.0)", "other/0.166.0 (OS) (killstata; 0.0.0)", "prefix " + ua(), " killstata/0.166.0 (OS)", "killstata; 0.0.0", "killstata/0.166.0", "killstata/0.166.0x (OS)", "killstata/0.166.0/(OS)", "killstata/0.166.0\t(OS)", "KillStata/0.166.0 (OS)"])
++      expect(parseCodexServerVersion(value)).toBeNull()
++    for (const version of ["0.166", "0.166.0.1", "01.2.3", "1.02.3", "1.2.03", "1.2.3-01", "1.2.3-alpha..1", "1.2.3+", "v1.2.3", "-1.2.3"])
++      expect(parseCodexServerVersion(ua(version))).toBeNull()
++  })
++  test("有界真string，拒control/超长/对象转string，不抛出", () => {
++    for (const value of [undefined, null, 1, true, [], {}, { toString() { throw Error("must not coerce") } }, ua() + "\n", ua() + "\x7f", ua() + "x".repeat(4096)])
++      expect(parseCodexServerVersion(value)).toBeNull()
++    expect(parseCodexServerVersion(ua() + "x".repeat(4096 - ua().length))).toBe("0.166.0")
++  })
++})
++
++function rpcStub(response: unknown, reject = false) {
++  const rpc = Object.create(CodexRpc.prototype) as CodexRpc, calls: { method: string; params: unknown }[] = [], writes: string[] = []
++  rpc.call = async (method, params) => { calls.push({ method, params }); if (reject) throw response; return response }
++  rpc.child = { stdin: { write: (text: string) => writes.push(text) } } as any
++  return { rpc, calls, writes }
++}
++describe("RPC只读投影不改变原init协议", () => {
++  test("仍发原initialize/initialized，返回undefined，仅保存解析后只读版本", async () => {
++    const { rpc, calls, writes } = rpcStub({ result: { userAgent: ua(), codexHome: "/must-not-retain" } })
++    expect(await rpc.init()).toBeUndefined()
++    expect(calls).toEqual([{ method: "initialize", params: { clientInfo: { name: "killstata", title: "KillStata", version: "0.0.0" }, capabilities: { experimentalApi: true } } }])
++    expect(writes).toEqual([JSON.stringify({ method: "initialized" }) + "\n"])
++    expect(rpc.serverVersion).toBe("0.166.0")
++    expect(Object.getOwnPropertyDescriptor(CodexRpc.prototype, "serverVersion")?.set).toBeUndefined()
++    expect(() => { (rpc as any).serverVersion = "99.0.0" }).toThrow()
++    expect(JSON.stringify(Object.values(rpc))).not.toContain(ua()); expect(JSON.stringify(Object.values(rpc))).not.toContain("/must-not-retain")
++  })
++  test("坏/缺UA和原error响应仍initialized，不把未知版本变成阻断", async () => {
++    for (const response of [{ result: {} }, { result: { userAgent: "unknown" } }, { error: { code: -1, message: "original error path" } }, null]) {
++      const { rpc, writes } = rpcStub(response)
++      expect(await rpc.init()).toBeUndefined(); expect(rpc.serverVersion).toBeNull(); expect(writes).toHaveLength(1)
++    }
++  })
++  test("call原始拒绝仍原样拒绝且不写initialized", async () => {
++    const error = Error("synthetic original rejection"), { rpc, writes } = rpcStub(error, true)
++    await expect(rpc.init()).rejects.toBe(error); expect(writes).toEqual([])
++  })
++})
+--- /dev/null
++++ b/packages/codex-client/test/identity-init.test.ts
+@@ -0,0 +1,50 @@
++// 仅本机真实Codex初始化；无thread/turn、真实凭据或Provider请求。
++import { expect, test } from "bun:test"
++import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
++import path from "node:path"
++import { CodexRpc, harnessRoot } from "../src/rpc"
++
++test("锁定Codex初始化报告服务端版本，客户端0.0.0不成为服务端版本", async () => {
++  const base = mkdtempSync(path.join(harnessRoot, ".cache/identity-init-")), home = path.join(base, "codex-home")
++  mkdirSync(path.join(home, "home"), { recursive: true, mode: 0o700 })
++  let modelRequests = 0
++  const canary = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { modelRequests++; return new Response("unexpected model request", { status: 500 }) } })
++  writeFileSync(path.join(home, "config.toml"), `model = "synthetic-init-only"
++model_provider = "init_canary"
++web_search = "disabled"
++[model_providers.init_canary]
++name = "initialization-only canary"
++base_url = "http://127.0.0.1:${canary.port}/v1"
++env_key = "KILLSTATA_INIT_CANARY_TOKEN"
++wire_api = "responses"
++[features]
++plugins = false
++apps = false
++memories = false
++multi_agent = false
++multi_agent_v2 = false
++[skills.bundled]
++enabled = false
++`, { mode: 0o600 })
++  const pinned = readFileSync(path.join(harnessRoot, "codex.lock"), "utf8").match(/^runtime=npm:@openai\/codex@([0-9.]+)$/m)?.[1]
++  const rpc = new CodexRpc({ KILLSTATA_INIT_CANARY_TOKEN: "synthetic-init-only-token" }, home, base)
++  const methods: string[] = [], original = rpc.call.bind(rpc); let clientVersion: string | null = null
++  rpc.call = (method, params, timeoutMs) => {
++    methods.push(method); expect(method).toBe("initialize")
++    clientVersion = params.clientInfo?.version ?? null
++    return original(method, params, Math.min(timeoutMs ?? 5000, 5000))
++  }
++  try {
++    expect(rpc.serverVersion).toBeNull()
++    expect(await rpc.init()).toBeUndefined()
++    expect(rpc.serverVersion).toBe(pinned!); expect(rpc.serverVersion).not.toBe("0.0.0")
++    expect<string | null>(clientVersion).toBe("0.0.0")
++    expect(methods).toEqual(["initialize"])
++    expect(Object.hasOwn(rpc, "userAgent")).toBe(false); expect(Object.hasOwn(rpc, "codexHome")).toBe(false)
++  } finally { await rpc.closeAndWait(); canary.stop(true) }
++  expect(modelRequests).toBe(0)
++  expect(rpc.child.exitCode !== null || rpc.child.signalCode !== null).toBe(true)
++  expect(existsSync(path.join(home, "auth.json"))).toBe(false)
++  expect(existsSync(path.join(home, "sessions"))).toBe(false)
++  console.log(JSON.stringify({ serverVersion: rpc.serverVersion, clientVersion, rpcMethods: methods, modelRequests, childExited: true }))
++}, 15000)

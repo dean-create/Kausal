@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./apps/gateway/test/delivery-managed.test.ts",
+    "./apps/gateway/test/worker-delivery-scope.test.ts"
+  ],
+  "exit": 0,
+  "seconds": 2.629
+}

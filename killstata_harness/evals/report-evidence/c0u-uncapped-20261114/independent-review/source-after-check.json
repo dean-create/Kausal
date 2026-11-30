@@ -1,0 +1,31 @@
+{
+  "rootFilesComparedToAuthor": 1265,
+  "authorCandidateFiles": 1267,
+  "ownCandidateFiles": 1267,
+  "rootUnrelatedWebDrift": [
+    "apps/web/e2e/fixtures/visual/dark-1360-\u63d0\u793a\u4e0e\u6807\u8bb0.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u63d0\u95ee\u4e0e\u5ba1\u6279.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u65b9\u6848.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u6a21\u578b\u7ed3\u679c\u5361.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u7528\u6237\u4e0e\u56de\u7b54.png",
+    "apps/web/e2e/fixtures/visual/dark-1360-\u8fc7\u7a0b\u6b65\u9aa4.png",
+    "apps/web/e2e/fixtures/visual/dark-375-\u6574\u9875.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u63d0\u793a\u4e0e\u6807\u8bb0.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u63d0\u95ee\u4e0e\u5ba1\u6279.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u65b9\u6848.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u6a21\u578b\u7ed3\u679c\u5361.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u7528\u6237\u4e0e\u56de\u7b54.png",
+    "apps/web/e2e/fixtures/visual/light-1360-\u8fc7\u7a0b\u6b65\u9aa4.png",
+    "apps/web/e2e/fixtures/visual/light-375-\u6574\u9875.png",
+    "apps/web/e2e/gallery.e2e.ts",
+    "apps/web/src/Gallery.tsx",
+    "apps/web/src/components/Items.tsx",
+    "apps/web/src/components/Thread.tsx",
+    "apps/web/src/runClock.ts"
+  ],
+  "rootDirectRelatedDrift": [],
+  "candidateDrift": [],
+  "ownCandidateDrift": [],
+  "reconstructedPatchMatches": true,
+  "independentTestSHA256": "6b72a43d7af703cf13d8b537c4133d80403a7d115302c17c3bf756265824c462"
+}

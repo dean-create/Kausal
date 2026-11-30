@@ -1,0 +1,19 @@
+{
+  "head": "71d56ba82ecc959228708637109bf15b588662d3",
+  "targets": {
+    "apps/gateway/src/delivery.ts": {
+      "beforeSha256": "7a593e772c45696a603ca1737b5d9abc317928ee2badce6a33dc06b581775ecf",
+      "afterSha256": "339e0962646ec280df0ddf877d9efb00c675361e6cd6aca1fa4bf8b6521201ee"
+    },
+    "apps/gateway/src/repro.ts": {
+      "beforeSha256": "dd6f6e52a59f620d4db645f4d14b88caeccb6fbf44d62d05df2d734a1ee94ad6",
+      "afterSha256": "44052f779d1cc094b04287ee5a96c3faf8b7a38d0e5c6605b82137b51cab9c80"
+    },
+    "apps/gateway/test/delivery-snapshot.test.ts": {
+      "beforeSha256": null,
+      "afterSha256": "1a578453699aba0befcdb6cfc9479af156e4d0850db6396eb0733560a86dae49"
+    }
+  },
+  "patchSha256": "e03ac3b3c19a62970dfc9e321ac476402f963f61a75bcb6f0a403aeac7340745",
+  "scope": "delivery outputs/code snapshot consistency only; no provenance certification or D3 completion"
+}

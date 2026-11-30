@@ -1,0 +1,27 @@
+{
+  "integration": ".cache/s09-branch-cache-integration-20261116/data-pjU7lA/INTEGRATION-RESULT.json",
+  "steps": [
+    0,
+    0,
+    4
+  ],
+  "fits": [
+    0,
+    1,
+    0
+  ],
+  "parentChildPreviewCanonicalEqual": true,
+  "previewActualCanonicalEqual": true,
+  "parentCodeSHA256": "46acf3a36b11dea756d72eef4419b9cbc6d4ad077cff0d5a2b550a9523b77f08",
+  "childCodeSHA256": "46acf3a36b11dea756d72eef4419b9cbc6d4ad077cff0d5a2b550a9523b77f08",
+  "clusters": {
+    "counts": {
+      "id": 7
+    },
+    "note": null,
+    "variables": [
+      "id"
+    ]
+  },
+  "originalFixtureUnchanged": true
+}

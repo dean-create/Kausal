@@ -1,0 +1,14 @@
+{
+  "status": 200,
+  "queryStatus": 400,
+  "wrongMethodStatus": 405,
+  "qualification": {
+    "candidate": true,
+    "selfCheck": "passed",
+    "independent": "unverified"
+  },
+  "records": 1,
+  "hasPrivatePath": false,
+  "hasStdout": false,
+  "hasCanary": false
+}

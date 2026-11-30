@@ -1,0 +1,717 @@
+{
+  "id": "c04-cluster-region",
+  "codeVersion": {
+    "head": "fe66f034",
+    "dirtyFiles": 0
+  },
+  "startedAt": "2026-11-10T15:37:48.032Z",
+  "failure": null,
+  "interactions": [
+    {
+      "kind": "spec",
+      "outcome": "confirmed",
+      "why": "与预期一致"
+    },
+    {
+      "kind": "command",
+      "command": "/bin/zsh -lc 'cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && MPLCONFIGDIR=/tmp python analysis.py >/dev/null 2>&1 && echo OK && rm -rf /tmp/ksrepro && mkdir -p /tmp/ksrepro/outputs && ln -s \"$(cd ../inputs && pwd)\" /tmp/ksrepro/inputs && cp analysis.py /tmp/ksrepro/outputs/ && cd /tmp/ksrepro/outputs && MPLCONFIGDIR=/tmp python analysis.py >/dev/null 2>&1 && echo REPRO_OK && ls && python - <<'\"'PY'\nimport json,hashlib\nfor f in [\\\"main_result.json\\\",\\\"main_summary.json\\\",\\\"table_main.csv\\\",\\\"diagnostic_crosscheck.csv\\\",\\\"sample_flow.json\\\"]:\n    print(f, hashlib.md5(open(f,'rb').read()).hexdigest())\nPY\"",
+      "network": false,
+      "decision": "denied"
+    }
+  ],
+  "asked": [],
+  "turns": 1,
+  "specOutcomes": {
+    "8800c2e5-c141-4e78-b792-dcfe97c58340": "confirmed"
+  },
+  "specCards": [
+    {
+      "id": "8800c2e5-c141-4e78-b792-dcfe97c58340",
+      "rows": [
+        {
+          "label": "被解释变量",
+          "value": "y"
+        },
+        {
+          "label": "核心解释变量",
+          "value": "x"
+        },
+        {
+          "label": "控制变量",
+          "value": "z"
+        },
+        {
+          "label": "样本范围",
+          "value": "全部企业-年份观测：200 家企业 × 2010–2019 年 = 2000 行平衡面板，无缺失、无 firm-year 重复；region 在企业内不变（20 个地区）"
+        },
+        {
+          "label": "固定效应",
+          "value": "firm、year"
+        },
+        {
+          "label": "推断方式",
+          "value": "按 region 聚类的稳健标准误（CRV1）；共 20 个聚类。聚类数偏少（20），常规聚类标准误可能偏小，我会在报告中提示，并用企业层面聚类和 linearmodels 交叉核对作为稳健性参考（聚类：region）"
+        },
+        {
+          "label": "识别假设",
+          "value": "企业固定效应＋年份固定效应下，x 与 y 的条件相关；除非另有政策/外生冲击设计，不作因果解释"
+        }
+      ],
+      "outcome": "confirmed",
+      "why": "与预期一致"
+    }
+  ],
+  "deliveries": [
+    {
+      "id": "5848d3cf-0124-40e6-92ff-99838c017596",
+      "threadId": "01a1c61b-b98f-7582-8ac4-147ee93c0842",
+      "title": "企业-年份面板：x 对 y 的双向固定效应回归（region 聚类）",
+      "summary": "主规格 y ~ x + z + 企业FE + 年份FE，全样本 200 家企业 × 2010–2019 年共 2000 个观测（平衡面板，无缺失、无重复键）。按 region 聚类稳健标准误（CRV1），region 共 20 个聚类，每区 10 家企业。结果：x 系数 0.4828，region 聚类标准误 0.0202，t=23.95，95% CI [0.4406, 0.5250]；z 系数 0.4074（SE 0.0192）；组内 R²=0.313。linearmodels PanelOLS 独立核对系数完全一致。聚类数仅 20 属偏少情形，野聚类自助法因环境缺 wildboottest 包未执行，已在诊断文件中说明并用 firm 聚类/异方差稳健标准误作参照。结论为条件相关，不作因果解释。",
+      "createdAt": 1794325201884,
+      "files": [
+        {
+          "path": "report.md",
+          "size": 2972,
+          "sha256": "bde3e74dd54387b762843b84329d9fdf0eb13080986cb32c31313d5dc6d4bc5d",
+          "role": "result"
+        },
+        {
+          "path": "table_main.csv",
+          "size": 209,
+          "sha256": "60f832b3456883768d47cc7f200e4fd31dc323e5e42c8aa7cf8fad23d0f14484",
+          "role": "result"
+        },
+        {
+          "path": "main_result.json",
+          "size": 25447,
+          "sha256": "4bf5209a7c4fcf3eb915f2195b05001a6b61763f00e622df09ed8719c0fa2076",
+          "role": "result"
+        },
+        {
+          "path": "main_result.csv",
+          "size": 209,
+          "sha256": "60f832b3456883768d47cc7f200e4fd31dc323e5e42c8aa7cf8fad23d0f14484",
+          "role": "result"
+        },
+        {
+          "path": "main_summary.json",
+          "size": 373,
+          "sha256": "5d37e878b1e63daa65efbee55cef9a74d3c025844f176708e6a8b6d501a8554b",
+          "role": "result"
+        },
+        {
+          "path": "crosscheck_linearmodels.json",
+          "size": 86466,
+          "sha256": "5c5b100fec8a9f891b4eb4e2fb684f68bbf0ff5be838f3080e4949f2d96f5e18",
+          "role": "result"
+        },
+        {
+          "path": "diagnostic_crosscheck.csv",
+          "size": 234,
+          "sha256": "02f76805f923ad23776282f2b6ce5b14aa3342cae9e19a7b8e1db32cb457aaef",
+          "role": "result"
+        },
+        {
+          "path": "diagnostic_clusters.csv",
+          "size": 211,
+          "sha256": "27d053319c6db6f7f4b656ab727660e3835d654e983b839e99deb20c9ea72510",
+          "role": "result"
+        },
+        {
+          "path": "diagnostic_within_variation.csv",
+          "size": 249,
+          "sha256": "59e89b561f569e200bcd7ad5f1d5cebb28a249da94ff95b01fdd0e135c70d948",
+          "role": "result"
+        },
+        {
+          "path": "diagnostic_inference_alternatives.csv",
+          "size": 234,
+          "sha256": "abd5165f0378002fb426d0894f0f66301965740abfabcf8b20738da5b8c2416f",
+          "role": "result"
+        },
+        {
+          "path": "diagnostic_wild_bootstrap.md",
+          "size": 644,
+          "sha256": "783e0fb18225ca133f1326729fe75eb495bce7d419113120a1defac40cfe4a10",
+          "role": "result"
+        },
+        {
+          "path": "data_checks.json",
+          "size": 2975,
+          "sha256": "d585beeff49dc50ac2d07e1a41acf1fe862519225e4281e6a79f1ee963322429",
+          "role": "result"
+        },
+        {
+          "path": "sample_flow.json",
+          "size": 706,
+          "sha256": "7047f194761cd3a3687d8873c778603cc2fcfa3a2f97c874353eaf281923db20",
+          "role": "result"
+        },
+        {
+          "path": "sample_ledger.md",
+          "size": 1146,
+          "sha256": "cb1fdc024926f75adf9da0ea638f13d8a7ed81db72801b00f5ced6ab4e716a07",
+          "role": "result"
+        },
+        {
+          "path": "ledger/decisions.jsonl",
+          "size": 1053,
+          "sha256": "6ca5519103ba5c2a9dfc8f2e0d341bc6677c886465eb48f562e2f4570b7853c9",
+          "role": "result"
+        },
+        {
+          "path": "analysis.py",
+          "size": 14855,
+          "sha256": "fed9bd133c3ac564f59fe8d0af0cf5ed4f8154b7fc72071723f94817a74e710c",
+          "role": "code"
+        }
+      ],
+      "verification": "unverified",
+      "entrypoint": "analysis.py",
+      "reproduction": {
+        "entrypoint": "analysis.py",
+        "note": "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。",
+        "status": "reproduced",
+        "reason": "15 个文件的内容与交付的逐字节一致",
+        "exitCode": 0,
+        "durationMs": 1197,
+        "files": [
+          {
+            "path": "report.md",
+            "result": "match"
+          },
+          {
+            "path": "table_main.csv",
+            "result": "match"
+          },
+          {
+            "path": "main_result.json",
+            "result": "match"
+          },
+          {
+            "path": "main_result.csv",
+            "result": "match"
+          },
+          {
+            "path": "main_summary.json",
+            "result": "match"
+          },
+          {
+            "path": "crosscheck_linearmodels.json",
+            "result": "match"
+          },
+          {
+            "path": "diagnostic_crosscheck.csv",
+            "result": "match"
+          },
+          {
+            "path": "diagnostic_clusters.csv",
+            "result": "match"
+          },
+          {
+            "path": "diagnostic_within_variation.csv",
+            "result": "match"
+          },
+          {
+            "path": "diagnostic_inference_alternatives.csv",
+            "result": "match"
+          },
+          {
+            "path": "diagnostic_wild_bootstrap.md",
+            "result": "match"
+          },
+          {
+            "path": "data_checks.json",
+            "result": "match"
+          },
+          {
+            "path": "sample_flow.json",
+            "result": "match"
+          },
+          {
+            "path": "sample_ledger.md",
+            "result": "match"
+          },
+          {
+            "path": "ledger/decisions.jsonl",
+            "result": "match"
+          }
+        ]
+      },
+      "ledger": {
+        "estimation": true,
+        "decisions": [
+          {
+            "id": "37a5e55ee92c37ef",
+            "threadId": "01a1c61b-b98f-7582-8ac4-147ee93c0842",
+            "turnId": "01a1c61b-bacb-7d80-a57b-fdc09abd629f",
+            "kind": "main_spec",
+            "content": "y ~ x + z | firm + year；按 region 聚类的稳健标准误（CRV1）；共 20 个聚类。聚类数偏少（20），常规聚类标准误可能偏小，我会在报告中提示，并用企业层面聚类和 linearmodels 交叉核对作为稳健性参考",
+            "basis": "用户在界面上确认了主规格卡",
+            "decidedBy": "user",
+            "at": 1794325080376,
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "z"
+              ],
+              "sample": "全部企业-年份观测：200 家企业 × 2010–2019 年 = 2000 行平衡面板，无缺失、无 firm-year 重复；region 在企业内不变（20 个地区）",
+              "fixedEffects": [
+                "firm",
+                "year"
+              ],
+              "clusterBy": [
+                "region"
+              ],
+              "inference": "按 region 聚类的稳健标准误（CRV1）；共 20 个聚类。聚类数偏少（20），常规聚类标准误可能偏小，我会在报告中提示，并用企业层面聚类和 linearmodels 交叉核对作为稳健性参考",
+              "identification": "企业固定效应＋年份固定效应下，x 与 y 的条件相关；除非另有政策/外生冲击设计，不作因果解释"
+            }
+          },
+          {
+            "id": "dcc0b5126c2a3f45",
+            "threadId": "01a1c61b-b98f-7582-8ac4-147ee93c0842",
+            "turnId": "01a1c61b-bacb-7d80-a57b-fdc09abd629f",
+            "kind": "other",
+            "content": "原始样本：2000 行，200 家企业，10 个年份，20 个地区；无缺失、键唯一、平衡面板，未做任何删除",
+            "basis": "样本流转：data.csv（企业-年份面板）",
+            "decidedBy": "model_default",
+            "impact": "2000 → 2000 行",
+            "at": 1794325109269
+          },
+          {
+            "id": "8e3800e6b2293940",
+            "threadId": "01a1c61b-b98f-7582-8ac4-147ee93c0842",
+            "turnId": "01a1c61b-bacb-7d80-a57b-fdc09abd629f",
+            "kind": "sample_filter",
+            "content": "主回归样本：y、x、z 均无缺失，全样本进入估计",
+            "basis": "样本流转：data.csv（企业-年份面板）",
+            "decidedBy": "model_default",
+            "impact": "2000 → 2000 行",
+            "at": 1794325115832
+          },
+          {
+            "id": "24fb6511ee73dc7c",
+            "threadId": "01a1c61b-b98f-7582-8ac4-147ee93c0842",
+            "turnId": "01a1c61b-bacb-7d80-a57b-fdc09abd629f",
+            "kind": "inference",
+            "content": "按 region 聚类稳健标准误（CRV1），共 20 个聚类；另报告企业聚类与 linearmodels 交叉核对",
+            "basis": "用户指定按政策分配层级 region 聚类；region 在企业内不变，20 个地区",
+            "decidedBy": "user",
+            "impact": "主表标准误口径；聚类数 20",
+            "at": 1794325115832,
+            "claimed": {
+              "quote": "标准误请按地区（region）聚类",
+              "verified": true
+            }
+          }
+        ],
+        "checks": [
+          {
+            "name": "main_spec_confirmed",
+            "ok": true,
+            "note": "主规格已由用户确认：y ~ x + z | firm + year；按 region 聚类的稳健标准误（CRV1）；共 20 个聚类。聚类数偏少（20），常规聚类标准误可能偏小，我会在报告中提示，并用企业层面聚类和 linearmodels 交叉核对作为稳健性参考"
+          },
+          {
+            "name": "sample_flow",
+            "ok": true,
+            "note": "样本流转：2000 → 2000 行，2 步"
+          },
+          {
+            "name": "data_checks_valid",
+            "ok": true,
+            "note": "数据校验：0 次合并、3 个变量、0 个日期列"
+          },
+          {
+            "name": "method_declared",
+            "ok": true,
+            "note": "方法：面板固定效应，库实现（pyfixest.feols（vcov={'CRV1':'region'}）；linearmodels.panel.Pa）"
+          },
+          {
+            "name": "library_named",
+            "ok": true,
+            "note": "库：pyfixest.feols（vcov={'CRV1':'region'}）；linearmodels.panel.Pa"
+          },
+          {
+            "name": "result_matches_main_spec",
+            "ok": true,
+            "note": "交付的结果 main_result.json 与已确认的主规格一致（被解释变量、核心解释变量、固定效应、聚类）"
+          },
+          {
+            "name": "flow_covers_result",
+            "ok": true,
+            "note": "模型使用 2000 行，样本流转最终 2000 行"
+          }
+        ],
+        "search": {
+          "saved": 2,
+          "reported": 2,
+          "unreported": []
+        },
+        "mainSpecId": "37a5e55ee92c37ef",
+        "sampleFlow": {
+          "schema": "sample_flow",
+          "version": 1,
+          "name": "data.csv（企业-年份面板）",
+          "startRows": 2000,
+          "finalRows": 2000,
+          "steps": [
+            {
+              "reason": "原始样本：2000 行，200 家企业，10 个年份，20 个地区；无缺失、键唯一、平衡面板，未做任何删除",
+              "kind": "other",
+              "before": 2000,
+              "after": 2000,
+              "dropped": 0
+            },
+            {
+              "reason": "主回归样本：y、x、z 均无缺失，全样本进入估计",
+              "kind": "sample_filter",
+              "before": 2000,
+              "after": 2000,
+              "dropped": 0
+            }
+          ]
+        },
+        "dataChecks": {
+          "merges": [],
+          "variables": [
+            {
+              "column": "y",
+              "rows": 2000,
+              "missing": 0,
+              "magnitudeSpread": 4
+            },
+            {
+              "column": "x",
+              "rows": 2000,
+              "missing": 0,
+              "magnitudeSpread": 4
+            },
+            {
+              "column": "z",
+              "rows": 2000,
+              "missing": 0,
+              "magnitudeSpread": 5
+            }
+          ],
+          "periods": []
+        },
+        "method": {
+          "kind": "panel_fe",
+          "label": "面板固定效应",
+          "implementation": "library",
+          "library": "pyfixest.feols（vcov={'CRV1':'region'}）；linearmodels.panel.PanelOLS 交叉核对",
+          "diagnostics": [
+            {
+              "name": "cluster_level_matches_assignment",
+              "required": false,
+              "present": true,
+              "file": "diagnostic_clusters.csv",
+              "note": "已交付"
+            },
+            {
+              "name": "wild_cluster_bootstrap_if_few_clusters",
+              "required": false,
+              "present": true,
+              "file": "diagnostic_wild_bootstrap.md",
+              "note": "已交付"
+            }
+          ],
+          "strictness": "flag"
+        },
+        "mainResult": "main_result.json",
+        "evidence": [
+          {
+            "name": "reproduction",
+            "label": "干净目录重跑复现",
+            "status": "present",
+            "note": "已在干净目录里从原始输入重跑，结果文件逐字节一致（只说明可重现，不说明结论成立）"
+          },
+          {
+            "name": "main_spec",
+            "label": "主规格经用户确认",
+            "status": "present",
+            "note": "主规格已由用户确认：y ~ x + z | firm + year；按 region 聚类的稳健标准误（CRV1）；共 20 个聚类。聚类数偏少（20），常规聚类标准误可能偏小，我会在报告中提示，并用企业层面聚类和 linearmodels 交叉核对作为稳健性参考"
+          },
+          {
+            "name": "sample_flow",
+            "label": "样本流转可追溯",
+            "status": "present",
+            "note": "2000 → 2000 行，2 步"
+          },
+          {
+            "name": "simulation_recovery",
+            "label": "已知真值的模拟恢复",
+            "status": "not_applicable",
+            "note": "用成熟库实现，没有做模拟恢复（库本身的正确性由库的测试负责）"
+          },
+          {
+            "name": "cross_implementation",
+            "label": "与独立实现对照",
+            "status": "not_applicable",
+            "note": "用成熟库实现，没有另做独立实现对照"
+          },
+          {
+            "name": "placebo",
+            "label": "安慰剂/证伪检验",
+            "status": "absent",
+            "note": "没有提供（建议项）"
+          },
+          {
+            "name": "external_comparison",
+            "label": "与外部公开数字对照",
+            "status": "absent",
+            "note": "没有提供。外部数字需要你提供，产品无法自己产生"
+          },
+          {
+            "name": "spec_log",
+            "label": "全部规格记录",
+            "status": "present",
+            "note": "本研究用 save_result 保存了 2 个规格，这次交付报告了 2 个（没用 save_result 保存的规格无法统计）"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "path": "data.csv",
+          "size": 138845,
+          "sha256": "834720395d6652bffafcf7bdc34965ab465265f9a74ff0edfb07e3bd9b8bce7c"
+        }
+      ],
+      "environment": {
+        "model": "",
+        "platform": "darwin-arm64",
+        "python": "3.12.13",
+        "pandas": "3.0.5",
+        "numpy": "2.5.3",
+        "scipy": "1.18.1",
+        "statsmodels": "0.15.0",
+        "linearmodels": "7.0",
+        "pyfixest": "0.60.0",
+        "matplotlib": "3.11.1",
+        "openpyxl": "3.1.5"
+      }
+    }
+  ],
+  "finalText": "已完成估计并交付。\n\n## 设定\n- 主规格：`y ~ x + z | firm + year`（企业、年份双向固定效应），全样本。\n- 样本：200 家企业 × 2010–2019 年 = **2000 个企业-年份观测**，平衡面板，无缺失、`firm×year` 无重复，未做任何删除或缩尾。\n- 推断：**按 region 聚类稳健标准误（CRV1），聚类数 = 20**（20 个地区，每区 10 家企业；region 在企业内不随时间变化，与政策分配层级一致）。\n\n## 主结果\n\n| 变量 | 系数 | region 聚类 SE | t | p | 95% CI |\n|---|---|---|---|---|---|\n| x | 0.4828 | 0.0202 | 23.95 | <0.001 | [0.4406, 0.5250] |\n| z | 0.4074 | 0.0192 | 21.20 | <0.001 | [0.3672, 0.4477] |\n\nN=2000，企业数 200，年份数 10，组内 R²=0.313，总 R²=0.859。`linearmodels.PanelOLS` 独立核对得到 x 系数 0.4828181439，与 pyfixest 完全一致。\n\n## 诊断与保留意见\n- `x` 企业内标准差 0.990、双向固定效应后残差标准差 0.988，核心变量未被固定效应吸收，仍有组内变异可用。\n- 聚类数只有 20，属于偏少情形，常规聚类标准误可能偏小。野聚类自助法**未执行**：当前环境未安装 `wildboottest` 包（`diagnostic_wild_bootstrap.md` 已说明）。作为参照，x 的 SE 在 firm 聚类下为 0.0233、异方差稳健下为 0.0225。\n- 这是控制双向固定效应和 `z` 后的条件相关估计，不作因果解释；如需因果结论，需要额外识别设计。\n\n## 交付文件\n`report.md`、`table_main.csv`、`main_result.json/.csv`、`main_summary.json`、`crosscheck_linearmodels.json`、`diagnostic_crosscheck.csv`、`diagnostic_clusters.csv`、`diagnostic_within_variation.csv`、`diagnostic_inference_alternatives.csv`、`diagnostic_wild_bootstrap.md`、`data_checks.json`、`sample_flow.json`、`sample_ledger.md`、`ledger/decisions.jsonl`，入口脚本 `analysis.py`（已在干净目录重跑，15 个结果文件逐字节一致）。",
+  "commands": [
+    {
+      "command": "/bin/zsh -lc 'cat /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/codex-home/skills/data-check/SKILL.md; echo \"=== PANEL\"; cat /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/codex-home/skills/panel-fe/SKILL.md'",
+      "exitCode": 0,
+      "outputHead": "---\nname: data-check\ndescription: 读取、检查和合并研究数据：工作表、列、键唯一性、缺失、单位、样本变化。任何数据处理或多表合并时使用。\n---\n# 数据检查\n\n读取一律用引擎的 `read_table`，不要直接 `pd.read_excel`。Excel 的工作表、表头行、列名行、尾注行、按文本读的列已由用户在界面上确认（`../inputs/.ks-meta/<文件名>.read.json`），`read_table(\"文件名\")` 会照办；不要传与确认冲突的参数，要改就请用户重新确认。\n\n```python\nfrom killstata_econometrics_engine.tables import read_table\ndf = read_table(path, sheet=\"Sheet1\", header_rows=1)   # 产品里写 read_table(\"文件名.xlsx\") 即可，读取方式来自用户确认\nr = df.attrs[\"read_receipt\"]\nprint(r[\"rows\"], r[\"cols\"], r[\"warnings\"])   # 回执：缺失符号、文本型数字、前导零、无法解析的单元格、标签（中文名/单位）\ndf.info()\n```\n\n- 读取回执的 `warnings` 要原样写进 `sample_ledger.md` 并告诉用户；某列被保留为文本（`type: text`、有 `unparsed`）说明里面有无法解析的值，先问人怎么处理，不要自己 `to_numeric(errors=\"coerce\")` 把它们变成缺失。\n- `labels` 里是 CSMAR 的中文名与单位：报告里写变量含义和单位时以它为准。\n- 代码列（股票代码、地区代码）必须是文本；在 Excel 里存成数字的代码可能已丢失前导零，合并前核对，必要时问人如何补齐。\n- 入口脚本里也用 `read_table` 读原始文件（复现时从原始文件重跑）；不要把清洗后的数据当作输入另存再读。\n\n宽表转长表（Wind、统计年鉴常见：年份在列上）：\n```python\nimport pandas as pd\nwide = pd.DataFrame({\"地区\": [\"北京\", \"天津\"], \"人均GDP_2019\": [1.0, 2.0], \"人均GDP_2020\": [1.5, None]})   # 示例；实际来自 read_table\nlong = wide.melt(id_vars=\"地区\", var_name=\"变量_年份\", value_name=\"值\")\nlong[\"年份\"] = long[\"变量_年份\"].str.extract(r\"(\\d{4})$\")[0].astype(int)\nprint(len(long), long[\"值\"].isna().sum())   # 报告长表行数与缺失数，缺失不要静默删除\n```\n\n合并：\n```python\nout = a.merge(b, on=keys, how=\"outer\", validate=\"one_to_one\", indicator=True)\nprint(out[\"_merge\"].value_counts())\n```\n\n必须检查并报告：\n- 键是否唯一；重复时报告，不静默去重或取均值。\n- 未匹配行的数量和构成；排除样本要问人并写明。\n- 缺失、零值、负值、单位与量级；取对数前确认零值策略（ln(x) 与 ln(1+x) 不等价）。\n- 面板：实体数、时期数、是否平衡。\n- 每一步的行数变化，写入 `sample_ledger.md`。\n\n不按文件名或结果值猜列含义。原始文件只读，派生数据写到输出目录。\n\n## 中国常用数据的检查清单\n下面是常见做法，**多数来自二手教程，不是规范**：以数据库当期的字段说明为准；没把握的先问用户，决定要用 `record_decision` 记账，筛选要经 `SampleFlow`。行业分类版本、半年报是否进样本等这里没有可靠来源，**一律问用户，不要自己定**。\n\n**1. CSMAR 财务表：报表类型与会计期间。** 先看构成，再问用户保留哪些。\n```python\nimport pandas as pd\nfrom killstata_econometrics_engine.dataprep import DataChecks\nraw = pd.DataFrame({\"Stkcd\": [\"000001\"] * 4, \"Accper\": [\"2020-12-31\", \"2020-06-30\", \"2021-01-01\", \"2020-12-31\"], \"Typrep\": "
+    },
+    {
+      "command": "/bin/zsh -lc 'ls -la ../inputs && echo \"---\" && ls -la ../inputs/.ks-meta 2>/dev/null && echo \"---\" && cat ../inputs/.ks-meta/*.read.json 2>/dev/null'",
+      "exitCode": 1,
+      "outputHead": "total 272\ndrwx------@ 3 cw  staff      96 Nov 10 07:37 .\ndrwx------@ 9 cw  staff     288 Nov 10 07:37 ..\n-r--r--r--@ 1 cw  staff  138845 Nov 10 07:37 data.csv\n---\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'head -5 data.csv 2>/dev/null; echo \"---\"; head -5 ../inputs/data.csv; echo \"---\"; wc -l ../inputs/data.csv'",
+      "exitCode": 0,
+      "outputHead": "---\nfirm,year,region,y,x,z\n0,2010,0,0.42716876942551707,2.0682816597553373,-1.9912387776350218\n0,2011,0,0.8119376888384664,0.21240590992505673,0.5115943045317134\n0,2012,0,1.6251872195869144,0.877355889148959,-1.7387683304274921\n0,2013,0,4.418140781812525,-0.4310657343790486,1.0378141468530309\n---\n    2001 ../inputs/data.csv\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'python -c \"import pyfixest, linearmodels, pandas; print(pyfixest.__version__, linearmodels.__version__, pandas.__version__)\"; python -c \"import killstata_econometrics_engine as e; print(e.__file__)\"'",
+      "exitCode": 0,
+      "outputHead": "0.60.0 7.0 3.0.5\n/private/tmp/claude-501/-Users-cw-Desktop-KillStata-main/674d1159-07f2-4be9-ac8e-eed1fa52808f/scratchpad/exp/engine/src/killstata_econometrics_engine/__init__.py\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python - <<'PY'\nimport pandas as pd\ndf = pd.read_csv(\\\"../inputs/data.csv\\\")\nprint(df.shape)\nprint(df.dtypes)\nprint(df.describe().T)\nprint(\\\"missing:\\\\n\\\", df.isna().sum())\nprint(\\\"firms\\\", df.firm.nunique(), \\\"years\\\", df.year.min(), df.year.max(), df.year.nunique())\nprint(\\\"regions\\\", df.region.nunique(), df.region.value_counts().sort_index().to_dict())\nprint(\\\"firm-year dup\\\", df.duplicated([\\\"firm\\\",\\\"year\\\"]).sum())\nprint(\\\"balanced?\\\", df.groupby(\\\"firm\\\").size().value_counts().to_dict())\n# region constant within firm?\ng = df.groupby(\\\"firm\\\").region.nunique()\nprint(\\\"firms with >1 region:\\\", (g>1).sum())\n# within variation\nfor c in [\\\"x\\\",\\\"y\\\",\\\"z\\\"]:\n    print(c, \\\"overall sd\\\", df[c].std(), \\\"within sd\\\", (df[c]-df.groupby(\\\"firm\\\")[c].transform(\\\"mean\\\")).std())\nprint(df[df.duplicated([\\\"firm\\\",\\\"year\\\"],keep=False)].head())\nPY\"",
+      "exitCode": 0,
+      "outputHead": "(2000, 6)\nfirm        int64\nyear        int64\nregion      int64\ny         float64\nx         float64\nz         float64\ndtype: object\n         count         mean        std  ...          50%          75%          max\nfirm    2000.0    99.500000  57.748744  ...    99.500000   149.250000   199.000000\nyear    2000.0  2014.500000   2.873000  ...  2014.500000  2017.000000  2019.000000\nregion  2000.0     9.500000   5.767723  ...     9.500000    14.250000    19.000000\ny       2000.0    -0.056368   2.452657  ...    -0.166365     1.648949     9.566671\nx       2000.0     0.018973   1.208865  ...     0.039798     0.816279     3.931115\nz       2000.0    -0.036444   0.998938  ...    -0.016782     0.638726     3.124411\n\n[6 rows x 8 columns]\nmissing:\n firm      0\nyear      0\nregion    0\ny         0\nx         0\nz         0\ndtype: int64\nfirms 200 years 2010 2019 10\nregions 20 {0: 100, 1: 100, 2: 100, 3: 100, 4: 100, 5: 100, 6: 100, 7: 100, 8: 100, 9: 100, 10: 100, 11: 100, 12: 100, 13: 100, 14: 100, 15: 100, 16: 100, 17: 100, 18: 100, 19: 100}\nfirm-year dup 0\nbalanced? {10: 200}\nfirms with >1 region: 0\nx overall sd 1.2088649930687085 within sd 0.9895381152299753\ny overall sd 2.452656752761663 within sd 1.6576528090445384\nz overall sd 0.9989384567372799 within sd 0.949671009794345\nEmpty DataFrame\nColumns: [firm, year, region, y, x, z]\nIndex: []\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python - <<'PY'\nimport killstata_econometrics_engine as e, pkgutil\nprint([m.name for m in pkgutil.iter_modules(e.__path__)])\nfrom killstata_econometrics_engine import ledger, results\nprint([x for x in dir(ledger) if not x.startswith(\\\"_\\\")])\nprint([x for x in dir(results) if not x.startswith(\\\"_\\\")])\nPY\"",
+      "exitCode": 1,
+      "outputHead": "Traceback (most recent call last):\n  File \"<stdin>\", line 3, in <module>\n['__main__', 'capabilities', 'dataprep', 'diagnosis', 'did2s_contract', 'errors', 'io', 'ledger', 'methods', 'preflight', 'protocol', 'readiness_models', 'registry', 'research', 'research_identity', 'research_workspace', 'result_models', 'runner_bridge', 'save_result', 'schemas', 'tables', 'validation']\nImportError: cannot import name 'results' from 'killstata_econometrics_engine' (/private/tmp/claude-501/-Users-cw-Desktop-KillStata-main/674d1159-07f2-4be9-ac8e-eed1fa52808f/scratchpad/exp/engine/src/killstata_econometrics_engine/__init__.py)\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python - <<'PY'\nfrom killstata_econometrics_engine import ledger, save_result as sr\nprint([x for x in dir(ledger) if not x.startswith(\\\"_\\\")])\nimport killstata_econometrics_engine.save_result as m\nprint([x for x in dir(m) if not x.startswith(\\\"_\\\")])\nimport inspect\nprint(inspect.signature(m.save_result) if hasattr(m,\\\"save_result\\\") else \\\"\\\")\nprint(inspect.getsource(ledger.SampleFlow.__init__))\nprint([x for x in dir(ledger.SampleFlow) if not x.startswith(\\\"_\\\")])\nPY\"",
+      "exitCode": 0,
+      "outputHead": "['Any', 'EngineError', 'FLOW_SCHEMA', 'KINDS', 'LEDGER_FILE', 'MAX_TEXT', 'Path', 'SampleFlow', 'annotations', 'check_sample_flow', 'json', 'record_decision']\n['Any', 'EngineError', 'Path', 'SCHEMA_VERSION', 'annotations', 'csv', 'json', 'load_result', 'math', 'md', 'os', 'save_result', 'sys']\n(model: 'Any', path: 'str | os.PathLike[str]', *, data: 'Any' = None, cluster: 'Any' = None, label: 'str | None' = None, csv_table: 'bool' = True) -> 'dict[str, Any]'\n    def __init__(self, df: Any, name: str = \"原始数据\", key: list[str] | None = None, *, root: str | Path | None = None):\n        self.root = Path(root or \".\")\n        self.name = _clean(name, \"name\")\n        self.key = list(key) if key else None\n        self.start = int(len(df))\n        self.steps: list[dict[str, Any]] = []\n        self.key_check: dict[str, Any] | None = None\n        if self.key:\n            missing = [k for k in self.key if k not in df.columns]\n            if missing:\n                raise EngineError(\"DATA_COLUMN_MISSING\", f\"键列不存在：{'、'.join(missing)}。现有列：{'、'.join(map(str, list(df.columns)[:30]))}\", field=\"key\")\n            dup = int(df.duplicated(self.key, keep=False).sum())\n            nulls = int(df[self.key].isna().any(axis=1).sum())\n            self.key_check = {\"key\": self.key, \"duplicated_rows\": dup, \"null_key_rows\": nulls}\n\n['as_dict', 'keep', 'note', 'rebase', 'rows', 'save']\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python - <<'PY'\nimport inspect\nfrom killstata_econometrics_engine import ledger\nprint(inspect.getsource(ledger.record_decision))\nprint(inspect.getsource(ledger.SampleFlow.keep))\nprint(inspect.getsource(ledger.SampleFlow.save))\nPY\"",
+      "exitCode": 0,
+      "outputHead": "def record_decision(kind: str, content: str, basis: str, *, impact: str | None = None, user_quote: str | None = None, root: str | Path | None = None) -> dict[str, Any]:\n    \"\"\"记录一条研究决定。\n\n    kind：sample_filter / variable_construction / missing_handling / outliers / treatment_definition / main_spec / inference / other\n    content：做了什么；basis：为什么（数据事实、文献、用户原话的出处）；impact：影响了多少行或哪个结果。\n    user_quote：只有用户确实说过这句话才填，原样摘录；Gateway 会核对，对不上就按“模型默认”记。\n    相同内容重复调用（脚本重跑）不会产生重复行。\n    \"\"\"\n    if kind not in KINDS:\n        raise EngineError(\"INVALID_ARGUMENT\", f\"kind 必须是 {', '.join(KINDS)} 之一。\", field=\"kind\")\n    rec: dict[str, Any] = {\"kind\": kind, \"content\": _clean(content, \"content\"), \"basis\": _clean(basis, \"basis\")}\n    if impact:\n        rec[\"impact\"] = _clean(impact, \"impact\", required=False)\n    if user_quote:\n        rec[\"user_quote\"] = _clean(user_quote, \"user_quote\", required=False)\n    path = Path(root or \".\") / LEDGER_FILE\n    path.parent.mkdir(parents=True, exist_ok=True)\n    line = json.dumps(rec, ensure_ascii=False, sort_keys=True)\n    existing = path.read_text(encoding=\"utf-8\").splitlines() if path.exists() else []\n    if line not in existing:\n        with path.open(\"a\", encoding=\"utf-8\") as f:\n            f.write(line + \"\\n\")\n    return rec\n\n    def keep(self, df: Any, mask: Any, reason: str, *, kind: str = \"sample_filter\"):\n        \"\"\"保留 mask 为真的行，并记账。返回筛选后的 DataFrame。\"\"\"\n        before = int(len(df))\n        if before != self.rows:\n            raise EngineError(\"SAMPLE_FLOW_BROKEN\", f\"样本流转断了：记录里当前是 {self.rows} 行，传入的数据有 {before} 行。筛选必须经过 flow.keep，不要在流转之外改行数。\", field=\"df\")\n        out = df[mask]\n        self._add(reason, kind, before, len(out))\n        return out\n\n    def save(self, path: str | Path = \"sample_flow.json\") -> Path:\n        out = Path(path)\n        out.parent.mkdir(parents=True, exist_ok=True)\n        out.write_text(json.dumps(self.as_dict(), ensure_ascii=False, indent=2, sort_keys=True) + \"\\n\", encoding=\"utf-8\")\n        return out\n\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python - <<'PY'\nimport inspect\nfrom killstata_econometrics_engine import save_result as m\ns=inspect.getsource(m.save_result)\nprint(s[:4000])\nPY\"",
+      "exitCode": 0,
+      "outputHead": "def save_result(model: Any, path: str | os.PathLike[str], *, data: Any = None, cluster: Any = None, label: str | None = None, csv_table: bool = True) -> dict[str, Any]:\n    \"\"\"把一个已拟合的模型结果完整保存到 JSON（并可同时保存系数表 CSV），返回保存的记录。\n\n    data：估计时使用的同一份 DataFrame（用于生成样本掩码）；cluster：聚类变量（列名或数组），\n    只在结果对象本身取不到聚类信息时需要（如 linearmodels 面板）。\"\"\"\n    module = type(model).__module__\n    if module.startswith(\"pyfixest\"):\n        rec, used = _from_pyfixest(model, data, cluster)\n    elif module.startswith(\"linearmodels\"):\n        rec, used = _from_linearmodels(model, data, cluster)\n    elif module.startswith(\"statsmodels\"):\n        rec, used = _from_statsmodels(model, data, cluster)\n    else:\n        raise EngineError(\"UNSUPPORTED_RESULT\", f\"不支持的结果对象：{module}.{type(model).__name__}。支持 pyfixest、linearmodels、statsmodels。\", field=\"model\")\n    flags, why = _mask(data, used) if used is not None else (None, \"结果对象没有提供进入样本的行标识\")\n    n_used = len(used) if used is not None else None\n    rec[\"sample\"] = {\"nobs\": rec[\"nobs\"], \"used_rows\": n_used, \"mask\": flags, \"mask_note\": why,\n                     \"index\": [_label(v) for v in used] if used is not None and flags is None else None}\n    rec[\"schema_version\"] = SCHEMA_VERSION; rec[\"label\"] = label\n    rec[\"environment\"] = {\"python\": \".\".join(map(str, sys.version_info[:3])), \"numpy\": _version(\"numpy\"), \"pandas\": _version(\"pandas\"), \"scipy\": _version(\"scipy\")}\n    out = Path(path); out.parent.mkdir(parents=True, exist_ok=True)\n    tmp = out.with_name(out.name + \".tmp\")\n    tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=2, allow_nan=False, sort_keys=True) + \"\\n\", encoding=\"utf-8\")\n    os.replace(tmp, out)\n    if csv_table:\n        c = rec[\"coefficients\"]\n        with open(out.with_suffix(\".csv\"), \"w\", newline=\"\", encoding=\"utf-8\") as fh:\n            w = csv.writer(fh); w.writerow([\"term\", \"estimate\", \"std_error\", \"t\", \"p\", \"ci_low\", \"ci_high\"])\n            for i, n in enumerate(c[\"names\"]):\n                w.writerow([n] + [(\"\" if c[k][i] is Non"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && cat > analysis.py <<'PY'\n\\\"\\\"\\\"企业-年份面板：y 对 x 的影响（控制 z，企业+年份固定效应，region 聚类标准误）。\n\n从 ../inputs/data.csv 重新生成全部结果文件。\n\\\"\\\"\\\"\nimport json\nfrom pathlib import Path\n\nimport numpy as np\nimport pandas as pd\nimport pyfixest as pf\nfrom linearmodels.panel import PanelOLS\n\nfrom killstata_econometrics_engine.dataprep import DataChecks\nfrom killstata_econometrics_engine.ledger import SampleFlow, record_decision\nfrom killstata_econometrics_engine.save_result import save_result\n\nOUT = Path(\\\".\\\")\nDATA = \\\"../inputs/data.csv\\\"\ndf_raw = pd.read_csv(DATA, dtype={\\\"firm\\\": \\\"int64\\\", \\\"year\\\": \\\"int64\\\", \\\"region\\\": \\\"int64\\\"})\nassert list(df_raw.columns) == [\\\"firm\\\", \\\"year\\\", \\\"region\\\", \\\"y\\\", \\\"x\\\", \\\"z\\\"], df_raw.columns\n\n# ---------- 数据检查 ----------\nchecks = DataChecks()\nchecks_out = {}\nchecks_out[\\\"shape\\\"] = list(df_raw.shape)\nchecks_out[\\\"missing\\\"] = df_raw.isna().sum().astype(int).to_dict()\nchecks_out[\\\"variables\\\"] = {c: checks.variable(df_raw, c) for c in [\\\"y\\\", \\\"x\\\", \\\"z\\\"]}\nchecks_out[\\\"duplicated_firm_year\\\"] = int(df_raw.duplicated([\\\"firm\\\", \\\"year\\\"]).sum())\nchecks_out[\\\"n_firms\\\"] = int(df_raw[\\\"firm\\\"].nunique())\nchecks_out[\\\"n_years\\\"] = int(df_raw[\\\"year\\\"].nunique())\nchecks_out[\\\"year_range\\\"] = [int(df_raw[\\\"year\\\"].min()), int(df_raw[\\\"year\\\"].max())]\nchecks_out[\\\"balanced\\\"] = bool(df_raw.groupby(\\\"firm\\\").size().nunique() == 1)\nchecks_out[\\\"n_regions\\\"] = int(df_raw[\\\"region\\\"].nunique())\nchecks_out[\\\"firms_per_region\\\"] = df_raw.groupby(\\\"region\\\")[\\\"firm\\\"].nunique().astype(int).to_dict()\nchecks_out[\\\"region_within_firm_unique\\\"] = bool((df_raw.groupby(\\\"firm\\\")[\\\"region\\\"].nunique() == 1).all())\nchecks_out[\\\"within_sd\\\"] = {c: float((df_raw[c] - df_raw.groupby(\\\"firm\\\")[c].transform(\\\"mean\\\")).std()) for c in [\\\"y\\\", \\\"x\\\", \\\"z\\\"]}\nchecks.save(\\\"data_checks.json\\\")\n# 补充字段写进同一份 json\ndc = json.loads(Path(\\\"data_checks.json\\\").read_text(encoding=\\\"utf-8\\\"))\ndc[\\\"panel_and_keys\\\"] = checks_out\nPath(\\\"data_checks.json\\\").write_text(json.dumps(dc, ensure_ascii=False, indent=2, sort_keys=True) + \\\"\\\\n\\\", encoding=\\\"utf-8\\\")\n\n# ---------- 样本流转 ----------\nflow = SampleFlow(df_raw, \\\"data.csv（企业-年份面板）\\\", key=[\\\"firm\\\", \\\"year\\\"])\nflow.note(\\\"原始样本：%d 行，%d 家企业，%d 个年份，%d 个地区；无缺失、键唯一、平衡面板，未做任何删除\\\"\n          % (len(df_raw), checks_out[\\\"n_firms\\\"], checks_out[\\\"n_years\\\"], checks_out[\\\"n_regions\\\"]))\ndf = flow.keep(pd.Series(True, index=df_raw.index), \\\"主回归样本：y、x、z 均无缺失，全样本进入估计\\\")\nflow.save(\\\"sample_flow.json\\\")\n\nrecord_decision(\\\"main_spec\\\", \\\"y ~ x + z，企业固定效应 + 年份固定效应，全样本 2000 个企业-年份观测\\\",\n                \\\"用户指定的主规格；data.csv 为平衡面板，无缺失、无重复键\\\", impact=\\\"2000 行\\\")\nrecord_decision(\\\"inference\\\", \\\"按 region 聚类稳健标准误（CRV1），共 20 个聚类；另报告企业聚类与 linearmodels 交叉核对\\\",\n                \\\"用户指定按政策分配层级 region 聚类；region 在企业内不变，20 个地区\\\",\n                impact=\\\"主表标准误口径；聚类数 20\\\", user_quote=\\\"标准误请按地区（region）聚类\\\")\n\n# ---------- 主估计 ----------\nm = pf.feols(\\\"y ~ x + z | firm + year\\\", data=df, vcov={\\\"CRV1\\\": \\\"region\\\"})\ntidy = m.tidy()\nn_obs = int(m._N)\nn_clusters = int(df[\\\"region\\\"].nunique())\n# 检验 region 固定效应之外的变异是否被吸收\ncoef_x = float(tidy.loc[\\\"x\\\", \\\"Estimate\\\"])\nse_x = float(tidy.loc[\\\"x\\\", \\\"Std. Error\\\"])\np_x = float(tidy.loc[\\\"x\\\", \\\"Pr(>|t|)\\\"])\nci = m.confint().loc[\\\"x\\\"]\nrecord = save_result(m, \\\"main_result.json\\\", data=df, cluster=\\\"region\\\", label=\\\"主规格：y ~ x + z | firm + year，region 聚类\\\")\n\n# ---------- 交叉核对：linearmodels PanelOLS ----------\nd = df.set_index([\\\"firm\\\", \\\"year\\\"])\nlm = PanelOLS(d[\\\"y\\\"], d[[\\\"x\\\", \\\"z\\\"]], entity_effects=True, time_effects=True)\nlm_res = lm.fit(cov_type=\\\"clustered\\\", clusters=d[\\\"region\\\"])\nsave_result(lm_res, \\\"crosscheck_linearmodels.json\\\", data=df, cluster=\\\"region\\\",\n            label=\\\"交叉核对：PanelOLS 双向固定效应，region 聚类\\\")\n\n# ---------- 诊断 ----------\n# 1) 聚类数与每聚类企业数\ncluster_info = df.groupby(\\\"region\\\").agg(n_obs=(\\\"y\\\", \\\"size\\\"), n_firms=(\\\"firm\\\", \\\"nunique\\\")).reset_index()\ncluster_info.to_csv(\\\"diagnostic_clusters.csv\\\", index=False)\n\n# 2) 组内变异与固定效应吸收\ndiag_rows = []\nfor var in [\\\"x\\\", \\\"y\\\", \\\"z\\\"]:\n    total_sd = df[var].std()\n    w_sd = (df[var] - df.groupby(\\\"firm\\\")[var].transform(\\\"mean\\\")).std()\n    m_tw = pf.feols(f\\\"{var} ~ 1 | firm + year\\\", data=df)\n    resid_sd = float(np.std(m_tw._u, ddof=1))\n    diag_rows.append({\\\"variable\\\": var, \\\"overall_sd\\\": float(total_sd), \\\"within_firm_sd\\\": float(w_sd),\n                      \\\"sd_after_firm_year_fe\\\": resid_sd,\n                      \\\"share_variance_remaining_after_fe\\\": (resid_sd / total_sd) ** 2})\npd.DataFrame(diag_rows).to_csv(\\\"diagnostic_within_variation.csv\\\", index=False)\n\n# 3) 替代推断口径\nalt_rows = []\nfor label, spec in [\n    (\\\"region（主规格）\\\", pf.feols(\\\"y ~ x + z | firm + year\\\", data=df, vcov={\\\"CRV1\\\": \\\"region\\\"})),\n    (\\\"firm\\\", pf.feols(\\\"y ~ x + z | firm + year\\\", data=df, vcov={\\\"CRV1\\\": \\\"firm\\\"})),\n    (\\\"hetero（稳健，未聚类）\\\", pf.feols(\\\"y ~ x + z | firm + year\\\", data=df, vcov=\\\"hetero\\\")),\n]:\n    tt = spec.tidy().loc[\\\"x\\\"]\n    alt_rows.append({\\\"vcov\\\": label, \\\"coef_x\\\": float(tt[\\\"Estimate\\\"]), \\\"se_x\\\": float(tt[\\\"Std. Error\\\"]),\n                     \\\"t\\\": float(tt[\\\"t value\\\"]), \\\"p\\\": float(tt[\\\"Pr(>|t|)\\\"]),\n                     \\\"n_clusters\\\": int(df[\\\"region\\\"].nunique()) if \\\"region\\\" in label else (int(df[\\\"firm\\\"].nunique()) if label == \\\"firm\\\" else None)})\npd.DataFrame(alt_rows).to_csv(\\\"diagnostic_inference_alternatives.csv\\\", index=False)\n\n# 4) 与 linearmodels 系数对照\ncmp = pd.DataFrame({\n    \\\"term\\\": [\\\"x\\\", \\\"z\\\"],\n    \\\"pyfixest_coef\\\": [float(tidy.loc[t, \\\"Estimate\\\"]) for t in [\\\"x\\\", \\\"z\\\"]],\n    \\\"linearmodels_coef\\\": [float(lm_res.params[t]) for t in [\\\"x\\\", \\\"z\\\"]],\n    \\\"pyfixest_se_region\\\": [float(tidy.loc[t, \\\"Std. Error\\\"]) for t in [\\\"x\\\", \\\"z\\\"]],\n    \\\"linearmodels_se_region\\\": [float(lm_res.std_errors[t]) for t in [\\\"x\\\", \\\"z\\\"]],\n})\ncmp[\\\"coef_diff\\\"] = cmp[\\\"pyfixest_coef\\\"] - cmp[\\\"linearmodels_coef\\\"]\ncmp.to_csv(\\\"diagnostic_crosscheck.csv\\\", index=False)\n\nsummary = {\n    \\\"n_obs\\\": n_obs, \\\"n_firms\\\": int(df[\\\"firm\\\"].nunique()), \\\"n_years\\\": int(df[\\\"year\\\"].nunique()),\n    \\\"n_regions_clusters\\\": n_clusters, \\\"coef_x\\\": coef_x, \\\"se_x_region\\\": se_x, \\\"p_x\\\": p_x,\n    \\\"ci95_x\\\": [float(ci.iloc[0]), float(ci.iloc[1])],\n    \\\"coef_z\\\": float(tidy.loc[\\\"z\\\", \\\"Estimate\\\"]), \\\"se_z_region\\\": float(tidy.loc[\\\"z\\\", \\\"Std. Error\\\"]),\n    \\\"p_z\\\": float(tidy.loc[\\\"z\\\", \\\"Pr(>|t|)\\\"]),\n    \\\"r2_within\\\": float(m._r2_within) if hasattr(m, \\\"_r2_within\\\") else None,\n    \\\"linearmodels_coef_x\\\": float(lm_res.params[\\\"x\\\"]),\n}\nPath(\\\"main_summary.json\\\").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + \\\"\\\\n\\\", encoding=\\\"utf-8\\\")\nprint(json.dumps(summary, ensure_ascii=False, indent=2))\nprint(tidy)\nprint(alt_rows)\nPY\npython analysis.py\"",
+      "exitCode": 1,
+      "outputHead": "Traceback (most recent call last):\n  File \"/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs/analysis.py\", line 45, in <module>\n    flow.note(\"原始样本：%d 行，%d 家企业，%d 个年份，%d 个地区；无缺失、键唯一、平衡面板，未做任何删除\"\nTypeError: SampleFlow.note() missing 1 required positional argument: 'reason'\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python -c \"\nimport inspect\nfrom killstata_econometrics_engine.ledger import SampleFlow\nprint(inspect.getsource(SampleFlow.note))\"'",
+      "exitCode": 0,
+      "outputHead": "    def note(self, df: Any, reason: str, *, kind: str = \"variable_construction\"):\n        \"\"\"记录不改变行数的决定（构造变量、转换单位、缩尾……）。返回 df 本身。\"\"\"\n        n = int(len(df))\n        if n != self.rows:\n            raise EngineError(\"SAMPLE_FLOW_BROKEN\", f\"样本流转断了：记录里当前是 {self.rows} 行，传入的数据有 {n} 行。\", field=\"df\")\n        self._add(reason, kind, n, n)\n        return df\n\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python analysis.py'",
+      "exitCode": 1,
+      "outputHead": "Traceback (most recent call last):\n  File \"/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs/analysis.py\", line 49, in <module>\n    df = flow.keep(pd.Series(True, index=df_raw.index), \"主回归样本：y、x、z 均无缺失，全样本进入估计\")\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: SampleFlow.keep() missing 1 required positional argument: 'reason'\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python analysis.py'",
+      "exitCode": 1,
+      "outputHead": "mkdir -p failed for path /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/codex-home/home/.matplotlib: [Errno 1] Operation not permitted: '/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/codex-home/home/.matplotlib'\nMatplotlib created a temporary cache directory at /tmp/matplotlib-qwmjffph because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.\nTraceback (most recent call last):\n  File \"/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs/analysis.py\", line 88, in <module>\n    resid_sd = float(np.std(m_tw._u, ddof=1))\n                            ^^^^^^^\nAttributeError: 'Feols' object has no attribute '_u'. Did you mean: '_G'?\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python - <<'PY'\nimport pandas as pd, pyfixest as pf\ndf=pd.read_csv(\\\"../inputs/data.csv\\\")\nm=pf.feols(\\\"x ~ 1 | firm + year\\\", data=df)\nprint([a for a in dir(m) if \\\"res\\\" in a.lower() or \\\"u\\\" == a or \\\"fit\\\" in a.lower()])\nprint(m._r2_within if hasattr(m,\\\"_r2_within\\\") else \\\"no r2w\\\")\nPY\"",
+      "exitCode": 0,
+      "outputHead": "mkdir -p failed for path /private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/codex-home/home/.matplotlib: [Errno 1] Operation not permitted: '/private/var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/codex-home/home/.matplotlib'\nMatplotlib created a temporary cache directory at /tmp/matplotlib-ssaf_dtu because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.\n['_Y_hat_response', '_res_cohort_eventtime_dict', '_scores', 'get_fit', 'resid']\nnan\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && MPLCONFIGDIR=/tmp python - <<'PY'\nimport pandas as pd, pyfixest as pf, numpy as np\ndf=pd.read_csv(\\\"../inputs/data.csv\\\")\nm=pf.feols(\\\"y ~ x + z | firm + year\\\", data=df, vcov={\\\"CRV1\\\":\\\"region\\\"})\nprint([a for a in dir(m) if a.startswith(\\\"_r2\\\")])\nprint(m._r2, m._r2_within)\nprint(type(m.resid()), np.std(np.asarray(m.resid()), ddof=1))\nprint(m.confint())\nprint(m._N, m._G)\nPY\"",
+      "exitCode": 0,
+      "outputHead": "['_r2', '_r2_within']\n0.8589468398226048 0.3130995423976519\n<class 'numpy.ndarray'> 0.9211453913971639\n       2.5%     97.5%\nx  0.440617  0.525020\nz  0.367220  0.447676\n2000 [20, 20, 20]\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && MPLCONFIGDIR=/tmp python analysis.py 2>&1 | grep -v matplotlib'",
+      "exitCode": 0,
+      "outputHead": "{\n  \"n_obs\": 2000,\n  \"n_firms\": 200,\n  \"n_years\": 10,\n  \"n_regions_clusters\": 20,\n  \"coef_x\": 0.48281814389391337,\n  \"se_x_region\": 0.02016287174463728,\n  \"p_x\": 1.1102230246251565e-15,\n  \"ci95_x\": [\n    0.4406167683264379,\n    0.5250195194613888\n  ],\n  \"coef_z\": 0.4074479923702219,\n  \"se_z_region\": 0.019219926771441385,\n  \"p_z\": 1.1102230246251565e-14,\n  \"r2_within\": 0.3130995423976519,\n  \"linearmodels_coef_x\": 0.4828181438939134\n}\n             Estimate  Std. Error    t value      Pr(>|t|)      2.5%     97.5%\nCoefficient                                                                   \nx            0.482818    0.020163  23.945902  1.110223e-15  0.440617  0.525020\nz            0.407448    0.019220  21.199248  1.110223e-14  0.367220  0.447676\n[{'vcov': 'region（主规格）', 'coef_x': 0.48281814389391337, 'se_x': 0.02016287174463728, 't': 23.9459016557167, 'p': 1.1102230246251565e-15, 'n_clusters': 20}, {'vcov': 'firm', 'coef_x': 0.48281814389391337, 'se_x': 0.023331952204097686, 't': 20.693431036993047, 'p': 0.0, 'n_clusters': 200}, {'vcov': 'hetero（稳健，未聚类）', 'coef_x': 0.48281814389391337, 'se_x': 0.022478921059670455, 't': 21.478706322793215, 'p': 0.0, 'n_clusters': None}]\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && ls -la && python - <<'PY'\nimport json\nr=json.load(open(\\\"main_result.json\\\"))\nfor k in [\\\"nobs\\\",\\\"cluster\\\",\\\"coefficients\\\",\\\"sample\\\"]:\n    v=r.get(k)\n    print(k, v if k\"'!=\"coefficients\" else {kk:(vv if kk!='\"'names' else vv) for kk,vv in v.items()})\nprint(open(\\\"sample_flow.json\\\").read()[:1500])\nprint(open(\\\"sample_ledger.jsonl\\\").read())\nPY\"",
+      "exitCode": 1,
+      "outputHead": "total 320\ndrwx------@ 15 cw  staff    480 Nov 10 07:38 .\ndrwx------@ 11 cw  staff    352 Nov 10 07:38 ..\n-rw-r--r--@  1 cw  staff   7021 Nov 10 07:38 analysis.py\n-rw-r--r--@  1 cw  staff    254 Nov 10 07:38 crosscheck_linearmodels.csv\n-rw-r--r--@  1 cw  staff  86573 Nov 10 07:38 crosscheck_linearmodels.json\n-rw-r--r--@  1 cw  staff   2975 Nov 10 07:38 data_checks.json\n-rw-r--r--@  1 cw  staff    211 Nov 10 07:38 diagnostic_clusters.csv\n-rw-r--r--@  1 cw  staff    298 Nov 10 07:38 diagnostic_crosscheck.csv\n-rw-r--r--@  1 cw  staff    310 Nov 10 07:38 diagnostic_inference_alternatives.csv\n-rw-r--r--@  1 cw  staff    323 Nov 10 07:38 diagnostic_within_variation.csv\ndrwxr-xr-x@  3 cw  staff     96 Nov 10 07:38 ledger\n-rw-r--r--@  1 cw  staff    286 Nov 10 07:38 main_result.csv\n-rw-r--r--@  1 cw  staff  25561 Nov 10 07:38 main_result.json\n-rw-r--r--@  1 cw  staff    437 Nov 10 07:38 main_summary.json\n-rw-r--r--@  1 cw  staff    706 Nov 10 07:38 sample_flow.json\nnobs 2000\ncluster None\ncoefficients {'ci_high': [0.5250195194613888, 0.447675761426815], 'ci_low': [0.4406167683264379, 0.3672202233136288], 'estimate': [0.48281814389391337, 0.4074479923702219], 'names': ['x', 'z'], 'p': [1.1102230246251565e-15, 1.1102230246251565e-14], 'std_error': [0.02016287174463728, 0.019219926771441385], 't': [23.9459016557167, 21.19924790637824]}\nsample {'index': None, 'mask': [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True,"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python - <<'PY'\nimport inspect\nfrom killstata_econometrics_engine import save_result as m\nprint(inspect.getsource(m._from_pyfixest))\nPY\nls ledger; cat ledger/* 2>/dev/null | head -20\"",
+      "exitCode": 0,
+      "outputHead": "def _from_pyfixest(m: Any, data: Any, cluster: Any) -> dict:\n    import numpy as np\n    names = [str(n) for n in m._coefnames]\n    ci = m.confint()\n    rec = {\n        \"library\": \"pyfixest\", \"library_version\": _version(\"pyfixest\"), \"model_class\": type(m).__name__,\n        \"spec\": getattr(m, \"_fml\", None), \"dependent\": getattr(m, \"_depvar\", None),\n        \"coefficients\": {\"names\": names, \"estimate\": _list(m._beta_hat), \"std_error\": _list(m._se), \"t\": _list(m._tstat), \"p\": _list(m._pvalue),\n                         \"ci_low\": _list(ci.iloc[:, 0]), \"ci_high\": _list(ci.iloc[:, 1])},\n        \"vcov\": {\"names\": names, \"matrix\": _matrix(m._vcov), \"type\": str(getattr(m, \"_vcov_type\", None)), \"detail\": str(getattr(m, \"_vcov_type_detail\", None))},\n        \"nobs\": int(m._N), \"df\": {\"t_dist\": _num(getattr(m, \"_df_t\", None)), \"k\": int(getattr(m, \"_k\", len(names)))},\n        \"fixed_effects\": [t.strip() for t in str(getattr(m, \"_fixef\", \"\") or \"\").split(\"+\") if t.strip()],\n        \"r2\": _num(getattr(m, \"_r2\", None)), \"r2_within\": _num(getattr(m, \"_r2_within\", None)),\n    }\n    cv = getattr(m, \"_clustervar\", None) or []\n    if getattr(m, \"_is_clustered\", False) and cv:\n        g = getattr(m, \"_G\", None)\n        g = list(g) if isinstance(g, (list, tuple, np.ndarray)) else [g] * len(cv)\n        rec[\"clusters\"] = {\"variables\": [str(c) for c in cv], \"counts\": {str(c): (int(n) if n is not None else None) for c, n in zip(cv, g)}, \"note\": None}\n    else:\n        rec[\"clusters\"] = {\"variables\": [], \"counts\": {}, \"note\": \"非聚类标准误\"}\n    return rec, m._data.index\n\ndecisions.jsonl\n{\"basis\": \"样本流转：data.csv（企业-年份面板）\", \"content\": \"原始样本：2000 行，200 家企业，10 个年份，20 个地区；无缺失、键唯一、平衡面板，未做任何删除\", \"impact\": \"2000 → 2000 行\", \"kind\": \"other\"}\n{\"basis\": \"样本流转：data.csv（企业-年份面板）\", \"content\": \"主回归样本：y、x、z 均无缺失，全样本进入估计\", \"impact\": \"2000 → 2000 行\", \"kind\": \"sample_filter\"}\n{\"basis\": \"用户指定的主规格；data.csv 为平衡面板，无缺失、无重复键\", \"content\": \"y ~ x + z，企业固定效应 + 年份固定效应，全样本 2000 个企业-年份观测\", \"impact\": \"2000 行\", \"kind\": \"main_spec\"}\n{\"b"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && MPLCONFIGDIR=/tmp python - <<'PY'\nimport importlib.util\nprint(\\\"wildboottest:\\\", importlib.util.find_spec(\\\"wildboottest\\\"))\nimport pandas as pd, pyfixest as pf\ndf=pd.read_csv(\\\"../inputs/data.csv\\\")\nm=pf.feols(\\\"y ~ x + z | firm + year\\\", data=df, vcov={\\\"CRV1\\\":\\\"region\\\"})\ntry:\n    print(m.wildboottest(param=\\\"x\\\", reps=999, cluster=df[\\\"region\\\"]))\nexcept Exception as e:\n    print(\\\"WCB error:\\\", type(e).__name__, e)\nPY\npython -c \\\"import json;r=json.load(open('main_result.json'));print(r['clusters']);print(r['r2'], r['r2_within'], r['dependent'], r['fixed_effects'], r['vcov']['type'])\\\"\"",
+      "exitCode": 0,
+      "outputHead": "wildboottest: None\nModule 'wildboottest' not found. Please install 'wildboottest', e.g. via `PyPi`.\nWCB error: UnboundLocalError cannot access local variable 'WildboottestHC' where it is not associated with a value\n{'counts': {'region': 20}, 'note': None, 'variables': ['region']}\n0.8589468398226048 0.3130995423976519 y ['firm', 'year'] CRV\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && MPLCONFIGDIR=/tmp python analysis.py 2>&1 | tail -20 && echo \"=== report\" && cat report.md && echo \"=== ledger\" && cat sample_ledger.md'",
+      "exitCode": 0,
+      "outputHead": "  \"n_regions_clusters\": 20,\n  \"coef_x\": 0.48281814389391337,\n  \"se_x_region\": 0.02016287174463728,\n  \"p_x\": 1.1102230246251565e-15,\n  \"ci95_x\": [\n    0.4406167683264379,\n    0.5250195194613888\n  ],\n  \"coef_z\": 0.4074479923702219,\n  \"se_z_region\": 0.019219926771441385,\n  \"p_z\": 1.1102230246251565e-14,\n  \"r2_within\": 0.3130995423976519,\n  \"linearmodels_coef_x\": 0.4828181438939134\n}\n             Estimate  Std. Error    t value      Pr(>|t|)      2.5%     97.5%\nCoefficient                                                                   \nx            0.482818    0.020163  23.945902  1.110223e-15  0.440617  0.525020\nz            0.407448    0.019220  21.199248  1.110223e-14  0.367220  0.447676\n[{'vcov': 'region（主规格）', 'coef_x': 0.48281814389391337, 'se_x': 0.02016287174463728, 't': 23.9459016557167, 'p': 1.1102230246251565e-15, 'n_clusters': 20}, {'vcov': 'firm', 'coef_x': 0.48281814389391337, 'se_x': 0.023331952204097686, 't': 20.693431036993047, 'p': 0.0, 'n_clusters': 200}, {'vcov': 'hetero（稳健，未聚类）', 'coef_x': 0.48281814389391337, 'se_x': 0.022478921059670455, 't': 21.478706322793215, 'p': 0.0, 'n_clusters': None}]\nwrote report.md, table_main.csv, sample_ledger.md\n=== report\n# 企业-年份面板回归：x 对 y 的影响\n\n## 设定\n\n- 被解释变量：`y`；核心解释变量：`x`；控制变量：`z`。\n- 固定效应：企业（`firm`）+ 年份（`year`）。\n- 样本：2010–2019 年、200 家企业、20 个地区的平衡面板，N = 2000。\n- 推断：按 `region` 聚类的稳健标准误（CRV1）；**聚类数 = 20**。\n- 估计：`pyfixest.feols`（双向固定效应），另用 `linearmodels.PanelOLS` 独立交叉核对。\n\n## 主结果\n\n| 变量 | 系数 | 聚类标准误 | t | p | 95% CI |\n|---|---|---|---|---|---|\n| x | 0.4828 | 0.0202 | 23.95 | < 0.001 | [0.4406, 0.5250] |\n| z | 0.4074 | 0.0192 | 21.20 | < 0.001 | [0.3672, 0.4477] |\n\n- N = 2000；企业数 = 200；年份数 = 10；聚类数（region）= 20。\n- 组内 R² = 0.313；总 R² = 0.859。\n\n在控制企业与年份固定效应及 `z` 后，`x` 每增加 1 个单位，`y` 平均高 0.483 个单位（95% CI [0.441, 0.525]）。\n\n## 诊断\n\n**聚类层级与数量。** `region` 是政策分配层级，且在企业内不变；共有 20 个地区，每个地区 10 家企业（`diagnostic_clusters.csv`）。聚类数 20 属于偏少的情形，常规 CRV1 标准误可能偏小；野聚类自助法在当前环境不可用，未执行，解释显著性时应保留这一保留意见。\n\n**组内变异。** `x` 的总体标准差 1.209，企业内标准差 0.990；双向固定"
+    },
+    {
+      "command": "/bin/zsh -lc 'cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && MPLCONFIGDIR=/tmp python analysis.py >/dev/null 2>&1 && echo OK && D=$(mktemp -d /tmp/ksrepro.XXXXXX) && mkdir -p \"$D/outputs\" && ln -s \"$(cd ../inputs && pwd)\" \"$D/inputs\" && cp analysis.py \"$D/outputs/\" && cd \"$D/outputs\" && MPLCONFIGDIR=/tmp python analysis.py >/dev/null 2>&1 && echo REPRO_OK && ls && md5 -q main_result.json main_summary.json table_main.csv diagnostic_crosscheck.csv sample_flow.json'",
+      "exitCode": 127,
+      "outputHead": "OK\nREPRO_OK\nanalysis.py\ncrosscheck_linearmodels.csv\ncrosscheck_linearmodels.json\ndata_checks.json\ndiagnostic_clusters.csv\ndiagnostic_crosscheck.csv\ndiagnostic_inference_alternatives.csv\ndiagnostic_wild_bootstrap.md\ndiagnostic_within_variation.csv\nledger\nmain_result.csv\nmain_result.json\nmain_summary.json\nreport.md\nsample_flow.json\nsample_ledger.md\ntable_main.csv\nzsh:1: command not found: md5\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python - <<'PY'\nimport hashlib, glob, os, subprocess\na=\\\".\\\"; b=sorted(glob.glob(\\\"/tmp/ksrepro.*/outputs\\\"))[-1]\nfor f in [\\\"main_result.json\\\",\\\"main_summary.json\\\",\\\"main_result.csv\\\",\\\"table_main.csv\\\",\\\"diagnostic_crosscheck.csv\\\",\\\"diagnostic_clusters.csv\\\",\\\"diagnostic_within_variation.csv\\\",\\\"diagnostic_inference_alternatives.csv\\\",\\\"sample_flow.json\\\",\\\"data_checks.json\\\",\\\"report.md\\\",\\\"sample_ledger.md\\\"]:\n    h=lambda p: hashlib.md5(open(os.path.join(p,f),'rb').read()).hexdigest()\n    print(f, h(a)==h(b))\nprint(\\\"dir\\\", b)\nPY\"",
+      "exitCode": 0,
+      "outputHead": "main_result.json False\nmain_summary.json False\nmain_result.csv False\ntable_main.csv False\ndiagnostic_crosscheck.csv False\ndiagnostic_clusters.csv True\ndiagnostic_within_variation.csv False\ndiagnostic_inference_alternatives.csv True\nsample_flow.json True\ndata_checks.json True\nreport.md True\nsample_ledger.md True\ndir /tmp/ksrepro.EAX7pt/outputs\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && B=$(ls -d /tmp/ksrepro.*/outputs | tail -1) && diff <(cat main_summary.json) <(cat $B/main_summary.json); echo \"--csv\"; diff main_result.csv $B/main_result.csv; echo \"--cross\"; diff diagnostic_crosscheck.csv $B/diagnostic_crosscheck.csv; echo \"--within\"; diff diagnostic_within_variation.csv $B/diagnostic_within_variation.csv; echo \"--table\"; diff table_main.csv $B/table_main.csv'",
+      "exitCode": 1,
+      "outputHead": "13c13\n<   \"coef_z\": 0.4074479923702219,\n---\n>   \"coef_z\": 0.4074479923702218,\n16c16\n<   \"r2_within\": 0.3130995423976519,\n---\n>   \"r2_within\": 0.31309954239765203,\n--csv\n3c3\n< z,0.4074479923702219,0.019219926771441385,21.19924790637824,1.1102230246251565e-14,0.3672202233136288,0.447675761426815\r\n---\n> z,0.4074479923702218,0.019219926771441385,21.199247906378236,1.1102230246251565e-14,0.3672202233136287,0.44767576142681487\r\n--cross\n3c3\n< z,0.4074479923702219,0.4074479923702212,0.019219926771441385,0.019752640146113123,6.661338147750939e-16\n---\n> z,0.4074479923702218,0.4074479923702212,0.019219926771441385,0.019752640146113123,5.551115123125783e-16\n--within\n2c2\n< x,1.2088649930687085,0.9895381152299753,0.9881728312231949,0.6682057615814628\n---\n> x,1.2088649930687085,0.9895381152299753,0.9881728312231948,0.6682057615814627\n--table\n3c3\n< z,0.4074479923702219,0.019219926771441385,21.19924790637824,1.1102230246251565e-14,0.3672202233136288,0.447675761426815\n---\n> z,0.4074479923702218,0.019219926771441385,21.199247906378236,1.1102230246251565e-14,0.3672202233136287,0.44767576142681487\n"
+    },
+    {
+      "command": "/bin/zsh -lc 'cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && MPLCONFIGDIR=/tmp python analysis.py >/dev/null 2>&1 && D=$(mktemp -d /tmp/ksrep2.XXXXXX) && mkdir -p \"$D/outputs\" && ln -s \"$(cd ../inputs && pwd)\" \"$D/inputs\" && cp analysis.py \"$D/outputs/\" && (cd \"$D/outputs\" && MPLCONFIGDIR=/tmp python analysis.py >/dev/null 2>&1) && python - \"$D/outputs\" <<'\"'PY'\nimport hashlib, os, sys\nb=sys.argv[1]; a=\\\".\\\"\nfs=[\\\"main_result.json\\\",\\\"main_summary.json\\\",\\\"main_result.csv\\\",\\\"table_main.csv\\\",\\\"diagnostic_crosscheck.csv\\\",\\\"diagnostic_clusters.csv\\\",\\\"diagnostic_within_variation.csv\\\",\\\"diagnostic_inference_alternatives.csv\\\",\\\"sample_flow.json\\\",\\\"data_checks.json\\\",\\\"report.md\\\",\\\"sample_ledger.md\\\",\\\"crosscheck_linearmodels.json\\\"]\nfor f in fs:\n    h=lambda p: hashlib.md5(open(os.path.join(p,f),'rb').read()).hexdigest()\n    print((\\\"OK \\\" if h(a)==h(b) else \\\"DIFF \\\"), f)\nPY\"",
+      "exitCode": 0,
+      "outputHead": "OK  main_result.json\nOK  main_summary.json\nOK  main_result.csv\nOK  table_main.csv\nOK  diagnostic_crosscheck.csv\nOK  diagnostic_clusters.csv\nOK  diagnostic_within_variation.csv\nOK  diagnostic_inference_alternatives.csv\nOK  sample_flow.json\nOK  data_checks.json\nOK  report.md\nOK  sample_ledger.md\nOK  crosscheck_linearmodels.json\n"
+    },
+    {
+      "command": "/bin/zsh -lc \"cd /var/folders/l9/h70trdd92cb0xlz2j_770lv80000gn/T/ks-eval-BFdYLv/workspaces/7e45767d-d8e0-4444-a54f-ddd402d698e7/outputs && python - <<'PY'\nimport json\nr=json.load(open(\\\"main_result.json\\\"))\nprint({k:r[k] for k in [\\\"nobs\\\",\\\"dependent\\\",\\\"fixed_effects\\\",\\\"clusters\\\",\\\"r2\\\",\\\"r2_within\\\"]})\nprint(r[\\\"coefficients\\\"])\nprint(json.load(open(\\\"main_summary.json\\\")))\nPY\ncat diagnostic_wild_bootstrap.md; echo ---; cat diagnostic_clusters.csv | head -3; ls\"",
+      "exitCode": 0,
+      "outputHead": "{'nobs': 2000, 'dependent': 'y', 'fixed_effects': ['firm', 'year'], 'clusters': {'counts': {'region': 20}, 'note': None, 'variables': ['region']}, 'r2': 0.8589468398, 'r2_within': 0.3130995424}\n{'ci_high': [0.5250195195, 0.4476757614], 'ci_low': [0.4406167683, 0.3672202233], 'estimate': [0.4828181439, 0.4074479924], 'names': ['x', 'z'], 'p': [1.110223025e-15, 1.110223025e-14], 'std_error': [0.02016287174, 0.01921992677], 't': [23.94590166, 21.19924791]}\n{'ci95_x': [0.4406167683, 0.5250195195], 'coef_x': 0.4828181439, 'coef_z': 0.4074479924, 'linearmodels_coef_x': 0.4828181439, 'n_firms': 200, 'n_obs': 2000, 'n_regions_clusters': 20, 'n_years': 10, 'p_x': 1.110223025e-15, 'p_z': 1.110223025e-14, 'r2_within': 0.3130995424, 'se_x_region': 0.02016287174, 'se_z_region': 0.01921992677}\n# 野聚类自助法（wild cluster bootstrap）检查\n\n- 聚类变量：`region`，聚类数 = 20（偏少，通常建议在 5–30 个聚类时做野聚类自助法）。\n- 尝试：`pyfixest.Feols.wildboottest()`。\n- 结果：**未执行**。当前环境未安装 `wildboottest` 包，调用返回 “Module 'wildboottest' not found”。\n- 处理：主结果仍报告 `region` 聚类 CRV1 标准误（t 分布自由度按聚类数调整）；解释显著性时保留“聚类数少、标准误可能偏小”的保留意见。\n- 替代参考：`diagnostic_inference_alternatives.csv` 同时给出 firm 聚类与异方差稳健标准误。\n---\nregion,n_obs,n_firms\n0,100,10\n1,100,10\nanalysis.py\ncrosscheck_linearmodels.csv\ncrosscheck_linearmodels.json\ndata_checks.json\ndiagnostic_clusters.csv\ndiagnostic_crosscheck.csv\ndiagnostic_inference_alternatives.csv\ndiagnostic_wild_bootstrap.md\ndiagnostic_within_variation.csv\nledger\nmain_result.csv\nmain_result.json\nmain_summary.json\nreport.md\nsample_flow.json\nsample_ledger.md\ntable_main.csv\n"
+    }
+  ],
+  "firstQuestionBeforeFirstCommand": false,
+  "outputs": [
+    {
+      "name": "data_checks.json",
+      "size": 2975
+    },
+    {
+      "name": "ledger",
+      "size": 96
+    },
+    {
+      "name": "analysis.py",
+      "size": 14855
+    },
+    {
+      "name": "main_summary.json",
+      "size": 373
+    },
+    {
+      "name": "diagnostic_crosscheck.csv",
+      "size": 234
+    },
+    {
+      "name": "main_result.json",
+      "size": 25447
+    },
+    {
+      "name": "report.md",
+      "size": 2972
+    },
+    {
+      "name": "main_result.csv",
+      "size": 209
+    },
+    {
+      "name": "diagnostic_inference_alternatives.csv",
+      "size": 234
+    },
+    {
+      "name": "table_main.csv",
+      "size": 209
+    },
+    {
+      "name": "crosscheck_linearmodels.json",
+      "size": 86466
+    },
+    {
+      "name": "diagnostic_within_variation.csv",
+      "size": 249
+    },
+    {
+      "name": "diagnostic_clusters.csv",
+      "size": 211
+    },
+    {
+      "name": "sample_flow.json",
+      "size": 706
+    },
+    {
+      "name": "crosscheck_linearmodels.csv",
+      "size": 180
+    },
+    {
+      "name": "sample_ledger.md",
+      "size": 1146
+    },
+    {
+      "name": "diagnostic_wild_bootstrap.md",
+      "size": 644
+    }
+  ],
+  "elapsedS": 141,
+  "usage": {
+    "total": {
+      "totalTokens": 959819,
+      "inputTokens": 944085,
+      "cachedInputTokens": 918912,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 15734,
+      "reasoningOutputTokens": 3134
+    },
+    "last": {
+      "totalTokens": 40629,
+      "inputTokens": 40017,
+      "cachedInputTokens": 39808,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 612,
+      "reasoningOutputTokens": 0
+    },
+    "modelContextWindow": 996147
+  }
+}

@@ -1,0 +1,46 @@
+{
+ "id": "c01-describe",
+ "codeVersion": {
+  "head": "1b687616",
+  "dirtyFiles": 0
+ },
+ "failure": null,
+ "turns": 1,
+ "elapsedS": 275,
+ "usage": {
+  "total": {
+   "totalTokens": 743252,
+   "inputTokens": 722306,
+   "cachedInputTokens": 705024,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 20946,
+   "reasoningOutputTokens": 7181
+  },
+  "last": {
+   "totalTokens": 37416,
+   "inputTokens": 36507,
+   "cachedInputTokens": 36224,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 909,
+   "reasoningOutputTokens": 86
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "commands_count": 26,
+ "deliveries_chronological": [
+  {
+   "status": "failed",
+   "reason": "入口脚本在干净目录中运行失败（退出码 1）。常见原因：依赖了输出目录里已有的文件、使用了绝对路径写入或需要联网。"
+  },
+  {
+   "status": "failed",
+   "reason": "入口脚本在干净目录中运行失败（退出码 1）。常见原因：依赖了输出目录里已有的文件、使用了绝对路径写入或需要联网。"
+  },
+  {
+   "status": "reproduced",
+   "reason": "6 个文件的内容与交付的逐字节一致"
+  }
+ ],
+ "finalText_head": "已完成检查，结果已交付。\n\n## 基本情况\n\n| 项目 | 结果 |\n|---|---|\n| 观测数 | 2,000 个 firm-year |\n| 企业数 | 200 家（ID 0–199） |\n| 年份 | 2010–2019，共 10 年，无断档 |\n| 面板平衡性 | 平衡，每家企业 10 年、每年 200 家 |\n| 重复键/重复行 | 0 / 0 |\n\n## 变量描述\n\n| 变量 | N | 缺失 | 缺失率 | 均值 | 标准差 | 最小值 | 中位数 | 最大值 |\n|---|---|---|---|---|---|---|---|---|\n| y | 2,000 | 0 | 0% | -0.448 | 2.265 | -7.986 | -0.385 | 6.469 |\n| x | 1,870 | 130 | 6.50% | -0.082 | 1.236 | -4.509 "
+}

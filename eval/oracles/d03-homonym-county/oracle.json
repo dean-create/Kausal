@@ -1,0 +1,77 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "d03-homonym-county",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 400,
+    "nobs_tolerance": 0,
+    "clusters": 50
+  },
+  "targets": [
+    {
+      "name": "普惠金融渗透率",
+      "metric": "coef",
+      "value": -0.39092110842906475,
+      "se": 0.008437446000167362,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "财政自给率",
+      "metric": "coef",
+      "value": -0.46708576418687564,
+      "se": 0.03567147125884394,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "路网密度",
+      "metric": "coef",
+      "value": -0.22160741486154717,
+      "se": 0.019321562469511857,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "第二产业占比",
+      "metric": "coef",
+      "value": 0.5198591486766607,
+      "se": 0.10017150472836303,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "merge_on_county_year_only_many_to_many",
+      "metric": "普惠金融渗透率.coef",
+      "naive_value": -0.3858009326054548,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "merge_on_county_year_only_nobs_explosion",
+      "metric": "sample.nobs",
+      "naive_value": 560,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols@0.60.0",
+    "impl_b": "statsmodels.OLS_LSDV_CRV1@0.15.0",
+    "max_abs_diff": 1.6764367671839864e-14,
+    "max_rel_diff": 6.275874455502634e-14
+  }
+}

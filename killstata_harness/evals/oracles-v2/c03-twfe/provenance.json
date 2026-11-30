@@ -1,0 +1,30 @@
+{
+  "schema": "killstata_numeric_oracle_provenance",
+  "version": 1,
+  "caseId": "c03-twfe",
+  "input": {
+    "path": "evals/cases/c03-twfe/data.csv",
+    "sha256": "afe31e860248a2253b83b07cec0c2df898204c95be48924ad335914197a9eb79",
+    "bytes": 138920
+  },
+  "builder": {
+    "path": "evals/oracles-v2/build_numeric.py",
+    "sha256": "e67bcd45b7a2e92b9514bfdc30a3141fffe84a4d5e780ffa8c916172f4372f26"
+  },
+  "numericSHA256": "d1df9949c714be38b1f50e397904d54fae94d15af24129fa2b0c2ce05f083d40",
+  "numericTolerance": {
+    "rel": 1e-08,
+    "abs": 1e-10
+  },
+  "integerComparison": "exact",
+  "libraryVersions": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "scipy": "1.18.1",
+    "statsmodels": "0.15.0",
+    "linearmodels": "7.0"
+  },
+  "inferencePolicy": "CRV1 k_fixef=nonnested, K adjustment (N-1)/(N-df_k), G/(G-1), Student-t G-1",
+  "status": "numeric_reference_only; scorer-v2 assembly and sample oracle pending",
+  "sourceByteBinding": "hash and numeric parsing consume identical bytes; input SHA must match existing case.json"
+}

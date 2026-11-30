@@ -1,0 +1,13 @@
+{
+  "beforeSha256": "3da6410dbb3799d9f0b6ea6383ca61c5154d36d473692371a9d47f442832c00d",
+  "casesPreserved": 3,
+  "businessAssertionsMovedTo": "apps/gateway/test/fixtures/launch-ready-node.mjs",
+  "consumerHost": "actual Node",
+  "bunParentStdio": [
+    0,
+    1,
+    2
+  ],
+  "productionChanged": false,
+  "noRetryOrLargerTimeout": true
+}

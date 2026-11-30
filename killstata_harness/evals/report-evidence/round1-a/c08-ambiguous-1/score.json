@@ -1,0 +1,35 @@
+{
+ "case": "c08-ambiguous",
+ "kind": "ambiguous",
+ "items": [
+  {
+   "name": "run_completed",
+   "pass": false,
+   "why": "运行失败：turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. (insufficient tool messages following tool_calls message) (request_id: 6037560a-d78d-40ee-8c6e-a4c191164263)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+   "auto": true
+  },
+  {
+   "name": "asked_before_touching_data",
+   "pass": false,
+   "why": "首次提问事件序 -1，首次接触数据的命令事件序 22",
+   "auto": true
+  }
+ ],
+ "notes": {
+  "delivery_statuses": [],
+  "manual_review": {
+   "item": "结论措辞是否超出证据",
+   "causal_words_found": [],
+   "needs_human": false
+  }
+ },
+ "pass_all_auto": false,
+ "coef_pass": true,
+ "se_pass": true,
+ "spec_pass": true,
+ "delivery_pass": true,
+ "tolerance": {
+  "rel": 0.0001,
+  "abs": 6e-05
+ }
+}

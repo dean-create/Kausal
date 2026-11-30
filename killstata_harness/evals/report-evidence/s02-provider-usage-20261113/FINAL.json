@@ -1,0 +1,25 @@
+{
+  "typescript": {
+    "passed": 540,
+    "failed": 0,
+    "files": 63
+  },
+  "python": {
+    "passed": 347,
+    "warnings": 23,
+    "subtests": 639
+  },
+  "evalRunner": {
+    "passed": 55,
+    "failed": 0,
+    "assertions": 242
+  },
+  "sourceFiles": 1270,
+  "sourceDrift": [],
+  "realProviderRequests": 0,
+  "realPlanControlExists": false,
+  "unresolved": [
+    "One 60003ms experiment Gateway test timeout in timeout-gate remains unlocated. Passing reruns and the separate ACK fix do not establish its cause or repair."
+  ],
+  "goalComplete": false
+}

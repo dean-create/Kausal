@@ -1,0 +1,31 @@
+import json, os, unittest
+from pathlib import Path
+from killstata_econometrics_engine.result_schema import read_result_document
+from killstata_econometrics_engine.research import load_result
+
+class PathBoundaryTests(unittest.TestCase):
+    def check_reader(self, reader):
+        file = Path(__file__).with_name('fd-valid-result.json')
+        file.write_text(json.dumps({'schema_version': 1, 'coefficients': {'names': ['x'], 'estimate': [1.0]}}))
+        read_result_document(file)
+        fd = os.open(file, os.O_RDONLY)
+        rejected, closed = False, False
+        try:
+            try:
+                reader(fd)
+            except Exception:
+                rejected = True
+            try:
+                os.fstat(fd)
+            except OSError:
+                closed = True
+            print(json.dumps({'reader': reader.__name__, 'rejected': rejected, 'caller_fd_closed': closed}))
+            self.assertTrue(rejected, 'integer file descriptor is outside the declared path API')
+            self.assertFalse(closed, 'invalid path input must not close a caller-owned descriptor')
+        finally:
+            if not closed:
+                os.close(fd)
+    def test_new_reader_rejects_fd_without_closing(self): self.check_reader(read_result_document)
+    def test_legacy_entry_rejects_fd_without_closing(self): self.check_reader(load_result)
+
+if __name__ == '__main__': unittest.main()

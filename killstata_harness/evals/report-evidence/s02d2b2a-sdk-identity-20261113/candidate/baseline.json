@@ -1,0 +1,16 @@
+{
+  "files": {
+    "packages/codex-client/src/rpc.ts": "5d1e64e4a6e53b024efdc9ac457027d3afde1eac754fe50e00b7064db9afc518",
+    "packages/codex-client/src/catalog.ts": "de73889f29e90a1081b7db49951a5a1cbaabc4333ef7db8cc4131848fc573acd",
+    "packages/codex-client/src/profile.ts": "c0c0916020838307a0e12c59f1f43d63538da7c836566d7349aeb68ca69ac02e",
+    "packages/codex-client/test/catalog-metadata.test.ts": "aa283acdf0b3a0f160370b6d43c468659998fb55d62afe00c083ccd73cee4b2e",
+    "packages/codex-client/test/no-legacy-paths.test.ts": "653a231ca53af59f9dc19d8bcd3da7b8d0a2211ece57dbb2fd1e92c836423f19",
+    "config/model-catalog.template.json": "c4adf54f67165c9189be089c085665ec61c8c127e48e12f4fd747a2a5be00e99",
+    "codex.lock": "c070196d05d78316af0556d400249d69bef219bfd9e2a8abe664755be8ffbf70"
+  },
+  "newPaths": [
+    "packages/codex-client/src/identity.ts",
+    "packages/codex-client/test/identity.test.ts",
+    "packages/codex-client/test/identity-init.test.ts"
+  ]
+}

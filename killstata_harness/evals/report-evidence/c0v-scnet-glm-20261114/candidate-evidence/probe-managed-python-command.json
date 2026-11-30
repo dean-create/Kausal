@@ -1,0 +1,17 @@
+{
+  "cmd": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./apps/gateway/test/probe-worker.test.ts",
+    "--test-name-pattern",
+    "\u771f\u5b9e\u547d\u540d\u6863\u6848\u6b63\u63a7"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/source",
+  "env": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/home",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python"
+  },
+  "exit": 1
+}

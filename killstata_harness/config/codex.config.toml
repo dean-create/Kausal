@@ -1,0 +1,20 @@
+model = "deepseek-flash"
+model_context_window = 1048576
+model_provider = "adapter"
+approval_policy = "never"
+sandbox_mode = "read-only"
+project_doc_max_bytes = 0
+web_search = "disabled"
+[model_providers.adapter]
+name = "Kausal model adapter"
+base_url = "http://127.0.0.1:18932/v1"
+env_key = "KILLSTATA_ADAPTER_TOKEN"
+wire_api = "responses"
+[features]
+multi_agent = false
+multi_agent_v2 = false
+memories = false
+apps = false
+goals = false
+[skills.bundled]
+enabled = false

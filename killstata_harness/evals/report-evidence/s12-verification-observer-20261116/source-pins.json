@@ -1,0 +1,17 @@
+[
+  {
+    "path": "apps/gateway/src/worker.ts",
+    "sha256": "51b1706b9d357aea9ff7c7f80423b6303277eafa6ccbcd376196ab513da6ddbf",
+    "bytes": 99713
+  },
+  {
+    "path": "apps/gateway/test/verification-observer.test.ts",
+    "sha256": "5b226ba39cf233cabcc658e0851054d0e750cb916959f86a790c8aa778ccf0f7",
+    "bytes": 10673
+  },
+  {
+    "path": "apps/gateway/test/verification-command.test.ts",
+    "sha256": "f0e33988f07fd0c5784aa05ce2ec7c2d0fe12c2743b48a218a5a95e170c5ab25",
+    "bytes": 14239
+  }
+]

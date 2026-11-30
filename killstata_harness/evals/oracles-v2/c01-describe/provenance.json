@@ -1,0 +1,30 @@
+{
+  "schema": "killstata_numeric_oracle_provenance",
+  "version": 1,
+  "caseId": "c01-describe",
+  "input": {
+    "path": "evals/cases/c01-describe/data.csv",
+    "sha256": "7667c94464ba025b76d4fe9bc1227e88440f1bbfbc1728f2e8c96b3abdbb47a4",
+    "bytes": 92411
+  },
+  "builder": {
+    "path": "evals/oracles-v2/build_numeric.py",
+    "sha256": "e67bcd45b7a2e92b9514bfdc30a3141fffe84a4d5e780ffa8c916172f4372f26"
+  },
+  "numericSHA256": "8222c3ecf049ae3a9c37606641eeba8eae38a482743e1ea87586dffa62b787f1",
+  "numericTolerance": {
+    "rel": 1e-08,
+    "abs": 1e-10
+  },
+  "integerComparison": "exact",
+  "libraryVersions": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "scipy": "1.18.1",
+    "statsmodels": "0.15.0",
+    "linearmodels": "7.0"
+  },
+  "inferencePolicy": "describe sd ddof=1",
+  "status": "numeric_reference_only; scorer-v2 assembly and sample oracle pending",
+  "sourceByteBinding": "hash and numeric parsing consume identical bytes; input SHA must match existing case.json"
+}

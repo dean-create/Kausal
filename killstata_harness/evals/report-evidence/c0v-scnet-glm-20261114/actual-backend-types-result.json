@@ -1,0 +1,28 @@
+{
+  "command": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/typescript/bin/tsc",
+    "-p",
+    "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-a3d1-actual-20261114/tsconfig.backend.json"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONHASHSEED": "0",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-a3d1-actual-20261114/backend-types/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-a3d1-actual-20261114/backend-types/tmp",
+    "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-a3d1-actual-20261114/backend-types/mpl-cache",
+    "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-a3d1-actual-20261114/backend-types/jit-cache",
+    "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-a3d1-actual-20261114/backend-types/xdg-cache"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 0,
+  "seconds": 2.32,
+  "remoteProviderRequests": 0,
+  "privateBaseline": "NOT_RUN"
+}

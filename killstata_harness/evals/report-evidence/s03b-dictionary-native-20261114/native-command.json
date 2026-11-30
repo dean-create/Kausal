@@ -1,0 +1,20 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-native-impl-20261114/native-root.ts"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-native-impl-20261114/source",
+  "env": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONHASHSEED": "0",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-native-impl-20261114/native-run/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-native-impl-20261114/native-run/tmp",
+    "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03b-dictionary-native-impl-20261114/native-run/mpl-cache"
+  },
+  "exitCode": 0,
+  "seconds": 0.832
+}

@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/real-glm-smoke-prepare-20261114/Snapshot-20261114-02/evals/runner/text-transport-once.ts",
+    "--prepare-approved",
+    "--reviewed-sha256",
+    "54f1c8e68fafea43ba3e97877aa1efeb76b504285accee58462134a214587f16"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/real-glm-smoke-prepare-20261114/Snapshot-20261114-02",
+  "environmentWithoutSecret": {
+    "HOME": "/Users/cw",
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "temporarySecretEnvironment": false,
+  "exitCode": 0,
+  "seconds": 0.038,
+  "secretFoundAndRedactedFromOutput": false
+}

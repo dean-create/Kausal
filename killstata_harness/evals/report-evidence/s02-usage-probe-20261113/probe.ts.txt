@@ -1,0 +1,117 @@
+// Only local fake upstreams; evidence contains identity/usage projections, never prompts or auth.
+import assert from "node:assert/strict"
+import { createHash, randomBytes } from "node:crypto"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import path from "node:path"
+
+const ROOT = process.cwd(), EVIDENCE = path.join(ROOT, "evals/report-evidence/s02-usage-probe-20261113")
+const RUN = mkdtempSync(path.join(ROOT, ".cache/s02-usage-probe-20261113/run-"))
+process.env.KILLSTATA_DATA_DIR = path.join(RUN, "data")
+process.env.DEEPSEEK_API_KEY = "synthetic-usage-probe-only"
+process.env.KILLSTATA_MODEL = "deepseek-chat"
+const sourceFiles = ["codex.lock", "apps/gateway/src/codex-home.ts", "apps/gateway/src/env.ts", "packages/codex-client/src/rpc.ts", "packages/codex-client/src/catalog.ts", "packages/model-adapter/src/server.ts", "packages/model-adapter/src/stream.ts", "packages/model-adapter/src/translate.ts", "apps/web/public/demos/synthetic-panel-v1/manifest.json"]
+const pins = () => Object.fromEntries(sourceFiles.map((f) => [f, createHash("sha256").update(readFileSync(path.join(ROOT, f))).digest("hex")]))
+const before = pins(), adapterToken = randomBytes(24).toString("base64url")
+const json = (v: unknown) => JSON.stringify(v, null, 2) + "\n"
+const fields = ["totalTokens", "inputTokens", "cachedInputTokens", "cacheWriteInputTokens", "outputTokens", "reasoningOutputTokens"]
+const counts = (v: any) => v && Object.fromEntries(fields.filter((k) => Object.hasOwn(v, k)).map((k) => [k, v[k]]))
+const usage = (v: any) => v ? { total: counts(v.total), last: counts(v.last), modelContextWindow: v.modelContextWindow ?? null } : null
+const changes: any[] = [], headers: any[] = [], replies: any[] = [], calls: any[] = []
+const started = Date.now()
+let scenario = "setup", serial = 0
+let scriptedUsage: Record<string, unknown> | undefined
+const chunk = (delta: any, finish: string | null = null) => ({ choices: [{ index: 0, delta, finish_reason: finish }] })
+const sse = (...parts: any[]) => parts.map((part) => `data: ${part === "[DONE]" ? part : JSON.stringify(part)}\n\n`).join("")
+const fake = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) {
+  assert.equal(new URL(req.url).pathname, "/v1/chat/completions")
+  // Consume but never retain or serialize messages, tools, instructions or headers.
+  await req.json()
+  const reported = scriptedUsage === undefined ? undefined : structuredClone(scriptedUsage)
+  replies.push({ scenario, number: replies.length + 1, usagePresent: reported !== undefined, usage: reported ?? null })
+  return new Response(sse(chunk({ content: scenario === "compact" ? "Local synthetic conversation: two short replies. No files or tools. Continue the protocol probe." : "Local protocol probe reply." }), chunk({}, "stop"), ...(reported === undefined ? [] : [{ choices: [], usage: reported }]), "[DONE]"), { headers: { "content-type": "text/event-stream" } })
+} })
+const { startAdapter } = await import(path.join(ROOT, "packages/model-adapter/src/server.ts"))
+const adapter = startAdapter({ requireToken: adapterToken, resolve: () => ({ baseURL: `http://127.0.0.1:${fake.port}/v1`, apiKey: "synthetic-usage-probe-only", model: "deepseek-chat" }) })
+const proxy = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) {
+  const url = new URL(req.url)
+  assert.equal(url.pathname, "/v1/responses")
+  const metadataHeader = req.headers.get("x-codex-turn-metadata")
+  let metadata: any = null, metadataParseError = false
+  if (metadataHeader) try { metadata = JSON.parse(metadataHeader) } catch { metadataParseError = true }
+  // Header names are allowlisted; metadata content is further projected to IDs only.
+  headers.push({ scenario, request: ++serial, t: Date.now() - started,
+    threadIdHeader: req.headers.get("thread-id"), turnMetadataPresent: metadataHeader !== null,
+    turnMetadataParseError: metadataParseError,
+    turnIdFromMetadata: typeof metadata?.turn_id === "string" ? metadata.turn_id : null,
+    metadataFieldNames: metadata && typeof metadata === "object" ? Object.keys(metadata).sort() : [],
+  })
+  const response = await fetch(`http://127.0.0.1:${adapter.port}${url.pathname}`, { method: "POST", headers: req.headers, body: req.body, redirect: "error", signal: req.signal })
+  return new Response(response.body, { status: response.status, headers: response.headers })
+} })
+process.env.UPSTREAM_BASE_URL = `http://127.0.0.1:${fake.port}/v1`
+const { prepareCodexHome } = await import(path.join(ROOT, "apps/gateway/src/codex-home.ts"))
+const { workspacePaths, createWorkspace } = await import(path.join(ROOT, "apps/gateway/src/workspaces.ts"))
+const { CodexRpc } = await import(path.join(ROOT, "packages/codex-client/src/rpc.ts"))
+const workspace = createWorkspace("local protocol probe"), wp = workspacePaths(workspace.id)
+prepareCodexHome(wp, `http://127.0.0.1:${proxy.port}/v1`)
+const bin = path.join(ROOT, ".cache/npm-codex/node_modules/.bin/codex")
+const versionHome = path.join(RUN, "version-home"); mkdirSync(versionHome)
+const version = execFileSync(bin, ["--version"], { encoding: "utf8", env: { PATH: process.env.PATH, HOME: versionHome, CODEX_HOME: versionHome }, timeout: 10000 }).trim()
+assert.equal(version, "codex-cli 0.166.0")
+const rpc = new CodexRpc({ KILLSTATA_ADAPTER_TOKEN: adapterToken }, wp.codexHome, wp.outputs)
+rpc.onServerRequest = (m: any) => { changes.push({ scenario, method: m.method, rejectedServerRequest: true }); rpc.respond(m.id, { decision: "decline" }) }
+rpc.onNotification = (m: any) => {
+  const p = m.params ?? {}, row = { scenario, t: Date.now() - started, method: m.method, threadId: p.threadId ?? null, turnId: p.turnId ?? p.turn?.id ?? null }
+  if (m.method === "thread/tokenUsage/updated") changes.push({ ...row, usage: usage(p.tokenUsage) })
+  else if (m.method === "turn/started" || m.method === "turn/completed") changes.push({ ...row, status: p.turn.status, startedAt: p.turn.startedAt, completedAt: p.turn.completedAt, durationMs: p.turn.durationMs, errorCode: p.turn.error?.codexErrorInfo ?? null })
+  else if ((m.method === "item/started" || m.method === "item/completed") && p.item?.type === "contextCompaction") changes.push({ ...row, itemId: p.item.id, itemType: p.item.type })
+  else if (m.method === "thread/compacted") changes.push(row)
+  else if (m.method === "error") changes.push({ ...row, errorCode: p.error?.codexErrorInfo ?? null, willRetry: p.willRetry ?? null })
+}
+async function waitFor(check: () => any, ms = 20000) { const start = Date.now(); while (!check()) { if (Date.now() - start > ms) throw new Error(`timeout during ${scenario}`); await Bun.sleep(20) } return check() }
+async function newThread(label: string) {
+  const r = await rpc.request("thread/start", { cwd: wp.outputs, permissions: "research", approvalPolicy: "never", baseInstructions: "This is a local protocol probe. Reply briefly without tools." })
+  calls.push({ operation: "thread/start", label, threadId: r.thread.id })
+  return r.thread.id as string
+}
+async function turn(label: string, threadId: string, reported?: Record<string, unknown>) {
+  scenario = label; scriptedUsage = reported
+  const from = changes.length, firstRequest = headers.length
+  const r = await rpc.request("turn/start", { threadId, input: [{ type: "text", text: "Reply briefly for the local protocol probe.", text_elements: [] }] })
+  const ended = await waitFor(() => changes.slice(from).find((e) => e.method === "turn/completed" && e.threadId === threadId && e.turnId === r.turn.id))
+  assert.equal(ended.status, "completed")
+  calls.push({ operation: "turn/start", label, threadId, responseTurnId: r.turn.id, usageScenario: reported ?? null, requestNumbers: headers.slice(firstRequest).map((e) => e.request) })
+  return r.turn.id as string
+}
+let result: any
+try {
+  await rpc.init()
+  const threadA = await newThread("A"), threadB = await newThread("B")
+  const a1 = await turn("A-turn1-full", threadA, { prompt_tokens: 100, completion_tokens: 7, total_tokens: 107, prompt_cache_hit_tokens: 30, prompt_cache_miss_tokens: 70, completion_tokens_details: { reasoning_tokens: 2 } })
+  const a2 = await turn("A-turn2-missing", threadA)
+  const b1 = await turn("B-turn1-partial", threadB, { prompt_tokens: 17 })
+  const b2 = await turn("B-turn2-empty", threadB, {})
+  scenario = "compact"; scriptedUsage = { prompt_tokens: 80, completion_tokens: 9, total_tokens: 89, prompt_cache_hit_tokens: 20, prompt_cache_miss_tokens: 60 }
+  const from = changes.length, firstRequest = headers.length
+  await rpc.request("thread/compact/start", { threadId: threadA })
+  const ended = await waitFor(() => changes.slice(from).find((e) => e.method === "turn/completed" && e.threadId === threadA), 30000)
+  calls.push({ operation: "thread/compact/start", label: "compact", threadId: threadA, responseTurnId: ended.turnId, status: ended.status, requestNumbers: headers.slice(firstRequest).map((e) => e.request) })
+  assert.equal(ended.status, "completed")
+  assert(changes.slice(from).some((e) => e.itemType === "contextCompaction" || e.method === "thread/compacted"), "no compaction event")
+  // One affordable post-compaction request checks the context estimate is not billed as usage.
+  const a3 = await turn("A-after-compact-full", threadA, { prompt_tokens: 40, completion_tokens: 3, total_tokens: 43, prompt_cache_hit_tokens: 5, prompt_cache_miss_tokens: 35 })
+  const identities = calls.filter((c) => c.operation !== "thread/start").map((call) => ({ label: call.label, threadId: call.threadId, turnId: call.responseTurnId, requests: headers.filter((h) => call.requestNumbers.includes(h.request)).map((h) => ({ request: h.request, threadIdHeader: h.threadIdHeader, turnIdFromMetadata: h.turnIdFromMetadata, threadMatches: h.threadIdHeader === call.threadId, turnMatches: h.turnIdFromMetadata === call.responseTurnId })) }))
+  assert(identities.every((i) => i.requests.length > 0 && i.requests.every((r) => r.threadMatches)), "thread-id mismatch")
+  const after = pins(); assert.deepEqual(after, before, "production source drift")
+  result = { status: "passed", version, run: path.relative(ROOT, RUN), realProviderRequests: 0, fakeRequests: replies.length, expected: { threadA, threadB, a1, a2, b1, b2, a3 }, identities, calls, headers, replies, changes, sourcePins: before, noSourceDrift: true }
+} catch (error) {
+  result = { status: "failed", version, run: path.relative(ROOT, RUN), error: (error as Error).message.replaceAll(ROOT, "[project]"), realProviderRequests: 0, fakeRequests: replies.length, calls, headers, replies, changes, sourcePins: before, sourceAfter: pins() }
+} finally {
+  await rpc.closeAndWait(); proxy.stop(true); adapter.stop(true); fake.stop(true)
+}
+const serialized = json(result)
+assert(!serialized.includes(adapterToken) && !serialized.includes("synthetic-usage-probe-only") && !serialized.includes("authorization") && !serialized.includes('"messages"') && !serialized.includes('"instructions"'), "evidence contained forbidden fields")
+writeFileSync(path.join(EVIDENCE, "probe-result.json"), serialized)
+console.log(json({ status: result.status, version: result.version, fakeRequests: result.fakeRequests, realProviderRequests: 0, error: result.error, identities: result.identities, usageEvents: changes.filter((e) => e.method === "thread/tokenUsage/updated") }))
+if (result.status !== "passed") process.exitCode = 1

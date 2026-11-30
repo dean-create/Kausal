@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "run",
+    "build:web"
+  ],
+  "exit": 0,
+  "seconds": 2.82867675,
+  "before": {
+    "viewport": 375,
+    "fieldsetMinInlineSize": "min-content",
+    "fieldsetWidth": 675.5,
+    "parentWidth": 332
+  },
+  "counterfactual": {
+    "minInlineSize": 0,
+    "fieldsetWidth": 302,
+    "cardWidth": 302
+  }
+}

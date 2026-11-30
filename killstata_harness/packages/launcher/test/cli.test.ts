@@ -1,0 +1,173 @@
+import { afterAll, beforeAll, expect, test } from "bun:test"
+import { EventEmitter } from "node:events"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import path from "node:path"
+
+const root = path.resolve(import.meta.dir, "../../.."), base = mkdtempSync(path.join(root, ".cache/cli-consumer-"))
+const bundle = path.join(base, "launcher.mjs")
+beforeAll(() => {
+  const entry = path.join(root, "packages/launcher/src/cli.ts")
+  expect(existsSync(entry), "Node CLI is missing").toBe(true)
+  // 与发行构建相同，编译在新Bun进程中进行，避免跨测试文件的链接依赖缓存污染。
+  const build = path.join(base, "build.ts")
+  writeFileSync(build, `const built=await Bun.build({entrypoints:[process.argv[2]],target:'node',format:'esm',packages:'bundle'});if(!built.success)throw new Error(built.logs.join('\\n'));await Bun.write(process.argv[3],built.outputs[0]);`)
+  const result = Bun.spawnSync([process.execPath, "--no-env-file", build, entry, bundle], { env: { PATH: "/usr/bin:/bin" }, stdout: "pipe", stderr: "pipe" })
+  expect(result.exitCode, result.stderr.toString()).toBe(0); expect(existsSync(bundle)).toBe(true)
+})
+afterAll(() => rmSync(base, { recursive: true, force: true }))
+const run = (args: string[]) => Bun.spawnSync([Bun.which("node")!, bundle, ...args], { cwd: base, env: { PATH: "/usr/bin:/bin", DEEPSEEK_API_KEY: "synthetic-cli-key-no-leak" }, stdout: "pipe", stderr: "pipe" })
+
+test("Node消费端无全局Bun仍可显示帮助与版本", () => {
+  const help = run(["--help"]); expect(help.exitCode, help.stderr.toString()).toBe(0)
+  const helpText = help.stdout.toString()
+  expect(helpText).toContain("--manifest-sha")
+  expect(helpText).toContain("--install")
+  expect(helpText).toContain("Kausal")
+  expect(helpText).not.toContain("KillStata")
+  expect(helpText).not.toContain("开发预览")
+  expect(helpText).not.toContain("此本地包未发布")
+  const version = run(["--version"]); expect(version.exitCode).toBe(0); expect(version.stdout.toString().trim()).toBe("0.2.0-beta.1")
+})
+test("坏输入在创建目录前拒绝且错误不泄露环境密钥", () => {
+  const install = path.join(base, "not-created")
+  const bad = run(["run", "--install-dir", install, "--data-dir", path.join(base, "data"), "--from", "missing", "--manifest-sha", "invalid"])
+  expect(bad.exitCode).toBe(1); expect(existsSync(install)).toBe(false)
+  expect(bad.stderr.toString()).not.toContain("synthetic-cli-key-no-leak")
+})
+test("空安装不会回退开发源码或使用任意旧环境", () => {
+  const install = path.join(base, "empty-install")
+  const result = run(["run", "--install-dir", install, "--data-dir", path.join(base, "data"), "--no-open"])
+  expect(result.exitCode).toBe(1); expect(result.stderr.toString()).toMatch(/尚未安装|no.*release|not.*installed/i)
+  expect(existsSync(install)).toBe(false)
+})
+
+test("win32 便携双击模式就地校验并在 LOCALAPPDATA\\Kausal\\runtime 建环，使用 rundll32 打开浏览器", async () => {
+  const prevFlag = process.env.KAUSAL_CLI_TEST_IMPORT
+  process.env.KAUSAL_CLI_TEST_IMPORT = "1"
+  try {
+    const { runLauncher } = await import("../src/cli")
+    const caseDir = mkdtempSync(path.join(base, "portable-win-"))
+    const portableDir = path.join(caseDir, "unzipped")
+    const localAppData = path.join(caseDir, "LocalAppData")
+    const userHome = path.join(caseDir, "UserProfile")
+    mkdirSync(portableDir, { recursive: true })
+    mkdirSync(localAppData, { recursive: true })
+    mkdirSync(userHome, { recursive: true })
+    writeFileSync(path.join(portableDir, "release-manifest.json"), '{"schema":"killstata_release"}')
+
+    const logs: string[] = []
+    const spawnCalls: Array<{ file: string; args: string[]; opts: any }> = []
+    let prepareOpts: any
+    let activated = false
+
+    await runLauncher([], {
+      platform: "win32",
+      execPath: path.join(portableDir, "Kausal.exe"),
+      env: { LOCALAPPDATA: localAppData, USERPROFILE: userHome, APPDATA: path.join(caseDir, "Roaming") },
+      log: (m) => logs.push(m),
+      errorLog: (m) => logs.push(`ERR:${m}`),
+      verifyRelease: async () => ({} as any),
+      prepareInstallRoot: (opts) => { mkdirSync(opts.installRoot, { recursive: true }); return opts.installRoot },
+      acquireLauncherLock: () => ({ release: () => {}, setProcess: () => {} }),
+      currentRelease: () => null,
+      prepareLocalRelease: async (_src, opts) => {
+        prepareOpts = opts
+        opts.onStatus?.("正在解压随包 Python 3.12 运行时…")
+        return {
+          status: "runtime_ready",
+          release: { id: "a".repeat(64), directory: portableDir, status: "assets_installed", manifest: {} as any },
+          environmentId: "b".repeat(64),
+          environmentDir: path.join(localAppData, "Kausal", "runtime", "environments", "b".repeat(64)),
+          runtimeRoot: opts.runtimeRoot!,
+          python: path.join(localAppData, "Kausal", "runtime", "environments", "b".repeat(64), "venv", "Scripts", "python.exe"),
+        }
+      },
+      startPreparedRelease: async () => ({
+        origin: "http://127.0.0.1:3090",
+        launchUrl: "http://127.0.0.1:3090/?token=portable_tok_1",
+        pid: 4242,
+        exited: Promise.resolve({ code: 0, signal: null }),
+        stop: async () => {},
+      }),
+      activatePreparedRelease: () => { activated = true; return {} as any },
+      spawn: ((file: string, args: string[], opts: any) => {
+        spawnCalls.push({ file, args, opts })
+        const emitter = new EventEmitter() as any
+        queueMicrotask(() => emitter.emit("exit", 0))
+        return emitter
+      }) as any,
+    })
+
+    expect(prepareOpts.inPlace).toBe(true)
+    expect(prepareOpts.runtimeRoot).toBe(path.join(localAppData, "Kausal", "runtime"))
+    expect(activated).toBe(false)
+    expect(spawnCalls).toHaveLength(1)
+    expect(spawnCalls[0]!.file).toBe("rundll32.exe")
+    expect(spawnCalls[0]!.args).toEqual(["url.dll,FileProtocolHandler", "http://127.0.0.1:3090/?token=portable_tok_1"])
+    expect(spawnCalls[0]!.opts.windowsHide).toBe(true)
+    expect(logs.some((l) => l.includes("正在校验本地便携发行包"))).toBe(true)
+    expect(logs.some((l) => l.includes("正在解压随包 Python"))).toBe(true)
+  } finally {
+    if (prevFlag === undefined) delete process.env.KAUSAL_CLI_TEST_IMPORT
+    else process.env.KAUSAL_CLI_TEST_IMPORT = prevFlag
+  }
+})
+
+test("win32 --install 模式激活版本并通过环境变量向 PowerShell 传参创建快捷方式，--no-shortcut 可跳过", async () => {
+  const prevFlag = process.env.KAUSAL_CLI_TEST_IMPORT
+  process.env.KAUSAL_CLI_TEST_IMPORT = "1"
+  try {
+    const { runLauncher } = await import("../src/cli")
+    const caseDir = mkdtempSync(path.join(base, "install-win-"))
+    const portableDir = path.join(caseDir, "unzipped")
+    const localAppData = path.join(caseDir, "LocalAppData")
+    const userHome = path.join(caseDir, "UserProfile")
+    const appData = path.join(caseDir, "Roaming")
+    mkdirSync(portableDir, { recursive: true })
+    writeFileSync(path.join(portableDir, "release-manifest.json"), '{"schema":"killstata_release"}')
+
+    const psCalls: Array<{ file: string; args: string[]; env: NodeJS.ProcessEnv; windowsHide?: boolean }> = []
+    let activatedCount = 0
+
+    const makeDeps = () => ({
+      platform: "win32" as const,
+      execPath: path.join(portableDir, "Kausal.exe"),
+      env: { LOCALAPPDATA: localAppData, USERPROFILE: userHome, APPDATA: appData },
+      log: () => {},
+      errorLog: () => {},
+      verifyRelease: async () => ({} as any),
+      prepareInstallRoot: (opts: any) => { mkdirSync(opts.installRoot, { recursive: true }); return opts.installRoot },
+      acquireLauncherLock: () => ({ release: () => {}, setProcess: () => {} }),
+      currentRelease: () => null,
+      prepareLocalRelease: async (_src: string, opts: any) => ({
+        status: "runtime_ready" as const,
+        release: { id: "a".repeat(64), directory: path.join(opts.installRoot, "versions", "a".repeat(64)), status: "assets_installed" as const, manifest: {} as any },
+        environmentId: "b".repeat(64),
+        environmentDir: path.join(opts.installRoot, "runtime", "environments", "b".repeat(64)),
+        runtimeRoot: path.join(opts.installRoot, "runtime"),
+        python: path.join(opts.installRoot, "runtime", "environments", "b".repeat(64), "venv", "Scripts", "python.exe"),
+      }),
+      activatePreparedRelease: () => { activatedCount++; return {} as any },
+      spawnSync: ((file: string, args: string[], opts: any) => {
+        psCalls.push({ file, args, env: opts.env, windowsHide: opts.windowsHide })
+        return { status: 0, stdout: "", stderr: "" }
+      }) as any,
+    })
+
+    await runLauncher(["--install"], makeDeps())
+    expect(activatedCount).toBe(1)
+    expect(psCalls).toHaveLength(2)
+    expect(psCalls[0]!.file).toBe("powershell.exe")
+    expect(psCalls[0]!.windowsHide).toBe(true)
+    expect(psCalls[0]!.env.KAUSAL_SHORTCUT_PATH).toContain("Start Menu")
+    expect(psCalls[1]!.env.KAUSAL_SHORTCUT_PATH).toContain("Desktop")
+
+    psCalls.length = 0
+    await runLauncher(["--install", "--no-shortcut"], makeDeps())
+    expect(activatedCount).toBe(2)
+    expect(psCalls).toHaveLength(0)
+  } finally {
+    if (prevFlag === undefined) delete process.env.KAUSAL_CLI_TEST_IMPORT
+    else process.env.KAUSAL_CLI_TEST_IMPORT = prevFlag
+  }
+})

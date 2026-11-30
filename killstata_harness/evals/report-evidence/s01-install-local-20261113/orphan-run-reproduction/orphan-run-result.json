@@ -1,0 +1,33 @@
+{
+  "sourceHashes": {
+    "cli": "390c90d9874eec8b3009bb382d67b949f6b3f7466ab69c7203f4dd700c0f8d2e",
+    "locks": "726c727f923967e1adae9e3768590d94cd53e0c17a0edefd9a53ad21669c680c",
+    "start": "a52750af40363ae662f53baa58260ed220748f05cb7075fb5579a3eefee59bf9",
+    "process-group": "2795c59ffd7fbf9007dd9e25f3586482a0bdc736e98b4c5387e7938524b9c732",
+    "runtime": "f2afdf5f52c17adcdcf57e06eeba4b5099fe6aa7f9c485c01f90926e5aab993c",
+    "activation": "db2550f3bd8a5034095758e575acaf965dcbf805ef09fec4c007debf799b283c"
+  },
+  "firstLauncherPid": 43589,
+  "runLock": {
+    "schema": "killstata_launcher_lock",
+    "version": 1,
+    "pid": 43589
+  },
+  "orphanAliveBeforeRepair": true,
+  "repair": {
+    "status": 0,
+    "stdout": "已清理 1 个已退出进程的锁；研究与环境文件保持原样。",
+    "stderr": ""
+  },
+  "lockAfterRepair": false,
+  "secondStarted": true,
+  "servicePids": [
+    43603,
+    43608
+  ],
+  "serviceAlive": [
+    true,
+    true
+  ],
+  "modelCalls": 0
+}

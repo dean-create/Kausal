@@ -1,0 +1,23 @@
+{
+  "name": "accounting",
+  "cmd": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./apps/gateway/test/probe-worker-factory.test.ts",
+    "-t",
+    "reserve\u671f\u95f4\u5931\u6548\u4fddunknown\u9884\u7559"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/mutations-v4/accounting/source",
+  "env": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c3b-probe-factory-r_te67_n/tmp",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime"
+  },
+  "exit": 1,
+  "elapsed": 0.24957489967346191,
+  "old": "resolve: () => upstream, accounting, requestGuard",
+  "new": "resolve: () => upstream, accounting: accounting && { ...accounting }, requestGuard"
+}

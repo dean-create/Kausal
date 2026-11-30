@@ -1,0 +1,17 @@
+{
+  "cmd": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./evals/runner/experiment-target.test.ts",
+    "--test-name-pattern",
+    "factory\u2192Gateway"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/source",
+  "env": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0v-scnet-glm-20261114-impl/home",
+    "KILLSTATA_PYTHON": "/usr/bin/python3"
+  },
+  "exit": 1
+}

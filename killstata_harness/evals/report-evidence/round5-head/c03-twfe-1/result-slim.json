@@ -1,0 +1,38 @@
+{
+ "id": "c03-twfe",
+ "codeVersion": {
+  "head": "1b687616",
+  "dirtyFiles": 0
+ },
+ "failure": null,
+ "turns": 1,
+ "elapsedS": 175,
+ "usage": {
+  "total": {
+   "totalTokens": 973294,
+   "inputTokens": 956027,
+   "cachedInputTokens": 933248,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 17267,
+   "reasoningOutputTokens": 5040
+  },
+  "last": {
+   "totalTokens": 39464,
+   "inputTokens": 38795,
+   "cachedInputTokens": 38528,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 669,
+   "reasoningOutputTokens": 207
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "commands_count": 28,
+ "deliveries_chronological": [
+  {
+   "status": "reproduced",
+   "reason": "7 个文件的内容与交付的逐字节一致"
+  }
+ ],
+ "finalText_head": "已完成估计并交付。\n\n**主规格**\n\n\\[\ny_{it}=\\alpha_i+\\lambda_t+\\beta x_{it}+\\gamma z_{it}+\\varepsilon_{it}\n\\]\n\n- 企业与年份双向固定效应\n- 标准误按企业聚类（CRV1），共 200 个聚类\n- 样本：200 家企业 × 2010–2019 年，平衡面板，N=2000\n- 企业-年份键唯一，y、x、z 无缺失，无观测被删除\n\n**结果**\n\n| 变量 | 系数 | 企业聚类标准误 | t | p | 95% CI |\n|---|---:|---:|---:|---:|---:|\n| x | 0.5092 | 0.0213 | 23.90 | <0.001 | [0.4672, 0.5512] |\n| z | 0.3916 | 0.0251 | 15.60 | <0.001 | [0.3421, 0.4411"
+}

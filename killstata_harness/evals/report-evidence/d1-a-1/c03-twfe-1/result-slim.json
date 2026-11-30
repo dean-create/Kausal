@@ -1,0 +1,131 @@
+{
+ "id": "c03-twfe",
+ "codeVersion": {
+  "head": "fbc4fdd0",
+  "dirtyFiles": 0
+ },
+ "failure": null,
+ "elapsedS": 226,
+ "usage": {
+  "total": {
+   "totalTokens": 1682325,
+   "inputTokens": 1658759,
+   "cachedInputTokens": 1629056,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 23566,
+   "reasoningOutputTokens": 8138
+  },
+  "last": {
+   "totalTokens": 50416,
+   "inputTokens": 49871,
+   "cachedInputTokens": 49664,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 545,
+   "reasoningOutputTokens": 0
+  },
+  "modelContextWindow": 996147
+ },
+ "specCards": [
+  {
+   "id": "e7e51888-3ed1-4e14-9086-4c24e9338914",
+   "rows": [
+    {
+     "label": "被解释变量",
+     "value": "y"
+    },
+    {
+     "label": "核心解释变量",
+     "value": "x"
+    },
+    {
+     "label": "控制变量",
+     "value": "z"
+    },
+    {
+     "label": "样本范围",
+     "value": "2010–2019 年企业-年份面板全部样本：200 家企业 × 10 年 = 2000 个观测，平衡面板，firm-year 唯一，y/x/z 无缺失，未做缩尾或剔除"
+    },
+    {
+     "label": "固定效应",
+     "value": "firm、year"
+    },
+    {
+     "label": "推断方式",
+     "value": "企业层面聚类稳健标准误（CRV1，200 个聚类），使用 pyfixest 默认小样本修正（聚类：firm）"
+    },
+    {
+     "label": "识别假设",
+     "value": "双向固定效应下的条件相关：控制企业不随时间变化的异质性与共同年份冲击后，x 与 y 的组内关联；未借助外生冲击或工具变量，不作因果解释"
+    }
+   ],
+   "outcome": "confirmed",
+   "why": "与预期一致"
+  }
+ ],
+ "deliveries": [
+  {
+   "status": "mismatch",
+   "ledger_checks": [
+    [
+     "main_spec_confirmed",
+     true
+    ],
+    [
+     "sample_flow",
+     true
+    ],
+    [
+     "result_matches_main_spec",
+     true
+    ],
+    [
+     "flow_covers_result",
+     true
+    ]
+   ]
+  },
+  {
+   "status": "mismatch",
+   "ledger_checks": [
+    [
+     "main_spec_confirmed",
+     true
+    ],
+    [
+     "sample_flow",
+     true
+    ],
+    [
+     "result_matches_main_spec",
+     true
+    ],
+    [
+     "flow_covers_result",
+     true
+    ]
+   ]
+  },
+  {
+   "status": "reproduced",
+   "ledger_checks": [
+    [
+     "main_spec_confirmed",
+     true
+    ],
+    [
+     "sample_flow",
+     true
+    ],
+    [
+     "result_matches_main_spec",
+     true
+    ],
+    [
+     "flow_covers_result",
+     true
+    ]
+   ]
+  }
+ ],
+ "finalText_head": "已完成并交付。\n\n**数据**：`data.csv` 为 200 家企业 × 2010–2019 年的平衡面板，共 2,000 个企业-年份观测；`firm`+`year` 无重复，`y`、`x`、`z` 均无缺失。`region` 在企业内不随时间变化，被企业固定效应吸收，未纳入回归。\n\n**主规格**（已按你确认的规格卡执行）：\n`y ~ x + z | firm + year`，标准误按 `firm` 聚类（CRV1，200 个聚类），使用 pyfixest 0.60.0。\n\n**结果**：\n\n| 变量 | 系数 | 企业聚类标准误 | t | p | 95% CI |\n|---|---"
+}

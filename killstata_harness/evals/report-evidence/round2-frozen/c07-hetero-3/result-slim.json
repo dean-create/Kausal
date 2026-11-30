@@ -1,0 +1,48 @@
+{
+ "id": "c07-hetero",
+ "codeVersion": {
+  "head": "a6707a27-frozen",
+  "dirtyFiles": 0
+ },
+ "failure": null,
+ "turns": 1,
+ "elapsedS": 196,
+ "usage": {
+  "total": {
+   "totalTokens": 1137548,
+   "inputTokens": 1118719,
+   "cachedInputTokens": 1090048,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 18829,
+   "reasoningOutputTokens": 4083
+  },
+  "last": {
+   "totalTokens": 45309,
+   "inputTokens": 44825,
+   "cachedInputTokens": 44416,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 484,
+   "reasoningOutputTokens": 0
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "deliveries_chronological": [
+  {
+   "status": "failed",
+   "reason": "入口脚本在干净目录中运行失败（退出码 1）。常见原因：依赖了输出目录里已有的文件、使用了绝对路径写入或需要联网。",
+   "stderrTail": "2j_770lv80000gn/T/ks-eval-DlL7AV/workspaces/45eb285d-d703-4ef0-8796-dfa9bade85cf/repro/a0058e39-f933-42da-a84d-a96d0a26867a/outputs/reg_big_interaction.py\", line 13, in <module>\n    IN = next(p for p in _cands if os.path.exists(p))\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nStopIteration\n"
+  },
+  {
+   "status": "mismatch",
+   "reason": "1 个文件与交付的不一致：report.md",
+   "stderrTail": ""
+  },
+  {
+   "status": "reproduced",
+   "reason": "11 个文件的内容与交付的逐字节一致",
+   "stderrTail": ""
+  }
+ ],
+ "finalText_head": "已完成并交付，重跑复现一致。\n\n**结论：是，差异显著。** 控制 `z`、企业固定效应和年份固定效应、按企业聚类（200 个聚类）后：\n\n- 小企业（`big=0`）`x` 斜率：**0.255**（聚类 SE 0.031，t = 8.3）\n- 大企业（`big=1`）`x` 斜率：**0.762**（= 0.255 + 0.507）\n- 组间差异：**0.507**（SE 0.049，t = 10.3，p < 0.001，95% CI 约 [0.410, 0.604]）\n- 大企业斜率约为小企业的 3 倍；N = 2,000，R² = 0.822\n\n**数据与设定**：200 家企业 × 2010–2019 年平衡面板，无缺失，企业—年份唯一。`big` 在企业内不随时间变化，水平项被企业 FE 吸收；交互项 `x_big` 去均值后仍有充分变异（SD 0.518）。主模型 `y ~ x + x_big + z | firm + year`，企业层面 CRV1 聚类。分样本结果（0.256 / 0.750；133 / 67 个聚类）与交互模型一致，差异仅因交互模型约束两组 `z` 系数相同。\n\n**诊断**：与 `linearmodels.PanelOLS` 交叉核对，三个系数完全一致，SE 因小样本修正口径略有差异。大企业分样本只有 67 个聚类，单独推断精度较低，组间比较以"
+}

@@ -1,0 +1,10 @@
+{
+  "files": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "f43c8cf62d10a0c516adcc04b14ded5992126b59e613c66d9d9bd82b52947e72",
+    "engine/tests/test_result_metadata_pyfixest.py": "4fb33492d20c9306df91bd849af24bb5a8d191cb28b093be50871b0de3330363"
+  },
+  "baselineFiles": 27,
+  "otherDrift": [],
+  "schemaVersion": 1,
+  "realProviderRequests": 0
+}

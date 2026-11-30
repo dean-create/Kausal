@@ -1,0 +1,29 @@
+{
+  "files": {
+    "packages/model-adapter/src/server.ts": "0a223198de888c8d463f6e39a2ac05342776379df658b8084263383cbad11629",
+    "packages/model-adapter/src/translate.ts": "49682bbf0761390ccbdfc58470482110bb6f21d2df9f49861e279ba127ba55e5",
+    "packages/model-adapter/src/accounting.ts": "7d88b114e6692f8cea5a487ec9558b9bb79debf6bf8dc1dc5fada792746e36f3",
+    "packages/model-adapter/src/index.ts": "73fc093f9d72b9ec8f8081e3a0dc2b2ce884358ffcbca0e7bd291fda477e3a2e",
+    "packages/model-adapter/src/stream.ts": "8ba580a2c6aecb05b4e3a1b3f45b9630a16893b512a383cf5b962ae44f36775c",
+    "packages/model-adapter/src/usage.ts": "8b17faef42c447fc4ff2feae86ed79fafbbabe115e3cfcc872d180526affe691",
+    "packages/codex-client/src/rpc.ts": "39bf337bbd2e82ddb9e65ba03e9e7d1070d7d8e9c30314b2528844c1b2a3ac55",
+    "packages/codex-client/src/identity.ts": "5514855a8d12589fb49b509048191b31af27b09f14fae747871f46c40a018ad5",
+    "packages/codex-client/src/catalog.ts": "de73889f29e90a1081b7db49951a5a1cbaabc4333ef7db8cc4131848fc573acd",
+    "packages/codex-client/src/profile.ts": "c0c0916020838307a0e12c59f1f43d63538da7c836566d7349aeb68ca69ac02e",
+    "apps/gateway/src/worker.ts": "10c9aa121506036dd326e74ce27592a210d318685ca95f8a3be95d1607769e54",
+    "apps/gateway/src/codex-home.ts": "7cac130f67151688e6b17064a0531302906820ce1acb69c459aeb545ff6acd1e",
+    "config/model-catalog.template.json": "c4adf54f67165c9189be089c085665ec61c8c127e48e12f4fd747a2a5be00e99",
+    "config/compact-prompt.md": "5d091a808ad89b845316c5e5ca8665a8c04097fe6a5a6d986c19e14437cb9f7f",
+    "codex.lock": "c070196d05d78316af0556d400249d69bef219bfd9e2a8abe664755be8ffbf70",
+    "scripts/release-manifest.ts": "fddc863ff020a9da0719a0d6b5eb186ae59039baa0544a3a9a0b89a2b81bf7ee",
+    "packages/launcher/src/process-group.ts": "b61a499cf4220462c67163ef6423d022e0bf32529d669b11f55a207cd7e755d2",
+    "packages/codex-client/test/identity.test.ts": "c57d02f991d59feee9b35960578648aed70b034d2615d82437967ecb47c5dcab",
+    "packages/codex-client/test/catalog-metadata.test.ts": "aa283acdf0b3a0f160370b6d43c468659998fb55d62afe00c083ccd73cee4b2e",
+    "packages/codex-client/test/no-legacy-paths.test.ts": "653a231ca53af59f9dc19d8bcd3da7b8d0a2211ece57dbb2fd1e92c836423f19"
+  },
+  "newPaths": [
+    "apps/gateway/src/runtime-identity.ts",
+    "apps/gateway/test/runtime-identity.test.ts",
+    "packages/codex-client/test/process-env.test.ts"
+  ]
+}

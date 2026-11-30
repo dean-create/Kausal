@@ -1,0 +1,410 @@
+--- killstata_harness/evals/runner/budget.ts
++++ killstata_harness/evals/runner/budget.ts
+@@ -10,7 +10,9 @@
+ export type Reservation = BudgetRequest & { reservationTokens: number; seq: number }
+ export type SettlementInput = { outcome: "completed" | "incomplete" | "unknown"; rawUsage?: unknown; reason?: string }
+ export type Settlement = { outcome: "completed" | "incomplete" | "unknown"; usage: ReportedUsage | null; reason?: string; seq: number }
+-export type BudgetSnapshot = { ownerId: string; limit: number | null; seq: number; knownSpent: number; outstandingReservation: number; availableTokens: number | null; blocked: boolean; blockedReasons: string[]; requestCount: number; batches: (BatchGrant & { usedRequests: number })[]; requests: (Reservation & { status: "pending" | Settlement["outcome"]; settlement?: Settlement })[] }
++export type Http402ContinuationAuthorization = { authorizationRef: string; requestIds: string[]; batches: BatchGrant[] }
++export type Http402ContinuationSnapshot = Http402ContinuationAuthorization & { acknowledgedRequestIds: string[]; blockedBatchIds: string[] }
++export type BudgetSnapshot = { ownerId: string; limit: number | null; seq: number; knownSpent: number; outstandingReservation: number; availableTokens: number | null; blocked: boolean; blockedReasons: string[]; requestCount: number; batches: (BatchGrant & { usedRequests: number })[]; requests: (Reservation & { status: "pending" | Settlement["outcome"]; settlement?: Settlement })[]; http402Continuation?: Http402ContinuationSnapshot }
+ type Tracked = { reservation: Reservation; settlement?: Settlement }
+ type Row = Record<string, any>
+ const SCHEMA = "killstata_experiment_budget"
+@@ -64,6 +66,8 @@
+   private grants = new Map<string, BatchGrant>()
+   private requests = new Map<string, Tracked>()
+   private blocked = new Set<string>()
++  private hardHalts = new Set<string>()
++  private http402Continuation?: Http402ContinuationAuthorization
+   private poisoned = false
+   private closed = false
+   private fileStamp = ""
+@@ -115,17 +119,49 @@
+     } finally { gate.release() }
+   }
+   private live() { if (this.closed) fail("CLOSED", "Budget owner is closed"); if (this.poisoned) fail("WRITE_FAILED", "Budget persistence failed; owner is halted") }
+-  private ready() { this.live(); if (this.blocked.size) fail("HALTED", "Budget owner has unresolved or conflicting usage") }
++  private ready() { this.live(); if (this.blockingReasons().length) fail("HALTED", "Budget owner has unresolved or conflicting usage") }
++  private acknowledgedHttp402RequestIds(): string[] {
++    const continuation = this.http402Continuation
++    if (!continuation) return []
++    return [...this.requests].filter(([requestId, r]) => r.settlement?.outcome === "unknown" && r.settlement.reason === "http_402" &&
++      (continuation.requestIds.includes(requestId) || continuation.batches.some(g => equal(g, this.grants.get(r.reservation.batchId))))).map(([requestId]) => requestId)
++  }
++  private blockingReasons() {
++    if (!this.http402Continuation) return [...this.blocked]
++    const acknowledged = new Set(this.acknowledgedHttp402RequestIds())
++    const covered = [...this.requests].every(([requestId, r]) => r.settlement?.outcome !== "unknown" || acknowledged.has(requestId))
++    return [...this.blocked].filter(reason => reason !== "unknown_usage" || !covered || this.hardHalts.has(reason))
++  }
++  private continuationGrantReady(grant: BatchGrant) {
++    if (!this.http402Continuation) return
++    if (!this.http402Continuation.batches.some(g => equal(g, grant))) fail("BATCH_SCOPE", "Batch is outside the finite HTTP402 continuation")
++    if (this.acknowledgedHttp402RequestIds().some(requestId => this.requests.get(requestId)!.reservation.batchId === grant.batchId)) fail("HALTED", "HTTP402 stopped this batch")
++  }
++  private normalizeHttp402Continuation(value: unknown): Http402ContinuationAuthorization {
++    if (this.limit !== null || this.http402Continuation || !obj(value) || !label(value.authorizationRef) ||
++      !Array.isArray(value.requestIds) || !value.requestIds.length || value.requestIds.length > 32 || !value.requestIds.every(id) || new Set(value.requestIds).size !== value.requestIds.length ||
++      !Array.isArray(value.batches) || !value.batches.length || value.batches.length > 3) fail("INVALID_INPUT", "Invalid finite HTTP402 continuation")
++    const batches = value.batches.map(normalizeGrant)
++    if (new Set(batches.map(g => g.batchId)).size !== batches.length || new Set(batches.map(g => JSON.stringify([g.model, g.endpointId]))).size !== batches.length) fail("INVALID_INPUT", "HTTP402 continuation batches must be distinct")
++    const unknown = [...this.requests].filter(([, r]) => r.settlement?.outcome === "unknown")
++    if (this.blocked.size !== 1 || !this.blocked.has("unknown_usage") || this.hardHalts.size || this.poisoned ||
++      [...this.requests.values()].some(r => !r.settlement) || !equal(unknown.map(([requestId]) => requestId).sort(), [...value.requestIds].sort()) ||
++      unknown.some(([, r]) => r.settlement?.reason !== "http_402") || batches.some(g =>
++        unknown.some(([, r]) => r.reservation.batchId === g.batchId || r.reservation.model === g.model && r.reservation.endpointId === g.endpointId) ||
++        this.grants.has(g.batchId) && !equal(this.grants.get(g.batchId), g))) fail("INVALID_INPUT", "Only the listed completed HTTP402 failures may be continued")
++    return { authorizationRef: value.authorizationRef, requestIds: [...value.requestIds], batches }
++  }
+   private outstanding() {
+     const total = [...this.requests.values()].reduce((n, r) => n + BigInt(!r.settlement || r.settlement.outcome === "unknown" ? r.reservation.reservationTokens : 0), 0n)
+     if (total > BigInt(Number.MAX_SAFE_INTEGER)) fail("RANGE_EXCEEDED", "Outstanding reservations exceed the safe integer range")
+     return Number(total)
+   }
+   private admission(r: BudgetRequest) {
+-    if (this.blocked.size) fail("HALTED", "Budget owner is halted")
++    if (this.blockingReasons().length) fail("HALTED", "Budget owner is halted")
+     if (this.requests.has(r.requestId)) fail("DUPLICATE_REQUEST", "Request ID has already been reserved")
+     const grant = this.grants.get(r.batchId)
+     if (!grant || r.model !== grant.model || r.endpointId !== grant.endpointId || r.inputBytes > grant.maxInputBytes || r.maxOutputTokens > grant.maxOutputTokens) fail("BATCH_SCOPE", "Request exceeds the approved batch scope")
++    this.continuationGrantReady(grant)
+     const used = [...this.requests.values()].filter((x) => x.reservation.batchId === r.batchId).length
+     if (used >= grant.maxRequests) fail("BATCH_SCOPE", "Approved batch request count is exhausted")
+     const reservedTotal = BigInt(this.knownSpent) + BigInt(this.outstanding()) + BigInt(grant.reservationTokens)
+@@ -137,9 +173,12 @@
+     switch (row.kind) {
+       case "grant": {
+         const grant = normalizeGrant(row)
+-        if (this.blocked.size || this.grants.has(grant.batchId)) fail("CORRUPT_LEDGER", "Duplicate or halted batch grant")
++        if (this.blockingReasons().length || this.grants.has(grant.batchId)) fail("CORRUPT_LEDGER", "Duplicate or halted batch grant")
++        this.continuationGrantReady(grant)
+         this.grants.set(grant.batchId, grant); return
+       }
++      case "http402_continue":
++        this.http402Continuation = this.normalizeHttp402Continuation(row); return
+       case "reserve": {
+         const request = normalizeRequest(row), grant = this.admission(request)
+         if (row.reservationTokens !== grant.reservationTokens) fail("CORRUPT_LEDGER", "Reservation disagrees with approved grant")
+@@ -163,7 +202,7 @@
+       }
+       case "halt":
+         if (!label(row.reason)) fail("CORRUPT_LEDGER", "Invalid halt reason")
+-        this.blocked.add(row.reason); return
++        this.blocked.add(row.reason); this.hardHalts.add(row.reason); return
+       default: fail("CORRUPT_LEDGER", "Unknown budget ledger record")
+     }
+   }
+@@ -205,8 +244,19 @@
+   }
+   registerBatch(raw: BatchGrant): void {
+     this.ready(); const grant = normalizeGrant(raw), existing = this.grants.get(grant.batchId)
++    this.continuationGrantReady(grant)
+     if (existing) { if (equal(existing, grant)) return; this.append("halt", { reason: "grant_conflict", batchId: grant.batchId }); fail("CONFLICT", "Approved batch scope conflicts with the existing grant") }
+     this.append("grant", grant)
++  }
++  /** 可信operator的一次有限授权；仅免停止标记，原unknown与全部预留不变。 */
++  authorizeHttp402Continuation(raw: Http402ContinuationAuthorization): void {
++    this.live(); const authorization = this.normalizeHttp402Continuation(raw)
++    this.append("http402_continue", authorization)
++  }
++  assertBatchReady(batchId: string): void {
++    this.ready(); const grant = this.grants.get(batchId)
++    if (!grant) fail("BATCH_SCOPE", "Batch has no approved grant")
++    this.continuationGrantReady(grant)
+   }
+   reserve(raw: BudgetRequest): Reservation {
+     this.ready(); const request = normalizeRequest(raw), grant = this.admission(request)
+@@ -231,10 +281,13 @@
+     return structuredClone(request.settlement!)
+   }
+   snapshot(): BudgetSnapshot {
+-    const outstandingReservation = this.outstanding(), blocked = this.blocked.size > 0 || this.poisoned
+-    return structuredClone({ ownerId: this.ownerId, limit: this.limit, seq: this.seq, knownSpent: this.knownSpent, outstandingReservation, availableTokens: blocked || this.limit === null ? null : this.limit - this.knownSpent - outstandingReservation, blocked, blockedReasons: [...this.blocked], requestCount: this.requests.size,
++    const outstandingReservation = this.outstanding(), blockedReasons = this.blockingReasons(), blocked = blockedReasons.length > 0 || this.poisoned
++    const acknowledgedRequestIds = this.acknowledgedHttp402RequestIds()
++    return structuredClone({ ownerId: this.ownerId, limit: this.limit, seq: this.seq, knownSpent: this.knownSpent, outstandingReservation, availableTokens: blocked || this.limit === null ? null : this.limit - this.knownSpent - outstandingReservation, blocked, blockedReasons, requestCount: this.requests.size,
+       batches: [...this.grants.values()].map((grant) => ({ ...grant, usedRequests: [...this.requests.values()].filter((r) => r.reservation.batchId === grant.batchId).length })),
+-      requests: [...this.requests.values()].map((r) => ({ ...r.reservation, status: r.settlement?.outcome ?? "pending", ...(r.settlement ? { settlement: r.settlement } : {}) })) })
++      requests: [...this.requests.values()].map((r) => ({ ...r.reservation, status: r.settlement?.outcome ?? "pending", ...(r.settlement ? { settlement: r.settlement } : {}) })),
++      ...(this.http402Continuation ? { http402Continuation: { ...this.http402Continuation, acknowledgedRequestIds,
++        blockedBatchIds: [...new Set(acknowledgedRequestIds.map(requestId => this.requests.get(requestId)!.reservation.batchId))] } } : {}) })
+   }
+   close(): void {
+     if (this.closed) return
+--- killstata_harness/evals/runner/experiment.ts
++++ killstata_harness/evals/runner/experiment.ts
+@@ -128,7 +128,7 @@
+       try {
+         const registered = owner.snapshot().batches.find((b) => b.batchId === grant.batchId)
+         need(registered && Object.keys(grant).every((k) => (registered as any)[k] === (grant as any)[k]), "UNAPPROVED", "Batch grant must be prepared by the trusted parent first")
+-        const ready = () => { const view = owner.snapshot(); need(!view.blocked && (view.limit === null || view.availableTokens !== null && view.availableTokens >= grant.reservationTokens) && view.batches.find((b) => b.batchId === grant.batchId)!.usedRequests < grant.maxRequests, "HALTED", "Experiment owner is blocked or exhausted") }
++        const ready = () => { owner.assertBatchReady(grant.batchId); const view = owner.snapshot(); need(!view.blocked && (view.limit === null || view.availableTokens !== null && view.availableTokens >= grant.reservationTokens) && view.batches.find((b) => b.batchId === grant.batchId)!.usedRequests < grant.maxRequests, "HALTED", "Experiment owner is blocked or exhausted") }
+         ready()
+         const runs = path.join(policy.controlDirectory, "runs")
+         try { mkdirSync(runs, { mode: 0o700 }) } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e }
+--- /dev/null
++++ killstata_harness/evals/runner/budget-http402.test.ts
+@@ -0,0 +1,164 @@
++import { expect, test } from "bun:test"
++import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
++import path from "node:path"
++import { BudgetOwner, type BatchGrant } from "./budget"
++
++const ROOT = path.resolve(import.meta.dir, "../.."), ownerId = "synthetic-http402-owner"
++const options = (expectedLimit: number | null = null) => ({ expectedOwnerId: ownerId, expectedLimit })
++const grant = (batchId: string, model = batchId, manifestSha256 = "a".repeat(64)): BatchGrant => ({ batchId, model, manifestSha256, approvalRef: "synthetic-batch-approval", endpointId: "synthetic-endpoint", maxRequests: 3, maxInputBytes: 1000, maxOutputTokens: 32, reservationTokens: 1004096 })
++const request = (requestId: string, g: BatchGrant) => ({ requestId, batchId: g.batchId, experimentId: "synthetic-experiment", role: "primary", model: g.model, endpointId: g.endpointId, inputBytes: 100, maxOutputTokens: 32 })
++const known = { outcome: "completed" as const, rawUsage: { prompt_tokens: 18317, completion_tokens: 1, total_tokens: 18318 } }
++function fixture(reason = "http_402", limit: number | null = null) {
++  const directory = mkdtempSync(path.join(ROOT, ".cache/http402-budget-"))
++  BudgetOwner.create(directory, { ownerId, limit })
++  const owner = BudgetOwner.open(directory, options(limit)), old = grant("old-deepseek", "DeepSeek-synthetic")
++  owner.registerBatch(old); owner.reserve(request("known", old)); owner.settle("known", known)
++  owner.reserve(request("old-402", old)); owner.settle("old-402", { outcome: "unknown", reason })
++  const batches = [grant("qwen", "Qwen-synthetic"), grant("kimi", "Kimi-synthetic", "b".repeat(64)), grant("minimax", "MiniMax-synthetic", "c".repeat(64))]
++  const authorization = { authorizationRef: "synthetic-user-http402-exception", requestIds: ["old-402"], batches }
++  return { directory, owner, old, batches, authorization, ledger: path.join(directory, "ledger.jsonl") }
++}
++
++test("一次有限402授权只追加记录，保留未知用量和预留，重开不借给其它批次", () => {
++  const f = fixture(), before = readFileSync(f.ledger)
++  try {
++    expect(typeof (f.owner as any).authorizeHttp402Continuation).toBe("function")
++    f.owner.authorizeHttp402Continuation(f.authorization)
++    expect(readFileSync(f.ledger).subarray(0, before.length)).toEqual(before)
++    const rows = readFileSync(f.ledger, "utf8").trim().split("\n").map(v => JSON.parse(v))
++    expect(rows.at(-1)).toMatchObject({ kind: "http402_continue", authorizationRef: f.authorization.authorizationRef, requestIds: ["old-402"] })
++    expect(f.owner.snapshot()).toMatchObject({ knownSpent: 18318, outstandingReservation: 1004096, blocked: false,
++      http402Continuation: { authorizationRef: f.authorization.authorizationRef, acknowledgedRequestIds: ["old-402"], blockedBatchIds: ["old-deepseek"] } })
++    expect(f.owner.snapshot().requests[1]).toMatchObject({ status: "unknown", settlement: { usage: null, reason: "http_402" } })
++    expect(() => f.owner.registerBatch(grant("unlisted"))).toThrow()
++    expect(() => f.owner.registerBatch({ ...f.batches[0]!, manifestSha256: "f".repeat(64) })).toThrow()
++    f.owner.close()
++    const reopened = BudgetOwner.open(f.directory, options())
++    try {
++      reopened.registerBatch(f.batches[0]!); reopened.assertBatchReady("qwen")
++      reopened.reserve(request("qwen-known", f.batches[0]!)); reopened.settle("qwen-known", known)
++      expect(reopened.snapshot()).toMatchObject({ knownSpent: 36636, outstandingReservation: 1004096, blocked: false })
++      expect(() => reopened.assertBatchReady("old-deepseek")).toThrow()
++    } finally { reopened.close() }
++  } finally { f.owner.close() }
++})
++
++test("许可批次遇402止该批次，下一家可继续；timeout未知仍使所有批次全停", () => {
++  const f = fixture()
++  try {
++    f.owner.authorizeHttp402Continuation(f.authorization)
++    const [qwen, kimi, minimax] = f.batches as [BatchGrant, BatchGrant, BatchGrant]
++    f.owner.registerBatch(qwen); f.owner.reserve(request("qwen-402", qwen)); f.owner.settle("qwen-402", { outcome: "unknown", reason: "http_402" })
++    expect(f.owner.snapshot()).toMatchObject({ blocked: false, knownSpent: 18318, outstandingReservation: 2008192,
++      http402Continuation: { acknowledgedRequestIds: ["old-402", "qwen-402"], blockedBatchIds: ["old-deepseek", "qwen"] } })
++    expect(() => f.owner.assertBatchReady(qwen.batchId)).toThrow()
++    expect(() => f.owner.reserve(request("retry-qwen", qwen))).toThrow()
++    expect(() => f.owner.registerBatch(qwen)).toThrow()
++    f.owner.registerBatch(kimi); f.owner.reserve(request("kimi-known", kimi)); f.owner.settle("kimi-known", known)
++    f.owner.registerBatch(minimax); f.owner.reserve(request("minimax-timeout", minimax)); f.owner.settle("minimax-timeout", { outcome: "unknown", reason: "stream_timeout" })
++    expect(f.owner.snapshot()).toMatchObject({ blocked: true, blockedReasons: ["unknown_usage"], knownSpent: 36636, outstandingReservation: 3012288 })
++    expect(f.owner.snapshot().http402Continuation!.acknowledgedRequestIds).not.toContain("minimax-timeout")
++    expect(() => f.owner.assertBatchReady(kimi.batchId)).toThrow()
++    f.owner.close(); const reopened = BudgetOwner.open(f.directory, options())
++    try { expect(reopened.snapshot().blocked).toBe(true); expect(() => reopened.reserve(request("later", kimi))).toThrow() } finally { reopened.close() }
++  } finally { f.owner.close() }
++})
++
++test("未授权时402仍全停且快照不新增许可字段", () => {
++  const f = fixture()
++  try {
++    expect(f.owner.snapshot()).not.toHaveProperty("http402Continuation")
++    expect(f.owner.snapshot().blocked).toBe(true)
++    expect(() => f.owner.registerBatch(f.batches[0]!)).toThrow()
++  } finally { f.owner.close() }
++})
++
++test("坏许可、重复许可及有限mode均先拒且账本字节不改", () => {
++  for (const mode of ["empty", "known", "missing", "duplicate-seed", "duplicate-batch", "too-many", "bad-grant", "seed-batch", "seed-route", "duplicate-route", "finite", "non402", "other-halt"] as const) {
++    const f = fixture(mode === "non402" ? "stream_failed" : "http_402", mode === "finite" ? 10000000 : null)
++    try {
++      const value: any = structuredClone(f.authorization)
++      if (mode === "empty") value.requestIds = []
++      if (mode === "known") value.requestIds = ["known"]
++      if (mode === "missing") value.requestIds = ["not-reserved"]
++      if (mode === "duplicate-seed") value.requestIds.push("old-402")
++      if (mode === "duplicate-batch") value.batches.push(value.batches[0])
++      if (mode === "too-many") value.batches.push(grant("fourth"))
++      if (mode === "bad-grant") value.batches[0].maxRequests = 0
++      if (mode === "seed-batch") value.batches[0] = f.old
++      if (mode === "seed-route") value.batches[0].model = f.old.model
++      if (mode === "duplicate-route") value.batches[1].model = value.batches[0].model
++      if (mode === "other-halt") expect(() => f.owner.settle("known", { outcome: "completed", rawUsage: { prompt_tokens: 1, completion_tokens: 1 } })).toThrow()
++      const before = readFileSync(f.ledger)
++      expect(() => f.owner.authorizeHttp402Continuation(value)).toThrow()
++      expect(readFileSync(f.ledger)).toEqual(before)
++    } finally { f.owner.close() }
++  }
++  const f = fixture()
++  try {
++    f.owner.authorizeHttp402Continuation(f.authorization); const before = readFileSync(f.ledger)
++    expect(() => f.owner.authorizeHttp402Continuation(f.authorization)).toThrow()
++    expect(() => f.owner.authorizeHttp402Continuation({ ...f.authorization, authorizationRef: "changed" })).toThrow()
++    expect(readFileSync(f.ledger)).toEqual(before)
++    const view = f.owner.snapshot(); view.http402Continuation!.batches[0]!.model = "mutated"
++    expect(f.owner.snapshot().http402Continuation!.batches[0]!.model).toBe("Qwen-synthetic")
++  } finally { f.owner.close() }
++})
++
++test("授权不能覆盖写失败、原授予冲突或后续结算冲突", () => {
++  for (const mode of ["grant-conflict", "settlement-conflict", "write-failed"] as const) {
++    const f = fixture()
++    try {
++      f.owner.authorizeHttp402Continuation(f.authorization)
++      const qwen = f.batches[0]!; f.owner.registerBatch(qwen)
++      if (mode === "grant-conflict") {
++        expect(() => f.owner.registerBatch({ ...qwen, manifestSha256: "f".repeat(64) })).toThrow()
++        // Scope errors refuse the operation without replacing the approved grant.
++        expect(f.owner.snapshot().batches.find(g => g.batchId === "qwen")!.manifestSha256).toBe(qwen.manifestSha256)
++      } else {
++        f.owner.reserve(request("qwen", qwen))
++        if (mode === "write-failed") writeFileSync(f.ledger, readFileSync(f.ledger, "utf8") + "tampered\n")
++        else f.owner.settle("qwen", known)
++        expect(() => f.owner.settle("qwen", mode === "write-failed" ? known : { outcome: "completed", rawUsage: { prompt_tokens: 1, completion_tokens: 1 } })).toThrow()
++        expect(f.owner.snapshot().blocked).toBe(true)
++        expect(() => f.owner.registerBatch(f.batches[1]!)).toThrow()
++      }
++    } finally { f.owner.close() }
++  }
++})
++
++test("402种子之外仍有pending时不得授权，调用者输入变化不能扩大许可", () => {
++  const directory = mkdtempSync(path.join(ROOT, ".cache/http402-pending-")), file = path.join(directory, "ledger.jsonl")
++  BudgetOwner.create(directory, { ownerId, limit: null })
++  const owner = BudgetOwner.open(directory, options()), old = grant("old")
++  try {
++    owner.registerBatch(old); owner.reserve(request("seed", old)); owner.reserve(request("pending", old))
++    owner.settle("seed", { outcome: "unknown", reason: "http_402" })
++    const before = readFileSync(file)
++    expect(() => owner.authorizeHttp402Continuation({ authorizationRef: "synthetic", requestIds: ["seed"], batches: [grant("next")] })).toThrow()
++    expect(readFileSync(file)).toEqual(before)
++  } finally { owner.close() }
++  const f = fixture()
++  try {
++    f.owner.authorizeHttp402Continuation(f.authorization)
++    f.authorization.batches[0]!.model = "mutated-after-authorize"
++    f.authorization.requestIds.push("future-unknown")
++    expect(f.owner.snapshot().http402Continuation).toMatchObject({ requestIds: ["old-402"], batches: [{ ...grant("qwen", "Qwen-synthetic") }, f.batches[1]!, f.batches[2]!] })
++    expect(() => f.owner.registerBatch(f.authorization.batches[0]!)).toThrow()
++  } finally { f.owner.close() }
++})
++
++for (const phase of ["before", "after"] as const) test(`显式同名halt硬停在授权${phase}仍不可被402豁免`, () => {
++  const f = fixture()
++  if (phase === "after") f.owner.authorizeHttp402Continuation(f.authorization)
++  f.owner.close()
++  const last = JSON.parse(readFileSync(f.ledger, "utf8").trim().split("\n").at(-1)!)
++  appendFileSync(f.ledger, JSON.stringify({ schema: "killstata_experiment_budget", version: 2, seq: last.seq + 1, at: Date.now(), kind: "halt", reason: "unknown_usage" }) + "\n")
++  const before = readFileSync(f.ledger), reopened = BudgetOwner.open(f.directory, options())
++  try {
++    expect(reopened.snapshot().blocked).toBe(true)
++    if (phase === "before") expect(() => reopened.authorizeHttp402Continuation(f.authorization)).toThrow()
++    expect(() => reopened.registerBatch(f.batches[0]!)).toThrow()
++    expect(readFileSync(f.ledger)).toEqual(before)
++  } finally { reopened.close() }
++})
+--- /dev/null
++++ killstata_harness/evals/runner/experiment-http402.test.ts
+@@ -0,0 +1,95 @@
++import { expect, test } from "bun:test"
++import { createHash } from "node:crypto"
++import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
++import path from "node:path"
++import { BudgetOwner, type BatchGrant } from "./budget"
++import { createExperimentFactory } from "./experiment"
++import { endpointId } from "../../packages/model-adapter/src/accounting"
++import { startAdapter } from "../../packages/model-adapter/src/server"
++
++const ROOT = path.resolve(import.meta.dir, "../.."), ownerId = "synthetic-http402-factory", hash = (v: string | Buffer) => createHash("sha256").update(v).digest("hex")
++function fixture(baseURL: string) {
++  const dir = mkdtempSync(path.join(ROOT, ".cache/http402-factory-")), sourceRoot = path.join(dir, "source"), controlDirectory = path.join(dir, "control")
++  mkdirSync(path.join(sourceRoot, "cases/c1"), { recursive: true }); mkdirSync(controlDirectory)
++  writeFileSync(path.join(sourceRoot, "main.ts"), "export const synthetic = true\n"); writeFileSync(path.join(sourceRoot, "score.py"), "print('synthetic')\n")
++  const files = { "case.json": JSON.stringify({ id: "c1", data: [] }), "prompt.txt": "synthetic only" }
++  for (const [name, bytes] of Object.entries(files)) writeFileSync(path.join(sourceRoot, "cases/c1", name), bytes)
++  BudgetOwner.create(controlDirectory, { ownerId, limit: null }); mkdirSync(path.join(controlDirectory, "approvals"))
++  const factory = createExperimentFactory({ sourceRoot, controlDirectory, ownerId, limit: null, sourcePaths: ["main.ts", "score.py"], allowedBaseURL: baseURL, provider: "qwen", modelPrefix: "Qwen-", now: () => 2000 })
++  const sourcePins = factory.sourcePins()
++  const make = (id: string, model = "Qwen-" + id) => ({ schema: "killstata_experiment_manifest", version: 1, experimentId: id, batchId: id, provider: "qwen", createdAt: 1000, expiresAt: 10000,
++    sourcePins, scorer: { path: "score.py", sha256: sourcePins["score.py"], version: "synthetic" }, roles: ["primary"], model, baseURL, maxRequests: 3, maxInputBytes: 10000,
++    maxOutputTokens: 32, reservationTokens: 1004096, estimatedTokens: 1000, stopConditions: { unknownUsage: "stop", provider402: "stop", scopeViolation: "stop", caseFailure: "stop" },
++    cases: [{ id: "c1", directory: "cases/c1", reps: 1, files: Object.fromEntries(Object.entries(files).map(([n, b]) => [n, hash(b)])), preset: { mainSpecCard: null, answers: [], readSpecs: {} } }] })
++  const manifests = [make("qwen-one"), make("qwen-two"), make("qwen-three")]
++  const grant = (m: any): BatchGrant => ({ batchId: m.batchId, model: m.model, endpointId: endpointId(m.baseURL), manifestSha256: hash(JSON.stringify(m)), approvalRef: "synthetic-approved", maxRequests: m.maxRequests, maxInputBytes: m.maxInputBytes, maxOutputTokens: m.maxOutputTokens, reservationTokens: m.reservationTokens })
++  const write = (m: any) => {
++    const manifestPath = path.join(dir, m.batchId + ".json"), approvalPath = path.join(controlDirectory, "approvals", m.batchId + ".json")
++    writeFileSync(manifestPath, JSON.stringify(m)); writeFileSync(approvalPath, JSON.stringify({ schema: "killstata_experiment_approval", version: 1, manifestSha256: hash(readFileSync(manifestPath)), approvalRef: "synthetic-approved", approvedAt: 1500, expiresAt: 9000 }))
++    return { manifestPath, approvalPath }
++  }
++  const seed = { ...grant(make("old", "DeepSeek-synthetic")), maxRequests: 2 }
++  const owner = BudgetOwner.open(controlDirectory, { expectedOwnerId: ownerId, expectedLimit: null })
++  owner.registerBatch(seed)
++  owner.registerBatch(grant(make("outside")))
++  owner.reserve({ requestId: "seed-402", batchId: seed.batchId, experimentId: "seed", role: "primary", model: seed.model, endpointId: seed.endpointId, inputBytes: 100, maxOutputTokens: 32 })
++  owner.settle("seed-402", { outcome: "unknown", reason: "http_402" })
++  owner.authorizeHttp402Continuation({ authorizationRef: "synthetic-user-http402", requestIds: ["seed-402"], batches: manifests.map(grant) })
++  owner.close()
++  return { dir, sourceRoot, controlDirectory, factory, manifests, make, write, selection: { caseId: "c1", rep: 1, role: "primary" } }
++}
++const frame = () => `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "synthetic" }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 } })}\n\ndata: [DONE]\n\n`
++
++test("有限许可下真实假上游402停本model，下一model同账known14，missing usage仍全局停止", async () => {
++  let calls = 0, keys = 0
++  const fake = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) {
++    calls++; const body: any = await req.json()
++    if (body.model === "Qwen-qwen-one") return new Response("synthetic 402", { status: 402 })
++    if (body.model === "Qwen-qwen-three") return new Response("data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } })
++    return new Response(frame(), { headers: { "content-type": "text/event-stream" } })
++  } })
++  const f = fixture(`http://127.0.0.1:${fake.port}/v1`)
++  try {
++    for (const [index, manifest] of f.manifests.entries()) {
++      const files = f.write(manifest); f.factory.prepare(files.manifestPath, files.approvalPath)
++      const run = f.factory.openRun(files.manifestPath, files.approvalPath, f.selection)
++      const adapter = run.start({ readKey() { keys++; return "synthetic-key" }, start: o => startAdapter({ accounting: o.accounting, model: o.model, upstreamBaseURL: o.baseURL, apiKey: () => o.apiKey }) })
++      try {
++        const response = await fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: manifest.model, input: [] }) })
++        await response.text()
++        expect(calls).toBe(index + 1)
++        if (index === 0) {
++          expect(run.snapshot()).toMatchObject({ blocked: false, knownSpent: 0, outstandingReservation: 2008192 })
++          const retry = await fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: manifest.model, input: [] }) })
++          expect(retry.status).toBe(409); await retry.text(); expect(calls).toBe(1)
++        }
++        if (index === 1) expect(run.snapshot()).toMatchObject({ blocked: false, knownSpent: 14, outstandingReservation: 2008192 })
++        if (index === 2) expect(run.snapshot()).toMatchObject({ blocked: true, knownSpent: 14, outstandingReservation: 3012288 })
++      } finally { adapter.stop(true); run.close() }
++      if (index === 0) expect(() => f.factory.openRun(files.manifestPath, files.approvalPath, f.selection)).toThrow()
++    }
++    expect({ calls, keys }).toEqual({ calls: 3, keys: 3 })
++    const owner = BudgetOwner.open(f.controlDirectory, { expectedOwnerId: ownerId, expectedLimit: null })
++    try { expect(owner.snapshot()).toMatchObject({ blocked: true, knownSpent: 14, outstandingReservation: 3012288 }) } finally { owner.close() }
++  } finally { fake.stop(true) }
++})
++
++test("未列/错hash/曾402已有grant在open与读key之前拒绝，改批准或源码也不能续", () => {
++  const f = fixture("http://127.0.0.1:12345/v1"), allowed = f.manifests[0]!, files = f.write(allowed)
++  let keys = 0, starts = 0
++  for (const m of [f.make("outside"), { ...allowed, estimatedTokens: 1001 }]) {
++    const bad = f.write(m)
++    expect(() => f.factory.prepare(bad.manifestPath, bad.approvalPath)).toThrow()
++    expect(() => {
++      const run = f.factory.openRun(bad.manifestPath, bad.approvalPath, f.selection)
++      try { run.start({ readKey() { keys++; return "synthetic" }, start() { starts++ } }) } finally { run.close() }
++    }).toThrow()
++  }
++  f.write(allowed); f.factory.prepare(files.manifestPath, files.approvalPath)
++  const run = f.factory.openRun(files.manifestPath, files.approvalPath, f.selection)
++  try {
++    writeFileSync(path.join(f.sourceRoot, "main.ts"), "changed")
++    expect(() => run.start({ readKey() { keys++; return "synthetic" }, start() { starts++ } })).toThrow()
++    expect({ keys, starts }).toEqual({ keys: 0, starts: 0 })
++  } finally { run.close() }
++})

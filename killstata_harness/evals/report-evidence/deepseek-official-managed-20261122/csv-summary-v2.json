@@ -1,0 +1,72 @@
+[
+  {
+    "case": "glm-csv-fe-public",
+    "role": "baseline",
+    "rep": 1,
+    "manifestSha256": "c9cec041bea0190f5567e18b6369729f21c29030dc5846a9b682ceecf5a1cad5",
+    "scorerVersion": "2.1.0",
+    "sourceHashes": {
+      "descriptor": {
+        "sha256": "0c54e2b0331e23bf9820566c875a6fdf4593a9dd2ae07d04eca8da1752150bca",
+        "bytes": 1449
+      },
+      "manifest": {
+        "path": "manifest.json",
+        "sha256": "34302cffb42d8066a54941ee9c8ca77b5dfd6b20ecdd5cc09c7e15fbe401acdb",
+        "bytes": 15249
+      },
+      "facts": {
+        "path": "facts.json",
+        "sha256": "1daa0d850223b4ec21b6dafc571e44dc262751d131aec0942e847a983386522b",
+        "bytes": 60716
+      },
+      "files": [
+        {
+          "path": "managed/f271700c-84ff-42e3-a7c2-8f732a85a28e/model.result.json",
+          "sha256": "97a81ad636612ca52070b426dd71a435e4fa4dbc92694ee0775293e3f5765e99",
+          "bytes": 8139,
+          "role": "result"
+        },
+        {
+          "path": "managed/f271700c-84ff-42e3-a7c2-8f732a85a28e/model.result.csv",
+          "sha256": "f769fdddaf509c3ded65813ddd9ae4b0ddfec390ccf653cb6abf47ce015870dd",
+          "bytes": 153,
+          "role": "result"
+        },
+        {
+          "path": "managed/f271700c-84ff-42e3-a7c2-8f732a85a28e/run.observed.json",
+          "sha256": "05d593b421778472d42b23982142cc67857e531b30f8465d65a62293a55c013b",
+          "bytes": 61276,
+          "role": "result"
+        },
+        {
+          "path": "managed/f271700c-84ff-42e3-a7c2-8f732a85a28e/data.preview.observed.json",
+          "sha256": "25760ba36eb7cf3f4143579cdbf67d8ab18b75fc595a4e5b7a4d5118d4c0e7ab",
+          "bytes": 134249,
+          "role": "result"
+        }
+      ]
+    },
+    "sections": {
+      "engineering": {
+        "required": true,
+        "status": "matched"
+      },
+      "numerical": {
+        "required": true,
+        "status": "matched"
+      },
+      "necessaryDecisions": {
+        "required": true,
+        "status": "matched"
+      },
+      "delivery": {
+        "required": true,
+        "status": "matched"
+      }
+    },
+    "completeSuccess": true,
+    "failure": null,
+    "reportSha256": "b8f0daa904cadaf4a52fb266bd38f3ea29baae64cecddc812737094de7d04c5a"
+  }
+]

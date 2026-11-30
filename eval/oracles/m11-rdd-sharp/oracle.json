@@ -1,0 +1,60 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "m11-rdd-sharp",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 1297,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "conventional_rd",
+      "metric": "rd_conventional_ate",
+      "value": 7.414130801972192,
+      "se": 1.458716023825385,
+      "rel_tol": 0.02,
+      "abs_tol": 0.15,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.1
+    },
+    {
+      "name": "robust_rd",
+      "metric": "rd_robust_bc_ate",
+      "value": 7.506502470585367,
+      "se": 1.7412584146073418,
+      "rel_tol": 0.02,
+      "abs_tol": 0.15,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.1
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "bandwidth_sensitivity",
+    "density_check"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "global_linear_ols_common_slope",
+      "metric": "conventional_rd",
+      "naive_value": 4.784610332684117,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "global_linear_ols_interacted_slope",
+      "metric": "conventional_rd",
+      "naive_value": 6.043988120547196,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "rdrobust(p=1, kernel='triangular', bwselect='mserd')",
+    "impl_b": "statsmodels.WLS triangular-kernel local linear + local quadratic CCT bias correction",
+    "max_abs_diff": 1.1368683772161603e-13,
+    "max_rel_diff": 1.5333805237341487e-14
+  }
+}

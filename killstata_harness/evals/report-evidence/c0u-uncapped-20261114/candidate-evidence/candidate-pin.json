@@ -1,0 +1,21 @@
+{
+  "files": {
+    "evals/runner/budget.ts": {
+      "before": "8c22d8688cec8889e28b7620415e37eb3e0ca6c1258ebed59b1cf1df6bf4c1c7",
+      "after": "38714871a5a5d86d8110933fca062601006f75718fb602951114f9afd321fa73"
+    },
+    "evals/runner/experiment.ts": {
+      "before": "5b38cf07c977a2a334f618ff83e8c3541c3a317f46b519e1e1188c0f850a1224",
+      "after": "43d94b59032464fc4e20e877d2d1a68c3359bbfc99af7bdc41761a70216c55fa"
+    },
+    "evals/runner/budget-uncapped.test.ts": {
+      "before": null,
+      "after": "b7f9146e237bb00a330a1c2a9aea7de4d98c6896773c9384881cfc8c0f847d3c"
+    },
+    "evals/runner/experiment-uncapped.test.ts": {
+      "before": null,
+      "after": "acff16f204a2de14454fb80e2c9aa487ed7b72c51719898d400408dbbae25294"
+    }
+  },
+  "patchSha256": "4add9d74e3169ffa0b7ac4b3629e5b9c60d46174a33f1ac2d7777d23cecaa58e"
+}

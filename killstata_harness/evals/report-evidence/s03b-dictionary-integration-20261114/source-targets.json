@@ -1,0 +1,50 @@
+{
+  "apps/gateway/src/http.ts": {
+    "beforeSHA256": "8cd2cba4239a50a20617cb95acb823311c42ff6185076a056753e9a812b15a89",
+    "sha256": "90d85ef305ee9200e1a7446447196722b4b95ef83dba97b98a8b3c6ba283eb68"
+  },
+  "apps/gateway/src/worker.ts": {
+    "beforeSHA256": "8d01059cc4f238cb1cdd15e5ea3cec66b4bce2af399f9463686011398f0dab82",
+    "sha256": "9498e456bc17080a5eef0d455152b4867eb3b1e09d1cb5eef9072205ce528ff7"
+  },
+  "apps/gateway/test/dictionary-http.test.ts": {
+    "beforeSHA256": null,
+    "sha256": "c7705ee4206a8fd3a8d62f967981cdd87669902cc3a583fa083931ce6cb05869"
+  },
+  "apps/web/src/api.ts": {
+    "beforeSHA256": "d3329959f0c9473b09d712c30db38b5d81a249bf49d26d7ea203990314b465a4",
+    "sha256": "9f896614c8ab292078da499817282a99207a582ce0c8b92dbaa00107dba0eb2c"
+  },
+  "apps/web/src/store.ts": {
+    "beforeSHA256": "b112e4c67939291ce8decdc4934440bf7a8d9225a2ec932721e55f59dcb9f761",
+    "sha256": "aa954ec12c2bb6c0dd7759d1bb15bdd540386efe089b94269819aef026bcd2af"
+  },
+  "apps/web/src/components/DataProfile.tsx": {
+    "beforeSHA256": "0d73d8d6a24442f52d5b789fd23f019c7d1e9aa08331308c383515cc87102597",
+    "sha256": "4fc2e0988ecc01747ef884255e40b2da4fae77294fd26baf7a7051e12b2c4d5e"
+  },
+  "apps/web/src/data-dictionary.ts": {
+    "beforeSHA256": null,
+    "sha256": "134949ffc2d37e5fb49d8a8c62482cc37ee9d7f28bbeedc72132e7f4ac693137"
+  },
+  "apps/web/src/components/DataDictionary.tsx": {
+    "beforeSHA256": null,
+    "sha256": "31a546bef6503285993b75555859bd31e92efc18b0267ca89a5da6b2d309a4f9"
+  },
+  "apps/web/test/data-dictionary.test.ts": {
+    "beforeSHA256": null,
+    "sha256": "4264629ceb2360c68a5f4fee03d41d4e66ba96cff42422e8b74a73d6a9bc09e1"
+  },
+  "apps/web/test/fixtures/dictionary-generation.ts": {
+    "beforeSHA256": null,
+    "sha256": "3dd59c273ef51325e23883498b968934135b97e9da4b4374a0381ce9ec665c26"
+  },
+  "apps/web/e2e/dictionary.e2e.ts": {
+    "beforeSHA256": null,
+    "sha256": "3dbf58db1b603781c211b0d750c60fa423d267cdf988b7b85ae5732f99b714e3"
+  },
+  "apps/web/test/fixtures/dictionary-resync.ts": {
+    "beforeSHA256": null,
+    "sha256": "f36155a5cd0653b5f61ae42bdfc24a3f8261a95619df7937c8daa54f00a02e17"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "height": 900,
+  "width": 375,
+  "scrollWidth": 360,
+  "panel": {
+    "top": 164,
+    "bottom": 860,
+    "height": 696
+  },
+  "composer": {
+    "top": 878,
+    "bottom": 920
+  },
+  "requests": [
+    {
+      "method": "GET"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "label": "excel",
+  "completeSuccess": true,
+  "failure": null,
+  "manifestSha256": "b46c97d8df9b1d1067f4025a5ce9e94036a32c11c878a8a4b181dc4495408bdd",
+  "newRequests": 13,
+  "knownTokens": 216186,
+  "totalKnownSpent": 955846,
+  "seq": 143,
+  "newUnknown": 0,
+  "oldUnknown": 5,
+  "outstandingReservation": 5020480,
+  "pending": 0,
+  "cleanupConfirmed": true,
+  "sourceDrift": [],
+  "originalPrefixPreserved": true,
+  "credentialLeakHits": [],
+  "strictFailure": null,
+  "excelAllowed": false,
+  "retryAllowed": false
+}

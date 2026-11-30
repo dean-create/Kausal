@@ -1,0 +1,34 @@
+FROM oven/bun:1.3.14 AS bun
+FROM ghcr.io/astral-sh/uv:0.11.26 AS uv
+FROM node:24-bookworm-slim
+
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=uv /uv /usr/local/bin/uv
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git procps bubblewrap \
+    && rm -rf /var/lib/apt/lists/*
+ENV HOME=/home/node \
+    KILLSTATA_RUNTIME_DIR=/opt/killstata/runtime \
+    KILLSTATA_DATA_DIR=/data \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/killstata/browsers
+WORKDIR /app
+RUN mkdir -p /opt/killstata/runtime /opt/killstata/browsers /data && chown -R node:node /app /opt/killstata /data
+COPY --chown=node:node package.json bun.lock bunfig.toml ./
+COPY --chown=node:node apps/gateway/package.json ./apps/gateway/package.json
+COPY --chown=node:node apps/web/package.json ./apps/web/package.json
+COPY --chown=node:node packages/contract/package.json ./packages/contract/package.json
+COPY --chown=node:node packages/model-adapter/package.json ./packages/model-adapter/package.json
+COPY --chown=node:node packages/launcher/package.json ./packages/launcher/package.json
+USER node
+RUN bun install --frozen-lockfile
+COPY --chown=node:node codex.lock ./codex.lock
+COPY --chown=node:node scripts/setup.ts ./scripts/setup.ts
+COPY --chown=node:node apps/gateway/src/env.ts ./apps/gateway/src/env.ts
+COPY --chown=node:node engine/requirements.lock ./engine/requirements.lock
+RUN bun run setup codex python
+USER root
+RUN apps/web/node_modules/.bin/playwright-core install-deps chromium
+USER node
+RUN bun run setup browser
+COPY --chown=node:node . .
+RUN bun run setup codex python web
+CMD ["bun", "run", "start"]

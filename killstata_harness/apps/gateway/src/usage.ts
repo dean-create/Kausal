@@ -1,0 +1,227 @@
+// 可恢复的统计投影；Codex上下文不等于实际消费，不参与实验预算结算。
+import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
+import { randomBytes } from "node:crypto"
+import path from "node:path"
+import type { ThreadUsageSnapshot, TokenCounts, UsageTiming } from "../../../packages/contract/src"
+import type { UpstreamRequestMeta, UpstreamTerminal } from "../../../packages/model-adapter/src/accounting"
+import { ProviderUsageJournal } from "./provider-usage"
+
+const MAX_BYTES = 64 * 1024
+const id = (v: unknown): v is string => typeof v === "string" && /^[0-9a-zA-Z-]{1,80}$/.test(v)
+const obj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v)
+const uint = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0
+const nullable = (v: unknown) => v === null || uint(v)
+const empty = (): TokenCounts => ({ input: null, output: null, total: null, cachedInput: null })
+const consumption = (turnId: string | null): ThreadUsageSnapshot["consumption"] => ({ source: "unknown", turnId, turn: empty(), cumulative: empty(), complete: false })
+const copy = <T>(v: T): T => structuredClone(v)
+const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+function tokenCounts(raw: unknown, codex: boolean): TokenCounts | undefined {
+  if (codex && raw == null) return empty()
+  if (!obj(raw)) return undefined
+  const keys = codex ? ["inputTokens", "outputTokens", "totalTokens", "cachedInputTokens", "cacheWriteInputTokens", "reasoningOutputTokens"] : ["input", "output", "total", "cachedInput"]
+  if (keys.some((k) => !(codex && raw[k] === undefined) && !nullable(raw[k]))) return undefined
+  return { input: raw[keys[0]!] ?? null, output: raw[keys[1]!] ?? null, total: raw[keys[2]!] ?? null, cachedInput: raw[keys[3]!] ?? null }
+}
+function timing(raw: unknown): UsageTiming | undefined {
+  if (!obj(raw) || !id(raw.turnId) || !["running", "waiting", "ended", "unknown"].includes(raw.phase) ||
+    ![raw.startedAt, raw.phaseSince, raw.activeMs, raw.waitingMs].every(nullable) || !uint(raw.observedAt) ||
+    raw.startedAt !== null && raw.startedAt > raw.observedAt || raw.phaseSince !== null && raw.phaseSince > raw.observedAt) return undefined
+  return { turnId: raw.turnId, phase: raw.phase, startedAt: raw.startedAt, phaseSince: raw.phaseSince, activeMs: raw.activeMs, waitingMs: raw.waitingMs, observedAt: raw.observedAt }
+}
+function context(turnId: string, raw: unknown): ThreadUsageSnapshot["codexContext"] | undefined {
+  if (!obj(raw)) return undefined
+  const total = tokenCounts(raw.total, true), last = tokenCounts(raw.last, true), window = raw.modelContextWindow ?? null
+  if (!total || !last || !nullable(window)) return undefined
+  return { turnId, total, last, modelContextWindow: window }
+}
+function snapshot(raw: unknown, threadId: string): ThreadUsageSnapshot | undefined {
+  if (!obj(raw) || raw.schema !== "killstata_usage_snapshot" || raw.version !== 1 || raw.threadId !== threadId || !uint(raw.revision) || raw.revision < 1 ||
+    !uint(raw.updatedAt) || raw.availability !== "available" || raw.warning !== undefined) return undefined
+  const c = raw.consumption
+  if (!obj(c) || !["unknown", "provider_reported"].includes(c.source) || typeof c.complete !== "boolean" || !(c.turnId === null || id(c.turnId))) return undefined
+  const turn = tokenCounts(c.turn, false), cumulative = tokenCounts(c.cumulative, false)
+  if (!turn || !cumulative || c.source === "unknown" && (c.complete || !equal(turn, empty()) || !equal(cumulative, empty()))) return undefined
+  for (const value of [turn, cumulative]) if (value.input !== null && value.output !== null && value.total !== null && value.input + value.output !== value.total || value.input !== null && value.cachedInput !== null && value.cachedInput > value.input) return undefined
+  const t = raw.timing === null ? null : timing(raw.timing)
+  if (t === undefined || t && t.turnId !== c.turnId) return undefined
+  let ctx: ThreadUsageSnapshot["codexContext"] = null
+  if (raw.codexContext !== null) {
+    const value = raw.codexContext
+    if (!obj(value) || !id(value.turnId) || !nullable(value.modelContextWindow)) return undefined
+    const total = tokenCounts(value.total, false), last = tokenCounts(value.last, false)
+    if (!total || !last) return undefined
+    ctx = { turnId: value.turnId, total, last, modelContextWindow: value.modelContextWindow }
+  }
+  return { schema: "killstata_usage_snapshot", version: 1, threadId, revision: raw.revision, updatedAt: raw.updatedAt, availability: "available", codexContext: ctx, consumption: { source: c.source, turnId: c.turnId, turn, cumulative, complete: c.complete }, timing: t }
+}
+
+export class UsageStore {
+  private readonly root: string
+  private readonly directory: string
+  private readonly provider: ProviderUsageJournal
+  private seen = new Set<string>()
+  private recoveryPending = new Set<string>()
+  private revisions = new Map<string, number>()
+  private failures = new Map<string, ThreadUsageSnapshot>()
+  constructor(workspaceRoot: string, private onChange?: (s: ThreadUsageSnapshot) => void, private now: () => number = Date.now) {
+    this.root = path.resolve(workspaceRoot); this.directory = path.join(this.root, "usage")
+    this.provider = new ProviderUsageJournal(this.root)
+  }
+  private stamp(previous = 0) { const n = this.now(); return uint(n) ? Math.max(previous, n) : previous }
+  private notify(value: ThreadUsageSnapshot) { try { this.onChange?.(copy(value)) } catch { /* 统计订阅失败不能影响普通研究。 */ } }
+  private file(threadId: string) { return path.join(this.directory, `${threadId}.json`) }
+  private checkDirectory(create = false) {
+    const root = lstatSync(this.root)
+    if (!root.isDirectory() || root.isSymbolicLink()) throw Error("unsafe root")
+    let dir
+    try { dir = lstatSync(this.directory) } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e
+      if (!create) return false
+      mkdirSync(this.directory, { mode: 0o700 }); dir = lstatSync(this.directory)
+    }
+    if (!dir.isDirectory() || dir.isSymbolicLink()) throw Error("unsafe usage directory")
+    return true
+  }
+  private unavailable(threadId: string, warning: string, previous?: ThreadUsageSnapshot) {
+    const old = this.failures.get(threadId)
+    if (old?.warning === warning) return old
+    const revision = Math.min(Number.MAX_SAFE_INTEGER, (this.revisions.get(threadId) ?? 0) + 1)
+    this.revisions.set(threadId, revision)
+    const t = previous?.timing
+    const value: ThreadUsageSnapshot = { schema: "killstata_usage_snapshot", version: 1, threadId, revision, updatedAt: this.stamp(previous?.updatedAt), availability: "unavailable", warning,
+      codexContext: null, consumption: consumption(previous?.consumption.turnId ?? null), timing: t ? { ...t, phase: "unknown", phaseSince: null, observedAt: this.stamp(t.observedAt) } : null }
+    this.failures.set(threadId, value); this.notify(value)
+    return value
+  }
+  /** 只读有界的同一文件描述符；不跟随快照符号链接。 */
+  private load(threadId: string): ThreadUsageSnapshot | undefined {
+    let fd: number | undefined
+    try {
+      if (!this.checkDirectory()) {
+        if (this.seen.has(threadId)) throw Error("missing known history")
+        return undefined
+      }
+      const file = this.file(threadId)
+      let stat
+      try { stat = lstatSync(file) } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT" && !this.seen.has(threadId) && !this.provider.has(threadId)) return undefined; throw e }
+      if (!stat.isFile() || stat.isSymbolicLink()) throw Error("unsafe snapshot")
+      fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+      const opened = fstatSync(fd)
+      if (!opened.isFile() || opened.size > MAX_BYTES) throw Error("invalid snapshot size")
+      const bytes = Buffer.alloc(MAX_BYTES + 1), length = readSync(fd, bytes, 0, bytes.length, 0)
+      if (length > MAX_BYTES || length !== opened.size) throw Error("snapshot changed during read")
+      let value = snapshot(JSON.parse(bytes.subarray(0, length).toString("utf8")), threadId)
+      if (!value) throw Error("invalid snapshot")
+      this.revisions.set(threadId, Math.max(this.revisions.get(threadId) ?? 0, value.revision))
+      if (!this.seen.has(threadId)) {
+        this.seen.add(threadId)
+        if (value.timing?.phase === "running" || value.timing?.phase === "waiting") this.recoveryPending.add(threadId)
+      }
+      const previous = value
+      if (this.provider.has(threadId)) value = { ...value, consumption: this.provider.consumption(threadId, value.consumption.turnId) }
+      else if (value.consumption.source === "provider_reported") throw Error("missing raw history")
+      if (this.recoveryPending.has(threadId) && value.timing) value = { ...value, timing: { ...value.timing, phase: "unknown" as const, phaseSince: null, observedAt: this.stamp(value.timing.observedAt) } }
+      if (!equal(value, previous)) {
+        if (this.commit(value, previous)) { this.recoveryPending.delete(threadId); return value }
+        return this.failures.get(threadId)
+      }
+      return value
+    } catch { return this.unavailable(threadId, "用量记录不可读取，已保留原文件；当前统计未知。") }
+    finally { if (fd !== undefined) closeSync(fd) }
+  }
+  private fresh(threadId: string): ThreadUsageSnapshot {
+    return { schema: "killstata_usage_snapshot", version: 1, threadId, revision: 0, updatedAt: 0, availability: "available", codexContext: null, consumption: consumption(null), timing: null }
+  }
+  private commit(value: ThreadUsageSnapshot, previous?: ThreadUsageSnapshot): boolean {
+    const threadId = value.threadId, temp = path.join(this.directory, `.usage-${randomBytes(12).toString("hex")}.tmp`)
+    let fd: number | undefined, created = false
+    try {
+      const revision = (this.revisions.get(threadId) ?? 0) + 1
+      if (!uint(revision)) throw Error("revision exhausted")
+      this.checkDirectory(true)
+      if (existsSync(this.file(threadId))) { const stat = lstatSync(this.file(threadId)); if (!stat.isFile() || stat.isSymbolicLink()) throw Error("unsafe snapshot") }
+      value.revision = revision; value.updatedAt = this.stamp(previous?.updatedAt)
+      fd = openSync(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600); created = true
+      writeFileSync(fd, JSON.stringify(value) + "\n"); fsyncSync(fd); closeSync(fd); fd = undefined
+      this.checkDirectory()
+      renameSync(temp, this.file(threadId)); created = false
+      this.revisions.set(threadId, revision); this.seen.add(threadId); this.failures.delete(threadId); this.notify(value)
+      return true
+    } catch { this.unavailable(threadId, "用量记录无法保存，已保留原文件；当前统计未知。", previous); return false }
+    finally { if (fd !== undefined) closeSync(fd); if (created) try { unlinkSync(temp) } catch { /* 仅清理本次创建的临时文件。 */ } }
+  }
+  beginTurn(threadId: string, turnId: string, rawTiming: UsageTiming): boolean {
+    const t = timing(rawTiming)
+    if (!id(threadId) || !id(turnId) || !t || t.turnId !== turnId) return false
+    const previous = this.load(threadId)
+    if (previous?.availability === "unavailable" || previous?.timing?.turnId === turnId) return false
+    try {
+      this.provider.beginTurn(threadId, turnId)
+      return this.commit({ ...(previous ?? this.fresh(threadId)), consumption: this.provider.consumption(threadId, turnId), timing: t }, previous)
+    } catch { this.unavailable(threadId, "原始用量记录无法保存，已保留原文件；当前统计未知。", previous); return false }
+  }
+  updateTiming(threadId: string, rawTiming: UsageTiming): boolean {
+    const t = timing(rawTiming)
+    if (!id(threadId) || !t) return false
+    const previous = this.load(threadId)
+    if (!previous || previous.availability !== "available" || previous.consumption.turnId !== t.turnId) return false
+    const old = previous.timing
+    if (old && (t.observedAt < old.observedAt || old.phase === "ended" && t.phase !== "ended" ||
+      old.activeMs !== null && t.activeMs !== null && t.activeMs < old.activeMs || old.waitingMs !== null && t.waitingMs !== null && t.waitingMs < old.waitingMs)) return false
+    if (equal(old, t)) return false
+    return this.commit({ ...previous, timing: t }, previous)
+  }
+  updateContext(threadId: string, turnId: string, rawCodexUsage: unknown): boolean {
+    if (!id(threadId) || !id(turnId)) return false
+    const ctx = context(turnId, rawCodexUsage)
+    if (!ctx) return false
+    const previous = this.load(threadId)
+    if (previous?.availability === "unavailable" || previous?.consumption.turnId && previous.consumption.turnId !== turnId || equal(previous?.codexContext, ctx)) return false
+    return this.commit({ ...(previous ?? this.fresh(threadId)), codexContext: ctx }, previous)
+  }
+  /** 仅由Core创建/分叉成功后调用，已有历史不能事后升级为fresh。 */
+  registerFreshThread(threadId: string): boolean {
+    if (!id(threadId)) return false
+    const previous = this.load(threadId)
+    // fork响应前可能先收到继承context；它不构成新thread的Core或raw消费历史。
+    if (previous && (previous.availability !== "available" || previous.timing !== null || previous.consumption.turnId !== null || previous.consumption.source !== "unknown" || previous.codexContext === null)) return false
+    try { if (!this.provider.registerFresh(threadId)) return false; return this.commit(previous ?? this.fresh(threadId), previous) }
+    catch { this.unavailable(threadId, "原始用量记录无法建立，已保留原文件；当前统计未知。", previous); return false }
+  }
+  requestStarted(meta: UpstreamRequestMeta): boolean { return this.requestFact(meta, () => this.provider.started(meta)) }
+  requestFinished(meta: UpstreamRequestMeta, terminal: UpstreamTerminal): boolean { return this.requestFact(meta, () => this.provider.finished(meta, terminal)) }
+  /** 覆盖缺口不分配用量，不改变Core当前回合或计时。 */
+  markCoverageGap(threadId: string): boolean {
+    if (!id(threadId)) return false
+    const previous = this.load(threadId)
+    if (previous?.availability === "unavailable") return false
+    try {
+      if (!this.provider.markCoverageGap(threadId)) return false
+      const base = previous ?? this.fresh(threadId)
+      return this.commit({ ...base, consumption: this.provider.consumption(threadId, base.consumption.turnId) }, previous)
+    } catch { this.unavailable(threadId, "用量观察缺口无法保存，已保留原文件；当前统计未知。", previous); return false }
+  }
+  private requestFact(meta: UpstreamRequestMeta, change: () => boolean): boolean {
+    if (!id(meta.threadId) || !id(meta.turnId)) return false
+    const threadId = meta.threadId, previous = this.load(threadId)
+    if (previous?.availability === "unavailable") return false
+    try {
+      if (!change()) return false
+      const base = previous ?? this.fresh(threadId)
+      return this.commit({ ...base, consumption: this.provider.consumption(threadId, base.consumption.turnId) }, previous)
+    } catch { this.unavailable(threadId, "原始用量记录不可读写，已保留原文件；当前统计未知。", previous); return false }
+  }
+  read(threadId: string): ThreadUsageSnapshot | undefined {
+    if (!id(threadId)) return undefined
+    const value = this.load(threadId)
+    return copy(this.failures.get(threadId) ?? value)
+  }
+  list(): ThreadUsageSnapshot[] {
+    const ids = new Set([...this.seen, ...this.failures.keys()])
+    try { if (this.checkDirectory()) for (const file of readdirSync(this.directory)) { const suffix = file.endsWith(".provider.jsonl") ? ".provider.jsonl" : ".json"; if (file.endsWith(suffix) && id(file.slice(0, -suffix.length))) ids.add(file.slice(0, -suffix.length)) } } catch { /* 有线程身份的错误由read投影为不可用。 */ }
+    return [...ids].sort().flatMap((threadId) => { const value = this.read(threadId); return value ? [value] : [] })
+  }
+}
+
+export { snapshot as validateUsageSnapshot }

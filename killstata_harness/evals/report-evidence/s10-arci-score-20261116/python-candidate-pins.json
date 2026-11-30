@@ -1,0 +1,100 @@
+{
+  "frozenAt": "2026-11-16T11:52:54.984091+00:00",
+  "candidates": [
+    {
+      "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-arci-score-python-20261116/source/evals/score_v2.py",
+      "target": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/score_v2.py",
+      "sha256": "3c015da76d265c0cea633c442eb90653e0b10599263dc4efff49f6dc80d6bdad",
+      "bytes": 61734,
+      "baseSHA256": "3e838106bc54c3f043eb7b3ba5c26075f9c407b9731951f76599707729866c11",
+      "baseBytes": 48394
+    },
+    {
+      "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-arci-score-python-20261116/source/evals/score-selftest/test_score_v2_arci.py",
+      "target": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/score-selftest/test_score_v2_arci.py",
+      "sha256": "935d1c9bdfc65369ef2be8485d51bae18bab3f4547d50f2899c8049fe9276578",
+      "bytes": 19166,
+      "targetAbsent": true
+    }
+  ],
+  "sources": [
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/score_v2.py",
+      "initialSHA256": "3e838106bc54c3f043eb7b3ba5c26075f9c407b9731951f76599707729866c11",
+      "currentSHA256": "3e838106bc54c3f043eb7b3ba5c26075f9c407b9731951f76599707729866c11",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/score-selftest/test_score_v2.py",
+      "initialSHA256": "8e48601c5c6aefeb2bb3588a5376dadd8c94e1d212e199fa4a51b0b340d0b155",
+      "currentSHA256": "8e48601c5c6aefeb2bb3588a5376dadd8c94e1d212e199fa4a51b0b340d0b155",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s10-arci-score-protocol-20261116/SPEC.md",
+      "initialSHA256": "6fa58e8aa156333602fa2d2f574b24c5b810e035e7ffea4d32a8edf7d0df7363",
+      "currentSHA256": "6fa58e8aa156333602fa2d2f574b24c5b810e035e7ffea4d32a8edf7d0df7363",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/ar_f_result.py",
+      "initialSHA256": "2c81b1bccc6f5cceed5b360be28d6507a0a7a07816bc277006111f8cb9f133a4",
+      "currentSHA256": "2c81b1bccc6f5cceed5b360be28d6507a0a7a07816bc277006111f8cb9f133a4",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/errors.py",
+      "initialSHA256": "07d95d57581570b031eff628a364bde4411c6e5d23c522e7eea3dad974ce3365",
+      "currentSHA256": "07d95d57581570b031eff628a364bde4411c6e5d23c522e7eea3dad974ce3365",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/managed_lineage.py",
+      "initialSHA256": "3a984b31b33e33361265ee2aff8d2a84a4e61425e78d3487002ae4ca83359dce",
+      "currentSHA256": "3a984b31b33e33361265ee2aff8d2a84a4e61425e78d3487002ae4ca83359dce",
+      "unchanged": true
+    },
+    {
+      "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/docs/score-v2.md",
+      "initialSHA256": "fe03af48035114690aafc11fc8ea69846a62b7ca96057e39d3dbc702315cfb67",
+      "currentSHA256": "e9315f4dfb379a13df99660ab56583b8a6d3c90ac966814eafc67d3e38b60d1b",
+      "unchanged": false
+    }
+  ],
+  "verification": {
+    "methods": 33,
+    "subtests": 55,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 1.681330874998821,
+    "scienceModulesLoaded": [],
+    "newScientificFits": 0,
+    "Native": 0,
+    "Provider": 0
+  },
+  "oldSelftestBytesUnchanged": true,
+  "geometryMutant": {
+    "originalCompleteSuccess": false,
+    "mutantCompleteSuccess": true,
+    "guard": "exact point/interval topology before numeric endpoint tolerance",
+    "originalSourceSHA256": "3c015da76d265c0cea633c442eb90653e0b10599263dc4efff49f6dc80d6bdad",
+    "mutantSourceSHA256": "8cf0ecf76742bbd346ed674ae5c5eaa7d0675a32ac8f90a60dd13ed373b794bd",
+    "fitCalls": 0
+  },
+  "realLineageByteCheck": {
+    "sourceRESULTSHA256": "365e6c140726a7d0d92ab002b4bc22fdc4a4c975cecdf89cb27813e85921de88",
+    "physicalCount": 16,
+    "exactLegacyBridgeLineageMatch": true,
+    "orderedHash": "8e0b89e6dabd2db1c9d6333ec445247eb02ede07833f3e230cbfb21158d37318",
+    "setHash": "f5f32a7c3443a6bc706b62ee0a9b11f887f4513536e3df0b3e72522b3cab0d76",
+    "newFits": 0,
+    "newScoringOracle": false
+  },
+  "newScientificFits": 0,
+  "Native": 0,
+  "Provider": 0,
+  "legacyC16AndSeedsRuns": 0,
+  "mainTreeWrites": 0,
+  "candidatesUnchangedAfterTests": true
+}

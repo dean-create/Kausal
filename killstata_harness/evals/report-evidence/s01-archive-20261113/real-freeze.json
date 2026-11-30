@@ -1,0 +1,8 @@
+{
+  "sourceDirectory": ".cache/release-layout-OAfTBa/with-uv",
+  "expectedManifestSha256": "4a29ac0ec516e2d1f11c0f3a3ebb4570b7de377ad93a5805c9abce5e48870131",
+  "archiveSource": "4a4504fd69396c04053c258c5878195435340d9e5acd0b0b0ab1aacefd76c88a",
+  "verifierSource": "3754e3d02c04ddd8b2726e73c491177594ba6b39933686d72de5d14e6e59cab3",
+  "workDirectory": ".cache/archive-real-t2n5jj09",
+  "node": "/opt/homebrew/bin/node"
+}

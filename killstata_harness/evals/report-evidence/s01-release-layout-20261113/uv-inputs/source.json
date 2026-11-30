@@ -1,0 +1,31 @@
+{
+  "repository": "astral-sh/uv",
+  "tag": "0.11.26",
+  "commit": "396ef7ce44e343095f3a5a5e8bc4b0b670ed0f5b",
+  "sources": [
+    {
+      "path": "LICENSE-MIT",
+      "commit": "396ef7ce44e343095f3a5a5e8bc4b0b670ed0f5b",
+      "gitBlobSha": "014835144877ea9c926d027ece3e1a26290cf481",
+      "url": "https://github.com/astral-sh/uv/blob/396ef7ce44e343095f3a5a5e8bc4b0b670ed0f5b/LICENSE-MIT",
+      "savedSha256": "860e3d7a86b84e6a7012c7a635fc64df475cebc6cce34dfeb73a5982ec58176c",
+      "savedGitBlobSha": "014835144877ea9c926d027ece3e1a26290cf481"
+    },
+    {
+      "path": "LICENSE-APACHE",
+      "commit": "396ef7ce44e343095f3a5a5e8bc4b0b670ed0f5b",
+      "gitBlobSha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "url": "https://github.com/astral-sh/uv/blob/396ef7ce44e343095f3a5a5e8bc4b0b670ed0f5b/LICENSE-APACHE",
+      "savedSha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "savedGitBlobSha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+    }
+  ],
+  "localBinary": "explicit uvBinPath; not downloaded",
+  "combinedNoticeSha256": "6df525cff6927718e6ce52c81c938e525e05eba1318f487576ca6cac3481a0f1",
+  "localUv": {
+    "path": "/Users/cw/.local/bin/uv",
+    "version": "0.11.26",
+    "target": "aarch64-apple-darwin",
+    "sha256": "c9300ed8425e2c85230259a172066a32b475bc56f7ebe907783b2459159ea554"
+  }
+}

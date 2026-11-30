@@ -1,0 +1,43 @@
+{
+ "id": "c07-hetero",
+ "codeVersion": {
+  "head": "a6707a27-frozen",
+  "dirtyFiles": 0
+ },
+ "failure": null,
+ "turns": 1,
+ "elapsedS": 461,
+ "usage": {
+  "total": {
+   "totalTokens": 3588298,
+   "inputTokens": 3549391,
+   "cachedInputTokens": 3505664,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 38907,
+   "reasoningOutputTokens": 11860
+  },
+  "last": {
+   "totalTokens": 77807,
+   "inputTokens": 77274,
+   "cachedInputTokens": 76672,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 533,
+   "reasoningOutputTokens": 0
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "deliveries_chronological": [
+  {
+   "status": "mismatch",
+   "reason": "2 个文件与交付的不一致：report.md、crosscheck_linearmodels.csv",
+   "stderrTail": ""
+  },
+  {
+   "status": "reproduced",
+   "reason": "20 个文件的内容与交付的逐字节一致",
+   "stderrTail": ""
+  }
+ ],
+ "finalText_head": "已完成分析并交付，复现校验通过（20 个结果文件逐字节一致）。\n\n## 结论\n\n**是，两组存在显著差异。** 控制 z、企业固定效应和年份固定效应后，按企业聚类：\n\n| x 的斜率 | 估计 | 聚类标准误 | 95% CI |\n|---|---|---|---|\n| 小企业 (big=0) | 0.255 | 0.031 | [0.194, 0.315] |\n| 大企业 (big=1) | 0.762 | 0.038 | [0.686, 0.838] |\n| 差异（大 − 小） | **0.507** | **0.049** | [0.410, 0.604] |\n\n差异 t = 10.26，p < 0.001；大企业的 x–y 关系约为小企业的 3 倍。z 的系数在两组间接近（0.388 / 0.452）。\n\n## 实际设定与诊断\n\n- 数据：200 家企业 × 2010–2019 年平衡面板，2,000 个 firm-year；无缺失、`firm×year` 无重复。\n- `big` 在企业内不随时间变化（67 家大企业、133 家小企业），其水平效应被企业固定效应吸收，交互项只识别斜率差异；文件自带的 `xb` 与 `x×big` 完全一致。\n- 主规格：`y ~ x + x:big + z | firm + year`，按 firm 聚类（200 个聚类，t 自由度 19"
+}

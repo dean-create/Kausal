@@ -1,0 +1,9 @@
+{
+  "apps/gateway/src/probe-worker.ts": "ab17c1332def0651157f2e9e4e26bc644202b06eedbc1e52ce2be17cd8f14709",
+  "apps/gateway/src/probe-target.ts": "40bf05bf4b3ae54015dee0bfb14b58d0e38297df7a5bb9d6d03bc40200e59eb3",
+  "apps/gateway/src/worker.ts": "8c5273ffb511941cfbe63c6a25ac983d74735b38ee82857cd21917e2fcacd7fc",
+  "apps/gateway/src/runtime-identity.ts": "e23526e4f2e0c056c21402355e6ae04b00d2e0960e99aa66401241308ea77b1b",
+  "apps/gateway/test/runtime-identity.test.ts": "c2b7af8d2c48d458d800972e1c9443307db21a4f399f7429765cc31bc74c8fa2",
+  "apps/gateway/test/probe-worker-factory.test.ts": "1e6de7fb239dc4e39841bc739d9f6d1c63a663a0e562db80d00206477a0ea795",
+  "docs/capabilities.md": "90446f9258327597b55485791df9651904fe23815e577c29064832bcf33c119b"
+}

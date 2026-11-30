@@ -1,0 +1,8 @@
+{
+  "purpose": "read actual Native AR-F history/result and formal delivery; no new run/export/turn/model",
+  "workspaceId": "762e9a2e-cdc1-4a02-bc03-31e65c08a0db",
+  "threadId": "01a1e3fb-46cc-73f2-8b83-353da81a918a",
+  "deliveryId": "6fdbb822-4b35-4fa2-9762-3eb389306287",
+  "maxNative": 1,
+  "maxMs": 900000
+}

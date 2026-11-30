@@ -1,0 +1,6 @@
+{
+  "error": "Web patch uses a/b headers; first -p0 check refused existing paths before mutation",
+  "httpAlreadyApplied": true,
+  "webAppliedOnFirstAttempt": false,
+  "correction": "Verified patch headers, use -p1 from Harness cwd; no repeat HTTP apply"
+}

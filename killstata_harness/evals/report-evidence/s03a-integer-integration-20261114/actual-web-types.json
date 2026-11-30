@@ -1,0 +1,29 @@
+{
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "run",
+    "--cwd",
+    "apps/web",
+    "typecheck"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONHASHSEED": "0",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src",
+    "CHROME_PATH": "/Users/cw/.killstata-harness/browsers/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+    "SHOTS": "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s03a-integer-integration-20261114",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-types/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-types/tmp",
+    "NUMBA_CACHE_DIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-types/jit-cache",
+    "MPLCONFIGDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-integer-actual-20261114/web-types/mpl-cache"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 0,
+  "seconds": 5.196
+}

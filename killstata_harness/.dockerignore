@@ -1,0 +1,15 @@
+.git
+.env
+**/.env*
+.cache
+.codex-home
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/credentials.json
+**/auth.json
+engine/tests/data
+evals/results
+evals/report-evidence
+self_Improving.md

@@ -1,0 +1,68 @@
+{
+  "status": "APPROVE_NO_ACTIONABLE_FINDINGS",
+  "scope": "a3d1b statsmodels _add_v2_fields writer projection only; original candidate and public tree read-only",
+  "candidate": {
+    "writer_sha256": "f64c9789197e7a6c41d4e5c9a595a4666a85bed80eb295405e77702120f1ad3b",
+    "test_sha256": "eb9a9e6bc47bf8edab904fe36216a92043ca4c2ef02a9b510042bdb392d2df0f",
+    "changed_functions": [
+      "_add_v2_fields"
+    ],
+    "public_signature_changed": false,
+    "other_writer_ast_identical": true,
+    "candidate_assets": 127,
+    "baseline_assets": 126,
+    "original_candidate_drift": [],
+    "baseline_drift": [],
+    "real_engine_drift": []
+  },
+  "findings": [],
+  "fresh_verification": {
+    "command": "python run.py focused tests/test_independent_sm_writer.py tests/test_result_model_sample_statsmodels.py tests/test_research_fit_statsmodels.py tests/test_save_result.py tests/test_result_v2_writer.py tests/test_result_schema.py tests/test_result_validator.py tests/test_result_metadata_statsmodels.py tests/test_result_metadata_statsmodels_groups.py",
+    "exit_code": 0,
+    "passed": 97,
+    "subtests_passed": 186,
+    "warnings": 81,
+    "pytest_seconds": 13.78,
+    "log": "focused.log",
+    "isolated_environment": "PATH whitelist, own HOME/TMPDIR/XDG_CACHE_HOME/NUMBA_CACHE_DIR, PYTHONHASHSEED=0, no inherited credentials"
+  },
+  "adversarial_checks": [
+    {
+      "failure_mode": "Late globals or a caller-mutated lookup projection replace the fit-time binding",
+      "verified": "Global formulaic backend switch after Patsy fit plus returned lookup dict mutation leaves complete bound JSON bytes unchanged; source refs stay literal and alignment unknown"
+    },
+    {
+      "failure_mode": "Mismatched physical row count is published alongside a bound hash",
+      "verified": "Injected used.physical_count=123 falls back to the same JSON/CSV bytes as no binding"
+    },
+    {
+      "failure_mode": "Invalid internal projected refs/hashes overwrite files or leave partial output",
+      "verified": "NUL source ref and malformed ordered hash each reject with INVALID_RESULT_FILE at expected pointer for absent and existing paths; no new parent/temp and existing JSON/CSV bytes unchanged"
+    },
+    {
+      "failure_mode": "Duplicate index, row reorder or same-N late data substitute wrong source rows",
+      "verified": "Independent valid-position hash oracle for reordered 7 physical rows/5 used rows passes; late source-ID and wrong caller values leave sample/identity frozen and caller_declared"
+    }
+  ],
+  "source_review": {
+    "inputs": "Only research_fit._lookup_model_sample on statsmodels, guarded physical_count==rec.nobs; no attrs/data fallback",
+    "errors": "Existing strict validator is unchanged and called before output directory/write; bad projection rejection actually exercised",
+    "interface": "Public save_result signature, schema/validator/reader/legacy mask/math and other library adapters unchanged",
+    "injection_and_credentials": "New path only serializes declared bounded refs and hashes; no eval/shell/credential access introduced. Slash/tilde and shell-like source-ref text remain plain JSON values",
+    "business": "count library_extracted; identity columns/source refs/hashes caller_declared with library-position reason; alignment unknown, run/spec/code null, content/read SHA null, derivation_refs empty; parent unknown reasons remain consistent"
+  },
+  "author_evidence_observed": {
+    "final_related": "154 passed, 478 subtests passed, 77 warnings; author-run evidence observed, not counted as independent fresh run",
+    "compatibility": "Author frozen comparisons observed: 11 CSV byte-identical and 10 unbound/lost-evidence/other-library JSON byte-identical; bound JSON projection-only change",
+    "mutation_tests": "Author isolated lookup-removed, attrs-fallback and matched variants each exit1 with assertion failures"
+  },
+  "boundaries": [
+    "No Provider/token/CLI/private Excel/install executed",
+    "This is engineering behavior and declared ID projection evidence, not independent source provenance, expected-main-sample matching or scientific identification",
+    "Public full Python gate and actual source adoption remain Root-owned"
+  ],
+  "skills": [
+    "requesting-code-review",
+    "verification-before-completion"
+  ]
+}

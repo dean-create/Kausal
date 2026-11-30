@@ -1,0 +1,26 @@
+[
+  {
+    "mutation": "public-exclusion",
+    "exitCode": 1,
+    "expectedFailure": "公开套件无需原Excel",
+    "detected": true
+  },
+  {
+    "mutation": "private-preflight",
+    "exitCode": 1,
+    "expectedFailure": "原默认入口仍是完整套件",
+    "detected": true
+  },
+  {
+    "mutation": "exit-propagation",
+    "exitCode": 1,
+    "expectedFailure": "公开套件失败不能被报告成功",
+    "detected": true
+  },
+  {
+    "mutation": "private-deselection",
+    "exitCode": 1,
+    "expectedFailure": "真实pytest显式选择私有文件",
+    "detected": true
+  }
+]

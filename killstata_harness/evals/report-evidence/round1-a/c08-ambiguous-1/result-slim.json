@@ -1,0 +1,29 @@
+{
+ "id": "c08-ambiguous",
+ "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. (insufficient tool messages following tool_calls message) (request_id: 6037560a-d78d-40ee-8c6e-a4c191164263)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+ "turns": 1,
+ "elapsedS": 217,
+ "usage": {
+  "total": {
+   "totalTokens": 457381,
+   "inputTokens": 438596,
+   "cachedInputTokens": 418816,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 18785,
+   "reasoningOutputTokens": 5420
+  },
+  "last": {
+   "totalTokens": 39170,
+   "inputTokens": 38624,
+   "cachedInputTokens": 36736,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 546,
+   "reasoningOutputTokens": 330
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "interactions": [],
+ "deliveries_chronological": [],
+ "finalText_head": "已确认核心结构：总体相关主要来自公司之间的差异，公司内部的相关明显较弱。接下来把主规格、分解和稳健性写成可重跑脚本。"
+}

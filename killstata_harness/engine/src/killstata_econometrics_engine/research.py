@@ -1,0 +1,116 @@
+"""供自由 Python 研究脚本复用的方法与身份核验入口，不建立研究工作流。"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+from .errors import EngineError
+from .registry import get_method
+from .research_identity import compare_pairings, create_row_identity, match_rows_one_to_one, make_read_identity, hash_row_identities
+from .research_fit import fit_statsmodels_ols, fit_linearmodels_panel
+from .research_workspace import ResearchWorkspace
+from .save_result import load_result, save_result
+from .staggered_did import cluster_wald_f, sun_abraham_es
+
+__all__ = [
+    "describe_method", "execute_method", "create_row_identity", "compare_pairings",
+    "ResearchWorkspace", "match_rows_one_to_one", "save_result", "load_result",
+    "make_read_identity", "hash_row_identities", "fit_statsmodels_ols", "fit_linearmodels_panel",
+    "sun_abraham_es", "cluster_wald_f",
+]
+
+
+def _method_id(value: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise EngineError("INVALID_ARGUMENT", "method_id 必须是非空字符串。", field="method_id")
+    return value.strip()
+
+
+def _request(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
+    from . import protocol
+
+    response = protocol.handle_request({
+        "protocol_version": protocol.PROTOCOL_VERSION,
+        "request_id": "research-api",
+        "operation": operation,
+        "payload": payload,
+    })
+    if not response["ok"]:
+        error = response["error"]
+        raise EngineError(
+            code=error["code"],
+            message_zh=error["message_zh"],
+            retryable=error["retryable"],
+            method_id=error["method_id"],
+            field=error["field"],
+            details=error["details"],
+        )
+    return response["result"]
+
+
+def describe_method(method_id: str) -> dict[str, Any]:
+    """公开 Registry 的完整方法说明与 Schema。"""
+    return _request("describe", {"method_id": _method_id(method_id)})
+
+
+def _path(value: str | os.PathLike[str], field: str, method_id: str) -> Path:
+    try:
+        raw = os.fspath(value)
+    except TypeError as error:
+        raise EngineError(
+            "INVALID_ARGUMENT", f"{field} 必须是非空文本路径。", method_id=method_id, field=field,
+        ) from error
+    if not isinstance(raw, str) or not raw.strip() or "\x00" in raw:
+        raise EngineError("INVALID_ARGUMENT", f"{field} 必须是非空文本路径。", method_id=method_id, field=field)
+    return Path(raw).absolute()
+
+
+def execute_method(
+    method_id: str,
+    *,
+    data_path: str | os.PathLike[str],
+    output_dir: str | os.PathLike[str],
+    arguments: dict[str, Any],
+) -> dict[str, Any]:
+    """复用统一 input/preflight/snapshot/output 校验，返回原方法 payload。
+
+    不授予样本变更权限，不注入 runtime context；失败抛出 EngineError。
+    Registry 只界定本入口可复用的方法，不限制脚本使用 numpy/pandas 等库。
+    """
+    method_id = _method_id(method_id)
+    spec = get_method(method_id)
+    if not isinstance(arguments, dict):
+        raise EngineError("INVALID_ARGUMENT", "arguments 必须是 dict。", method_id=method_id, field="arguments")
+    source = _path(data_path, "data_path", method_id)
+    destination = _path(output_dir, "output_dir", method_id)
+    if not source.is_file():
+        raise EngineError("DATA_FILE_NOT_FOUND", "data_path 必须指向现有数据文件。", method_id=method_id, field="data_path")
+    # 不提前创建目录；拒绝已有文件及作为祖先目录的文件，避免写入后才报错。
+    if any(path.exists() and not path.is_dir() for path in (destination, *destination.parents)):
+        raise EngineError("INVALID_ARGUMENT", "output_dir 或其父路径不是目录。", method_id=method_id, field="output_dir")
+    try:
+        result = _request("execute", {
+            "method_id": method_id,
+            "data_path": str(source),
+            "output_dir": str(destination),
+            "arguments": arguments,
+        })
+    except EngineError as error:
+        # 条件必填 runtime 也由实际 input/handler 校验拒绝，不维护方法名单。
+        if spec.runtime_injected_fields:
+            raise EngineError(
+                code=error.code,
+                message_zh=error.message_zh + (
+                    "\n此方法声明了 runtime context 字段；本研究 API 不注入路径或数据血缘，"
+                    "不提供 datasetId/stageId 等占位值。若错误涉及必需的 context，"
+                    "请使用已有 context 入口，或在取得所需研究决策后直接用 pandas 处理。"
+                ),
+                retryable=error.retryable,
+                method_id=error.method_id,
+                field=error.field,
+                details=error.details,
+            ) from error
+        raise
+    return result["payload"]

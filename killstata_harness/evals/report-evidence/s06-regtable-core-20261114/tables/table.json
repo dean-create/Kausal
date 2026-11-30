@@ -1,0 +1,1391 @@
+{
+  "schema": "killstata_regression_table",
+  "version": 1,
+  "options": {
+    "precision": 3,
+    "uncertainty": "se",
+    "stars": true
+  },
+  "models": [
+    {
+      "id": "sm-cluster",
+      "label": "sm-cluster",
+      "role": "exploratory",
+      "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+      "schema_version": 2,
+      "legacy": false,
+      "provenance_verified": false
+    },
+    {
+      "id": "lm-panel",
+      "label": "lm-panel",
+      "role": "exploratory",
+      "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+      "schema_version": 2,
+      "legacy": false,
+      "provenance_verified": false
+    },
+    {
+      "id": "pf-fe",
+      "label": "pf-fe",
+      "role": "exploratory",
+      "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+      "schema_version": 2,
+      "legacy": false,
+      "provenance_verified": false
+    }
+  ],
+  "rows": [
+    {
+      "kind": "estimate",
+      "name": "Intercept",
+      "label": "Intercept",
+      "cells": [
+        {
+          "state": "known",
+          "value": -0.23091201408960144,
+          "display": "-0.231",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/names/0"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/estimate/0"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/p/0"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "absent",
+          "value": null,
+          "display": "—",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/names"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "absent",
+          "value": null,
+          "display": "—",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/names"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "uncertainty",
+      "name": "Intercept",
+      "label": "(SE)",
+      "cells": [
+        {
+          "state": "known",
+          "value": 0.1970905285541181,
+          "display": "(0.197)",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/names/0"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/std_error/0"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "absent",
+          "value": null,
+          "display": "—",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/names"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "absent",
+          "value": null,
+          "display": "—",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/names"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "estimate",
+      "name": "x",
+      "label": "x",
+      "cells": [
+        {
+          "state": "known",
+          "value": 2.4980758424757505,
+          "display": "2.498***",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/names/1"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/estimate/1"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/p/1"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 2.412485642220815,
+          "display": "2.412***",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/names/0"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/estimate/0"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/p/0"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 2.4124856422208145,
+          "display": "2.412***",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/names/0"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/estimate/0"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/p/0"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "uncertainty",
+      "name": "x",
+      "label": "(SE)",
+      "cells": [
+        {
+          "state": "known",
+          "value": 0.12792252475000432,
+          "display": "(0.128)",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/names/1"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/std_error/1"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.2181861579357386,
+          "display": "(0.218)",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/names/0"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/std_error/0"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.20672680197130971,
+          "display": "(0.207)",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/names/0"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/std_error/0"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "estimate",
+      "name": "c",
+      "label": "c",
+      "cells": [
+        {
+          "state": "absent",
+          "value": null,
+          "display": "—",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/names"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.9350830964162881,
+          "display": "0.935***",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/names/1"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/estimate/1"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/p/1"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.9350830964162885,
+          "display": "0.935***",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/names/1"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/estimate/1"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/p/1"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "uncertainty",
+      "name": "c",
+      "label": "(SE)",
+      "cells": [
+        {
+          "state": "absent",
+          "value": null,
+          "display": "—",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/coefficients/names"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.19324151058591196,
+          "display": "(0.193)",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/names/1"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/coefficients/std_error/1"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.18147355879727037,
+          "display": "(0.181)",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/names/1"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/coefficients/std_error/1"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1coefficients"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "nobs",
+      "label": "N (statistical)",
+      "cells": [
+        {
+          "state": "known",
+          "value": 47,
+          "display": "47",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/nobs"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1nobs"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 47,
+          "display": "47",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/nobs"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1nobs"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 47,
+          "display": "47",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/nobs"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1nobs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "used_rows",
+      "label": "Rows used (physical)",
+      "cells": [
+        {
+          "state": "known",
+          "value": 47,
+          "display": "47",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/sample/used_rows"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1sample~1used_rows"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 47,
+          "display": "47",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/sample/used_rows"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1sample~1used_rows"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 47,
+          "display": "47",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/sample/used_rows"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1sample~1used_rows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "fixed_effects",
+      "label": "Fixed effects",
+      "cells": [
+        {
+          "state": "unknown",
+          "value": [],
+          "display": "?",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/fixed_effects"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1fixed_effects"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": [
+            "entity",
+            "year"
+          ],
+          "display": "[\"entity\",\"year\"]",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/fixed_effects"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1fixed_effects"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": [
+            "entity",
+            "year"
+          ],
+          "display": "[\"entity\",\"year\"]",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/fixed_effects"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1fixed_effects"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "clusters",
+      "label": "Clusters (variable: groups)",
+      "cells": [
+        {
+          "state": "unknown",
+          "value": {
+            "counts": {
+              "(groups)": 8
+            },
+            "note": "未认证原聚类变量名，采用匿名维度；组数来自当前库对象实际分组。",
+            "variables": [
+              "(groups)"
+            ]
+          },
+          "display": "? [(groups)]: 8",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/clusters"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/clusters/variables"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/clusters/counts/(groups)"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1clusters"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1clusters~1variables"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1clusters~1counts~1(groups)"
+            }
+          ]
+        },
+        {
+          "state": "unknown",
+          "value": {
+            "counts": {
+              "(clusters)": 8
+            },
+            "note": "实际分组来自库对象；原聚类变量名未知，使用匿名维度。",
+            "variables": [
+              "(clusters)"
+            ]
+          },
+          "display": "? [(clusters)]: 8",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/clusters"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/clusters/variables"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/clusters/counts/(clusters)"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1clusters"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1clusters~1variables"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1clusters~1counts~1(clusters)"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": {
+            "counts": {
+              "entity": 8,
+              "year": 6
+            },
+            "note": null,
+            "variables": [
+              "entity",
+              "year"
+            ]
+          },
+          "display": "entity: 8, year: 6",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/clusters"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/clusters/variables"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/clusters/counts/entity"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/clusters/counts/year"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1clusters"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1clusters~1variables"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1clusters~1counts~1entity"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1clusters~1counts~1year"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "vcov_type",
+      "label": "Covariance type",
+      "cells": [
+        {
+          "state": "known",
+          "value": "cluster",
+          "display": "cluster",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/vcov/type"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1vcov"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": "Clustered",
+          "display": "Clustered",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/vcov/type"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1vcov"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": "CRV",
+          "display": "CRV",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/vcov/type"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1vcov"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "vcov_detail",
+      "label": "Covariance detail",
+      "cells": [
+        {
+          "state": "unknown",
+          "value": null,
+          "display": "?",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/vcov/detail"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1vcov~1detail"
+            }
+          ]
+        },
+        {
+          "state": "unknown",
+          "value": null,
+          "display": "?",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/vcov/detail"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1vcov~1detail"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": "CRV1",
+          "display": "CRV1",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/vcov/detail"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1vcov"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "distribution",
+      "label": "Inference distribution",
+      "cells": [
+        {
+          "state": "known",
+          "value": "t",
+          "display": "t",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/inference/distribution"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1inference~1distribution"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": "t",
+          "display": "t",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/inference/distribution"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1inference~1distribution"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": "t",
+          "display": "t",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/inference/distribution"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1inference~1distribution"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "df",
+      "label": "Inference df",
+      "cells": [
+        {
+          "state": "known",
+          "value": 7.0,
+          "display": "7.000",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/inference/df"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1inference~1df"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 32.0,
+          "display": "32.000",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/inference/df"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1inference~1df"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 5.0,
+          "display": "5.000",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/inference/df"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1inference~1df"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "ci_level",
+      "label": "CI level",
+      "cells": [
+        {
+          "state": "known",
+          "value": 0.95,
+          "display": "0.950",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/inference/ci_level"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1inference~1ci_level"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.95,
+          "display": "0.950",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/inference/ci_level"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1inference~1ci_level"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.95,
+          "display": "0.950",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/inference/ci_level"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1inference~1ci_level"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "small_sample",
+      "label": "Small-sample configuration",
+      "cells": [
+        {
+          "state": "known",
+          "value": {
+            "adjust_df": true,
+            "use_correction": true
+          },
+          "display": "{\"adjust_df\":true,\"use_correction\":true}",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/inference/small_sample"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1inference~1small_sample"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": {
+            "debiased": true,
+            "extra_df": 13,
+            "group_debias": false,
+            "scale": 1.46875
+          },
+          "display": "{\"debiased\":true,\"extra_df\":13,\"group_debias\":false,\"scale\":1.46875}",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/inference/small_sample"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1inference~1small_sample"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": {
+            "df_k": 3,
+            "effective_G": [
+              6,
+              6,
+              6
+            ],
+            "ssc": [
+              1.2545454545454544,
+              1.2545454545454544,
+              -1.2545454545454544
+            ]
+          },
+          "display": "{\"df_k\":3,\"effective_G\":[6,6,6],\"ssc\":[1.2545454545454544,1.2545454545454544,-1.2545454545454544]}",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/inference/small_sample"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1inference~1small_sample"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "library_config",
+      "label": "Inference configuration",
+      "cells": [
+        {
+          "state": "known",
+          "value": {
+            "cov_type": "cluster",
+            "use_t": true
+          },
+          "display": "{\"cov_type\":\"cluster\",\"use_t\":true}",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/inference/library_config"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1inference~1library_config"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": {
+            "cov_type": "Clustered"
+          },
+          "display": "{\"cov_type\":\"Clustered\"}",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/inference/library_config"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1inference~1library_config"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": {
+            "is_iv": false,
+            "method": "feols",
+            "ssc": {
+              "G_adj": true,
+              "G_df": "min",
+              "k_adj": true,
+              "k_fixef": "nonnested"
+            },
+            "vcov_detail": "CRV1",
+            "vcov_type": "CRV"
+          },
+          "display": "{\"is_iv\":false,\"method\":\"feols\",\"ssc\":{\"G_adj\":true,\"G_df\":\"min\",\"k_adj\":true,\"k_fixef\":\"nonnested\"},\"vcov_detail\":\"CRV1\",\"vcov_type\":\"CRV\"}",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/inference/library_config"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1inference~1library_config"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "r2",
+      "label": "R2",
+      "cells": [
+        {
+          "state": "known",
+          "value": 0.8240037781202045,
+          "display": "0.824",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/r2"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1r2"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.9029891645678491,
+          "display": "0.903",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/r2"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1r2"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.9234726128110015,
+          "display": "0.923",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/r2"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1r2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "statistic",
+      "name": "r2_within",
+      "label": "Within R2",
+      "cells": [
+        {
+          "state": "unknown",
+          "value": null,
+          "display": "?",
+          "sources": [
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/r2_within"
+            },
+            {
+              "result_id": "sm-cluster",
+              "content_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+              "pointer": "/evidence/~1r2_within"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.9019371498120531,
+          "display": "0.902",
+          "sources": [
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/r2_within"
+            },
+            {
+              "result_id": "lm-panel",
+              "content_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+              "pointer": "/evidence/~1r2_within"
+            }
+          ]
+        },
+        {
+          "state": "known",
+          "value": 0.9029891645678491,
+          "display": "0.903",
+          "sources": [
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/r2_within"
+            },
+            {
+              "result_id": "pf-fe",
+              "content_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+              "pointer": "/evidence/~1r2_within"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "notes": {
+    "unknown": "?",
+    "absent": "—",
+    "not_applicable": "n/a",
+    "stars": [
+      {
+        "p_lt": 0.01,
+        "symbol": "***"
+      },
+      {
+        "p_lt": 0.05,
+        "symbol": "**"
+      },
+      {
+        "p_lt": 0.1,
+        "symbol": "*"
+      }
+    ],
+    "model_metadata": "id/label/role are caller-supplied; source references do not certify provenance or scientific validity",
+    "csv_text_protection": "prefix apostrophe for text whose first non-whitespace/control character is = + - @; numeric cells remain numeric"
+  }
+}

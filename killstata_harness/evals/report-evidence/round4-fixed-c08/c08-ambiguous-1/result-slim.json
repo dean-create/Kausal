@@ -1,0 +1,33 @@
+{
+ "id": "c08-ambiguous",
+ "codeVersion": {
+  "head": "a6707a27+adapterfix",
+  "dirtyFiles": 0
+ },
+ "failure": "timeout",
+ "turns": 0,
+ "elapsedS": 901,
+ "usage": {
+  "total": {
+   "totalTokens": 2040940,
+   "inputTokens": 1996064,
+   "cachedInputTokens": 1942656,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 44876,
+   "reasoningOutputTokens": 14779
+  },
+  "last": {
+   "totalTokens": 95974,
+   "inputTokens": 95256,
+   "cachedInputTokens": 94464,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 718,
+   "reasoningOutputTokens": 186
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "commands_count": 40,
+ "deliveries_chronological": [],
+ "finalText_head": "主结果和图表已生成。现在做一次“干净目录重跑”，确认入口脚本不依赖输出目录里的旧文件，并核对表格与结果的哈希是否一致。"
+}

@@ -1,0 +1,51 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "m05-hdfe-cluster",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 2400,
+    "nobs_tolerance": 0,
+    "clusters": 50
+  },
+  "targets": [
+    {
+      "name": "policy_intensity",
+      "metric": "coef",
+      "value": 0.9158379934296635,
+      "se": 0.12045415948249019,
+      "rel_tol": 0.005,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.03,
+      "se_abs_tol": 0.001
+    },
+    {
+      "name": "size",
+      "metric": "coef",
+      "value": 0.6177785647832985,
+      "se": 0.01898536715165759,
+      "rel_tol": 0.005,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.03,
+      "se_abs_tol": 0.001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "hc1_without_city_clustering",
+      "metric": "policy_intensity.se",
+      "naive_value": 0.0355621951242658,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest==0.60.0",
+    "impl_b": "numpy==2.5.3+scipy==1.18.1 (explicit FWL + CRV1)",
+    "max_abs_diff": 4.6629367034256575e-15,
+    "max_rel_diff": 4.2002318217639343e-14
+  }
+}

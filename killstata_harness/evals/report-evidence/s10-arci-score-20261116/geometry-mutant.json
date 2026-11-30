@@ -1,0 +1,8 @@
+{
+  "originalCompleteSuccess": false,
+  "mutantCompleteSuccess": true,
+  "guard": "exact point/interval topology before numeric endpoint tolerance",
+  "originalSourceSHA256": "3c015da76d265c0cea633c442eb90653e0b10599263dc4efff49f6dc80d6bdad",
+  "mutantSourceSHA256": "8cf0ecf76742bbd346ed674ae5c5eaa7d0675a32ac8f90a60dd13ed373b794bd",
+  "fitCalls": 0
+}

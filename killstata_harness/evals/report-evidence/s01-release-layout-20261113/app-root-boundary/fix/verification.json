@@ -1,0 +1,29 @@
+{
+  "status": "passed",
+  "appInitialRed": "6 pass / 6 fail",
+  "runtimeInitialRed": "14 pass / 4 fail",
+  "overlapInitialRed": "18 pass / 1 fail: Cannot redefine key",
+  "regression": "19 pass / 0 fail: included in related run",
+  "related": "57 pass / 0 fail",
+  "isolatedMutations": {
+    "appAtRuntimeFix": "14 pass / 4 fail",
+    "runtimeAtRuntimeFix": "14 pass / 4 fail",
+    "finalBunException": "18 pass / 1 fail"
+  },
+  "commandCalls": 44,
+  "positiveCalls": 12,
+  "deniedCalls": 32,
+  "protectedHashesUnchanged": 12,
+  "sourcePins": {
+    "codexHome": "9a3f313b5d7db06fb9f60e1e6dc24ff2376e0d7ae071d45974bdb46c2047fd28",
+    "test": "b3fa8bc56f9ab3381841e6a2fe6323a426eb2ac4e91eb7a8800e7172d93622c4"
+  },
+  "originalArtifactUnchanged": true,
+  "fixturesRemoved": true,
+  "providerCalls": 0,
+  "excludedEvidence": [
+    "mutation.log: shared-source mutation was restored but not accepted",
+    "isolated-config-mutation-setup-failure.log",
+    "isolated-config-mutation-path-setup-failure.log"
+  ]
+}

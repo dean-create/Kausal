@@ -1,0 +1,70 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "m12-rdd-fuzzy",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 1600,
+    "nobs_tolerance": 0,
+    "clusters": 200
+  },
+  "targets": [
+    {
+      "name": "fuzzy_late_conventional",
+      "metric": "fuzzy_rdd_conventional_late",
+      "value": 8.245375035208584,
+      "se": 1.1178393477761142,
+      "rel_tol": 0.03,
+      "abs_tol": 0.25,
+      "se_rel_tol": 0.08,
+      "se_abs_tol": 0.15
+    },
+    {
+      "name": "fuzzy_late_robust",
+      "metric": "fuzzy_rdd_robust_late",
+      "value": 8.300252702422057,
+      "se": 1.309875279644278,
+      "rel_tol": 0.03,
+      "abs_tol": 0.25,
+      "se_rel_tol": 0.08,
+      "se_abs_tol": 0.15
+    },
+    {
+      "name": "first_stage_jump",
+      "metric": "fuzzy_rdd_first_stage",
+      "value": 0.764153529740895,
+      "se": 0.05501967899516063,
+      "rel_tol": 0.03,
+      "abs_tol": 0.02,
+      "se_rel_tol": 0.08,
+      "se_abs_tol": 0.02
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "first_stage_jump",
+    "bandwidth_sensitivity"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "sharp_rdd_itt_instead_of_fuzzy_late",
+      "metric": "fuzzy_late_conventional",
+      "naive_value": 6.200818815306704,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "same_bw_reduced_form_itt_without_first_stage_division",
+      "metric": "fuzzy_late_conventional",
+      "naive_value": 6.300732437192128,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "rdrobust(fuzzy=small_class, cluster=school_id, p=1, kernel='triangular', bwselect='mserd')",
+    "impl_b": "independent triangular-kernel local weighted 2SLS / Wald ratio (statsmodels.WLS + NumPy)",
+    "max_abs_diff": 4.085620730620576e-14,
+    "max_rel_diff": 4.955045359579841e-15
+  }
+}

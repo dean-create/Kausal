@@ -1,0 +1,6 @@
+{
+  "directory": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/bun-dotenv-check-fgsVtT",
+  "exitCode": 7,
+  "stdout": "bun install v1.3.14 (0d9b296a)\n",
+  "stderr": "[0.02ms] \".env\"\nNo packages! Deleted empty lockfile\n\n$ node -e \"process.exit(process.env.KILLSTATA_SYNTHETIC_DOTENV_PROBE ? 7 : 0)\"\nerror: postinstall script from \"synthetic-dotenv-probe\" exited with 7\n"
+}

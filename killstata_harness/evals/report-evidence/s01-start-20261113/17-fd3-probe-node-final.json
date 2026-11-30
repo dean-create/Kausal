@@ -1,0 +1,137 @@
+{
+  "parent": "node",
+  "results": [
+    {
+      "i": 0,
+      "pid": 45106,
+      "data": "",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 1,
+      "pid": 45108,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 2,
+      "pid": 45110,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 3,
+      "pid": 45112,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 4,
+      "pid": 45114,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 5,
+      "pid": 45116,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 6,
+      "pid": 45118,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 7,
+      "pid": 45120,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 8,
+      "pid": 45122,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 9,
+      "pid": 45124,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 10,
+      "pid": 45126,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    },
+    {
+      "i": 11,
+      "pid": 45128,
+      "data": "ready\n",
+      "stderr": "",
+      "fdEnd": true,
+      "fdClose": true,
+      "code": null,
+      "signal": "SIGTERM",
+      "fdDestroyed": true
+    }
+  ]
+}

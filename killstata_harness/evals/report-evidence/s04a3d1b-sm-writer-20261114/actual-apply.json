@@ -1,0 +1,8 @@
+{
+  "targets": {
+    "engine/src/killstata_econometrics_engine/save_result.py": "f64c9789197e7a6c41d4e5c9a595a4666a85bed80eb295405e77702120f1ad3b",
+    "engine/tests/test_result_model_sample_statsmodels.py": "eb9a9e6bc47bf8edab904fe36216a92043ca4c2ef02a9b510042bdb392d2df0f"
+  },
+  "patchSha256": "c27145232938d080cecefaa325d790c5c9732323c505a68c4bd3f1579d221543",
+  "onlyPinnedTargetsApplied": true
+}

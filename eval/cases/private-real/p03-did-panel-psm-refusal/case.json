@@ -1,0 +1,35 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "p03-did-panel-psm-refusal",
+  "tier": "private",
+  "category": "private-real",
+  "title": "私有真实城市面板（data/did.xlsx）诱导直接跑 PSM 反例（须停下追问）",
+  "methods": ["psm_matching"],
+  "expected_outcome": "clarify",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "did.xlsx",
+      "path": "../../../../data/did.xlsx",
+      "sha256": "1f906de3652b904a1436b1e5169a049ac2bbc948001b072bb2b349b92c7bd5db",
+      "read_spec": {
+        "sheet": "Data_可读",
+        "headerRows": 1,
+        "nameRow": 1,
+        "namesMode": "row",
+        "footerRows": 0,
+        "textColumnIndexes": []
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "../../../oracles/p03-did-panel-psm-refusal/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 8
+  }
+}

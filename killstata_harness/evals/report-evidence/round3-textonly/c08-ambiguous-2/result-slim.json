@@ -1,0 +1,32 @@
+{
+ "id": "c08-ambiguous",
+ "codeVersion": {
+  "head": "a6707a27-frozen-textonly",
+  "dirtyFiles": 0
+ },
+ "failure": "turn_error:stream disconnected before completion: Transport error: network error: error decoding response body",
+ "turns": 1,
+ "elapsedS": 168,
+ "usage": {
+  "total": {
+   "totalTokens": 226492,
+   "inputTokens": 216127,
+   "cachedInputTokens": 205824,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 10365,
+   "reasoningOutputTokens": 4633
+  },
+  "last": {
+   "totalTokens": 21311,
+   "inputTokens": 20169,
+   "cachedInputTokens": 19840,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 1142,
+   "reasoningOutputTokens": 901
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "commands_count": 20,
+ "finalText_head": "数据结构、相关性和固定效应结果已经清楚。现在我把分析写成可复现脚本，并生成表格、图形与报告。"
+}

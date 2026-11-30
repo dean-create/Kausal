@@ -1,0 +1,493 @@
+--- engine/src/killstata_econometrics_engine/research_fit.py
++++ engine/src/killstata_econometrics_engine/research_fit.py
+@@ -10,9 +10,9 @@
+ from typing import Any
+ 
+ from .errors import EngineError
+-from .research_identity import _frame, _identity_values, hash_row_identities
+-
+-__all__ = ["fit_statsmodels_ols"]
++from .research_identity import _columns, _frame, _identity_values, _text, hash_row_identities
++
++__all__ = ["fit_statsmodels_ols", "fit_linearmodels_panel"]
+ 
+ 
+ @dataclass(frozen=True)
+@@ -96,6 +96,8 @@
+         binding = _BINDINGS.get(result)
+         if binding is None:
+             return None
++        if isinstance(binding, _PanelSampleBinding):
++            return _lookup_panel_sample(result, binding)
+         model = binding.model()
+         if (binding.formula_engine != "patsy" or binding.result() is not result
+                 or binding.raw() is not result._results
+@@ -171,3 +173,159 @@
+     except Exception:
+         pass  # 有效原生拟合不因辅助身份绑定失败而被替换或重拟合。
+     return result
++
++
++@dataclass(frozen=True)
++class _PanelSampleBinding:
++    result: weakref.ReferenceType
++    model: weakref.ReferenceType
++    components: tuple
++    input_ids: tuple
++    used_ids: tuple
++    input_summary: tuple
++    used_summary: tuple
++    masks: tuple
++    original_index: Any
++    panels: tuple
++    mathematics: str
++
++
++def _panel_masks(model: Any, count: int) -> tuple:
++    import numpy as np
++
++    not_null, singleton = model.not_null, model._singleton_index
++    if type(not_null) is not np.ndarray or not_null.dtype != np.dtype(bool) or not_null.shape != (count,):
++        raise ValueError("invalid nonmissing mask")
++    if singleton is not None and (type(singleton) is not np.ndarray or singleton.dtype != np.dtype(bool)
++                                  or singleton.shape != (int(not_null.sum()),)):
++        raise ValueError("invalid singleton mask")
++    return tuple(bool(i) for i in not_null), None if singleton is None else tuple(bool(i) for i in singleton)
++
++
++def _panel_design(result: Any, model: Any, count: int) -> tuple:
++    import numpy as np
++    from importlib.metadata import version
++    from linearmodels.panel.model import PanelOLS
++    from linearmodels.panel.results import PanelEffectsResults
++
++    if version("linearmodels") != "7.0" or type(result) is not PanelEffectsResults or type(model) is not PanelOLS or result.model is not model:
++        raise ValueError("unsupported panel result")
++    if isinstance(result.nobs, (bool, np.bool_)) or not isinstance(result.nobs, Real) or not math.isfinite(result.nobs) or result.nobs != count:
++        raise ValueError("panel row count mismatch")
++    panels = []
++    for name in ("dependent", "exog", "weights"):
++        panel = getattr(model, name)
++        values = np.asarray(panel.values2d)
++        if values.ndim != 2 or values.shape[0] != count or (name != "exog" and values.shape[1] != 1):
++            raise ValueError("panel design shape mismatch")
++        panels.append((name, values, panel.index, panel.dataframe.columns))
++    return tuple(panels)
++
++
++def _panel_mathematics(result: Any) -> str:
++    from .save_result import _from_linearmodels, _inference_metadata
++
++    record, _ = _from_linearmodels(result, None, None)
++    record["inference"] = _inference_metadata(result, record)
++    return json.dumps(record, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
++
++
++def _lookup_panel_sample(result: Any, binding: _PanelSampleBinding) -> dict | None:
++    import numpy as np
++    import pandas as pd
++
++    model = binding.model()
++    if binding.result() is not result or model is None or result.model is not model:
++        return None
++    if _panel_masks(model, len(binding.input_ids)) != binding.masks:
++        return None
++    if type(result._not_null) is not np.ndarray or result._not_null.dtype != np.dtype(bool) or tuple(result._not_null) != binding.masks[0]:
++        return None
++    for index in (model._original_index, result._original_index):
++        pd.testing.assert_index_equal(index, binding.original_index, exact=True)
++    panels = _panel_design(result, model, len(binding.used_ids))
++    for current, frozen in zip(panels, binding.panels):
++        if current[1].dtype != frozen[1].dtype or not np.array_equal(current[1], frozen[1], equal_nan=True):
++            return None
++        pd.testing.assert_index_equal(current[2], frozen[2], exact=True)
++        pd.testing.assert_index_equal(current[3], frozen[3], exact=True)
++    if _panel_mathematics(result) != binding.mathematics:
++        return None
++    return {"library": "linearmodels", "library_version": "7.0", "entrypoint": "fit_linearmodels_panel",
++            "components": [dict(zip(("column", "source_ref", "namespace"), component)) for component in binding.components],
++            "input": dict(binding.input_summary), "used": dict(binding.used_summary)}
++
++
++def fit_linearmodels_panel(dependent: str, exog: list | tuple, data: Any, *, components: list | tuple,
++                          weights: str | None = None, entity_effects: bool = False, time_effects: bool = False,
++                          singletons: bool = True, drop_absorbed: bool = False, check_rank: bool = True,
++                          fit_kwargs: dict | None = None):
++    """实验性原生PanelOLS列入口；不加截距、不排序或改面板键，不授执行权限。
++
++    data为两层MultiIndex，y/x/weights均从同一私有副本按显式列取出。singletons=True
++    沿原生语义保留单例；fit_kwargs浅复制原样传.fit，不自动对齐clusters或改推断。
++    仅7.0精确对象提供进程内绑定；ID/来源仍声明，alignment/来源认证不自动升级。
++    构造/fit异常原样抛；拟合成功但辅助证据不足保原结果，不重拟合或猜身份。
++    复制实际设计/身份和数学投影的额外成本未测，当前不支持other_effects/IV。
++    """
++    import numpy as np
++    import pandas as pd
++
++    if type(data) is not pd.DataFrame:
++        raise EngineError("INVALID_ARGUMENT", "data必须是普通pandas DataFrame。", field="data")
++    _frame(data, "data")
++    if not isinstance(data.index, pd.MultiIndex) or data.index.nlevels != 2:
++        raise EngineError("INVALID_ARGUMENT", "data必须已有两层面板MultiIndex。", field="data.index")
++    dependent, exog = _text(dependent, "dependent", 256), _columns(exog, "exog")
++    weights = None if weights is None else _text(weights, "weights", 256)
++    for column in [dependent, *exog, *([] if weights is None else [weights])]:
++        if column not in data.columns:
++            raise EngineError("DATA_COLUMN_MISSING", "data缺少显式模型列。", field=f"data.{column}")
++    for name, value in (("entity_effects", entity_effects), ("time_effects", time_effects),
++                        ("singletons", singletons), ("drop_absorbed", drop_absorbed), ("check_rank", check_rank)):
++        if type(value) is not bool:
++            raise EngineError("INVALID_ARGUMENT", f"{name}必须是bool。", field=name)
++    if fit_kwargs is not None and not isinstance(fit_kwargs, dict):
++        raise EngineError("INVALID_ARGUMENT", "fit_kwargs必须是None或dict。", field="fit_kwargs")
++    private_data = data.copy(deep=True)
++    input_summary = hash_row_identities(private_data, components=components)
++    declarations = tuple(tuple(item) for item in components)
++    columns = [item[0] for item in declarations]
++    input_ids = tuple(zip(*(_identity_values(private_data, column, "data")[0] for column in columns)))
++    options = {} if fit_kwargs is None else fit_kwargs.copy()
++
++    from linearmodels.panel import PanelOLS
++
++    model = PanelOLS(private_data[dependent], private_data[exog],
++        weights=None if weights is None else private_data[weights], entity_effects=entity_effects,
++        time_effects=time_effects, singletons=singletons, drop_absorbed=drop_absorbed, check_rank=check_rank)
++    try:
++        masks = _panel_masks(model, len(input_ids))
++    except Exception:
++        masks = None
++    result = model.fit(**options)
++    try:
++        if masks is None or _panel_masks(model, len(input_ids)) != masks:
++            return result
++        positions = np.flatnonzero(masks[0])
++        if masks[1] is not None:
++            positions = positions[~np.asarray(masks[1], dtype=bool)]
++        used_ids = tuple(input_ids[i] for i in positions)
++        panels = _panel_design(result, model, len(used_ids))
++        if not model._original_index.equals(private_data.index):
++            return result
++        frozen = []
++        for name, values, index, labels in panels:
++            if not index.equals(private_data.index.take(positions)):
++                return result
++            values = values.copy(); values.setflags(write=False)
++            frozen.append((name, values, index.copy(deep=True), labels.copy(deep=True)))
++        used_summary = hash_row_identities(pd.DataFrame(used_ids, columns=columns, dtype=object), components=declarations)
++        binding = _PanelSampleBinding(weakref.ref(result), weakref.ref(model), declarations, input_ids, used_ids,
++            tuple(input_summary.items()), tuple(used_summary.items()), masks, model._original_index.copy(deep=True),
++            tuple(frozen), _panel_mathematics(result))
++        if _lookup_panel_sample(result, binding) is not None:
++            _BINDINGS[result] = binding
++    except Exception:
++        pass  # 辅助身份失证不改变有效原生拟合，也不再拟合。
++    return result
+--- engine/src/killstata_econometrics_engine/research.py
++++ engine/src/killstata_econometrics_engine/research.py
+@@ -9,14 +9,14 @@
+ from .errors import EngineError
+ from .registry import get_method
+ from .research_identity import compare_pairings, create_row_identity, match_rows_one_to_one, make_read_identity, hash_row_identities
+-from .research_fit import fit_statsmodels_ols
++from .research_fit import fit_statsmodels_ols, fit_linearmodels_panel
+ from .research_workspace import ResearchWorkspace
+ from .save_result import load_result, save_result
+ 
+ __all__ = [
+     "describe_method", "execute_method", "create_row_identity", "compare_pairings",
+     "ResearchWorkspace", "match_rows_one_to_one", "save_result", "load_result",
+-    "make_read_identity", "hash_row_identities", "fit_statsmodels_ols",
++    "make_read_identity", "hash_row_identities", "fit_statsmodels_ols", "fit_linearmodels_panel",
+ ]
+ 
+ 
+--- engine/src/killstata_econometrics_engine/__init__.py
++++ engine/src/killstata_econometrics_engine/__init__.py
+@@ -4,7 +4,7 @@
+ from .research import (
+     ResearchWorkspace, compare_pairings, create_row_identity, describe_method, execute_method,
+     match_rows_one_to_one,
+-    make_read_identity, hash_row_identities, fit_statsmodels_ols,
++    make_read_identity, hash_row_identities, fit_statsmodels_ols, fit_linearmodels_panel,
+ )
+ 
+ PROTOCOL_VERSION = 1
+@@ -13,5 +13,5 @@
+     "PROTOCOL_VERSION", "REGISTRY_VERSION", "get_method", "method_catalog", "search_methods",
+     "describe_method", "execute_method", "create_row_identity", "compare_pairings",
+     "ResearchWorkspace", "match_rows_one_to_one",
+-    "make_read_identity", "hash_row_identities", "fit_statsmodels_ols",
++    "make_read_identity", "hash_row_identities", "fit_statsmodels_ols", "fit_linearmodels_panel",
+ ]
+--- /dev/null
++++ engine/tests/test_research_fit_linearmodels.py
+@@ -0,0 +1,269 @@
++"""LM PanelOLS 调用时声明行身份；不认证来源或研究识别。"""
++import copy
++import gc
++import subprocess
++import sys
++import unittest
++import weakref
++from unittest.mock import patch
++
++import numpy as np
++import pandas as pd
++from linearmodels.panel import PanelOLS
++from linearmodels.panel.results import PanelEffectsResults
++
++import killstata_econometrics_engine as engine
++from killstata_econometrics_engine import research
++from killstata_econometrics_engine.errors import EngineError
++
++
++COMPONENTS = [("rid", "synthetic:panel", "a" * 64)]
++
++
++def frame(missing=True):
++    rng = np.random.default_rng(20261114)
++    data = pd.DataFrame({"position": np.arange(1, 26),
++                         "g": np.r_[np.repeat(np.arange(6), 4), 6],
++                         "t": np.r_[np.tile(np.arange(4), 6), 0]})
++    data["rid"] = [f"R{i:03d}" for i in data.position]
++    data["x"] = rng.normal(size=len(data))
++    data["y"] = .7 * data.x + .4 * data.g + rng.normal(size=len(data))
++    data["w"] = 1.0 + data.position / 100
++    data["const"] = 1.0
++    data.loc[1, "t"] = 0
++    if missing:
++        data.loc[0, "y"] = np.nan
++        data.loc[7, "x"] = np.nan
++        data.loc[12, "w"] = np.nan
++    return data.iloc[::-1].copy().set_index(["g", "t"])
++
++
++class LinearmodelsFitBindingTests(unittest.TestCase):
++    def fit(self, data=None, **kwargs):
++        self.assertTrue(callable(getattr(engine, "fit_linearmodels_panel", None)), "公开LM拟合API缺失")
++        options = {"components": COMPONENTS, "weights": "w", "entity_effects": True, "singletons": False}
++        options.update(kwargs)
++        return engine.fit_linearmodels_panel("y", ["x"], frame() if data is None else data, **options)
++
++    def lookup(self, result):
++        from killstata_econometrics_engine.research_fit import _lookup_model_sample
++        return _lookup_model_sample(result)
++
++    def test_native_math_and_two_stage_weight_missing_oracle(self):
++        self.assertTrue(callable(getattr(engine, "fit_linearmodels_panel", None)), "公开LM拟合API缺失")
++        self.assertIs(engine.fit_linearmodels_panel, research.fit_linearmodels_panel)
++        from killstata_econometrics_engine.research_fit import _lookup_model_sample
++        data = frame()
++        native = PanelOLS(data.y, data[["x"]], weights=data.w,
++                          entity_effects=True, singletons=False).fit(cov_type="robust", debiased=False)
++        result = engine.fit_linearmodels_panel("y", ["x"], data, components=COMPONENTS,
++            weights="w", entity_effects=True, singletons=False,
++            fit_kwargs={"cov_type": "robust", "debiased": False})
++        self.assertIs(type(result), PanelEffectsResults)
++        self.assertIs(type(result.model), PanelOLS)
++        for name in ("params", "std_errors", "tstats", "pvalues", "cov"):
++            np.testing.assert_array_equal(getattr(result, name), getattr(native, name))
++        np.testing.assert_array_equal(result.conf_int(), native.conf_int())
++        self.assertEqual((result.nobs, result.df_model, result.df_resid),
++                         (native.nobs, native.df_model, native.df_resid))
++        binding = _lookup_model_sample(result)
++        self.assertIsNotNone(binding)
++        self.assertEqual(binding["input"], engine.hash_row_identities(data, components=COMPONENTS))
++        ids = [f"R{i:03d}" for i in range(24, 1, -1) if i not in (8, 13)]
++        oracle = pd.DataFrame({"rid": ids})
++        self.assertEqual(binding["used"], engine.hash_row_identities(oracle, components=COMPONENTS))
++        self.assertEqual(binding["used"]["physical_count"], 21)
++        self.assertEqual(result.model.dependent.nobs, 4)
++        self.assertEqual(result.model._x.shape[0], 25)
++
++    def test_constructor_and_fit_once_same_native_result_input_and_kwargs_unchanged(self):
++        data = frame(False); data.attrs["claim"] = {"matched": True}
++        before = data.copy(deep=True); options = {"cov_type": "robust", "debiased": False}
++        before_options = options.copy(); original_fit = PanelOLS.fit; seen = []
++        def capture(model, **kwargs):
++            result = original_fit(model, **kwargs); seen.append((model, kwargs, result)); return result
++        with patch("linearmodels.panel.PanelOLS", wraps=PanelOLS) as constructor, patch.object(PanelOLS, "fit", capture):
++            result = self.fit(data, fit_kwargs=options)
++        self.assertEqual(constructor.call_count, 1); self.assertEqual(len(seen), 1)
++        self.assertIs(result, seen[0][2]); self.assertEqual(options, before_options)
++        pd.testing.assert_frame_equal(data, before)
++        self.assertEqual(data.attrs, before.attrs)
++        self.assertFalse(np.shares_memory(constructor.call_args.args[0].to_numpy(), data.y.to_numpy()))
++        self.assertEqual(list(constructor.call_args.args[1].columns), ["x"])
++        self.assertEqual(seen[0][1], options)
++
++    def test_native_defaults_keep_singleton_and_duplicate_keys_no_intercept_added(self):
++        data = frame(False)
++        for flags in ({}, {"entity_effects": True}, {"entity_effects": True, "time_effects": True}):
++            with self.subTest(flags=flags):
++                native = PanelOLS(data.y, data[["x"]], **flags).fit()
++                self.assertTrue(callable(getattr(engine, "fit_linearmodels_panel", None)))
++                result = engine.fit_linearmodels_panel("y", ("x",), data, components=COMPONENTS, **flags)
++                self.assertEqual(result.nobs, 25)
++                self.assertIsNone(result.model._singleton_index)
++                self.assertEqual(result.model.exog.vars, ["x"])
++                self.assertFalse(result.model.dependent.index.is_unique)
++                np.testing.assert_array_equal(result.params, native.params)
++                self.assertEqual(self.lookup(result)["input"], self.lookup(result)["used"])
++
++    def test_invalid_input_rejected_before_native_constructor(self):
++        self.assertTrue(callable(getattr(engine, "fit_linearmodels_panel", None)))
++        cases = [("", ["x"], frame(), {}), (True, ["x"], frame(), {}),
++                 ("absent", ["x"], frame(), {}), ("y", "x", frame(), {}),
++                 ("y", [], frame(), {}), ("y", ["x", "x"], frame(), {}),
++                 ("y", ["absent"], frame(), {}), ("y", [1], frame(), {}),
++                 ("y", ["x"], None, {}), ("y", ["x"], frame().iloc[:0], {}),
++                 ("y", ["x"], frame().reset_index(), {}),
++                 ("y", ["x"], frame().set_index("rid", append=True), {}),
++                 ("y", ["x"], frame(), {"weights": True}),
++                 ("y", ["x"], frame(), {"weights": "absent"}),
++                 ("y", ["x"], frame(), {"fit_kwargs": []})]
++        for name in ("entity_effects", "time_effects", "singletons", "drop_absorbed", "check_rank"):
++            for value in (1, "false", None, np.bool_(True)):
++                cases.append(("y", ["x"], frame(), {name: value}))
++        for components in ([], [("absent", "ref", "a" * 64)], [("rid", "ref", "bad")],
++                           [("rid", "ref", "a" * 64), ("rid", "ref", "a" * 64)]):
++            cases.append(("y", ["x"], frame(), {"components": components}))
++        for values in ([None] + [str(i) for i in range(24)], ["same"] * 25,
++                       [True] + [str(i) for i in range(24)]):
++            bad = frame(False); bad["rid"] = values
++            cases.append(("y", ["x"], bad, {}))
++        with patch("linearmodels.panel.PanelOLS") as constructor:
++            for dependent, exog, data, options in cases:
++                with self.subTest(dependent=dependent, exog=exog, options=options):
++                    settings = {"components": COMPONENTS}; settings.update(options)
++                    with self.assertRaises(EngineError):
++                        engine.fit_linearmodels_panel(dependent, exog, data, **settings)
++            constructor.assert_not_called()
++
++    def test_native_constructor_and_fit_errors_propagate_exactly(self):
++        failure = RuntimeError("native failure")
++        with patch("linearmodels.panel.PanelOLS", side_effect=failure):
++            with self.assertRaises(RuntimeError) as raised:
++                self.fit()
++            self.assertIs(raised.exception, failure)
++        with patch.object(PanelOLS, "fit", side_effect=failure) as called:
++            with self.assertRaises(RuntimeError) as raised:
++                self.fit()
++            self.assertIs(raised.exception, failure); self.assertEqual(called.call_count, 1)
++
++    def test_reorder_same_count_different_ids_and_frozen_caller_data(self):
++        data = frame(False); original = self.lookup(self.fit(data))
++        reverse = self.lookup(self.fit(data.iloc[::-1]))
++        self.assertNotEqual(original["used"]["ordered_hash"], reverse["used"]["ordered_hash"])
++        self.assertEqual(original["used"]["set_hash"], reverse["used"]["set_hash"])
++        changed = data.copy(); changed["rid"] = [f"OTHER-{i}" for i in range(len(changed))]
++        self.assertNotEqual(original["used"]["set_hash"], self.lookup(self.fit(changed))["used"]["set_hash"])
++        components = copy.deepcopy(COMPONENTS)
++        result = self.fit(data, components=components); before = self.lookup(result)
++        data["rid"] = "late"; data["x"] = -100; data.attrs["binding"] = {"matched": True}
++        components[0] = ("rid", "forged", "b" * 64)
++        self.assertEqual(self.lookup(result), before)
++
++    def test_copy_other_result_and_forged_attributes_do_not_bind(self):
++        result = self.fit(); expected = self.lookup(result)
++        native = PanelOLS(frame(False).y, frame(False)[["x"]]).fit()
++        native.__dict__["model_sample"] = expected
++        for value in (None, {}, object(), native, copy.copy(result), copy.deepcopy(result), result.model.fit()):
++            with self.subTest(type=type(value)):
++                self.assertIsNone(self.lookup(value))
++        first = self.lookup(result); first["used"].clear(); first["components"][0]["source_ref"] = "forged"
++        self.assertEqual(self.lookup(result), expected)
++        result.model = native.model
++        self.assertIsNone(self.lookup(result))
++
++    def test_mask_and_actual_panel_state_mutations_invalidate(self):
++        def change_index(r, name):
++            panel = getattr(r.model, name); panel.dataframe.index = panel.index[::-1]
++        def rename_index(r):
++            r.model.dependent.dataframe.index = r.model.dependent.index.set_names(["changed", "time"])
++        mutations = [
++            lambda r: r.model.not_null.__setitem__(0, False),
++            lambda r: r.model._singleton_index.__setitem__(0, False),
++            lambda r: setattr(r.model, "_not_null", r.model.not_null.astype(int)),
++            lambda r: setattr(r.model, "_singleton_index", None),
++            lambda r: setattr(r.model, "_singleton_index", r.model._singleton_index[:-1]),
++            lambda r: setattr(r, "_not_null", np.zeros(25, dtype=bool)),
++            lambda r: setattr(r, "_nobs", r.nobs + 1),
++            lambda r: setattr(r.model, "_original_index", r.model._original_index[::-1]),
++            rename_index,
++            *[lambda r, name=name: getattr(r.model, name).dataframe.iloc.__setitem__((0, 0), 999)
++              for name in ("dependent", "exog", "weights")],
++            *[lambda r, name=name: change_index(r, name) for name in ("dependent", "exog", "weights")],
++            lambda r: setattr(r.model.exog.dataframe, "columns", ["changed"]),
++        ]
++        for index, mutate in enumerate(mutations):
++            with self.subTest(index=index):
++                result = self.fit(); self.assertIsNotNone(self.lookup(result)); mutate(result)
++                self.assertIsNone(self.lookup(result))
++
++    def test_saved_math_and_effect_mutations_invalidate(self):
++        mutations = [lambda r: setattr(r, "_params", np.asarray(r._params) + 1),
++                     lambda r: setattr(r, "_df_resid", r.df_resid + 1),
++                     lambda r: setattr(r, "_debiased", not r._debiased),
++                     lambda r: r.cov.iloc.__setitem__((0, 0), r.cov.iloc[0, 0] + 1),
++                     lambda r: setattr(r.model, "_entity_effects", False)]
++        for index, mutate in enumerate(mutations):
++            with self.subTest(index=index):
++                result = self.fit(); self.assertIsNotNone(self.lookup(result)); mutate(result)
++                self.assertIsNone(self.lookup(result))
++
++    def test_weak_binding_does_not_keep_result_or_model_alive(self):
++        from killstata_econometrics_engine.research_fit import _BINDINGS
++        gc.collect(); count = len(_BINDINGS)
++        result = self.fit(); refs = [weakref.ref(result), weakref.ref(result.model)]
++        self.assertEqual(len(_BINDINGS), count + 1)
++        del result; gc.collect()
++        self.assertTrue(all(ref() is None for ref in refs)); self.assertEqual(len(_BINDINGS), count)
++
++    def test_public_import_does_not_load_scientific_dependencies(self):
++        process = subprocess.run([sys.executable, "-c",
++            "import sys; from killstata_econometrics_engine import fit_linearmodels_panel; "
++            "assert callable(fit_linearmodels_panel); "
++            "assert not {'numpy','pandas','linearmodels','statsmodels'} & sys.modules.keys()"], capture_output=True, text=True)
++        self.assertEqual(process.returncode, 0, process.stderr)
++
++    def test_drop_absorbed_tracks_final_native_design_without_changing_request(self):
++        self.assertTrue(callable(getattr(engine, "fit_linearmodels_panel", None)))
++        data = frame(False); data["invariant"] = data.index.get_level_values(0)
++        exog = ["const", "x", "invariant"]
++        native = PanelOLS(data.y, data[exog], entity_effects=True, drop_absorbed=True).fit()
++        result = engine.fit_linearmodels_panel("y", exog, data, components=COMPONENTS,
++            entity_effects=True, drop_absorbed=True)
++        self.assertEqual(exog, ["const", "x", "invariant"])
++        self.assertEqual(result.model.exog.vars, ["const", "x"])
++        np.testing.assert_array_equal(result.params, native.params)
++        np.testing.assert_array_equal(result.cov, native.cov)
++        self.assertEqual(self.lookup(result)["input"], self.lookup(result)["used"])
++
++    def test_evidence_failure_or_other_version_keeps_one_native_fit_unbound(self):
++        from killstata_econometrics_engine import research_fit
++        original_fit = PanelOLS.fit
++        bad_masks = [("_not_null", np.ones(25, dtype=int)), ("_not_null", np.ones((25, 1), dtype=bool)),
++                     ("_singleton_index", np.zeros(25, dtype=bool)), ("_singleton_index", [False] * 22)]
++        for name, value in bad_masks:
++            with self.subTest(name=name, shape=np.shape(value)):
++                def altered(model, **kwargs):
++                    result = original_fit(model, **kwargs); setattr(model, name, value); return result
++                with patch.object(PanelOLS, "fit", side_effect=altered, autospec=True) as called:
++                    result = self.fit()
++                self.assertEqual(called.call_count, 1); self.assertEqual(result.nobs, 21)
++                self.assertIs(type(result), PanelEffectsResults); self.assertIsNone(self.lookup(result))
++        with patch.object(research_fit, "_panel_mathematics", side_effect=ValueError("projection absent")):
++            result = self.fit()
++        self.assertEqual(result.nobs, 21); self.assertIsNone(self.lookup(result))
++        with patch("importlib.metadata.version", return_value="future"):
++            result = self.fit()
++        self.assertEqual(result.nobs, 21); self.assertIsNone(self.lookup(result))
++
++    def test_composite_integer_ids_and_unnamed_index(self):
++        data = frame(False); data["left"] = np.repeat(np.arange(5), 5); data["right"] = np.tile(np.arange(5), 5)
++        data.index = data.index.set_names([None, None])
++        components = [("left", "left", "b" * 64), ("right", "right", "c" * 64)]
++        result = self.fit(data, components=components, singletons=True)
++        self.assertEqual(self.lookup(result)["input"], engine.hash_row_identities(data, components=components))
++        self.assertEqual(self.lookup(result)["input"], self.lookup(result)["used"])
++
++
++if __name__ == "__main__":
++    unittest.main()

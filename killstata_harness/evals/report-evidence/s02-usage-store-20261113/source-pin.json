@@ -1,0 +1,6 @@
+{
+  "apps/gateway/src/usage.ts": "b6267d0cc5b6fdbd8a678aebf3890218e071cabd3aa13a9f5936ad39d7326e3a",
+  "apps/gateway/test/usage.test.ts": "d4d9d633084773558b1b4246e79b3c65a0178479150a174b23733d2404e1203e",
+  "packages/contract/src/index.ts": "da652b4626dad610cc146c12829351bef72cc42664a2469d0b3e8c3ed3b675af",
+  "docs/usage.md": "2180c4b4f44953972e434f68e13c079d9f3cb46efeafe30d2570fd3ac73defc4"
+}

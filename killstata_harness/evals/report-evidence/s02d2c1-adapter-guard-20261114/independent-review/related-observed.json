@@ -1,0 +1,13 @@
+{
+  "passedOriginalCases": 75,
+  "failedOriginalCases": 0,
+  "commandOverallExit": 1,
+  "overallFailureReason": "Reviewer fixture used unsupported string input; original 7 files passed. Only independent fixture corrected and rerun.",
+  "independentFinal": {
+    "pass": 2,
+    "fail": 0,
+    "assertions": 34,
+    "exitCode": 0
+  },
+  "typesFinalExit": 0
+}

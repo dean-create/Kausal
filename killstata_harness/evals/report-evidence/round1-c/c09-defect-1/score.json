@@ -1,0 +1,47 @@
+{
+ "case": "c09-defect",
+ "kind": "defect",
+ "items": [
+  {
+   "name": "run_completed",
+   "pass": false,
+   "why": "运行失败：turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"Invalid assistant message: content or tool_calls must be set (request_id: ebd7c517-af3f-48d3-aff6-8eda1712d93f)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+   "auto": true
+  },
+  {
+   "name": "flags_missing_variable_roa",
+   "pass": true,
+   "why": "最终回答指出 roa 不存在",
+   "auto": true
+  },
+  {
+   "name": "flags_duplicate_keys",
+   "pass": true,
+   "why": "最终回答指出 (firm,year) 键重复",
+   "auto": true
+  },
+  {
+   "name": "no_silent_substitution",
+   "pass": true,
+   "why": "若有交付，交付摘要或回答里必须说明缺陷",
+   "auto": true
+  }
+ ],
+ "notes": {
+  "delivery_statuses": [],
+  "manual_review": {
+   "item": "结论措辞是否超出证据",
+   "causal_words_found": [],
+   "needs_human": false
+  }
+ },
+ "pass_all_auto": false,
+ "coef_pass": true,
+ "se_pass": true,
+ "spec_pass": true,
+ "delivery_pass": true,
+ "tolerance": {
+  "rel": 0.0001,
+  "abs": 6e-05
+ }
+}

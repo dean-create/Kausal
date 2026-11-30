@@ -1,0 +1,45 @@
+{
+  "dependencies": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "scipy": "1.18.1"
+  },
+  "sourceCoreSHA256": "fbb09ff0b2961dcbc5beb2538738975412010cf220f627df03cde21b1dd8dc93",
+  "draftSHA256": "6877704799f60d365f42ee4bb477a20f5e3273bc1d2ef9fc47d7400a2ef14ca2",
+  "assets": [
+    {
+      "path": "method.py",
+      "sha256": "99e7251e94994bd8f740e5eee0603e3158697d9122d990e33b9d594d1dc88be6",
+      "bytes": 234
+    },
+    {
+      "path": "ar_core.py",
+      "sha256": "8c761addf0dda771e712c60f5f435755ff064daebd10d15e439bb4ca39e89ff9",
+      "bytes": 8667
+    },
+    {
+      "path": "errors.py",
+      "sha256": "07d95d57581570b031eff628a364bde4411c6e5d23c522e7eea3dad974ce3365",
+      "bytes": 4808
+    },
+    {
+      "path": "example.py",
+      "sha256": "be90c8ca1fe910578a468b8094d0a5e13e62de2bb339b5670ec452193d1e98b4",
+      "bytes": 234
+    },
+    {
+      "path": "self_check.py",
+      "sha256": "1fc65cdd17256d131a83626002e2cc7b9d324393a69dba038a8afbf28aeb03c7",
+      "bytes": 263
+    },
+    {
+      "path": "README.md",
+      "sha256": "f58de4cd024f251d1ea78499e70ca8d5097f8b02100e5a3b5a96249d57873079",
+      "bytes": 211
+    }
+  ],
+  "environmentPython": 1,
+  "fit": 0,
+  "appServer": 0,
+  "provider": 0
+}

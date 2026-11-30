@@ -1,0 +1,1 @@
+{ "name": "@killstata/model-adapter", "private": true, "type": "module", "scripts": { "test": "bun test" } }

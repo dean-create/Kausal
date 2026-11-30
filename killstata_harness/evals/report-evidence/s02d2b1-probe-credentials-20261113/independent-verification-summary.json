@@ -1,0 +1,21 @@
+{
+  "candidate_pin_sha256": "ba6f999159e3b71653404ea8ca95c4382f8b7534993dfd9d0396168e2058f4c2",
+  "candidate_artifacts_verified": 29,
+  "real_baseline_unchanged": 11,
+  "ordinary_settings_prefix_byte_identical_after_added_import_removal": true,
+  "independent_tests": {
+    "passed": 49,
+    "failed": 0,
+    "expect_calls": 402,
+    "exit_code": 0
+  },
+  "strict_types_exit_code": 0,
+  "existing_one_line_path_guard_mutation": "author candidate/path-guard-mutant.diff and path-guard-mutant.log inspected and SHA verified; no additional matrix",
+  "same_fd_real_interposition_cases": "original inode rewrite; final path atomic replacement; both independently executed in the 49 tests",
+  "metadata_contract": "only availability/configured/source/generation; no key/path/error/secret hash or secret cache",
+  "generation_boundaries": "env provider/name/boot, same-boot env hot edit invalidation unsupported; file provider/stat only",
+  "decision": "applicable backend-private helper candidate; full Gateway integration remains root followup",
+  "real_source_written": false,
+  "real_credential_reads": 0,
+  "provider_calls": 0
+}

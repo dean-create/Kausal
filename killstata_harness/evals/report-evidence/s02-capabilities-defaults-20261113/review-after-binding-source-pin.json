@@ -1,0 +1,16 @@
+{
+  "packages/contract/src/index.ts": "db403e621567f2da1d796aa047919ce9989006f7b5cef37397f807886ae08d09",
+  "apps/gateway/src/settings.ts": "122a88e1c6038f50744ead97912125e7c66b0d670f01cf0f5916f2e7ea85e090",
+  "apps/gateway/src/http.ts": "3272d24b20ba69aef321c94b69841112566021a21ec104155a27c1ce6157222d",
+  "apps/gateway/src/codex-home.ts": "7cac130f67151688e6b17064a0531302906820ce1acb69c459aeb545ff6acd1e",
+  "packages/codex-client/src/catalog.ts": "de73889f29e90a1081b7db49951a5a1cbaabc4333ef7db8cc4131848fc573acd",
+  "apps/web/src/api.ts": "b5a29934298da73e7f7b542fead118842d7ec6a0623027bb731161aa431fce01",
+  "apps/web/src/components/Settings.tsx": "185b20949d285c95622050b7028f8f06243a7875269a73345e25ac419fba0946",
+  "apps/gateway/test/settings-metadata.test.ts": "e1524e694ed70b741c0911be699530edb1de4b7140dc4d4cf0da24331f604abc",
+  "apps/gateway/test/model-declarations.test.ts": "f6b734835c6e415eddf5444aca25de61ee99de27c7f8af7073a475f2fdbc3144",
+  "apps/gateway/test/codex-home-declarations.test.ts": "2836078521ceafc57f484c73381fb5d21663626088de23c87b4f4bb4c8aea45b",
+  "packages/codex-client/test/catalog-metadata.test.ts": "aa283acdf0b3a0f160370b6d43c468659998fb55d62afe00c083ccd73cee4b2e",
+  "apps/web/e2e/settings-capabilities.e2e.ts": "b5491af9706a5a7b0a80301f7500ae9f3ea9bcf449bfc1fb31f53488ae6aa3d7",
+  "apps/web/e2e/settings.e2e.ts": "d1d26d126b2c5f776c6077fb78550778517095df429195f26dbf411ff4f3e143",
+  "docs/capabilities.md": "646e9af0a282c53677a00ab976a857976a23520cb083119746bbfea305617ade"
+}

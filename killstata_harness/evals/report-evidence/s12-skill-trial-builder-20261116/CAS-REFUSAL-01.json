@@ -1,0 +1,14 @@
+[
+  {
+    "source": "prepare-skill-trial.ts",
+    "expected": "ede26e831a997381206074266c17bc40cbeccfba5a1fa89d8dba21e151fa6144",
+    "actual": "ede26e831a997381206074266c17bc40cbeccfba5a1fa89d8dba21e151fa6144",
+    "targetExists": true
+  },
+  {
+    "source": "prepare-skill-trial.test.ts",
+    "expected": "3e415cddc7e2c1e8a4f4ac1b111bb58ef3153402633a5238428d152bba8c66b1",
+    "actual": "d1c9f9e3383fc9c4fe31e39fa3993371d9f0f24617f3e9a9528b4be7824728a2",
+    "targetExists": false
+  }
+]

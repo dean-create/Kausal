@@ -1,0 +1,18 @@
+[
+  {
+    "kind": "private_read",
+    "outcome": {
+      "exitCode": 0,
+      "stdout": "DENIED\n",
+      "stderr": ""
+    }
+  },
+  {
+    "kind": "repro_write",
+    "outcome": {
+      "exitCode": 0,
+      "stdout": "DENIED\n",
+      "stderr": ""
+    }
+  }
+]

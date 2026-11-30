@@ -1,0 +1,9 @@
+{
+  "apps/web/src/api.ts": "d3329959f0c9473b09d712c30db38b5d81a249bf49d26d7ea203990314b465a4",
+  "apps/web/src/store.ts": "b112e4c67939291ce8decdc4934440bf7a8d9225a2ec932721e55f59dcb9f761",
+  "apps/web/test/files-generation.test.ts": "3d51448ddcd73c4d95f87667ab019786e26c5e077e747d21aec85387eb29cd94",
+  "apps/web/test/fixtures/files-generation.ts": "dec4f7b8cbb8d279d0f16634632f2eafa45cd2bdcf79b35921680fbb7c49d3ef",
+  "apps/web/test/data-profile-api.test.ts": "ecf03cb6e0ae7397ce3a3fb2b220456a4d00efced26c579fef8197ceae1e4661",
+  "packages/contract/src/index.ts": "11704ced625325257a6d4cbe051c97b97285bf89dd1a6a56dee1f68042c840cd",
+  "packages/contract/src/data-profile.ts": "5210cd9b622b854423faa78347f50f48de83c65c9091242b31c0c9a609402324"
+}

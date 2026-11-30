@@ -1,0 +1,16 @@
+{
+  "sourceSha256": "ad6fbf5c96e3a0aafaf3a9bdec3e0776744e39a7e9f887d9a8286447b5785c46",
+  "sourceUnchanged": true,
+  "results": [
+    {
+      "mutation": "tail",
+      "exitCode": 1,
+      "caught": true
+    },
+    {
+      "mutation": "duplicate-begin",
+      "exitCode": 1,
+      "caught": true
+    }
+  ]
+}

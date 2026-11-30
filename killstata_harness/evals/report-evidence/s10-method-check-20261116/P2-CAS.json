@@ -1,0 +1,22 @@
+{
+  "apps/gateway/src/method-package-checks.ts": [
+    "s10-method-check-fix-20261116",
+    "1c9c2eb89f0c7039371bad65404bdea29bc1dab80c3c4a6e38c9f9c67ffc5355",
+    "13bc890b12664685dfbcef33945ffd078acb950a49d31824a843a8d44a00ae6b"
+  ],
+  "apps/gateway/test/method-package-checks.test.ts": [
+    "s10-method-check-fix-20261116",
+    "2e4217bd22f8ef7c3a1d4638ce15df38678177273e6423953d8e78dc50f974f4",
+    "5f73cb6814835f6ae5b98bb87a5bce59c95c01f4a2d4a8d9b61314ea12586a9d"
+  ],
+  "apps/gateway/src/method-check-worker.ts": [
+    "s10-method-check-factory-fix-20261116",
+    "98cd20cbf91ceffc777012a4ec29691b5b8acdcb31d76b6d04f8e4e01f814bdc",
+    "4875b0803d728896e6b4257a834ce5d9782ef5aa4feba758a93e03d0548e0cb3"
+  ],
+  "apps/gateway/test/method-check-worker.test.ts": [
+    "s10-method-check-factory-fix-20261116",
+    "ac224f7d0a811d16c60a60c705b3653abb540c90fa209f167ee8dee61dad2452",
+    "2133d6791a819e514a1dc7c215e6f85c4e7eeb6206977b5858f3d1b87197815b"
+  ]
+}

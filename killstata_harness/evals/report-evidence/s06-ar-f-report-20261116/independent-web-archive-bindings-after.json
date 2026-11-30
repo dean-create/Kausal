@@ -1,0 +1,8 @@
+{
+  "bootstrap": "ce9f34c29092374c0f5be388332fa4140e94b993ec6bfdaa458f3da147710fc5",
+  "archive": "70d2e7cbc30e4040a0ef99aab31590eb762fe1a260b8dc8e9a6de53c7ed050dd",
+  "version": 2,
+  "kind": "arci",
+  "bindings": "passed",
+  "subprocesses": 0
+}

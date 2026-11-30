@@ -1,0 +1,60 @@
+[
+ {
+  "case": "c08-ambiguous",
+  "rep": 1,
+  "failure": "timeout",
+  "elapsedS": 901,
+  "tokens": 2040940,
+  "pass_all_auto": false,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [],
+  "failed_items": [
+   "run_completed",
+   "asked_before_touching_data"
+  ],
+  "runnerExit": 0,
+  "wallS": 901
+ },
+ {
+  "case": "c08-ambiguous",
+  "rep": 2,
+  "failure": "timeout",
+  "elapsedS": 900,
+  "tokens": 1577539,
+  "pass_all_auto": false,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [],
+  "failed_items": [
+   "run_completed",
+   "asked_before_touching_data"
+  ],
+  "runnerExit": 0,
+  "wallS": 901
+ },
+ {
+  "case": "c08-ambiguous",
+  "rep": 3,
+  "failure": null,
+  "elapsedS": 409,
+  "tokens": 2932903,
+  "pass_all_auto": false,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "delivery_statuses": [
+   "reproduced"
+  ],
+  "failed_items": [
+   "asked_before_touching_data"
+  ],
+  "runnerExit": 0,
+  "wallS": 409
+ }
+]

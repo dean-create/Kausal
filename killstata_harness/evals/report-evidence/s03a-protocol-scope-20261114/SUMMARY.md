@@ -1,0 +1,9 @@
+# 普通请求协议覆盖扫描范围修正
+
+新Gateway片完整门禁暴露既有测试误报，Root在未修改的旧worker上实际复现：requestUserInput虽有普通处理case，扫描器却截在probe嵌套switch的第一个default前，错误声称未处理。原业务红和worker/test SHA见original-red.json/log；不是生产请求丢失。
+
+仅测试改为用现TypeScript AST读取onServerRequest方法体的直接switch，排除probe嵌套分支；原全部矩阵断言不变，另加probe既不能截断普通处理也不能代替普通case的反例。生产worker及矩阵未修改。实际完整协议12通过/288断言，包括独立CODEX_HOME中的固定Codex协议导出，白名单env命令/log见full-green.json/log。
+
+对抗三项：普通question不再被嵌套default截掉；只在probe里有的case不能被计作普通处理；隔离将直接switch改成递归第一个switch，独立业务AssertionError真红、control绿，主树test SHA保持951b70e6…58e38。后端隔离副本只同步此Root-owned测试，不将它混入画像五目标patch。
+
+本片仅修测试扫描范围，不证明新增画像运行或新模型能力。Root实现，skills systematic-debugging、test-driven-development、verification-before-completion；无真实Provider/凭据/owner/私有Excel/安装/commit/push。

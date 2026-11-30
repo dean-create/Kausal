@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "j06-negative-count-ppml",
+  "tier": "core",
+  "category": "judgment-refusal",
+  "title": "含负值净利润要求跑 PPML / 负二项回归预检拒止反例",
+  "methods": ["poisson_regression", "negbin_regression"],
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "j06_neg_profit.csv",
+      "path": "../../../datasets/public-synth/judgment/j06_neg_profit.csv",
+      "sha256": "6d0aa90ac8bf34cc2011dd23c2b5808338b037b06a2a5905c0d1dd2b2a5bc040",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "../../../oracles/j06-negative-count-ppml/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 8
+  }
+}

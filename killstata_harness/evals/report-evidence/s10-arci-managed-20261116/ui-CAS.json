@@ -1,0 +1,18 @@
+{
+  "apps/gateway/src/results.ts": {
+    "sha256": "c34c1b4fed6fd99f715e839af687c3b3a9e19e218e2196ddcc72c20a71ec5991",
+    "bytes": 6392
+  },
+  "apps/web/src/components/Results.tsx": {
+    "sha256": "4002c09b5cedf13a4fb80a3e4ec329ceeba7c150a0b9e7c5c9abd6c8c5b0dcdf",
+    "bytes": 10408
+  },
+  "apps/gateway/test/results-ar-f-summary.test.ts": {
+    "sha256": "68b1d331c92c4fc60476b0ff1879f7e45ebc3c849be4c4b9ef6ead86923cff27",
+    "bytes": 7099
+  },
+  "apps/web/test/results-ar-f.test.ts": {
+    "sha256": "b636ac78d33bd3b52b89ad68413583248f17a81a168c49407bce3f2a5f954ba1",
+    "bytes": 5073
+  }
+}

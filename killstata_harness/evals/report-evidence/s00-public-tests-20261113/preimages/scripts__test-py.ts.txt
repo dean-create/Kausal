@@ -1,0 +1,9 @@
+// 在独立 Python 环境里运行引擎测试。
+import { spawnSync } from "node:child_process"
+import path from "node:path"
+import { pythonBin } from "../apps/gateway/src/env"
+const engine = path.resolve(import.meta.dir, "../engine")
+const r = spawnSync(pythonBin(), ["-m", "pytest", "tests", "-q", "-p", "no:cacheprovider", ...process.argv.slice(2)], {
+  cwd: engine, stdio: "inherit", env: { ...process.env, PYTHONPATH: path.join(engine, "src") },
+})
+process.exit(r.status ?? 1)

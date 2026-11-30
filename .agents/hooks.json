@@ -1,0 +1,11 @@
+{
+  "auto-prune-test-cache": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./.agents/skills/cache-hygiene/scripts/prune_cache.py --hook-stop",
+        "timeout": 30
+      }
+    ]
+  }
+}

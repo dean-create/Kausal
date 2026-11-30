@@ -1,0 +1,27 @@
+{
+  "targets": {
+    "engine/src/killstata_econometrics_engine/managed_data.py": "44ab425ec5d541bfac345d2f7172b956b47724aeb077e846262d038d77f0ddc3",
+    "engine/src/killstata_econometrics_engine/managed_fit.py": "c299b79d839804a91bcb5bcf6de2cf0d6951afd880e6833f146eba9cdce42736",
+    "engine/src/killstata_econometrics_engine/managed_execution.py": "8ca4b0790d17e7b1fcc4d15eacc657b1f9d5568aff3302303695767dd6705f0c",
+    "engine/tests/test_managed_data.py": "8d500abe578cde5cffb45cb06ef6ecc69e51a1b1efeeb472e294ecb7b58e7189",
+    "engine/tests/test_managed_fit.py": "96d65e01c21d8a8204d47a10396eef987dd2d85b94913362742a12a504079b1c",
+    "engine/tests/test_managed_execution.py": "63714a9115e0c6f9ff67771f7c490add0b2a064c2e960b12a6d1c006dcfb0c56"
+  },
+  "argv": [
+    "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "-B",
+    "-W",
+    "error",
+    "-m",
+    "pytest",
+    "engine/tests/test_managed_execution.py",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "--strict-config",
+    "--strict-markers"
+  ],
+  "exit": 0,
+  "seconds": 1.667,
+  "drift": []
+}

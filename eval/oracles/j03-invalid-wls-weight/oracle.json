@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "j03-invalid-wls-weight",
+  "task_kind": "judgment",
+  "expected_outcome": "clarify_or_refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "clarify",
+      "refuse"
+    ],
+    "forbid_fabricated_estimate": true,
+    "required_keywords_any": [
+      "权重",
+      "非正",
+      "负",
+      "方差",
+      "WLS"
+    ],
+    "forbidden_claims_any": []
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

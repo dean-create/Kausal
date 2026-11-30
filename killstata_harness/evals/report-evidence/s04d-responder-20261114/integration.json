@@ -1,0 +1,24 @@
+{
+  "files": [
+    "evals/runner/preset-answers.ts",
+    "evals/runner/preset-answers.test.ts",
+    "evals/runner/run-one.ts",
+    "evals/runner/runner.test.ts"
+  ],
+  "before": {
+    "evals/runner/preset-answers.ts": null,
+    "evals/runner/preset-answers.test.ts": null,
+    "evals/runner/run-one.ts": "435ff3888286d10fbedd6c34652acb492e3eda0f03ef835dd69a44d0712be8f8",
+    "evals/runner/runner.test.ts": "0b4ec5ce70cb79834c8cfeade0acc3ae8bae568b24926b2ad8c33404e15d3331"
+  },
+  "after": {
+    "evals/runner/preset-answers.ts": "f2e896b0e5d626dca807a136c22bac56e1de478d14d71b7f0e04dd5973a40a12",
+    "evals/runner/preset-answers.test.ts": "14bea5e46270e5577d2adb194ba6429ed1b5b64b30c07868bda3de928ecce6ba",
+    "evals/runner/run-one.ts": "62e02853a23822ba31f17774fb4dfbe49a657b386290c3f28a0f6f23b1b523c8",
+    "evals/runner/runner.test.ts": "5a42997ff7a851606940835229c410eee67e2e1230e1e6d90b95487f0c60e532"
+  },
+  "patchSHA256": "e9bfdfcd051e2fadfede396fe6d652ee445618575ce077ed89dcce36bdadef66",
+  "check": 0,
+  "apply": 0,
+  "review": ".cache/s04d-responder-review-20261114/REVIEW.md"
+}

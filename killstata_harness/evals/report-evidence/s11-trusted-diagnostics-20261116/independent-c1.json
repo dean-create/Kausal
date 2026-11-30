@@ -1,0 +1,91 @@
+[
+  {
+    "case": "trusted-RPC",
+    "counts": {
+      "questions": 0,
+      "answersReceived": 0,
+      "localApprovals": 0,
+      "localRefusals": 0,
+      "gatewayTools": 8,
+      "gatewayToolFailures": 2,
+      "commands": 0,
+      "failedCommands": 0,
+      "cancelRequested": 0,
+      "cancelAcknowledged": 0,
+      "cancelCompleted": 0,
+      "upstreamObserved": 0,
+      "upstreamAttempts": 0,
+      "upstreamKnown": 0,
+      "upstreamUnknown": 0,
+      "apiParameterRejects": 1,
+      "trustedStateReads": 4,
+      "repeatedTrustedStateReads": 1,
+      "upstreamOutputLimits": 0
+    },
+    "reads": 4,
+    "actualCodePoints": 2,
+    "UTF16Length": 3,
+    "cancelledReplyWritten": false,
+    "rpcCalls": 0
+  },
+  {
+    "case": "length-without-usage",
+    "fetches": 1,
+    "reserves": 1,
+    "settled": [
+      {
+        "outcome": "incomplete",
+        "usage": null
+      }
+    ],
+    "counts": {
+      "questions": 0,
+      "answersReceived": 0,
+      "localApprovals": 0,
+      "localRefusals": 0,
+      "gatewayTools": 0,
+      "gatewayToolFailures": 0,
+      "commands": 0,
+      "failedCommands": 0,
+      "cancelRequested": 0,
+      "cancelAcknowledged": 0,
+      "cancelCompleted": 0,
+      "upstreamObserved": 1,
+      "upstreamAttempts": 1,
+      "upstreamKnown": 0,
+      "upstreamUnknown": 1,
+      "apiParameterRejects": 0,
+      "trustedStateReads": 0,
+      "repeatedTrustedStateReads": 0,
+      "upstreamOutputLimits": 1
+    },
+    "reportedTokens": null,
+    "consumption": {
+      "input": null,
+      "output": null,
+      "total": null,
+      "cachedInput": null
+    },
+    "legacyCounts": {
+      "questions": 0,
+      "answersReceived": 0,
+      "localApprovals": 0,
+      "localRefusals": 0,
+      "gatewayTools": 0,
+      "gatewayToolFailures": 0,
+      "commands": 0,
+      "failedCommands": 0,
+      "cancelRequested": 0,
+      "cancelAcknowledged": 0,
+      "cancelCompleted": 0,
+      "upstreamObserved": 0,
+      "upstreamAttempts": 0,
+      "upstreamKnown": 0,
+      "upstreamUnknown": 0,
+      "apiParameterRejects": null,
+      "trustedStateReads": null,
+      "repeatedTrustedStateReads": null,
+      "upstreamOutputLimits": null
+    }
+  }
+]

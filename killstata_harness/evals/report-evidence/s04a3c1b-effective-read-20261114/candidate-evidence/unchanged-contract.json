@@ -1,0 +1,12 @@
+{
+  "_read_xlsx": true,
+  "_read_xls": true,
+  "_read_spreadsheetml": true,
+  "_read_delimited": true,
+  "_trim": true,
+  "_names": true,
+  "_convert": true,
+  "sniff_format": true,
+  "confirmed_spec": true,
+  "read_table_signature": true
+}

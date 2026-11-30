@@ -1,0 +1,56 @@
+[
+  {
+    "name": "related-final",
+    "exitCode": 0,
+    "command": [
+      "/usr/bin/env",
+      "-i",
+      "HOME=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/home",
+      "TMPDIR=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/.cache/tmp",
+      "PATH=/Users/cw/.bun/bin:/opt/homebrew/bin:/Users/cw/.killstata-harness/runtime/venv/bin:/usr/bin:/bin",
+      "KILLSTATA_PYTHON=/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/packages/codex-client/test/identity.test.ts",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/packages/codex-client/test/identity-init.test.ts",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/packages/codex-client/test/process-env.test.ts",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/packages/codex-client/test/catalog-metadata.test.ts",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/apps/gateway/test/worker-initialization.test.ts",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/apps/gateway/test/usage-worker-order.test.ts",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/apps/gateway/test/codex-home-declarations.test.ts"
+    ]
+  },
+  {
+    "name": "gateway-settings-final",
+    "exitCode": 0,
+    "command": [
+      "/usr/bin/env",
+      "-i",
+      "HOME=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/home",
+      "TMPDIR=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/.cache/tmp",
+      "PATH=/Users/cw/.bun/bin:/opt/homebrew/bin:/Users/cw/.killstata-harness/runtime/venv/bin:/usr/bin:/bin",
+      "KILLSTATA_PYTHON=/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/apps/gateway/test/settings.test.ts"
+    ]
+  },
+  {
+    "name": "types-final",
+    "exitCode": 0,
+    "command": [
+      "/usr/bin/env",
+      "-i",
+      "HOME=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/home",
+      "TMPDIR=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/source/.cache/tmp",
+      "PATH=/Users/cw/.bun/bin:/opt/homebrew/bin:/Users/cw/.killstata-harness/runtime/venv/bin:/usr/bin:/bin",
+      "KILLSTATA_PYTHON=/Users/cw/.killstata-harness/runtime/venv/bin/python",
+      "/opt/homebrew/bin/node",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/typescript/bin/tsc",
+      "-p",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c2-worker-init-20261114/tsconfig.json"
+    ]
+  }
+]

@@ -1,0 +1,136 @@
+{
+  "schema": "synthetic_text_transport_result",
+  "version": 1,
+  "authorizationRef": "user-token-pool-2026-11-14",
+  "scope": "real",
+  "startedAt": "2026-11-14T13:40:43.275Z",
+  "provider": "zhipu",
+  "model": "GLM-5.3-Flash",
+  "baseURL": "https://api.scnet.cn/api/llm/v1",
+  "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+  "bindingId": "5dfc408b211bc2897b1458f6d2b19e8df0333c7114568741d523ff7be04483b7",
+  "runtime": {
+    "availability": "available",
+    "mode": "dev_source",
+    "adapterDigest": "06b444f16569bf02c7961617c214cca23f5a0159ede55bf3f5d33f54bfd5c4dd",
+    "codexDigest": "dec9fe8031365ac9ae165473e2214edfc228e73b4598742f1e03baf26ca614a8",
+    "codexVersion": "0.166.0",
+    "bunVersion": "1.3.14"
+  },
+  "manifestSha256": "54f1c8e68fafea43ba3e97877aa1efeb76b504285accee58462134a214587f16",
+  "actualUpstreamRequests": 1,
+  "keyReads": 1,
+  "status": "completed",
+  "failureCode": null,
+  "cancelled": false,
+  "cleanup": {
+    "worker": "exited",
+    "adapter": "closed",
+    "confirmed": true
+  },
+  "score": {
+    "scorer": "synthetic-text-transport/v1",
+    "scope": "text_reply_transport_only",
+    "pass": true,
+    "researchCorrectness": "NOT_EVALUATED",
+    "fullFourProbes": "NOT_RUN"
+  },
+  "evidenceLimits": [
+    "text_reply_transport_only",
+    "not_research_correctness",
+    "not_full_four_probes",
+    "not_DeepSeek_acceptance"
+  ],
+  "operatorRuntime": {
+    "python": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "pythonRealpath": "/Users/cw/.killstata-harness/runtime/python/cpython-3.12.13-macos-aarch64-none/bin/python3.12",
+    "venvRoot": "/Users/cw/.killstata-harness/runtime/venv",
+    "runtimeDirectory": "/Users/cw/.killstata-harness/runtime"
+  },
+  "dependencies": {
+    "fflate": {
+      "version": "0.8.2",
+      "entry": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/real-glm-smoke-prepare-20261114/Snapshot-20261114-02/apps/gateway/node_modules/fflate/esm/index.mjs",
+      "sha256": "b71c2efc7bbd3379c883bc59223c53f5ddb47a6db4f01adb19675b213bed0e9c"
+    }
+  },
+  "workerPid": 2806,
+  "adapterURL": "http://127.0.0.1:61357/v1",
+  "threadId": "01a1da49-fb09-7051-93a3-80ca27227f04",
+  "probeRefusal": null,
+  "reply": "KSPROBE_OK",
+  "replySha256": "f4ca743e10ed388fdb5ec9050c89f20868578329f1afdfe038d292ee6fd0777a",
+  "replyBytes": 10,
+  "budget": {
+    "ownerId": "harness-local-web-2026-11-13",
+    "limit": null,
+    "seq": 3,
+    "knownSpent": 3493,
+    "outstandingReservation": 0,
+    "availableTokens": null,
+    "blocked": false,
+    "blockedReasons": [],
+    "requestCount": 1,
+    "batches": [
+      {
+        "batchId": "scnet-glm-text-smoke-20261114",
+        "manifestSha256": "54f1c8e68fafea43ba3e97877aa1efeb76b504285accee58462134a214587f16",
+        "approvalRef": "user-token-pool-2026-11-14",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "maxRequests": 1,
+        "maxInputBytes": 1000000,
+        "maxOutputTokens": 512,
+        "reservationTokens": 1000512,
+        "usedRequests": 1
+      }
+    ],
+    "requests": [
+      {
+        "requestId": "a6dd546c-fb28-4c2c-96c7-e408aca6356b",
+        "batchId": "scnet-glm-text-smoke-20261114",
+        "experimentId": "scnet-glm-text-smoke-20261114:64a92f095c2f4bf8",
+        "role": "primary",
+        "model": "GLM-5.3-Flash",
+        "endpointId": "endpoint:6dd8c2d7786e649dab4b6b847f153bb2a5a68a3f008d28680fa9709e30bc9798",
+        "inputBytes": 13664,
+        "maxOutputTokens": 512,
+        "reservationTokens": 1000512,
+        "seq": 2,
+        "status": "completed",
+        "settlement": {
+          "outcome": "completed",
+          "usage": {
+            "input": 3486,
+            "output": 7,
+            "total": 3493,
+            "cachedInput": 0,
+            "reasoningOutput": 0
+          },
+          "seq": 3
+        }
+      }
+    ]
+  },
+  "reservedRequestsThisRun": 1,
+  "usageKnown": true,
+  "usage": [
+    {
+      "requestId": "a6dd546c-fb28-4c2c-96c7-e408aca6356b",
+      "status": "completed",
+      "settlement": {
+        "outcome": "completed",
+        "usage": {
+          "input": 3486,
+          "output": 7,
+          "total": 3493,
+          "cachedInput": 0,
+          "reasoningOutput": 0
+        },
+        "seq": 3
+      },
+      "reservationTokens": 1000512
+    }
+  ],
+  "finishedAt": "2026-11-14T13:40:51.469Z"
+}

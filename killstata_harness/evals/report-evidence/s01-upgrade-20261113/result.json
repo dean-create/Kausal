@@ -1,0 +1,107 @@
+{
+  "status": "passed",
+  "node": "v26.5.0",
+  "platform": "darwin",
+  "fixture": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-tYJp76",
+  "install": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-tYJp76/独立 install",
+  "data": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-cli-web-tYJp76/研究 data",
+  "cliSha256": "37cf72f548eadebee53ed16edc729a5b380ae560cd8fc3878a55032026d42e0a",
+  "stages": [
+    {
+      "label": "01-old-release",
+      "launcherPid": 56589,
+      "ready": true,
+      "outcome": {
+        "code": 0,
+        "signal": null
+      },
+      "processGroup": 56636,
+      "remainingProcesses": [],
+      "runLockPresent": false,
+      "researchFiles": 47,
+      "researchChanged": [],
+      "current": {
+        "schema": "killstata_current",
+        "version": 1,
+        "releaseId": "4a29ac0ec516e2d1f11c0f3a3ebb4570b7de377ad93a5805c9abce5e48870131",
+        "environmentId": "8d0a331238d4009a67ecd74f33f32f827baa8efea3ff5eb8a2a6b75b4ee6c48b",
+        "activatedAt": "2026-11-13T19:50:43.060Z",
+        "previous": {
+          "releaseId": "f26cade4710cc59f9b0740527cd330b4c4b27b1bd29ab975d0014c072f0d06bd",
+          "environmentId": "8d0a331238d4009a67ecd74f33f32f827baa8efea3ff5eb8a2a6b75b4ee6c48b"
+        }
+      }
+    },
+    {
+      "label": "02-rollback",
+      "launcherPid": 56642,
+      "ready": true,
+      "outcome": {
+        "code": 0,
+        "signal": null
+      },
+      "processGroup": 56660,
+      "remainingProcesses": [],
+      "runLockPresent": false,
+      "researchFiles": 47,
+      "researchChanged": [],
+      "current": {
+        "schema": "killstata_current",
+        "version": 1,
+        "releaseId": "f26cade4710cc59f9b0740527cd330b4c4b27b1bd29ab975d0014c072f0d06bd",
+        "environmentId": "8d0a331238d4009a67ecd74f33f32f827baa8efea3ff5eb8a2a6b75b4ee6c48b",
+        "activatedAt": "2026-11-13T19:50:47.364Z",
+        "previous": {
+          "releaseId": "4a29ac0ec516e2d1f11c0f3a3ebb4570b7de377ad93a5805c9abce5e48870131",
+          "environmentId": "8d0a331238d4009a67ecd74f33f32f827baa8efea3ff5eb8a2a6b75b4ee6c48b"
+        }
+      }
+    },
+    {
+      "label": "03-bad-start",
+      "launcherPid": 56666,
+      "ready": false,
+      "outcome": {
+        "code": 1,
+        "signal": null
+      },
+      "processGroup": null,
+      "remainingProcesses": [],
+      "runLockPresent": false,
+      "researchFiles": 47,
+      "researchChanged": [],
+      "current": {
+        "schema": "killstata_current",
+        "version": 1,
+        "releaseId": "f26cade4710cc59f9b0740527cd330b4c4b27b1bd29ab975d0014c072f0d06bd",
+        "environmentId": "8d0a331238d4009a67ecd74f33f32f827baa8efea3ff5eb8a2a6b75b4ee6c48b",
+        "activatedAt": "2026-11-13T19:50:47.364Z",
+        "previous": {
+          "releaseId": "4a29ac0ec516e2d1f11c0f3a3ebb4570b7de377ad93a5805c9abce5e48870131",
+          "environmentId": "8d0a331238d4009a67ecd74f33f32f827baa8efea3ff5eb8a2a6b75b4ee6c48b"
+        }
+      }
+    }
+  ],
+  "badCandidate": "18f0bc40c1221e8234c08a08d2510385a8ec3cf2b86b8e5a7dace26db28c66a9",
+  "badCandidateCurrentUnchanged": true,
+  "researchFileCount": 47,
+  "researchChanged": [],
+  "sourceChanged": [],
+  "oldReleaseChanged": [],
+  "newReleaseChanged": [],
+  "upstreamCalls": 0,
+  "realProviderCalls": 0,
+  "finalCurrent": {
+    "schema": "killstata_current",
+    "version": 1,
+    "releaseId": "f26cade4710cc59f9b0740527cd330b4c4b27b1bd29ab975d0014c072f0d06bd",
+    "environmentId": "8d0a331238d4009a67ecd74f33f32f827baa8efea3ff5eb8a2a6b75b4ee6c48b",
+    "activatedAt": "2026-11-13T19:50:47.364Z",
+    "previous": {
+      "releaseId": "4a29ac0ec516e2d1f11c0f3a3ebb4570b7de377ad93a5805c9abce5e48870131",
+      "environmentId": "8d0a331238d4009a67ecd74f33f32f827baa8efea3ff5eb8a2a6b75b4ee6c48b"
+    }
+  },
+  "runLockPresent": false
+}

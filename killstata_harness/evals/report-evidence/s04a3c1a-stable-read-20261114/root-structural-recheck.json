@@ -1,0 +1,8 @@
+{
+  "changedProtocolFunctions": [
+    "_execution_snapshot"
+  ],
+  "sharedBodyExactAST": true,
+  "candidateFilesStillPinned": true,
+  "actualTreeUnchangedFromCandidateBaseline": true
+}

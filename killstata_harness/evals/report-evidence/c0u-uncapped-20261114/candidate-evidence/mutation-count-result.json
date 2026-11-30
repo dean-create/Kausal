@@ -1,0 +1,21 @@
+{
+  "command": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./evals/runner/experiment-uncapped.test.ts",
+    "--test-name-pattern",
+    "null factory\u8d8510M"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0u-uncapped-20261114/harness",
+  "environment": {
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0u-uncapped-20261114/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/c0u-uncapped-20261114/tmp",
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 1,
+  "seconds": 0.034,
+  "realProviderRequests": 0,
+  "realCodexCLI": 0
+}

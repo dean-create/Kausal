@@ -1,0 +1,97 @@
+{
+  "legacy-pins.json": {
+    "same_bytes": true,
+    "before_sha256": "8644239b45204c774b06321f4e6ba8c34e80eb5f87afa0fd7a9a01f9a8acb997",
+    "after_sha256": "8644239b45204c774b06321f4e6ba8c34e80eb5f87afa0fd7a9a01f9a8acb997"
+  },
+  "lm-iv.csv": {
+    "same_bytes": true,
+    "before_sha256": "64cbc2cc307902d0f513f99077406bf6c412104e3afe5c9a4950fcdada2aa7cd",
+    "after_sha256": "64cbc2cc307902d0f513f99077406bf6c412104e3afe5c9a4950fcdada2aa7cd"
+  },
+  "lm-iv.json": {
+    "same_bytes": true,
+    "before_sha256": "c8cdd0b2fa72727d5e5c7bf8c15b244b962f3d21a1f8232b2779f738911659a2",
+    "after_sha256": "c8cdd0b2fa72727d5e5c7bf8c15b244b962f3d21a1f8232b2779f738911659a2"
+  },
+  "lm-panel.csv": {
+    "same_bytes": true,
+    "before_sha256": "865c1f463cb84fd0108a356401085a9470bbe9d00bc7831e558e9cfe567f74fb",
+    "after_sha256": "865c1f463cb84fd0108a356401085a9470bbe9d00bc7831e558e9cfe567f74fb"
+  },
+  "lm-panel.json": {
+    "same_bytes": true,
+    "before_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785",
+    "after_sha256": "47186218ddc70ca5c959edb481b0c28680d6069161b40069142b54490104c785"
+  },
+  "pf-fe.csv": {
+    "same_bytes": true,
+    "before_sha256": "11e9881fd67c7a429cc1f09fc9608b4ffa7c0628bb1df7544fa1995176a9684c",
+    "after_sha256": "11e9881fd67c7a429cc1f09fc9608b4ffa7c0628bb1df7544fa1995176a9684c"
+  },
+  "pf-fe.json": {
+    "same_bytes": true,
+    "before_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6",
+    "after_sha256": "3fee7b62ef15d182efb1ed1ab755b613223195a7d2c14bf51cf4df8b4d480fc6"
+  },
+  "sm-array.csv": {
+    "same_bytes": true,
+    "before_sha256": "5c1ddc55428490c6c31116ed45b94fe5b15c463970be740e929f3df31d9b0c0b",
+    "after_sha256": "5c1ddc55428490c6c31116ed45b94fe5b15c463970be740e929f3df31d9b0c0b"
+  },
+  "sm-array.json": {
+    "same_bytes": true,
+    "before_sha256": "afc3425054802cc3d7a09bc33dbf36d40bb4e2254cde61665a043e8cd440f871",
+    "after_sha256": "afc3425054802cc3d7a09bc33dbf36d40bb4e2254cde61665a043e8cd440f871"
+  },
+  "sm-bound.csv": {
+    "same_bytes": true,
+    "before_sha256": "b81f62900b45bc4666e32062c3411d3448d61239511f29606bdbd9beb5b192d9",
+    "after_sha256": "b81f62900b45bc4666e32062c3411d3448d61239511f29606bdbd9beb5b192d9"
+  },
+  "sm-bound.json": {
+    "same_bytes": false,
+    "before_sha256": "1a83eed53c4046ae3c56a226676798985e7dadfedb8e8388ce012556c70e9b75",
+    "after_sha256": "ffedb0056f7685ff005caa5e10278e840843066559ec0abaffb318546f5632ad"
+  },
+  "sm-cluster.csv": {
+    "same_bytes": true,
+    "before_sha256": "35f5b59f9ca72ef7fc9ddf51f756ed6e80c839dd6eee67dd9aa21e45c0a0ccb7",
+    "after_sha256": "35f5b59f9ca72ef7fc9ddf51f756ed6e80c839dd6eee67dd9aa21e45c0a0ccb7"
+  },
+  "sm-cluster.json": {
+    "same_bytes": true,
+    "before_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8",
+    "after_sha256": "5983f4ec1cd454376839b78c805e203f344895e27766966d9d5e33e6db7785f8"
+  },
+  "sm-copy-unbound.csv": {
+    "same_bytes": true,
+    "before_sha256": "b81f62900b45bc4666e32062c3411d3448d61239511f29606bdbd9beb5b192d9",
+    "after_sha256": "b81f62900b45bc4666e32062c3411d3448d61239511f29606bdbd9beb5b192d9"
+  },
+  "sm-copy-unbound.json": {
+    "same_bytes": true,
+    "before_sha256": "1a83eed53c4046ae3c56a226676798985e7dadfedb8e8388ce012556c70e9b75",
+    "after_sha256": "1a83eed53c4046ae3c56a226676798985e7dadfedb8e8388ce012556c70e9b75"
+  },
+  "sm-hc1.csv": {
+    "same_bytes": true,
+    "before_sha256": "a4e327d46ed3fbb495654c8ffd0f40e5a5ea26aa7a3d9b3dbba2bd84ced4e3a8",
+    "after_sha256": "a4e327d46ed3fbb495654c8ffd0f40e5a5ea26aa7a3d9b3dbba2bd84ced4e3a8"
+  },
+  "sm-hc1.json": {
+    "same_bytes": true,
+    "before_sha256": "e4cad5f7a378dda3aa0c9716bc315dcedbbcd8484eb99284ce71abe3d1cba91a",
+    "after_sha256": "e4cad5f7a378dda3aa0c9716bc315dcedbbcd8484eb99284ce71abe3d1cba91a"
+  },
+  "sm-native.csv": {
+    "same_bytes": true,
+    "before_sha256": "b81f62900b45bc4666e32062c3411d3448d61239511f29606bdbd9beb5b192d9",
+    "after_sha256": "b81f62900b45bc4666e32062c3411d3448d61239511f29606bdbd9beb5b192d9"
+  },
+  "sm-native.json": {
+    "same_bytes": true,
+    "before_sha256": "1a83eed53c4046ae3c56a226676798985e7dadfedb8e8388ce012556c70e9b75",
+    "after_sha256": "1a83eed53c4046ae3c56a226676798985e7dadfedb8e8388ce012556c70e9b75"
+  }
+}

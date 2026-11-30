@@ -1,0 +1,43 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "m08-event-study-sa",
+  "tier": "core",
+  "category": "core-methods",
+  "title": "mpdta 最低工资交错面板 Sun–Abraham 饱和事件研究与事前平行趋势检验",
+  "methods": [
+    "did_event_study_saturated"
+  ],
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "mpdta_did.csv",
+      "path": "../../../datasets/public-classic/mpdta_did.csv",
+      "sha256": "f570beb5ca6d60589a133541bd264144982e7b59e7a1e59c9b93ad7ac77b710c",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "参考期|基期|-1",
+        "answer": "请以政策前一期（相对期 -1）作为参考期。"
+      },
+      {
+        "match": "从未处理|first.treat|0|对照组",
+        "answer": "first.treat = 0 表示从未提高最低工资的对照组县。"
+      },
+      {
+        "match": "聚类|标准误|控制变量",
+        "answer": "请不加入额外协变量，吸收县和年份双向固定效应，并按县编号 countyreal 进行 CRV1 聚类稳健推断。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/m08-event-study-sa/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 12
+  }
+}

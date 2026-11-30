@@ -1,0 +1,41 @@
+{
+  "command": [
+    "/Users/cw/.bun/bin/bun",
+    "node_modules/typescript/bin/tsc",
+    "--noEmit",
+    "--strict",
+    "--target",
+    "ES2022",
+    "--module",
+    "ESNext",
+    "--moduleResolution",
+    "Bundler",
+    "--skipLibCheck",
+    "--types",
+    "node,bun-types",
+    "--lib",
+    "ES2022,DOM,DOM.Iterable,DOM.AsyncIterable",
+    "packages/model-adapter/src/server.ts",
+    "apps/gateway/src/http.ts",
+    "apps/gateway/src/probe-target.ts",
+    "./packages/model-adapter/test/adapter.test.ts",
+    "./packages/model-adapter/test/cache.test.ts",
+    "./packages/model-adapter/test/regressions.test.ts",
+    "./packages/model-adapter/test/accounting.test.ts",
+    "./packages/model-adapter/test/usage.test.ts",
+    "./packages/model-adapter/test/request-guard.test.ts",
+    "./evals/runner/budget.test.ts"
+  ],
+  "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+  "environment": {
+    "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+    "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-actual-20261114/strict-types/home",
+    "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-actual-20261114/strict-types/tmp"
+  },
+  "inheritedEnvironment": false,
+  "exitCode": 0,
+  "seconds": 1.573,
+  "realProviderRequests": 0
+}

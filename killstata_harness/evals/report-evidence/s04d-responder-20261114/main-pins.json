@@ -1,0 +1,8 @@
+{
+  "evals/runner/experiment.ts": "a383b7fef1722443d3ec6ef32e2bce71b81de172f67cb3098a6a98e36d366b9a",
+  "evals/runner/experiment-score-v2.test.ts": "526b039b4038b3daf2aafc255f1083fdef7459646bc4af18b3990ab29a2eef62",
+  "evals/runner/preset-answers.ts": "f2e896b0e5d626dca807a136c22bac56e1de478d14d71b7f0e04dd5973a40a12",
+  "evals/runner/preset-answers.test.ts": "14bea5e46270e5577d2adb194ba6429ed1b5b64b30c07868bda3de928ecce6ba",
+  "evals/runner/run-one.ts": "62e02853a23822ba31f17774fb4dfbe49a657b386290c3f28a0f6f23b1b523c8",
+  "evals/runner/runner.test.ts": "5e5e708577811eaae77017c320ab75483506e416047209d37ee25ddc60d38290"
+}

@@ -1,0 +1,21 @@
+{
+  "patchSHA256": "88542493750ea7ae66ff99721d0e21f0ab178856a791e6f515b20a8a073f916e",
+  "targets": [
+    {
+      "target": "engine/src/killstata_econometrics_engine/managed_preview.py",
+      "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s05-preview-entry-impl-20261114/source/engine/src/killstata_econometrics_engine/managed_preview.py",
+      "before": null,
+      "afterSHA256": "bdfbca1305da6f02310c6ab6e6b57f1d231ecdf896dd563cbd044e9b3d8145b0",
+      "bytes": 4491
+    },
+    {
+      "target": "engine/tests/test_managed_preview.py",
+      "candidate": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s05-preview-entry-impl-20261114/source/engine/tests/test_managed_preview.py",
+      "before": null,
+      "afterSHA256": "f54e7425cb42a0f61cdbf13e924ac3a25ab450c1004d3491d443cd7f5d19a9a4",
+      "bytes": 9807
+    }
+  ],
+  "check": 0,
+  "apply": 0
+}

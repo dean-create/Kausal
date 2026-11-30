@@ -1,0 +1,18 @@
+{
+  "evals/cases/c07-hetero/case.json": "c73d64c00ba07b2cd674158cd6daa60d132a60477f05908685c2a89b10fc2bb0",
+  "evals/cases/c01-describe/case.json": "faec49ead4410a79376f011e70f9d317550d65e375580c1a7ae47ea7aad9a1fe",
+  "evals/cases/c13-dirty-merge/case.json": "2ec03558c0c25a24dde15d169f89d867cb0f14987998899dce2771b3c324f851",
+  "evals/cases/c06-iv/case.json": "29b9e70b07b914cfbbc6b13e4fb0846cffa58295bf249cc7c4b0d3d30ce2d523",
+  "evals/cases/c14-dirty-units/case.json": "918445ca632feb69a58b6ef1fe4320559402e049541cb311a84f0d4f71276590",
+  "evals/cases/c12-dirty-periods/case.json": "48da4943f2f41364e3a06eacd932ffd57363d028b9f11a0d88936bb6a72ba0cc",
+  "evals/cases/c11-excel-yearbook/case.json": "223b720c86c483e7616ac30592a366bdd033b066e4dce9717b78053abe6becf6",
+  "evals/cases/c03-twfe/case.json": "102bb599ff7409f4f73944930c2859aa9c1bc2074e52d9e722289bf8fe97749c",
+  "evals/cases/c09-defect/case.json": "78dbf804187892a23e7ff959100fa0d99cbe08e32beb6732242714759c344fd0",
+  "evals/cases/c05-did/case.json": "516ffc7ab881e9c732171efd56be6db2aa3ec717f621dbb0aa8abff8962dc254",
+  "evals/cases/c04-cluster-region/case.json": "76b3feed71f1a27647dbb5493298365959b0fc6f6888c6abcebdaaabc80ae7cb",
+  "evals/cases/c16-ar-ci/case.json": "4d45d17ad43a21eb846227e3e7ef4640bedcfbcddc7b80bdf927a4ac5c047633",
+  "evals/cases/c02-ols-robust/case.json": "e53ff7b62588cd26fbc541b2b698c85cc9503606679cc88018508194e020afb3",
+  "evals/cases/c10-excel-csmar/case.json": "a6ef8d79969d85fe0b1b7958349ede4c92b9dd9d540db7b6453b90fc65d15900",
+  "evals/cases/c15-ppml/case.json": "8e2b299884ee3a8278c7f22e9a9e3797d5992c5c23053cd1540201719a91fb9f",
+  "evals/cases/c08-ambiguous/case.json": "250eea46766e7f7f6350de38083d15926f43968187f8c32d7b59c982974cce74"
+}

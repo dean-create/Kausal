@@ -1,0 +1,16 @@
+{
+  "targets": {
+    "evals/runner/score-v2-source.ts": "f2db0b0e134ebee82586a2d288295caf1d8d188e5fc85018181dbf360c3c57e6",
+    "evals/runner/score-v2-source.test.ts": "61397372c997d51b1a5e9ceb5a3220679b131adf62535fb87af25c9b693a54b9"
+  },
+  "copy": "new files exact CAS before null",
+  "argv": [
+    "/Users/cw/.bun/bin/bun",
+    "--no-env-file",
+    "test",
+    "./evals/runner/score-v2-source.test.ts"
+  ],
+  "exit": 0,
+  "seconds": 0.206,
+  "drift": []
+}

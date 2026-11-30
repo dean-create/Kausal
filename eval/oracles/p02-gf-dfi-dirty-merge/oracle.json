@@ -1,0 +1,73 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "p02-gf-dfi-dirty-merge",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 9545,
+    "nobs_tolerance": 0,
+    "clusters": 415
+  },
+  "targets": [
+    {
+      "name": "绿色金融指数",
+      "metric": "coef",
+      "value": 306.11723851846256,
+      "se": 7.691249998612208,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "每百人互联网用户数",
+      "metric": "coef",
+      "value": 5.658146301065898,
+      "se": 0.12759888080400972,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "每百人移动电话用户数",
+      "metric": "coef",
+      "value": 1.8818021327266465,
+      "se": 0.1349245537050788,
+      "rel_tol": 0.001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "no_winsorize_dfi_index",
+      "metric": "绿色金融指数.coef",
+      "naive_value": 305.71944170974945,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "hc1_without_city_clustering",
+      "metric": "绿色金融指数.se",
+      "naive_value": 6.717590256321964,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "keep_qita_duplicate_region_year_keys",
+      "metric": "duplicate_key_rows",
+      "naive_value": 115,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols@0.60.0",
+    "impl_b": "linearmodels.PanelOLS@7.0+scipy.sparse_FWL_CRV1@1.18.1",
+    "max_abs_diff": 5.684341886080801e-13,
+    "max_rel_diff": 5.873096510721363e-15
+  }
+}

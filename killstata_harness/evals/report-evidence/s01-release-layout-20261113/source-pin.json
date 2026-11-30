@@ -1,0 +1,10 @@
+{
+  "head": "1e8fa9178142601b0edb5f40aef5e0eaba0014db",
+  "ownFiles": {
+    "scripts/release.ts": "8a48a4b1181849bc2cd2351d9a9a5d37c8bd21084cd6a7acb9d8a64a64a8bb39",
+    "scripts/release.test.ts": "210b7dfe62982e02ac734a68b1381c56e3af23e9b7fa5718b3fbd4fb92816073",
+    "docs/release-layout.md": "23fb0a67fb3725d78389c9446cd8d3023626fc04c8a803b38fedaf17910d3a4b"
+  },
+  "scope": "S01a1 local release directory only",
+  "providerCalls": 0
+}

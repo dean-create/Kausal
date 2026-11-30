@@ -1,0 +1,12 @@
+[
+  {
+    "name": "false-writable",
+    "exitCode": 1,
+    "detected": true
+  },
+  {
+    "name": "missing-cleanup",
+    "exitCode": 1,
+    "detected": true
+  }
+]

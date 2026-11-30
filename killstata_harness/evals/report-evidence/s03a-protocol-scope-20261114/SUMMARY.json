@@ -1,0 +1,60 @@
+{
+  "gates": [
+    {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-protocol-scope-20261114/control.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-protocol-scope-20261114/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-protocol-scope-20261114/tmp"
+      },
+      "exitCode": 0
+    },
+    {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-protocol-scope-20261114/mutant.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-protocol-scope-20261114/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-protocol-scope-20261114/tmp"
+      },
+      "exitCode": 1
+    },
+    {
+      "argv": [
+        "/Users/cw/.bun/bin/bun",
+        "--no-env-file",
+        "test",
+        "./apps/gateway/test/protocol-coverage.test.ts"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness",
+      "environment": {
+        "PATH": "/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+        "KILLSTATA_PYTHON": "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "KILLSTATA_RUNTIME_DIR": "/Users/cw/.killstata-harness/runtime",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-protocol-scope-20261114/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-protocol-scope-20261114/tmp"
+      },
+      "exitCode": 0
+    }
+  ],
+  "rootTestSHA256": "951b70e61f95011f8f32205e46136830d5bad416e175c819663a015958a58e38",
+  "productionWorkerChanged": false,
+  "remoteProviderRequests": 0,
+  "mutationBusinessAssertionFailed": true
+}

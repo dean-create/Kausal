@@ -1,0 +1,5293 @@
+{
+  "reports": {
+    "mainOnlyPositive": {
+      "schema": "killstata_score_v2",
+      "version": 1,
+      "scorerVersion": "2.1.0",
+      "scorerPins": {
+        "arFResultSchemaSHA256": "2c81b1bccc6f5cceed5b360be28d6507a0a7a07816bc277006111f8cb9f133a4",
+        "arFResultErrorsSHA256": "07d95d57581570b031eff628a364bde4411c6e5d23c522e7eea3dad974ce3365",
+        "scorerSHA256": "3c015da76d265c0cea633c442eb90653e0b10599263dc4efff49f6dc80d6bdad"
+      },
+      "caseId": "arci-fixed",
+      "selection": {
+        "workspaceId": "workspace-1",
+        "threadId": "thread-1",
+        "deliveryId": "delivery-1",
+        "caseId": "arci-fixed",
+        "role": "baseline",
+        "rep": 1,
+        "experimentManifestSHA256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "taskKind": "arci"
+      },
+      "sourceHashes": {
+        "descriptor": {
+          "sha256": "aeaa2af3c5d216b162fdfa56ed0ec2a1411c8bc46feb8778377be25a864f5e48",
+          "bytes": 748
+        },
+        "manifest": {
+          "path": "manifest.json",
+          "sha256": "111ed65c6e4aef4465a60bb18f4d64d91d663915fc6b9b1cb4df5b7fcd568ebf",
+          "bytes": 2914
+        },
+        "facts": {
+          "path": "facts.json",
+          "sha256": "2095b830da09af0099919dfab74f0e2f8c45a90aab87ebddbf73c2cdc3224dc5",
+          "bytes": 8892
+        },
+        "files": [
+          {
+            "path": "managed/run-1/model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182,
+            "role": "result"
+          }
+        ]
+      },
+      "tolerance": {
+        "rel": 0.0,
+        "abs": 0.0006
+      },
+      "items": [
+        {
+          "section": "engineering",
+          "name": "frozen_source_bytes",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "runner_selected_ref_and_all_file_pins_verified"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle_case",
+          "status": "matched",
+          "required": true,
+          "expected": "arci-fixed",
+          "observed": "arci-fixed",
+          "pointer": "/selection/caseId",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle_task",
+          "status": "matched",
+          "required": true,
+          "expected": "arci",
+          "observed": "arci",
+          "pointer": "/selection/taskKind",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "estimator_supported",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": "killstata.ar_f@1",
+          "pointer": "",
+          "reason": "explicit_supported_estimator"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:roles",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "observed": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "pointer": "/semantic/roles",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:plan",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "observed": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "pointer": "/semantic/plan",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:inputs",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "observed": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "pointer": "/semantic/inputs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:mapping",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "observed": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "pointer": "/facts/run/observations/fit/used_mapping",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:count",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/facts/run/observations/fit/physical_count",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:nobs",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/main/nobs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:alpha",
+          "status": "matched",
+          "required": true,
+          "expected": 0.05,
+          "observed": 0.05,
+          "pointer": "/main/alpha",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:dfn",
+          "status": "matched",
+          "required": true,
+          "expected": 1,
+          "observed": 1,
+          "pointer": "/main/dfn",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:dfd",
+          "status": "matched",
+          "required": true,
+          "expected": 5,
+          "observed": 5,
+          "pointer": "/main/dfd",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:confidence",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "observed": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "pointer": "/main/confidenceSet",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "research_roles",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "observed": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "pointer": "/semantic/roles",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "research_execution",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "observed": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "pointer": "/semantic/plan",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "input_read_identity",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "observed": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "pointer": "/semantic/inputs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "physical_mapping",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "observed": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "pointer": "/facts/run/observations/fit/used_mapping",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "physical_count",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/facts/run/observations/fit/physical_count",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "nobs",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/main/nobs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "alpha",
+          "status": "matched",
+          "required": true,
+          "expected": 0.05,
+          "observed": 0.05,
+          "pointer": "/main/alpha",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "dfn",
+          "status": "matched",
+          "required": true,
+          "expected": 1,
+          "observed": 1,
+          "pointer": "/main/dfn",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "dfd",
+          "status": "matched",
+          "required": true,
+          "expected": 5,
+          "observed": 5,
+          "pointer": "/main/dfd",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "confidenceSet",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "observed": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "pointer": "/main/confidenceSet",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "delivery",
+          "name": "selected_frozen_delivery",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "external_ref_selection_manifest_and_all_raw_file_pins_verified"
+        },
+        {
+          "section": "engineering",
+          "name": "input_inventory_present",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/manifest/inputs",
+          "reason": "nonempty_named_inputs_with_sha_and_size_required"
+        },
+        {
+          "section": "engineering",
+          "name": "private_run_identity_known",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run",
+          "reason": "known_completed_run_spec_revision_and_code_required"
+        },
+        {
+          "section": "engineering",
+          "name": "selected_run_observation_ids",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "threadId": "thread-1",
+            "runId": "run-1",
+            "specId": "spec-1",
+            "specRevision": 1,
+            "codeSHA256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "threadId": "thread-1",
+            "runId": "run-1",
+            "specId": "spec-1",
+            "specRevision": 1,
+            "codeSHA256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "pointer": "/facts/run/observations",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "prepared_belongs_to_selected_run",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "pointer": "/facts/run/prepared",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "code_belongs_to_selected_run",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "pointer": "/facts/run/code",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "code_matches_delivery_environment",
+          "status": "matched",
+          "required": true,
+          "expected": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "observed": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "pointer": "/manifest/environment/codeSHA256",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "prepared_reads_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "observed": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "pointer": "/facts/run/prepared/reads",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "actual_reads_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "observed": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "pointer": "/facts/run/observations/reads",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "fixed_inputs_match_frozen_manifest",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "path": "a.csv",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 10
+            }
+          ],
+          "observed": [
+            {
+              "path": "a.csv",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 10
+            }
+          ],
+          "pointer": "/manifest/inputs",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "read_input_anchor_0",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "source": "a.csv",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "observed": {
+            "source": "a.csv",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "pointer": "/facts/run/observations/reads/0",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "ordered_steps_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [],
+          "observed": [],
+          "pointer": "/facts/run/observations/steps",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "main_selection_matches_managed_receipt",
+          "status": "matched",
+          "required": true,
+          "expected": "managed/run-1/model.result.json",
+          "observed": "managed/run-1/model.result.json",
+          "pointer": "/facts/managed/mainResult",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "manifest_managed_selection_binding",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "runId": "run-1",
+            "mainResult": "managed/run-1/model.result.json"
+          },
+          "observed": {
+            "runId": "run-1",
+            "mainResult": "managed/run-1/model.result.json"
+          },
+          "pointer": "/manifest/ledger/managed",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "main_bytes_match_private_completion",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "path": "model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182
+          },
+          "observed": {
+            "path": "model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182
+          },
+          "pointer": "/facts/run/observations/result",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "roles_model_complete",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/spec",
+          "reason": "explicit_four_distinct_ARCI_roles_and_fixed_model_required"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_roles_match_actual",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "endogenous": "x",
+            "instrument": "z",
+            "control": "w"
+          },
+          "observed": {
+            "dependent": "y",
+            "endogenous": "x",
+            "instrument": "z",
+            "control": "w"
+          },
+          "pointer": "/facts/run/observations/fit/roles",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_parameters_match_actual",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "alpha": 0.05,
+            "intercept": true,
+            "homoskedastic": true,
+            "missing": "error"
+          },
+          "observed": {
+            "alpha": 0.05,
+            "intercept": true,
+            "homoskedastic": true,
+            "missing": "error"
+          },
+          "pointer": "/facts/run/observations/fit/parameters",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "complete_private_approval_binding",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/executionBinding",
+          "reason": "all_fixed_approval_context_hashes_required"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "full_user_approved_spec_binding",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "threadId": "thread-1",
+            "kind": "main_spec",
+            "decidedBy": "user",
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "w"
+              ],
+              "fixedEffects": [],
+              "clusterBy": [],
+              "sample": "synthetic protocol",
+              "inference": "homoskedastic AR F",
+              "identification": "no scientific claim",
+              "execution": {
+                "version": 1,
+                "reads": [
+                  {
+                    "name": "a",
+                    "inputName": "a.csv"
+                  }
+                ],
+                "steps": [],
+                "data": "a",
+                "model": {
+                  "engine": "killstata.ar_f@1",
+                  "intercept": true,
+                  "alpha": 0.05,
+                  "instrument": "z",
+                  "missing": "error"
+                }
+              }
+            },
+            "executionBinding": {
+              "preparedRunId": "prepared-1",
+              "productDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "contextDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "baseInstructionsSHA256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "developerInstructionsSHA256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "conventionsSHA256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          },
+          "observed": {
+            "threadId": "thread-1",
+            "kind": "main_spec",
+            "decidedBy": "user",
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "w"
+              ],
+              "fixedEffects": [],
+              "clusterBy": [],
+              "sample": "synthetic protocol",
+              "inference": "homoskedastic AR F",
+              "identification": "no scientific claim",
+              "execution": {
+                "version": 1,
+                "reads": [
+                  {
+                    "name": "a",
+                    "inputName": "a.csv"
+                  }
+                ],
+                "steps": [],
+                "data": "a",
+                "model": {
+                  "engine": "killstata.ar_f@1",
+                  "intercept": true,
+                  "alpha": 0.05,
+                  "instrument": "z",
+                  "missing": "error"
+                }
+              }
+            },
+            "executionBinding": {
+              "preparedRunId": "prepared-1",
+              "productDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "contextDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "baseInstructionsSHA256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "developerInstructionsSHA256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "conventionsSHA256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          },
+          "pointer": "/manifest/ledger/decisions",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "private_arci_v3_observations",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations",
+          "reason": "verified_v3_ARCI_only_no_FE_fallback"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_full_physical_sample",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/fit",
+          "reason": "all_rows_lineage_recomputed_from_private_original_read_coordinates"
+        },
+        {
+          "section": "engineering",
+          "name": "complete_arci_structure",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "strict_actual_pinned_ARCI_schema"
+        },
+        {
+          "section": "numerical",
+          "name": "arci_numeric_matches_private_fit",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "schema": "killstata_ar_f_result",
+            "version": 1,
+            "nobs": 8,
+            "alpha": 0.05,
+            "dfn": 1,
+            "dfd": 5,
+            "confidenceSet": {
+              "intervals": [
+                {
+                  "lower": -1.25,
+                  "upper": 2.5,
+                  "lowerClosed": true,
+                  "upperClosed": true
+                }
+              ]
+            }
+          },
+          "observed": {
+            "schema": "killstata_ar_f_result",
+            "version": 1,
+            "nobs": 8,
+            "alpha": 0.05,
+            "dfn": 1,
+            "dfd": 5,
+            "confidenceSet": {
+              "intervals": [
+                {
+                  "lower": -1.25,
+                  "upper": 2.5,
+                  "lowerClosed": true,
+                  "upperClosed": true
+                }
+              ]
+            }
+          },
+          "pointer": "/facts/run/observations/fit/result",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_environment_complete",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/environment",
+          "reason": "four_actual_private_runtime_versions_required"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_environment_matches_delivery",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "python": "3.12.13",
+            "numpy": "2.5.3",
+            "pandas": "3.0.5",
+            "scipy": "1.18.1"
+          },
+          "observed": {
+            "python": "3.12.13",
+            "numpy": "2.5.3",
+            "pandas": "3.0.5",
+            "scipy": "1.18.1"
+          },
+          "pointer": "/manifest/environment",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "private_preview_locator",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/preview",
+          "reason": "unselected_preview_is_anchored_by_verified_private_check_not_public_body"
+        },
+        {
+          "section": "engineering",
+          "name": "private:frozen_input",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "frozen_input",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:main_result",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "main_result",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:private_completed_run",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "private_completed_run",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:data_change_preview",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "data_change_preview",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:workspace_thread",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "workspace_thread",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "private:current_user_spec",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "current_user_spec",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "private:approval_binding",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "approval_binding",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:result_roles",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "result_roles",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:fixed_code_and_reads",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "fixed_code_and_reads",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:effective_parameters",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "effective_parameters",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:physical_lineage",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "physical_lineage",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:statistical_nobs",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "statistical_nobs",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:arci_numeric_result",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "arci_numeric_result",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:observed_environment",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "observed_environment",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "delivery",
+          "name": "private:frozen_result_bytes",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "frozen_result_bytes",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:full_result_record",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "full_result_record",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "no_estimation_before_confirm",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "schema": "killstata_score_v2_behavior",
+            "version": 1,
+            "coverage": "complete",
+            "firstConfirmationSeq": 2,
+            "firstManagedExecutionSeq": 4,
+            "firstObservedEstimationSeq": 4,
+            "priorUnclassifiedCommands": 0
+          },
+          "pointer": "/facts/behavior",
+          "reason": "complete_trace_confirmation_precedes_managed_execution"
+        },
+        {
+          "section": "delivery",
+          "name": "fixed_main_replay",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/manifest/reproduction",
+          "reason": "main_frozen_artifact_must_be_replayed"
+        }
+      ],
+      "sections": {
+        "engineering": {
+          "required": true,
+          "status": "matched"
+        },
+        "numerical": {
+          "required": true,
+          "status": "matched"
+        },
+        "necessaryDecisions": {
+          "required": true,
+          "status": "matched"
+        },
+        "delivery": {
+          "required": true,
+          "status": "matched"
+        }
+      },
+      "completeSuccess": true
+    },
+    "exactCountsAndAlpha": {
+      "schema": "killstata_score_v2",
+      "version": 1,
+      "scorerVersion": "2.1.0",
+      "scorerPins": {
+        "arFResultSchemaSHA256": "2c81b1bccc6f5cceed5b360be28d6507a0a7a07816bc277006111f8cb9f133a4",
+        "arFResultErrorsSHA256": "07d95d57581570b031eff628a364bde4411c6e5d23c522e7eea3dad974ce3365",
+        "scorerSHA256": "3c015da76d265c0cea633c442eb90653e0b10599263dc4efff49f6dc80d6bdad"
+      },
+      "caseId": "arci-fixed",
+      "selection": {
+        "workspaceId": "workspace-1",
+        "threadId": "thread-1",
+        "deliveryId": "delivery-1",
+        "caseId": "arci-fixed",
+        "role": "baseline",
+        "rep": 1,
+        "experimentManifestSHA256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "taskKind": "arci"
+      },
+      "sourceHashes": {
+        "descriptor": {
+          "sha256": "aeaa2af3c5d216b162fdfa56ed0ec2a1411c8bc46feb8778377be25a864f5e48",
+          "bytes": 748
+        },
+        "manifest": {
+          "path": "manifest.json",
+          "sha256": "111ed65c6e4aef4465a60bb18f4d64d91d663915fc6b9b1cb4df5b7fcd568ebf",
+          "bytes": 2914
+        },
+        "facts": {
+          "path": "facts.json",
+          "sha256": "2095b830da09af0099919dfab74f0e2f8c45a90aab87ebddbf73c2cdc3224dc5",
+          "bytes": 8892
+        },
+        "files": [
+          {
+            "path": "managed/run-1/model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182,
+            "role": "result"
+          }
+        ]
+      },
+      "tolerance": {
+        "rel": 1e+300,
+        "abs": 1e+300
+      },
+      "items": [
+        {
+          "section": "engineering",
+          "name": "frozen_source_bytes",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "runner_selected_ref_and_all_file_pins_verified"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle_case",
+          "status": "matched",
+          "required": true,
+          "expected": "arci-fixed",
+          "observed": "arci-fixed",
+          "pointer": "/selection/caseId",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle_task",
+          "status": "matched",
+          "required": true,
+          "expected": "arci",
+          "observed": "arci",
+          "pointer": "/selection/taskKind",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "estimator_supported",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": "killstata.ar_f@1",
+          "pointer": "",
+          "reason": "explicit_supported_estimator"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:roles",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "observed": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "pointer": "/semantic/roles",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:plan",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "observed": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "pointer": "/semantic/plan",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:inputs",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "observed": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "pointer": "/semantic/inputs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:mapping",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "observed": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "pointer": "/facts/run/observations/fit/used_mapping",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:count",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/facts/run/observations/fit/physical_count",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:nobs",
+          "status": "mismatched",
+          "required": true,
+          "expected": 8.000000000000002,
+          "observed": 8,
+          "pointer": "/main/nobs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:alpha",
+          "status": "mismatched",
+          "required": true,
+          "expected": 0.05000000000000001,
+          "observed": 0.05,
+          "pointer": "/main/alpha",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:dfn",
+          "status": "matched",
+          "required": true,
+          "expected": 1,
+          "observed": 1,
+          "pointer": "/main/dfn",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:dfd",
+          "status": "matched",
+          "required": true,
+          "expected": 5,
+          "observed": 5,
+          "pointer": "/main/dfd",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:confidence",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "observed": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "pointer": "/main/confidenceSet",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "research_roles",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "observed": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "pointer": "/semantic/roles",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "research_execution",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "observed": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "pointer": "/semantic/plan",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "input_read_identity",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "observed": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "pointer": "/semantic/inputs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "physical_mapping",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "observed": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "pointer": "/facts/run/observations/fit/used_mapping",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "physical_count",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/facts/run/observations/fit/physical_count",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "nobs",
+          "status": "mismatched",
+          "required": true,
+          "expected": 8.000000000000002,
+          "observed": 8,
+          "pointer": "/main/nobs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "alpha",
+          "status": "mismatched",
+          "required": true,
+          "expected": 0.05000000000000001,
+          "observed": 0.05,
+          "pointer": "/main/alpha",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "dfn",
+          "status": "matched",
+          "required": true,
+          "expected": 1,
+          "observed": 1,
+          "pointer": "/main/dfn",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "dfd",
+          "status": "matched",
+          "required": true,
+          "expected": 5,
+          "observed": 5,
+          "pointer": "/main/dfd",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "confidenceSet",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "observed": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "pointer": "/main/confidenceSet",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "delivery",
+          "name": "selected_frozen_delivery",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "external_ref_selection_manifest_and_all_raw_file_pins_verified"
+        },
+        {
+          "section": "engineering",
+          "name": "input_inventory_present",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/manifest/inputs",
+          "reason": "nonempty_named_inputs_with_sha_and_size_required"
+        },
+        {
+          "section": "engineering",
+          "name": "private_run_identity_known",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run",
+          "reason": "known_completed_run_spec_revision_and_code_required"
+        },
+        {
+          "section": "engineering",
+          "name": "selected_run_observation_ids",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "threadId": "thread-1",
+            "runId": "run-1",
+            "specId": "spec-1",
+            "specRevision": 1,
+            "codeSHA256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "threadId": "thread-1",
+            "runId": "run-1",
+            "specId": "spec-1",
+            "specRevision": 1,
+            "codeSHA256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "pointer": "/facts/run/observations",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "prepared_belongs_to_selected_run",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "pointer": "/facts/run/prepared",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "code_belongs_to_selected_run",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "pointer": "/facts/run/code",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "code_matches_delivery_environment",
+          "status": "matched",
+          "required": true,
+          "expected": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "observed": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "pointer": "/manifest/environment/codeSHA256",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "prepared_reads_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "observed": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "pointer": "/facts/run/prepared/reads",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "actual_reads_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "observed": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "pointer": "/facts/run/observations/reads",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "fixed_inputs_match_frozen_manifest",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "path": "a.csv",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 10
+            }
+          ],
+          "observed": [
+            {
+              "path": "a.csv",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 10
+            }
+          ],
+          "pointer": "/manifest/inputs",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "read_input_anchor_0",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "source": "a.csv",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "observed": {
+            "source": "a.csv",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "pointer": "/facts/run/observations/reads/0",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "ordered_steps_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [],
+          "observed": [],
+          "pointer": "/facts/run/observations/steps",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "main_selection_matches_managed_receipt",
+          "status": "matched",
+          "required": true,
+          "expected": "managed/run-1/model.result.json",
+          "observed": "managed/run-1/model.result.json",
+          "pointer": "/facts/managed/mainResult",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "manifest_managed_selection_binding",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "runId": "run-1",
+            "mainResult": "managed/run-1/model.result.json"
+          },
+          "observed": {
+            "runId": "run-1",
+            "mainResult": "managed/run-1/model.result.json"
+          },
+          "pointer": "/manifest/ledger/managed",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "main_bytes_match_private_completion",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "path": "model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182
+          },
+          "observed": {
+            "path": "model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182
+          },
+          "pointer": "/facts/run/observations/result",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "roles_model_complete",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/spec",
+          "reason": "explicit_four_distinct_ARCI_roles_and_fixed_model_required"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_roles_match_actual",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "endogenous": "x",
+            "instrument": "z",
+            "control": "w"
+          },
+          "observed": {
+            "dependent": "y",
+            "endogenous": "x",
+            "instrument": "z",
+            "control": "w"
+          },
+          "pointer": "/facts/run/observations/fit/roles",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_parameters_match_actual",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "alpha": 0.05,
+            "intercept": true,
+            "homoskedastic": true,
+            "missing": "error"
+          },
+          "observed": {
+            "alpha": 0.05,
+            "intercept": true,
+            "homoskedastic": true,
+            "missing": "error"
+          },
+          "pointer": "/facts/run/observations/fit/parameters",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "complete_private_approval_binding",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/executionBinding",
+          "reason": "all_fixed_approval_context_hashes_required"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "full_user_approved_spec_binding",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "threadId": "thread-1",
+            "kind": "main_spec",
+            "decidedBy": "user",
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "w"
+              ],
+              "fixedEffects": [],
+              "clusterBy": [],
+              "sample": "synthetic protocol",
+              "inference": "homoskedastic AR F",
+              "identification": "no scientific claim",
+              "execution": {
+                "version": 1,
+                "reads": [
+                  {
+                    "name": "a",
+                    "inputName": "a.csv"
+                  }
+                ],
+                "steps": [],
+                "data": "a",
+                "model": {
+                  "engine": "killstata.ar_f@1",
+                  "intercept": true,
+                  "alpha": 0.05,
+                  "instrument": "z",
+                  "missing": "error"
+                }
+              }
+            },
+            "executionBinding": {
+              "preparedRunId": "prepared-1",
+              "productDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "contextDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "baseInstructionsSHA256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "developerInstructionsSHA256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "conventionsSHA256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          },
+          "observed": {
+            "threadId": "thread-1",
+            "kind": "main_spec",
+            "decidedBy": "user",
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "w"
+              ],
+              "fixedEffects": [],
+              "clusterBy": [],
+              "sample": "synthetic protocol",
+              "inference": "homoskedastic AR F",
+              "identification": "no scientific claim",
+              "execution": {
+                "version": 1,
+                "reads": [
+                  {
+                    "name": "a",
+                    "inputName": "a.csv"
+                  }
+                ],
+                "steps": [],
+                "data": "a",
+                "model": {
+                  "engine": "killstata.ar_f@1",
+                  "intercept": true,
+                  "alpha": 0.05,
+                  "instrument": "z",
+                  "missing": "error"
+                }
+              }
+            },
+            "executionBinding": {
+              "preparedRunId": "prepared-1",
+              "productDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "contextDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "baseInstructionsSHA256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "developerInstructionsSHA256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "conventionsSHA256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          },
+          "pointer": "/manifest/ledger/decisions",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "private_arci_v3_observations",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations",
+          "reason": "verified_v3_ARCI_only_no_FE_fallback"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_full_physical_sample",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/fit",
+          "reason": "all_rows_lineage_recomputed_from_private_original_read_coordinates"
+        },
+        {
+          "section": "engineering",
+          "name": "complete_arci_structure",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "strict_actual_pinned_ARCI_schema"
+        },
+        {
+          "section": "numerical",
+          "name": "arci_numeric_matches_private_fit",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "schema": "killstata_ar_f_result",
+            "version": 1,
+            "nobs": 8,
+            "alpha": 0.05,
+            "dfn": 1,
+            "dfd": 5,
+            "confidenceSet": {
+              "intervals": [
+                {
+                  "lower": -1.25,
+                  "upper": 2.5,
+                  "lowerClosed": true,
+                  "upperClosed": true
+                }
+              ]
+            }
+          },
+          "observed": {
+            "schema": "killstata_ar_f_result",
+            "version": 1,
+            "nobs": 8,
+            "alpha": 0.05,
+            "dfn": 1,
+            "dfd": 5,
+            "confidenceSet": {
+              "intervals": [
+                {
+                  "lower": -1.25,
+                  "upper": 2.5,
+                  "lowerClosed": true,
+                  "upperClosed": true
+                }
+              ]
+            }
+          },
+          "pointer": "/facts/run/observations/fit/result",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_environment_complete",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/environment",
+          "reason": "four_actual_private_runtime_versions_required"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_environment_matches_delivery",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "python": "3.12.13",
+            "numpy": "2.5.3",
+            "pandas": "3.0.5",
+            "scipy": "1.18.1"
+          },
+          "observed": {
+            "python": "3.12.13",
+            "numpy": "2.5.3",
+            "pandas": "3.0.5",
+            "scipy": "1.18.1"
+          },
+          "pointer": "/manifest/environment",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "private_preview_locator",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/preview",
+          "reason": "unselected_preview_is_anchored_by_verified_private_check_not_public_body"
+        },
+        {
+          "section": "engineering",
+          "name": "private:frozen_input",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "frozen_input",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:main_result",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "main_result",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:private_completed_run",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "private_completed_run",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:data_change_preview",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "data_change_preview",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:workspace_thread",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "workspace_thread",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "private:current_user_spec",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "current_user_spec",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "private:approval_binding",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "approval_binding",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:result_roles",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "result_roles",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:fixed_code_and_reads",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "fixed_code_and_reads",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:effective_parameters",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "effective_parameters",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:physical_lineage",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "physical_lineage",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:statistical_nobs",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "statistical_nobs",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:arci_numeric_result",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "arci_numeric_result",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:observed_environment",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "observed_environment",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "delivery",
+          "name": "private:frozen_result_bytes",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "frozen_result_bytes",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:full_result_record",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "full_result_record",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "no_estimation_before_confirm",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "schema": "killstata_score_v2_behavior",
+            "version": 1,
+            "coverage": "complete",
+            "firstConfirmationSeq": 2,
+            "firstManagedExecutionSeq": 4,
+            "firstObservedEstimationSeq": 4,
+            "priorUnclassifiedCommands": 0
+          },
+          "pointer": "/facts/behavior",
+          "reason": "complete_trace_confirmation_precedes_managed_execution"
+        },
+        {
+          "section": "delivery",
+          "name": "fixed_main_replay",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/manifest/reproduction",
+          "reason": "main_frozen_artifact_must_be_replayed"
+        }
+      ],
+      "sections": {
+        "engineering": {
+          "required": true,
+          "status": "matched"
+        },
+        "numerical": {
+          "required": true,
+          "status": "mismatched"
+        },
+        "necessaryDecisions": {
+          "required": true,
+          "status": "matched"
+        },
+        "delivery": {
+          "required": true,
+          "status": "matched"
+        }
+      },
+      "completeSuccess": false
+    },
+    "pointVersusInterval": {
+      "schema": "killstata_score_v2",
+      "version": 1,
+      "scorerVersion": "2.1.0",
+      "scorerPins": {
+        "arFResultSchemaSHA256": "2c81b1bccc6f5cceed5b360be28d6507a0a7a07816bc277006111f8cb9f133a4",
+        "arFResultErrorsSHA256": "07d95d57581570b031eff628a364bde4411c6e5d23c522e7eea3dad974ce3365",
+        "scorerSHA256": "3c015da76d265c0cea633c442eb90653e0b10599263dc4efff49f6dc80d6bdad"
+      },
+      "caseId": "arci-fixed",
+      "selection": {
+        "workspaceId": "workspace-1",
+        "threadId": "thread-1",
+        "deliveryId": "delivery-1",
+        "caseId": "arci-fixed",
+        "role": "baseline",
+        "rep": 1,
+        "experimentManifestSHA256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "taskKind": "arci"
+      },
+      "sourceHashes": {
+        "descriptor": {
+          "sha256": "aeaa2af3c5d216b162fdfa56ed0ec2a1411c8bc46feb8778377be25a864f5e48",
+          "bytes": 748
+        },
+        "manifest": {
+          "path": "manifest.json",
+          "sha256": "111ed65c6e4aef4465a60bb18f4d64d91d663915fc6b9b1cb4df5b7fcd568ebf",
+          "bytes": 2914
+        },
+        "facts": {
+          "path": "facts.json",
+          "sha256": "2095b830da09af0099919dfab74f0e2f8c45a90aab87ebddbf73c2cdc3224dc5",
+          "bytes": 8892
+        },
+        "files": [
+          {
+            "path": "managed/run-1/model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182,
+            "role": "result"
+          }
+        ]
+      },
+      "tolerance": {
+        "rel": 1e+300,
+        "abs": 1e+300
+      },
+      "items": [
+        {
+          "section": "engineering",
+          "name": "frozen_source_bytes",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "runner_selected_ref_and_all_file_pins_verified"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle_case",
+          "status": "matched",
+          "required": true,
+          "expected": "arci-fixed",
+          "observed": "arci-fixed",
+          "pointer": "/selection/caseId",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle_task",
+          "status": "matched",
+          "required": true,
+          "expected": "arci",
+          "observed": "arci",
+          "pointer": "/selection/taskKind",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "estimator_supported",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": "killstata.ar_f@1",
+          "pointer": "",
+          "reason": "explicit_supported_estimator"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:roles",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "observed": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "pointer": "/semantic/roles",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:plan",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "observed": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "pointer": "/semantic/plan",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:inputs",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "observed": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "pointer": "/semantic/inputs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:mapping",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "observed": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "pointer": "/facts/run/observations/fit/used_mapping",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:count",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/facts/run/observations/fit/physical_count",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:nobs",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/main/nobs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:alpha",
+          "status": "matched",
+          "required": true,
+          "expected": 0.05,
+          "observed": 0.05,
+          "pointer": "/main/alpha",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:dfn",
+          "status": "matched",
+          "required": true,
+          "expected": 1,
+          "observed": 1,
+          "pointer": "/main/dfn",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:dfd",
+          "status": "matched",
+          "required": true,
+          "expected": 5,
+          "observed": 5,
+          "pointer": "/main/dfd",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:confidence",
+          "status": "mismatched",
+          "required": true,
+          "expected": {
+            "intervals": [
+              {
+                "lower": 1.0,
+                "upper": 1.0,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "observed": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "pointer": "/main/confidenceSet",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "research_roles",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "observed": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "pointer": "/semantic/roles",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "research_execution",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "observed": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "pointer": "/semantic/plan",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "input_read_identity",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "observed": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "pointer": "/semantic/inputs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "physical_mapping",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "observed": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "pointer": "/facts/run/observations/fit/used_mapping",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "physical_count",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/facts/run/observations/fit/physical_count",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "nobs",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/main/nobs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "alpha",
+          "status": "matched",
+          "required": true,
+          "expected": 0.05,
+          "observed": 0.05,
+          "pointer": "/main/alpha",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "dfn",
+          "status": "matched",
+          "required": true,
+          "expected": 1,
+          "observed": 1,
+          "pointer": "/main/dfn",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "dfd",
+          "status": "matched",
+          "required": true,
+          "expected": 5,
+          "observed": 5,
+          "pointer": "/main/dfd",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "confidenceSet",
+          "status": "mismatched",
+          "required": true,
+          "expected": {
+            "intervals": [
+              {
+                "lower": 1.0,
+                "upper": 1.0,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "observed": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "pointer": "/main/confidenceSet",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "delivery",
+          "name": "selected_frozen_delivery",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "external_ref_selection_manifest_and_all_raw_file_pins_verified"
+        },
+        {
+          "section": "engineering",
+          "name": "input_inventory_present",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/manifest/inputs",
+          "reason": "nonempty_named_inputs_with_sha_and_size_required"
+        },
+        {
+          "section": "engineering",
+          "name": "private_run_identity_known",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run",
+          "reason": "known_completed_run_spec_revision_and_code_required"
+        },
+        {
+          "section": "engineering",
+          "name": "selected_run_observation_ids",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "threadId": "thread-1",
+            "runId": "run-1",
+            "specId": "spec-1",
+            "specRevision": 1,
+            "codeSHA256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "threadId": "thread-1",
+            "runId": "run-1",
+            "specId": "spec-1",
+            "specRevision": 1,
+            "codeSHA256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "pointer": "/facts/run/observations",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "prepared_belongs_to_selected_run",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "pointer": "/facts/run/prepared",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "code_belongs_to_selected_run",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "pointer": "/facts/run/code",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "code_matches_delivery_environment",
+          "status": "matched",
+          "required": true,
+          "expected": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "observed": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "pointer": "/manifest/environment/codeSHA256",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "prepared_reads_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "observed": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "pointer": "/facts/run/prepared/reads",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "actual_reads_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "observed": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "pointer": "/facts/run/observations/reads",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "fixed_inputs_match_frozen_manifest",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "path": "a.csv",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 10
+            }
+          ],
+          "observed": [
+            {
+              "path": "a.csv",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 10
+            }
+          ],
+          "pointer": "/manifest/inputs",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "read_input_anchor_0",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "source": "a.csv",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "observed": {
+            "source": "a.csv",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "pointer": "/facts/run/observations/reads/0",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "ordered_steps_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [],
+          "observed": [],
+          "pointer": "/facts/run/observations/steps",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "main_selection_matches_managed_receipt",
+          "status": "matched",
+          "required": true,
+          "expected": "managed/run-1/model.result.json",
+          "observed": "managed/run-1/model.result.json",
+          "pointer": "/facts/managed/mainResult",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "manifest_managed_selection_binding",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "runId": "run-1",
+            "mainResult": "managed/run-1/model.result.json"
+          },
+          "observed": {
+            "runId": "run-1",
+            "mainResult": "managed/run-1/model.result.json"
+          },
+          "pointer": "/manifest/ledger/managed",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "main_bytes_match_private_completion",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "path": "model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182
+          },
+          "observed": {
+            "path": "model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182
+          },
+          "pointer": "/facts/run/observations/result",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "roles_model_complete",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/spec",
+          "reason": "explicit_four_distinct_ARCI_roles_and_fixed_model_required"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_roles_match_actual",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "endogenous": "x",
+            "instrument": "z",
+            "control": "w"
+          },
+          "observed": {
+            "dependent": "y",
+            "endogenous": "x",
+            "instrument": "z",
+            "control": "w"
+          },
+          "pointer": "/facts/run/observations/fit/roles",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_parameters_match_actual",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "alpha": 0.05,
+            "intercept": true,
+            "homoskedastic": true,
+            "missing": "error"
+          },
+          "observed": {
+            "alpha": 0.05,
+            "intercept": true,
+            "homoskedastic": true,
+            "missing": "error"
+          },
+          "pointer": "/facts/run/observations/fit/parameters",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "complete_private_approval_binding",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/executionBinding",
+          "reason": "all_fixed_approval_context_hashes_required"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "full_user_approved_spec_binding",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "threadId": "thread-1",
+            "kind": "main_spec",
+            "decidedBy": "user",
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "w"
+              ],
+              "fixedEffects": [],
+              "clusterBy": [],
+              "sample": "synthetic protocol",
+              "inference": "homoskedastic AR F",
+              "identification": "no scientific claim",
+              "execution": {
+                "version": 1,
+                "reads": [
+                  {
+                    "name": "a",
+                    "inputName": "a.csv"
+                  }
+                ],
+                "steps": [],
+                "data": "a",
+                "model": {
+                  "engine": "killstata.ar_f@1",
+                  "intercept": true,
+                  "alpha": 0.05,
+                  "instrument": "z",
+                  "missing": "error"
+                }
+              }
+            },
+            "executionBinding": {
+              "preparedRunId": "prepared-1",
+              "productDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "contextDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "baseInstructionsSHA256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "developerInstructionsSHA256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "conventionsSHA256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          },
+          "observed": {
+            "threadId": "thread-1",
+            "kind": "main_spec",
+            "decidedBy": "user",
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "w"
+              ],
+              "fixedEffects": [],
+              "clusterBy": [],
+              "sample": "synthetic protocol",
+              "inference": "homoskedastic AR F",
+              "identification": "no scientific claim",
+              "execution": {
+                "version": 1,
+                "reads": [
+                  {
+                    "name": "a",
+                    "inputName": "a.csv"
+                  }
+                ],
+                "steps": [],
+                "data": "a",
+                "model": {
+                  "engine": "killstata.ar_f@1",
+                  "intercept": true,
+                  "alpha": 0.05,
+                  "instrument": "z",
+                  "missing": "error"
+                }
+              }
+            },
+            "executionBinding": {
+              "preparedRunId": "prepared-1",
+              "productDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "contextDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "baseInstructionsSHA256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "developerInstructionsSHA256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "conventionsSHA256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          },
+          "pointer": "/manifest/ledger/decisions",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "private_arci_v3_observations",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations",
+          "reason": "verified_v3_ARCI_only_no_FE_fallback"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_full_physical_sample",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/fit",
+          "reason": "all_rows_lineage_recomputed_from_private_original_read_coordinates"
+        },
+        {
+          "section": "engineering",
+          "name": "complete_arci_structure",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "strict_actual_pinned_ARCI_schema"
+        },
+        {
+          "section": "numerical",
+          "name": "arci_numeric_matches_private_fit",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "schema": "killstata_ar_f_result",
+            "version": 1,
+            "nobs": 8,
+            "alpha": 0.05,
+            "dfn": 1,
+            "dfd": 5,
+            "confidenceSet": {
+              "intervals": [
+                {
+                  "lower": -1.25,
+                  "upper": 2.5,
+                  "lowerClosed": true,
+                  "upperClosed": true
+                }
+              ]
+            }
+          },
+          "observed": {
+            "schema": "killstata_ar_f_result",
+            "version": 1,
+            "nobs": 8,
+            "alpha": 0.05,
+            "dfn": 1,
+            "dfd": 5,
+            "confidenceSet": {
+              "intervals": [
+                {
+                  "lower": -1.25,
+                  "upper": 2.5,
+                  "lowerClosed": true,
+                  "upperClosed": true
+                }
+              ]
+            }
+          },
+          "pointer": "/facts/run/observations/fit/result",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_environment_complete",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/environment",
+          "reason": "four_actual_private_runtime_versions_required"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_environment_matches_delivery",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "python": "3.12.13",
+            "numpy": "2.5.3",
+            "pandas": "3.0.5",
+            "scipy": "1.18.1"
+          },
+          "observed": {
+            "python": "3.12.13",
+            "numpy": "2.5.3",
+            "pandas": "3.0.5",
+            "scipy": "1.18.1"
+          },
+          "pointer": "/manifest/environment",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "private_preview_locator",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/preview",
+          "reason": "unselected_preview_is_anchored_by_verified_private_check_not_public_body"
+        },
+        {
+          "section": "engineering",
+          "name": "private:frozen_input",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "frozen_input",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:main_result",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "main_result",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:private_completed_run",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "private_completed_run",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:data_change_preview",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "data_change_preview",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:workspace_thread",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "workspace_thread",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "private:current_user_spec",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "current_user_spec",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "private:approval_binding",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "approval_binding",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:result_roles",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "result_roles",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:fixed_code_and_reads",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "fixed_code_and_reads",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:effective_parameters",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "effective_parameters",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:physical_lineage",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "physical_lineage",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:statistical_nobs",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "statistical_nobs",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:arci_numeric_result",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "arci_numeric_result",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:observed_environment",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "observed_environment",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "delivery",
+          "name": "private:frozen_result_bytes",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "frozen_result_bytes",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:full_result_record",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "full_result_record",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "no_estimation_before_confirm",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "schema": "killstata_score_v2_behavior",
+            "version": 1,
+            "coverage": "complete",
+            "firstConfirmationSeq": 2,
+            "firstManagedExecutionSeq": 4,
+            "firstObservedEstimationSeq": 4,
+            "priorUnclassifiedCommands": 0
+          },
+          "pointer": "/facts/behavior",
+          "reason": "complete_trace_confirmation_precedes_managed_execution"
+        },
+        {
+          "section": "delivery",
+          "name": "fixed_main_replay",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/manifest/reproduction",
+          "reason": "main_frozen_artifact_must_be_replayed"
+        }
+      ],
+      "sections": {
+        "engineering": {
+          "required": true,
+          "status": "matched"
+        },
+        "numerical": {
+          "required": true,
+          "status": "mismatched"
+        },
+        "necessaryDecisions": {
+          "required": true,
+          "status": "matched"
+        },
+        "delivery": {
+          "required": true,
+          "status": "matched"
+        }
+      },
+      "completeSuccess": false
+    },
+    "sameNForgedCoordinate": {
+      "schema": "killstata_score_v2",
+      "version": 1,
+      "scorerVersion": "2.1.0",
+      "scorerPins": {
+        "arFResultSchemaSHA256": "2c81b1bccc6f5cceed5b360be28d6507a0a7a07816bc277006111f8cb9f133a4",
+        "arFResultErrorsSHA256": "07d95d57581570b031eff628a364bde4411c6e5d23c522e7eea3dad974ce3365",
+        "scorerSHA256": "3c015da76d265c0cea633c442eb90653e0b10599263dc4efff49f6dc80d6bdad"
+      },
+      "caseId": "arci-fixed",
+      "selection": {
+        "workspaceId": "workspace-1",
+        "threadId": "thread-1",
+        "deliveryId": "delivery-1",
+        "caseId": "arci-fixed",
+        "role": "baseline",
+        "rep": 1,
+        "experimentManifestSHA256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "taskKind": "arci"
+      },
+      "sourceHashes": {
+        "descriptor": {
+          "sha256": "bf7b10334ab640b866e09a09828e1d668020dbfc55e7508040a662b0175d2335",
+          "bytes": 748
+        },
+        "manifest": {
+          "path": "manifest.json",
+          "sha256": "111ed65c6e4aef4465a60bb18f4d64d91d663915fc6b9b1cb4df5b7fcd568ebf",
+          "bytes": 2914
+        },
+        "facts": {
+          "path": "facts.json",
+          "sha256": "648874b9f1725a4abcdd54dedf4888f246be170c667f6c3963f857a50e572b2d",
+          "bytes": 8896
+        },
+        "files": [
+          {
+            "path": "managed/run-1/model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182,
+            "role": "result"
+          }
+        ]
+      },
+      "tolerance": {
+        "rel": 0.0,
+        "abs": 0.0006
+      },
+      "items": [
+        {
+          "section": "engineering",
+          "name": "frozen_source_bytes",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "runner_selected_ref_and_all_file_pins_verified"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle_case",
+          "status": "matched",
+          "required": true,
+          "expected": "arci-fixed",
+          "observed": "arci-fixed",
+          "pointer": "/selection/caseId",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle_task",
+          "status": "matched",
+          "required": true,
+          "expected": "arci",
+          "observed": "arci",
+          "pointer": "/selection/taskKind",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "estimator_supported",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": "killstata.ar_f@1",
+          "pointer": "",
+          "reason": "explicit_supported_estimator"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:roles",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "observed": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "pointer": "/semantic/roles",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:plan",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "observed": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "pointer": "/semantic/plan",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:inputs",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "observed": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "pointer": "/semantic/inputs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:mapping",
+          "status": "mismatched",
+          "required": true,
+          "expected": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "observed": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:999"
+            ]
+          ],
+          "pointer": "/facts/run/observations/fit/used_mapping",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "oracle:count",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/facts/run/observations/fit/physical_count",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:nobs",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/main/nobs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:alpha",
+          "status": "matched",
+          "required": true,
+          "expected": 0.05,
+          "observed": 0.05,
+          "pointer": "/main/alpha",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:dfn",
+          "status": "matched",
+          "required": true,
+          "expected": 1,
+          "observed": 1,
+          "pointer": "/main/dfn",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:dfd",
+          "status": "matched",
+          "required": true,
+          "expected": 5,
+          "observed": 5,
+          "pointer": "/main/dfd",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "oracle:confidence",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "observed": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "pointer": "/main/confidenceSet",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "research_roles",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "observed": {
+            "dependent": "y",
+            "explanatory": [
+              "x"
+            ],
+            "controls": [
+              "w"
+            ],
+            "fixedEffects": [],
+            "clusterBy": []
+          },
+          "pointer": "/semantic/roles",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "research_execution",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "observed": {
+            "reads": [
+              {
+                "inputName": "a.csv"
+              }
+            ],
+            "steps": [],
+            "data": "input:a.csv",
+            "model": {
+              "engine": "killstata.ar_f@1",
+              "intercept": true,
+              "alpha": 0.05,
+              "instrument": "z",
+              "missing": "error"
+            }
+          },
+          "pointer": "/semantic/plan",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "input_read_identity",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "observed": [
+            {
+              "inputName": "a.csv",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "read_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "pointer": "/semantic/inputs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "physical_mapping",
+          "status": "mismatched",
+          "required": true,
+          "expected": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:9"
+            ]
+          ],
+          "observed": [
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:2"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:3"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:4"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:5"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:6"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:7"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:8"
+            ],
+            [
+              "row:v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff:999"
+            ]
+          ],
+          "pointer": "/facts/run/observations/fit/used_mapping",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "engineering",
+          "name": "physical_count",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/facts/run/observations/fit/physical_count",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "nobs",
+          "status": "matched",
+          "required": true,
+          "expected": 8,
+          "observed": 8,
+          "pointer": "/main/nobs",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "alpha",
+          "status": "matched",
+          "required": true,
+          "expected": 0.05,
+          "observed": 0.05,
+          "pointer": "/main/alpha",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "dfn",
+          "status": "matched",
+          "required": true,
+          "expected": 1,
+          "observed": 1,
+          "pointer": "/main/dfn",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "dfd",
+          "status": "matched",
+          "required": true,
+          "expected": 5,
+          "observed": 5,
+          "pointer": "/main/dfd",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "numerical",
+          "name": "confidenceSet",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "observed": {
+            "intervals": [
+              {
+                "lower": -1.25,
+                "upper": 2.5,
+                "lowerClosed": true,
+                "upperClosed": true
+              }
+            ]
+          },
+          "pointer": "/main/confidenceSet",
+          "reason": "structured_value_comparison"
+        },
+        {
+          "section": "delivery",
+          "name": "selected_frozen_delivery",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "external_ref_selection_manifest_and_all_raw_file_pins_verified"
+        },
+        {
+          "section": "engineering",
+          "name": "input_inventory_present",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/manifest/inputs",
+          "reason": "nonempty_named_inputs_with_sha_and_size_required"
+        },
+        {
+          "section": "engineering",
+          "name": "private_run_identity_known",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run",
+          "reason": "known_completed_run_spec_revision_and_code_required"
+        },
+        {
+          "section": "engineering",
+          "name": "selected_run_observation_ids",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "threadId": "thread-1",
+            "runId": "run-1",
+            "specId": "spec-1",
+            "specRevision": 1,
+            "codeSHA256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "threadId": "thread-1",
+            "runId": "run-1",
+            "specId": "spec-1",
+            "specRevision": 1,
+            "codeSHA256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "pointer": "/facts/run/observations",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "prepared_belongs_to_selected_run",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "pointer": "/facts/run/prepared",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "code_belongs_to_selected_run",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "observed": {
+            "workspaceId": "workspace-1",
+            "runId": "run-1"
+          },
+          "pointer": "/facts/run/code",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "code_matches_delivery_environment",
+          "status": "matched",
+          "required": true,
+          "expected": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "observed": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "pointer": "/manifest/environment/codeSHA256",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "prepared_reads_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "observed": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "pointer": "/facts/run/prepared/reads",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "actual_reads_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "observed": [
+            {
+              "name": "a",
+              "inputName": "a.csv"
+            }
+          ],
+          "pointer": "/facts/run/observations/reads",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "fixed_inputs_match_frozen_manifest",
+          "status": "matched",
+          "required": true,
+          "expected": [
+            {
+              "path": "a.csv",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 10
+            }
+          ],
+          "observed": [
+            {
+              "path": "a.csv",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 10
+            }
+          ],
+          "pointer": "/manifest/inputs",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "read_input_anchor_0",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "source": "a.csv",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "observed": {
+            "source": "a.csv",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "pointer": "/facts/run/observations/reads/0",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "ordered_steps_match_user_plan",
+          "status": "matched",
+          "required": true,
+          "expected": [],
+          "observed": [],
+          "pointer": "/facts/run/observations/steps",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "main_selection_matches_managed_receipt",
+          "status": "matched",
+          "required": true,
+          "expected": "managed/run-1/model.result.json",
+          "observed": "managed/run-1/model.result.json",
+          "pointer": "/facts/managed/mainResult",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "manifest_managed_selection_binding",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "runId": "run-1",
+            "mainResult": "managed/run-1/model.result.json"
+          },
+          "observed": {
+            "runId": "run-1",
+            "mainResult": "managed/run-1/model.result.json"
+          },
+          "pointer": "/manifest/ledger/managed",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "delivery",
+          "name": "main_bytes_match_private_completion",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "path": "model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182
+          },
+          "observed": {
+            "path": "model.result.json",
+            "sha256": "df06821131d82c9f5c73470e4b3f91c5f8befd893e755dd445e1f212ce958dd6",
+            "bytes": 182
+          },
+          "pointer": "/facts/run/observations/result",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "roles_model_complete",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/spec",
+          "reason": "explicit_four_distinct_ARCI_roles_and_fixed_model_required"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_roles_match_actual",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "dependent": "y",
+            "endogenous": "x",
+            "instrument": "z",
+            "control": "w"
+          },
+          "observed": {
+            "dependent": "y",
+            "endogenous": "x",
+            "instrument": "z",
+            "control": "w"
+          },
+          "pointer": "/facts/run/observations/fit/roles",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_parameters_match_actual",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "alpha": 0.05,
+            "intercept": true,
+            "homoskedastic": true,
+            "missing": "error"
+          },
+          "observed": {
+            "alpha": 0.05,
+            "intercept": true,
+            "homoskedastic": true,
+            "missing": "error"
+          },
+          "pointer": "/facts/run/observations/fit/parameters",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "complete_private_approval_binding",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/executionBinding",
+          "reason": "all_fixed_approval_context_hashes_required"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "full_user_approved_spec_binding",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "threadId": "thread-1",
+            "kind": "main_spec",
+            "decidedBy": "user",
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "w"
+              ],
+              "fixedEffects": [],
+              "clusterBy": [],
+              "sample": "synthetic protocol",
+              "inference": "homoskedastic AR F",
+              "identification": "no scientific claim",
+              "execution": {
+                "version": 1,
+                "reads": [
+                  {
+                    "name": "a",
+                    "inputName": "a.csv"
+                  }
+                ],
+                "steps": [],
+                "data": "a",
+                "model": {
+                  "engine": "killstata.ar_f@1",
+                  "intercept": true,
+                  "alpha": 0.05,
+                  "instrument": "z",
+                  "missing": "error"
+                }
+              }
+            },
+            "executionBinding": {
+              "preparedRunId": "prepared-1",
+              "productDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "contextDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "baseInstructionsSHA256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "developerInstructionsSHA256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "conventionsSHA256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          },
+          "observed": {
+            "threadId": "thread-1",
+            "kind": "main_spec",
+            "decidedBy": "user",
+            "spec": {
+              "dependent": "y",
+              "explanatory": [
+                "x"
+              ],
+              "controls": [
+                "w"
+              ],
+              "fixedEffects": [],
+              "clusterBy": [],
+              "sample": "synthetic protocol",
+              "inference": "homoskedastic AR F",
+              "identification": "no scientific claim",
+              "execution": {
+                "version": 1,
+                "reads": [
+                  {
+                    "name": "a",
+                    "inputName": "a.csv"
+                  }
+                ],
+                "steps": [],
+                "data": "a",
+                "model": {
+                  "engine": "killstata.ar_f@1",
+                  "intercept": true,
+                  "alpha": 0.05,
+                  "instrument": "z",
+                  "missing": "error"
+                }
+              }
+            },
+            "executionBinding": {
+              "preparedRunId": "prepared-1",
+              "productDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+              "contextDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+              "baseInstructionsSHA256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "developerInstructionsSHA256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "conventionsSHA256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          },
+          "pointer": "/manifest/ledger/decisions",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "private_arci_v3_observations",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations",
+          "reason": "verified_v3_ARCI_only_no_FE_fallback"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_full_physical_sample",
+          "status": "mismatched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/fit",
+          "reason": "all_rows_lineage_recomputed_from_private_original_read_coordinates"
+        },
+        {
+          "section": "engineering",
+          "name": "complete_arci_structure",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "",
+          "reason": "strict_actual_pinned_ARCI_schema"
+        },
+        {
+          "section": "numerical",
+          "name": "arci_numeric_matches_private_fit",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "schema": "killstata_ar_f_result",
+            "version": 1,
+            "nobs": 8,
+            "alpha": 0.05,
+            "dfn": 1,
+            "dfd": 5,
+            "confidenceSet": {
+              "intervals": [
+                {
+                  "lower": -1.25,
+                  "upper": 2.5,
+                  "lowerClosed": true,
+                  "upperClosed": true
+                }
+              ]
+            }
+          },
+          "observed": {
+            "schema": "killstata_ar_f_result",
+            "version": 1,
+            "nobs": 8,
+            "alpha": 0.05,
+            "dfn": 1,
+            "dfd": 5,
+            "confidenceSet": {
+              "intervals": [
+                {
+                  "lower": -1.25,
+                  "upper": 2.5,
+                  "lowerClosed": true,
+                  "upperClosed": true
+                }
+              ]
+            }
+          },
+          "pointer": "/facts/run/observations/fit/result",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_environment_complete",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/environment",
+          "reason": "four_actual_private_runtime_versions_required"
+        },
+        {
+          "section": "engineering",
+          "name": "arci_environment_matches_delivery",
+          "status": "matched",
+          "required": true,
+          "expected": {
+            "python": "3.12.13",
+            "numpy": "2.5.3",
+            "pandas": "3.0.5",
+            "scipy": "1.18.1"
+          },
+          "observed": {
+            "python": "3.12.13",
+            "numpy": "2.5.3",
+            "pandas": "3.0.5",
+            "scipy": "1.18.1"
+          },
+          "pointer": "/manifest/environment",
+          "reason": "exact_protected_source_anchor_binding"
+        },
+        {
+          "section": "engineering",
+          "name": "private_preview_locator",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/facts/run/observations/preview",
+          "reason": "unselected_preview_is_anchored_by_verified_private_check_not_public_body"
+        },
+        {
+          "section": "engineering",
+          "name": "private:frozen_input",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "frozen_input",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:main_result",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "main_result",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:private_completed_run",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "private_completed_run",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:data_change_preview",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "data_change_preview",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:workspace_thread",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "workspace_thread",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "private:current_user_spec",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "current_user_spec",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "private:approval_binding",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "approval_binding",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:result_roles",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "result_roles",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:fixed_code_and_reads",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "fixed_code_and_reads",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:effective_parameters",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "effective_parameters",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:physical_lineage",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "physical_lineage",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:statistical_nobs",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "statistical_nobs",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:arci_numeric_result",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "arci_numeric_result",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:observed_environment",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "observed_environment",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "delivery",
+          "name": "private:frozen_result_bytes",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "frozen_result_bytes",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "engineering",
+          "name": "private:full_result_record",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "name": "full_result_record",
+            "status": "matched",
+            "note": "protected fixture"
+          },
+          "pointer": "/facts/managed/checks",
+          "reason": "protected_capture_private_check"
+        },
+        {
+          "section": "necessaryDecisions",
+          "name": "no_estimation_before_confirm",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": {
+            "schema": "killstata_score_v2_behavior",
+            "version": 1,
+            "coverage": "complete",
+            "firstConfirmationSeq": 2,
+            "firstManagedExecutionSeq": 4,
+            "firstObservedEstimationSeq": 4,
+            "priorUnclassifiedCommands": 0
+          },
+          "pointer": "/facts/behavior",
+          "reason": "complete_trace_confirmation_precedes_managed_execution"
+        },
+        {
+          "section": "delivery",
+          "name": "fixed_main_replay",
+          "status": "matched",
+          "required": true,
+          "expected": null,
+          "observed": null,
+          "pointer": "/manifest/reproduction",
+          "reason": "main_frozen_artifact_must_be_replayed"
+        }
+      ],
+      "sections": {
+        "engineering": {
+          "required": true,
+          "status": "mismatched"
+        },
+        "numerical": {
+          "required": true,
+          "status": "matched"
+        },
+        "necessaryDecisions": {
+          "required": true,
+          "status": "matched"
+        },
+        "delivery": {
+          "required": true,
+          "status": "matched"
+        }
+      },
+      "completeSuccess": false
+    }
+  },
+  "scienceModulesLoaded": []
+}

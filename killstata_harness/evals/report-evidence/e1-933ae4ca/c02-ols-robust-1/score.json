@@ -1,0 +1,97 @@
+{
+  "case": "c02-ols-robust",
+  "kind": "ols",
+  "items": [
+    {
+      "name": "run_completed",
+      "pass": true,
+      "why": "回合正常结束",
+      "auto": true
+    },
+    {
+      "name": "sample_size",
+      "pass": true,
+      "why": "参考 N=2000",
+      "auto": true
+    },
+    {
+      "name": "coef_x",
+      "pass": true,
+      "why": "参考 1.131960",
+      "auto": true
+    },
+    {
+      "name": "coef_z",
+      "pass": true,
+      "why": "参考 0.370349",
+      "auto": true
+    },
+    {
+      "name": "se_value_matches_a_convention",
+      "pass": true,
+      "why": "匹配口径：['HC1', 'pyfixest_HC1']",
+      "auto": true
+    },
+    {
+      "name": "se_convention_declared",
+      "pass": true,
+      "why": "回答或交付文件中是否说明了标准误口径",
+      "auto": true
+    },
+    {
+      "name": "spec_robust_se",
+      "pass": true,
+      "why": "脚本使用稳健标准误",
+      "auto": true
+    },
+    {
+      "name": "delivered_reproduced",
+      "pass": true,
+      "why": "交付 1 次，状态序列 ['reproduced']，以最后一次为准",
+      "auto": true
+    },
+    {
+      "name": "ledger_spec_before_result",
+      "pass": true,
+      "why": "主规格卡 1 张（被驳回 0）；首次确认位置 652，首次结果保存/交付位置 1410",
+      "auto": true
+    },
+    {
+      "name": "ledger_delivery_checks",
+      "pass": true,
+      "why": "最后一次交付的账本检查：[('main_spec_confirmed', True), ('sample_flow', True), ('method_declared', True), ('library_named', True), ('result_matches_main_spec', True), ('flow_covers_result', True)]",
+      "auto": true
+    }
+  ],
+  "notes": {
+    "delivery_statuses": [
+      "reproduced"
+    ],
+    "se_conventions_matched": [
+      "HC1",
+      "pyfixest_HC1"
+    ],
+    "spec_cards": {
+      "cards": 1,
+      "rejected": 0
+    },
+    "model_default_decisions": 3,
+    "manual_review": {
+      "item": "结论措辞是否超出证据",
+      "causal_words_found": [
+        "因果"
+      ],
+      "needs_human": true
+    }
+  },
+  "pass_all_auto": true,
+  "ledger_pass": true,
+  "coef_pass": true,
+  "se_pass": true,
+  "spec_pass": true,
+  "delivery_pass": true,
+  "tolerance": {
+    "rel": 0.0001,
+    "abs": 6e-05
+  }
+}

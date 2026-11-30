@@ -1,0 +1,80 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "m16-count-ppml-nb",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 1500,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "ppml_log_dist",
+      "metric": "ppml_elasticity",
+      "value": -0.8578262161831476,
+      "se": 0.06871800643915693,
+      "rel_tol": 0.015,
+      "abs_tol": 0.015,
+      "se_rel_tol": 0.06,
+      "se_abs_tol": 0.01
+    },
+    {
+      "name": "ppml_log_gdp_exp",
+      "metric": "ppml_elasticity",
+      "value": 0.7717560757829709,
+      "se": 0.04567636559280439,
+      "rel_tol": 0.015,
+      "abs_tol": 0.015,
+      "se_rel_tol": 0.06,
+      "se_abs_tol": 0.01
+    },
+    {
+      "name": "nb2_irr_insurance",
+      "metric": "negbin_irr",
+      "value": 1.7360573409764948,
+      "se": 0.09144326073649951,
+      "rel_tol": 0.015,
+      "abs_tol": 0.02,
+      "se_rel_tol": 0.06,
+      "se_abs_tol": 0.02
+    },
+    {
+      "name": "nb2_irr_chronic",
+      "metric": "negbin_irr",
+      "value": 2.2397945301977984,
+      "se": 0.11554497295415345,
+      "rel_tol": 0.015,
+      "abs_tol": 0.02,
+      "se_rel_tol": 0.06,
+      "se_abs_tol": 0.02
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "zero_share_check",
+    "overdispersion_test"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "log1p_ols_gravity_log_dist",
+      "metric": "ppml_log_dist",
+      "naive_value": -0.3702606187192317,
+      "exceeds_tolerance": true
+    },
+    {
+      "label": "log1p_ols_exp_coef_visits_chronic",
+      "metric": "nb2_irr_chronic",
+      "naive_value": 1.6246801720198887,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.fepois(vcov='hetero') + statsmodels.NegativeBinomial(nb2)",
+    "impl_b": "scipy.optimize.minimize hand-written Poisson MLE (HC1 sandwich) + NB2 MLE",
+    "max_abs_diff": 2.2830437540477533e-10,
+    "max_rel_diff": 2.661429216055014e-10
+  }
+}

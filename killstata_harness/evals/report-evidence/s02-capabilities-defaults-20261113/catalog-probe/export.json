@@ -1,0 +1,17 @@
+{
+  "files": {
+    "probe.ts": "9b10d67a7237d3354f02ab23aa41ccd7ce3f6babe19bfc28664f03235759dc93",
+    "pin.json": "0b8733974c651c9569cc5c4cb1fb4467f8e1e60b3f947212ffb93892e5ebbdfe",
+    "results.json": "ff3e52747e7c4377963c0617e2f2ff42fc57f9717857c6d789579f0d9f5fc52b",
+    "run.log": "f0a7d35ecc9f9901327b638aff3f9603b3bf15297e03fba8900fafde64acad5f",
+    "persistence-audit.json": "4ab8539899631072db5a0a7d8afdd0583b19b72df934c51e967738718b529f74",
+    "REPORT.md": "ceb214d315ca9a81d91f32c7147eb371851678c77a11bacb628a947058fab98f"
+  },
+  "caseCount": 9,
+  "completed": 9,
+  "fakeRequests": 9,
+  "actualProviderRequests": 0,
+  "sessionFiles": 0,
+  "authFiles": 0,
+  "runtimeDatabasesExported": false
+}

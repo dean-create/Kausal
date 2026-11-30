@@ -1,0 +1,28 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "m12-rdd-fuzzy",
+  "tier": "core",
+  "category": "core-methods",
+  "title": "40 人分班阈值下的小班教学效应：模糊断点回归（学校聚类）",
+  "methods": ["rdd_fuzzy"],
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "m12_fuzzy_rdd_class40.csv",
+      "path": "../../../datasets/public-synth/nonlin_frontier/m12_fuzzy_rdd_class40.csv",
+      "sha256": "7b200a9c80e77627194f127fc36ee88145ff55672138f006f1a75d7f92946c5a",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/m12-rdd-fuzzy/oracle.json",
+  "limits": {
+    "wallclock_s": 300,
+    "max_turns": 12
+  }
+}

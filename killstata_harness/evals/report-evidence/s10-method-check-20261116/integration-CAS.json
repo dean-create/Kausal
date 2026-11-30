@@ -1,0 +1,18 @@
+{
+  "apps/gateway/src/method-package-checks.ts": "1c9c2eb89f0c7039371bad65404bdea29bc1dab80c3c4a6e38c9f9c67ffc5355",
+  "apps/gateway/src/method-check-records.ts": "de2555029da8abe8e0746adf43a1ec4a98f855b169551696960a0863a46fc0a6",
+  "apps/gateway/test/method-package-checks.test.ts": "2e4217bd22f8ef7c3a1d4638ce15df38678177273e6423953d8e78dc50f974f4",
+  "apps/gateway/test/method-check-records.test.ts": "ba17f42c7dfc5784887ba90b4e776c1c1652dc88c357959e393e4b15d4217a07",
+  "apps/web/src/components/MethodChecks.tsx": "645dd9ed641fcb61d95f8ce33708f12321012b238db064fffb85a6c3733bee05",
+  "apps/web/test/method-checks.test.ts": "78bf2479ac5c10e32f6c27ee33a2cb96179a4ceabd72ef9dc578bd70a6df3d70",
+  "apps/gateway/src/method-package-http.ts": "7d5d616eaf9b3e913f826dceedce1848ae6ec14af7abd3d8e6c7c795bf9d7f76",
+  "apps/gateway/src/http.ts": "5170405df2e7d3579ad72411bd79e09759728217bc289b13f148c12f45c2db28",
+  "apps/gateway/src/main.ts": "1b239ec5049e310177f3621163b09a13f38f15f30dbf52bf9b5d4caf334a1b9e",
+  "apps/gateway/src/method-packages.ts": "df641bcde2eaed398eddfb616eefaf7ed4e7c820b7555cfaa5920b24758bba9b",
+  "apps/gateway/src/method-package-service.ts": "e77b36f1d92d89437d1f76d9dfdd6b05e91260527da5cfea5088d07d29c483fd",
+  "apps/web/src/components/MethodPackages.tsx": "69426699ce40db2abde4b47df2a62c43738f487a152e4bf8c3d0743b59b08b33",
+  "apps/gateway/src/runtime-identity.ts": "123735181eae99ad60e86ad0d24951f7ef51ad80a1b532ea474f1a145dfae7ff",
+  "apps/web/src/api.ts": "1c9992bef0457df54ad969c43985ac5d33db52c2c2eb41864e2f1bd5365a5c29",
+  "packages/contract/src/index.ts": "92e7b34a6792908d1b536dcd8fd5da515d3d442d3b7760fc5cc8e955f23e2deb",
+  "packages/contract/src/method-package.ts": "21971faa5067efc8d70d6cae3f0be3edbd63afc3a45426c93c442ed594334c2f"
+}

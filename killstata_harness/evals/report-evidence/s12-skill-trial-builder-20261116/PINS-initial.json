@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "product": [
+    {
+      "source": "prepare-skill-trial.ts",
+      "target": "evals/evolve/prepare-skill-trial.ts",
+      "base": {
+        "absent": true
+      },
+      "sha256": "ede26e831a997381206074266c17bc40cbeccfba5a1fa89d8dba21e151fa6144",
+      "bytes": 15939
+    },
+    {
+      "source": "prepare-skill-trial.test.ts",
+      "target": "evals/evolve/prepare-skill-trial.test.ts",
+      "base": {
+        "absent": true
+      },
+      "sha256": "3e415cddc7e2c1e8a4f4ac1b111bb58ef3153402633a5238428d152bba8c66b1",
+      "bytes": 10907
+    }
+  ],
+  "dependencies": [
+    {
+      "path": "evals/runner/experiment.ts",
+      "sha256": "f5ec016d31de84f4c1326f215529853b4ab5b3e7dab370c3cafb08c9d8207c9d",
+      "bytes": 30305
+    },
+    {
+      "path": "evals/runner/controlled-trial.ts",
+      "sha256": "fbbab9a039cee80492271326e5ef78529161a77c8dd6c5397d1cd37b895e7802",
+      "bytes": 12791
+    },
+    {
+      "path": "evals/runner/budget.ts",
+      "sha256": "7d9c9afd6ab6add24f5b13522b5b9912033ff1c5f205f37f5af7cafad75d61ff",
+      "bytes": 30433
+    },
+    {
+      "path": "packages/model-adapter/src/accounting.ts",
+      "sha256": "7d88b114e6692f8cea5a487ec9558b9bb79debf6bf8dc1dc5fada792746e36f3",
+      "bytes": 2279
+    },
+    {
+      "path": "packages/model-adapter/src/usage.ts",
+      "sha256": "8b17faef42c447fc4ff2feae86ed79fafbbabe115e3cfcc872d180526affe691",
+      "bytes": 1901
+    },
+    {
+      "path": "apps/gateway/src/execution-snapshot.ts",
+      "sha256": "342709faf5dc3ad0bb34f580207507921f967aef19eaca14cc3c1e97fc6378ec",
+      "bytes": 22559
+    },
+    {
+      "path": "apps/gateway/src/env.ts",
+      "sha256": "95f256d9ed929f59315eab40f636e6c5ed6c94681506d92705dff6053c439258",
+      "bytes": 2559
+    },
+    {
+      "path": "evals/evolve/trial-scope.ts",
+      "sha256": "f67720ad5ce40f6d5a33e2aa3e36162bed44b78368e567c0923729aea8fce4bb",
+      "bytes": 4492
+    },
+    {
+      "path": "evals/evolve/evolution_governance.py",
+      "sha256": "7ceddaae96849bb53bebdf0c55e57811de7e9a2ccbb776651a6baa06653f5814",
+      "bytes": 4971
+    },
+    {
+      "path": "evals/evolve/evolution_records.py",
+      "sha256": "8fe731db153e2e7755d96c019afbfa399982c12cd6b07ead9e2a5e19b1ff3011",
+      "bytes": 18575
+    },
+    {
+      "path": "evals/evolve/evolution_trials.py",
+      "sha256": "c487333dbef16afe77659835cb0a72f36361dc0dc6e775f0b6b0ec42e224d168",
+      "bytes": 8321
+    },
+    {
+      "path": "evals/evolve/evolution_control.py",
+      "sha256": "6a0eff2c452b3fd47b079ceb60c0dcd0dadb00464b79d0731b7ff873c87a32b7",
+      "bytes": 2359
+    },
+    {
+      "path": "evals/evolve/gate.py",
+      "sha256": "61a370f8bca413057e0a3f97985298953539abcf88073b3919c39fbb9a021414",
+      "bytes": 14647
+    },
+    {
+      "path": "evals/evolve/mine_v2.py",
+      "sha256": "fd634e9094adf7900e5c2544c73e4fce7b11bf18b40a65372229112c4725b270",
+      "bytes": 45660
+    }
+  ],
+  "evidence": [
+    {
+      "path": "SPEC.md",
+      "sha256": "6e012ba822e45c3fd4f85f7490ee3803e126f20065a626a4d457f9cf3580cfb6",
+      "bytes": 2388
+    },
+    {
+      "path": "RED.log",
+      "sha256": "64664a83e9d123185afd1f1202cdcf7827a205c8b38620dbcaf7a21eaee91291",
+      "bytes": 2272
+    },
+    {
+      "path": "GREEN.log",
+      "sha256": "6e13e8fae02591819fcc43c61696db2754ad5447c76251903c086f48f970d663",
+      "bytes": 584
+    },
+    {
+      "path": "STRICT.log",
+      "sha256": "0a7be4eaa269185f8776099a67d1f21d3d2c900700818eae66dc6c32348532f4",
+      "bytes": 74
+    },
+    {
+      "path": "strict.mjs",
+      "sha256": "558e1429ce448d44f0ec94b0326c9e1d4f1a4dd8fc0467ca04fbdc035d8738f0",
+      "bytes": 1592
+    },
+    {
+      "path": "HANDOFF.md",
+      "sha256": "e6619decb7daa41c5f5b89405f18281395aa078d795d03d7ce0750286d11f811",
+      "bytes": 3623
+    }
+  ],
+  "greenExperimentSHA256": "44a26773b09f56c3f307dbec5646e618d2eaade37c970ac0ad5eaa824b22ca4b",
+  "green": {
+    "tests": 4,
+    "assertions": 117,
+    "exitCode": 0
+  },
+  "strict": {
+    "roots": 2,
+    "sources": 228,
+    "errors": 0,
+    "baseline": 0,
+    "exitCode": 0
+  },
+  "resources": {
+    "fixedStdlibPython": 8,
+    "native": 0,
+    "provider": 0,
+    "scientificFit": 0,
+    "ownerApprovalGrantCreation": 0
+  },
+  "authority": "review_only"
+}

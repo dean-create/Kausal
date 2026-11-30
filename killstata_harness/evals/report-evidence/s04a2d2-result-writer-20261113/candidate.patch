@@ -1,0 +1,804 @@
+--- a/engine/src/killstata_econometrics_engine/save_result.py
++++ b/engine/src/killstata_econometrics_engine/save_result.py
+@@ -15,9 +15,10 @@
+ from typing import Any
+ 
+ from .errors import EngineError
++from .result_schema import DEFAULT_MAX_BYTES, _key, validate_result_record
+ 
+ __all__ = ["save_result", "load_result"]
+-SCHEMA_VERSION = 1
++SCHEMA_VERSION = 2
+ 
+ 
+ def _num(v: Any):
+@@ -86,6 +87,173 @@
+         return int(pd.Series(np.asarray(x).ravel()).dropna().nunique())
+     except Exception:  # noqa: BLE001
+         return None
++
++
++def _metadata_value(value: Any, _depth: int = 0):
++    """只保留白名单字段里的有限标量/短数组，不dump任意对象。"""
++    import numpy as np
++    if isinstance(value, np.generic):
++        value = value.item()
++    if value is None or type(value) is bool:
++        return value
++    if type(value) in (int, float):
++        return value if _num(value) is not None else None
++    if isinstance(value, str):
++        try:
++            return value if len(value.encode("utf-8")) <= 128 else None
++        except UnicodeEncodeError:
++            return None
++    if isinstance(value, np.ndarray):
++        if value.ndim > 2 or value.size > 16:
++            return None
++        return _metadata_value(value.tolist(), _depth)
++    if isinstance(value, (list, tuple)) and len(value) <= 16:
++        if _depth >= 2:
++            return None
++        result = [_metadata_value(v, _depth + 1) for v in value]
++        return None if any(item is None and original is not None for original, item in zip(value, result)) else result
++    return None
++
++
++def _positive_df(value: Any):
++    import numpy as np
++    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
++        return None
++    number = _num(value)
++    return number if number is not None and number > 0 else None
++
++
++def _safe_count(value: Any):
++    number = _metadata_value(value)
++    if type(number) not in (int, float) or not 0 <= number <= 2**53 - 1:
++        return None
++    return int(number) if float(number).is_integer() else None
++
++
++def _inference_metadata(model: Any, rec: dict) -> dict:
++    inference = {"distribution": "unknown", "df": None, "ci_level": None,
++                 "small_sample": None, "library_config": None}
++    library = rec["library"]
++    if rec["library_version"] != {"pyfixest": "0.60.0", "linearmodels": "7.0", "statsmodels": "0.15.0"}.get(library):
++        return inference
++    flag = None; df = None
++    if library == "pyfixest":
++        from pyfixest.estimation.models.feols_ import Feols
++        if type(model) is not Feols or getattr(model, "_method", None) != "feols" or getattr(model, "_is_iv", None) is not False:
++            return inference
++        flag = True; df = _positive_df(getattr(model, "_df_t", None))
++        ssc = getattr(model, "_ssc_dict", None)
++        inference["library_config"] = {"method": "feols", "is_iv": False,
++            "vcov_type": _metadata_value(getattr(model, "_vcov_type", None)),
++            "vcov_detail": _metadata_value(getattr(model, "_vcov_type_detail", None)),
++            "ssc": {k: _metadata_value(ssc.get(k)) if isinstance(ssc, dict) else None
++                    for k in ("k_adj", "k_fixef", "G_adj", "G_df")}}
++        inference["small_sample"] = {k: _metadata_value(getattr(model, attr, None))
++                                     for k, attr in (("ssc", "_ssc"), ("df_k", "_df_k"), ("effective_G", "_G"))}
++    elif library == "linearmodels":
++        from linearmodels.panel.model import PanelOLS
++        from linearmodels.panel.results import PanelEffectsResults
++        if type(model) is not PanelEffectsResults or type(model.model) is not PanelOLS:
++            return inference
++        flag = _metadata_value(getattr(model, "_debiased", None))
++        df = _positive_df(getattr(model, "df_resid", None))
++        cov = getattr(getattr(model, "_deferred_cov", None), "__self__", None)
++        inference["library_config"] = {"cov_type": _metadata_value(getattr(model, "_cov_type", None))}
++        inference["small_sample"] = {"debiased": flag, **{k: _metadata_value(getattr(cov, attr, None))
++            for k, attr in (("extra_df", "_extra_df"), ("scale", "_scale"), ("group_debias", "_group_debias"))}}
++    elif library == "statsmodels":
++        from statsmodels.regression.linear_model import OLS, OLSResults
++        raw = getattr(model, "_results", model)
++        if type(raw) is not OLSResults or type(raw.model) is not OLS:
++            return inference
++        flag = _metadata_value(getattr(raw, "use_t", None))
++        df = _positive_df(getattr(raw, "df_resid_inference", raw.df_resid))
++        config = getattr(raw, "cov_kwds", None)
++        inference["library_config"] = {"cov_type": _metadata_value(getattr(raw, "cov_type", None)), "use_t": flag}
++        inference["small_sample"] = {k: _metadata_value(config.get(k)) if isinstance(config, dict) else None
++                                     for k in ("use_correction", "adjust_df")}
++    if type(flag) is bool and (flag is False or df is not None):
++        inference.update(distribution="t" if flag else "normal", df=df if flag else None, ci_level=.95)
++    return inference
++
++
++def _add_v2_fields(model: Any, rec: dict) -> None:
++    rec["identity"] = {"run_id": None, "spec_id": None, "spec_revision": None, "inputs": [], "code_sha256": None}
++    reason = "未建立受管行身份，旧索引/掩码不能认证源行。"
++    count = rec["nobs"]
++    if rec["library"] == "pyfixest" and getattr(model, "_weights_type", None) == "fweights":
++        rows = _safe_count(getattr(model, "_N_rows", None))
++        if rows != count:
++            reason = f"频数权重nobs={count}与物理行数{rows if rows is not None else '未知'}不同，未建立行身份。"
++            count = None
++    rec["analysis_sample"] = {"count": count, "identity_columns": [], "ordered_hash": None, "set_hash": None,
++                              "source_refs": [], "derivation_refs": [], "alignment": "unknown", "reason": reason}
++    rec["inference"] = _inference_metadata(model, rec)
++    evidence = {"": {"source": "unknown", "reason": "独立结果声明，未绑定受管执行；不认证对象未改或研究结论。"}}
++    def declare(path, source, reason=None):
++        evidence[path] = {"source": source, "reason": reason}
++    for name in ("library", "library_version", "model_class", "spec", "dependent", "coefficients", "vcov",
++                 "nobs", "df", "r2", "r2_within", "environment"):
++        declare(_key("", name), "library_extracted")
++    declare("/identity", "unknown", "未提供受管执行、规格、输入或代码绑定，忽略模型自填身份属性。")
++    declare("/analysis_sample", "unknown", reason)
++    declare("/analysis_sample/count", "library_extracted" if count is not None else "unknown", None if count is not None else reason)
++    declare("/label", "caller_declared", "调用方提供的展示标签，不授予来源认证。")
++    declare("/sample", "unknown", "仅旧库标签与调用方data索引比较，不能证明源行对应。")
++    for name in ("nobs", "used_rows", "index"):
++        declare(_key("/sample", name), "library_extracted", "库内旧行标签/计数，不认证源行。")
++    declare("/sample/mask", "caller_declared", "仅依据调用方data索引计算，不能证明同索引内容相同。")
++    if rec["library"] == "statsmodels":
++        declare("/fixed_effects", "unknown", "OLS对象不保存研究FE角色，不从公式或哑变量标签猜测。")
++        labels = getattr(model.params, "index", None)
++        if labels is None:
++            labels = getattr(model.model, "exog_names", None)
++        if labels is None or len(labels) != len(model.params):
++            for path in ("/coefficients/names", "/vcov/names"):
++                declare(path, "unknown", "库未保留可对齐的原标签，当前名称是匿名占位。")
++    else:
++        declare("/fixed_effects", "library_extracted", "当前对象保存的标签，可能含库生成名，不认证原始输入列。")
++        if rec["library"] == "linearmodels":
++            labels = list(getattr(getattr(model.model.dependent, "index", None), "names", []))
++            other = getattr(getattr(model.model, "_other_effect_cats", None), "dataframe", None)
++            labels += list(other.columns) if other is not None else []
++            for i, name in enumerate(rec["fixed_effects"]):
++                if name not in labels:
++                    declare(_key("/fixed_effects", i), "unknown", "原FE标签未保留，当前是匿名角色占位。")
++    clusters = rec["clusters"]
++    if clusters["note"] == "非聚类标准误":
++        declare("/clusters", "library_extracted", "当前库协方差不是聚类类型。")
++    else:
++        declare("/clusters", "unknown", clusters["note"] or "聚类原名/分组来源仍需独立核对。")
++        declare("/clusters/variables", "library_extracted" if rec["library"] == "pyfixest" else "unknown",
++                None if rec["library"] == "pyfixest" else "未认证原聚类变量名，当前名称仅为匿名维度。")
++        for name, value in clusters["counts"].items():
++            declare(_key("/clusters/counts", name), "library_extracted" if value is not None else "unknown",
++                    None if value is not None else "实际分组信息不足，不能借caller参数补组数。")
++    inference = rec["inference"]
++    declare("/inference", "unknown", "该类/方法/版本或推断配置未在当前OLS/FE白名单内，不能猜测。")
++    for name in ("small_sample", "library_config"):
++        if inference[name] is not None:
++            declare(_key("/inference", name), "library_extracted")
++    if inference["distribution"] != "unknown":
++        for name in ("distribution", "df", "ci_level"):
++            declare(_key("/inference", name), "library_extracted", "已核库默认无参CI为95%。" if name == "ci_level" else None)
++    def unknown_nulls(value, path=""):
++        if value is None:
++            declare(path, "unknown", "当前对象未保留该值，或值非有限；不补造。")
++        elif isinstance(value, dict):
++            for name, item in value.items():
++                unknown_nulls(item, _key(path, name))
++        elif isinstance(value, list):
++            for i, item in enumerate(value):
++                unknown_nulls(item, _key(path, i))
++    unknown_nulls(rec)
++    if inference["distribution"] == "normal":
++        declare("/inference/df", "library_extracted", "normal推断不使用t自由度，null为已知不适用。")
++    if "panel" in rec:
++        declare("/panel/entities", "library_extracted" if rec["panel"]["entities"] is not None else "unknown",
++                None if rec["panel"]["entities"] is not None else "库内entity计数不是非负安全整数，不能取整猜测。")
++    rec["evidence"] = evidence
+ 
+ 
+ def _from_pyfixest(m: Any, data: Any, cluster: Any) -> dict:
+@@ -162,7 +330,7 @@
+     used = r.model.dependent.index if hasattr(r.model, "dependent") and hasattr(r.model.dependent, "index") else None
+     if hasattr(r, "entity_effects") or "Effects" in cls:
+         info = getattr(r, "entity_info", None)
+-        rec["panel"] = {"entities": _num(info["total"]) if info is not None else None}
++        rec["panel"] = {"entities": _safe_count(info["total"]) if info is not None else None}
+     return rec, used
+ 
+ 
+@@ -183,9 +351,21 @@
+         "nobs": int(r.nobs), "df": {"resid": _num(r.df_resid), "model": _num(r.df_model)}, "fixed_effects": [],
+         "r2": _num(getattr(r, "rsquared", None)), "r2_within": None,
+     }
+-    groups = (getattr(r, "cov_kwds", None) or {}).get("groups")
+-    if str(r.cov_type).lower().startswith("cluster") and groups is not None:
+-        rec["clusters"] = {"variables": ["(groups)"], "counts": {"(groups)": _n_unique(groups)}, "note": None}
++    if str(r.cov_type).lower().startswith("cluster"):
++        rec["clusters"] = {"variables": [], "counts": {}, "note": "实际聚类分组缺失或形状不符，无法确定聚类数；不借caller/data补充。"}
++        config = getattr(r, "cov_kwds", None)
++        groups = config.get("groups") if isinstance(config, dict) else None
++        try:
++            groups = np.asarray(groups) if groups is not None else None
++            if (groups is not None and groups.ndim in (1, 2) and groups.shape[0] == r.nobs
++                    and (groups.ndim == 1 or groups.shape[1] in (1, 2))):
++                groups = groups.reshape(-1, 1) if groups.ndim == 1 else groups
++                variables = ["(groups)"] if groups.shape[1] == 1 else ["(groups_1)", "(groups_2)"]
++                counts = {name: int(np.unique(groups[:, i]).size) for i, name in enumerate(variables)}
++                rec["clusters"] = {"variables": variables, "counts": counts,
++                                   "note": "未认证原聚类变量名，采用匿名维度；组数来自当前库对象实际分组。"}
++        except (TypeError, ValueError):
++            pass  # 保留明确的聚类元数据未知状态，不伪装为非聚类。
+     else:
+         rec["clusters"] = {"variables": [], "counts": {}, "note": "非聚类标准误"}
+     return rec, r.model.data.row_labels
+@@ -194,8 +374,8 @@
+ def save_result(model: Any, path: str | os.PathLike[str], *, data: Any = None, cluster: Any = None, label: str | None = None, csv_table: bool = True) -> dict[str, Any]:
+     """把一个已拟合的模型结果完整保存到 JSON（并可同时保存系数表 CSV），返回保存的记录。
+ 
+-    data：估计时使用的同一份 DataFrame（用于生成样本掩码）；cluster：聚类变量（列名或数组），
+-    只在结果对象本身取不到聚类信息时需要（如 linearmodels 面板）。"""
++    data：估计时使用的同一份 DataFrame（用于生成旧样本掩码，不认证源行）。
++    cluster：保留兼容签名；不再用它填充linearmodels的实际拟合分组事实。"""
+     module = type(model).__module__
+     if module.startswith("pyfixest"):
+         rec, used = _from_pyfixest(model, data, cluster)
+@@ -211,9 +391,17 @@
+                      "index": [_label(v) for v in used] if used is not None and flags is None else None}
+     rec["schema_version"] = SCHEMA_VERSION; rec["label"] = label
+     rec["environment"] = {"python": ".".join(map(str, sys.version_info[:3])), "numpy": _version("numpy"), "pandas": _version("pandas"), "scipy": _version("scipy")}
++    _add_v2_fields(model, rec)
++    validate_result_record(rec)
++    try:
++        raw = (json.dumps(rec, ensure_ascii=False, indent=2, allow_nan=False, sort_keys=True) + "\n").encode("utf-8")
++    except (TypeError, ValueError, UnicodeEncodeError, RecursionError) as error:
++        raise EngineError("INVALID_RESULT_FILE", "结果不能序列化为有限UTF-8 JSON。", field="json") from error
++    if len(raw) > DEFAULT_MAX_BYTES:
++        raise EngineError("INVALID_RESULT_FILE", "结果文件超过默认UTF-8字节上限。", field="path")
+     out = Path(path); out.parent.mkdir(parents=True, exist_ok=True)
+     tmp = out.with_name(out.name + ".tmp")
+-    tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=2, allow_nan=False, sort_keys=True) + "\n", encoding="utf-8")
++    tmp.write_bytes(raw)
+     os.replace(tmp, out)
+     if csv_table:
+         c = rec["coefficients"]
+--- a/engine/tests/test_result_schema.py
++++ b/engine/tests/test_result_schema.py
+@@ -80,14 +80,12 @@
+         self.assertEqual(self.file.read_bytes(), before)
+ 
+     def test_v1_actual_statsmodels_duplicate_and_empty_labels_remain_legacy(self):
+-        import numpy as np
+-        import pandas as pd
+-        import statsmodels.api as sm
+-        from killstata_econometrics_engine.research import save_result
+-        x = np.arange(8.0)
+-        design = pd.DataFrame(np.column_stack([np.ones(8), x, x]), columns=["", "x", "x"])
+-        model = sm.OLS(2 * x + np.array([.1, -.1, .2, -.2, .3, -.3, .4, -.4]), design).fit()
+-        record = save_result(model, self.file, data=design)
++        fixture = Path(__file__).parent / "fixtures/result-v1/duplicate-empty-labels.json"
++        raw, old_csv = fixture.read_bytes(), fixture.with_suffix(".csv").read_bytes()
++        self.assertEqual(hashlib.sha256(raw).hexdigest(), "6815d1a9a52ebca24ec2e7c726f5d615e1c46e22874cee43db03003376f71d8e")
++        self.assertEqual(hashlib.sha256(old_csv).hexdigest(), "924d637c9537daa3bf6ba391cc9dd0f1c8b49471c3685c20cae219094f7e7cea")
++        self.file.write_bytes(raw); self.file.with_suffix(".csv").write_bytes(old_csv)
++        record = json.loads(raw)
+         original, csv = self.file.read_bytes(), self.file.with_suffix(".csv").read_bytes()
+         self.assertEqual(record["coefficients"]["names"], ["", "x", "x"])
+         loaded = read_result_document(self.file)
+--- a/engine/tests/test_result_metadata_pyfixest.py
++++ b/engine/tests/test_result_metadata_pyfixest.py
+@@ -44,7 +44,7 @@
+     def export(self, model, data, name="result"):
+         before = self.state(model)
+         record = save_result(model, Path(self.folder.name) / f"{name}.json", data=data)
+-        self.assertEqual(record["schema_version"], 1)
++        self.assertEqual(record["schema_version"], 2)
+         self.assertEqual(record["nobs"], before["nobs"])
+         for field in ("estimate", "std_error", "t", "p"):
+             np.testing.assert_array_equal(np.asarray(record["coefficients"][field], dtype=float), before[field])
+--- a/engine/tests/test_result_metadata_linearmodels.py
++++ b/engine/tests/test_result_metadata_linearmodels.py
+@@ -56,7 +56,7 @@
+         before = self.state(r)
+         path = Path(self.folder.name) / "result.json"
+         rec = save_result(r, path, data=d, **kw)
+-        self.assertEqual(rec["schema_version"], 1)
++        self.assertEqual(rec["schema_version"], 2)
+         for key in ("estimate", "std_error", "t", "p"):
+             np.testing.assert_array_equal(np.asarray(rec["coefficients"][key], dtype=float), before[key])
+         np.testing.assert_array_equal(np.asarray(rec["coefficients"]["ci_low"], dtype=float), before["ci"][:, 0])
+--- a/engine/tests/test_result_metadata_statsmodels.py
++++ b/engine/tests/test_result_metadata_statsmodels.py
+@@ -42,7 +42,7 @@
+         np.testing.assert_array_equal(result.cov_params(), before["cov"])
+         self.assertEqual((result.nobs, result.df_resid, result.use_t), (before["nobs"], before["df_resid"], before["use_t"]))
+         self.assertEqual(result.model.exog_names, before["exog_names"])
+-        self.assertEqual(record["schema_version"], 1)
++        self.assertEqual(record["schema_version"], 2)
+         self.assertEqual(record["coefficients"]["names"], expected)
+         self.assertEqual(record["vcov"]["names"], expected)
+         self.assertEqual(load_result(first), record)
+--- /dev/null
++++ b/engine/tests/test_result_v2_writer.py
+@@ -0,0 +1,233 @@
++"""v2写出、实际推断与保守来源声明；公开合成数据，不认证研究结论。"""
++import importlib
++import json
++from pathlib import Path
++import tempfile
++import unittest
++from unittest.mock import patch
++
++import numpy as np
++import pandas as pd
++import pyfixest as pf
++from linearmodels.iv import IV2SLS
++from linearmodels.panel import PanelOLS
++from scipy import stats
++import statsmodels.api as sm
++import statsmodels.formula.api as smf
++
++from killstata_econometrics_engine.errors import EngineError
++from killstata_econometrics_engine.research import save_result
++from killstata_econometrics_engine.result_schema import read_result_document
++from test_save_result import panel
++
++writer = importlib.import_module("killstata_econometrics_engine.save_result")
++
++
++class ResultV2WriterTests(unittest.TestCase):
++    def setUp(self):
++        self.folder = tempfile.TemporaryDirectory(); self.addCleanup(self.folder.cleanup)
++        self.root = Path(self.folder.name); self.data = panel(n=8, missing=False)
++
++    def saved(self, result, data=None, name="result", **kw):
++        path = self.root / (name + ".json")
++        rec = save_result(result, path, data=self.data if data is None else data, **kw)
++        self.assertEqual(rec["schema_version"], 2)
++        doc = read_result_document(path)
++        self.assertEqual(doc.data, rec); self.assertFalse(doc.legacy); self.assertFalse(doc.provenance_verified)
++        return rec
++
++    def test_actual_ols_fe_inference_and_ci95_match_independent_formula(self):
++        d = self.data; indexed = d.set_index(["entity", "year"])
++        cases = [
++            (pf.feols("y ~ x", d, vcov="hetero"), d, "t", 46),
++            (pf.feols("y ~ x | entity + year", d, vcov={"CRV1": "entity + year"}), d, "t", 5),
++            (PanelOLS(indexed.y, indexed[["x"]], entity_effects=True, time_effects=True).fit(cov_type="robust"), indexed, "t", 34),
++            (PanelOLS(indexed.y, indexed[["x"]], entity_effects=True).fit(cov_type="robust", debiased=False), indexed, "normal", None),
++            (smf.ols("y ~ x", d).fit(cov_type="HC1"), d, "normal", None),
++            (smf.ols("y ~ x", d).fit().get_robustcov_results(cov_type="HC1"), d, "t", 46),
++            (smf.ols("y ~ x", d).fit(cov_type="cluster", cov_kwds={"groups": d.entity}, use_t=True), d, "t", 7),
++        ]
++        for i, (model, data, distribution, df) in enumerate(cases):
++            with self.subTest(case=i):
++                rec = self.saved(model, data, str(i)); inf = rec["inference"]
++                self.assertEqual((inf["distribution"], inf["df"], inf["ci_level"]), (distribution, df, .95))
++                coef = rec["coefficients"]; b = np.asarray(coef["estimate"]); se = np.asarray(coef["std_error"])
++                law = stats.t(df) if distribution == "t" else stats.norm
++                np.testing.assert_allclose(coef["p"], 2 * law.sf(np.abs(coef["t"])), rtol=1e-10, atol=1e-12)
++                np.testing.assert_allclose(coef["ci_low"], b - law.ppf(.975) * se, rtol=1e-11, atol=1e-12)
++                np.testing.assert_allclose(coef["ci_high"], b + law.ppf(.975) * se, rtol=1e-11, atol=1e-12)
++                self.assertEqual(rec["evidence"]["/inference/distribution"]["source"], "library_extracted")
++                self.assertEqual(rec["evidence"]["/inference/ci_level"]["source"], "library_extracted")
++                if distribution == "normal":
++                    self.assertTrue(rec["evidence"]["/inference/df"]["reason"])
++
++    def test_identity_and_rows_stay_unknown_despite_forged_model_attrs(self):
++        model = pf.feols("y ~ x", self.data)
++        model.attrs = {"run_id": "forged", "spec_id": "forged", "code_sha256": "a" * 64}
++        model.identity = model.attrs; model.evidence = {"": {"source": "managed_execution"}}
++        rec = self.saved(model, label="caller label")
++        self.assertEqual(rec["identity"], {"run_id": None, "spec_id": None, "spec_revision": None, "inputs": [], "code_sha256": None})
++        sample = rec["analysis_sample"]
++        self.assertEqual(sample["count"], 48); self.assertEqual(sample["alignment"], "unknown")
++        self.assertIsNone(sample["ordered_hash"]); self.assertIsNone(sample["set_hash"])
++        self.assertEqual(sample["source_refs"], []); self.assertEqual(sample["identity_columns"], [])
++        self.assertTrue(sample["reason"])
++        self.assertEqual(rec["evidence"]["/identity"]["source"], "unknown")
++        self.assertEqual(rec["evidence"]["/sample/mask"]["source"], "caller_declared")
++        self.assertEqual(rec["evidence"]["/label"]["source"], "caller_declared")
++        self.assertNotIn("managed_execution", {v["source"] for v in rec["evidence"].values()})
++        self.assertNotIn("forged", json.dumps(rec))
++
++    def test_frequency_weights_do_not_claim_96_physical_rows(self):
++        d = self.data.copy(); d["frequency"] = 2
++        model = pf.feols("y ~ x", d, weights="frequency", weights_type="fweights")
++        rec = self.saved(model, d)
++        self.assertEqual(rec["nobs"], 96); self.assertEqual(rec["sample"]["used_rows"], 48)
++        self.assertIsNone(rec["analysis_sample"]["count"])
++        self.assertIn("48", rec["analysis_sample"]["reason"]); self.assertIn("96", rec["analysis_sample"]["reason"])
++        self.assertEqual(rec["evidence"]["/analysis_sample/count"]["source"], "unknown")
++
++    def test_anonymous_labels_and_counts_have_separate_sources(self):
++        d = self.data.set_index(["entity", "year"])
++        r = PanelOLS(d.y, d[["x"]], entity_effects=True).fit(cov_type="clustered", cluster_entity=True)
++        rec = self.saved(r, d, cluster="invented")
++        self.assertIs(type(rec["panel"]["entities"]), int); self.assertEqual(rec["panel"]["entities"], 8)
++        self.assertEqual(rec["evidence"]["/clusters/variables"]["source"], "unknown")
++        self.assertEqual(rec["evidence"]["/clusters/counts/(clusters)"]["source"], "library_extracted")
++        raw = sm.OLS(self.data.y.to_numpy(), sm.add_constant(self.data.x.to_numpy())).fit()
++        raw.model.__class__ = type("NoNamesOLS", (type(raw.model),), {"exog_names": property(lambda self: None)})
++        rec = self.saved(raw)
++        self.assertEqual(rec["coefficients"]["names"], ["x0", "x1"])
++        self.assertEqual(rec["evidence"]["/coefficients/names"]["source"], "unknown")
++        self.assertEqual(rec["evidence"]["/vcov/names"]["source"], "unknown")
++        self.assertEqual(rec["inference"]["distribution"], "unknown")
++
++    def test_config_whitelist_does_not_dump_extra_attrs_or_original_groups(self):
++        r = pf.feols("y ~ x | entity", self.data, vcov={"CRV1": "entity"})
++        r._ssc_dict["secret_payload"] = "SYNTHETIC_PRIVATE_CANARY"
++        rec = self.saved(r)
++        self.assertEqual(set(rec["inference"]["library_config"]["ssc"]), {"k_adj", "k_fixef", "G_adj", "G_df"})
++        self.assertNotIn("SYNTHETIC_PRIVATE_CANARY", json.dumps(rec))
++        r = smf.ols("y ~ x", self.data).fit(cov_type="cluster", cov_kwds={"groups": self.data.entity}, use_t=True)
++        r.cov_kwds["secret_payload"] = "SYNTHETIC_PRIVATE_CANARY"
++        rec = self.saved(r)
++        self.assertNotIn("SYNTHETIC_PRIVATE_CANARY", json.dumps(rec))
++        self.assertNotIn("groups", rec["inference"]["library_config"])
++        self.assertNotIn("groups", rec["inference"]["small_sample"])
++
++    def test_short_config_values_reject_cycles_depth_and_long_arrays(self):
++        cyclic = []; cyclic.append(cyclic)
++        for value in (cyclic, [[[1.0]]], list(range(17)), np.arange(17), {"not": "a scalar"}):
++            with self.subTest(kind=type(value).__name__):
++                self.assertIsNone(writer._metadata_value(value))
++        self.assertEqual(writer._metadata_value(np.array([[1, 2]])), [[1, 2]])
++
++    def test_unknown_method_iv_and_missing_df_do_not_guess_distribution(self):
++        r = pf.feols("y ~ x", self.data); r._method = "fepois"
++        rec = self.saved(r)
++        self.assertEqual(rec["inference"]["distribution"], "unknown")
++        self.assertIsNone(rec["inference"]["ci_level"])
++        iv = IV2SLS.from_formula("y ~ 1 + c1 + [x ~ z1]", self.data).fit()
++        self.assertEqual(self.saved(iv)["inference"]["distribution"], "unknown")
++        r = smf.ols("y ~ x", self.data).fit()
++        ci = r.conf_int().copy(); r.pvalues
++        for value in (None, 0, -1, float("nan"), "7"):
++            with self.subTest(df=value):
++                r._results.df_resid_inference = value
++                with patch.object(r, "conf_int", return_value=ci):
++                    rec = self.saved(r)
++                self.assertEqual(rec["inference"]["distribution"], "unknown")
++                self.assertIsNone(rec["inference"]["df"]); self.assertIsNone(rec["inference"]["ci_level"])
++                self.assertTrue(rec["evidence"]["/inference"]["reason"])
++        r = smf.ols("y ~ x", self.data).fit()
++        with patch.object(writer, "_version", return_value="unvalidated-version"):
++            self.assertEqual(self.saved(r)["inference"]["distribution"], "unknown")
++
++    def test_illegal_panel_entity_count_is_unknown_not_rounded(self):
++        d = self.data.set_index(["entity", "year"])
++        r = PanelOLS(d.y, d[["x"]], entity_effects=True).fit()
++        r._entity_info = r._entity_info.astype(object)
++        for value in (8.5, True, float("inf"), 2**53):
++            with self.subTest(count=value):
++                r._entity_info["total"] = value
++                rec = self.saved(r, d)
++                self.assertIsNone(rec["panel"]["entities"])
++                self.assertEqual(rec["evidence"]["/panel/entities"]["source"], "unknown")
++
++    def test_exact_nonnegative_entity_count_and_ssc_integer_are_preserved(self):
++        self.assertEqual(writer._safe_count(0.0), 0)
++        self.assertIs(type(writer._safe_count(0.0)), int)
++        r = pf.feols("y ~ x | entity", self.data, vcov={"CRV1": "entity"})
++        rec = self.saved(r)
++        self.assertIs(type(rec["inference"]["small_sample"]["df_k"]), int)
++
++    def test_new_blank_or_duplicate_labels_reject_without_touching_existing_files(self):
++        x = np.arange(8.0)
++        for names in (["", "x", "x"], ["c", "x", "x"]):
++            with self.subTest(names=names):
++                design = pd.DataFrame(np.column_stack([np.ones(8), x, x]), columns=names)
++                model = sm.OLS(2 * x + np.arange(8) % 2, design).fit()
++                path = self.root / "kept.json"; path.write_bytes(b"original-json")
++                path.with_suffix(".csv").write_bytes(b"original-csv")
++                with self.assertRaises(EngineError) as caught:
++                    save_result(model, path)
++                self.assertEqual(caught.exception.code, "INVALID_RESULT_FILE")
++                self.assertTrue(caught.exception.field.startswith("/coefficients/names"))
++                self.assertEqual(path.read_bytes(), b"original-json")
++                self.assertEqual(path.with_suffix(".csv").read_bytes(), b"original-csv")
++                self.assertFalse(path.with_name(path.name + ".tmp").exists())
++
++    def test_shared_validator_rejects_bad_shape_before_creating_directory(self):
++        model = smf.ols("y ~ x", self.data).fit()
++        original = writer._from_statsmodels
++        def broken(*args):
++            rec, used = original(*args); rec["vcov"]["matrix"] = [[1.0]]
++            return rec, used
++        path = self.root / "not-created" / "bad.json"
++        with patch.object(writer, "_from_statsmodels", side_effect=broken):
++            with self.assertRaises(EngineError) as caught:
++                save_result(model, path)
++        self.assertEqual(caught.exception.field, "/vcov/matrix")
++        self.assertFalse(path.parent.exists())
++
++    def test_utf8_limit_is_checked_before_overwriting_json_or_csv(self):
++        model = smf.ols("y ~ x", self.data).fit()
++        path = self.root / "kept.json"
++        save_result(model, path, label="你" * 30)
++        raw = path.read_bytes(); csv = path.with_suffix(".csv").read_bytes()
++        self.assertEqual(getattr(writer, "DEFAULT_MAX_BYTES", None), 64 * 1024 * 1024)
++        limit = len(raw) - 1
++        self.assertLess(len(raw.decode("utf-8")), limit)
++        with patch.object(writer, "DEFAULT_MAX_BYTES", limit, create=True):
++            with self.assertRaises(EngineError) as caught:
++                save_result(model, path, label="你" * 30)
++        self.assertEqual(caught.exception.code, "INVALID_RESULT_FILE")
++        self.assertEqual(path.read_bytes(), raw); self.assertEqual(path.with_suffix(".csv").read_bytes(), csv)
++        self.assertFalse(path.with_name(path.name + ".tmp").exists())
++
++    def test_invalid_inference_or_unknown_reason_reject_before_write(self):
++        model = smf.ols("y ~ x", self.data).fit()
++        original = writer._add_v2_fields
++        for mode, field in (("ci", "/inference/ci_level"), ("df", "/inference/df"),
++                            ("reason", "/evidence/~1identity/reason")):
++            with self.subTest(mode=mode):
++                def broken(result, rec):
++                    original(result, rec)
++                    if mode == "ci":
++                        rec["inference"]["ci_level"] = 0
++                    elif mode == "df":
++                        rec["inference"].update(distribution="normal", df=4)
++                    else:
++                        rec["evidence"]["/identity"]["reason"] = None
++                path = self.root / "kept.json"; path.write_bytes(b"original-json")
++                path.with_suffix(".csv").write_bytes(b"original-csv")
++                with patch.object(writer, "_add_v2_fields", side_effect=broken):
++                    with self.assertRaises(EngineError) as caught:
++                        save_result(model, path)
++                self.assertEqual(caught.exception.field, field)
++                self.assertEqual(path.read_bytes(), b"original-json")
++                self.assertEqual(path.with_suffix(".csv").read_bytes(), b"original-csv")
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- /dev/null
++++ b/engine/tests/fixtures/result-v1/duplicate-empty-labels.json
+@@ -0,0 +1,107 @@
++{
++  "clusters": {
++    "counts": {},
++    "note": "非聚类标准误",
++    "variables": []
++  },
++  "coefficients": {
++    "ci_high": [
++      0.5727966132711144,
++      1.0465972896352664,
++      1.0465972896352662
++    ],
++    "ci_low": [
++      -0.4061299466044444,
++      0.9295931865552097,
++      0.9295931865552096
++    ],
++    "estimate": [
++      0.08333333333333504,
++      0.988095238095238,
++      0.9880952380952379
++    ],
++    "names": [
++      "",
++      "x",
++      "x"
++    ],
++    "p": [
++      0.6914653516467305,
++      1.3422384690827599e-08,
++      1.3422384690827617e-08
++    ],
++    "std_error": [
++      0.20003306604966,
++      0.02390852433554301,
++      0.02390852433554301
++    ],
++    "t": [
++      0.41659779045053874,
++      41.328156611753364,
++      41.32815661175336
++    ]
++  },
++  "dependent": "y",
++  "df": {
++    "model": 1.0,
++    "resid": 6.0
++  },
++  "environment": {
++    "numpy": "2.5.3",
++    "pandas": "3.0.5",
++    "python": "3.12.13",
++    "scipy": "1.18.1"
++  },
++  "fixed_effects": [],
++  "label": null,
++  "library": "statsmodels",
++  "library_version": "0.15.0",
++  "model_class": "OLS",
++  "nobs": 8,
++  "r2": 0.9964994503269108,
++  "r2_within": null,
++  "sample": {
++    "index": null,
++    "mask": [
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true,
++      true
++    ],
++    "mask_note": null,
++    "nobs": 8,
++    "used_rows": 8
++  },
++  "schema_version": 1,
++  "spec": null,
++  "vcov": {
++    "detail": null,
++    "matrix": [
++      [
++        0.04001322751322764,
++        -0.004001322751322766,
++        -0.004001322751322766
++      ],
++      [
++        -0.004001322751322766,
++        0.0005716175359032524,
++        0.0005716175359032524
++      ],
++      [
++        -0.004001322751322766,
++        0.0005716175359032524,
++        0.0005716175359032524
++      ]
++    ],
++    "names": [
++      "",
++      "x",
++      "x"
++    ],
++    "type": "nonrobust"
++  }
++}
+--- /dev/null
++++ b/engine/tests/fixtures/result-v1/duplicate-empty-labels.csv
+@@ -0,0 +1,4 @@
++term,estimate,std_error,t,p,ci_low,ci_high
++,0.08333333333333504,0.20003306604966,0.41659779045053874,0.6914653516467305,-0.4061299466044444,0.5727966132711144
++x,0.988095238095238,0.02390852433554301,41.328156611753364,1.3422384690827599e-08,0.9295931865552097,1.0465972896352664
++x,0.9880952380952379,0.02390852433554301,41.32815661175336,1.3422384690827617e-08,0.9295931865552096,1.0465972896352662
+--- a/engine/tests/fixtures/result-v1/README.md
++++ b/engine/tests/fixtures/result-v1/README.md
+@@ -15,3 +15,10 @@
+ 
+ 读取旧文件须原样保留这些历史字段，legacy=true、provenance_verified=false；
+ 不回写、不以新提取器“纠正”历史事实，不据这些旧数字认证研究正确性。
++
++duplicate-empty-labels.json/.csv由更早的真实v1 producer f2ad343db00e4059db789a7c37488f9f3d80df30ec6c156c71cb0b266d46888c
++生成，公开合成Statsmodels秩亏OLS保留名称["", "x", "x"]。JSON SHA256
++6815d1a9a52ebca24ec2e7c726f5d615e1c46e22874cee43db03003376f71d8e，CSV SHA256
++924d637c9537daa3bf6ba391cc9dd0f1c8b49471c3685c20cae219094f7e7cea。
++实际生成记录见evals/report-evidence/s04a2-object-probe-20261113/legacy-v1-fixture.json；
++读取不得重写或补来源，新v2 writer则应拒绝这类空/重复标签。
+--- /dev/null
++++ b/engine/tests/test_result_metadata_statsmodels_groups.py
+@@ -0,0 +1,127 @@
++"""Statsmodels实际聚类分组按维计数，不认证原名/来源，不更改拟合与推断。"""
++from copy import deepcopy
++from pathlib import Path
++import tempfile
++import unittest
++
++import numpy as np
++import pandas as pd
++import statsmodels.formula.api as smf
++
++from killstata_econometrics_engine.research import save_result
++
++
++def panel():
++    rng = np.random.default_rng(20261113)
++    d = pd.DataFrame({"unit_id": np.repeat(np.arange(8), 6), "year": np.tile(np.arange(6), 8)})
++    d["x"] = rng.normal(size=len(d))
++    d["y"] = 2.5 * d.x + .5 * d.unit_id + .4 * d.year + rng.normal(size=len(d))
++    return d
++
++
++class StatsmodelsGroupMetadataTests(unittest.TestCase):
++    def setUp(self):
++        self.folder = tempfile.TemporaryDirectory(); self.addCleanup(self.folder.cleanup)
++        self.root = Path(self.folder.name)
++
++    def fit(self, d, twoway=True):
++        used = d.dropna(subset=["y"])
++        groups = used[["unit_id", "year"]] if twoway else used.unit_id
++        return smf.ols("y ~ x", d).fit(cov_type="cluster", cov_kwds={"groups": groups}, use_t=True)
++
++    def export(self, model, data, name="result"):
++        before = {"estimate": np.asarray(model.params).copy(), "std_error": np.asarray(model.bse).copy(),
++                  "t": np.asarray(model.tvalues).copy(), "p": np.asarray(model.pvalues).copy(),
++                  "ci": np.asarray(model.conf_int()).copy(), "vcov": np.asarray(model.cov_params()).copy(),
++                  "nobs": model.nobs, "df": (model.df_model, model.df_resid, model.df_resid_inference),
++                  "use_t": model.use_t, "groups": deepcopy(model.cov_kwds.get("groups")),
++                  "groups_id": id(model.cov_kwds.get("groups")),
++                  "other_config": {k: deepcopy(v) for k, v in model.cov_kwds.items() if k != "groups"}}
++        rec = save_result(model, self.root / (name + ".json"), data=data, cluster="invented")
++        self.assertEqual(rec["schema_version"], 2)
++        for key in ("estimate", "std_error", "t", "p"):
++            np.testing.assert_array_equal(np.asarray(rec["coefficients"][key], dtype=float), before[key])
++        np.testing.assert_array_equal(np.asarray(rec["coefficients"]["ci_low"], dtype=float), before["ci"][:, 0])
++        np.testing.assert_array_equal(np.asarray(rec["coefficients"]["ci_high"], dtype=float), before["ci"][:, 1])
++        np.testing.assert_array_equal(np.asarray(rec["vcov"]["matrix"], dtype=float), before["vcov"])
++        for actual, key in ((model.params, "estimate"), (model.bse, "std_error"), (model.tvalues, "t"),
++                            (model.pvalues, "p"), (model.conf_int(), "ci"), (model.cov_params(), "vcov")):
++            np.testing.assert_array_equal(np.asarray(actual), before[key])
++        self.assertEqual(model.nobs, before["nobs"]); self.assertEqual(model.use_t, before["use_t"])
++        self.assertEqual((model.df_model, model.df_resid, model.df_resid_inference), before["df"])
++        self.assertEqual({k: v for k, v in model.cov_kwds.items() if k != "groups"}, before["other_config"])
++        groups = model.cov_kwds.get("groups"); self.assertEqual(id(groups), before["groups_id"])
++        if isinstance(groups, pd.DataFrame):
++            pd.testing.assert_frame_equal(groups, before["groups"])
++        elif isinstance(groups, pd.Series):
++            pd.testing.assert_series_equal(groups, before["groups"])
++        elif isinstance(groups, np.ndarray):
++            np.testing.assert_array_equal(groups, before["groups"])
++        else:
++            self.assertEqual(groups, before["groups"])
++        return rec
++
++    def test_one_and_two_dimensions_keep_actual_8_6_and_original_df(self):
++        d = panel()
++        for twoway, expected, df in ((False, {"(groups)": 8}, 7),
++                                     (True, {"(groups_1)": 8, "(groups_2)": 6}, 5)):
++            with self.subTest(twoway=twoway):
++                model = self.fit(d, twoway); self.assertEqual(model.df_resid_inference, df)
++                rec = self.export(model, d)
++                self.assertEqual(rec["clusters"]["counts"], expected)
++                self.assertEqual(rec["clusters"]["variables"], list(expected))
++                self.assertEqual(rec["inference"]["df"], df)
++                self.assertIsInstance(rec["clusters"]["note"], str)
++                self.assertIn("匿名", rec["clusters"]["note"]); self.assertIn("未认证", rec["clusters"]["note"])
++                self.assertNotIn("未保留", rec["clusters"]["note"])
++                self.assertEqual(rec["evidence"]["/clusters/variables"]["source"], "unknown")
++                for name in expected:
++                    self.assertEqual(rec["evidence"]["/clusters/counts/" + name]["source"], "library_extracted")
++                if twoway:
++                    self.assertIsInstance(model.cov_kwds["groups"], pd.DataFrame)
++                    self.assertEqual(list(model.cov_kwds["groups"].columns), ["unit_id", "year"])
++                else:
++                    model.cov_kwds["groups"] = np.asarray(model.cov_kwds["groups"]).reshape(-1, 1)
++                    self.assertEqual(self.export(model, d)["clusters"]["counts"], expected)
++
++    def test_actual_sample_after_na_not_original_caller_rows(self):
++        d = panel(); d.loc[d.unit_id.eq(0), "y"] = np.nan
++        d.loc[d.unit_id.eq(1) & d.year.eq(0), "y"] = np.nan
++        model = self.fit(d); self.assertEqual(model.nobs, 41)
++        rec = self.export(model, d)
++        self.assertEqual(rec["clusters"]["counts"], {"(groups_1)": 7, "(groups_2)": 6})
++        self.assertEqual(sum(rec["sample"]["mask"]), 41)
++
++    def test_missing_null_and_bad_shapes_stay_unknown_not_nonclustered(self):
++        d = panel()
++        cases = {"null": None, "scalar": np.array(2), "short": np.zeros((47, 2)),
++                 "wide": np.zeros((48, 3)), "deep": np.zeros((48, 1, 1)),
++                 "empty": np.zeros((48, 0)), "ragged": [[1], [2, 3]]}
++        for mode in ("missing", *cases):
++            with self.subTest(mode=mode):
++                model = self.fit(d)
++                if mode == "missing":
++                    model.cov_kwds.pop("groups")
++                else:
++                    model.cov_kwds["groups"] = cases[mode]
++                rec = self.export(model, d)
++                self.assertEqual(rec["clusters"]["counts"], {})
++                self.assertEqual(rec["clusters"]["variables"], [])
++                self.assertIn("无法确定聚类数", rec["clusters"]["note"])
++                self.assertNotEqual(rec["clusters"]["note"], "非聚类标准误")
++
++    def test_nan_group_matches_real_library_unique_and_df(self):
++        d = panel(); groups = d.unit_id.to_numpy(dtype=float); groups[0] = np.nan
++        model = smf.ols("y ~ x", d).fit(cov_type="cluster", cov_kwds={"groups": groups}, use_t=True)
++        self.assertEqual(len(np.unique(model.cov_kwds["groups"])), 9)
++        self.assertEqual(model.df_resid_inference, 8)
++        self.assertEqual(self.export(model, d)["clusters"]["counts"], {"(groups)": 9})
++
++    def test_nonclustered_does_not_take_caller_groups(self):
++        d = panel(); model = smf.ols("y ~ x", d).fit(cov_type="HC1")
++        rec = save_result(model, self.root / "plain.json", data=d, cluster=d.unit_id)
++        self.assertEqual(rec["clusters"], {"variables": [], "counts": {}, "note": "非聚类标准误"})
++
++
++if __name__ == "__main__":
++    unittest.main()

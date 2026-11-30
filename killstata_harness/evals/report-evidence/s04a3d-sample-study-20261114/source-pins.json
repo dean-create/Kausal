@@ -1,0 +1,237 @@
+[
+  {
+    "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/research_identity.py",
+    "sha256": "7e42d2355dcda33f72d02321544b0bcf998ac42deef18cff5c7f769e804891cf",
+    "lines": 317,
+    "ranges": [
+      [
+        141,
+        172
+      ],
+      [
+        175,
+        216
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/research.py",
+    "sha256": "7b13743beb245d7283fd78308769ac8da0c812c1b5ff04d290dd705fc446351b",
+    "lines": 113,
+    "ranges": [
+      [
+        8,
+        19
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/Desktop/KillStata-main/killstata_harness/engine/src/killstata_econometrics_engine/save_result.py",
+    "sha256": "d1963011fed670bb34b5caa8fd8eb952b7fd79d1c62ead75cd0874226ea774dc",
+    "lines": 418,
+    "ranges": [
+      [
+        64,
+        80
+      ],
+      [
+        180,
+        205
+      ],
+      [
+        278,
+        286
+      ],
+      [
+        329,
+        336
+      ],
+      [
+        370,
+        399
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/statsmodels/base/model.py",
+    "sha256": "0642d38ff9e1addb42a845d6134f25a72d72b3a55c01e5022fdc234fe6329003",
+    "lines": 3140,
+    "ranges": [
+      [
+        195,
+        211
+      ],
+      [
+        235,
+        247
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/statsmodels/base/data.py",
+    "sha256": "4bcb21b4114f1053a284f8e411e4ec5f7104c4cd03989ab425467f0bf1cdd02d",
+    "lines": 747,
+    "ranges": [
+      [
+        75,
+        86
+      ],
+      [
+        273,
+        297
+      ],
+      [
+        321,
+        351
+      ],
+      [
+        422,
+        433
+      ],
+      [
+        574,
+        590
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/panel/model.py",
+    "sha256": "b8ef1eeb804060d456f7613f11ad0ac28a16ead528844520f07916e50e10190c",
+    "lines": 3319,
+    "ranges": [
+      [
+        315,
+        338
+      ],
+      [
+        475,
+        496
+      ],
+      [
+        727,
+        744
+      ],
+      [
+        1245,
+        1268
+      ],
+      [
+        1284,
+        1309
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/panel/data.py",
+    "sha256": "3ed8df0ef7142eb80f185237bbd34dee536380d66a852cfa88d8f65c19b195e1",
+    "lines": 764,
+    "ranges": [
+      [
+        213,
+        233
+      ],
+      [
+        297,
+        305
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/iv/model.py",
+    "sha256": "6737c6932646f17203a7bee4b3c279e9e29e8dcd1bfe800f0337328f6c5c34e8",
+    "lines": 1752,
+    "ranges": [
+      [
+        176,
+        190
+      ],
+      [
+        351,
+        370
+      ],
+      [
+        418,
+        426
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/linearmodels/iv/data.py",
+    "sha256": "0070813d6cf54f14bd9e0230874c9dc76e674341aff75e53026bd8b97cc83cea",
+    "lines": 212,
+    "ranges": [
+      [
+        129,
+        134
+      ],
+      [
+        191,
+        209
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/pyfixest/estimation/api/feols.py",
+    "sha256": "67b001f8545521147cb442ae65c65d46517849dcc3cdeb37ecf33ad96d157ec9",
+    "lines": 593,
+    "ranges": [
+      [
+        28,
+        45
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/pyfixest/estimation/FixestMulti_.py",
+    "sha256": "77d242a441586a7d1ab764ccf9a4e071814570a0f3a41cb2d5d74c3f95fb712e",
+    "lines": 758,
+    "ranges": [
+      [
+        123,
+        132
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/pyfixest/estimation/models/feols_.py",
+    "sha256": "a66526a14706ccd1a48adff649e6205bc0662fc8461384a9d555c821c4e2907a",
+    "lines": 2670,
+    "ranges": [
+      [
+        280,
+        297
+      ],
+      [
+        403,
+        423
+      ],
+      [
+        446,
+        471
+      ],
+      [
+        1092,
+        1099
+      ],
+      [
+        1109,
+        1125
+      ]
+    ]
+  },
+  {
+    "path": "/Users/cw/.killstata-harness/runtime/venv/lib/python3.12/site-packages/pyfixest/estimation/formula/model_matrix.py",
+    "sha256": "295b1eef14cd6fa67baf64941909b10bf9e3da0ca559131ce3364321947681a3",
+    "lines": 404,
+    "ranges": [
+      [
+        101,
+        154
+      ],
+      [
+        349,
+        369
+      ]
+    ]
+  }
+]

@@ -1,0 +1,54 @@
+{
+  "schema": "killstata_eval_oracle_v1",
+  "case_id": "x04-heckman-selection",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 2500,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "heckman_educ",
+      "metric": "heckman_outcome_coef",
+      "value": 0.10732553586647024,
+      "se": 0.006165487135154707,
+      "rel_tol": 0.02,
+      "abs_tol": 0.003,
+      "se_rel_tol": 0.15,
+      "se_abs_tol": 0.005
+    },
+    {
+      "name": "heckman_imr_lambda",
+      "metric": "heckman_imr_coef",
+      "value": 0.4110595388449535,
+      "se": 0.04972780488636704,
+      "rel_tol": 0.02,
+      "abs_tol": 0.015,
+      "se_rel_tol": 0.15,
+      "se_abs_tol": 0.015
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "exclusion_restriction_strength",
+    "imr_significance"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "label": "observed_sample_ols_ignoring_selection",
+      "metric": "heckman_educ",
+      "naive_value": 0.08322699161534058,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.Probit + statsmodels.OLS with IMR + Greene (1981) two-step SE",
+    "impl_b": "scipy.optimize.minimize(Newton-CG) Probit MLE + NumPy lstsq IMR two-step + Greene SE",
+    "max_abs_diff": 4.059530489541885e-13,
+    "max_rel_diff": 1.612335353423076e-12
+  }
+}

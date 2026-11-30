@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deliveryId", "report"],
+  "properties": {
+    "deliveryId": { "type": "string", "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$" },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "interpretation", "limitations", "precision", "uncertainty", "stars", "models"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "interpretation": { "type": "string", "maxLength": 100000 },
+        "limitations": { "type": "string", "maxLength": 100000 },
+        "precision": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "uncertainty": { "type": "string", "enum": ["se", "ci"] },
+        "stars": { "type": "boolean" },
+        "models": {
+          "type": "array", "minItems": 1, "maxItems": 8,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["path", "label", "role"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1, "maxLength": 4096 },
+              "label": { "type": "string", "minLength": 1, "maxLength": 500 },
+              "role": { "type": "string", "enum": ["main", "robustness", "exploratory"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

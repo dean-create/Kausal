@@ -1,0 +1,22 @@
+[
+  {
+    "name": "mutation-count",
+    "exitCode": 1,
+    "detected": true
+  },
+  {
+    "name": "mutation-range",
+    "exitCode": 1,
+    "detected": true
+  },
+  {
+    "name": "mutation-version",
+    "exitCode": 1,
+    "detected": true
+  },
+  {
+    "name": "mutation-revalidation",
+    "exitCode": 1,
+    "detected": true
+  }
+]

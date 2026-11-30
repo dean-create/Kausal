@@ -1,0 +1,555 @@
+--- a/apps/gateway/src/settings.ts
++++ b/apps/gateway/src/settings.ts
+@@ -92,15 +92,21 @@
+ }
+ export function deleteApiKey(providerId: string) { const c = creds(); delete c[providerId]; writeJson("credentials.json", c, 0o600) }
+ 
+-export function resolveUpstream() {
++export function resolveUpstreamConfig() {
+   const s = getSettings(); const p = providerById(s.provider)!
+   const baseURL = s.baseURL ?? (p.regions.find((r) => r.id === s.region) ?? p.regions[0]!).baseURL
+   const context = process.env.KILLSTATA_MODEL_CONTEXT, image = process.env.KILLSTATA_MODEL_IMAGES
+   if (context !== undefined && (!/^[1-9][0-9]*$/.test(context) || !positive(Number(context)))) throw new Error("KILLSTATA_MODEL_CONTEXT 必须是十进制正安全整数")
+   if (image !== undefined && !["0", "1", "true", "false"].includes(image)) throw new Error("KILLSTATA_MODEL_IMAGES 仅接受0/1/true/false")
+-  return { provider: p, settings: s, baseURL: process.env.UPSTREAM_BASE_URL ?? baseURL, apiKey: apiKeyFor(p).key,
++  return { provider: p, settings: s, baseURL: process.env.UPSTREAM_BASE_URL ?? baseURL,
+     contextWindow: context === undefined ? s.modelInfo.contextWindow : Number(context),
+     images: image === undefined ? s.imageInputEnabled : image === "1" || image === "true" }
++}
++
++export function resolveUpstream() {
++  const u = resolveUpstreamConfig()
++  return { provider: u.provider, settings: u.settings, baseURL: u.baseURL, apiKey: apiKeyFor(u.provider).key,
++    contextWindow: u.contextWindow, images: u.images }
+ }
+ 
+ /** 对外视图：只说明是否已配置与来源，绝不含密钥。 */
+@@ -158,3 +164,4 @@
+   const { availability, configured, source, generation } = readProbeCredential(providerId, bootId)
+   return { availability, configured, source, generation }
+ }
++
+--- a/apps/gateway/src/http.ts
++++ b/apps/gateway/src/http.ts
+@@ -3,8 +3,9 @@
+ import { chmodSync, existsSync, lstatSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs"
+ import path from "node:path"
+ import type { FileEntry, GatewayEvent, Health, InteractionReply, WorkspaceFiles } from "../../../packages/contract/src"
+-import { startAdapter, type Upstream } from "../../../packages/model-adapter/src/server"
+-import type { AdapterAccounting } from "../../../packages/model-adapter/src/accounting"
++import { startAdapter } from "../../../packages/model-adapter/src/server"
++import type { GatewayExperiment } from "./gateway-experiment"
++export type { GatewayExperiment } from "./gateway-experiment"
+ import { bind, bindingOf } from "./bindings"
+ import { model, paths } from "./config"
+ import { zipSync } from "fflate"
+@@ -69,7 +70,6 @@
+   return name
+ }
+ 
+-export type GatewayExperiment = { accounting: AdapterAccounting; upstream: Upstream; controlDir: string }
+ export function startGateway(opts: { port?: number; experiment?: GatewayExperiment } = {}) {
+   const experiment = opts.experiment
+   if (experiment && (!experiment.upstream.model || !experiment.upstream.apiKey || !path.isAbsolute(experiment.controlDir))) throw new Error("可信实验配置缺少模型、凭据或固定控制目录")
+--- a/apps/gateway/src/runtime-identity.ts
++++ b/apps/gateway/src/runtime-identity.ts
+@@ -12,7 +12,7 @@
+ const DEV = [
+   ...["server", "translate", "accounting", "index", "stream", "usage"].map(n => `packages/model-adapter/src/${n}.ts`),
+   ...["rpc", "identity", "catalog", "profile"].map(n => `packages/codex-client/src/${n}.ts`),
+-  ...["worker", "codex-home", "runtime-identity"].map(n => `apps/gateway/src/${n}.ts`),
++  ...["worker", "codex-home", "runtime-identity", "probe-target", "settings", "providers", "gateway-experiment"].map(n => `apps/gateway/src/${n}.ts`),
+   "config/model-catalog.template.json", "config/compact-prompt.md",
+ ]
+ const LAUNCH = ".cache/npm-codex/node_modules/.bin/codex", JS = ".cache/npm-codex/node_modules/@openai/codex/bin/codex.js", PKG = ".cache/npm-codex/node_modules/@openai/codex/package.json"
+--- a/apps/gateway/test/runtime-identity.test.ts
++++ b/apps/gateway/test/runtime-identity.test.ts
+@@ -9,7 +9,7 @@
+ const DEV = [
+   ...["server", "translate", "accounting", "index", "stream", "usage"].map(n => `packages/model-adapter/src/${n}.ts`),
+   ...["rpc", "identity", "catalog", "profile"].map(n => `packages/codex-client/src/${n}.ts`),
+-  ...["worker", "codex-home", "runtime-identity"].map(n => `apps/gateway/src/${n}.ts`),
++  ...["worker", "codex-home", "runtime-identity", "probe-target", "settings", "providers", "gateway-experiment"].map(n => `apps/gateway/src/${n}.ts`),
+   "config/model-catalog.template.json", "config/compact-prompt.md",
+ ]
+ const platformPackage = `@openai/codex-${process.platform}-${process.arch}`
+@@ -148,3 +148,14 @@
+   expect(await f.probe.read()).toEqual({ availability: "unavailable", reasonCode: "cli_failed" })
+   expect(f.count()).toBe(0); expect(f.probe.checkCurrent()).toBe(false)
+ })
++
++test("固定Target实际新增四源缺失或捕获后改写都使运行身份失效", async () => {
++  for (const name of ["probe-target", "settings", "providers", "gateway-experiment"]) {
++    const rel = `apps/gateway/src/${name}.ts`, missing = fixture()
++    fs.renameSync(path.join(missing.root, rel), path.join(missing.base, "preserved-target-source"))
++    expect((await missing.probe.read()).availability).toBe("unavailable"); expect(missing.count()).toBe(0)
++    const changed = fixture(); expect((await changed.probe.read()).availability).toBe("available")
++    changed.write(rel, "// changed Target source\n"); expect(changed.probe.checkCurrent()).toBe(false)
++    expect((await changed.probe.read()).availability).toBe("unavailable"); expect(changed.count()).toBe(1)
++  }
++})
+--- /dev/null
++++ b/apps/gateway/src/gateway-experiment.ts
+@@ -0,0 +1,4 @@
++// 后端可信实验配置；仅共享类型，不创建实验或读取凭据。
++import type { AdapterAccounting } from "../../../packages/model-adapter/src/accounting"
++import type { Upstream } from "../../../packages/model-adapter/src/server"
++export type GatewayExperiment = { accounting: AdapterAccounting; upstream: Upstream; controlDir: string }
+--- /dev/null
++++ b/apps/gateway/src/probe-target.ts
+@@ -0,0 +1,185 @@
++// 自检的私有固定目标；仅捕获身份，不授予运行权限或预算。
++import { createHash } from "node:crypto"
++import path from "node:path"
++import { captureProbeCredential, probeCredentialInfo, resolveUpstreamConfig } from "./settings"
++import type { RuntimeIdentity } from "./runtime-identity"
++import type { GatewayExperiment } from "./gateway-experiment"
++import type { Upstream } from "../../../packages/model-adapter/src/server"
++import type { AdapterAccounting } from "../../../packages/model-adapter/src/accounting"
++
++type RuntimeProbe = { read(): Promise<RuntimeIdentity>; checkCurrent(): boolean }
++type Runtime = Extract<RuntimeIdentity, { availability: "available" }>
++type Info = { availability: "available"; bindingId: string; providerId: string; modelId: string }
++type Reason = "invalid_source" | "runtime_unavailable" | "config_unavailable" | "credential_unavailable" | "credential_missing" | "binding_mismatch" | "target_changed"
++type Unavailable = { availability: "unavailable"; reasonCode: Reason }
++type Captured = Info & { upstream: Readonly<Upstream>; accounting?: AdapterAccounting; deniedRoots: readonly string[]; expectedCodexVersion: string; isCurrent(): boolean }
++type Snapshot = { info: Info; upstream: Upstream; generation: string; runtime: Runtime }
++type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
++const unavailable = (reasonCode: Reason): Unavailable => ({ availability: "unavailable", reasonCode })
++const text = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 4096 && v.trim() === v && !/[\x00-\x1f\x7f]/.test(v)
++const controlled = new Set(["model", "messages", "tools", "tool_choice", "stream", "stream_options", "max_tokens", "max_completion_tokens", "max_output_tokens"])
++const secretField = (key: string) => ["__proto__", "prototype", "constructor", "apikey", "authorization", "credentials", "password", "secret", "accesstoken", "refreshtoken"].includes(key.toLowerCase().replaceAll(/[-_]/g, "")) || key === "__proto__"
++function properties(value: object) {
++  if (Object.getOwnPropertySymbols(value).length) throw Error("invalid properties")
++  const descriptors = Object.getOwnPropertyDescriptors(value)
++  for (const [key, d] of Object.entries(descriptors)) if (!(Array.isArray(value) && key === "length") && (!d.enumerable || !Object.hasOwn(d, "value"))) throw Error("invalid properties")
++  return descriptors
++}
++function dataValue(value: object, key: string): unknown {
++  const descriptor = Object.getOwnPropertyDescriptor(value, key)
++  if (descriptor && !Object.hasOwn(descriptor, "value")) throw Error("invalid protocol property")
++  return descriptor?.value
++}
++function extraCopy(value: unknown): Record<string, unknown> {
++  let nodes = 0
++  const seen = new Set<object>()
++  function copy(v: unknown, depth: number): Json {
++    if (++nodes > 4096 || depth > 16) throw Error("extra body limit")
++    if (typeof v === "string" && Buffer.byteLength(v, "utf8") > 16384) throw Error("extra body limit")
++    if (v === null || typeof v === "boolean" || typeof v === "string") return v
++    if (typeof v === "number" && Number.isFinite(v)) return v
++    if (!v || typeof v !== "object" || seen.has(v)) throw Error("invalid extra body")
++    const array = Array.isArray(v)
++    if (Object.getPrototypeOf(v) !== (array ? Array.prototype : Object.prototype)) throw Error("invalid extra body")
++    seen.add(v); const descriptors = properties(v)
++    let result: Json
++    if (array) {
++      const size = (v as unknown[]).length
++      if (size > 4096 || Object.keys(descriptors).length !== size + 1) throw Error("invalid array")
++      result = Array.from({ length: size }, (_, i) => { const d = descriptors[String(i)]; if (!d) throw Error("invalid array"); return copy(d.value, depth + 1) })
++    } else {
++      const object: Record<string, Json> = {}
++      for (const [key, d] of Object.entries(descriptors)) {
++        if (Buffer.byteLength(key, "utf8") > 16384 || secretField(key) || depth === 0 && controlled.has(key)) throw Error("controlled extra body")
++        object[key] = copy(d.value, depth + 1)
++      }
++      result = object
++    }
++    seen.delete(v); return Object.freeze(result) as Json
++  }
++  if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("invalid extra body")
++  const result = copy(value, 0) as Record<string, unknown>
++  if (Buffer.byteLength(JSON.stringify(result), "utf8") > 16384) throw Error("extra body limit")
++  return result
++}
++function upstreamCopy(value: Upstream, withKey: boolean): Upstream {
++  if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) throw Error("invalid upstream")
++  const descriptors = properties(value), result: Record<string, unknown> = {}
++  for (const [key, d] of Object.entries(descriptors)) {
++    const v = d.value
++    if (!["baseURL", "apiKey", "model", "imageInput", "maxTokensField", "extraBody"].includes(key)) throw Error("invalid upstream field")
++    if (key === "apiKey" && !withKey) throw Error("unexpected credential")
++    result[key] = key === "extraBody" && v !== undefined ? extraCopy(v) : v
++  }
++  if (!text(result.baseURL) || !text(result.model)) throw Error("invalid route")
++  const url = new URL(result.baseURL)
++  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw Error("invalid route")
++  if (result.imageInput !== undefined && typeof result.imageInput !== "boolean") throw Error("invalid image option")
++  if (result.maxTokensField !== undefined && result.maxTokensField !== "max_tokens" && result.maxTokensField !== "max_completion_tokens") throw Error("invalid token option")
++  if (withKey && (typeof result.apiKey !== "string" || result.apiKey === "")) throw Error("invalid credential")
++  return Object.freeze(result) as Upstream
++}
++function canonical(value: unknown): unknown {
++  if (Array.isArray(value)) return value.map(canonical)
++  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical((value as Record<string, unknown>)[key])]))
++  return value
++}
++function runtimeCopy(value: RuntimeIdentity): Runtime {
++  if (value.availability !== "available" || !["dev_source", "release_bundle"].includes(value.mode) || !/^[a-f0-9]{64}$/.test(value.adapterDigest) || !/^[a-f0-9]{64}$/.test(value.codexDigest) || !text(value.codexVersion) || !text(value.bunVersion)) throw Error("invalid runtime")
++  return { availability: "available", mode: value.mode, adapterDigest: value.adapterDigest, codexDigest: value.codexDigest, codexVersion: value.codexVersion, bunVersion: value.bunVersion }
++}
++function infoFor(upstream: Upstream, providerId: string, generation: string, runtime: Runtime, probeVersion: string): Info {
++  const descriptor = { schema: "killstata_probe_target", version: 1, endpoint: upstream.baseURL.replace(/\/$/, "") + "/chat/completions", providerId, modelId: upstream.model!, maxTokensField: upstream.maxTokensField ?? "max_tokens", imageInput: upstream.imageInput ?? true, extraBody: upstream.extraBody ?? {}, runtime, probeVersion, generation }
++  const bindingId = createHash("sha256").update(JSON.stringify(canonical(descriptor)), "utf8").digest("hex")
++  return { availability: "available", bindingId, providerId, modelId: upstream.model! }
++}
++// 保留字段缺省、undefined和键序；只在私有内存比较key，绝不将其送入摘要。
++function sameUpstream(a: Upstream, b: Upstream): boolean {
++  const keys = Object.keys(a)
++  return JSON.stringify(keys) === JSON.stringify(Object.keys(b)) && keys.every(key => key === "apiKey" ? a.apiKey === b.apiKey : JSON.stringify(a[key as keyof Upstream]) === JSON.stringify(b[key as keyof Upstream]))
++}
++
++export function createProbeTargetSource(options: { runtime: RuntimeProbe; bootId: string; probeVersion: string; experiment?: GatewayExperiment }) {
++  const { runtime, bootId, probeVersion } = options, experimentMode = options.experiment !== undefined
++  let experiment: { context: GatewayExperiment; upstreamRef: Upstream; upstream: Upstream; accounting: AdapterAccounting; cap: number; reserve: AdapterAccounting["reserve"]; settle: AdapterAccounting["settle"]; controlDir: string } | undefined
++  let experimentChanged = false
++  let observedBinding: string | undefined, revision = 0
++  const observe = (value: Snapshot | Unavailable) => {
++    const binding = "info" in value ? value.info.bindingId : undefined
++    if (binding !== observedBinding) { observedBinding = binding; revision++ }
++    return value
++  }
++  const validSource = typeof bootId === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(bootId) && text(probeVersion)
++  if (experimentMode) {
++    try {
++      const context = options.experiment!
++      const upstream = upstreamCopy(context.upstream, true), accounting = context.accounting, controlDir = context.controlDir
++      if (!accounting || !Number.isSafeInteger(accounting.maxOutputTokens) || accounting.maxOutputTokens <= 0 || typeof accounting.reserve !== "function" || typeof accounting.settle !== "function" || !text(controlDir) || !path.isAbsolute(controlDir)) throw Error("invalid experiment")
++      experiment = { context, upstreamRef: context.upstream, upstream, accounting, cap: accounting.maxOutputTokens, reserve: accounting.reserve, settle: accounting.settle, controlDir }
++    } catch { experimentChanged = true }
++  }
++  function experimentCurrent(): boolean {
++    if (experimentChanged || !experiment) return false
++    try {
++      const e = experiment, now = options.experiment
++      if (now !== e.context || now.upstream !== e.upstreamRef || now.accounting !== e.accounting || now.controlDir !== e.controlDir || e.accounting.maxOutputTokens !== e.cap || e.accounting.reserve !== e.reserve || e.accounting.settle !== e.settle || !sameUpstream(upstreamCopy(now.upstream, true), e.upstream)) experimentChanged = true
++    } catch { experimentChanged = true }
++    return !experimentChanged
++  }
++  function snapshot(facts: Runtime): Snapshot | Unavailable {
++    if (!validSource) return unavailable("invalid_source")
++    if (!runtime.checkCurrent()) return unavailable("runtime_unavailable")
++    if (experimentMode) {
++      if (!experimentCurrent()) return unavailable("target_changed")
++      const upstream = experiment!.upstream, generation = "experiment-boot:" + bootId
++      return { upstream, generation, runtime: facts, info: infoFor(upstream, "deepseek", generation, facts, probeVersion) }
++    }
++    let upstream: Upstream, providerId: string
++    try {
++      const u = resolveUpstreamConfig(); providerId = u.provider.id
++      if (!text(providerId)) throw Error("invalid provider")
++      upstream = upstreamCopy({ baseURL: u.baseURL, model: u.settings.model, imageInput: u.images, maxTokensField: dataValue(u.provider, "maxTokensField"), extraBody: dataValue(u.provider, "extraBody") } as Upstream, false)
++    } catch { return unavailable("config_unavailable") }
++    const credential = probeCredentialInfo(providerId, bootId)
++    if (credential.availability !== "available") return unavailable("credential_unavailable")
++    if (!credential.configured || !credential.generation) return unavailable("credential_missing")
++    if (!runtime.checkCurrent()) return unavailable("runtime_unavailable")
++    return { upstream, generation: credential.generation, runtime: facts, info: infoFor(upstream, providerId, credential.generation, facts, probeVersion) }
++  }
++  async function read(): Promise<Snapshot | Unavailable> {
++    try {
++      if (!validSource) return observe(unavailable("invalid_source"))
++      const facts = runtimeCopy(await runtime.read())
++      return observe(snapshot(facts))
++    } catch { return observe(unavailable("runtime_unavailable")) }
++  }
++  return {
++    async metadata(): Promise<Info | Unavailable> { const value = await read(); return "info" in value ? { ...value.info } : value },
++    async capture(expectedBindingId: string): Promise<Captured | Unavailable> {
++      try {
++        if (typeof expectedBindingId !== "string" || !/^[a-f0-9]{64}$/.test(expectedBindingId)) return unavailable("binding_mismatch")
++        const before = await read()
++        if (!("info" in before)) return before
++        if (before.info.bindingId !== expectedBindingId) return unavailable("binding_mismatch")
++        let upstream: Upstream
++        if (experimentMode) upstream = before.upstream
++        else {
++          const credential = captureProbeCredential(before.info.providerId, bootId)
++          if (credential.availability !== "available" || !credential.configured || !credential.key || credential.generation !== before.generation) { observe(unavailable("target_changed")); return unavailable("target_changed") }
++          // 与普通Gateway resolver相同的字段顺序。
++          upstream = upstreamCopy({ baseURL: before.upstream.baseURL, apiKey: credential.key, model: before.upstream.model, imageInput: before.upstream.imageInput, maxTokensField: before.upstream.maxTokensField, extraBody: before.upstream.extraBody }, true)
++        }
++        const after = await read()
++        if (!("info" in after) || after.info.bindingId !== expectedBindingId) return unavailable("target_changed")
++        let current = true
++        const capturedRevision = revision
++        return { ...before.info, upstream, ...(experimentMode ? { accounting: experiment!.accounting } : {}), deniedRoots: Object.freeze(experimentMode ? [experiment!.controlDir] : []), expectedCodexVersion: before.runtime.codexVersion,
++          isCurrent() {
++            if (current) { try { observe(snapshot(before.runtime)) } catch { observe(unavailable("target_changed")) } }
++            current = current && revision === capturedRevision
++            return current
++          } }
++      } catch { observe(unavailable("credential_unavailable")); return unavailable("credential_unavailable") }
++    },
++  }
++}
+--- /dev/null
++++ b/apps/gateway/test/probe-target.test.ts
+@@ -0,0 +1,226 @@
++import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test"
++import * as fs from "node:fs"
++import path from "node:path"
++import * as settings from "../src/settings"
++import { providers, providerById } from "../src/providers"
++import { createProbeTargetSource } from "../src/probe-target"
++import type { RuntimeIdentity } from "../src/runtime-identity"
++import type { GatewayExperiment } from "../src/gateway-experiment"
++import type { GatewayExperiment as OriginalExport } from "../src/http"
++import { endpointId } from "../../../packages/model-adapter/src/accounting"
++import { toChatRequest } from "../../../packages/model-adapter/src/translate"
++
++const ROOT = path.resolve(import.meta.dir, "../../.."), SECRET = "synthetic-target-key-A", OTHER = "synthetic-target-key-B"
++const ENV = ["KILLSTATA_DATA_DIR", "KILLSTATA_MODEL", "KILLSTATA_MODEL_CONTEXT", "KILLSTATA_MODEL_IMAGES", "UPSTREAM_BASE_URL", ...providers.flatMap(p => p.envKeys)]
++let saved: Record<string, string | undefined>, directory: string, bodyDescriptor: PropertyDescriptor | undefined, maxField: string
++beforeEach(() => {
++  saved = Object.fromEntries(ENV.map(k => [k, process.env[k]])); for (const k of ENV) delete process.env[k]
++  directory = fs.mkdtempSync(path.join(ROOT, ".cache/probe-target-")); process.env.KILLSTATA_DATA_DIR = directory
++  settings.saveSettings({ provider: "deepseek", model: "Model-A", baseURL: "http://127.0.0.1:9/v1?tenant=A", imageInputEnabled: false }); settings.saveApiKey("deepseek", SECRET)
++  const p = providerById("deepseek")!; bodyDescriptor = Object.getOwnPropertyDescriptor(p, "extraBody"); maxField = p.maxTokensField
++})
++afterEach(() => {
++  mock.restore(); const p = providerById("deepseek")!
++  if (bodyDescriptor) Object.defineProperty(p, "extraBody", bodyDescriptor); else delete p.extraBody
++  p.maxTokensField = maxField as typeof p.maxTokensField
++  for (const k of ENV) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] }
++})
++function runtime() {
++  const facts: Extract<RuntimeIdentity, { availability: "available" }> = { availability: "available", mode: "dev_source", adapterDigest: "a".repeat(64), codexDigest: "b".repeat(64), codexVersion: "0.166.0", bunVersion: "1.3.14" }
++  const state = { current: true, facts }
++  return { state, read: async (): Promise<RuntimeIdentity> => structuredClone(state.facts), checkCurrent: () => state.current }
++}
++function normal(r = runtime(), bootId = "bootA", probeVersion = "probe/v1") { return { r, source: createProbeTargetSource({ runtime: r, bootId, probeVersion }) } }
++async function ready(source: ReturnType<typeof createProbeTargetSource>) { const info = await source.metadata(); expect(info.availability).toBe("available"); if (info.availability !== "available") throw Error("expected ready fixture"); return info }
++async function captured(source: ReturnType<typeof createProbeTargetSource>) { const info = await ready(source), target = await source.capture(info.bindingId); expect(target.availability).toBe("available"); if (target.availability !== "available") throw Error("expected captured fixture"); return target }
++function experiment() {
++  const accounting = { maxOutputTokens: 32, reserve() {}, settle() {} }
++  const exp: OriginalExport = { accounting, upstream: { baseURL: "http://127.0.0.1:8/v1?approved=A", apiKey: OTHER, model: "Approved-Model", extraBody: { z: 1, a: { beta: 2, alpha: 3 } } }, controlDir: "/synthetic-approved-control" }
++  const typed: GatewayExperiment = exp
++  return { exp: typed, accounting }
++}
++
++test("normal metadata只用无key config/info，有限字段不泄key/URL/gen", async () => {
++  const { source } = normal(), captureSpy = spyOn(settings, "captureProbeCredential"), normalKey = spyOn(settings, "apiKeyFor"), oldResolve = spyOn(settings, "resolveUpstream"), config = spyOn(settings, "resolveUpstreamConfig"), info = spyOn(settings, "probeCredentialInfo")
++  const meta = await ready(source)
++  expect(Object.keys(meta).sort()).toEqual(["availability", "bindingId", "modelId", "providerId"])
++  expect(meta.bindingId).toMatch(/^[a-f0-9]{64}$/); expect(meta).toMatchObject({ providerId: "deepseek", modelId: "Model-A" })
++  expect(JSON.stringify(meta)).not.toContain(SECRET); expect(JSON.stringify(meta)).not.toContain("http://"); expect(meta).not.toHaveProperty("generation")
++  expect(captureSpy).not.toHaveBeenCalled(); expect(normalKey).not.toHaveBeenCalled(); expect(oldResolve).not.toHaveBeenCalled(); expect(config).toHaveBeenCalled(); expect(info).toHaveBeenCalled()
++})
++test("wrong binding和Runtime坏时都不显式捕获key", async () => {
++  const { source, r } = normal(), meta = await ready(source), secret = spyOn(settings, "captureProbeCredential")
++  expect((await source.capture("0".repeat(64))).availability).toBe("unavailable"); expect((await source.capture("bad")).availability).toBe("unavailable")
++  r.state.current = false; expect((await source.capture(meta.bindingId)).availability).toBe("unavailable"); expect(secret).not.toHaveBeenCalled()
++})
++test("explicit capture持有冻结Upstream/预期版本，普通wire与原配置完全相同", async () => {
++  const p = providerById("deepseek")!; p.extraBody = { z: 1, a: { beta: 2, alpha: 3 } }
++  const { source } = normal(), secret = spyOn(settings, "captureProbeCredential"), target = await captured(source)
++  expect(secret).toHaveBeenCalledTimes(1); expect(target.upstream.apiKey).toBe(SECRET); expect(target.expectedCodexVersion).toBe("0.166.0"); expect(target.deniedRoots).toEqual([])
++  expect(target.isCurrent()).toBe(true); expect(Object.isFrozen(target.upstream)).toBe(true); expect(Object.isFrozen(target.upstream.extraBody)).toBe(true)
++  expect(Object.keys(target.upstream.extraBody!)).toEqual(["z", "a"]); expect(Object.keys((target.upstream.extraBody as any).a)).toEqual(["beta", "alpha"])
++  expect(() => { (target.upstream.extraBody as any).a.beta = 99 }).toThrow()
++  const u = settings.resolveUpstream(), original = { baseURL: u.baseURL, apiKey: u.apiKey, model: u.settings.model, imageInput: u.images, maxTokensField: u.provider.maxTokensField, extraBody: u.provider.extraBody }
++  expect(Object.keys(target.upstream)).toEqual(Object.keys(original)); expect(target.upstream).toEqual(original)
++  expect(JSON.stringify(toChatRequest({ input: [], max_output_tokens: 7 }, target.upstream).chat)).toBe(JSON.stringify(toChatRequest({ input: [], max_output_tokens: 7 }, original).chat))
++})
++test("query不能用budget endpointId抹掉，原endpoint和model精确绑定", async () => {
++  const { source } = normal(), a = await ready(source)
++  expect(endpointId("http://127.0.0.1:9/v1?tenant=A")).toBe(endpointId("http://127.0.0.1:9/v1?tenant=B"))
++  settings.saveSettings({ baseURL: "http://127.0.0.1:9/v1?tenant=B" }); const b = await ready(source); expect(b.bindingId).not.toBe(a.bindingId)
++  settings.saveSettings({ model: "model-a" }); expect((await ready(source)).bindingId).not.toBe(b.bindingId)
++  const target = await captured(source); expect(target.upstream.baseURL).toBe("http://127.0.0.1:9/v1?tenant=B")
++})
++test("protocol/image/extraBody改变binding，canonical只忽略对象键顺序", async () => {
++  const { source } = normal(), p = providerById("deepseek")!, a = await ready(source)
++  p.maxTokensField = "max_completion_tokens"; const b = await ready(source); expect(b.bindingId).not.toBe(a.bindingId)
++  process.env.KILLSTATA_MODEL_IMAGES = "true"; const c = await ready(source); expect(c.bindingId).not.toBe(b.bindingId)
++  p.extraBody = { beta: 2, alpha: { y: 4, x: 3 } }; const d = await ready(source); expect(d.bindingId).not.toBe(c.bindingId)
++  p.extraBody = { alpha: { x: 3, y: 4 }, beta: 2 }; expect((await ready(source)).bindingId).toBe(d.bindingId)
++})
++test("全部Runtime事实和probeVersion进入binding", async () => {
++  const first = await ready(normal().source)
++  for (const [key, value] of [["mode", "release_bundle"], ["adapterDigest", "c".repeat(64)], ["codexDigest", "d".repeat(64)], ["codexVersion", "0.167.0"], ["bunVersion", "1.3.15"]]) {
++    const r = runtime(); (r.state.facts as any)[key!] = value; expect((await ready(normal(r).source)).bindingId).not.toBe(first.bindingId)
++  }
++  expect((await ready(normal(runtime(), "bootA", "probe/v2").source)).bindingId).not.toBe(first.bindingId)
++})
++test("normal文件代次/route/runtime观察变化后旧capture粘性false", async () => {
++  for (const change of ["route", "credential", "runtime"] as const) {
++    settings.saveSettings({ model: "Model-A" }); settings.saveApiKey("deepseek", SECRET)
++    const { source, r } = normal(), target = await captured(source)
++    if (change === "route") settings.saveSettings({ model: "Model-B" })
++    if (change === "credential") settings.saveApiKey("deepseek", OTHER)
++    if (change === "runtime") r.state.current = false
++    expect(target.isCurrent()).toBe(false)
++    settings.saveSettings({ model: "Model-A" }); settings.saveApiKey("deepseek", SECRET); r.state.current = true
++    expect(target.isCurrent()).toBe(false)
++  }
++})
++test("metadata hash不含key；env同boot换值不宣称代次变化", async () => {
++  process.env.DEEPSEEK_API_KEY = SECRET
++  const { source } = normal(), a = await ready(source)
++  process.env.DEEPSEEK_API_KEY = OTHER
++  expect((await ready(source)).bindingId).toBe(a.bindingId); expect((await captured(source)).upstream.apiKey).toBe(OTHER)
++})
++test("metadata后capture途中credential/config/runtime失配丢弃key", async () => {
++  const { source } = normal(), meta = await ready(source), original = settings.captureProbeCredential
++  spyOn(settings, "captureProbeCredential").mockImplementation((provider, boot) => { const value = original(provider, boot); settings.saveApiKey("deepseek", OTHER); return value })
++  const value = await source.capture(meta.bindingId)
++  expect(value.availability).toBe("unavailable"); expect(value).not.toHaveProperty("upstream"); expect(JSON.stringify(value)).not.toContain(SECRET)
++})
++test("无key/坏凭据/非法normal配置为有限unavailable，不捕key", async () => {
++  settings.deleteApiKey("deepseek"); const secret = spyOn(settings, "captureProbeCredential"), source = normal().source
++  expect((await source.metadata()).availability).toBe("unavailable")
++  fs.writeFileSync(path.join(directory, "credentials.json"), "{bad"); expect((await source.metadata()).availability).toBe("unavailable")
++  process.env.KILLSTATA_MODEL_CONTEXT = "0"; expect((await source.metadata()).availability).toBe("unavailable")
++  expect(secret).not.toHaveBeenCalled()
++})
++test("userinfo与坏protocol/受控extraBody字段拒绝，不改变普通resolver", async () => {
++  settings.saveSettings({ baseURL: "http://user:password@127.0.0.1:9/v1" }); expect((await normal().source.metadata()).availability).toBe("unavailable"); expect(settings.resolveUpstream().baseURL).toContain("user:password")
++  settings.saveSettings({ baseURL: "http://127.0.0.1:9/v1" })
++  const p = providerById("deepseek")!, secret = spyOn(settings, "captureProbeCredential")
++  for (const key of ["model", "messages", "tools", "tool_choice", "stream", "stream_options", "max_tokens", "max_completion_tokens", "max_output_tokens", "apiKey", "authorization", "__proto__"]) {
++    p.extraBody = JSON.parse(JSON.stringify({ [key]: "synthetic" })); expect((await normal().source.metadata()).availability).toBe("unavailable")
++  }
++  (p as any).maxTokensField = "invalid"; expect((await normal().source.metadata()).availability).toBe("unavailable"); expect(secret).not.toHaveBeenCalled()
++})
++test("extraBody只收有界原生有限JSON，不调用getter/toJSON", async () => {
++  const p = providerById("deepseek")!; let calls = 0; const getter = Object.defineProperty({}, "x", { enumerable: true, get() { calls++; return 1 } }), cycle: any = {}; cycle.self = cycle
++  for (const value of [null, [], new Date(), new Map(), { value: undefined }, { value: NaN }, { value: Infinity }, { value: 1n }, { value: () => 1 }, { value: "x".repeat(16385) }, { toJSON() { calls++; return {} } }, getter, cycle]) {
++    p.extraBody = value as any; expect((await normal().source.metadata()).availability).toBe("unavailable")
++  }
++  expect(calls).toBe(0)
++})
++test("experiment first：normal配置/凭据读取全0，accounting严格同ref/deniedRoots保scope", async () => {
++  const { exp, accounting } = experiment(), r = runtime()
++  const forbidden = [spyOn(settings, "resolveUpstreamConfig").mockImplementation(() => { throw Error("normal route forbidden") }), spyOn(settings, "probeCredentialInfo").mockImplementation(() => { throw Error("normal meta forbidden") }), spyOn(settings, "captureProbeCredential").mockImplementation(() => { throw Error("normal capture forbidden") }), spyOn(settings, "apiKeyFor").mockImplementation(() => { throw Error("normal key forbidden") })]
++  const source = createProbeTargetSource({ runtime: r, bootId: "bootA", probeVersion: "probe/v1", experiment: exp }), target = await captured(source)
++  expect(target.providerId).toBe("deepseek"); expect(target.modelId).toBe("Approved-Model"); expect(target.accounting).toBe(accounting); expect(Object.isFrozen(accounting)).toBe(false)
++  expect(target.deniedRoots).toEqual([exp.controlDir]); expect(target.upstream.apiKey).toBe(OTHER); expect(target.isCurrent()).toBe(true)
++  expect(Object.hasOwn(target.upstream, "imageInput")).toBe(false); expect(Object.hasOwn(target.upstream, "maxTokensField")).toBe(false)
++  expect(JSON.stringify(toChatRequest({ input: [], max_output_tokens: 7 }, target.upstream).chat)).toBe(JSON.stringify(toChatRequest({ input: [], max_output_tokens: 7 }, exp.upstream).chat))
++  for (const fn of forbidden) expect(fn).not.toHaveBeenCalled()
++})
++test("experiment缺省image=true/max_tokens只用于binding，不改原字段/键序", async () => {
++  const { exp } = experiment(), r = runtime(), make = () => createProbeTargetSource({ runtime: r, bootId: "bootA", probeVersion: "probe/v1", experiment: exp })
++  const a = await ready(make()); exp.upstream.imageInput = true; exp.upstream.maxTokensField = "max_tokens"; expect((await ready(make())).bindingId).toBe(a.bindingId)
++  exp.upstream.imageInput = false; expect((await ready(make())).bindingId).not.toBe(a.bindingId)
++  const target = await captured(make()); expect(Object.keys(target.upstream)).toEqual(Object.keys(exp.upstream)); expect(Object.keys(target.upstream.extraBody!)).toEqual(["z", "a"])
++})
++test("experiment key/Upstream/accounting/controlDir改动后source不在同boot认新context", async () => {
++  for (const kind of ["key", "upstream", "accounting", "control"] as const) {
++    const { exp } = experiment(), old = { ...exp }, originalUpstream = exp.upstream, source = createProbeTargetSource({ runtime: runtime(), bootId: "bootA", probeVersion: "probe/v1", experiment: exp }), target = await captured(source)
++    if (kind === "key") exp.upstream.apiKey = SECRET
++    if (kind === "upstream") exp.upstream = { ...exp.upstream }
++    if (kind === "accounting") exp.accounting = { ...exp.accounting }
++    if (kind === "control") exp.controlDir = "/different-control"
++    expect(target.isCurrent()).toBe(false); expect((await source.metadata()).availability).toBe("unavailable")
++    exp.upstream = originalUpstream; exp.upstream.apiKey = OTHER; exp.accounting = old.accounting; exp.controlDir = old.controlDir
++    expect(target.isCurrent()).toBe(false); expect((await source.metadata()).availability).toBe("unavailable")
++  }
++})
++test("注入experiment无效也不fallback normal；类型模块转译无runtime imports", async () => {
++  const normalRead = spyOn(settings, "resolveUpstreamConfig")
++  for (const experiment of [null, {}, { upstream: {} }]) expect((await createProbeTargetSource({ runtime: runtime(), bootId: "bootA", probeVersion: "probe/v1", experiment: experiment as any }).metadata()).availability).toBe("unavailable")
++  expect(normalRead).not.toHaveBeenCalled()
++  const output = new Bun.Transpiler({ loader: "ts" }).transformSync(fs.readFileSync(path.join(ROOT, "apps/gateway/src/gateway-experiment.ts"), "utf8"))
++  expect(output).not.toContain("from "); expect(output).not.toContain("startGateway")
++})
++
++test("capture凭据异常仅返回有限失败，不能透出secret或原error", async () => {
++  const { source } = normal(), meta = await ready(source)
++  spyOn(settings, "captureProbeCredential").mockImplementation(() => { throw Error(SECRET + " http://private/path") })
++  const value = await source.capture(meta.bindingId)
++  expect(value.availability).toBe("unavailable"); expect(Object.keys(value).sort()).toEqual(["availability", "reasonCode"])
++  expect(JSON.stringify(value)).not.toContain(SECRET); expect(JSON.stringify(value)).not.toContain("http://")
++})
++test("provider extraBody accessor拒绝，不能在验证之前执行getter", async () => {
++  const p = providerById("deepseek")!; let calls = 0
++  Object.defineProperty(p, "extraBody", { configurable: true, enumerable: true, get() { calls++; return { reasoning_split: true } } })
++  expect((await normal().source.metadata()).availability).toBe("unavailable"); expect(calls).toBe(0)
++})
++test("metadata观察失配使旧capture永久失效，恢复路由也不能复活", async () => {
++  const { source } = normal(), target = await captured(source)
++  settings.saveSettings({ model: "Model-B" }); await ready(source)
++  settings.saveSettings({ model: "Model-A" }); expect(target.isCurrent()).toBe(false)
++})
++test("实验原始extraBody与会计成员改动都粘性失效，冻结副本不跟随变动", async () => {
++  for (const kind of ["body", "cap", "reserve", "settle"] as const) {
++    const { exp } = experiment(), source = createProbeTargetSource({ runtime: runtime(), bootId: "bootA", probeVersion: "probe/v1", experiment: exp }), target = await captured(source)
++    const original = { body: (exp.upstream.extraBody as any).a.beta, cap: exp.accounting.maxOutputTokens, reserve: exp.accounting.reserve, settle: exp.accounting.settle }
++    if (kind === "body") (exp.upstream.extraBody as any).a.beta = 99
++    if (kind === "cap") exp.accounting.maxOutputTokens = 64
++    if (kind === "reserve") exp.accounting.reserve = () => {}
++    if (kind === "settle") exp.accounting.settle = () => {}
++    expect(target.isCurrent()).toBe(false); expect((target.upstream.extraBody as any).a.beta).toBe(2)
++    ;(exp.upstream.extraBody as any).a.beta = original.body; exp.accounting.maxOutputTokens = original.cap; exp.accounting.reserve = original.reserve; exp.accounting.settle = original.settle
++    expect((await source.metadata()).availability).toBe("unavailable"); expect(target.isCurrent()).toBe(false)
++  }
++})
++test("extraBody深度/节点/字节和非原生属性真的拒绝，JSON数组合法", async () => {
++  const p = providerById("deepseek")!, { source } = normal()
++  p.extraBody = { reasoning: { enabled: false, values: [null, true, 3, "text"] } }; await ready(source)
++  let deep: any = {}; for (let i = 0; i < 18; i++) deep = { next: deep }
++  const symbol = { value: true, [Symbol("private")]: 1 }, hidden = Object.defineProperty({}, "hidden", { value: 1 })
++  const sparse = Array(3)
++  for (const value of [deep, { values: Array(4096).fill(1) }, { ["x".repeat(16385)]: true }, symbol, hidden, { sparse }]) {
++    p.extraBody = value; expect((await source.metadata()).availability).toBe("unavailable")
++  }
++})
++test("extraBody数组子类不能用继承的toJSON改变原生wire", async () => {
++  const p = providerById("deepseek")!; let calls = 0
++  class CustomArray extends Array { toJSON() { calls++; return "changed-wire" } }
++  const values = new CustomArray(); values.push(1, 2); p.extraBody = { values }
++  expect((await normal().source.metadata()).availability).toBe("unavailable"); expect(calls).toBe(0)
++})
++test("可选experiment显式undefined沿普通目标，null仍不fallback", async () => {
++  const source = createProbeTargetSource({ runtime: runtime(), bootId: "bootA", probeVersion: "probe/v1", experiment: undefined })
++  expect((await ready(source)).modelId).toBe("Model-A")
++})
++test("已配置凭据作为不透明非空原值捕获，不额外trim或重定义格式", async () => {
++  const opaque = " synthetic opaque key "
++  process.env.DEEPSEEK_API_KEY = opaque
++  const target = await captured(normal().source)
++  expect(target.upstream.apiKey).toBe(opaque)
++})
+--- /dev/null
++++ b/apps/gateway/test/upstream-config.test.ts
+@@ -0,0 +1,38 @@
++import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test"
++import * as fs from "node:fs"
++import path from "node:path"
++import * as settings from "../src/settings"
++import { providers } from "../src/providers"
++
++const ROOT = path.resolve(import.meta.dir, "../../.."), ENV = ["KILLSTATA_DATA_DIR", "KILLSTATA_MODEL", "KILLSTATA_MODEL_CONTEXT", "KILLSTATA_MODEL_IMAGES", "UPSTREAM_BASE_URL", ...providers.flatMap(p => p.envKeys)]
++let saved: Record<string, string | undefined>, directory: string
++beforeEach(() => { saved = Object.fromEntries(ENV.map(k => [k, process.env[k]])); for (const k of ENV) delete process.env[k]; directory = fs.mkdtempSync(path.join(ROOT, ".cache/upstream-config-")); process.env.KILLSTATA_DATA_DIR = directory })
++afterEach(() => { mock.restore(); for (const k of ENV) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] } })
++
++test("无key config复用原路由/校验，字段中绝无apiKey", () => {
++  process.env.DEEPSEEK_API_KEY = "synthetic-config-secret"
++  settings.saveSettings({ provider: "deepseek", model: "Model/Exact:v1", baseURL: "http://127.0.0.1:9/v1?tenant=A", imageInputEnabled: true })
++  const config = settings.resolveUpstreamConfig(), upstream = settings.resolveUpstream(), { apiKey, ...expected } = upstream
++  expect(config).toEqual(expected); expect(apiKey).toBe("synthetic-config-secret")
++  expect(Object.keys(config)).toEqual(["provider", "settings", "baseURL", "contextWindow", "images"])
++  expect(Object.keys(upstream)).toEqual(["provider", "settings", "baseURL", "apiKey", "contextWindow", "images"])
++  expect(Object.hasOwn(config, "apiKey")).toBe(false); expect(JSON.stringify(config)).not.toContain("synthetic-config-secret")
++})
++test("config不读普通凭据；坏credentials也不影响无key路由", () => {
++  fs.writeFileSync(path.join(directory, "credentials.json"), "{bad", { mode: 0o600 })
++  const original = fs.readFileSync as (...args: any[]) => any; let credentialReads = 0
++  spyOn(fs, "readFileSync").mockImplementation((...args: any[]) => { if (String(args[0]).endsWith("credentials.json")) { credentialReads++; throw Error("must not read key") } return original(...args) })
++  expect(settings.resolveUpstreamConfig().settings.model).toBe("deepseek-flash"); expect(credentialReads).toBe(0)
++})
++test("普通resolve的env优先级/全局endpoint/model/context/image值保持", () => {
++  settings.saveSettings({ provider: "moonshot", model: "configured", region: "cn", baseURL: "http://127.0.0.1:1/v1" }); settings.saveApiKey("moonshot", "synthetic-file-secret")
++  process.env.MOONSHOT_API_KEY = "synthetic-env-secret"; process.env.KILLSTATA_MODEL = "runtime-model"; process.env.UPSTREAM_BASE_URL = "http://127.0.0.1:2/v1?route=b"; process.env.KILLSTATA_MODEL_CONTEXT = "16384"; process.env.KILLSTATA_MODEL_IMAGES = "true"
++  expect(settings.resolveUpstream()).toMatchObject({ apiKey: "synthetic-env-secret", baseURL: "http://127.0.0.1:2/v1?route=b", settings: { model: "runtime-model" }, contextWindow: 16384, images: true })
++  expect(settings.resolveUpstreamConfig().baseURL).toBe("http://127.0.0.1:2/v1?route=b")
++})
++test("config与普通resolve对坏env保原错误，不吞掉验证", () => {
++  for (const [name, value, message] of [["KILLSTATA_MODEL_CONTEXT", "0", "KILLSTATA_MODEL_CONTEXT 必须是十进制正安全整数"], ["KILLSTATA_MODEL_IMAGES", "yes", "KILLSTATA_MODEL_IMAGES 仅接受0/1/true/false"]]) {
++    process.env[name!] = value
++    expect(() => settings.resolveUpstreamConfig()).toThrow(message); expect(() => settings.resolveUpstream()).toThrow(message); delete process.env[name!]
++  }
++})

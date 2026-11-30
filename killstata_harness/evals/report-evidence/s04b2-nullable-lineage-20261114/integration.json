@@ -1,0 +1,51 @@
+{
+  "targets": {
+    "engine/src/killstata_econometrics_engine/managed_lineage.py": "3a984b31b33e33361265ee2aff8d2a84a4e61425e78d3487002ae4ca83359dce",
+    "engine/tests/test_managed_lineage.py": "268de0287d4e8fbd88b07be8a5c496a3d2b56224b4ea0662007e269844cdaf1e"
+  },
+  "patchSHA256": "179e4fafd817067e08e8a0dd9b87001981acb693b11bc11318b5a93412fbd4bb",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "--check",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-nullable-lineage-impl-20261114/source/.evidence/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "git",
+        "apply",
+        "-p1",
+        "--directory=killstata_harness",
+        "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-nullable-lineage-impl-20261114/source/.evidence/change.patch"
+      ],
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "argv": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-B",
+        "-W",
+        "error",
+        "-m",
+        "pytest",
+        "engine/tests/test_managed_lineage.py",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "--strict-config",
+        "--strict-markers"
+      ],
+      "exit": 0,
+      "seconds": 0.403
+    }
+  ],
+  "drift": []
+}

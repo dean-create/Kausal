@@ -1,0 +1,29 @@
+{
+ "id": "c07-hetero",
+ "failure": "turn_error:{\"error\":{\"message\":\"模型服务返回 400：{\\\"error\\\":{\\\"message\\\":\\\"An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. (insufficient tool messages following tool_calls message) (request_id: f8f694e6-2bee-465d-a199-fe79b1b8ab30)\\\",\\\"type\\\":\\\"invalid_request_error\\\",\\\"param\\\":null,\\\"code\\\":\\\"invalid_request_error\\\"}}\",\"type\":\"upstream_error\",\"code\":\"upstream_error\"}}",
+ "turns": 1,
+ "elapsedS": 119,
+ "usage": {
+  "total": {
+   "totalTokens": 254891,
+   "inputTokens": 246501,
+   "cachedInputTokens": 232192,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 8390,
+   "reasoningOutputTokens": 1587
+  },
+  "last": {
+   "totalTokens": 23018,
+   "inputTokens": 22718,
+   "cachedInputTokens": 21632,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 300,
+   "reasoningOutputTokens": 0
+  },
+  "modelContextWindow": 996147
+ },
+ "asked": [],
+ "interactions": [],
+ "deliveries_chronological": [],
+ "finalText_head": "使用 research-workflow + data-check + panel-fe 三个技能来检查数据、做交互项面板回归。"
+}

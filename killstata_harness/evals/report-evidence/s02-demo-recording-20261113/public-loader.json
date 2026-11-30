@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "files": 13,
+  "requests": 15,
+  "events": 23,
+  "facts": {
+    "leftRows": 48,
+    "rightRows": 50,
+    "matchedRows": 48,
+    "entityCount": 8,
+    "years": [
+      2015,
+      2020
+    ],
+    "feCoefficient": 2.5
+  },
+  "allFixedDemoPaths": true
+}

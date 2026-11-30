@@ -1,0 +1,231 @@
+{
+  "runs": [
+    {
+      "name": "api-red-verified",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "baseline-engine/tests/test_research_fit_statsmodels.py::StatsmodelsFitBindingTests::test_native_math_and_duplicate_index_missing_oracle"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy",
+      "env": {
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/tmp",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/cache",
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/baseline-engine/src",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit_code": 1
+    },
+    {
+      "name": "targeted-verified",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "engine/tests/test_research_fit_statsmodels.py"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy",
+      "env": {
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/tmp",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/cache",
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/engine/src",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit_code": 0
+    },
+    {
+      "name": "related-verified",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "engine/tests/test_research_fit_statsmodels.py",
+        "engine/tests/test_research_identity.py",
+        "engine/tests/test_research_fingerprints.py",
+        "engine/tests/test_result_metadata_statsmodels.py",
+        "engine/tests/test_result_metadata_statsmodels_groups.py",
+        "engine/tests/test_result_v2_writer.py",
+        "engine/tests/test_save_result.py",
+        "engine/tests/test_research_api.py"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy",
+      "env": {
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/tmp",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/cache",
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/engine/src",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit_code": 0
+    },
+    {
+      "name": "mutation-missing-position-removed",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "engine/tests/test_research_fit_statsmodels.py::StatsmodelsFitBindingTests::test_native_math_and_duplicate_index_missing_oracle"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy",
+      "env": {
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/tmp",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/cache",
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/engine/src",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit_code": 1
+    },
+    {
+      "name": "mutation-index-membership",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "engine/tests/test_research_fit_statsmodels.py::StatsmodelsFitBindingTests::test_native_math_and_duplicate_index_missing_oracle"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy",
+      "env": {
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/tmp",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/cache",
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/engine/src",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit_code": 1
+    },
+    {
+      "name": "mutation-nobs-only-lookup",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "engine/tests/test_research_fit_statsmodels.py::StatsmodelsFitBindingTests::test_lookup_returns_fresh_projection_and_no_caller_registration"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy",
+      "env": {
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/tmp",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/cache",
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/engine/src",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit_code": 1
+    },
+    {
+      "name": "mutation-math-guard-removed",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "engine/tests/test_research_fit_statsmodels.py::StatsmodelsFitBindingTests::test_saved_mathematics_mutations_invalidate"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy",
+      "env": {
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/tmp",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/cache",
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/engine/src",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit_code": 1
+    },
+    {
+      "name": "mutation-design-guard-removed",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "engine/tests/test_research_fit_statsmodels.py::StatsmodelsFitBindingTests::test_design_mask_and_nobs_mutations_invalidate"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy",
+      "env": {
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/tmp",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/cache",
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/engine/src",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit_code": 1
+    },
+    {
+      "name": "post-mutation-green",
+      "command": [
+        "/Users/cw/.killstata-harness/runtime/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "engine/tests/test_research_fit_statsmodels.py"
+      ],
+      "cwd": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy",
+      "env": {
+        "HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/home",
+        "TMPDIR": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/tmp",
+        "XDG_CACHE_HOME": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/cache",
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a3d1-sm-binding-0mziguzy/engine/src",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit_code": 0
+    }
+  ],
+  "source_count": 123,
+  "source_drift": [],
+  "scope": [
+    {
+      "file": "src/killstata_econometrics_engine/__init__.py",
+      "status": "changed",
+      "changed_definitions": []
+    },
+    {
+      "file": "src/killstata_econometrics_engine/research.py",
+      "status": "changed",
+      "changed_definitions": []
+    },
+    {
+      "file": "src/killstata_econometrics_engine/research_fit.py",
+      "status": "new"
+    },
+    {
+      "file": "tests/test_research_fit_statsmodels.py",
+      "status": "new"
+    }
+  ]
+}

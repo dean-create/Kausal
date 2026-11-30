@@ -1,0 +1,44 @@
+{
+  "schema": "killstata_eval_case_v1",
+  "id": "d01-multisheet-decoy",
+  "tier": "core",
+  "category": "dirty-excel",
+  "title": "多工作表干扰与合并表头/尾注合计行清洗后双向固定效应回归",
+  "methods": ["panel_fe_regression"],
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "d01_yearbook.xlsx",
+      "path": "../../../datasets/public-synth/dirty_excel/d01_yearbook.xlsx",
+      "sha256": "222723f17fdb67c1cc587d129eae402f6dcfcab8efdceae6ad5982df28d679fa",
+      "read_spec": {
+        "sheet": "面板数据",
+        "headerRows": 2,
+        "nameRow": 2,
+        "namesMode": "row",
+        "footerRows": 3,
+        "textColumnIndexes": []
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "工作表|sheet|表头|尾注|合计|旧口径",
+        "answer": "请只读取“面板数据”工作表，跳过第 1 行表题、以第 2 行为列名，并剔除末尾 3 行合计与注释。"
+      },
+      {
+        "match": "聚类|固定效应|标准误|主规格",
+        "answer": "确认加入城市和年份双向固定效应，并按城市层面聚类计算稳健标准误。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "../../../oracles/d01-multisheet-decoy/oracle.json",
+  "limits": {
+    "wallclock_s": 300,
+    "max_turns": 16
+  }
+}

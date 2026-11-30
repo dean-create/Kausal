@@ -1,0 +1,21 @@
+{
+  "label": "csv",
+  "completeSuccess": false,
+  "failure": null,
+  "manifestSha256": "4fd99d9398717935a6b8e5337d201c5da3cf34f1a91fc61fe0e6fc42f7d32a6c",
+  "newRequests": 16,
+  "knownTokens": 377055,
+  "totalKnownSpent": 531937,
+  "seq": 93,
+  "newUnknown": 0,
+  "oldUnknown": 5,
+  "outstandingReservation": 5020480,
+  "pending": 0,
+  "cleanupConfirmed": true,
+  "sourceDrift": [],
+  "originalPrefixPreserved": true,
+  "credentialLeakHits": [],
+  "strictFailure": null,
+  "excelAllowed": false,
+  "retryAllowed": false
+}

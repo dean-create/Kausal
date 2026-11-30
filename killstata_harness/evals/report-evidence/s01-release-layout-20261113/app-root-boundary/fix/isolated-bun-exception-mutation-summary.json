@@ -1,0 +1,12 @@
+{
+  "mutation": "broaden-bun-exception-to-runtime-directory-in-isolated-source",
+  "sourceRoot": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/isolated-app-boundary-mutation-3vzPba/harness",
+  "productionSha256Before": "9a3f313b5d7db06fb9f60e1e6dc24ff2376e0d7ae071d45974bdb46c2047fd28",
+  "exitCode": 1,
+  "controlFileWritesChangedHash": 0,
+  "modelRequests": 0,
+  "status": "passed",
+  "productionSha256After": "9a3f313b5d7db06fb9f60e1e6dc24ff2376e0d7ae071d45974bdb46c2047fd28",
+  "productionUnchanged": true,
+  "sourceFixtureRemoved": true
+}

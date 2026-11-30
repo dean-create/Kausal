@@ -1,0 +1,22 @@
+{
+  "candidate_pin_sha256": "7b3a6f5a467087a2eb00413e1a25b9805f1e2788883afccace5e86de02d23b0a",
+  "writer_sha256": "bf59db8dcda93fcf54325ba13c3520cd16839918fa7682de4c1d96ab7546db24",
+  "candidate_files_verified": 6,
+  "independent_final_tests": {
+    "passed": 54,
+    "failed": 0,
+    "subtests_passed": 63,
+    "expected_warnings": 2,
+    "exit_code": 0
+  },
+  "private_helper_cleanup_exact_byte_deletion": true,
+  "LM_body_unchanged_by_cleanup": true,
+  "real_baseline_other_28_unchanged": true,
+  "real_writer_authorized_SM_only_AST_change": true,
+  "old_v1_fixtures_match_original_observer": true,
+  "mutation_results": "mutation-results.json",
+  "mutation_phase": "before helper cleanup; LM body unchanged after cleanup",
+  "decision": "applicable LM/helper/test/fixture hunks only; do not overwrite integrated SM function",
+  "real_source_written": false,
+  "provider_calls": 0
+}

@@ -1,0 +1,48 @@
+{
+  "workspaces": {
+    "changed": [],
+    "added": [
+      "createProbePaths"
+    ],
+    "removed": []
+  },
+  "codex-home": {
+    "changed": [
+      "CodexHomeOptions",
+      "renderConfig",
+      "prepareCodexHome",
+      "developerInstructions"
+    ],
+    "added": [
+      "PROBE_INSTRUCTIONS",
+      "checkProbeModel"
+    ],
+    "removed": []
+  },
+  "worker": {
+    "changed": [
+      "WorkspaceWorker.constructor",
+      "WorkspaceWorker.ensure",
+      "WorkspaceWorker.start",
+      "WorkspaceWorker.threadParams",
+      "WorkspaceWorker.createThread",
+      "WorkspaceWorker.startTurn",
+      "WorkspaceWorker.onNotification",
+      "WorkspaceWorker.onServerRequest"
+    ],
+    "added": [
+      "ProbeRefusalReason",
+      "WorkspaceWorker.probe",
+      "WorkspaceWorker.probeRefusal",
+      "WorkspaceWorker.probeRefusalReason"
+    ],
+    "removed": []
+  },
+  "runtime-identity": {
+    "changed": [
+      "DEV"
+    ],
+    "added": [],
+    "removed": []
+  }
+}

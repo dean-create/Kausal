@@ -1,0 +1,15 @@
+{
+  "typescript": {
+    "passed": 571,
+    "failed": 1,
+    "files": 67
+  },
+  "sourceFiles": 1277,
+  "sourceDrift": [],
+  "failure": "experiment-budget second-turn-ended ConnectionRefused 4272ms",
+  "knownSpentSynthetic": 14,
+  "upstreamCalls": 1,
+  "relationToEarlier60s": "not established",
+  "defaultGatePassed": false,
+  "realProviderRequests": 0
+}

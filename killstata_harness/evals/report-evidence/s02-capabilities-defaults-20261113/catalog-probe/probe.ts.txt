@@ -1,0 +1,126 @@
+// 仅本机fake的锁定二进制探针；不持久化wire/RPC/凭据/系统提示内容。
+import { spawn, spawnSync, type ChildProcess } from "node:child_process"
+import { createHash } from "node:crypto"
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { startAdapter } from "../../packages/model-adapter/src/server"
+
+const root = path.resolve(import.meta.dir, "../.."), work = import.meta.dir
+const native = path.join(root, ".cache/npm-codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex")
+const template = JSON.parse(readFileSync(path.join(root, "config/model-catalog.template.json"), "utf8")).models[0]
+const selected = "synthetic-catalog-model"
+const envFor = (home: string) => ({ PATH: `${path.dirname(native)}:/usr/bin:/bin`, HOME: home, CODEX_HOME: home, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost", CATALOG_PROBE_TOKEN: "synthetic-local-only", RUST_LOG: "off", OTEL_SDK_DISABLED: "true" })
+const versionHome = path.join(work, "version-home"); mkdirSync(versionHome, { recursive: true })
+const versionRun = spawnSync(native, ["--version"], { env: envFor(versionHome), encoding: "utf8" })
+const binaryVersion = versionRun.stdout.trim()
+if (versionRun.status !== 0 || binaryVersion !== "codex-cli 0.166.0") throw Error("runtime_version_mismatch")
+async function digest(file: string) { const hash = createHash("sha256"); for await (const chunk of createReadStream(file)) hash.update(chunk); return hash.digest("hex") }
+type Variant = { name: string; context: "omitted" | "null" | "number" | "max-only"; modalities: "omitted" | "text"; override?: number; unlisted?: boolean }
+const variants: Variant[] = [
+  { name: "number-text", context: "number", modalities: "text" },
+  { name: "omitted-omitted", context: "omitted", modalities: "omitted" },
+  { name: "omitted-text", context: "omitted", modalities: "text" },
+  { name: "null-omitted", context: "null", modalities: "omitted" },
+  { name: "null-text", context: "null", modalities: "text" },
+  { name: "number-omitted", context: "number", modalities: "omitted" },
+  { name: "max-only-text", context: "max-only", modalities: "text" },
+  { name: "runtime-override-unknown", context: "omitted", modalities: "text", override: 16384 },
+  { name: "unlisted-fallback", context: "omitted", modalities: "text", unlisted: true },
+]
+
+class LocalRpc {
+  child: ChildProcess; private id = 0; private buffer = ""; private pending = new Map<number, { resolve: (v: any) => void; reject: (e: any) => void; timer: ReturnType<typeof setTimeout> }>()
+  usage: { fieldPresent: boolean; window: number | null }[] = []
+  completed = new Map<string, string>(); exitCode: number | null = null
+  constructor(home: string, cwd: string) {
+    this.child = spawn(native, ["app-server", "--listen", "stdio://"], { cwd, env: envFor(home), stdio: ["pipe", "pipe", "pipe"] })
+    this.child.stderr!.on("data", () => {}) // 不导出非白名单诊断文本。
+    this.child.on("exit", (code) => { this.exitCode = code; for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject({ code: "process_exited" }) }; this.pending.clear() })
+    this.child.stdout!.on("data", (chunk) => {
+      this.buffer += chunk
+      let i
+      while ((i = this.buffer.indexOf("\n")) >= 0) {
+        const line = this.buffer.slice(0, i); this.buffer = this.buffer.slice(i + 1); if (!line.trim()) continue
+        const m = JSON.parse(line)
+        if (m.id !== undefined && m.method) { this.child.stdin!.write(JSON.stringify({ id: m.id, error: { code: -32601, message: "synthetic probe denies server requests" } }) + "\n"); continue }
+        if (m.id !== undefined) { const p = this.pending.get(m.id); if (p) { clearTimeout(p.timer); this.pending.delete(m.id); m.error ? p.reject({ code: typeof m.error.code === "number" ? m.error.code : "rpc_error" }) : p.resolve(m.result) }; continue }
+        const p = m.params ?? {}
+        if (m.method === "thread/tokenUsage/updated") this.usage.push({ fieldPresent: Object.hasOwn(p.tokenUsage ?? {}, "modelContextWindow"), window: typeof p.tokenUsage?.modelContextWindow === "number" ? p.tokenUsage.modelContextWindow : null })
+        if (m.method === "turn/completed") this.completed.set(p.turn?.id, p.turn?.status)
+      }
+    })
+  }
+  call(method: string, params: unknown) {
+    const id = ++this.id
+    return new Promise<any>((resolve, reject) => { const timer = setTimeout(() => { this.pending.delete(id); reject({ code: "rpc_timeout" }) }, 15000); this.pending.set(id, { resolve, reject, timer }); this.child.stdin!.write(JSON.stringify({ id, method, params }) + "\n") })
+  }
+  async close() {
+    if (this.child.exitCode !== null || this.child.signalCode !== null) return
+    const exited = new Promise<void>((resolve) => this.child.once("exit", () => resolve()))
+    this.child.kill("SIGTERM"); const timer = setTimeout(() => this.child.kill("SIGKILL"), 3000)
+    await exited; clearTimeout(timer)
+  }
+}
+
+function filesIn(directory: string): { file: string; bytes: number }[] {
+  const all: { file: string; bytes: number }[] = []
+  const walk = (dir: string) => { for (const name of readdirSync(dir)) { const f = path.join(dir, name), stat = statSync(f); if (stat.isDirectory()) walk(f); else all.push({ file: path.relative(directory, f), bytes: stat.size }) } }
+  walk(directory); return all
+}
+const results: any[] = []
+for (const variant of variants) {
+  const dir = path.join(work, variant.name), home = path.join(dir, "home"), cwd = path.join(dir, "outputs")
+  mkdirSync(home, { recursive: true }); mkdirSync(cwd, { recursive: true })
+  const model = { ...template, slug: selected, display_name: selected, description: "Synthetic local catalog metadata", base_instructions: "", model_messages: null, upgrade: null, availability_nux: null, additional_speed_tiers: [], service_tiers: [] }
+  if (variant.context === "omitted") { delete model.context_window; delete model.max_context_window }
+  if (variant.context === "null") { model.context_window = null; model.max_context_window = null }
+  if (variant.context === "number") { model.context_window = 32768; model.max_context_window = 32768 }
+  if (variant.context === "max-only") { model.context_window = null; model.max_context_window = 32768 }
+  if (variant.modalities === "omitted") delete model.input_modalities
+  else model.input_modalities = ["text"]
+  writeFileSync(path.join(home, "models.json"), JSON.stringify({ models: [model] }), { mode: 0o600 })
+  const actualModel = variant.unlisted ? "synthetic-unlisted-model" : selected
+  let calls = 0, bytesRead = 0
+  const upstream = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) {
+    if (req.body) for await (const bytes of req.body) bytesRead += bytes.byteLength
+    calls++
+    if (calls > 3) return new Response("synthetic request bound reached", { status: 400 })
+    const chunk = { choices: [{ index: 0, delta: { content: "probe-ok" }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } }
+    return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } })
+  } })
+  const adapter = startAdapter({ upstreamBaseURL: `http://127.0.0.1:${upstream.port}/v1`, model: actualModel, apiKey: () => "synthetic-local-only" })
+  const config = `model = ${JSON.stringify(actualModel)}\nmodel_provider = "synthetic"\nmodel_catalog_json = ${JSON.stringify(path.join(home, "models.json"))}\nproject_doc_max_bytes = 0\napproval_policy = "never"\nsandbox_mode = "read-only"\n${variant.override ? `model_context_window = ${variant.override}\n` : ""}[model_providers.synthetic]\nname = "Synthetic local only"\nbase_url = "http://127.0.0.1:${adapter.port}/v1"\nwire_api = "responses"\nenv_key = "CATALOG_PROBE_TOKEN"\n[history]\npersistence = "none"\n[analytics]\nenabled = false\n[otel]\nexporter = "none"\ntrace_exporter = "none"\nmetrics_exporter = "none"\nlog_user_prompt = false\nlog_agent_responses = false\n[features]\nplugins = false\nmemories = false\napps = false\ngoals = false\nmulti_agent = false\n[skills.bundled]\nenabled = false\n`
+  writeFileSync(path.join(home, "config.toml"), config, { mode: 0o600 })
+  const rpc = new LocalRpc(home, cwd)
+  const result: any = { variant, status: "rejected", stage: "initialize", selectedPresentInList: null, listInputModalities: null, tokenUsage: [], fakeRequests: 0 }
+  try {
+    await rpc.call("initialize", { clientInfo: { name: "synthetic-catalog-probe", version: "1" }, capabilities: { experimentalApi: true } }); rpc.child.stdin!.write('{"method":"initialized"}\n')
+    result.stage = "model/list"
+    const listed = await rpc.call("model/list", { limit: 100, includeHidden: true }), row = listed.data?.find((m: any) => m.model === actualModel || m.id === actualModel)
+    result.selectedPresentInList = !!row; result.listCount = listed.data?.length ?? null
+    result.listInputModalities = Array.isArray(row?.inputModalities) ? row.inputModalities.filter((v: unknown) => typeof v === "string") : null
+    result.stage = "thread/start"
+    const started = await rpc.call("thread/start", { model: actualModel, cwd, sandbox: "read-only", approvalPolicy: "never", baseInstructions: "", ephemeral: true })
+    result.resolvedModel = typeof started.model === "string" ? started.model : null
+    result.stage = "turn/start"
+    const turn = await rpc.call("turn/start", { threadId: started.thread.id, input: [{ type: "text", text: "Return the synthetic short reply.", text_elements: [] }] })
+    const limit = Date.now() + 20000
+    while (!rpc.completed.has(turn.turn.id)) { if (Date.now() > limit) throw { code: "turn_timeout" }; await new Promise((resolve) => setTimeout(resolve, 20)) }
+    result.turnStatus = rpc.completed.get(turn.turn.id); result.status = "completed"; result.stage = "done"
+  } catch (e: any) { result.errorCode = e?.code ?? "probe_error" }
+  finally { await rpc.close(); adapter.stop(true); upstream.stop(true) }
+  result.tokenUsage = rpc.usage; result.fakeRequests = calls; result.requestBytesConsumed = bytesRead
+  const inventory = filesIn(home)
+  result.sessionFileCount = inventory.filter((f) => /(?:^|\/)(?:sessions|archived_sessions)(?:\/|$)|history\.jsonl$/.test(f.file)).length
+  result.authFileCount = inventory.filter((f) => /(?:^|\/)(?:auth|credentials)\.json$/.test(f.file)).length
+  result.homeFiles = inventory.map((f) => ({ file: f.file, bytes: f.bytes }))
+  results.push(result)
+  writeFileSync(path.join(work, "results.json"), JSON.stringify({ binaryVersion, provider: "127.0.0.1 fake only", results }, null, 2) + "\n")
+  console.log(JSON.stringify({ name: variant.name, status: result.status, stage: result.stage, errorCode: result.errorCode, modalities: result.listInputModalities, windows: result.tokenUsage.map((v: any) => v.window), fakeRequests: calls, sessions: result.sessionFileCount }))
+}
+const sources = ["codex.lock", "config/model-catalog.template.json", "packages/model-adapter/src/server.ts", "packages/model-adapter/src/translate.ts", "packages/model-adapter/src/stream.ts", "../codex/codex-rs/protocol/src/openai_models.rs", "../codex/codex-rs/models-manager/src/model_info.rs"]
+const pins: Record<string, string> = {}
+for (const source of sources) pins[source] = await digest(path.join(root, source))
+pins["probe.ts"] = await digest(import.meta.path)
+writeFileSync(path.join(work, "pin.json"), JSON.stringify({ binaryVersion, nativeBinary: path.relative(root, native), nativeSha256: await digest(native), sourceReferenceCommit: "3026a8e54e0f48c4d8074cd700f35b0697abc329", files: pins, actualProviderRequests: 0, actualCredentialsUsed: false }, null, 2) + "\n")
+if (results.some((r) => r.sessionFileCount !== 0 || r.authFileCount !== 0)) throw Error("unexpected_persistent_session_or_auth")

@@ -1,0 +1,36 @@
+{
+ "id": "c11-excel-yearbook",
+ "codeVersion": {
+  "head": "e980bc57",
+  "dirtyFiles": 0
+ },
+ "readConfirmed": [
+  "年鉴_人均GDP.xlsx"
+ ],
+ "failure": null,
+ "elapsedS": 64,
+ "usage": {
+  "total": {
+   "totalTokens": 205871,
+   "inputTokens": 200049,
+   "cachedInputTokens": 187776,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 5822,
+   "reasoningOutputTokens": 1462
+  },
+  "last": {
+   "totalTokens": 19410,
+   "inputTokens": 18984,
+   "cachedInputTokens": 18816,
+   "cacheWriteInputTokens": 0,
+   "outputTokens": 426,
+   "reasoningOutputTokens": 0
+  },
+  "modelContextWindow": 996147
+ },
+ "commands_count": 12,
+ "deliveries": [
+  "reproduced"
+ ],
+ "finalText_head": "已完成整理与交付。\n\n**数据与设定**\n- 读取工作表 `人均地区生产总值`，按用户确认方式：表头 2 行、尾注 1 行。\n- 覆盖 31 个省级地区（不含港澳台）× 2015–2020 年，共 186 个省份-年份单元。\n- 宽表转长表，列为 `省份, 年份, 人均地区生产总值_元`；缺失保留为空值，未删除任何行。\n- 仅将省份名称内部空格统一（“北  京”→北京、“上  海”→上海），数值未改动。\n\n**结果**\n- 有效观测：**182**；缺失：**4**\n- 缺失的省份-年份：**西藏 2015、西藏 2016、青海 2018、新疆 2020**\n- 2020 年 30 个有效省份的简单算术平均：**54,248.90 元/人**（新疆缺失，未纳入；若按 31 省分母摊算会得到不同数字，故明确按有效省份平均）\n\n**诊断与提示**\n- 键（省份, 年份）唯一，无重复省份；面板不平衡。\n- 数值范围 16,956–121,302 元，非正值 0 个；单位为元/人，未做价格调整。\n- 读取回执警告：地区列有 2 个值含内部空格（已处理，原始文件未改），已原样写入 `sample_ledger.md`。\n- 原表尾注注明“合成数据，仅供评测”，因此以上数值不宜用于真实经济解读。\n\n**文件**\n- `省份_年份_人均GDP_long.csv`\n- `结果摘要.md`（含 2020 年分省排名）\n- `sample_ledger.md`（读取回执、行数变化、缺失清单）\n- `build_long.py`（入口脚本，已在干净目录重跑，三个结果文件逐字节一致）"
+}

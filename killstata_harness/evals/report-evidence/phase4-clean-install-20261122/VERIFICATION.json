@@ -1,0 +1,92 @@
+{
+  "schema": "phase4_clean_install_verification",
+  "version": 1,
+  "gitHead": "3f6cd64e110f224db9721e9ab737c899977a0494",
+  "realProviderCalls": 0,
+  "upstreamKind": "local_mock_openai_sse",
+  "release": {
+    "directory": ".cache/releases/killstata-harness-20261122-arm64",
+    "manifestSha256": "25e73e647e0c883b1a4a4b63211c9b0bc94506b4572075620bab00d8ad1f5103",
+    "archive": ".cache/releases/killstata-harness-20261122-arm64.zip",
+    "archiveSha256": "3fa6f519c0303313699787e62af43cd0c2b7e0bbfcf8219634f1f1c170a8cb0b",
+    "archiveBytes": 200138463,
+    "launcher": ".cache/releases/killstata-launcher-0.0.0-local.tgz",
+    "launcherSha256": "e9d942e4c7b0be90a9078e8c48db717b79a4ab75bb12b4391c815be234b5db8e",
+    "launcherBytes": 23774
+  },
+  "cleanInstall": {
+    "bootstrapMs": 102651,
+    "environmentId": "8d0a331238d4009a67ecd74f33f32f827baa8efea3ff5eb8a2a6b75b4ee6c48b",
+    "pythonVersion": "3.12.13",
+    "installedPackageCount": 73,
+    "healthSha256": "f98b32f1a8bc174ef3451808ed6612cf94e6c1e09f9a8ffd2750756047edce2b"
+  },
+  "managedWebFlow": {
+    "threadProfile": "managed",
+    "shellToolsAbsentOnAllRequests": true,
+    "requestCount": 6,
+    "mergeCheck": {
+      "matchedKeys": 48,
+      "inferredRelationship": "1:1"
+    },
+    "specId": "a809dfeb46bc2be2",
+    "run": {
+      "runId": "8a62665d-473f-4e73-8cd6-03e49fe82573",
+      "nobs": 48,
+      "xEstimate": 2.5,
+      "xStdError": 0.19393247150305387,
+      "artifactCount": 4
+    },
+    "delivery": {
+      "deliveryId": "659c862a-916f-42e7-9c85-daab4f436821",
+      "status": "reproduced"
+    },
+    "report": {
+      "reportId": "1fc67c74-9520-43ed-a761-b22443d29ce6",
+      "fileCount": 9,
+      "files": [
+        "table.json",
+        "table.md",
+        "table.csv",
+        "table.tex",
+        "table.docx",
+        "table.xlsx",
+        "report.md",
+        "coefficients.svg",
+        "derivation.json"
+      ]
+    },
+    "reportFileNamesExpected": [
+      "table.json",
+      "table.md",
+      "table.csv",
+      "table.tex",
+      "table.docx",
+      "table.xlsx",
+      "report.md",
+      "coefficients.svg",
+      "derivation.json"
+    ],
+    "inlineDeliveryCardAfterReload": false,
+    "reloadedCanvasDeliveryRestored": true,
+    "screenshots": [
+      "installed-managed-report.png",
+      "installed-reloaded-canvas.png"
+    ],
+    "browserErrors": 0,
+    "launcherExit": {
+      "code": 0,
+      "signal": null
+    }
+  },
+  "standalonePortableReplay": {
+    "bundleBytes": 599068,
+    "bundleSha256": "c49bc5130f3df0d4ace4b3fa5927d97e5165385567436f11ec7db6f7866c7056",
+    "status": "strict_bytes_match",
+    "reason": "analysis_and_report_artifacts_match",
+    "analysisFilesMatched": 4,
+    "reportFilesMatched": 9,
+    "totalMatched": 13,
+    "credentialLeakHits": 0
+  }
+}

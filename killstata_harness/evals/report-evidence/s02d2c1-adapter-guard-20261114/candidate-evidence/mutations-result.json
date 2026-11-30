@@ -1,0 +1,66 @@
+[
+  {
+    "mutation": "remove-first",
+    "exitCode": 1,
+    "command": [
+      "/usr/bin/env",
+      "-i",
+      "HOME=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-adapter-guard-20261114/home",
+      "PATH=/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-adapter-guard-20261114/mutant-remove-first/source/packages/model-adapter/test/request-guard.test.ts",
+      "-t",
+      "前置guard只接受"
+    ]
+  },
+  {
+    "mutation": "remove-second",
+    "exitCode": 1,
+    "command": [
+      "/usr/bin/env",
+      "-i",
+      "HOME=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-adapter-guard-20261114/home",
+      "PATH=/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-adapter-guard-20261114/mutant-remove-second/source/packages/model-adapter/test/request-guard.test.ts",
+      "-t",
+      "reserve await真窗口失效"
+    ]
+  },
+  {
+    "mutation": "remove-halt",
+    "exitCode": 1,
+    "command": [
+      "/usr/bin/env",
+      "-i",
+      "HOME=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-adapter-guard-20261114/home",
+      "PATH=/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-adapter-guard-20261114/mutant-remove-halt/source/packages/model-adapter/test/request-guard.test.ts",
+      "-t",
+      "reserve await真窗口失效"
+    ]
+  },
+  {
+    "mutation": "clone-accounting",
+    "exitCode": 1,
+    "command": [
+      "/usr/bin/env",
+      "-i",
+      "HOME=/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-adapter-guard-20261114/home",
+      "PATH=/Users/cw/.bun/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      "/Users/cw/.bun/bin/bun",
+      "--no-env-file",
+      "test",
+      "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s02d2c1-adapter-guard-20261114/mutant-clone-accounting/source/packages/model-adapter/test/request-guard.test.ts",
+      "-t",
+      "同步true紧邻两处检查"
+    ]
+  }
+]

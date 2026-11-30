@@ -1,0 +1,14 @@
+{
+  "height": 900,
+  "width": 375,
+  "scrollWidth": 375,
+  "panel": {
+    "top": 423,
+    "bottom": 783,
+    "height": 360,
+    "scrollHeight": 696,
+    "tabIndex": 0
+  },
+  "composerBottom": 843,
+  "sendBottom": 875
+}

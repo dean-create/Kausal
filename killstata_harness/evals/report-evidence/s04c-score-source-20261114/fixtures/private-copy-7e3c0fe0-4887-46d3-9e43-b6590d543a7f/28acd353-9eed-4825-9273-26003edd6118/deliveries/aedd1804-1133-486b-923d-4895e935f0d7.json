@@ -1,0 +1,361 @@
+{
+  "id": "aedd1804-1133-486b-923d-4895e935f0d7",
+  "threadId": "01a1dcc1-7b21-7501-af33-4eb3a5ceabd5",
+  "title": "公开面板受管交付",
+  "summary": "已确认规格的工程交付，研究识别未独立验证。",
+  "createdAt": 1794710791906,
+  "files": [
+    {
+      "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.json",
+      "size": 8099,
+      "sha256": "a63d6a7174a903f3e4d706e69fde856f8a786ee8d4def14641bb4366d8592512",
+      "role": "result"
+    },
+    {
+      "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.csv",
+      "size": 153,
+      "sha256": "f769fdddaf509c3ded65813ddd9ae4b0ddfec390ccf653cb6abf47ce015870dd",
+      "role": "result"
+    },
+    {
+      "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/run.observed.json",
+      "size": 60908,
+      "sha256": "a70361a2dfef40c5d7c9d5020dd9d8031d71981f422696f9015a58e99e830d7f",
+      "role": "result"
+    }
+  ],
+  "verification": "unverified",
+  "reproduction": {
+    "note": "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。",
+    "entrypoint": "killstata_econometrics_engine.managed_execution",
+    "status": "reproduced",
+    "reason": "本次受管产物与私有固定字节全部一致。",
+    "files": [
+      {
+        "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.json",
+        "result": "match"
+      },
+      {
+        "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.csv",
+        "result": "match"
+      },
+      {
+        "path": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/run.observed.json",
+        "result": "match"
+      }
+    ],
+    "exitCode": 0,
+    "stderrTail": "mkdir -p failed for path /Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-native-02-20261114/data/workspaces/28acd353-9eed-4825-9273-26003edd6118/codex-home/home/.matplotlib: [Errno 1] Operation not permitted: '/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-native-02-20261114/data/workspaces/28acd353-9eed-4825-9273-26003edd6118/codex-home/home/.matplotlib'\nMatplotlib created a temporary cache directory at /tmp/matplotlib-l_koj8cc because there was an issue with the default path ({configdir}); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.\n",
+    "durationMs": 2080
+  },
+  "ledger": {
+    "estimation": true,
+    "decisions": [
+      {
+        "id": "1ef05987f9506a14",
+        "threadId": "01a1dcc1-7b21-7501-af33-4eb3a5ceabd5",
+        "turnId": "01a1dcc1-7b3b-7980-88a0-a732d065cabc",
+        "kind": "main_spec",
+        "content": "y ~ x | unit_id + year；显式CRV1",
+        "basis": "用户在界面上确认了主规格卡",
+        "decidedBy": "user",
+        "at": 1794705030022,
+        "spec": {
+          "dependent": "y",
+          "explanatory": [
+            "x"
+          ],
+          "controls": [],
+          "sample": "公开合成48行面板",
+          "fixedEffects": [
+            "unit_id",
+            "year"
+          ],
+          "clusterBy": [
+            "unit_id"
+          ],
+          "inference": "显式CRV1",
+          "identification": "仅工程夹具，不作研究识别声明",
+          "execution": {
+            "version": 1,
+            "reads": [
+              {
+                "name": "a",
+                "inputName": "synthetic_panel_predictors.csv"
+              },
+              {
+                "name": "b",
+                "inputName": "synthetic_panel_outcomes.csv"
+              }
+            ],
+            "steps": [
+              {
+                "kind": "merge",
+                "left": "a",
+                "right": "b",
+                "output": "m",
+                "leftOn": [
+                  "unit_id",
+                  "year"
+                ],
+                "rightOn": [
+                  "unit_id",
+                  "year"
+                ],
+                "relationship": "one_to_one",
+                "how": "inner",
+                "suffixes": [
+                  "",
+                  "_right"
+                ]
+              }
+            ],
+            "data": "m",
+            "model": {
+              "engine": "pyfixest.feols@0.60.0",
+              "intercept": true,
+              "weights": null,
+              "vcov": "CRV1",
+              "ssc": {
+                "k_adj": true,
+                "k_fixef": "nonnested",
+                "G_adj": true,
+                "G_df": "min"
+              },
+              "fixef_rm": "singleton",
+              "collin_tol": 1e-9
+            }
+          }
+        },
+        "executionBinding": {
+          "preparedRunId": "47a7724e-3cf7-47bd-a02b-3c82599d753b",
+          "productDigest": "2514624a66455d6beb9f4af58ae3f987758f12af97963970264e8d13eacedf58",
+          "contextDigest": "6c5bc59077f47b9d58da11960b30a6f231b3b2dd503e6de54d8784503b1718f5",
+          "baseInstructionsSHA256": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3",
+          "developerInstructionsSHA256": "31a94859014f72bbea6b80117fbd3653541c4576afa33826d46689fdda5cdbc7",
+          "conventionsSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    ],
+    "checks": [
+      {
+        "name": "managed_provenance",
+        "ok": true,
+        "note": "全部严格工程来源项已核对"
+      },
+      {
+        "name": "main_spec_confirmed",
+        "ok": true,
+        "note": "主规格已由用户确认：y ~ x | unit_id + year；显式CRV1"
+      },
+      {
+        "name": "sample_flow",
+        "ok": true,
+        "note": "已核私有受管处理链与实际物理样本，无需手写流转表"
+      },
+      {
+        "name": "method_declared",
+        "ok": true,
+        "note": "方法：面板固定效应，库实现（pyfixest.feols）"
+      },
+      {
+        "name": "library_named",
+        "ok": true,
+        "note": "库：pyfixest.feols"
+      },
+      {
+        "name": "result_matches_main_spec",
+        "ok": true,
+        "note": "固定主结果 managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.json 已通过完整规格与私有完成来源核对"
+      },
+      {
+        "name": "flow_covers_result",
+        "ok": true,
+        "note": "已核完整来源映射、预期/实际物理样本及独立统计N，不使用N<=flow门槛"
+      }
+    ],
+    "search": {
+      "saved": 1,
+      "reported": 1,
+      "unreported": []
+    },
+    "managed": {
+      "version": 1,
+      "runId": "937fee40-258c-4d8a-9be1-6e56bbaf5012",
+      "mainResult": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.json",
+      "checks": [
+        {
+          "name": "frozen_input",
+          "status": "matched",
+          "note": "从独立固定输出读取完整JSON，SHA与解析绑定同一份稳定字节。"
+        },
+        {
+          "name": "main_result",
+          "status": "matched",
+          "note": "已明确定位固定v2主结果；身份字段仅用于查找私有回执。"
+        },
+        {
+          "name": "private_completed_run",
+          "status": "matched",
+          "note": "已核私有原始结果/观测、历史user批准、线程指令与固定输入/代码；此项只表示工程来源。"
+        },
+        {
+          "name": "workspace_thread",
+          "status": "matched",
+          "note": "运行须属于原工作区、当前线程与选定run。"
+        },
+        {
+          "name": "current_user_spec",
+          "status": "matched",
+          "note": "当前user决定及完整规范化规格须与运行批准相同，包括全部controls、FE、推断和数据步骤。"
+        },
+        {
+          "name": "approval_binding",
+          "status": "matched",
+          "note": "当前binding须引用同一批准源与确认字节；这里只核private固定事实，不读取后来的live输入。"
+        },
+        {
+          "name": "result_roles",
+          "status": "matched",
+          "note": "完整角色、每个control、FE和具名cluster须与批准一致，不能只看前12项摘要。"
+        },
+        {
+          "name": "fixed_code_and_reads",
+          "status": "matched",
+          "note": "代码与每张逻辑来源的actual read SHA须来自私有完成观测，不能用确认JSON SHA替代。"
+        },
+        {
+          "name": "effective_parameters",
+          "status": "matched",
+          "note": "完整模型、权重类型、协方差、SSC、截距与处理顺序使用已核实际观测，并匹配冻结结果。"
+        },
+        {
+          "name": "physical_lineage",
+          "status": "matched",
+          "note": "预期/实际完整来源及物理样本双hash必须相同；不能用同N或N<=flow补样本。"
+        },
+        {
+          "name": "statistical_nobs",
+          "status": "matched",
+          "note": "统计N与私有拟合观测相同；fweights的物理行数独立核对。"
+        },
+        {
+          "name": "coefficient_matrix",
+          "status": "matched",
+          "note": "全部系数、协方差标签/维度、df和推断须逐项等于私有原始结果。"
+        },
+        {
+          "name": "frozen_result_bytes",
+          "status": "matched",
+          "note": "交付的稳定实际字节SHA/bytes须等于完成时捕获的原始结果。"
+        },
+        {
+          "name": "full_result_record",
+          "status": "matched",
+          "note": "整个结果记录须与私有原始blob一致，不从公开observed或模型自报字段补证。"
+        }
+      ]
+    },
+    "mainSpecId": "1ef05987f9506a14",
+    "method": {
+      "kind": "panel_fe",
+      "label": "面板固定效应",
+      "implementation": "library",
+      "library": "pyfixest.feols",
+      "diagnostics": [
+        {
+          "name": "cluster_level_matches_assignment",
+          "required": false,
+          "present": false,
+          "note": "没有提供"
+        },
+        {
+          "name": "wild_cluster_bootstrap_if_few_clusters",
+          "required": false,
+          "present": false,
+          "note": "没有提供"
+        }
+      ],
+      "strictness": "flag"
+    },
+    "mainResult": "managed/937fee40-258c-4d8a-9be1-6e56bbaf5012/model.result.json",
+    "evidence": [
+      {
+        "name": "reproduction",
+        "label": "干净目录重跑复现",
+        "status": "present",
+        "note": "已在干净目录里从原始输入重跑，结果文件逐字节一致（只说明可重现，不说明结论成立）"
+      },
+      {
+        "name": "main_spec",
+        "label": "主规格经用户确认",
+        "status": "present",
+        "note": "主规格已由用户确认：y ~ x | unit_id + year；显式CRV1"
+      },
+      {
+        "name": "sample_flow",
+        "label": "样本流转可追溯",
+        "status": "present",
+        "note": "受管实际处理链、完整来源与物理样本已通过私有完成回执核对"
+      },
+      {
+        "name": "simulation_recovery",
+        "label": "已知真值的模拟恢复",
+        "status": "not_applicable",
+        "note": "用成熟库实现，没有做模拟恢复（库本身的正确性由库的测试负责）"
+      },
+      {
+        "name": "cross_implementation",
+        "label": "与独立实现对照",
+        "status": "not_applicable",
+        "note": "用成熟库实现，没有另做独立实现对照"
+      },
+      {
+        "name": "placebo",
+        "label": "安慰剂/证伪检验",
+        "status": "absent",
+        "note": "没有提供（建议项）"
+      },
+      {
+        "name": "external_comparison",
+        "label": "与外部公开数字对照",
+        "status": "absent",
+        "note": "没有提供。外部数字需要你提供，产品无法自己产生"
+      },
+      {
+        "name": "spec_log",
+        "label": "全部规格记录",
+        "status": "present",
+        "note": "本研究用 save_result 保存了 1 个规格，这次交付报告了 1 个（没用 save_result 保存的规格无法统计）"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "path": "synthetic_panel_outcomes.csv",
+      "size": 1115,
+      "sha256": "47ea4a98eb6f1a8cb51ee695fdc352f0ff5f220c42c17f6fb98c2b6c71b24c92"
+    },
+    {
+      "path": "synthetic_panel_predictors.csv",
+      "size": 989,
+      "sha256": "c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c"
+    }
+  ],
+  "environment": {
+    "python": "3.12.13",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "scipy": "1.18.1",
+    "pyfixest": "0.60.0",
+    "codeSHA256": "21a59d5c00cb272d58e03b6ffd7793966f3753034976deb5d27ec931a3859df7",
+    "executionSHA256": "27150632e15a5cff664915f6c350e31f031a211fda0797150212c669e11f8527",
+    "productDigest": "2514624a66455d6beb9f4af58ae3f987758f12af97963970264e8d13eacedf58",
+    "contextDigest": "6c5bc59077f47b9d58da11960b30a6f231b3b2dd503e6de54d8784503b1718f5",
+    "baseInstructionsSHA256": "00bb4dab57007ea848e2c92e93bc0ce75d3f1b4ba3446131264c116f749ae6f3",
+    "developerInstructionsSHA256": "31a94859014f72bbea6b80117fbd3653541c4576afa33826d46689fdda5cdbc7",
+    "conventionsSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "mode": "default",
+    "modeDeveloperInstructionsSHA256": "2bc3dab79937183d7882cc99150dd98edb7419cf05c1c182a070377df80f9155"
+  }
+}

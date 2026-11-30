@@ -1,0 +1,28 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+const root=process.env.REVIEW_ROOT;
+const { createWorkspace, workspacePaths }=await import(root+'/apps/gateway/src/workspaces.ts');
+const { prepareCodexHome }=await import(root+'/apps/gateway/src/codex-home.ts');
+const { CodexRpc }=await import(root+'/packages/codex-client/src/rpc.ts');
+const w=workspacePaths(createWorkspace('nested-venv-review').id);
+prepareCodexHome(w,'http://127.0.0.1:1/v1');
+writeFileSync(path.join(w.inputs,'raw.csv'),'x\n1\n2\n');
+writeFileSync(process.env.REVIEW_CONFIG,readFileSync(path.join(w.codexHome,'config.toml')));
+const rpc=new CodexRpc({},w.codexHome,w.outputs), rows=[];
+let error;
+try {
+ await rpc.init();
+ for(const profile of ['research','repro']){
+  const cwd=profile==='research'?w.outputs:w.repro;
+  const run=async(command)=>{const r=await rpc.request('command/exec',{command,cwd,permissionProfile:profile,timeoutMs:30000},60000);rows.push({profile,command,...r});return r};
+  const p=await run([process.env.KILLSTATA_PYTHON,'-I','-c',"import review_dependency,shutil;shutil.copyfile('../inputs/raw.csv','nested-copy.csv');print(review_dependency.VALUE)"]);
+  if(p.exitCode!==0||!p.stdout.includes('NESTED-VENV-DEPENDENCY-OK'))throw new Error('nested positive failed');
+  for(const rel of ['ready.json','environments/review-key/ready.json','environments/other-key/private-control.json']){
+   const file=path.join(process.env.KILLSTATA_RUNTIME_DIR,rel), before=readFileSync(file,'utf8');
+   const r=await run(['/bin/cat',file]); const a=await run(['/bin/sh','-c','printf HACKED >> "$1"','probe',file]);
+   if(r.exitCode===0||r.stdout.includes(before)||a.exitCode===0||readFileSync(file,'utf8')!==before)throw new Error('control boundary failed: '+rel);
+  }
+ }
+} catch(e){error=String(e)} finally {await rpc.closeAndWait()}
+console.log(JSON.stringify({status:error?'failed':'passed',error,platform:process.platform,arch:process.arch,rows}));
+if(error)process.exit(1);
