@@ -43,7 +43,7 @@ test("默认 ~/.kausal-app 与 ~/.kausal，无新目录时兼容回退旧 ~/.kil
         process.execPath,
         "--no-env-file",
         "-e",
-        `import { parseArguments } from ${JSON.stringify(argsModule)}; const p = parseArguments([]); console.log(JSON.stringify({ installRoot: p.installRoot, dataRoot: p.dataRoot }));`,
+        `import { parseArguments } from ${JSON.stringify(argsModule)}; const p = parseArguments([], { platform: "darwin", home: ${JSON.stringify(home)} }); console.log(JSON.stringify({ installRoot: p.installRoot, dataRoot: p.dataRoot }));`,
       ],
       { env: { PATH: "/usr/bin:/bin", HOME: home }, stdout: "pipe", stderr: "pipe" },
     )
