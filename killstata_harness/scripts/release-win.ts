@@ -224,7 +224,7 @@ function ensureCodexWinPackages(root: string, stagingDir: string, offlineOnly: b
       for (const reg of registries) {
         try {
           console.log(`[release-win] npm pack ${spec} (${reg})`)
-          const tgz = execFileSync(npm, ["pack", "--silent", `--registry=${reg}`, spec], { cwd: tmpDir, encoding: "utf8", timeout: 180000, shell: process.platform === "win32" }).trim().split(/\r?\n/).at(-1)!
+          const tgz = execFileSync(process.platform === "win32" ? "npm" : npm, ["pack", "--silent", `--registry=${reg}`, spec], { cwd: tmpDir, encoding: "utf8", timeout: 180000, shell: process.platform === "win32" }).trim().split(/\r?\n/).at(-1)!
           return path.join(tmpDir, tgz)
         } catch (err) {
           lastErr = err
