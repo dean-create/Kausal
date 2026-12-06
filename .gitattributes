@@ -1,0 +1,2 @@
+killstata_harness/apps/web/public/demos/** -text
+killstata_harness/engine/tests/fixtures/** -text

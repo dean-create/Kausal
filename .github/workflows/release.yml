@@ -17,6 +17,9 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
+      - name: Disable Git autocrlf on Windows
+        run: git config --global core.autocrlf false
+
       - name: Checkout
         uses: actions/checkout@v4
 
