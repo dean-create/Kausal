@@ -1,6 +1,6 @@
-# Kausal 发行目录结构与资产清单规范（0.2.1）
+# Kausal 发行目录结构与资产清单规范（0.2.2）
 
-> **现状对齐说明**：本文原记录 S01a1/a2 阶段构建规范；现已对齐 **Kausal `0.2.1`**（支持 `macOS arm64` 与 `Windows x64` 离线包交付）。`macOS arm64` 已完成本地发行与干净用户目录全链路验收（见 [install.md](install.md) 与 [phase4-clean-install-20261122/SUMMARY.md](../evals/report-evidence/phase4-clean-install-20261122/SUMMARY.md)）；`Windows x64` 已在 macOS 完成交叉打包、离线 Python 3.12 + 77 个 `win_amd64` wheelhouse 装配与跨平台模拟测试，待 Windows 实机终验（见 [《Windows 实机终验清单》](windows-acceptance-checklist.md)）；`Linux` 仍未验收。
+> **现状对齐说明**：本文原记录 S01a1/a2 阶段构建规范；现已对齐 **Kausal `0.2.2`**（支持 `macOS arm64` 与 `Windows x64` 离线包交付）。`macOS arm64` 已完成本地发行与干净用户目录全链路验收（见 [install.md](install.md) 与 [phase4-clean-install-20261122/SUMMARY.md](../evals/report-evidence/phase4-clean-install-20261122/SUMMARY.md)）；`Windows x64` 已在 macOS 完成交叉打包、离线 Python 3.12 + 77 个 `win_amd64` wheelhouse 装配与跨平台模拟测试，待 Windows 实机终验（见 [《Windows 实机终验清单》](windows-acceptance-checklist.md)）；`Linux` 仍未验收。
 
 ## 构建前提与命令
 
@@ -92,7 +92,7 @@ Gateway 与 Hook 分别用 Bun 打成 ESM，并维持根目录下三层的已知
 - `verifyRelease(directory, { expectedManifestSha256? })`：异步验证并返回同一结构；校验过程只使用 Node 标准库。提供可信摘要时，对自己读取并实际解析的同一份 manifest bytes 先核 SHA-256，避免调用者先读一次摘要再另读解析而混用两个版本。
 - `ReleaseManifest` 与 `ReleaseAsset` 类型。
 
-`schema` 为 `killstata_release`，`version=1` 只表示清单格式版本，不是产品发布身份（对外产品版本为 `Kausal 0.2.1`）；安装层用整个 manifest 的可信 SHA-256 作为不可变产物 ID。字段含 `platform`（`"darwin" | "linux" | "win32"`）、`arch`（`"arm64" | "x64"`）、`entrypoint`（`"apps/gateway/src/main.js"`）；`bun.path/version`；`codex.path/version/platformPackage`；`python.status/requestedVersion/requirements/requirementsSha256`（以及可选 `bundledPython` / `wheelhouse` / `provisioner`）；`files` 中每项含相对 `path`、`size`、`sha256`、`mode`。资产清单不含本机绝对路径、模型密钥、原始输入、工作区、测试和评测记录。
+`schema` 为 `killstata_release`，`version=1` 只表示清单格式版本，不是产品发布身份（对外产品版本为 `Kausal 0.2.2`）；安装层用整个 manifest 的可信 SHA-256 作为不可变产物 ID。字段含 `platform`（`"darwin" | "linux" | "win32"`）、`arch`（`"arm64" | "x64"`）、`entrypoint`（`"apps/gateway/src/main.js"`）；`bun.path/version`；`codex.path/version/platformPackage`；`python.status/requestedVersion/requirements/requirementsSha256`（以及可选 `bundledPython` / `wheelhouse` / `provisioner`）；`files` 中每项含相对 `path`、`size`、`sha256`、`mode`。资产清单不含本机绝对路径、模型密钥、原始输入、工作区、测试和评测记录。
 
 校验器固定 Gateway/Bun/Codex/requirements 入口；`UV_TARGETS` 覆盖 macOS、Linux（GNU/musl）与 Windows（`x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`）。在 `win32` 宿主执行 `verifyRelease` 时，因 NTFS 无 POSIX `0o755`/`0o644` 权限位，跳过磁盘 `(mode & 0o777)` 相等断言，保留只读位/路径穿越/符号链接/大小与 SHA-256 严格核验。校验不会为了检查版本而运行不受信的二进制；跨平台 Windows 打包在 macOS 宿主使用 PE32+ x64 文件头校验替代执行 `uv.exe --version`。
 

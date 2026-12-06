@@ -18,7 +18,7 @@ const PYTHON_TARBALL_URLS = [
   `https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_BUILD_TAG}/cpython-${PYTHON_VERSION}%2B${PYTHON_BUILD_TAG}-x86_64-pc-windows-msvc-install_only_stripped.tar.gz`,
 ]
 const UV_ZIP_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-pc-windows-msvc.zip`
-const BUN_ZIP_URL = (version: string) => `https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-windows-x64.zip`
+const BUN_ZIP_URL = (version: string) => `https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-windows-x64-baseline.zip`
 
 export type StageWindowsOptions = {
   sourceRoot?: string
@@ -51,28 +51,39 @@ export type BuildWindowsOptions = StageWindowsOptions & {
 const sha256File = (filePath: string) => createHash("sha256").update(readFileSync(filePath)).digest("hex")
 
 function findUvBinary(): string {
-  for (const candidate of [Bun.which("uv"), path.join(homedir(), ".local/bin/uv"), "/opt/homebrew/bin/uv", "/usr/local/bin/uv"]) {
+  for (const candidate of [Bun.which("uv"), Bun.which("uv.exe"), path.join(homedir(), ".local/bin/uv"), path.join(homedir(), ".local/bin/uv.exe"), "/opt/homebrew/bin/uv", "/usr/local/bin/uv"]) {
     if (candidate && existsSync(candidate)) return candidate
   }
   throw new Error("未找到宿主 uv，请先安装 uv 以生成 win-requirements.lock")
 }
 
 function findPipPython(): string {
-  for (const candidate of [Bun.which("python3"), "/opt/homebrew/bin/python3", "/usr/bin/python3"]) {
+  for (const candidate of [Bun.which("python3"), Bun.which("python"), "/opt/homebrew/bin/python3", "/usr/bin/python3"]) {
     if (!candidate || !existsSync(candidate)) continue
     try {
       execFileSync(candidate, ["-m", "pip", "--version"], { stdio: "ignore", timeout: 10000 })
       return candidate
     } catch { /* 尝试下一个 */ }
   }
-  throw new Error("未找到带 pip 模块的 python3，无法跨平台下载 win_amd64 wheelhouse")
+  throw new Error("未找到带 pip 模块的 python3/python，无法跨平台下载 win_amd64 wheelhouse")
 }
 
 function findZipPython(): string {
-  for (const candidate of [Bun.which("python3"), "/opt/homebrew/bin/python3", "/usr/bin/python3"]) {
+  for (const candidate of [Bun.which("python3"), Bun.which("python"), "/opt/homebrew/bin/python3", "/usr/bin/python3"]) {
     if (candidate && existsSync(candidate)) return candidate
   }
-  throw new Error("未找到 python3，无法安全解包/重打包归档")
+  throw new Error("未找到 python3/python，无法安全解包/重打包归档")
+}
+
+export function resolveBunNoticePath(root: string): string {
+  const exact = path.join(root, "licenses", `Bun-v${Bun.version}-LICENSE.md`)
+  if (existsSync(exact)) return exact
+  const licensesDir = path.join(root, "licenses")
+  if (existsSync(licensesDir)) {
+    const fallback = readdirSync(licensesDir).filter((n) => /^Bun-v.*-LICENSE\.md$/.test(n)).sort().at(-1)
+    if (fallback) return path.join(licensesDir, fallback)
+  }
+  throw new Error(`未找到 Bun 许可声明文件：${exact}`)
 }
 
 async function downloadFileWithFallback(urls: readonly string[], destFile: string, label: string): Promise<void> {
@@ -114,7 +125,7 @@ async function ensureBunWinExe(stagingDir: string, offlineOnly: boolean): Promis
     assertWindowsPeExecutable(dest, "x64", "bun.exe")
     return dest
   }
-  const localCache = path.join(homedir(), ".bun/install/cache", `bun-windows-x64-v${Bun.version}`)
+  const localCache = path.join(homedir(), ".bun/install/cache", `bun-windows-x64-baseline-v${Bun.version}`)
   mkdirSync(path.dirname(dest), { recursive: true })
   if (existsSync(localCache) && lstatSync(localCache).isFile()) {
     const tmp = `${dest}.tmp-${process.pid}`
@@ -423,7 +434,7 @@ export async function stageWindowsAssets(opts: StageWindowsOptions = {}): Promis
   const stagingDir = path.resolve(opts.stagingDir ?? path.join(root, ".cache/win-staging"))
   const offlineOnly = opts.offlineOnly ?? false
   mkdirSync(stagingDir, { recursive: true })
-  const bunNoticePath = path.join(root, "licenses", `Bun-v${Bun.version}-LICENSE.md`)
+  const bunNoticePath = resolveBunNoticePath(root)
   const uvNoticePath = path.join(root, "licenses", `uv-v${UV_VERSION}-NOTICE.md`)
   const pythonNoticePath = path.join(root, "licenses", "PSF-Python-3.12-LICENSE.txt")
   const bunBinPath = await ensureBunWinExe(stagingDir, offlineOnly)
@@ -494,12 +505,9 @@ export async function buildWindowsRelease(opts: BuildWindowsOptions = {}) {
     }
     rmSync(outDir, { recursive: true, force: true })
     mkdirSync(outDir, { recursive: true })
-    const exeOut = path.join(outDir, "Kausal.exe")
     const zipOut = path.join(outDir, "Kausal-win-x64.zip")
-    copyFileSync(path.join(buildDir, "Kausal.exe"), exeOut)
     const packed = await packReleaseArchive(buildDir, zipOut)
     const sumEntries: string[] = [
-      `${sha256File(exeOut)}  Kausal.exe`,
       `${packed.archiveSha256}  Kausal-win-x64.zip`,
     ]
     for (const doc of extraDocs) {
@@ -509,7 +517,7 @@ export async function buildWindowsRelease(opts: BuildWindowsOptions = {}) {
     }
     writeFileSync(path.join(outDir, "SHA256SUMS.txt"), sumEntries.join("\n") + "\n")
     console.log(`[release-win] 已生成 ${outDir}（Kausal-win-x64.zip ${(packed.size / (1024 * 1024)).toFixed(1)} MiB, files=${manifest.files.length}）`)
-    return { dryRun: false as const, outDir, exeOut, zipOut, packed, manifest, staged }
+    return { dryRun: false as const, outDir, zipOut, packed, manifest, staged }
   } finally {
     if (!opts.keepUnpacked) rmSync(buildDir, { recursive: true, force: true })
   }

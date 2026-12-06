@@ -1,9 +1,0 @@
-{
-  "patsy/eval.py": "58b68f590aecfc836ab3ca75fb6d415c3360eaddf5c7b6c372729a7b7fb8e13f",
-  "statsmodels/base/data.py": "4bcb21b4114f1053a284f8e411e4ec5f7104c4cd03989ab425467f0bf1cdd02d",
-  "statsmodels/base/model.py": "0642d38ff9e1addb42a845d6134f25a72d72b3a55c01e5022fdc234fe6329003",
-  "statsmodels/base/wrapper.py": "060b8d3904bb5aa34de99cd03f48f24b13a234c366f96416f01bea90f22f22a9",
-  "statsmodels/formula/_manager.py": "0e9d46a4e3d2735b39b2180451de96aad9f5d44de8dc9542c342c8baddb88426",
-  "statsmodels/formula/formulatools.py": "2632768a8a837ee7763c47cc4b5492a89f5e50ab4e65e5cdd0ae6b2912bd9407",
-  "statsmodels/regression/linear_model.py": "cede1847a42e4197de93cf138d08804a7b1bc61a181a2476ac14eb5e73f97908"
-}

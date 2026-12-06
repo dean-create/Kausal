@@ -1,1 +1,0 @@
-请使用模糊断点回归数据 `fuzzy_rdd.csv`（驱动变量 `running`，断点 `c = 0`，资格指示 `elig = 1(running >= 0)`，实际处理 `treat`，结果变量 `y`）。请在固定带宽 `h = 0.5`（保留 `|running| < 0.5`）内使用三角核权重 `w = 1 - |running| / 0.5`，构建局部线性模糊断点 2SLS 模型（以 `elig` 作为 `treat` 的工具变量，控制断点两侧斜率 `running` 与 `elig * running`），计算并汇报断点处的局部平均处理效应（LATE）以及 HC1 异方差稳健标准误。

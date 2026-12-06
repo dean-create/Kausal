@@ -1,7 +1,0 @@
-{
-  "defaultManifestBytesUnchanged": true,
-  "sha256": "6d61371572de547a87e2789b32e3c26b465a6e7f595e09464214494406a91757",
-  "bytes": 886,
-  "baseline": "original capture before implementation, retained RED fixture",
-  "after": "retained first GREEN fixture"
-}

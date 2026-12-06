@@ -1,9 +1,0 @@
-{
-  "argv": [
-    "/Users/cw/Desktop/KillStata-main/killstata_harness/node_modules/.bin/tsc",
-    "-p",
-    "/Users/cw/Desktop/KillStata-main/killstata_harness/evals/report-evidence/s04b2-delivery-replay-wire-20261114/tsconfig.json"
-  ],
-  "exit": 0,
-  "seconds": 0.809
-}

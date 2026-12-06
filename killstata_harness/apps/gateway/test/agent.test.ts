@@ -278,7 +278,7 @@ describe("提示文字改写（Codex 英文提示 → 用户可读的中文）",
     expect(humanizeNotice("Invalid image_url: image exceeds 5MB limit", true)).not.toContain("当前模型不支持图片理解")
   })
 
-  test("classifyNotice：精准识别 402 余额不足、404 模型不可用与断网异常，彻底剥离 127.0.0.1 URL 与裸 JSON", () => {
+  test("classifyNotice：精准识别 402 余额不足、404 模型不可用与断网异常，彻底剥离 127.0.0.1 URL 与裸 JSON", async () => {
     const raw402 =
       'unexpected status 402 Payment Required: 模型服务返回 402：{"error":{"message":"Insufficient Balance (request_id: 7778b9b9-216d-4083-9d83-a2e5a147484e)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}, url: http://127.0.0.1:64146/v1/responses'
     const c402 = classifyNotice(raw402, true, { provider: "deepseek", model: "deepseek-flash" })
@@ -313,6 +313,19 @@ describe("提示文字改写（Codex 英文提示 → 用户可读的中文）",
     expect(c400!.meta.title).toContain("400")
     expect(c400!.message).not.toContain('{"error"')
     expect(c400!.message).not.toContain("request_id")
+
+    const { formatProviderHttpError } = await import("../src/http")
+    const scnet431 = '{"error":{"message":"Account Suspension (request_id: ee28445eda6d050a-20261206195217718)","type":"invalid_request_error","param":null,"code":"431"},"request_id":"ee28445eda6d050a-20261206195217718"}'
+    const f431 = formatProviderHttpError(431, scnet431, ["sk-secret-1234567890"])
+    expect(f431).toContain("账号已暂停或额度不足")
+    expect(f431).not.toContain('{"error"')
+    expect(f431).not.toContain("request_id")
+    expect(formatProviderHttpError(401, '{"error":{"message":"Incorrect API key sk-secret-1234567890"}}', ["sk-secret-1234567890"])).toBe("API 密钥无效或已过期，请检查密钥后重试。")
+    expect(formatProviderHttpError(429, '{"error":{"message":"Rate limit reached"}}')).toBe("请求过于频繁，请稍后重试。")
+    expect(formatProviderHttpError(502, "<html><body>Bad Gateway</body></html>")).toBe("模型服务暂时不可用（HTTP 502），请稍后重试。")
+    const c431 = classifyNotice(`模型服务返回 431：${scnet431}`, true, { provider: "scnet", model: "GLM-5.3-Flash" })
+    expect(c431!.meta.category).toBe("insufficient_balance")
+    expect(c431!.message).not.toContain('{"error"')
   })
 
   test("上游一直返回 500：没有开发期警告、重试提示与最终错误都是中文，回合以 failed 结束", async () => {

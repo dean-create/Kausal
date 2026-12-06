@@ -1,5 +1,0 @@
-{
-  "note": "Outcome source-label edit occurred after lifecycle-regression started; 25/0 is related regression evidence, not final frozen proof for the label. New outcome-source-green checks the label and final full gate will freeze current source.",
-  "beforeWorkerSha256": "db5d782cd97f04861d4419cb0d750b3d314c1f54d0553e83870df2198921c743",
-  "afterWorkerSha256": "baa88b681018eff4734fe8962e0fe2d5a90c568ec8cdbdcdcce2fc77beafba38"
-}

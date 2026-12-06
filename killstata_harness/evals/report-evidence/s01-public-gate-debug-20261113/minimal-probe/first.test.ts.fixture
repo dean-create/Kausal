@@ -1,1 +1,0 @@
-import{expect,test}from'bun:test';import path from'node:path';import{Zip}from'fflate';test('first',async()=>{expect(typeof Zip).toBe('function');const built=await Bun.build({entrypoints:[path.join(import.meta.dir,'one.ts')],target:'node',format:'esm',packages:'bundle'});expect(built.success,built.logs.join('\n')).toBe(true);})

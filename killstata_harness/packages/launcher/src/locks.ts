@@ -24,13 +24,16 @@ function acquire(file: string, schema: string) {
   let released = false
   const release = () => {
     if (released) return
+    let shouldUnlink = false
     if (existsSync(file) && read(file).equals(contents)) {
       const owner = JSON.parse(contents.toString())
       if (owner.state === "starting") throw new Error("Cannot confirm a process still starting; lock preserved")
       if (owner.state === "running" && processGroupRunning(owner.processGroup)) throw new Error("Owned process group is still running; lock preserved")
-      unlinkSync(file)
+      shouldUnlink = true
     }
-    released = true; closeSync(fd)
+    released = true
+    closeSync(fd)
+    if (shouldUnlink) unlinkSync(file)
   }
   const setProcess = (group: number | null) => {
     if (released || (group !== null && (!Number.isSafeInteger(group) || (group !== 0 && group <= 1)))) throw new Error("Invalid launcher process group")

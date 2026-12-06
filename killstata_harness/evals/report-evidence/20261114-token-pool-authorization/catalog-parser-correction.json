@@ -1,9 +1,0 @@
-{
-  "initialStatus": 401,
-  "finding": "Credential field line ends with a Markdown hard-break backslash; initial parser included that formatting marker in Authorization.",
-  "change": "Remove exactly one Markdown hard-break marker at end of the credential field; keep opaque credential bytes otherwise unchanged.",
-  "credentialFileModified": false,
-  "credentialValuesRecorded": false,
-  "nextRequestReason": "Verify corrected Markdown extraction, not an unchanged retry.",
-  "officialReference": "https://www2.scnet.cn/help/docs/mainsite/mass/api/modulequery.html"
-}

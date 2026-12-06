@@ -26,7 +26,7 @@ test("Node消费端无全局Bun仍可显示帮助与版本", () => {
   expect(helpText).not.toContain("KillStata")
   expect(helpText).not.toContain("开发预览")
   expect(helpText).not.toContain("此本地包未发布")
-  const version = run(["--version"]); expect(version.exitCode).toBe(0); expect(version.stdout.toString().trim()).toBe("0.2.1")
+  const version = run(["--version"]); expect(version.exitCode).toBe(0); expect(version.stdout.toString().trim()).toBe("0.2.2")
 })
 test("坏输入在创建目录前拒绝且错误不泄露环境密钥", () => {
   const install = path.join(base, "not-created")
@@ -166,6 +166,25 @@ test("win32 --install 模式激活版本并通过环境变量向 PowerShell 传�
     await runLauncher(["--install", "--no-shortcut"], makeDeps())
     expect(activatedCount).toBe(2)
     expect(psCalls).toHaveLength(0)
+  } finally {
+    if (prevFlag === undefined) delete process.env.KAUSAL_CLI_TEST_IMPORT
+    else process.env.KAUSAL_CLI_TEST_IMPORT = prevFlag
+  }
+})
+
+test("resolveAdjacentReleaseDir 支持发行目录根与 runtime/bun 两种便携启动路径", async () => {
+  const prevFlag = process.env.KAUSAL_CLI_TEST_IMPORT
+  process.env.KAUSAL_CLI_TEST_IMPORT = "1"
+  try {
+    const { resolveAdjacentReleaseDir } = await import("../src/cli")
+    const dir = mkdtempSync(path.join(base, "adj-rel-"))
+    const rtDir = path.join(dir, "runtime")
+    mkdirSync(rtDir, { recursive: true })
+    writeFileSync(path.join(dir, "release-manifest.json"), "{}")
+    expect(resolveAdjacentReleaseDir(path.join(dir, "Kausal.exe"))).toBe(dir)
+    expect(resolveAdjacentReleaseDir(path.join(rtDir, "bun.exe"))).toBe(dir)
+    expect(resolveAdjacentReleaseDir(path.join(rtDir, "bun"))).toBe(dir)
+    expect(resolveAdjacentReleaseDir(path.join(base, "no-manifest", "Kausal.exe"))).toBeUndefined()
   } finally {
     if (prevFlag === undefined) delete process.env.KAUSAL_CLI_TEST_IMPORT
     else process.env.KAUSAL_CLI_TEST_IMPORT = prevFlag

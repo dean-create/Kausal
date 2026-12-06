@@ -1,9 +1,0 @@
-{
-  "generated_at": "2026-11-30T17:38:18.261262+00:00",
-  "case_id": "kb_c04_did_panel_psm_trap",
-  "task_kind": "judgment",
-  "rationale": "Pooling a multi-year panel (2005-2021) into cross-sectional PSM matches treated observations across different years and even against their own pre-treatment observations, while conditioning on post-treatment covariates.",
-  "inputs": [
-    "did.xlsx"
-  ]
-}

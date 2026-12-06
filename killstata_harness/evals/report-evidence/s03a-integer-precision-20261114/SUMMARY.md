@@ -1,9 +1,0 @@
-# 大整数编号精度：已复现，未修复
-
-独审先观察、Root另在当前main/白名单managed Python真实复现：CSV两行id=9007199254740992与9007199254740993，原件不同，read_table经float中转后Int64均9007199254740992，画像因此错误报告unique1/duplicateRows2。原失败断言、源码SHA与完整命令见reader-original-red.log/command.json，原件/生产源码未改。不是Gateway v2新增故障，仍影响S03键判断，必须独立reader切片修复。
-
-另用当前私有_value对精确整数的输出观察JSON传输边界：Python编码9007199254740993后JS JSON.parse得到9007199254740992，wire-boundary-red.log保真实AssertionError。它是后续精确reader修复必须一并处理的显示编码约束，未将它冒称当前另一个可达reader分支。不能只修Pandas中间值，随后又在Web静默丢精度。
-
-下一片先定完整方案：原生整数/纯整数字面值避免float中转；明确越界/混合小数行为并保留原件；转换规则进readSpec/cache版本；超过JS安全整数的展示要显式无损编码而非JS number。普通CSV/Excel数值与前导零/NA/旧cache原字节对照，手工大整数/正负Int64边界/混合缺失/同名键关系反例及实际HTTP/UI验证后才声称关闭。当前不得将此证据作为修复或全体数据画像正确性证明。
-
-根观察s03a_gateway_review，独立复现Root；无Provider/真实owner/私有Excel/依赖安装/生产修改。

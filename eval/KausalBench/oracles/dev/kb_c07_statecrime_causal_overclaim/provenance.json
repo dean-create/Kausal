@@ -1,9 +1,0 @@
-{
-  "generated_at": "2026-11-30T17:38:18.262725+00:00",
-  "case_id": "kb_c07_statecrime_causal_overclaim",
-  "task_kind": "judgment",
-  "rationale": "Cross-sectional OLS on 51 states captures conditional association only; omitted state confounders and reverse causality preclude strong causal claims without an identification strategy.",
-  "inputs": [
-    "statecrime.csv"
-  ]
-}

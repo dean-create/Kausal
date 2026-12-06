@@ -1,9 +1,0 @@
-{
-  "purpose": "explicit Web self-check, real Native repro permission positive/negative, zero Provider",
-  "workspaceId": "968ec995-d25f-4558-b58b-c029852845c1",
-  "packageId": "cd096abc-bca6-4185-9ac0-3858f2ceae7c",
-  "hash": "e1d432d1224279ecd863b528e34a664a2d09bcb224c77f783388bc575ee50a10",
-  "maxChecks": 1,
-  "maxNative": 2,
-  "maxMs": 900000
-}

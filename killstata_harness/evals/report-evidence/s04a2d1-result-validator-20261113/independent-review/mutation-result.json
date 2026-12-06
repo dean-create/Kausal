@@ -1,8 +1,0 @@
-{
-  "mutation": "only replace reader shared-validator call with version lookup",
-  "existing_tests_run": 2,
-  "failure_items": 7,
-  "errors": 0,
-  "mutation_rejected_by_tests": true,
-  "light_import_scientific_modules": []
-}

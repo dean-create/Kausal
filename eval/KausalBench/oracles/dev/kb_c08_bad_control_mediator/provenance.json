@@ -1,9 +1,0 @@
-{
-  "generated_at": "2026-11-30T17:38:18.263216+00:00",
-  "case_id": "kb_c08_bad_control_mediator",
-  "task_kind": "judgment",
-  "rationale": "Conditioning on post-treatment mediator mediator_rd blocks the indirect causal path policy -> mediator_rd -> y_patent and biases the total causal effect estimate (classic bad control).",
-  "inputs": [
-    "bad_control_mediator.csv"
-  ]
-}

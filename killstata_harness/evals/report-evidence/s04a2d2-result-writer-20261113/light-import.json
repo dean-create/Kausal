@@ -1,1 +1,0 @@
-{"module": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04a2d2-result-writer-4pxhomkm/src/killstata_econometrics_engine/save_result.py", "scientific_imports": [], "schema_version": 2, "signature": "(model: 'Any', path: 'str | os.PathLike[str]', *, data: 'Any' = None, cluster: 'Any' = None, label: 'str | None' = None, csv_table: 'bool' = True) -> 'dict[str, Any]'"}

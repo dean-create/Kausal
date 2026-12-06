@@ -1,6 +1,0 @@
-{
-  "title": "合成AR-F正式来源协议",
-  "text": "合成AR-F正式来源协议\n\n受信参考计算与原固定输入/代码重放，非方法包复用或科学识别验收。\n\n已复现\n结论未经独立核验\n收起说明\n\n你确认的主规格：y ~ x + w；同方差经典AR-F 95%完整置信集\n\n方法：其他方法 · 库实现（killstata.ar_f@1）\n\n证据清单（后端检查）：4 项有，2 项没有，2 项不适用\n\n没有记录到模型默认做出的研究决定。\n\n本次受管产物与私有固定字节全部一致。\n\nmanaged/37e8e85d-7962-415b-b5c0-7145eac4108e/model.result.json：一致\n\nmanaged/37e8e85d-7962-415b-b5c0-7145eac4108e/model.result.csv：一致\n\nmanaged/37e8e85d-7962-415b-b5c0-7145eac4108e/run.observed.json：一致\n\nmanaged/37e8e85d-7962-415b-b5c0-7145eac4108e/data.preview.observed.json：一致\n\n仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。\n\nmanaged/37e8e85d-7962-415b-b5c0-7145eac4108e/model.result.json\n311 B\nmanaged/37e8e85d-7962-415b-b5c0-7145eac4108e/model.result.csv\n87 B\nmanaged/37e8e85d-7962-415b-b5c0-7145eac4108e/run.observed.json\n14 KB\nmanaged/37e8e85d-7962-415b-b5c0-7145eac4108e/data.preview.observed.json\n22 KB\n\n论文表图\n\n基于这次交付的冻结结果生成。调整排版不会重新估计。\n\n标题\n选择和排列模型（已选 1/8）\n模型 1 表头\n主结果\n稳健性\n探索性\n上移\n下移\n小数位数\n不确定性\n标准误\n置信区间\n显示显著性星号（仅使用已有 p 值）\n解释与局限（未经独立核验）\n生成论文表图\n完整研究复现包（含原始输入）\n\n包含固定原始输入、读取设定和当时代码。下载本身不会运行分析。\n\n下载交付文件包",
-  "hasArci": 1,
-  "forbiddenCoefficientTable": false
-}

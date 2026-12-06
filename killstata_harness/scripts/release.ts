@@ -29,6 +29,7 @@ export type BuildOptions = {
   wheelhouseDir?: string
   wheelhouseLockPath?: string
   extraDocs?: { src: string; rel: string }[]
+  postAssembleHook?: (outDir: string) => void | Promise<void>
 }
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const manifestName = "release-manifest.json"
@@ -333,17 +334,29 @@ export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest>
   // rpc.ts 与 main.ts 都位于根目录下三层；实测的 ESM import.meta.dir 必须以搬移后的 bundle 目录为准。
   await bundle(main, "apps/gateway/src/main.js")
   await bundle(hook, "apps/gateway/hooks/delivery-gate.ts")
+  await bundle(launcherEntry, "apps/launcher/cli.js")
   const executable = (rel: string, contents: string) => { const f = path.join(out, rel); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, contents); chmodSync(f, 0o755); executableRel.add(rel) }
   if (isWin) {
     if (shouldBuildLauncherExe) {
       const exeDest = path.join(out, "Kausal.exe")
+      const launcherPkg = JSON.parse(readFileSync(path.join(root, "packages/launcher/package.json"), "utf8")) as { version?: string }
+      const numericVer = (launcherPkg.version ?? "0.2.1").match(/^(\d+\.\d+\.\d+)/)?.[1] ?? "0.2.1"
+      const winIcon = path.join(root, "apps/web/public/favicon.ico")
       const compileArgs = [
         "build",
         "--compile",
-        "--target=bun-windows-x64",
+        "--target=bun-windows-x64-baseline",
         "--no-compile-autoload-dotenv",
         "--no-compile-autoload-bunfig",
-        ...(process.platform === "win32" ? ["--windows-title=Kausal"] : []),
+        ...(process.platform === "win32"
+          ? [
+              "--windows-title=Kausal",
+              "--windows-publisher=Kausal",
+              "--windows-description=Kausal Local Empirical Research Workbench",
+              `--windows-version=${numericVer}.0`,
+              ...(existsSync(winIcon) ? [`--windows-icon=${winIcon}`] : []),
+            ]
+          : []),
         launcherEntry,
         "--outfile",
         exeDest,
@@ -353,8 +366,28 @@ export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest>
       executableRel.add("Kausal.exe")
       assertWindowsPeExecutable(exeDest, arch, "Kausal.exe")
     }
-    executable("start.bat", '@echo off\r\nsetlocal\r\nset "ROOT=%~dp0"\r\nif "%ROOT:~-1%"=="\\" set "ROOT=%ROOT:~0,-1%"\r\n"%ROOT%\\Kausal.exe" %*\r\n')
-    executable("start.ps1", '$ErrorActionPreference = "Stop"\r\n$Root = Split-Path -Parent $MyInvocation.MyCommand.Path\r\n& (Join-Path $Root "Kausal.exe") @args\r\nexit $LASTEXITCODE\r\n')
+    executable(
+      "start.bat",
+      [
+        "@echo off",
+        "setlocal",
+        "chcp 65001 >nul",
+        'set "ROOT=%~dp0"',
+        'if "%ROOT:~-1%"=="\\" set "ROOT=%ROOT:~0,-1%"',
+        'if exist "%ROOT%\\Kausal.exe" (',
+        '  "%ROOT%\\Kausal.exe" %*',
+        ") else (",
+        '  "%ROOT%\\runtime\\bun.exe" --no-env-file "%ROOT%\\apps\\launcher\\cli.js" %*',
+        ")",
+        "if errorlevel 1 (",
+        "  echo.",
+        "  echo [Kausal] 启动异常退出（错误码 %errorlevel%），请查看上方提示。",
+        "  pause",
+        ")",
+        "",
+      ].join("\r\n"),
+    )
+    executable("start.ps1", '$ErrorActionPreference = "Stop"\r\n$Root = Split-Path -Parent $MyInvocation.MyCommand.Path\r\nif (Test-Path (Join-Path $Root "Kausal.exe")) { & (Join-Path $Root "Kausal.exe") @args } else { & (Join-Path $Root "runtime\\bun.exe") --no-env-file (Join-Path $Root "apps\\launcher\\cli.js") @args }\r\nexit $LASTEXITCODE\r\n')
   } else {
     executable("start.sh", '#!/bin/sh\nset -eu\nroot=$(CDPATH= cd "$(dirname "$0")" && pwd)\nexec "$root/runtime/bun" --no-env-file "$root/apps/gateway/src/main.js" "$@"\n')
     executable(".cache/npm-codex/node_modules/.bin/codex", '#!/bin/sh\nset -eu\nroot=$(CDPATH= cd "$(dirname "$0")/../../../.." && pwd)\nexec "$root/runtime/bun" --no-env-file "$root/.cache/npm-codex/node_modules/@openai/codex/bin/codex.js" "$@"\n')
@@ -363,6 +396,7 @@ export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest>
     ? "本目录保存构建输入对应的产品、Codex、Bun、Python（PSF-2.0）、模型适配来源和fflate许可/声明，以及显式提供时的uv许可。Codex平台vendor中保留其附带资源与许可；runtime/wheelhouse/包含随包分发的离线Python依赖轮子包。此本地开发产物不构成完整公开分发许可审计，发布前须核对所分发二进制及全部第三方义务。\n"
     : "本目录保存构建输入对应的产品、Codex、Bun、模型适配来源和fflate许可/声明，以及显式提供时的uv许可。Codex平台vendor中保留其附带资源与许可。Python环境尚未分发。此本地开发产物不构成完整公开分发许可审计，发布前须核对所分发二进制及全部第三方义务。\n"
   writeFileSync(path.join(out, "licenses/README.md"), licenseReadme)
+  if (opts.postAssembleHook) await opts.postAssembleHook(out)
   const files = walk(out).map((f) => {
     const rel = path.relative(out, f).split(path.sep).join("/")
     const b = readFileSync(f)

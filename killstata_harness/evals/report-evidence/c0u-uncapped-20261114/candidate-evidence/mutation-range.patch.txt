@@ -1,3 +1,0 @@
-if (this.limit === null && reservedTotal > BigInt(Number.MAX_SAFE_INTEGER))
-=>
-if (false)

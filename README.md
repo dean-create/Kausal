@@ -1,61 +1,127 @@
+<div align="center">
+
+<img src="assets/readme/kausal-logo.png" alt="Kausal Logo" width="88" height="88" />
+
 # Kausal
 
-面向实证研究者的本机 Web 研究工作台：用户自带模型与算力，数据与计算留在本机。它交付的不是一段代码，而是一份别人能重跑、能审计的研究结果——多表 CSV/Excel → OLS/固定效应 → 诊断与稳健性 → 论文表图与可独立重跑的复现包，并记录“谁在什么时候决定了什么”。
+**本地优先、可审计、可逐字节复现的 AI 实证研究工作台**
 
-当前唯一现役产品位于 [killstata_harness/](killstata_harness/)（Kausal `0.2.1` 本机 Web 研究工作台）。
+**简体中文** · [English](README.en.md)
 
-## 架构
+[![Version](https://img.shields.io/badge/version-v0.2.2-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
+[![License](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
+[![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20.dmg-111827?style=flat-square&logo=apple)](https://github.com/dean-create/Kausal/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-x64%20Offline%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
+[![Online Demo](https://img.shields.io/badge/Online%20Demo-免安装在线体验-7c3aed?style=flat-square)](https://dean-create.github.io/Kausal/?demo=1)
 
-```text
-浏览器 → Gateway（HTTP/SSE，本机认证）→ codex app-server（stdio JSON-RPC）→ 模型适配层 → Provider
-                │
-                └→ Python 计量引擎（受限权限档案内执行；原始输入只读）
-```
+[在线交互演示（免安装）](https://dean-create.github.io/Kausal/?demo=1) · [下载安装包（macOS / Windows）](https://github.com/dean-create/Kausal/releases/latest) · [快速开始](#快速开始) · [从源码运行](#从源码运行)
 
-对话、线程、压缩与恢复以 [Codex](https://github.com/openai/codex) 为准；Gateway 不另建研究状态机；运行版本见 `killstata_harness/codex.lock`，许可声明见 `killstata_harness/licenses/`。
+</div>
 
-## 立即体验与下载
+---
 
-- **在线交互预览（免安装）**：[Kausal 在线录制演示（GitHub Pages）](https://dean-create.github.io/Kausal/?demo=1)（纯静态合成数据录制回放，无需 API 密钥）
-- **Windows x64 离线完整包 & Web 预构建包**：前往 [GitHub Releases (`v0.2.0-beta.1`)](https://github.com/dean-create/Kausal/releases/tag/v0.2.0-beta.1) 下载：
-  - `Kausal-win-x64.zip`（约 462 MB，内置 `Kausal.exe`、免安装 Python 3.12 与全部 72 个离线科学计算轮子，**无需预装 Python/Node、无需梯子**，解压双击 `Kausal.exe` 约 15 秒自动打开本机网页工作台）
-  - `Kausal-web-dist.zip`（预构建前端静态产物 `apps/web/dist` 与跨平台本地启动器 `cli.mjs`）
-  - 随附 `SHA256SUMS.txt`、安装指南 [killstata_harness/docs/install.md](killstata_harness/docs/install.md) 与 [《Windows 实机终验清单》](killstata_harness/docs/windows-acceptance-checklist.md)
+> **Kausal 交付的不是一段临时脚本，而是一份别人能重跑、能审计、可直接进论文的实证研究结果。**
+> 用户自带模型密钥与本机算力，研究数据与计算全程留在本机：多表合并与数据画像 → 变量字典与主规格确认 → 计量估计与稳健性诊断 → 顶刊论文三线表与系数图 → 可脱离主程序独立重跑的复现包 `package.zip`。
 
-## 从源码启动（在 `killstata_harness/` 下运行）
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/workbench-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/workbench-light.png" />
+    <img src="assets/readme/workbench-light.png" alt="Kausal 实证研究工作台" width="100%" />
+  </picture>
+</div>
+
+## 交互演示
+
+<div align="center">
+  <img src="assets/readme/kausal-demo.gif" alt="Kausal 工作流演示" width="100%" />
+  <br />
+  <sub>
+    点击查看高清演示视频：<a href="assets/readme/kausal-demo.mp4">kausal-demo.mp4</a> ·
+    或直接体验 <a href="https://dean-create.github.io/Kausal/?demo=1">在线交互演示（无需 API 密钥）</a>
+  </sub>
+</div>
+
+## 核心特性
+
+| 特性 | 说明 |
+| --- | --- |
+| **本地优先，原始数据只读** | 所有数据与计算留在本机；原始输入文件只读保护，绝不篡改源数据；BYOK 自带模型密钥，直连 23 家主流模型服务商或本地 Ollama，零中转。 |
+| **专业计量引擎底座** | 内置隔离的 Python 3.12 科学计算与计量环境（`pyfixest`、`linearmodels`、`statsmodels`、`statspai`、`duckdb` 等），覆盖面板固定效应、现代交错 DID、IV/2SLS、RDD、PSM、合成控制、空间计量等 1,000+ 实证方法。 |
+| **可审计、可逐字节重放复现** | 干净目录无网重跑校验、跨表合并样本血缘追踪（`sample_flow.json`）、L1/L2/L3 可信度定级、一键打包可携带复现包 `package.zip` 与静态伴随 Stata `.do` 参考脚本。 |
+| **一键顶刊论文表图** | 直接导出 Word（`.docx`）、LaTeX（`.tex`）、Markdown、Excel 论文三线表与高清系数图，内置《经济研究》《管理世界》、AER、QJE、JPE 排版预设与论文证据矩阵。 |
+
+## 界面一览
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="assets/readme/workbench-light.png" alt="浅色研究工作台与数据画像" />
+      <p align="center"><sub>浅色工作台 · 示例数据与自动数据画像</sub></p>
+    </td>
+    <td width="50%">
+      <img src="assets/readme/workbench-dark.png" alt="深色研究工作台" />
+      <p align="center"><sub>深色工作台 · 沉浸式长周期实证分析</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="assets/readme/feature-demo-result.png" alt="双向固定效应交付与复现校验" />
+      <p align="center"><sub>结构化实证交付 · 三线表与干净目录复现校验</sub></p>
+    </td>
+    <td width="50%">
+      <img src="assets/readme/feature-journal-settings.png" alt="顶刊排版预设与实时三线表预览" />
+      <p align="center"><sub>期刊排版中心 · 顶刊体例预设与 KaTeX 实时预览</sub></p>
+    </td>
+  </tr>
+</table>
+
+## 快速开始
+
+### 方式一：在线交互演示（免安装、免密钥）
+
+直接打开 [https://dean-create.github.io/Kausal/?demo=1](https://dean-create.github.io/Kausal/?demo=1)，即可在浏览器中完整回放一次多表合并、双向固定效应估计、论文三线表与复现校验流程（纯静态合成数据，无需配置任何密钥）。
+
+### 方式二：下载桌面安装包（推荐）
+
+前往 [GitHub Releases](https://github.com/dean-create/Kausal/releases/latest) 下载对应平台安装包：
+
+- **macOS（Apple Silicon `arm64`）**：下载 `Kausal-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 **Kausal** 启动（常驻顶部菜单栏，首次启动自动配置独立 Python 3.12 环境并打开本机工作台）。
+- **Windows（x64 离线完整包）**：下载 `Kausal-win-x64.zip`（内置免安装 Python 3.12 与离线科学计算轮子，无需预装 Python/Node）→ **完整解压**到目录后双击 `Kausal.exe` 或 `start.bat` 启动。
+
+> 详细安装与校验说明见 [killstata_harness/docs/install.md](killstata_harness/docs/install.md)。
+
+### 方式三：从源码运行
+
+需要本机已安装 [Bun](https://bun.sh/)（≥ 1.3）与 Python 3.12：
 
 ```bash
-cd killstata_harness
-bun run setup        # 固定版本 Codex、独立 Python 3.12、引擎与 Web 依赖及构建
-bun run doctor       # 逐项体检
-DEEPSEEK_API_KEY=你的密钥 bun run start    # 或在设置页填写；打开终端打印的一次性启动链接
-bun run test:public  # 公开测试；构建与发行见 docs/install.md
+git clone https://github.com/dean-create/Kausal.git
+cd Kausal/killstata_harness
+bun run setup          # 准备锁定版本 Codex、独立 Python 3.12 引擎与 Web 构建
+bun run doctor         # 运行环境自检
+bun run start          # 启动本机工作台，在网页「设置 → 模型」填写 API 密钥即可开始
 ```
 
-## 当前验证状态
+## 架构概览
 
-- macOS arm64：本地发行构建与干净用户目录全链路通过（安装 → 多表导入 → 确认 → 估计 → 报告 → 下载复现包 → 脱离主程序独立重跑 13/13 逐字节一致；该次使用本地模拟上游）；全量 38/38 Playwright E2E（含 Chromium + Firefox 与浅/深色 41/41 × 2 视觉基准）、2,082 项 TS 单测、1,016 项公开 Python 引擎单测、57/57 `test/kausal_e2e/` 端到端测试与 36 题双实现 `/eval/` 离线门禁均已通过。
-- 官方 DeepSeek（`deepseek-chat` / `deepseek-flash`）：多表 CSV、Excel 两题受管验收均四区 `matched`（23 请求 / 423,909 token）；受控实测 `p01-city-did-real`、`j01-panel-psm-trap` 与 `Q1`/`Q3`/`Q4`（`free` 强重放交付 + `managed` 自动跨库复算 `verified`）全部通过。
-- Windows x64：**已完成 macOS 跨平台构建与模拟兼容验证，待 Windows 实机终验**——已提供离线发行包（`Kausal-win-x64.zip`、`Kausal.exe`、`SHA256SUMS.txt`）与跨平台兼容测试；需在 Windows 10/11 x64 实机按 [《Windows 实机终验清单》](killstata_harness/docs/windows-acceptance-checklist.md) 完成最终启动、SmartScreen、断网首启与页面核验。
-- 未验证：Linux 发行、WSL2；S07/S08/S09/S10/S12 的部分续作项。
-- 复现一致只说明程序能重跑得到相同文件，不说明研究识别成立。
+```text
+浏览器（React + KaTeX + 4 标签研究画布）
+   │  HTTP / SSE（本机回环 127.0.0.1 + 一次性令牌会话认证）
+   ▼
+Gateway（apps/gateway）──▶ codex app-server（JSON-RPC）──▶ Model Adapter ──▶ 23 家模型服务商 / Ollama
+   │
+   └─▶ Python 3.12 计量引擎（原始数据只读 · 干净目录字节重放 · 9 格式表图导出）
+```
 
-## 仓库结构
+对话、线程、压缩与恢复基于 [Codex](https://github.com/openai/codex)；运行版本锁定于 `killstata_harness/codex.lock`，第三方许可声明见 `killstata_harness/licenses/`。
 
-| 路径 | 内容 |
-| --- | --- |
-| `killstata_harness/` | 核心产品源码（简称 `ksh`）：`apps/web`、`apps/gateway`、`packages/*`、`engine/`、`skills/`、`config/`、`docs/`、`evals/`、`licenses/`、`scripts/` |
-| `eval/` | 独立于 Harness 的 36 题实证计量评测基准与双实现 Oracle |
-| `test/kausal_e2e/` | 独立不透明盒端到端测试套件（57 项跨 Tiers 0–4 用例） |
-| `e.md` | 计量方法合计与登记（新增方法须更新；未经真实数据与独立证据验收标为实验实现） |
-| `.github/workflows/` | GitHub Pages 在线演示自动构建与部署工作流 |
-| `AGENTS.md` | 开发与协作规则入口 |
+## 数据格式与模型支持
 
-## 进一步阅读
+- **数据与参考格式**：`.csv`（自动编码检测与切换）、`.xlsx` / `.xls`、`.dta`（含 Stata 变量/值标签）、`.sav` / `.zsav`、`.parquet`（DuckDB 大表只读查询）、以及 `.pdf` / `.docx` 研究参考锚点。
+- **模型接入（BYOK）**：内置支持 DeepSeek、OpenAI、Anthropic、Google Gemini、OpenRouter、阿里云百炼、火山方舟、智谱、月之暗面、硅基流动、魔搭社区、超算互联网、Ollama 等 23 家服务商，并支持自定义 OpenAI / Anthropic 兼容端点。
 
-- 产品文档导航：[killstata_harness/README.md](killstata_harness/README.md)
-- 安装与发行说明：[killstata_harness/docs/install.md](killstata_harness/docs/install.md)
-- 计量方法登记：[e.md](e.md)
-- 开发规则：[AGENTS.md](AGENTS.md)、[killstata_harness/AGENTS.md](killstata_harness/AGENTS.md)
+## 重要说明
 
-许可证见 [LICENSE](LICENSE)。
+- **复现一致 ≠ 识别成立**：通过干净目录 100% 字节重放与 L1/L2/L3 校验代表计算过程可追溯、可复现，但因果识别假设与经济含义仍须由研究者本人判断。
+- **许可协议**：本项目基于 [MIT License](LICENSE) 开源。

@@ -10,6 +10,7 @@
     "build:web": "bun run --cwd apps/web build",
     "build:launcher": "bun --no-env-file scripts/build-launcher.ts",
     "release:win": "bun --no-env-file scripts/release-win.ts",
+    "release:mac": "bun --no-env-file scripts/release-mac.ts",
     "start": "bun apps/gateway/src/main.ts",
     "test:ts": "bun --no-env-file test ./packages ./apps/gateway ./apps/web/test ./scripts",
     "setup": "bun scripts/setup.ts",

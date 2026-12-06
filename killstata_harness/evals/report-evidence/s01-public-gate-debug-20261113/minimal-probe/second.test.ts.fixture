@@ -1,1 +1,0 @@
-import{beforeAll,expect,test}from'bun:test';import path from'node:path';beforeAll(async()=>{const built=await Bun.build({entrypoints:[path.join(import.meta.dir,'two.ts')],target:'node',format:'esm',packages:'bundle'});expect(built.success,built.logs.join('\n')).toBe(true)});test('second',()=>expect(true).toBe(true))

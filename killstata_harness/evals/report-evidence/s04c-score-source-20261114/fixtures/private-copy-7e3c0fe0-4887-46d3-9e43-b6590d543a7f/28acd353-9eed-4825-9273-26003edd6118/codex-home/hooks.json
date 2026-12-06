@@ -1,1 +1,0 @@
-{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"'/Users/cw/.bun/bin/bun' '/Users/cw/Desktop/KillStata-main/killstata_harness/apps/gateway/hooks/delivery-gate.ts' '/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s04b2-managed-native-02-20261114/data/workspaces/28acd353-9eed-4825-9273-26003edd6118/codex-home/gate'","timeout":10}]}]}}

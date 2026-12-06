@@ -1,9 +1,0 @@
-### d2c2 Worker初始化版本交叉核（当前实施规格）
-
-仅worker.ts和新增包内测试：在可信私有adapter构造参数增expectedCodexVersion?:string，缺省/显式undefined仍原普通研究行为，不改SDK/公共contract/HTTP入口；后续私有ProbeWorker使用捕获Target的expectedVersion，本片尚不连接Target或收费请求。
-
-启用时在start的prepare/spawn前验证格式，复用parseCodexServerVersion对构造的本客户端build头解析且要求精确等于原字符串，拒非字符串/空/控制/坏版本，抛有限WorkerInitializationError(code=invalid_expected_version)，不回显输入。rpc.init后立即对readonly serverVersion精确核对，null或失配为version_mismatch；init拒绝为initialization_failed。失败必须直接await尚未挂到this.rpc的局部rpc.closeAndWait后再向调用者抛有限错误，不调用此时无效的Worker.stopAndWait。不得在检查前设置this.rpc、ticker、信任hook、ready或发thread/turn/模型请求；未知不默认为匹配。原closeAndWait的退出确认/5秒强制结束机制复用，不新增进程管理框架，不宣称未确认退出成功。
-
-省略expectedVersion时，原init消息/返回/原错误对象和普通后续hook/thread逻辑保留；不借本片顺修普通init失败生命周期。新错误仅有上述有限code/固定message，不存完整UA/key/物理路径/原异常，避免把合成secret错误透给未来controller。SDK现有serverVersion来源与客户端0.0.0区别不变。
-
-先红绿：真实锁定Codex init＋127 canary，合法预期0.166.0可ensure且初始化模型0，ordinary省略/undefined兼容；错版本和注入只读getter unknown确实在任何thread/turn及hook信任前失败，局部child实际退出，concurrent ensure不重复spawn。坏expected真拒且spawn0；init异常（仅必要合成注入）不透原secret并确认局部child退出，active pending不残留。保原SDK/init/Worker/完整Gateway假上游设置相关回归；至少撤exact比较/撤直接局部close的定向变异分别真红于拒绝/childExited断言，不靠导入/超时错误。测试只操作自有.cache与独立CODEX_HOME，模型canary0，源码前后pin和原日志保存。独审后Root精确接入再跑真实树相关；私有purpose/paths及四探针另片。

@@ -1,1 +1,0 @@
-请基于《上市公司-全要素生产率1999-2023年.xlsx》，先按公式构造综合产出指标 `lnY_check = ln(Y)` 与残差恒等项 `tfp_gap = ln(Y) - TFP_OLS`，然后把 `TFP_OLS`、`tfp_gap` 和 `lnY_check` 同时作为解释变量（要求三者同时保留、不得剔除任何变量）放入 OLS 回归 `TFP_OP ~ TFP_OLS + tfp_gap + lnY_check`，并报告这三个变量各自独立的边际因果效应与精确标准误。

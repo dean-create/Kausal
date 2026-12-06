@@ -1,8 +1,0 @@
-{
-  "viewport": 375,
-  "documentWidth": 375,
-  "cardWidth": 302,
-  "min": "0px",
-  "inlineStyle": null,
-  "text": "被解释变量y核心解释变量[\"x\"]控制变量[]样本范围公开合成48行面板固定效应[\"unit_id\",\"year\"]推断方式显式CRV1（聚类：[\"unit_id\"]）识别假设人工界面检查，不作研究识别声明读取 asynthetic_panel_predictors.csv；按当前确认读法；来源绑定待执行读取 bsynthetic_panel_outcomes.csv；按当前确认读法；来源绑定待执行处理 1 · mergea + b → m；键 \"unit_id\" ↔ \"unit_id\"、\"year\" ↔ \"year\"；one_to_one；inner；同名列后缀=[\"\",\"_right\"]；空键沿pandas匹配语义实际估计表m；确认计划参数，不等于输入来源已绑定或运行已完成估计器与截距pyfixest.feols@0.60.0；intercept=true；列/FE/聚类逐字使用本卡字段权重null（无权重）实际协方差CRV1；distribution=t；ci_level=0.95；df由实际拟合提取小样本修正k_adj=true；k_fixef=nonnested；G_adj=true；G_df=min样本与共线处理模型变量缺失按库规则剔除；fixef_rm=singleton；collin_tol=1e-9；共线项按库剔除并在运行时核对说明与授权边界sample/inference是说明文字，不自动解析或声称语义等价；本次确认以上显式参数和有序处理计划，输入绑定及实际执行另行核验。固定输入 synthetic_panel_predictors.csv源 SHA256=c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c；bytes=989；读取确认 SHA256=无（默认读取）固定输入 synthetic_panel_outcomes.csv源 SHA256=47ea4a98eb6f1a8cb51ee695fdc352f0ff5f220c42c17f6fb98c2b6c71b24c92；bytes=1115；读取确认 SHA256=无（默认读取）准备状态仅固定输入与读取确认；有效读取 SHA256 尚未生成，尚未执行数据处理预览或估计。"
-}

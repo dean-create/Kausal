@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, readSync, rmSync } from "node:fs"
 import path from "node:path"
 import { verifyRelease } from "../../../scripts/release-manifest"
 import { activatePreparedRelease, currentRelease } from "./activation"
@@ -11,7 +11,7 @@ import { acquireLauncherLock, recoverInterruptedPreparation } from "./locks"
 import { prepareLocalRelease, type PreparationPhase } from "./runtime"
 import { startPreparedRelease, type StartedRelease } from "./start"
 
-const help = `Kausal 本地Web启动器（0.2.1）
+const help = `Kausal 本地Web启动器（0.2.2）
   kausal run --from <发行目录> --manifest-sha <可信SHA256>
   kausal run --archive <ZIP路径或HTTPS地址> --archive-sha <可信SHA256> --manifest-sha <可信SHA256>
   kausal run       启动当前已安装版本（Windows 发行目录内直接双击启动便携版）
@@ -47,6 +47,16 @@ export type CliDeps = {
   signalController?: AbortController
 }
 
+export function resolveAdjacentReleaseDir(execPath: string): string | undefined {
+  const execDir = path.dirname(execPath)
+  if (existsSync(path.join(execDir, "release-manifest.json"))) return execDir
+  if (path.basename(execDir).toLowerCase() === "runtime") {
+    const parent = path.dirname(execDir)
+    if (existsSync(path.join(parent, "release-manifest.json"))) return parent
+  }
+  return undefined
+}
+
 export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<void> {
   const platform = deps.platform ?? process.platform
   const execPath = deps.execPath ?? process.execPath
@@ -70,14 +80,14 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
 
   const args = parseArguments(argv, { platform, env })
   if (args.command === "help") { log(help); return }
-  if (args.command === "version") { log("0.2.1"); return }
+  if (args.command === "version") { log("0.2.2"); return }
   if (!["darwin", "linux", "win32"].includes(platform)) throw new Error("Kausal 启动器当前尚未支持此操作系统")
   const options = { installRoot: path.resolve(args.installRoot), dataRoot: path.resolve(args.dataRoot) }
   if (args.command === "repair") { log(`已清理 ${doRecover(options.installRoot).length} 个已退出进程的锁；研究与环境文件保持原样。`); return }
 
-  const execDir = path.dirname(execPath)
-  const adjacentManifest = path.join(execDir, "release-manifest.json")
-  const hasAdjacentRelease = existsSync(adjacentManifest)
+  const adjacentReleaseDir = resolveAdjacentReleaseDir(execPath)
+  const hasAdjacentRelease = adjacentReleaseDir !== undefined
+  const adjacentManifest = adjacentReleaseDir ? path.join(adjacentReleaseDir, "release-manifest.json") : ""
   const portableMode = args.command === "run" && !args.from && !args.archive && !args.install && !args.installDirExplicit && hasAdjacentRelease
 
   let source = args.from ? path.resolve(args.from) : undefined, expected = args.manifestSha256
@@ -87,15 +97,19 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
   } else if (portableMode) {
     log("正在校验本地便携发行包…")
     expected = sha256(readFileSync(adjacentManifest))
-    await doVerify(execDir, { expectedManifestSha256: expected })
-    source = execDir
+    await doVerify(adjacentReleaseDir!, { expectedManifestSha256: expected })
+    source = adjacentReleaseDir!
   } else if (args.install && !args.archive) {
     if (!hasAdjacentRelease) throw new Error("未找到可安装的发行目录；请在发行包目录内运行 --install，或指定 --from / --archive。")
     expected = sha256(readFileSync(adjacentManifest))
-    await doVerify(execDir, { expectedManifestSha256: expected })
-    source = execDir
+    await doVerify(adjacentReleaseDir!, { expectedManifestSha256: expected })
+    source = adjacentReleaseDir!
   } else if (!args.archive && !existsSync(options.installRoot)) {
-    throw new Error("尚未安装发行物；请先使用 --from 或 --archive 及可信摘要。")
+    throw new Error(
+      platform === "win32"
+        ? "尚未安装发行物；请先下载并解压完整 Kausal-win-x64.zip 后在解压目录内运行（勿单独下载或移动 Kausal.exe），或使用 --from / --archive 及可信摘要。"
+        : "尚未安装发行物；请先使用 --from 或 --archive 及可信摘要。",
+    )
   }
 
   const root = doPrepareRoot(options), launcherLock = doAcquireLock(root)
@@ -202,5 +216,9 @@ if (process.env.KAUSAL_CLI_TEST_IMPORT !== "1") {
   await runLauncher(process.argv.slice(2), { signalController: ctrl }).catch((error) => {
     console.error(safeMessage((error as Error).message))
     process.exitCode = ctrl.signal.aborted ? 130 : 1
+    if (process.platform === "win32" && !ctrl.signal.aborted && process.env.KAUSAL_NO_PAUSE !== "1" && process.stdin.isTTY) {
+      console.error("\n启动失败，请查看上方错误信息。按回车键关闭窗口…")
+      try { readSync(0, Buffer.alloc(1), 0, 1, null) } catch {}
+    }
   })
 }

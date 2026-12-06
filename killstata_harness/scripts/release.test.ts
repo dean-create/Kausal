@@ -1,7 +1,7 @@
 // S01a1：发行目录真实重定位；所有模型请求只进入本机假上游。
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { pythonBin, runtimeDir } from "../apps/gateway/src/env"
@@ -386,7 +386,9 @@ describe("win32 cross-build and release manifest contract", () => {
     expect(built.python.wheelhouse?.count).toBe(2)
     expect(built.python.wheelhouse?.lockPath).toBe("runtime/wheelhouse/win-requirements.lock")
     expect(built.files.some((f) => f.path === "Kausal.exe")).toBe(true)
+    expect(built.files.some((f) => f.path === "apps/launcher/cli.js")).toBe(true)
     expect(built.files.some((f) => f.path === "start.bat")).toBe(true)
+    expect(readFileSync(path.join(winOut, "start.bat"), "utf8")).toContain("apps\\launcher\\cli.js")
     expect(built.files.some((f) => f.path === "start.ps1")).toBe(true)
     expect(built.files.some((f) => f.path === "licenses/PSF-Python-LICENSE.txt")).toBe(true)
     expect(built.files.some((f) => f.path === "start.sh")).toBe(false)
@@ -396,10 +398,21 @@ describe("win32 cross-build and release manifest contract", () => {
 
   test("verifyRelease validates win32 manifest, bundledPython, and wheelhouse", async () => {
     const { verifyRelease } = await builder()
-    const verified = await verifyRelease(winOut)
-    expect(verified.platform).toBe("win32")
-    expect(verified.python.bundledPython?.version).toBe("3.12.13")
-    expect(verified.python.wheelhouse?.count).toBe(2)
+    await expect(verifyRelease(winOut)).resolves.toHaveProperty("platform", "win32")
+    const desktopIni = path.join(winOut, "desktop.ini")
+    const thumbsDb = path.join(winOut, "Thumbs.db")
+    const rogue = path.join(winOut, "rogue.txt")
+    writeFileSync(desktopIni, "[.ShellClassInfo]\r\n")
+    writeFileSync(thumbsDb, "thumbs")
+    try {
+      await expect(verifyRelease(winOut)).resolves.toHaveProperty("platform", "win32")
+      writeFileSync(rogue, "unexpected")
+      await expect(verifyRelease(winOut)).rejects.toThrow(/Unexpected release asset/i)
+    } finally {
+      rmSync(desktopIni, { force: true })
+      rmSync(thumbsDb, { force: true })
+      rmSync(rogue, { force: true })
+    }
 
     const mutations: [string, (m: any) => void][] = [
       ["wrong win32 bun.path", (m) => m.bun.path = "runtime/bun"],

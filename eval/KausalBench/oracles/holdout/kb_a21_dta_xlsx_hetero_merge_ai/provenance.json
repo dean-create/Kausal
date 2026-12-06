@@ -1,9 +1,0 @@
-{
-  "generated_at": "2026-11-30T18:51:51.751856+00:00",
-  "case_id": "kb_a21_dta_xlsx_hetero_merge_ai",
-  "input_sha256": {
-    "上市公司新质生产力匹配人工智能数据.dta": "f173c5238396b7c4ed4f5e0902d127acbbf2644574937dd8aba57fd027662808",
-    "最终结果-突破性和渐进性创新.xlsx": "0d2afb4f8a1ffeb514d073e8c2cc5a63f4eebfc4129a877393f91de56b23d3f2"
-  },
-  "naive_no_zfill_nobs": 15069
-}

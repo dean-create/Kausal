@@ -1,8 +1,0 @@
-{
-  "directory": ".cache/archive-real-t2n5jj09/extracted",
-  "expectedManifestSha256": "4a29ac0ec516e2d1f11c0f3a3ebb4570b7de377ad93a5805c9abce5e48870131",
-  "workDirectory": ".cache/verify-stream-z3iu5pw0",
-  "node": "/opt/homebrew/bin/node",
-  "driverSha256": "9973d64e40a47cfdb9dd14e2f62901d92997749da0c0e4b4f7ca1c671109e259",
-  "baselineVerifierSha256": "3754e3d02c04ddd8b2726e73c491177594ba6b39933686d72de5d14e6e59cab3"
-}

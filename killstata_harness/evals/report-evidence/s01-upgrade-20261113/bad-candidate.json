@@ -1,8 +1,0 @@
-{
-  "source": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s01-final-release-EhAjCD/release",
-  "directory": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/launcher-integration-review-20261113/upgrade-real/bad-candidate",
-  "independentCopy": true,
-  "copiedAssetBytes": 478750974,
-  "changedAsset": "apps/gateway/src/main.js",
-  "trustedManifestSha256": "18f0bc40c1221e8234c08a08d2510385a8ec3cf2b86b8e5a7dace26db28c66a9"
-}

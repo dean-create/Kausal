@@ -1,6 +1,0 @@
-# Codex 版本锁
-# 运行版本：npm 发布版（S1 选定）。本地 codex/ 源码仅作阅读参考。
-runtime=npm:@openai/codex@0.166.0
-install_dir=killstata_harness/.cache/npm-codex   # 已忽略，用 npm install @openai/codex@0.166.0 重建
-source_reference_commit=3026a8e54e0f48c4d8074cd700f35b0697abc329
-source_build=not-used  # Cargo 拉取 chromium 子模块反复网络失败，按目标退路改用 npm 版

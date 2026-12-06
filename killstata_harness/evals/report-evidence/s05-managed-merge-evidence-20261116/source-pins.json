@@ -1,9 +1,0 @@
-{
-  "apps/gateway/src/data-change-card.ts": "e89b6f8229d601a42ec201bbd7ab937c932a94ccb11ca7d282161d4d5b47920a",
-  "apps/gateway/src/worker.ts": "e35d5a2b144f285d662ab78252f3fb4818490510a35ef0425b65c2c0408e8ad3",
-  "apps/gateway/src/ledger.ts": "2fcf06b57cc86deb1118a6e21217a2249f80fb8040641c9f8e0db75dd377c879",
-  "apps/gateway/src/data-changes.ts": "53d8e89dcead864dd9d1ff8086890ba80e9f84028565a9eca67a8b5cb5e3f04b",
-  "apps/gateway/test/worker-data-change-preview.test.ts": "e1af990f13b6bfbd322353d22ff1d86f72edb0d46826d5d5c1750c2eeadff0d7",
-  "config/base-instructions.md": "c2fd79280c118272d7cab66d26ba28afc31a31f0e05f113d0b06081381dc1f1f",
-  "skills/research-workflow/SKILL.md": "2ab8acf8cfad2cca1b3ecfaf4301aee79787e63952b38862b31424ffbb54b487"
-}

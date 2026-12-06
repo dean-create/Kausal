@@ -1,7 +1,0 @@
-{
-  "apps/gateway/src/codex-home.ts": "05a7a47122d1f5d252a06eb6ae1de0b58714fab42b09b7e5110ec266eacdf174",
-  "packages/codex-client/src/profile.ts": "c0c0916020838307a0e12c59f1f43d63538da7c836566d7349aeb68ca69ac02e",
-  "packages/codex-client/src/rpc.ts": "5d1e64e4a6e53b024efdc9ac457027d3afde1eac754fe50e00b7064db9afc518",
-  "packages/codex-client/test/tmp-app-boundary.test.ts": "6eb3a57bb404b846c38beb7dfb5eed3c5f4afb97994108846ef8f7d474e2fa09",
-  "scripts/release.ts": "8a48a4b1181849bc2cd2351d9a9a5d37c8bd21084cd6a7acb9d8a64a64a8bb39"
-}

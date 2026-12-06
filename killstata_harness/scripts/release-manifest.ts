@@ -41,6 +41,11 @@ function regular(file: string) {
   if (!st.isFile() || st.isSymbolicLink()) throw new Error(`Release asset must be a regular file: ${file}`)
   return st
 }
+const IGNORED_OS_FILES = new Set(["desktop.ini", "thumbs.db", ".ds_store"])
+const isIgnoredOsFile = (name: string) => {
+  const lower = name.toLowerCase()
+  return IGNORED_OS_FILES.has(lower) || lower.endsWith(":zone.identifier")
+}
 function filesIn(dir: string): string[] {
   if (!lstatSync(dir).isDirectory() || lstatSync(dir).isSymbolicLink()) throw new Error(`Unsafe release directory: ${dir}`)
   return readdirSync(dir).sort().flatMap((n) => {
@@ -48,6 +53,7 @@ function filesIn(dir: string): string[] {
     if (st.isSymbolicLink()) throw new Error(`Symbolic link release asset refused: ${f}`)
     if (st.isDirectory()) return filesIn(f)
     if (!st.isFile()) throw new Error(`Unsupported release asset type: ${f}`)
+    if (isIgnoredOsFile(n)) return []
     return [f]
   })
 }

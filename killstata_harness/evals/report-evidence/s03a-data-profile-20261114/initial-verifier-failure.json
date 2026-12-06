@@ -1,6 +1,0 @@
-{
-  "phase": "before tests; after successful apply",
-  "reason": "verifier guessed missing engine/uv.lock; use actual prior public-source inventory",
-  "originalScript": "/Users/cw/Desktop/KillStata-main/killstata_harness/.cache/s03a-actual-20261114/apply-verify.initial.py",
-  "productChangesForCorrection": false
-}

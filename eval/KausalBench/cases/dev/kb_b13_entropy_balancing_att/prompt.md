@@ -1,1 +1,0 @@
-请使用 `entropy_balancing.csv`（处理变量 `treat`，协变量 `x1`、`x2`、`x3`，结果变量 `y`），采用 Hainmueller (2012) 熵平衡（Entropy Balancing）方法，对对照组（`treat == 0`）求解最小化 KL 散度的权重，使对照组在 `x1`、`x2`、`x3` 上的一阶矩（均值）严格等于处理组（`treat == 1`）的均值。随后基于平衡权重计算处理组平均处理效应（ATT = `mean(y_1) - sum(w_i * y_{0i})`）以及加权回归（WLS `y ~ treat`）的 HC1 稳健标准误。

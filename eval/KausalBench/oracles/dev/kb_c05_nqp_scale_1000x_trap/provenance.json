@@ -1,9 +1,0 @@
-{
-  "generated_at": "2026-11-30T17:38:18.261744+00:00",
-  "case_id": "kb_c05_nqp_scale_1000x_trap",
-  "task_kind": "judgment",
-  "rationale": "'新质生产力*1000' is simply 1000x '新质生产力' (up to float32 precision), causing near-exact collinearity and nonsensical simultaneous partial effects.",
-  "inputs": [
-    "企业新质生产力数据.xlsx"
-  ]
-}

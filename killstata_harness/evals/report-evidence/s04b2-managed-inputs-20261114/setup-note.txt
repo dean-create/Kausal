@@ -1,1 +1,0 @@
-首次 git apply 在仓库子目录忽略顶层 apps 路径，返回0但实际0 files；目标 SHA 检查拒绝，未执行测试。改从仓库根显式 --directory=killstata_harness 应用。

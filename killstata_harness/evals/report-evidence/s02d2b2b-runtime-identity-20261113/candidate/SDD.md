@@ -1,7 +1,0 @@
-# d2b2b isolated runtime identity
-
-API createRuntimeIdentityProbe({root,homeRoot}).read()/checkCurrent(); available finite mode/digests/codexVersion/bunVersion, unavailable finite reason. One first capture/CLI per instance including failure caching. Any observed changed/missing/replaced captured file is permanently unavailable even after restoration; no recapture in an old boot. Metadata only, no new fingerprint persistence, paths/stat private, no code-signature/executed-code claims.
-
-Dev fixed15 code assets: Adapter6, SDK4, worker/codex-home/runtime-identity, catalog template/compact. Release uses existing verifyRelease and actual main.js/Codex chain/runtimeBun; all verified release asset stamps stay observed. Public launcher symlink is allowed only for the canonical npm JS in dev; release rejects all asset links. CLI original launcher --version once, async stdio012 owned POSIX process group,4096 total output bytes/10s, wait cleanup via existing helper. Isolated home/plugins=false and same SDK environment generation with no provider key inheritance. SDK RPC env replacement exactly preserves old literal ordering/values.
-
-No Worker/threads/turns/Provider/credentials/HTTP/contract or installs. Synthetic fixture tests first. At most one exact current-source clone plus candidate/COW public Codex dev smoke and one unchanged existing S01 release smoke; literal actual dev ready is Root integration work after application. Any copying source/asset stat change aborts. Old release is disk observation only, not currently executed code.

@@ -1,7 +1,0 @@
-# d2b1 isolated credential helper
-
-Only append backend-private ProbeCredentialInfo, captureProbeCredential(providerId, bootId), probeCredentialInfo(providerId, bootId) and private same-FD reader to settings.ts plus a new synthetic test. Existing ordinary functions remain byte-identical. No Codex/Target/Worker/HTTP/Provider/owner or dependency changes.
-
-Metadata shape availability/configured/source/generation only. Capture adds key only when available and configured. Missing file is available/unconfigured/null source+generation; valid file missing/empty selected key is available/unconfigured/file source with stat generation. Bad file/IO is unavailable/file/null generation. Invalid provider or bounded safe boot ID is rejected before IO. Environment chooses first nonempty registered variable, preserves raw value, generation binds provider/name/boot and never key. Same-boot hot env edits are unsupported as an invalidation boundary. All JSON root values must be strings; unknown provider names remain compatible.
-
-File <=64KiB, ordinary0600/single-link, O_NOFOLLOW, fatal UTF8, same FD read and before/after bigint stat plus final current lstat. Generation hashes provider and stat tuple only. No writes or secret cache. Same-FD/path-stability tests interpose actual filesystem operations in tests, without production hooks. Pure original settings-metadata/providers/catalog and synthetic ordinary save/delete/apiKeyFor regressions; Root owns later full Gateway settings13 after actual integration.

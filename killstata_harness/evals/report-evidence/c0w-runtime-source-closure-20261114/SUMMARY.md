@@ -1,5 +1,0 @@
-# c0w Runtime实际依赖进入批次SourcePins
-
-冻结烟测准备发现RuntimeIdentity实际import的launcher进程管理/release校验不在计划factory SourcePaths。新增四个针对两target/两依赖的测试先实证4红（pins值undefined），只把packages/launcher/src和scripts/release-manifest.ts加入正式清单；相关4文件38通过/202断言，两target均直接固定实际执行文件SHA。无账户/凭据或远端请求。
-
-不把case中重复引用的副本当实际执行源码每请求校验；现在继续沿原factory reserve逐次SourcePins复核，旧审批source pin必然过期需新freeze。原缺失红与green日志保留。Root两次命令cwd设置错误分别在创建前/零发现测试时发生并保日志，不作为功能红绿；实际4红和38绿来自H正确工作目录。没有更改owner/目标/CLI或会计语义。

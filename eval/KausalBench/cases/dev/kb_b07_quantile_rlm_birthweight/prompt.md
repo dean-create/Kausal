@@ -1,1 +1,0 @@
-请使用经典出生体重数据 `birthweight.csv`（注意部分列名含前导空格，请先 `strip()` 清理列名），以婴儿出生体重 `bwght` 为因变量，以孕期日均吸烟支数 `cigs` 为核心解释变量，控制 `lfaminc`、`parity`、`male`、`white`。请分别估计（1）中位数分位数回归（Quantile Regression, q=0.50）以及（2）Huber-T 稳健回归（RLM, tuning constant t=1.345），汇报 `cigs` 在两种稳健方法下的系数（其中 RLM 同时汇报标准误）。

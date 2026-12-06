@@ -1,9 +1,0 @@
-{
-  "purpose": "abort actual HTTP only after actual Python stdout proves self_check running",
-  "maxNative": 1,
-  "maxMsAfterAbort": 7000,
-  "provider": 0,
-  "workspaceId": "e42f6d95-3be3-41f7-8693-f4bdcad5bf44",
-  "packageId": "d01a3159-ee66-488d-9425-8740f8b0ac98",
-  "hash": "6b68333d2b4ab4d8d33a3c35525a0910503f4a618ffcfc3b29fe7141c44acb37"
-}

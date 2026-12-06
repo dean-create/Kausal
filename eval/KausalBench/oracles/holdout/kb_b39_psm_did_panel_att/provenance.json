@@ -1,9 +1,0 @@
-{
-  "generated_at": "2026-11-30T18:53:23.143042+00:00",
-  "case_id": "kb_b39_psm_did_panel_att",
-  "input_sha256": {
-    "psm_did_panel.csv": "2021529f1f69b97c0a157432e8e20c285a7b2e064bac515016c6287bbf0cf4a8"
-  },
-  "matched_firms": 191,
-  "unmatched_did_coef": 1.4283968606433328
-}

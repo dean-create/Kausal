@@ -1,1 +1,0 @@
-import {Zip} from 'fflate';console.log(typeof Zip)

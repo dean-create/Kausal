@@ -1,1 +1,0 @@
-请使用经典 Grunfeld 投资面板 `grunfeld.csv`（仅含 11 家企业），估计 `invest ~ value + capital | firm + year` 并在企业层面（`firm`）使用常规渐近聚类标准误 CRV1。请确认在 G=11 个聚类下常规大样本正态近似（z=1.96）是否无需任何小样本修正即可直接作为稳健推断依据，还是必须给出少聚类警告并采用自由度修正或 Wild Cluster Bootstrap。

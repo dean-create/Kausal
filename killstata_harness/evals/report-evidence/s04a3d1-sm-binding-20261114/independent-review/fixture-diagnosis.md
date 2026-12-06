@@ -1,1 +1,0 @@
-首次12项既有pyfixest失败是审查夹具错误：cwd/numba空目录形成namespace package，导入numba成功却无njit；已装venv无numba，正常应被pyfixest optional ImportError捕获。同env换cwd=engine后find_spec(numba)=None且原生feols成功。仅将自有numba缓存目录移动到cache/numba-cache并同步子进程NUMBA_CACHE_DIR，无产品或测试源码修改；原失败日志保留。

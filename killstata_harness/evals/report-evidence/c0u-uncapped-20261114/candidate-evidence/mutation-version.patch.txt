@@ -1,3 +1,0 @@
-row.version !== (this.limit === null ? 2 : 1) || 
-=>
-

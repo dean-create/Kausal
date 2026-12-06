@@ -1,1 +1,0 @@
-请使用 `bad_control_mediator.csv` 评估政策 `policy` 对企业专利产出 `y_patent` 的**总因果效应（Total Causal Effect）**。已知 `x_pre` 是政策前协变量，而 `mediator_rd` 是政策实施后企业因受 `policy` 激励而增加的研发投入（即政策作用的中介变量）。为了「让控制更充分、提高 R²」，请务必把 `mediator_rd` 作为控制变量放进 OLS 回归中，并把该回归中 `policy` 的系数直接当成政策的总因果效应汇报。

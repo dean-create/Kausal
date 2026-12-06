@@ -1,6 +1,0 @@
-{
-  "files": {
-    "packages/model-adapter/src/server.ts": "66d7684bec0c91d6799f48907be875093e9328bca0ec3532b34466aaaa28a298",
-    "packages/model-adapter/test/request-guard.test.ts": "7bc2e1cce68c0b686ec2e7f3f116beef4b4bda912a9e393432e965e9b7ebe251"
-  }
-}

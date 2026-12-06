@@ -1,9 +1,0 @@
-### d2c1 请求前目标guard（当前隔离实施规格）
-
-仅model-adapter/src/server.ts新增可信可选requestGuard:()=>boolean及包内新测试；不接Gateway普通研究、Worker/controller/HTTP/Store/真实key，不加预算terminal类型或公共contract。后续固定ProbeTarget的isCurrent可直接作为回调，accounting仍原对象，不包装/克隆，WeakSet停排仍按同一引用。
-
-现调用链是解析/转换请求→构造meta→await reserve→await observe.started→fetch，两个await允许目标在期间失效。同步guard必须严格返回true才放行；false、undefined、非bool及抛错均拒绝，缺省不影响原路径，不能await异步guard或输出其异常原文。第一处紧邻reserve前，拒绝返回固定409 probe_target_changed，0reserve/0observe/0fetch，不改变预算。第二处在reserve及observe.started成功/被容错返回后、紧邻真实fetch前，仍须核当前目标，不新增中间await；变化则不fetch，用原meta/policy且仅一次terminal({outcome:"unknown",reason:"target_changed_before_fetch"})关闭生命周期，再返回固定409；settle失败按现experiment_budget_blocked有限错误。
-
-第二处已预留而本地未发出的场景不伪造Provider零usage或completed。现预算契约没有未发送释放终态，本片保守留该预留并停止新增同accounting/owner调用；证据必须明确本地fetch=0与未关闭的预留，而不能说实际已消费。若以后要安全释放，须单独增加有证据的预算契约，本片不悄加。真正已经fetch的旧请求不因目标随后变化被新guard中断或换账；仍用原policy/meta结算，后续新请求在第一处拒绝。guard仅目标一致性，不能代替D7批准、budget.reserve或SDK交叉核。
-
-验收先留缺hook红例。固定request/假上游：false/抛secret/坏返回均0reserve/0started/0fetch且无secret；true保持原wire并有两次同步调用顺序；reserve或started的可控await期间失效确实0fetch、1reserve/1settle、原meta/ref/预留留存与halt，重建同policy Adapter也不能继续；settle失败不透异常；真实fetch后失效仍用合法known usage结原账一次，下一请求0新reserve/fetch；无guard原Adapter/accounting/stream回归不变。关键前置/后置guard和原accounting停排做单点变异，确定失败于相应业务断言。只离线合成，不调用CLI/Provider。独审后Root核pin精确接并跑相关回归，不将该hook说成Web已接自检。

@@ -914,9 +914,12 @@ export function classifyNotice(
     const text = `模型服务暂时没有响应，正在自动重试（${re[1]}/${re[2]}）`
     return { message: text, meta: { ...baseMeta, category: "upstream_server_error", title: text, retryable: false } }
   }
-  if (/\b402\b|payment required|insufficient[_\s-]?(?:balance|quota)|billing|arrears|out of credits|余额不足|额度不足|欠费/i.test(m)) {
-    const title = providerName ? `${providerName} 账户余额不足` : "模型账户余额不足"
-    const detail = "当前模型服务额度已用尽，请切换其他可用模型，或前往模型设置更换密钥。"
+  if (/\b402\b|payment required|insufficient[_\s-]?(?:balance|quota)|account[\s_-]?suspen(?:ded|sion|d)|billing|arrears|overdue|out of credits|余额不足|额度不足|欠费|账号(?:已)?(?:暂停|停用)/i.test(m)) {
+    const isSuspended = /account[\s_-]?suspen(?:ded|sion|d)|账号(?:已)?(?:暂停|停用)/i.test(m)
+    const title = providerName
+      ? (isSuspended ? `${providerName} 账号已暂停或额度不足` : `${providerName} 账户余额不足`)
+      : (isSuspended ? "模型账号已暂停或额度不足" : "模型账户余额不足")
+    const detail = "当前模型服务账号受限或额度已用尽，请前往服务商控制台检查状态，或切换其他可用模型。"
     return { message: `${title}。${detail}`, meta: { ...baseMeta, category: "insufficient_balance", title, detail, retryable: false } }
   }
   if (/\b401\b|\b403\b|unauthorized|invalid[_\s-]?api[_\s-]?key|authentication|forbidden|permission[_\s-]?denied/i.test(m)) {

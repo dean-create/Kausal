@@ -98,7 +98,7 @@ ${d.ledger?.managed ? "受管结果引用研究工作区保留的固定输入与
 ${pydepsSection}`
 }
 class UploadError extends Error { constructor(readonly status: number, message: string) { super(message) } }
-const VERSION = "0.2.1"
+const VERSION = "0.2.2"
 const KEYLESS_LOCAL_SENTINEL = "ks-keyless-local-token"
 const isKeylessProvider = (p: Provider | undefined): boolean => p?.requiresApiKey === false
 const MAX_UPLOAD = 2 * 1024 ** 3
@@ -226,6 +226,58 @@ function parseTurnImages(raw: unknown): string[] {
   return out
 }
 
+function extractJsonErrorMessage(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return null
+  try {
+    const parsed: any = JSON.parse(trimmed)
+    const candidates = [
+      parsed?.error?.message,
+      parsed?.error?.msg,
+      parsed?.message,
+      parsed?.detail,
+      parsed?.msg,
+      typeof parsed?.error === "string" ? parsed.error : null,
+    ]
+    for (const c of candidates) {
+      if (typeof c === "string" && c.trim()) return c.trim()
+    }
+  } catch { /* 非合法 JSON */ }
+  return null
+}
+
+/** 将模型服务商返回的 HTTP 错误体转为面向用户的简洁中文提示，绝不直接暴露原始 JSON 或 request_id。 */
+export function formatProviderHttpError(status: number, rawBody: string, secrets: string[] = []): string {
+  const extracted = extractJsonErrorMessage(rawBody)
+  const cleaned = redact((extracted ?? rawBody).replace(/\s*\(request_id:\s*[^)]+\)/gi, "").replace(/\brequest_id\s*[:=]\s*\S+/gi, "").replace(/\s+/g, " ").trim(), secrets)
+  const combined = `${status} ${cleaned}`
+
+  if (status === 402 || /account[\s_-]?suspen(?:ded|sion|d)|insufficient[\s_-]?(?:balance|quota)|payment required|overdue|arrears|out of credits|余额不足|额度不足|欠费|账号(?:已)?(?:暂停|停用)/i.test(combined)) {
+    return "账号已暂停或额度不足，请前往服务商控制台检查账号状态后重试。"
+  }
+  if (status === 401 || /invalid[\s_-]?api[\s_-]?key|unauthorized|authentication/i.test(combined)) {
+    return "API 密钥无效或已过期，请检查密钥后重试。"
+  }
+  if (status === 403 || /\bforbidden\b|permission[\s_-]?denied/i.test(combined)) {
+    return "当前密钥无权访问该模型服务，请检查服务商权限设置。"
+  }
+  if (status === 404) {
+    return "未找到模型列表接口，请检查自定义地址或协议是否正确。"
+  }
+  if (status === 429 || /rate[\s_-]?limit|too many requests/i.test(combined)) {
+    return "请求过于频繁，请稍后重试。"
+  }
+  if (status >= 500 && status <= 599) {
+    return `模型服务暂时不可用（HTTP ${status}），请稍后重试。`
+  }
+  const looksStructuredOrHtml = !cleaned || /^[{[<]/.test(cleaned) || /<!doctype|<html/i.test(cleaned)
+  if (!looksStructuredOrHtml) {
+    const shortMsg = cleaned.length > 120 ? `${cleaned.slice(0, 120)}…` : cleaned
+    return `模型服务返回异常（HTTP ${status}）：${shortMsg}`
+  }
+  return `模型服务返回异常（HTTP ${status}），请稍后重试。`
+}
+
 type GatewayOptions = { port?: number; experiment?: GatewayExperiment }
 export function startGateway(opts: GatewayOptions = {}) {
   const dataRoot = resolveDataDir()
@@ -339,7 +391,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
         }
         if (!r.ok) {
           const errText = await readBoundedResponseText(r, FETCH_MODELS_BODY_LIMIT).catch(() => "")
-          return { ok: false, status: r.status, error: redact(`模型服务返回 ${r.status}：${errText.slice(0, 200)}`, [key]) }
+          return { ok: false, status: r.status, error: formatProviderHttpError(r.status, errText, [key]) }
         }
         const rawJson = await readBoundedResponseText(r, FETCH_MODELS_BODY_LIMIT)
         const j: any = JSON.parse(rawJson), entries = j?.data ?? j?.models
