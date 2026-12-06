@@ -16,7 +16,7 @@ import pandas as pd
 from .data_changes import _cell, _preview_hash, _preview_state, fingerprint_frame
 from .errors import EngineError
 from .managed_data import _plan
-from .managed_fit import _specification
+from .managed_fit import _specification, _version_at_least
 from .managed_lineage import fingerprint_lineage
 from .research_identity import _canonical_json, _frame
 from .result_schema import read_result_bytes
@@ -106,7 +106,8 @@ def _roles(spec):
 def _fit(value, spec, record):
     _exact(value, _FIT, "fit")
     roles, model = _roles(spec)
-    _need(value["library"] == record["library"] == "pyfixest" and value["library_version"] == record["library_version"] == "0.60.0"
+    _need(value["library"] == record["library"] == "pyfixest" and value["library_version"] == record["library_version"]
+          and _version_at_least(value["library_version"], (0, 60, 0))
           and value["entrypoint"] == "fit_managed_feols", "fit.library")
     _need(_same(value["parameters"], {**roles, "model": model}), "fit.parameters")
     _need(_integer(value["physical_count"], 1) and _integer(value["statistical_nobs"], 1)

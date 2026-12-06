@@ -314,7 +314,13 @@ describe("Tier 2 - Area B: Product Polish Boundaries & Error Paths", () => {
     const gw = await startOpaqueGateway(sandbox)
     let session: Awaited<ReturnType<typeof launchAuthedBrowser>> | null = null
     try {
-      session = await launchAuthedBrowser(gw.launchUrl)
+      await gw.authenticate()
+      await gw.authedFetch("/api/workspaces", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "T2-B2 项目" }),
+      })
+      session = await launchAuthedBrowser(gw.origin, { cookie: gw.getSessionCookie() })
       expect(session.responseStatus).toBe(200)
 
       const cookies = await session.context.cookies()

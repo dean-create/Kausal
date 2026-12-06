@@ -638,4 +638,72 @@ describe("Anthropic 回归校验：UUID 签名隔离、tool 后文本、结束�
     })
     expect(seenContexts).toEqual([{ threadId: tid, turnId }, { threadId: tid, turnId }])
   })
+
+  test("maxOutputTokens 透传、上游 400 上限拒收单次降级重试，以及 Anthropic→OpenAI 切换彻底剥离签名", async () => {
+    expect(toChatRequest({ input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "hi" }] }] }, { maxTokensField: "max_completion_tokens", maxOutputTokens: 4096 }).chat.max_completion_tokens).toBe(4096)
+    expect(toAnthropicRequest({ input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "hi" }] }] }, { maxOutputTokens: 2048 }).chat.max_tokens).toBe(2048)
+
+    const chatFromAnth = toChatRequest({
+      input: [
+        { type: "message", role: "user", content: [{ type: "input_text", text: "问" }] },
+        { type: "reasoning", encrypted_content: "ks-sig-v1:abc:ANTHROPIC_SECRET", content: [{ type: "reasoning_text", text: "思考 ks-sig-v1:abc:ANTHROPIC_SECRET" }] },
+        { type: "function_call", call_id: "c1", name: "ls", arguments: "{}" },
+        { type: "function_call_output", call_id: "c1", output: "ok" },
+      ],
+    }, { reasoningEffort: "high", reasoningDialect: "openai-effort" }).chat
+    expect(JSON.stringify(chatFromAnth)).not.toContain("ANTHROPIC_SECRET")
+    expect(JSON.stringify(chatFromAnth)).not.toContain("ks-sig-v1:")
+
+    const sentCaps: number[] = []
+    const adapter = startAdapter({
+      resolve: () => ({ baseURL: "http://fake.local/v1", apiKey: "k", model: "gpt-4o", maxTokensField: "max_completion_tokens", maxOutputTokens: 32768 }),
+      fetchImpl: (async (_url: any, init: any) => {
+        const body = JSON.parse(String(init.body))
+        sentCaps.push(body.max_completion_tokens)
+        if (sentCaps.length === 1) {
+          return new Response(JSON.stringify({ error: { message: "max_completion_tokens exceeds maximum of 16384" } }), { status: 400 })
+        }
+        return new Response(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "ok" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } })
+      }) as typeof fetch,
+    })
+    services.push(adapter)
+    const res = await fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, {
+      method: "POST",
+      body: JSON.stringify({ input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "hi" }] }] }),
+    })
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain("response.completed")
+    expect(sentCaps).toEqual([32768, 16384])
+  })
+
+  test("拒绝透传非正/非整数 body.max_output_tokens，且正确解析 'maximum allowed of <N>' 回退上限", async () => {
+    const userInput = { input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "hi" }] }] }
+    for (const bad of [-10, 0, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const openaiChat = toChatRequest({ ...userInput, max_output_tokens: bad }, {}).chat
+      expect(openaiChat.max_tokens).toBeUndefined()
+      const anthChat = toAnthropicRequest({ ...userInput, max_output_tokens: bad }, {}).chat
+      expect(anthChat.max_tokens).toBe(8192)
+    }
+
+    const sentCaps: number[] = []
+    const adapter = startAdapter({
+      resolve: () => ({ baseURL: "http://fake.local/v1", apiKey: "k", model: "gpt-4o", maxOutputTokens: 16384 }),
+      fetchImpl: (async (_url: any, init: any) => {
+        const body = JSON.parse(String(init.body))
+        sentCaps.push(body.max_tokens)
+        if (sentCaps.length === 1) {
+          return new Response(JSON.stringify({ error: { message: "max_tokens > maximum allowed of 8192" } }), { status: 400 })
+        }
+        return new Response(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "ok" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } })
+      }) as typeof fetch,
+    })
+    services.push(adapter)
+    const res = await fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, {
+      method: "POST",
+      body: JSON.stringify(userInput),
+    })
+    expect(res.status).toBe(200)
+    expect(await res.text()).toContain("response.completed")
+    expect(sentCaps).toEqual([16384, 8192])
+  })
 })

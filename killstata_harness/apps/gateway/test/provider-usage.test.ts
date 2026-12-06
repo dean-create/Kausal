@@ -205,4 +205,28 @@ describe("raw历史文件边界", () => {
     expect(readdirSync("/dev/fd").length).toBeLessThanOrEqual(before)
     expect(readFileSync(f.journal, "utf8")).toBe("bad-json\n")
   })
+  test("中断回合 turnTelemetry 返回已确认下界并标 partial=true，严格 consumption 口径保持 unknown/complete=false", () => {
+    const f = fixture()
+    // 2 次已完成请求（合计 12,000 tokens）+ 1 次被停止中断的 unknown 请求
+    const m1 = meta("req-1", "u1")
+    const m2 = meta("req-2", "u1")
+    const m3 = meta("req-3", "u1")
+    expect(f.store.requestStarted(m1)).toBe(true)
+    expect(f.store.requestFinished(m1, completed({ prompt_tokens: 5000, completion_tokens: 1000 }))).toBe(true)
+    expect(f.store.requestStarted(m2)).toBe(true)
+    expect(f.store.requestFinished(m2, completed({ prompt_tokens: 4500, completion_tokens: 1500 }))).toBe(true)
+    expect(f.store.requestStarted(m3)).toBe(true)
+    expect(f.store.requestFinished(m3, { outcome: "unknown", reason: "client_aborted" })).toBe(true)
+    f.store.updateTiming("t1", { turnId: "u1", phase: "ended", startedAt: 1000, phaseSince: 5000, activeMs: 4000, waitingMs: 0, observedAt: 5000 })
+
+    const snap = f.store.read("t1")!
+    expect(snap.consumption.complete).toBe(false)
+    expect(snap.consumption.turn.total).toBeNull()
+    const tel = f.store.readTurnTelemetry("t1")["u1"]!
+    expect(tel.source).toBe("provider_reported")
+    expect(tel.totalTokens).toBe(12000)
+    expect(tel.inputTokens).toBe(9500)
+    expect(tel.outputTokens).toBe(2500)
+    expect(tel.partial).toBe(true)
+  })
 })

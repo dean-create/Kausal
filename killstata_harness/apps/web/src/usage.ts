@@ -1,5 +1,5 @@
 // 仅投影后端统计及请求来源；不累计模型消费，不管理研究生命周期。
-import type { ThreadUsageSnapshot, TokenCounts, TurnLimits, UsageTiming } from "../../../packages/contract/src"
+import type { ThreadUsageSnapshot, TokenCounts, TurnLimits, TurnTelemetry, UsageTiming } from "../../../packages/contract/src"
 
 export type UsageProjection = { epoch: number; request: number; eventSequence: number; eventByThread: Record<string, number>; revisionByThread: Record<string, number>; byThread: Record<string, ThreadUsageSnapshot> }
 export type UsageRequestToken = { epoch: number; request: number; eventSequence: number }
@@ -22,6 +22,39 @@ function timing(raw: unknown): UsageTiming | undefined {
   return { turnId: raw.turnId, phase: raw.phase, startedAt: raw.startedAt, phaseSince: raw.phaseSince, activeMs: raw.activeMs, waitingMs: raw.waitingMs, observedAt: raw.observedAt }
 }
 
+const MAX_TURNS_TELEMETRY = 200
+
+export function parseTurnTelemetryEntry(raw: unknown): TurnTelemetry | undefined {
+  if (!obj(raw) || !id(raw.turnId) || !["running", "waiting", "ended", "unknown"].includes(raw.phase) ||
+    ![raw.elapsedMs, raw.activeMs, raw.waitingMs, raw.inputTokens, raw.outputTokens, raw.totalTokens, raw.cachedInputTokens].every(nullable) ||
+    (raw.reasoningTokens !== undefined && !nullable(raw.reasoningTokens)) ||
+    (raw.partial !== undefined && typeof raw.partial !== "boolean") ||
+    !["provider_reported", "unknown"].includes(raw.source)) return undefined
+  if (raw.source === "unknown" && (raw.partial === true || raw.inputTokens !== null || raw.outputTokens !== null || raw.totalTokens !== null || raw.cachedInputTokens !== null || (raw.reasoningTokens !== undefined && raw.reasoningTokens !== null))) {
+    return undefined
+  }
+  if (raw.inputTokens !== null && raw.outputTokens !== null && raw.totalTokens !== null && raw.inputTokens + raw.outputTokens !== raw.totalTokens) {
+    return undefined
+  }
+  if (raw.inputTokens !== null && raw.cachedInputTokens !== null && raw.cachedInputTokens > raw.inputTokens) {
+    return undefined
+  }
+  return {
+    turnId: raw.turnId,
+    phase: raw.phase,
+    elapsedMs: raw.elapsedMs,
+    activeMs: raw.activeMs,
+    waitingMs: raw.waitingMs,
+    inputTokens: raw.inputTokens,
+    outputTokens: raw.outputTokens,
+    totalTokens: raw.totalTokens,
+    cachedInputTokens: raw.cachedInputTokens,
+    ...(raw.reasoningTokens !== undefined ? { reasoningTokens: raw.reasoningTokens } : {}),
+    ...(raw.partial === true ? { partial: true } : {}),
+    source: raw.source,
+  }
+}
+
 export function parseUsageSnapshot(raw: unknown): ThreadUsageSnapshot | undefined {
   if (!obj(raw) || raw.schema !== "killstata_usage_snapshot" || raw.version !== 1 || !id(raw.threadId) || !uint(raw.revision) || !uint(raw.updatedAt) ||
     !["available", "unavailable"].includes(raw.availability) || raw.warning !== undefined && (typeof raw.warning !== "string" || raw.warning.length > 1000)) return undefined
@@ -40,11 +73,23 @@ export function parseUsageSnapshot(raw: unknown): ThreadUsageSnapshot | undefine
     if (!total || !last) return undefined
     context = { turnId: ctx.turnId, total, last, modelContextWindow: ctx.modelContextWindow }
   }
+  let turns: TurnTelemetry[] | undefined
+  if (raw.turns !== undefined) {
+    if (!Array.isArray(raw.turns) || raw.turns.length > MAX_TURNS_TELEMETRY) return undefined
+    const parsed: TurnTelemetry[] = []
+    for (const entry of raw.turns) {
+      const valid = parseTurnTelemetryEntry(entry)
+      if (!valid) return undefined
+      parsed.push(valid)
+    }
+    turns = parsed
+  }
   const unavailable = raw.availability === "unavailable"
   return { schema: "killstata_usage_snapshot", version: 1, threadId: raw.threadId, revision: raw.revision, updatedAt: raw.updatedAt, availability: raw.availability,
     ...(raw.warning !== undefined ? { warning: raw.warning } : {}), codexContext: unavailable ? null : context,
     consumption: unavailable ? { source: "unknown", turnId: c.turnId, turn: unknownCounts(), cumulative: unknownCounts(), complete: false } : { source: c.source, turnId: c.turnId, turn, cumulative, complete: c.complete },
-    timing: unavailable && t ? { ...t, phase: "unknown", phaseSince: null } : t }
+    timing: unavailable && t ? { ...t, phase: "unknown", phaseSince: null } : t,
+    ...(!unavailable && turns !== undefined ? { turns } : {}) }
 }
 
 export function parseTurnLimits(raw: unknown): TurnLimits | undefined {

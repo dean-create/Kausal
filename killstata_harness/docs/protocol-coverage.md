@@ -12,17 +12,17 @@ Codex 运行时：codex-cli 0.166.0。协议来自运行时二进制自己导出
 | 名称 | 处理 | 理由 | 依据 |
 |---|---|---|---|
 | `account/gatewayOAuth/changed` | 有意忽略 | 不使用 OAuth 登录 | 源码 |
-| `account/login/completed` | 有意忽略 | 不使用 ChatGPT 账号 | 源码 |
+| `account/login/completed` | 有意忽略 | 不使用 ChatGPT 账号；固定走 Gateway 适配层 | 配置 |
 | `account/rateLimits/updated` | 有意忽略 | 这是 OpenAI 账号的额度；上游限流由适配层的 429 经 Codex 重试，用户看到中文提示 | 源码 |
-| `account/updated` | 有意忽略 | 不使用 ChatGPT 账号；模型凭据由 Gateway 管理 | 源码 |
+| `account/updated` | 有意忽略 | 不使用 ChatGPT 账号；模型凭据由 Gateway 适配层管理 | 配置 |
 | `app/list/updated` | 有意忽略 | apps 功能已关闭 | 配置 |
 | `autoApprovalReview/strictReviewRequired` | 有意忽略 | 自动审批审查没有启用，所有审批交给用户（approval_policy=on-request） | 配置 |
 | `command/exec/outputDelta` | 合并 | 独立验证命令（command/exec）的 stdout/stderr 流式增量，并入对应 processId 的验证命令采集 | 源码 |
 | `configWarning` | 仅日志 | 多半说明我们生成的 Codex 配置有问题，是开发者要看的，不是用户要看的 | 源码 |
 | `deprecationNotice` | 仅日志 | Codex 自身的弃用提示，升级时才需要关心 | 源码 |
 | `error` | 显示 | 经 humanizeNotice 改写成中文后显示；重试中的提示会被后续内容清掉 | 源码 |
-| `externalAgentConfig/import/completed` | 有意忽略 | 从其他智能体导入配置：本产品不使用，也没有开启对应功能 | 源码 |
-| `externalAgentConfig/import/progress` | 有意忽略 | 从其他智能体导入配置：本产品不使用，也没有开启对应功能 | 源码 |
+| `externalAgentConfig/import/completed` | 有意忽略 | 从其他智能体导入配置：插件功能已关闭 | 配置 |
+| `externalAgentConfig/import/progress` | 有意忽略 | 从其他智能体导入配置：插件功能已关闭 | 配置 |
 | `fs/changed` | 有意忽略 | Codex 文件监听接口，Gateway 自己扫描输出目录：本产品不使用，也没有开启对应功能 | 源码 |
 | `fuzzyFileSearch/sessionCompleted` | 有意忽略 | 模糊文件搜索接口：本产品不使用，也没有开启对应功能 | 源码 |
 | `fuzzyFileSearch/sessionUpdated` | 有意忽略 | 模糊文件搜索接口：本产品不使用，也没有开启对应功能 | 源码 |
@@ -37,15 +37,15 @@ Codex 运行时：codex-cli 0.166.0。协议来自运行时二进制自己导出
 | `item/completed` | 显示 | 推 item.completed；命令完成时扫描模型结果文件 | 源码 |
 | `item/fileChange/outputDelta` | 有意忽略 | 补丁文本的流式增量；fileChange 条目完成时整体显示 | 源码 |
 | `item/fileChange/patchUpdated` | 有意忽略 | 补丁内容变化的通知；fileChange 条目完成时整体显示，中途不需要逐次刷新 | 源码 |
-| `item/mcpToolCall/progress` | 有意忽略 | 没有配置任何 MCP 服务器 | 配置 |
+| `item/mcpToolCall/progress` | 有意忽略 | MCP 工具调用的进度通知；结果在 mcpToolCall 条目完成时展示 | 源码 |
 | `item/plan/delta` | 合并 | 方案增量，合并进 plan 条目（先出方案模式） | 源码 |
 | `item/reasoning/summaryPartAdded` | 有意忽略 | 只是摘要分段标记，文字已经由 summaryTextDelta 合并显示 | 源码 |
 | `item/reasoning/summaryTextDelta` | 合并 | 思考摘要增量，同上 | 源码 |
 | `item/reasoning/textDelta` | 合并 | 思考增量，合并进思考条目 | 源码 |
 | `item/started` | 显示 | 推 item.started，Web 按条目类型渲染 | 源码 |
-| `mcpServer/event/stream/notification` | 有意忽略 | 没有配置任何 MCP 服务器 | 配置 |
-| `mcpServer/oauthLogin/completed` | 有意忽略 | 没有配置任何 MCP 服务器 | 配置 |
-| `mcpServer/startupStatus/updated` | 有意忽略 | 没有配置任何 MCP 服务器 | 配置 |
+| `mcpServer/event/stream/notification` | 有意忽略 | MCP 服务端事件流通知；状态通过 mcpServerStatus/list 按需查询 | 源码 |
+| `mcpServer/oauthLogin/completed` | 有意忽略 | MCP OAuth 登录通知；当前仅支持令牌/请求头鉴权 | 源码 |
+| `mcpServer/startupStatus/updated` | 有意忽略 | MCP 启动状态推送；连接状态由 /api/mcp 主动探测返回 | 源码 |
 | `model/rerouted` | 有意忽略 | 模型由适配层按设置固定，Codex 不会改道 | 未核对 |
 | `model/safetyBuffering/updated` | 有意忽略 | OpenAI 的安全缓冲功能，国产模型不适用 | 源码 |
 | `model/verification` | 有意忽略 | OpenAI 的模型校验功能，国产模型不适用 | 源码 |
@@ -110,7 +110,7 @@ Codex 运行时：codex-cli 0.166.0。协议来自运行时二进制自己导出
 | `item/permissions/requestApproval` | 显示 | 审批卡：申请额外权限（如联网）时由用户决定 | 源码 |
 | `item/tool/call` | 合并 | 动态工具（research_deliver 交付）由 Gateway 自己执行并回应，结果在流里以交付卡显示 | 源码 |
 | `item/tool/requestUserInput` | 显示 | 提问卡：选项与自由文本，数字键作答 | 源码 |
-| `mcpServer/elicitation/request` | 拒绝 | 没有配置 MCP 服务器；未知请求一律回 -32601，不默认批准 | 配置 |
+| `mcpServer/elicitation/request` | 显示 | 审批卡：MCP 工具请求用户输入或确认时由用户作答，不默认批准 | 源码 |
 
 ## 条目类型（ThreadItem）（19）
 
@@ -128,7 +128,7 @@ Codex 运行时：codex-cli 0.166.0。协议来自运行时二进制自己导出
 | `hookPrompt` | 有意忽略 | 闸门要求继续时注入的内部提示，用户看到的是模型随后的继续输出与未交付提示 | 未核对 |
 | `imageGeneration` | 有意忽略 | 本产品不开放图片生成工具 | 未核对 |
 | `imageView` | 有意忽略 | 模型用 view_image 看图时出现；图片是研究文件，用户在“过程文件”里看，不在流里重复显示 | 未核对 |
-| `mcpToolCall` | 有意忽略 | 没有配置 MCP 服务器 | 配置 |
+| `mcpToolCall` | 合并 | 并入过程步骤：MCP 服务器外部工具调用与输出 | 源码 |
 | `plan` | 显示 | 方案卡（先出方案模式） | 源码 |
 | `reasoning` | 合并 | 并入过程步骤：“思考过程”行，可展开 | 源码 |
 | `sleep` | 有意忽略 | 等待型条目，没有可展示的内容 | 未核对 |

@@ -8,9 +8,10 @@ description: 断点回归 Sharp RDD 与 Fuzzy RDD：运行变量、断点、MSE 
 import json
 from scipy.stats import binomtest
 from rdrobust import rdrobust
+from killstata_econometrics_engine.research import save_result
 r = rdrobust(y=df.y_rd, x=df.running, c=0)
 # 模糊断点：rdrobust(y=df.y_rd, x=df.running, c=0, fuzzy=treat_actual, cluster=cluster_col)
-# rdrobust 结果非 save_result 支持类型，请将常规与稳健偏差校正估计及诊断写入结构化 JSON：
+save_result(r, "rdd_main.json", label="RDD 主规格")
 h = float(r.bws.loc["h", "left"])
 near = df[(df.running >= -h / 2) & (df.running <= h / 2)]
 dens_p = float(binomtest(int((near.running >= 0).sum()), len(near), 0.5).pvalue)

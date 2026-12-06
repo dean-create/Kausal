@@ -1,0 +1,9 @@
+{
+  "generated_at": "2026-11-30T17:38:18.259635+00:00",
+  "case_id": "kb_c01_gf_exact_collinearity",
+  "task_kind": "judgment",
+  "rationale": "gf_sum4 is an exact linear identity of the four sub-indices, creating exact multicollinearity (rank-deficient design matrix); cannot simultaneously identify all five partial effects.",
+  "inputs": [
+    "gf.xlsx"
+  ]
+}

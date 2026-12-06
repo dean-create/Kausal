@@ -1,0 +1,1 @@
+我上传了面板数据 `dirty_unit_sentinel_cpi.xlsx`（Sheet1）。`x_nominal` 列混杂了 `-9999`、`—`、`暂无` 等缺失哨兵值，且 `unit_note` 显示前几年单位为 `元`、后期切换为 `万元`。请先将 `-9999`、`—`、`暂无` 识别并转为缺失值，再将 `unit_note == '元'` 的 `x_nominal` 除以 10000 统一为万元口径，最后用基期 2014=100 的 `cpi_base2014` 平减得到实际值 `x_real = x_wan / (cpi_base2014 / 100)`，估计双向固定效应模型 `y ~ x_real | city_id + year`，按 `city_id` 聚类汇报 `x_real` 的系数与 CRV1 稳健标准误。

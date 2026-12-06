@@ -1,0 +1,45 @@
+{
+  "methods": [
+    {
+      "id": "statspai_ebalance",
+      "family": "matching",
+      "familyLabel": "匹配增强",
+      "fn": "ebalance",
+      "label": "熵平衡加权（Entropy Balancing）",
+      "methodKind": "psm",
+      "assumptions": [
+        "条件独立（可观测选择）：给定处理前协变量，潜在结果与处理分配独立",
+        "共同支撑：对照组协变量支撑能够覆盖处理组目标矩，避免极端权重集中",
+        "一行一个独立分析单位（横截面）且无不可观测混杂"
+      ],
+      "requiredDiagnostics": ["balance", "weight_concentration"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_matching.py",
+      "preferredImpl": "statspai.ebalance",
+      "verifier": null,
+      "citation": "Hainmueller (2012), Political Analysis 20(1), 25-46."
+    },
+    {
+      "id": "statspai_psmatch2",
+      "family": "matching",
+      "familyLabel": "匹配增强",
+      "fn": "psmatch2",
+      "label": "Stata 口径倾向得分匹配（psmatch2：近邻/核/半径）",
+      "methodKind": "psm",
+      "assumptions": [
+        "条件独立（CIA）：给定处理前协变量（倾向得分），处理分配与潜在结果独立",
+        "共同支撑（Overlap）：处理组与对照组在倾向得分分布上存在充分重叠",
+        "SUTVA 且一行一个独立分析单位（长面板须先切期聚合或改用面板方法）"
+      ],
+      "requiredDiagnostics": ["common_support", "balance"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_matching.py",
+      "preferredImpl": "statspai.psmatch2",
+      "verifier": null,
+      "citation": "Leuven & Sianesi (2003), PSMATCH2: Stata module to perform full Mahalanobis and propensity score matching."
+    }
+  ],
+  "violationTemplates": {
+    "ipw_effective_sample_size": "加权后有效样本量（ESS）过低，极端权重可能放大估计方差，建议修剪极端权重或检查协变量重叠。"
+  }
+}

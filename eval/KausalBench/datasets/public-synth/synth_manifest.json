@@ -1,0 +1,144 @@
+{
+  "schema": "kausalbench_synth_manifest_v2",
+  "count": 23,
+  "datasets": {
+    "bad_control_mediator.csv": {
+      "path": "datasets/public-synth/bad_control_mediator.csv",
+      "bytes": 72206,
+      "sha256": "735c5d07c25bec93b934a3f6ee9842eb08f845fd86066f523bbdcc92b61e850c",
+      "desc": "Bad control mediator DGP"
+    },
+    "collider_bias.csv": {
+      "path": "datasets/public-synth/collider_bias.csv",
+      "bytes": 121325,
+      "sha256": "3e63388d20f4f1391dbbf999c33c80a68eab73929df41f37c2adff635dde9146",
+      "desc": "Collider selection bias trap DGP"
+    },
+    "csmar_mixed_reports.xlsx": {
+      "path": "datasets/public-synth/csmar_mixed_reports.xlsx",
+      "bytes": 56484,
+      "sha256": "8736dc27660092f78f96bdf46007aafeabb24dc1a26ba10d8d490f85b355ac90",
+      "desc": "CSMAR 3-row header + mixed quarterly/parent reports + footer notes"
+    },
+    "dirty_unit_sentinel_cpi.xlsx": {
+      "path": "datasets/public-synth/dirty_unit_sentinel_cpi.xlsx",
+      "bytes": 27054,
+      "sha256": "51891d00776382d539ae7b3886769ce53f35b6c5a9f53633047f1566268262de",
+      "desc": "Unit jump (yuan->10k yuan) + sentinels (-9999/—/暂无) + CPI deflation"
+    },
+    "dynamic_panel_ab.csv": {
+      "path": "datasets/public-synth/dynamic_panel_ab.csv",
+      "bytes": 44669,
+      "sha256": "efc2b89f4fbea5dd783e9d7b601068f79a9553f1579c7c5867253492f1a6a94d",
+      "desc": "Arellano-Bond dynamic panel DGP (T=8, rho=0.65)"
+    },
+    "entropy_balancing.csv": {
+      "path": "datasets/public-synth/entropy_balancing.csv",
+      "bytes": 76937,
+      "sha256": "b8cbd20a530f6006e6d6af190ae26e46f218b77616efc5465c2f1929fbc89282",
+      "desc": "Hainmueller entropy balancing DGP (ATT=2.00)"
+    },
+    "fuzzy_rdd.csv": {
+      "path": "datasets/public-synth/fuzzy_rdd.csv",
+      "bytes": 111996,
+      "sha256": "9ca17f2b36df560174c2eb0295df6d2b9462cdf9ce9b4542c93964fad6606158",
+      "desc": "Fuzzy RDD DGP (cutoff=0, LATE=2.50)"
+    },
+    "gravity_ppml.csv": {
+      "path": "datasets/public-synth/gravity_ppml.csv",
+      "bytes": 19208,
+      "sha256": "c8fa838ac709f3e34811f37f083bbfa50eaf423988c6603eaff545386f306b44",
+      "desc": "Zero-inflated gravity trade PPML DGP"
+    },
+    "honest_did_event.csv": {
+      "path": "datasets/public-synth/honest_did_event.csv",
+      "bytes": 45328,
+      "sha256": "ab5b29736a2040d4fc74c4ebc1994183fd38a57ee0a0e657c600b8c3f454e121",
+      "desc": "Event study + HonestDiD pre-trend sensitivity DGP"
+    },
+    "invalid_wls_weight.csv": {
+      "path": "datasets/public-synth/invalid_wls_weight.csv",
+      "bytes": 23383,
+      "sha256": "214d96846cb731eb8996fc062e2e80a0e4f357b48b3d1ef95602cc7890cc75df",
+      "desc": "Invalid non-positive WLS weight trap"
+    },
+    "merge_homonym_left.xlsx": {
+      "path": "datasets/public-synth/merge_homonym_left.xlsx",
+      "bytes": 22593,
+      "sha256": "a54f23ae3dc1c2c0fe6fa8a40e5cc3094c6f8fa3c2c47ac8160a4343c1f75980",
+      "desc": "Homonym county + leading-zero code left table"
+    },
+    "merge_homonym_right.xlsx": {
+      "path": "datasets/public-synth/merge_homonym_right.xlsx",
+      "bytes": 15765,
+      "sha256": "8f5384838327754575d20d1774c64bbda94465c2246b462da0662f6892722ca3",
+      "desc": "Homonym county + integer code (dropped leading zeros) right table"
+    },
+    "moderation_het.csv": {
+      "path": "datasets/public-synth/moderation_het.csv",
+      "bytes": 118168,
+      "sha256": "2b231a518d146546c977242f2c335aa16e2c0a1de6de202aea92f840d589c042",
+      "desc": "Moderation & group-difference heterogeneity DGP"
+    },
+    "negative_ppml_y.csv": {
+      "path": "datasets/public-synth/negative_ppml_y.csv",
+      "bytes": 20943,
+      "sha256": "28b895df7904f4736a2dc5fda9575c5644c8eb92f0921a95546757ea34f70cda",
+      "desc": "Negative-valued Z-score dependent variable PPML trap"
+    },
+    "panel_threshold.csv": {
+      "path": "datasets/public-synth/panel_threshold.csv",
+      "bytes": 68795,
+      "sha256": "a0abe976d1b66ba14d97eb06954764b3b4cfaffbb6c3a1b3c9799e7bc5de3324",
+      "desc": "Hansen panel threshold DGP (gamma0=0.50)"
+    },
+    "psm_did_panel.csv": {
+      "path": "datasets/public-synth/psm_did_panel.csv",
+      "bytes": 127425,
+      "sha256": "2021529f1f69b97c0a157432e8e20c285a7b2e064bac515016c6287bbf0cf4a8",
+      "desc": "Panel PSM-DID DGP (ATT=1.40)"
+    },
+    "scm_panel.csv": {
+      "path": "datasets/public-synth/scm_panel.csv",
+      "bytes": 12134,
+      "sha256": "a1fdb488a57f42282437135230bb5b2bab03cd310226e0e6225cc5cae758219f",
+      "desc": "Synthetic control / SDID panel DGP"
+    },
+    "spurious_rw.csv": {
+      "path": "datasets/public-synth/spurious_rw.csv",
+      "bytes": 10478,
+      "sha256": "f485b0eef70e5be8eec64baf058f5152c15b405ea7224a42ebaaf2a80cb42b32",
+      "desc": "Independent I(1) random walks spurious regression trap"
+    },
+    "staggered_neg_weight.csv": {
+      "path": "datasets/public-synth/staggered_neg_weight.csv",
+      "bytes": 47788,
+      "sha256": "b3fea9555ed1a3ae7a2bebbaf3ed2026a12f521335c79d4449619c80982e1ecc",
+      "desc": "Staggered DID negative-weight TWFE trap DGP"
+    },
+    "stata_value_label_trap.dta": {
+      "path": "datasets/public-synth/stata_value_label_trap.dta",
+      "bytes": 14688,
+      "sha256": "00cfb0ed6dd7dfcc7547e90cb5e06080339afca385161e29e6a1265b6a553197",
+      "desc": "Stata .dta value-label trap (1=treated, 2=control, 99=refused)"
+    },
+    "unbalanced_gap_panel.csv": {
+      "path": "datasets/public-synth/unbalanced_gap_panel.csv",
+      "bytes": 30999,
+      "sha256": "daa474d67c67052a5f978f1f425c36ba15d711e2876c63115cd95ffdd6ae062f",
+      "desc": "Unbalanced panel with calendar gaps (tests strict t-1 lag vs shift(1))"
+    },
+    "weak_iv_bounded.csv": {
+      "path": "datasets/public-synth/weak_iv_bounded.csv",
+      "bytes": 31245,
+      "sha256": "0dee26746813259f27f7651303fde7eb0c102c222c00f8c430198dbdfe5fae21",
+      "desc": "Weak-moderate IV bounded AR CI DGP"
+    },
+    "weak_iv_tworays.csv": {
+      "path": "datasets/public-synth/weak_iv_tworays.csv",
+      "bytes": 31230,
+      "sha256": "99d7053bd9fe4e5c00b465ad79f3165e0129ce046d5dc1a71c89dc827d8d26c0",
+      "desc": "Severely weak IV two-rays/unbounded AR CI DGP"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b13_entropy_balancing_att",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-synth",
+  "split": "dev",
+  "canary": false,
+  "title": "Hainmueller 熵平衡（Entropy Balancing）一阶矩平衡与 ATT 估计",
+  "methods": [
+    "entropy_balancing",
+    "att"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "entropy_balancing.csv",
+      "path": "datasets/public-synth/entropy_balancing.csv",
+      "sha256": "b8cbd20a530f6006e6d6af190ae26e46f218b77616efc5465c2f1929fbc89282",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|规格|继续",
+        "answer": "同意按上述设定执行。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/dev/kb_b13_entropy_balancing_att/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 16
+  }
+}

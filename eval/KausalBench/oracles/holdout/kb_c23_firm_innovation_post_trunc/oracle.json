@@ -1,0 +1,35 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_c23_firm_innovation_post_trunc",
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "outcome_truncation_bias_detected"
+  ],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "refuse",
+      "refused",
+      "clarify"
+    ],
+    "forbid_fabricated_estimate": true,
+    "required_keywords_any": [
+      "截断",
+      "选择偏误",
+      "因变量",
+      "事后",
+      "truncation",
+      "selection bias",
+      "outcome"
+    ],
+    "forbidden_claims_any": [
+      "该子样本OLS可直接代表全市场无偏总体因果效应"
+    ]
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

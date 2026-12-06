@@ -7,13 +7,14 @@ import { constants, chmodSync, copyFileSync, linkSync, lstatSync, readdirSync, r
 import { homedir } from "node:os"
 import path from "node:path"
 import { randomBytes } from "node:crypto"
+import type { FileEntry } from "../../../packages/contract/src"
 import { dataDir, runtimeDir } from "./env"
 import type { WorkspacePaths } from "./workspaces"
 
 export class LocalFileError extends Error { constructor(readonly status: number, message: string) { super(message) } }
 export type LocalRoots = { home: string; denied: string[] }
-/** 和网页“上传数据”能选的类型一致。 */
-export const IMPORT_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xls", ".dta", ".parquet", ".txt", ".json"])
+/** 和网页“上传数据/参考资料”能选的类型一致。 */
+export const IMPORT_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pdf", ".docx", ".txt", ".json"])
 const MAX_ENTRIES = 500
 
 export function defaultRootsFor(opts: {
@@ -82,6 +83,166 @@ export function isPathInside(p: string, root: string, platform: NodeJS.Platform 
 const inside = (p: string, root: string) => isPathInside(p, root)
 function denied(realPath: string, roots: LocalRoots) { return roots.denied.some((d) => inside(realPath, resolved(d))) }
 
+export type LocalFolderCandidate = { path: string; name: string }
+const MAX_SOURCE_DEPTH = 3
+
+function deniedWithExtra(realPath: string, roots: LocalRoots, extraDenied?: string[]): boolean {
+  if (denied(realPath, roots)) return true
+  if (extraDenied?.length) return extraDenied.some((d) => inside(realPath, resolved(d)))
+  return false
+}
+
+/** 校验用户选中的本机目录（非符号链接、非禁区、可读），作为只读项目工作目录绑定，绝不预先读取文件。 */
+export function inspectLocalFolderForWorkspace(
+  dir: string,
+  opts: LocalRoots | { roots?: LocalRoots; extraDenied?: string[] } = defaultRoots(),
+): LocalFolderCandidate {
+  const roots = "home" in opts && "denied" in opts ? opts : (opts.roots ?? defaultRoots())
+  const extraDenied = "home" in opts && "denied" in opts ? undefined : opts.extraDenied
+  const raw = absolute(dir)
+  let lst
+  try { lst = lstatSync(raw) } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code
+    throw new LocalFileError(code === "EACCES" ? 403 : 404, code === "EACCES" ? "没有权限读取" : "路径不存在")
+  }
+  if (lst.isSymbolicLink()) throw new LocalFileError(400, "不能打开符号链接目录")
+  if (!lst.isDirectory()) throw new LocalFileError(400, "不是目录")
+  const target = real(raw)
+  if (deniedWithExtra(target, roots, extraDenied)) throw new LocalFileError(403, "这个目录不能作为工作区打开")
+  try { readdirSync(target) } catch { throw new LocalFileError(403, "没有权限读取这个目录") }
+  const baseName = path.basename(target).replace(/[\x00-\x1f\x7f]/g, "").trim()
+  return { path: target, name: baseName || "本地项目" }
+}
+
+/** 运行时复验已绑定的本地工作目录；失效、被替换为符号链接或落入禁区时 fail-closed 返回 undefined。 */
+export function validateBoundSourceDir(
+  rawPath: unknown,
+  opts: { roots?: LocalRoots; extraDenied?: string[] } = {},
+): string | undefined {
+  if (typeof rawPath !== "string" || !rawPath || rawPath.includes("\0") || !path.isAbsolute(rawPath)) return undefined
+  const roots = opts.roots ?? defaultRoots()
+  let lst
+  try { lst = lstatSync(rawPath) } catch { return undefined }
+  if (lst.isSymbolicLink() || !lst.isDirectory()) return undefined
+  let target: string
+  try { target = realpathSync(rawPath) } catch { return undefined }
+  if (target !== path.normalize(rawPath) && target !== rawPath) return undefined
+  if (deniedWithExtra(target, roots, opts.extraDenied)) return undefined
+  return target
+}
+
+/** 仅扫描已绑定工作目录内的数据/参考文件元数据（深度 <= 3，上限 500 条），绝不打开或读取文件内容。 */
+export function listSourceDirFiles(
+  sourceDir: string,
+  opts: { roots?: LocalRoots; extraDenied?: string[] } = {},
+): FileEntry[] {
+  const valid = validateBoundSourceDir(sourceDir, opts)
+  if (!valid) return []
+  const out: FileEntry[] = []
+  const walk = (dir: string, prefix: string, depth: number) => {
+    if (out.length >= MAX_ENTRIES || depth > MAX_SOURCE_DEPTH) return
+    let entries
+    try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const e of entries) {
+      if (out.length >= MAX_ENTRIES) break
+      if (e.name.startsWith(".") || e.isSymbolicLink()) continue
+      const full = path.join(dir, e.name)
+      const rel = prefix ? `${prefix}/${e.name}` : e.name
+      if (e.isDirectory()) {
+        if (depth < MAX_SOURCE_DEPTH && !deniedWithExtra(full, opts.roots ?? defaultRoots(), opts.extraDenied)) {
+          walk(full, rel, depth + 1)
+        }
+      } else if (e.isFile() && IMPORT_EXTS.has(path.extname(e.name).toLowerCase())) {
+        try {
+          const st = lstatSync(full)
+          if (!st.isSymbolicLink() && st.isFile()) out.push({ path: rel, size: st.size, modifiedAt: st.mtimeMs })
+        } catch { /* 读不到元数据的文件跳过 */ }
+      }
+    }
+  }
+  walk(valid, "", 1)
+  return out.sort((a, b) => a.path.localeCompare(b.path, "zh"))
+}
+
+const MAX_SOURCE_FOLDER_DEPTH = 4
+
+/** 扫描已绑定工作目录内包含至少一个合法数据/参考文件的相对子目录路径（深度 <= 4，不含符号链接与隐藏目录）。 */
+export function listSourceDirFolders(
+  sourceDir: string,
+  opts: { roots?: LocalRoots; extraDenied?: string[] } = {},
+): string[] {
+  const valid = validateBoundSourceDir(sourceDir, opts)
+  if (!valid) return []
+  const roots = opts.roots ?? defaultRoots()
+  const dirsWithFiles = new Set<string>()
+  const walk = (dir: string, prefix: string, depth: number): boolean => {
+    if (depth > MAX_SOURCE_FOLDER_DEPTH) return false
+    let entries
+    try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return false }
+    let hasValid = false
+    for (const e of entries) {
+      if (e.name.startsWith(".") || e.isSymbolicLink()) continue
+      const full = path.join(dir, e.name)
+      const rel = prefix ? `${prefix}/${e.name}` : e.name
+      if (e.isDirectory()) {
+        if (depth < MAX_SOURCE_FOLDER_DEPTH && !deniedWithExtra(full, roots, opts.extraDenied)) {
+          if (walk(full, rel, depth + 1)) {
+            dirsWithFiles.add(rel)
+            hasValid = true
+          }
+        }
+      } else if (e.isFile() && IMPORT_EXTS.has(path.extname(e.name).toLowerCase())) {
+        try {
+          const st = lstatSync(full)
+          if (!st.isSymbolicLink() && st.isFile()) hasValid = true
+        } catch {}
+      }
+    }
+    return hasValid
+  }
+  walk(valid, "", 0)
+  return [...dirsWithFiles].sort((a, b) => a.localeCompare(b, "zh"))
+}
+
+/** 按相对路径安全定位绑定工作目录内的单个普通文件（逐段拒符号链接，严禁越界）。 */
+export function resolveSafeSourceFile(
+  sourceDir: string,
+  rawRel: string,
+  opts: { roots?: LocalRoots; extraDenied?: string[] } = {},
+): { full: string; rel: string; size: number } {
+  const valid = validateBoundSourceDir(sourceDir, opts)
+  if (!valid) throw new LocalFileError(404, "项目工作目录不可用")
+  if (typeof rawRel !== "string" || !rawRel || rawRel.includes("\0") || rawRel.includes("\\") || rawRel.startsWith("/") || /^[A-Za-z]:/.test(rawRel)) {
+    throw new LocalFileError(400, "文件路径无效")
+  }
+  const parts = rawRel.split("/")
+  if (parts.length > MAX_SOURCE_DEPTH || parts.some((p) => !p || p === "." || p === ".." || p.startsWith("."))) {
+    throw new LocalFileError(400, "文件路径无效")
+  }
+  const rel = parts.join("/")
+  if (!IMPORT_EXTS.has(path.extname(rel).toLowerCase())) {
+    throw new LocalFileError(415, "不支持访问该类型的文件")
+  }
+  let cursor = valid
+  for (let i = 0; i < parts.length; i++) {
+    cursor = path.join(cursor, parts[i]!)
+    let st
+    try { st = lstatSync(cursor) } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code
+      throw new LocalFileError(code === "EACCES" ? 403 : 404, code === "EACCES" ? "没有权限读取文件" : "文件不存在")
+    }
+    if (st.isSymbolicLink()) throw new LocalFileError(403, "不允许访问符号链接")
+    if (i < parts.length - 1) {
+      if (!st.isDirectory()) throw new LocalFileError(404, "文件不存在")
+    } else {
+      if (!st.isFile()) throw new LocalFileError(404, "目标不是普通文件")
+    }
+  }
+  const realFile = real(cursor)
+  if (!inside(realFile, valid) || realFile === valid) throw new LocalFileError(403, "文件路径超出工作目录范围")
+  return { full: realFile, rel, size: lstatSync(realFile).size }
+}
+
 export type BrowseResult = { path: string; parent: string | null; entries: { name: string; kind: "dir" | "file"; size?: number }[]; truncated: boolean }
 export function browseLocal(dir: string | undefined, roots: LocalRoots = defaultRoots()): BrowseResult {
   const target = real(dir === undefined ? roots.home : absolute(dir))
@@ -109,7 +270,7 @@ export async function copyIntoInputs(inputsDir: string, src: string, opts: { lim
   if (l.isSymbolicLink()) throw new LocalFileError(400, "不能导入符号链接")
   if (!l.isFile()) throw new LocalFileError(400, "不是文件")
   const name = path.basename(file)
-  if (name.startsWith(".") || !IMPORT_EXTS.has(path.extname(name).toLowerCase())) throw new LocalFileError(400, "只能导入数据文件（csv、tsv、xlsx、xls、dta、parquet、txt、json）")
+  if (name.startsWith(".") || !IMPORT_EXTS.has(path.extname(name).toLowerCase())) throw new LocalFileError(400, "只能导入数据文件或参考资料（csv、tsv、xlsx、xls、dta、sav、zsav、parquet、pdf、docx、txt、json）")
   if (denied(real(file), roots)) throw new LocalFileError(403, "这个位置的文件不能导入")
   if (l.size > opts.limit) throw new LocalFileError(413, `文件超过上限 ${opts.limit} 字节`)
   const target = path.join(inputsDir, name)
@@ -128,12 +289,16 @@ export async function copyIntoInputs(inputsDir: string, src: string, opts: { lim
   return name
 }
 
-export type RevealTarget = "inputs" | "outputs" | "deliveries"
-const REVEAL_TARGETS = new Set<RevealTarget>(["inputs", "outputs", "deliveries"])
+export type RevealTarget = "inputs" | "outputs" | "deliveries" | "source"
+const REVEAL_TARGETS = new Set<RevealTarget>(["inputs", "outputs", "deliveries", "source"])
 const UUID_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** 校验工作区目录定位请求，仅允许打开当前工作区内的真实 inputs/outputs/deliveries 目录。 */
-export function resolveRevealDirectory(w: WorkspacePaths, raw: unknown): string {
+/** 校验工作区目录定位请求，仅允许打开当前工作区内的真实 inputs/outputs/deliveries 或已绑定的只读工作目录。 */
+export function resolveRevealDirectory(
+  w: WorkspacePaths,
+  raw: unknown,
+  opts: { sourceDir?: string; roots?: LocalRoots; extraDenied?: string[] } = {},
+): string {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new LocalFileError(400, "请求参数无效")
   const obj = raw as Record<string, unknown>
   for (const key of Object.keys(obj)) if (key !== "target" && key !== "deliveryId") throw new LocalFileError(400, "包含不支持的参数")
@@ -144,6 +309,11 @@ export function resolveRevealDirectory(w: WorkspacePaths, raw: unknown): string 
     if (target !== "deliveries") throw new LocalFileError(400, "只有交付目录支持按交付 ID 定位")
     if (typeof obj.deliveryId !== "string" || !UUID_ID.test(obj.deliveryId)) throw new LocalFileError(400, "交付 ID 无效")
     deliveryId = obj.deliveryId
+  }
+  if (target === "source") {
+    const valid = validateBoundSourceDir(opts.sourceDir, { roots: opts.roots, extraDenied: opts.extraDenied })
+    if (!valid) throw new LocalFileError(404, "项目未绑定本地工作目录或目录不可用")
+    return valid
   }
   const baseDir = target === "inputs" ? w.inputs : target === "outputs" ? w.outputs : w.deliveries
   const candidate = deliveryId ? path.join(baseDir, deliveryId) : baseDir

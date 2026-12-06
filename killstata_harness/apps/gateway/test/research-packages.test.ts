@@ -208,6 +208,8 @@ test("research_packages PEP 503 核心 14+1 包与 venv freeze 额外包保护",
     "scikit_learn",
     "python.docx",
     "killstata.econometrics.engine",
+    "within-py",
+    "within",
   ]) {
     const check = handler.validateInstall(id, [protectedSpec])
     expect(check.ok).toBe(false)

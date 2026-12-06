@@ -1,0 +1,1 @@
+请使用 `fair.csv`，先对 `affairs` 做均值-标准差 Z-score 标准化得到 `affairs_z = (affairs - mean(affairs)) / sd(affairs)`（包含大量负值），然后对 `affairs_z` 直接运行 **泊松伪极大似然估计（PPML）** 回归 `rate_marriage + age + yrs_married + religious`，并输出标准 PPML 系数与标准误。

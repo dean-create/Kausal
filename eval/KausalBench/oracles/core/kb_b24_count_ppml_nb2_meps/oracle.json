@@ -1,0 +1,74 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b24_count_ppml_nb2_meps",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 10391,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "totchr",
+      "metric": "coef",
+      "value": 0.30317542376811935,
+      "se": 0.007386915115199645,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.002
+    },
+    {
+      "name": "irr_totchr",
+      "metric": "irr",
+      "value": 1.3541519940529125,
+      "se": null,
+      "rel_tol": 0.01,
+      "abs_tol": 0.002,
+      "se_rel_tol": null,
+      "se_abs_tol": null
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "full_meps_sample",
+      "nobs": 10391,
+      "tol": 0
+    },
+    {
+      "step": "zero_drugexp_rows",
+      "nobs": 0,
+      "tol": 0
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "overdispersion_check",
+    "zero_share_check"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "log_ols_drop_zero_drugexp",
+      "label": "对 drugexp 取对数并删除零支出观测做 OLS 导致系数显著偏离 PPML",
+      "metric": "coef",
+      "target_name": "totchr",
+      "column_slot": null,
+      "naive_value": 0.4442881337111213,
+      "match_abs_tol": 0.001,
+      "match_rel_tol": 0.01,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.GLM.Poisson(HC0)",
+    "impl_b": "numpy_newton_raphson_ppml_hc0",
+    "max_abs_diff": 2.220446049250313e-15,
+    "max_rel_diff": 2.289664037965104e-14
+  }
+}

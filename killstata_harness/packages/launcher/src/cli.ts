@@ -11,7 +11,7 @@ import { acquireLauncherLock, recoverInterruptedPreparation } from "./locks"
 import { prepareLocalRelease, type PreparationPhase } from "./runtime"
 import { startPreparedRelease, type StartedRelease } from "./start"
 
-const help = `Kausal 本地Web启动器（0.2.0-beta.1）
+const help = `Kausal 本地Web启动器（0.2.1）
   kausal run --from <发行目录> --manifest-sha <可信SHA256>
   kausal run --archive <ZIP路径或HTTPS地址> --archive-sha <可信SHA256> --manifest-sha <可信SHA256>
   kausal run       启动当前已安装版本（Windows 发行目录内直接双击启动便携版）
@@ -70,7 +70,7 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
 
   const args = parseArguments(argv, { platform, env })
   if (args.command === "help") { log(help); return }
-  if (args.command === "version") { log("0.2.0-beta.1"); return }
+  if (args.command === "version") { log("0.2.1"); return }
   if (!["darwin", "linux", "win32"].includes(platform)) throw new Error("Kausal 启动器当前尚未支持此操作系统")
   const options = { installRoot: path.resolve(args.installRoot), dataRoot: path.resolve(args.dataRoot) }
   if (args.command === "repair") { log(`已清理 ${doRecover(options.installRoot).length} 个已退出进程的锁；研究与环境文件保持原样。`); return }

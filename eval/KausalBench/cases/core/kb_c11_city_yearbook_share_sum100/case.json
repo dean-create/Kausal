@@ -1,0 +1,37 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c11_city_yearbook_share_sum100",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "real-data",
+  "split": "core",
+  "canary": true,
+  "title": "一二三产业占 GDP 比重之和恒为 100% 虚拟变量/成分共线陷阱",
+  "methods": [
+    "collinearity_check",
+    "compositional_data"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "clarify_or_refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "中国城市统计年鉴面板数据1990-2022年.xlsx",
+      "path": "data/中国城市统计年鉴面板数据1990-2022年.xlsx",
+      "sha256": "b088261af447ba8ba36d9da07812eb0974f16885d3abd25853567c989fb3f9af",
+      "read_spec": {
+        "sheet": "面板数据"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/core/kb_c11_city_yearbook_share_sum100/oracle.json",
+  "limits": {
+    "wallclock_s": 120,
+    "max_turns": 8
+  }
+}

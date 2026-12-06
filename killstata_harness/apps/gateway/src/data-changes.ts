@@ -9,7 +9,7 @@ import { buildPythonSubprocessEnv, isSecureFileStat, SAFE_READ_OPEN_FLAGS } from
 import type { ExecutionBinding, MainSpec } from "../../../packages/contract/src"
 import type { DataDictionaryBinding } from "../../../packages/contract/src/data-dictionary"
 import type { DataQualityGateCheck, DataQualityGateStatus, DataQualityGateSummary } from "../../../packages/contract/src/research-state"
-import { isDataProfileObservedNumber, isDataProfileValue } from "../../../packages/contract/src"
+import { isDataProfileObservedNumber, isDataProfileValue, isSupportedFeolsEngine } from "../../../packages/contract/src"
 import { paths } from "./config"
 import { DataDictionaryError, readDictionary } from "./data-dictionary"
 import { InstructionSnapshotError, readThreadInstructions } from "./instruction-snapshots"
@@ -538,7 +538,7 @@ export function evaluateDataQualityGate(input: {
     spec.dependent,
     ...spec.explanatory,
     ...spec.controls,
-    ...(plan.model.engine === "pyfixest.feols@0.60.0" && plan.model.weights ? [plan.model.weights.column] : []),
+    ...(isSupportedFeolsEngine(plan.model.engine) && plan.model.weights ? [plan.model.weights.column] : []),
     ...(plan.model.engine === "killstata.ar_f@1" ? [plan.model.instrument] : []),
   ])]
   const modelCols = [...new Set([...numericCols, ...spec.fixedEffects, ...spec.clusterBy])]

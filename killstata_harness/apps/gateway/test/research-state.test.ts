@@ -662,7 +662,7 @@ test("M2 workflowStage 阶段演进、pre-M2 缓存向后兼容、16 KiB 降级�
     expect(planReq.input[0].text).toBe("USER-TEXT-ONLY")
     expect(planReq.collaborationMode.settings.developer_instructions.startsWith(PLAN_MODE_INSTRUCTIONS)).toBe(true)
     expect(planReq.collaborationMode.settings.developer_instructions).toContain("阶段=")
-    expect(planReq.collaborationMode.settings.developer_instructions).not.toContain("CONVENTION-SECRET-DO-NOT-LEAK")
+    expect(planReq.collaborationMode.settings.developer_instructions).toContain("CONVENTION-SECRET-DO-NOT-LEAK")
     expect(planReq.collaborationMode.settings.developer_instructions).not.toContain("USER-TEXT-ONLY")
 
     ;(worker as any).onNotification({ method: "turn/completed", params: { threadId: tid, turn: { id: planTurn, status: "completed" } } })

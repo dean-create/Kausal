@@ -1,17 +1,18 @@
-import type { DataDictionaryProposal, DataDictionaryProposalsResponse, DataDictionaryBinding, DataDictionaryChange, DataDictionaryRelation, DataDictionaryResponse, DataProfileResponse, DataProfileSection, LedgerDecision, SavedResult, TurnMode, ThreadPlan, Delivery, GatewayEvent, Health, Interaction, InteractionReply, ModelDeclaration, ModelProtocol, ProviderCategory, ReasoningDialect, ReasoningEffort, ThreadProfile, ThreadSummary, ThreadUsageSnapshot, WorkspaceFiles, WorkspaceInfo } from "../../../packages/contract/src"
-import type { ReportRecord, ReportRequest } from "../../../packages/contract/src"
+import type { DataDictionaryProposal, DataDictionaryProposalsResponse, DataDictionaryBinding, DataDictionaryChange, DataDictionaryRelation, DataDictionaryResponse, DataProfileResponse, DataProfileSection, ForkThreadRequest, ForkThreadResponse, InputPreviewResponse, InputReadConfirmRequest, InputReadConfirmResponse, LedgerDecision, ReferenceAnchorsResponse, RuntimeEnvironmentView, SavedResult, StructuredPreviewResponse, TurnMode, ThreadPlan, Delivery, GatewayEvent, Health, Interaction, InteractionReply, ModelDeclaration, ModelProtocol, ProviderCategory, ReasoningDialect, ReasoningEffort, ThreadProfile, ThreadSummary, ThreadUsageSnapshot, TurnTelemetry, WorkspaceFiles, WorkspaceInfo, WorkspaceSearchResponse } from "../../../packages/contract/src"
+import type { EvidenceMatrix, EvidenceMatrixExportRequest, EvidenceMatrixPutRequest, EvidenceMatrixReportRecord, ReportPreset, ReportRecord, ReportRequest } from "../../../packages/contract/src"
 import type { VerificationCandidates, VerificationRecord, VerificationRequest, VerificationSummary } from "../../../packages/contract/src"
-import type { DataQualityGateSummary, PendingValidator, ResearchStateSnapshot, ResearchStateText, ResearchWorkflowStage } from "../../../packages/contract/src"
+import type { DataQualityGateSummary, DynamicHarnessSnapshot, PendingValidator, ResearchStateSnapshot, ResearchStateText, ResearchWorkflowStage } from "../../../packages/contract/src"
 import type { ResearchBranchCandidates, ResearchBranchHistory, ResearchBranchOrigin, ResearchBranchPreview, ResearchBranchRecord, ResearchBranchRequest, ResearchBranchComparison, ResearchBranchComparisonRequest } from "../../../packages/contract/src"
-import type { MethodCheckRequest, MethodCheckRecord, MethodChecksResponse, MethodDraftCandidate, MethodDraftPreview, MethodDraftRequest, MethodPackageDraft, MethodPackageSummary, MethodPackageVersion, MethodPackageSaveRequest, MethodPackageSelection, MethodPackageSelectionRequest, MethodPackageSharePreview, MethodPackageShareRequest, SharedMethodBundle } from "../../../packages/contract/src"
+import type { MethodCheckRequest, MethodCheckRecord, MethodChecksResponse, MethodDraftCandidate, MethodDraftPreview, MethodDraftRequest, MethodDraftScaffoldResult, MethodPackageSummary, MethodPackageVersion, MethodPackageSaveRequest, MethodPackageSelection, MethodPackageSelectionRequest, MethodPackageSharePreview, MethodPackageShareRequest, MethodScaffoldRequest, SharedMethodBundle } from "../../../packages/contract/src"
 import type { CapabilityProbeView, CapabilityProbeStart, CapabilityProbeCancel } from "../../../packages/contract/src"
 import type { DiagnosticsExport, DiagnosticsExportRequest, DiagnosticsView } from "../../../packages/contract/src"
 import type { DecisionReferenceAction, DecisionReferenceIndex, DecisionReferenceSuggestion } from "../../../packages/contract/src"
+import type { McpImportJsonRequest, McpServerUpsertRequest, McpServersResponse, SkillDetailView, SkillImportGithubRequest, SkillImportLocalRequest, SkillToggleRequest, SkillUpsertRequest, SkillsCatalogView, ThreadCompactResponse, TurnMentionRef } from "../../../packages/contract/src"
 
 let demoReadOnly = false
 export const setDemoReadOnly = (value: boolean) => { demoReadOnly = value }
 export const isDemoReadOnly = () => {
-  if (demoReadOnly || typeof window === "undefined") return demoReadOnly
+  if (demoReadOnly || typeof window === "undefined" || !window.location) return demoReadOnly
   const q = new URLSearchParams(window.location.search)
   return q.has("ks-demo") || q.has("demo")
 }
@@ -67,13 +68,35 @@ export type SettingsView = {
   protocol?: ModelProtocol
   reasoningEffort?: ReasoningEffort | null
   contextWindowLimit?: number | null
+  maxOutputTokens?: number | null
   modelInfo?: ModelDeclaration
   imageInputEnabled?: boolean
   credentialsError?: string
   providers: ProviderView[]
 }
+export type ThreadModelSwitchPayload = {
+  provider?: string
+  model?: string
+  modelName?: string
+  region?: string
+  baseURL?: string
+  protocol?: ModelProtocol
+  reasoningEffort?: ReasoningEffort | null
+  maxOutputTokens?: number | null
+  modelInfo?: ModelDeclaration
+  imageInputEnabled?: boolean
+}
+const THREAD_MODEL_KEYS = ["provider", "model", "modelName", "region", "baseURL", "protocol", "reasoningEffort", "maxOutputTokens", "modelInfo", "imageInputEnabled"] as const
+function pickThreadModelPayload(body: ThreadModelSwitchPayload): ThreadModelSwitchPayload {
+  const out: Record<string, unknown> = {}
+  for (const k of THREAD_MODEL_KEYS) {
+    if (Object.hasOwn(body, k) && body[k] !== undefined) out[k] = body[k]
+  }
+  return out as ThreadModelSwitchPayload
+}
 export type LocalListing = { path: string; parent: string | null; entries: { name: string; kind: "dir" | "file"; size?: number }[]; truncated: boolean }
 export type LocalImportResult = { imported: { path: string; size: number }[]; failed: { path: string; error: string }[] }
+export type LocalFolderWorkspaceResult = { workspace: WorkspaceInfo }
 export type TestResult = { ok: boolean; error?: string; models?: ({ id: string; name: string } & ModelDeclaration)[] }
 const put = <T,>(p: string, body: unknown) => req<T>(p, { method: "PUT", body: JSON.stringify(body) })
 
@@ -95,15 +118,51 @@ export const api = {
   createMethodCheck: (id: string, packageId: string, hash: string, body: MethodCheckRequest, signal?: AbortSignal) => req<MethodCheckRecord>(`${ws(encodeURIComponent(id))}/method-packages/${encodeURIComponent(packageId)}/versions/${encodeURIComponent(hash)}/checks`, { method: "POST", body: JSON.stringify(body), signal }),
   methodDrafts: (id: string, signal?: AbortSignal) => req<MethodDraftCandidate[]>(`${ws(encodeURIComponent(id))}/method-packages/drafts`, { signal }),
   methodPackages: (signal?: AbortSignal) => req<MethodPackageSummary[]>("/api/method-packages", { signal }),
+  deleteMethodPackage: (id: string) => req<{ ok: true; packageId: string }>(`/api/method-packages/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
   methodVersions: (id: string, signal?: AbortSignal) => req<MethodPackageVersion[]>(`/api/method-packages/${encodeURIComponent(id)}/versions`, { signal }),
   methodVersion: (id: string, hash: string, signal?: AbortSignal) => req<MethodPackageVersion>(`/api/method-packages/${encodeURIComponent(id)}/versions/${encodeURIComponent(hash)}`, { signal }),
   previewMethodPackageShare: (id: string, packageId: string, hash: string, signal?: AbortSignal) => req<MethodPackageSharePreview>(`${ws(encodeURIComponent(id))}/method-packages/${encodeURIComponent(packageId)}/versions/${encodeURIComponent(hash)}/share/preview`, { method: "POST", body: "{}", signal }),
   exportMethodPackageShare: (id: string, packageId: string, hash: string, body: MethodPackageShareRequest, signal?: AbortSignal) => req<SharedMethodBundle>(`${ws(encodeURIComponent(id))}/method-packages/${encodeURIComponent(packageId)}/versions/${encodeURIComponent(hash)}/share/export`, { method: "POST", body: JSON.stringify(body), signal }),
   previewMethodDraft: (id: string, body: MethodDraftRequest, signal?: AbortSignal) => req<MethodDraftPreview>(`${ws(encodeURIComponent(id))}/method-packages/preview`, { method: "POST", body: JSON.stringify(body), signal }),
-  scaffoldMethodDraft: (id: string, body: { deliveryId: string }, signal?: AbortSignal) => req<{ schema: "killstata_method_draft_scaffold"; version: 1; workspaceId: string; deliveryId: string; draftPath: string; sha256: string; bytes: number; draft: MethodPackageDraft }>(`${ws(encodeURIComponent(id))}/method-packages/scaffold`, { method: "POST", body: JSON.stringify(body), signal }),
+  scaffoldMethodDraft: (id: string, body: MethodScaffoldRequest, signal?: AbortSignal) => req<MethodDraftScaffoldResult>(`${ws(encodeURIComponent(id))}/method-packages/scaffold`, { method: "POST", body: JSON.stringify(body), signal }),
   saveMethodVersion: (id: string, body: MethodPackageSaveRequest, signal?: AbortSignal) => req<MethodPackageVersion>(`${ws(encodeURIComponent(id))}/method-packages/save`, { method: "POST", body: JSON.stringify(body), signal }),
   methodSelection: (id: string, signal?: AbortSignal) => req<MethodPackageSelection>(`${ws(encodeURIComponent(id))}/method-packages/selection`, { signal }),
   selectMethodVersions: (id: string, body: MethodPackageSelectionRequest, signal?: AbortSignal) => req<MethodPackageSelection>(`${ws(encodeURIComponent(id))}/method-packages/selection`, { method: "PUT", body: JSON.stringify(body), signal }),
+  dynamicHarness: (id: string, threadId?: string, query?: string, signal?: AbortSignal) => {
+    const q = new URLSearchParams()
+    if (threadId) q.set("threadId", threadId)
+    if (query) q.set("query", query)
+    return req<DynamicHarnessSnapshot>(`${ws(encodeURIComponent(id))}/dynamic-harness${q.size ? "?" + q.toString() : ""}`, { signal })
+  },
+  evidenceMatrix: (id: string, signal?: AbortSignal) => req<EvidenceMatrix>(`${ws(encodeURIComponent(id))}/evidence-matrix`, { signal }),
+  saveEvidenceMatrix: (id: string, body: EvidenceMatrixPutRequest, signal?: AbortSignal) => req<EvidenceMatrix>(`${ws(encodeURIComponent(id))}/evidence-matrix`, { method: "PUT", body: JSON.stringify(body), signal }),
+  exportEvidenceMatrix: (id: string, body: EvidenceMatrixExportRequest = {}, signal?: AbortSignal) => req<EvidenceMatrixReportRecord>(`${ws(encodeURIComponent(id))}/evidence-matrix/export`, { method: "POST", body: JSON.stringify(body), signal }),
+  runDeliveryMonteCarlo: (id: string, deliveryId: string, reps = 50, signal?: AbortSignal) =>
+    req<{ ok: true; deliveryId: string; mcStatus: "passed" | "failed"; status: "passed" | "failed"; mcReps: number; mcSummary: string; meanEstimate: number | null; sd: number | null; bias: number | null; convergedRate: number | null; delivery: Delivery }>(
+      `${ws(encodeURIComponent(id))}/deliveries/${encodeURIComponent(deliveryId)}/monte-carlo`,
+      { method: "POST", body: JSON.stringify({ reps }), signal },
+    ),
+  previewInput: (id: string, opts: { path: string; scope?: "inputs" | "source"; offset?: number; limit?: number; encoding?: string; labels?: "raw" | "labels"; sheet?: string; signal?: AbortSignal }) => {
+    const q = new URLSearchParams({ path: opts.path })
+    if (opts.scope) q.set("scope", opts.scope)
+    if (opts.offset !== undefined) q.set("offset", String(opts.offset))
+    if (opts.limit !== undefined) q.set("limit", String(opts.limit))
+    if (opts.encoding) q.set("encoding", opts.encoding)
+    if (opts.labels) q.set("labels", opts.labels)
+    if (opts.sheet) q.set("sheet", opts.sheet)
+    return req<InputPreviewResponse>(`${ws(encodeURIComponent(id))}/inputs/preview?${q.toString()}`, { signal: opts.signal })
+  },
+  confirmInputRead: (id: string, body: InputReadConfirmRequest, signal?: AbortSignal) =>
+    req<InputReadConfirmResponse>(`${ws(encodeURIComponent(id))}/inputs/read`, { method: "POST", body: JSON.stringify(body), signal }),
+  referenceAnchors: (id: string, path?: string, signal?: AbortSignal) =>
+    req<ReferenceAnchorsResponse>(`${ws(encodeURIComponent(id))}/references/anchors${path ? `?path=${encodeURIComponent(path)}` : ""}`, { signal }),
+  structuredPreview: (id: string, opts: { path: string; scope?: "files" | "inputs" | "source"; sheet?: string; maxRows?: number; signal?: AbortSignal }) => {
+    const q = new URLSearchParams({ path: opts.path })
+    if (opts.scope) q.set("scope", opts.scope)
+    if (opts.sheet) q.set("sheet", opts.sheet)
+    if (opts.maxRows !== undefined) q.set("maxRows", String(opts.maxRows))
+    return req<StructuredPreviewResponse>(`${ws(encodeURIComponent(id))}/preview/structured?${q.toString()}`, { signal: opts.signal })
+  },
   branchRuns: (id: string, threadId: string, offset = 0, signal?: AbortSignal) => req<ResearchBranchCandidates>(`${ws(encodeURIComponent(id))}/threads/${encodeURIComponent(threadId)}/branch-runs?offset=${offset}`, { signal }),
   branchBasis: (id: string, threadId: string, runId: string, resultSHA256: string, signal?: AbortSignal) => req<ResearchBranchPreview>(`${ws(encodeURIComponent(id))}/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/branch-basis?${new URLSearchParams({ expectedResultSHA256: resultSHA256 })}`, { signal }),
   branchHistory: (id: string, threadId: string, runId: string, offset = 0, signal?: AbortSignal) => req<ResearchBranchHistory>(`${ws(encodeURIComponent(id))}/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/branches?offset=${offset}`, { signal }),
@@ -151,7 +210,13 @@ export const api = {
   renameThread: (id: string, t: string, name: string) => patch(`${ws(id)}/threads/${t}`, { name }),
   archiveThread: (id: string, t: string) => post(`${ws(id)}/threads/${t}/archive`),
   unarchiveThread: (id: string, t: string) => post(`${ws(id)}/threads/${t}/unarchive`),
+  deleteThread: (id: string, t: string) => del<{ ok: true }>(`${ws(encodeURIComponent(id))}/threads/${encodeURIComponent(t)}`),
   archivedThreads: (id: string) => req<ThreadSummary[]>(`${ws(id)}/threads?archived=1`),
+  globalConventions: () => req<{ text: string; maxBytes: number; corruptError?: string }>("/api/conventions"),
+  saveGlobalConventions: (text: string) => put<{ ok: true }>("/api/conventions", { text }),
+  typography: () => req<{ configured: boolean; typography: { preset: ReportPreset; uncertainty: "se" | "t" | "ci"; precision: number; stars: boolean } }>("/api/typography"),
+  saveTypography: (typography: { preset: ReportPreset; uncertainty: "se" | "t" | "ci"; precision: number; stars: boolean }) =>
+    put<{ ok: true; typography: { preset: ReportPreset; uncertainty: "se" | "t" | "ci"; precision: number; stars: boolean } }>("/api/typography", typography),
   conventions: (id: string) => req<{ text: string; maxBytes: number }>(`${ws(id)}/conventions`),
   saveConventions: (id: string, text: string) => put<{ ok: true }>(`${ws(id)}/conventions`, { text }),
   settings: () => req<SettingsView>("/api/settings"),
@@ -172,41 +237,161 @@ export const api = {
   startCapabilities: (b: CapabilityProbeStart) => post<CapabilityProbeView>("/api/settings/capabilities/check", b),
   cancelCapabilities: (b: CapabilityProbeCancel) => post<CapabilityProbeView>("/api/settings/capabilities/cancel", b),
   health: () => req<Health>("/api/health"),
+  runtimeEnvironment: (workspaceId?: string, signal?: AbortSignal) =>
+    req<RuntimeEnvironmentView>(`/api/runtime/environment${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { signal }),
+  revealStorageRoot: () => post<{ ok: true }>("/api/settings/reveal-storage"),
   workspaces: () => req<WorkspaceInfo[]>("/api/workspaces"),
+  searchWorkspaces: (q: string, limit?: number, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ q })
+    if (limit !== undefined) params.set("limit", String(limit))
+    return req<WorkspaceSearchResponse>(`/api/workspaces/search?${params.toString()}`, { signal })
+  },
   createWorkspace: (name: string) => post<WorkspaceInfo>("/api/workspaces", { name }),
+  createWorkspaceFromLocalDir: (dir: string, name?: string) => post<LocalFolderWorkspaceResult>("/api/workspaces/from-local-dir", name !== undefined ? { path: dir, name } : { path: dir }),
   threads: (id: string) => req<ThreadSummary[]>(`${ws(id)}/threads`),
   createThread: (id: string, profile?: ThreadProfile) => post<{ id: string; profile?: ThreadProfile }>(`${ws(id)}/threads`, profile ? { profile } : {}),
-  readThread: (id: string, t: string) => req<{ turns: { id: string; status: string; items: any[] }[] }>(`${ws(id)}/threads/${t}`),
-  startTurn: (id: string, t: string, text: string, mode: TurnMode = "default", images?: string[]) => post<{ turnId: string }>(`${ws(id)}/threads/${t}/turns`, images?.length ? { text, mode, images } : { text, mode }),
+  readThread: (id: string, t: string) => req<{ turns: { id: string; status: string; items: any[]; telemetry?: TurnTelemetry }[] }>(`${ws(id)}/threads/${t}`),
+  startTurn: (
+    id: string,
+    t: string,
+    text: string,
+    mode: TurnMode = "default",
+    images?: string[],
+    opts?: { skills?: string[]; mentions?: TurnMentionRef[] },
+  ) => {
+    const body: Record<string, unknown> = { text, mode }
+    if (images?.length) body.images = images
+    if (opts?.skills?.length) body.skills = opts.skills
+    if (opts?.mentions?.length) body.mentions = opts.mentions
+    return post<{ turnId: string }>(`${ws(id)}/threads/${t}/turns`, body)
+  },
+  compactThread: (id: string, t: string) => post<ThreadCompactResponse>(`${ws(encodeURIComponent(id))}/threads/${encodeURIComponent(t)}/compact`),
+  skills: (workspaceId?: string, signal?: AbortSignal) =>
+    req<SkillsCatalogView>(`/api/skills${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { signal }),
+  skillDetail: (name: string, workspaceId?: string, signal?: AbortSignal) =>
+    req<SkillDetailView>(`/api/skills/items/${encodeURIComponent(name)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { signal }),
+  toggleSkill: (name: string, body: SkillToggleRequest) =>
+    put<SkillsCatalogView>(`/api/skills/items/${encodeURIComponent(name)}/toggle`, body),
+  setExternalSkillsSync: (syncExternalDirs: boolean, workspaceId?: string) =>
+    put<SkillsCatalogView>(`/api/skills/sync-external${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { syncExternalDirs }),
+  createCustomSkill: (body: SkillUpsertRequest) => post<SkillsCatalogView>("/api/skills/custom", body),
+  updateCustomSkill: (name: string, body: SkillUpsertRequest) => put<SkillsCatalogView>(`/api/skills/custom/${encodeURIComponent(name)}`, body),
+  deleteCustomSkill: (name: string, workspaceId?: string) =>
+    del<SkillsCatalogView>(`/api/skills/custom/${encodeURIComponent(name)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`),
+  importLocalSkill: (body: SkillImportLocalRequest) => post<SkillsCatalogView>("/api/skills/import-local", body),
+  importGithubSkill: (body: SkillImportGithubRequest) => post<SkillsCatalogView>("/api/skills/import-github", body),
+  mcpServers: (workspaceId?: string, signal?: AbortSignal) =>
+    req<McpServersResponse>(`/api/mcp${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { signal }),
+  saveMcpServer: (body: McpServerUpsertRequest, workspaceId?: string) =>
+    post<McpServersResponse>(`/api/mcp${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, body),
+  updateMcpServer: (id: string, body: McpServerUpsertRequest, workspaceId?: string) =>
+    put<McpServersResponse>(`/api/mcp/${encodeURIComponent(id)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, body),
+  deleteMcpServer: (id: string, workspaceId?: string) =>
+    del<McpServersResponse>(`/api/mcp/${encodeURIComponent(id)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`),
+  importMcpJson: (body: McpImportJsonRequest, workspaceId?: string) =>
+    post<McpServersResponse>(`/api/mcp/import-json${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, body),
+  reloadMcpServers: (workspaceId?: string) =>
+    post<McpServersResponse>(`/api/mcp/reload${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`),
   autoTitleThread: (id: string, t: string, text: string) => isDemoReadOnly() ? Promise.resolve({ title: null as string | null }) : post<{ title: string | null }>(`${ws(id)}/threads/${encodeURIComponent(t)}/auto-title`, { text }),
-  fork: (id: string, t: string, lastTurnId?: string) => post<{ id: string }>(`${ws(id)}/threads/${t}/fork`, { lastTurnId }),
+  fork: (id: string, t: string, body?: string | ForkThreadRequest) => post<ForkThreadResponse>(`${ws(id)}/threads/${t}/fork`, typeof body === "string" ? { lastTurnId: body } : (body ?? {})),
+  updateThreadModel: (id: string, tid: string, body: ThreadModelSwitchPayload) =>
+    put<{ ok: true; provider: string; model: string; reasoningEffort: ReasoningEffort | null; maxOutputTokens: number | null }>(
+      `${ws(encodeURIComponent(id))}/threads/${encodeURIComponent(tid)}/model`,
+      pickThreadModelPayload(body),
+    ),
   steer: (id: string, t: string, b: { text: string; turnId?: string; clientRequestId: string; images?: string[] }) => post<{ turnId: string; deduped: boolean }>(`${ws(id)}/threads/${t}/steer`, b),
   interrupt: (id: string, t: string, turnId: string) => post(`${ws(id)}/threads/${t}/interrupt`, { turnId }),
-  state: (id: string, threadId?: string) => req<{ pending: Interaction[]; deliveries: Delivery[]; undelivered?: { threadId: string; turnId: string }[]; plans?: ThreadPlan[]; results?: SavedResult[]; ledger?: Record<string, LedgerDecision[]>; usage?: ThreadUsageSnapshot[]; active: { threadId: string; turnId: string }[]; workflowStage?: ResearchWorkflowStage; dataQualityGate?: DataQualityGateSummary | null; pendingValidators?: PendingValidator[]; qualityGate?: DataQualityGateSummary | null }>(`${ws(id)}/state${threadId ? `?threadId=${encodeURIComponent(threadId)}` : ""}`),
+  state: (id: string, threadId?: string) => req<{ pending: Interaction[]; deliveries: Delivery[]; undelivered?: { threadId: string; turnId: string }[]; plans?: ThreadPlan[]; results?: SavedResult[]; ledger?: Record<string, LedgerDecision[]>; usage?: ThreadUsageSnapshot[]; active: { threadId: string; turnId: string }[]; workflowStage?: ResearchWorkflowStage; dataQualityGate?: DataQualityGateSummary | null; pendingValidators?: PendingValidator[]; qualityGate?: DataQualityGateSummary | null; dynamicHarness?: DynamicHarnessSnapshot | null }>(`${ws(id)}/state${threadId ? `?threadId=${encodeURIComponent(threadId)}` : ""}`),
   files: (id: string) => req<WorkspaceFiles>(`${ws(id)}/files`),
   reply: (id: string, i: string, r: InteractionReply) => post(`${ws(id)}/interactions/${i}`, r),
   removeInput: (id: string, name: string) => del<{ ok: true }>(`${ws(id)}/files/inputs/${encodeURIComponent(name)}`),
-  revealWorkspaceDir: (id: string, body: { target: "inputs" | "outputs" | "deliveries"; deliveryId?: string }) => post<{ ok: true }>(`${ws(encodeURIComponent(id))}/reveal`, body),
+  revealWorkspaceDir: (id: string, body: { target: "inputs" | "outputs" | "deliveries" | "source"; deliveryId?: string }) => post<{ ok: true }>(`${ws(encodeURIComponent(id))}/reveal`, body),
   browseLocal: (dir?: string) => req<LocalListing>(`/api/local/browse${dir ? `?path=${encodeURIComponent(dir)}` : ""}`),
   importLocal: (id: string, paths: string[]) => post<LocalImportResult>(`${ws(id)}/import`, { paths }),
+  stageSourceFile: (id: string, relPath: string) => post<{ path: string; size: number }>(`${ws(encodeURIComponent(id))}/source/stage`, { path: relPath }),
   upload: (id: string, f: File) => req<{ path: string }>(`${ws(id)}/files/inputs?name=${encodeURIComponent(f.name)}`, { method: "POST", body: f }),
   deliveryFileUrl: (id: string, d: string, p: string, inline = false) => `${ws(id)}/deliveries/${d}/files/${p.split("/").map(encodeURIComponent).join("%2F")}${inline ? "?inline=1" : ""}`,
   bundleUrl: (id: string, d: string) => `${ws(id)}/deliveries/${d}/bundle`,
   stataDoUrl: (wsId: string, deliveryId: string) => `${ws(encodeURIComponent(wsId))}/deliveries/${encodeURIComponent(deliveryId)}/stata.do`,
   outputUrl: (id: string, p: string, inline = false) => `${ws(id)}/files/outputs/${encodeURIComponent(p)}${inline ? "?inline=1" : ""}`,
-  events: (id: string, on: (e: GatewayEvent) => void, onState: (open: boolean) => void) => {
+  sourceFileUrl: (id: string, p: string, inline = false) => `${ws(encodeURIComponent(id))}/files/source/${p.split("/").map(encodeURIComponent).join("/")}${inline ? "?inline=1" : ""}`,
+  events: (id: string, on: (e: GatewayEvent) => void, onState: (open: boolean) => void, onResume?: () => void) => {
     requireLive()
+    const HIDE_DELAY_MS = 800
+    const MAX_VISIBLE_SSE = 4
+    const tabId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    let startedAt = Date.now()
     let closed = false
+    let paused = false
+    let needsResume = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    let hideTimer: ReturnType<typeof setTimeout> | undefined
     let es: EventSource | undefined
+    const peers = new Map<string, { startedAt: number; focused: boolean }>()
+    const isHidden = () => typeof document !== "undefined" && document.hidden === true
+    const isFocused = () => typeof document !== "undefined" && typeof document.hasFocus === "function" && document.hasFocus()
+    let channel: BroadcastChannel | undefined
+    if (typeof BroadcastChannel !== "undefined") {
+      try { channel = new BroadcastChannel("ks.sse-pool") } catch { channel = undefined }
+    }
+    const postPool = (msg: { type: "claim" | "ack" | "release"; tabId: string; startedAt?: number; focused?: boolean }) => {
+      try { channel?.postMessage(msg) } catch { /* ignore */ }
+    }
+    const clearReconnect = () => { if (timer) { clearTimeout(timer); timer = undefined } }
+    const clearHideTimer = () => { if (hideTimer) { clearTimeout(hideTimer); hideTimer = undefined } }
+    const pauseStream = () => {
+      if (closed || paused) return
+      paused = true
+      clearReconnect()
+      if (es) { es.close(); es = undefined }
+      postPool({ type: "release", tabId })
+    }
+    const maybeYield = () => {
+      if (closed || paused || isHidden() || !es) return
+      const entries: { tabId: string; startedAt: number; focused: boolean }[] = [
+        { tabId, startedAt, focused: isFocused() },
+        ...[...peers.entries()].map(([peerId, info]) => ({ tabId: peerId, ...info })),
+      ]
+      if (entries.length <= MAX_VISIBLE_SSE) return
+      entries.sort((a, b) => (Number(a.focused) - Number(b.focused)) || (a.startedAt - b.startedAt) || a.tabId.localeCompare(b.tabId))
+      const yieldCount = entries.length - MAX_VISIBLE_SSE
+      if (entries.slice(0, yieldCount).some((e) => e.tabId === tabId)) pauseStream()
+    }
+    if (channel) {
+      channel.onmessage = (ev: MessageEvent) => {
+        if (closed) return
+        const msg = ev.data as { type?: string; tabId?: string; startedAt?: number; focused?: boolean } | null
+        if (!msg || typeof msg.tabId !== "string" || msg.tabId === tabId) return
+        if (msg.type === "release") {
+          peers.delete(msg.tabId)
+          return
+        }
+        if (msg.type === "claim" || msg.type === "ack") {
+          peers.set(msg.tabId, { startedAt: typeof msg.startedAt === "number" ? msg.startedAt : Date.now(), focused: !!msg.focused })
+          if (msg.type === "claim" && !paused && !isHidden() && es) {
+            postPool({ type: "ack", tabId, startedAt, focused: isFocused() })
+          }
+          maybeYield()
+        }
+      }
+    }
     const connect = () => {
-      if (closed) return
+      if (closed || paused) return
       const cur = new EventSource(`${ws(id)}/events`)
       es = cur
-      cur.onopen = () => { if (!closed && es === cur) onState(true) }
-      cur.onmessage = (m) => { if (!closed && es === cur) on(JSON.parse(m.data) as GatewayEvent) }
+      startedAt = Date.now()
+      postPool({ type: "claim", tabId, startedAt, focused: isFocused() })
+      cur.onopen = () => {
+        if (closed || paused || es !== cur) return
+        onState(true)
+        if (needsResume) {
+          needsResume = false
+          onResume?.()
+        }
+      }
+      cur.onmessage = (m) => { if (!closed && !paused && es === cur) on(JSON.parse(m.data) as GatewayEvent) }
       cur.onerror = () => {
-        if (closed || es !== cur) return
+        if (closed || paused || es !== cur) return
         onState(false)
         if (cur.readyState === EventSource.CLOSED && !timer) {
           cur.close()
@@ -214,7 +399,49 @@ export const api = {
         }
       }
     }
+    const resumeIfPaused = () => {
+      if (closed || isHidden()) return
+      clearHideTimer()
+      if (paused) {
+        paused = false
+        needsResume = true
+        connect()
+      }
+    }
+    const onVisibilityChange = () => {
+      if (closed) return
+      if (isHidden()) {
+        clearHideTimer()
+        hideTimer = setTimeout(() => {
+          hideTimer = undefined
+          if (!closed && isHidden()) pauseStream()
+        }, HIDE_DELAY_MS)
+      } else {
+        resumeIfPaused()
+      }
+    }
+    const onFocus = () => { resumeIfPaused() }
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", onVisibilityChange)
+    }
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("focus", onFocus)
+    }
     connect()
-    return () => { closed = true; if (timer) clearTimeout(timer); es?.close() }
+    if (isHidden()) onVisibilityChange()
+    return () => {
+      closed = true
+      clearReconnect()
+      clearHideTimer()
+      if (es) { es.close(); es = undefined }
+      if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+        document.removeEventListener("visibilitychange", onVisibilityChange)
+      }
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("focus", onFocus)
+      }
+      postPool({ type: "release", tabId })
+      try { channel?.close() } catch { /* ignore */ }
+    }
   },
 }

@@ -13,8 +13,9 @@
         "interpretation": { "type": "string", "maxLength": 100000 },
         "limitations": { "type": "string", "maxLength": 100000 },
         "precision": { "type": "integer", "minimum": 0, "maximum": 12 },
-        "uncertainty": { "type": "string", "enum": ["se", "ci"] },
+        "uncertainty": { "type": "string", "enum": ["se", "ci", "t"] },
         "stars": { "type": "boolean" },
+        "preset": { "type": "string", "enum": ["default", "ej_zh", "glsj_zh", "aer", "qje", "jpe"] },
         "models": {
           "type": "array", "minItems": 1, "maxItems": 8,
           "items": {

@@ -28,7 +28,7 @@ export async function enterResearch(page: Page) {
   await page.waitForSelector("text=今天研究什么")
 }
 
-export async function launchApp(opts: { key?: boolean; viewport?: { width: number; height: number }; dark?: boolean; bypassCSP?: boolean } = {}) {
+export async function launchApp(opts: { key?: boolean; viewport?: { width: number; height: number }; dark?: boolean; bypassCSP?: boolean; seedWorkspace?: string | false } = {}) {
   needBrowser()
   process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(tmpdir(), "ks-e2e-"))
   delete process.env.UPSTREAM_BASE_URL
@@ -47,6 +47,10 @@ export async function launchApp(opts: { key?: boolean; viewport?: { width: numbe
   process.env.UPSTREAM_BASE_URL = `http://127.0.0.1:${upstream.port}/v1`
   const { startGateway } = await import("../../gateway/src/http")
   const g = startGateway({ port: 0 })
+  if (opts.seedWorkspace !== false) {
+    const { createWorkspace } = await import("../../gateway/src/workspaces")
+    createWorkspace(opts.seedWorkspace ?? "默认项目")
+  }
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH!, headless: true })
   const ctx = await browser.newContext({ viewport: opts.viewport ?? { width: 1360, height: 860 }, colorScheme: opts.dark ? "dark" : "light", bypassCSP: opts.bypassCSP })
   const page = await ctx.newPage()

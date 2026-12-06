@@ -106,7 +106,7 @@ describe("ModelsTab 极简提供商与模型配置", () => {
     expect(html).toContain("模型提供商")
     expect(html).toContain("DeepSeek")
     expect(html).toContain("API 密钥")
-    expect(html).toContain("添加模型提供商")
+    expect(html).toContain("自定义模型 API")
     expect(html).not.toContain("配置模型厂商密钥与默认模型")
     expect(html).not.toContain("1 密钥")
     expect(html).not.toContain("允许发送图片")
@@ -163,7 +163,7 @@ describe("ModelsTab 极简提供商与模型配置", () => {
       }),
       onUpdate: () => {},
     }))
-    expect(customHtml).toContain("添加模型提供商")
+    expect(customHtml).toContain("自定义模型 API")
     expect(customHtml).toContain("我的 Claude 中继")
     expect(customHtml).toContain("Anthropic")
     expect(customHtml).toContain("收起 我的 Claude 中继")

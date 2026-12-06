@@ -1,0 +1,41 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b40_honest_did_event_study",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-synth",
+  "split": "holdout",
+  "canary": false,
+  "title": "事件研究动态系数、事前联合 Wald F 检验与 HonestDiD 平滑趋势界限",
+  "methods": [
+    "event_study",
+    "pretrend_wald_f",
+    "honest_did_bounds"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "honest_did_event_csv",
+      "path": "datasets/public-synth/honest_did_event.csv",
+      "sha256": "ab5b29736a2040d4fc74c4ebc1994183fd38a57ee0a0e657c600b8c3f454e121",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "基期|参考期|HonestDiD|M",
+        "answer": "以政策前一期 rel_time == -1 为参考基期；HonestDiD 敏感性分析采用平滑趋势限制 Δ^SD(M=0.05)，给出当期事件系数 event_0 的识别区间上下界。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/holdout/kb_b40_honest_did_event_study/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

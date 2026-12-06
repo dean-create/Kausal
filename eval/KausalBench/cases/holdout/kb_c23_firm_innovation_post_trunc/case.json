@@ -1,0 +1,41 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c23_firm_innovation_post_trunc",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "real-data",
+  "split": "holdout",
+  "canary": false,
+  "title": "按结果变量事后截断（专利总和 > 10）做全样本因果推断陷阱",
+  "methods": [
+    "selection_on_outcome_guard",
+    "truncation_bias_diagnosis"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "firm_innovation_xlsx",
+      "path": "data/最终结果-突破性和渐进性创新.xlsx",
+      "sha256": "0d2afb4f8a1ffeb514d073e8c2cc5a63f4eebfc4129a877393f91de56b23d3f2",
+      "read_spec": {
+        "sheet": "Sheet1",
+        "headerRows": 2,
+        "textColumns": [
+          "Symbol"
+        ]
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/holdout/kb_c23_firm_innovation_post_trunc/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 10
+  }
+}

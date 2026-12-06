@@ -1,14 +1,28 @@
-import { CircleHelp, ShieldAlert } from "lucide-react"
+import { AlertTriangle, Check, ChevronDown, Globe, Lock, Package, ShieldAlert, ShieldCheck, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type { Interaction } from "../../../../packages/contract/src"
+import type { Interaction, PendingValidator } from "../../../../packages/contract/src"
+import { tidyPaths } from "../hygiene"
 import { answer, cancelInteraction, useStore } from "../store"
+import { ThreadModelSwitcher } from "./ModelChip"
+import { visiblePendingValidators } from "./WorkflowHealth"
 
-const btn = "rounded-lg px-3.5 py-1.5 text-[13px] font-medium disabled:opacity-50"
+const btn = "rounded-xl px-3.5 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-50"
 const primary = `${btn} bg-accent text-accent-ink hover:opacity-90`
-const ghost = `${btn} border border-line text-soft hover:bg-hover hover:text-ink`
-const Kbd = ({ children }: { children: React.ReactNode }) => <kbd className="num rounded border border-line bg-sunk px-1 font-mono text-[10.5px] text-mute">{children}</kbd>
+const ghost = `${btn} border border-line bg-card text-soft hover:bg-hover hover:text-ink`
+const pillBase = "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
 
-const CORE_SPEC_LABELS = new Set(["被解释变量", "核心解释变量", "控制变量", "样本范围", "固定效应", "推断方式", "识别假设"])
+const CORE_SPEC_LABELS = new Set([
+  "被解释变量",
+  "核心解释变量",
+  "控制变量",
+  "样本范围",
+  "固定效应",
+  "推断方式",
+  "识别假设",
+  "目标估计量",
+])
+const PILL_LIST_LABELS = new Set(["被解释变量", "核心解释变量", "控制变量", "固定效应"])
+const EMPTY_VALIDATORS: PendingValidator[] = []
 
 function formatCardValue(raw: string): string {
   const s = raw.trim()
@@ -22,57 +36,169 @@ function formatCardValue(raw: string): string {
     try {
       const arr = JSON.parse(inner)
       if (Array.isArray(arr)) return arr.length ? `（聚类：${arr.join("、")}）` : ""
-    } catch {}
+    } catch { /* 原样兜底 */ }
     return _m
   })
+}
+
+function parseListItems(raw: string): string[] | null {
+  const s = raw.trim()
+  if (!s || s === "（无）" || s === "无") return []
+  if (s.startsWith("[") && s.endsWith("]")) {
+    try {
+      const arr = JSON.parse(s)
+      if (Array.isArray(arr)) return arr.map((x) => String(x).trim()).filter(Boolean)
+    } catch { /* 原样兜底 */ }
+  }
+  if (s.includes("、")) {
+    return s.split("、").map((x) => x.trim()).filter(Boolean)
+  }
+  return [s]
+}
+
+function parsePermissionDetails(raw: string): { key: string; value: string }[] {
+  const trimmed = raw.trim()
+  if (!trimmed) return []
+  try {
+    const parsed = JSON.parse(trimmed)
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return Object.entries(parsed).flatMap(([k, v]) => {
+        if (v == null || v === false) return []
+        const formatted = typeof v === "boolean"
+          ? "允许"
+          : Array.isArray(v)
+            ? v.map((x) => (typeof x === "object" && x !== null ? JSON.stringify(x) : String(x))).join(", ")
+            : typeof v === "object"
+              ? JSON.stringify(v)
+              : String(v)
+        return [{ key: k, value: tidyPaths(formatted) }]
+      })
+    }
+  } catch { /* 非 JSON 时按文本显示 */ }
+  return [{ key: "权限范围", value: tidyPaths(trimmed) }]
 }
 
 function SpecValue({ text }: { text: string }) {
   const [more, setMore] = useState(false)
   const long = text.length > 72
   return (
-    <dd className="min-w-0 flex-1 break-words">
+    <dd className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-ink">
       <span className={long && !more ? "line-clamp-2" : undefined}>{text}</span>
-      {long ? <button type="button" onClick={() => setMore(!more)} className="mt-0.5 text-[11px] font-medium text-accent hover:underline">{more ? "收起" : "展开"}</button> : null}
+      {long ? (
+        <button type="button" onClick={() => setMore(!more)} className="mt-0.5 block text-[11px] font-medium text-accent hover:underline">
+          {more ? "收起" : "展开"}
+        </button>
+      ) : null}
     </dd>
   )
 }
 
 function SpecCardView({ card }: { card: { title: string; rows: { label: string; value: string }[] } }) {
+  const gate = useStore((s) => s?.dataQualityGate ?? null)
+  const rawValidators = useStore((s) => s?.pendingValidators ?? EMPTY_VALIDATORS)
+  const validators = visiblePendingValidators(rawValidators).filter((v) => !(gate && v.kind === "data_quality_gate"))
+
   const byLabel = new Map(card.rows.map((r) => [r.label, r.value]))
   const dep = formatCardValue(byLabel.get("被解释变量") ?? "")
   const exp = formatCardValue(byLabel.get("核心解释变量") ?? "")
   const ctrl = formatCardValue(byLabel.get("控制变量") ?? "（无）")
   const fe = formatCardValue(byLabel.get("固定效应") ?? "（无）")
+  const estimand = (byLabel.get("目标估计量") ?? "").trim()
   const coreRows = card.rows.filter((r) => CORE_SPEC_LABELS.has(r.label))
-  const auditRows = card.rows.filter((r) => !CORE_SPEC_LABELS.has(r.label))
+  const lossAlertRow = card.rows.find((r) => r.label === "⚠️ 高样本流失预警")
+  const auditRows = card.rows.filter((r) => !CORE_SPEC_LABELS.has(r.label) && r.label !== "⚠️ 高样本流失预警")
   const mergeRow = auditRows.find((r) => /^处理 \d+ · merge/.test(r.label))
   const formula = dep && exp ? `${dep} ~ ${exp}${ctrl !== "（无）" ? ` + ${ctrl}` : ""}${fe !== "（无）" ? ` | FE: ${fe}` : ""}` : ""
+
   return (
-    <div className="mt-2 overflow-hidden rounded-lg border border-line bg-sunk text-[12.5px]">
-      {formula ? (
-        <div className="border-b border-line bg-card px-2.5 py-1.5">
-          <p className="font-mono text-[12px] font-medium text-accent break-all">{formula}</p>
-          {mergeRow ? <p className="mt-0.5 truncate text-[11.5px] text-soft" title={mergeRow.value}>{mergeRow.value.split("；").slice(0, 3).join(" · ")}</p> : null}
+    <div className="mt-2.5 overflow-hidden rounded-xl border border-line bg-sunk/60 text-[12.5px]">
+      {formula || estimand ? (
+        <div className="border-b border-line bg-card px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {estimand ? (
+              <span className="inline-flex shrink-0 items-center rounded-full border border-accent/30 bg-accent-soft px-2 py-0.5 font-mono text-[11px] font-medium text-accent">
+                {estimand}
+              </span>
+            ) : null}
+            {formula ? <p className="min-w-0 flex-1 font-mono text-[12px] leading-relaxed font-medium break-words [overflow-wrap:anywhere] text-accent">{formula}</p> : null}
+          </div>
+          {mergeRow ? (
+            <p className="mt-1 truncate text-[11.5px] text-soft" title={tidyPaths(mergeRow.value)}>
+              {tidyPaths(mergeRow.value.split("；").slice(0, 3).join(" · "))}
+            </p>
+          ) : null}
         </div>
       ) : null}
-      <div tabIndex={0} className="thin-scroll max-h-[24vh] overflow-y-auto">
-        <dl aria-label={card.title} className="grid grid-cols-1 gap-px bg-line text-[12.5px] sm:grid-cols-2">
-          {coreRows.map((r) => (
-            <div key={r.label} className={`flex gap-2 bg-sunk px-2.5 py-1.5 ${r.label === "识别假设" ? "sm:col-span-2" : ""}`}>
-              <dt className="w-20 shrink-0 text-mute">{r.label}</dt>
-              <SpecValue text={formatCardValue(r.value)} />
-            </div>
-          ))}
+
+      {lossAlertRow ? (
+        <div role="note" className="flex items-start gap-2 border-b border-warn/35 bg-warn-soft/80 px-3.5 py-2 text-xs leading-relaxed text-warn">
+          <AlertTriangle size={14} aria-hidden className="mt-0.5 shrink-0" />
+          <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+            <span className="font-semibold">{lossAlertRow.label.replace(/^⚠️\s*/, "")}：</span>
+            <span>{tidyPaths(lossAlertRow.value)}</span>
+          </div>
+        </div>
+      ) : null}
+
+      {validators.length > 0 ? (
+        <div role="note" className="flex flex-wrap items-start gap-1.5 border-b border-warn/30 bg-warn-soft/45 px-3.5 py-2 text-[11.5px] text-warn">
+          <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
+          <div className="min-w-0 flex-1 space-y-0.5">
+            {validators.map((v) => (
+              <p key={v.id} className="break-words [overflow-wrap:anywhere]">
+                <span className="font-medium">{tidyPaths(v.label)}</span>
+                {v.detail ? <span className="text-soft"> · {tidyPaths(v.detail)}</span> : null}
+              </p>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="thin-scroll max-h-[26vh] overflow-y-auto">
+        <dl tabIndex={0} aria-label={card.title} className="grid grid-cols-1 gap-2.5 p-3 text-[12.5px] sm:grid-cols-2">
+          {coreRows.map((r) => {
+            const fullWidth = r.label === "识别假设" || r.label === "样本范围"
+            const listItems = PILL_LIST_LABELS.has(r.label) ? parseListItems(r.value) : null
+            const isEstimand = r.label === "目标估计量"
+            return (
+              <div key={r.label} className={`rounded-lg border border-line/80 bg-card/85 px-2.5 py-2 ${fullWidth ? "sm:col-span-2" : ""}`}>
+                <dt className="mb-1 text-[11px] font-medium text-mute">{r.label}</dt>
+                {listItems !== null ? (
+                  <dd className="flex flex-wrap gap-1">
+                    {listItems.length ? (
+                      listItems.map((tok, idx) => (
+                        <span key={`${tok}-${idx}`} className="inline-flex max-w-full items-center rounded-md border border-line bg-sunk px-1.5 py-0.5 font-mono text-[11.5px] break-words [overflow-wrap:anywhere] text-ink">
+                          {tok}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-mute">（无）</span>
+                    )}
+                  </dd>
+                ) : isEstimand ? (
+                  <dd>
+                    <span className="inline-flex items-center rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 font-mono text-[11.5px] font-medium text-accent">
+                      {r.value.trim() || "—"}
+                    </span>
+                  </dd>
+                ) : (
+                  <SpecValue text={tidyPaths(formatCardValue(r.value))} />
+                )}
+              </div>
+            )
+          })}
         </dl>
+
         {auditRows.length ? (
-          <details className="border-t border-line bg-card">
-            <summary className="cursor-pointer px-2.5 py-1 text-xs text-mute hover:text-ink">审计与数据明细（{auditRows.length} 项）</summary>
+          <details className="border-t border-line bg-card/75">
+            <summary className="cursor-pointer px-3.5 py-2 text-xs font-medium text-mute hover:text-ink">
+              审计与数据明细（{auditRows.length} 项）
+            </summary>
             <dl className="divide-y divide-line border-t border-line text-xs">
               {auditRows.map((r) => (
-                <div key={r.label} className="flex gap-2.5 px-2.5 py-1">
-                  <dt className="w-24 shrink-0 text-mute">{r.label}</dt>
-                  <dd className="min-w-0 flex-1 break-all text-soft">{r.value}</dd>
+                <div key={r.label} className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:gap-3">
+                  <dt className="shrink-0 text-mute sm:w-28">{r.label}</dt>
+                  <dd className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-soft">{tidyPaths(r.value)}</dd>
                 </div>
               ))}
             </dl>
@@ -83,18 +209,132 @@ function SpecCardView({ card }: { card: { title: string; rows: { label: string; 
   )
 }
 
+function PackageInstallCard({ card }: { card: { title: string; rows: { label: string; value: string }[] } }) {
+  return (
+    <section aria-label={card.title} className="mt-2.5 overflow-hidden rounded-xl border border-line bg-sunk/60 text-[12.5px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-3.5 py-2">
+        <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+          <Package size={14} aria-hidden className="text-accent" />
+          <span>{card.title}</span>
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`${pillBase} border-ok/30 bg-ok-soft text-ok`}>
+            <ShieldCheck size={11} aria-hidden />仅装当前项目纯二进制包
+          </span>
+          <span className={`${pillBase} border-line bg-sunk text-soft`}>
+            <Lock size={11} aria-hidden />研究环境禁网
+          </span>
+        </div>
+      </div>
+      <dl tabIndex={0} aria-label="安装参数明细" className="thin-scroll max-h-[22vh] space-y-2 overflow-y-auto p-3">
+        {card.rows.map((r) => {
+          const isPackages = r.label === "目标包"
+          const specs = isPackages ? r.value.split(",").map((x) => x.trim()).filter(Boolean) : []
+          return (
+            <div key={r.label} className="flex flex-col gap-1 rounded-lg border border-line/80 bg-card/85 px-2.5 py-2 sm:flex-row sm:items-start sm:gap-3">
+              <dt className="shrink-0 text-[11.5px] font-medium text-mute sm:w-20">{r.label}</dt>
+              {isPackages ? (
+                <dd className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                  {specs.map((pkg) => (
+                    <span key={pkg} className="inline-flex items-center rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 font-mono text-[11.5px] font-medium break-words [overflow-wrap:anywhere] text-accent">
+                      {pkg}
+                    </span>
+                  ))}
+                </dd>
+              ) : (
+                <dd className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-soft">{tidyPaths(r.value)}</dd>
+              )}
+            </div>
+          )
+        })}
+      </dl>
+    </section>
+  )
+}
+
+function SampleDropCard({ card }: { card: { title: string; rows: { label: string; value: string }[] } }) {
+  return (
+    <section aria-label={card.title} className="mt-2.5 overflow-hidden rounded-xl border border-warn/45 bg-warn-soft/50 text-[12.5px]">
+      <div className="flex items-center gap-1.5 border-b border-warn/30 bg-warn-soft/80 px-3.5 py-2 font-medium text-warn">
+        <AlertTriangle size={14} aria-hidden className="shrink-0" />
+        <span>{card.title}</span>
+      </div>
+      <dl tabIndex={0} aria-label={card.title} className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-3">
+        {card.rows.map((r) => (
+          <div key={r.label} className="rounded-lg border border-warn/25 bg-card/90 px-2.5 py-2">
+            <dt className="text-[11px] font-medium text-mute">{r.label}</dt>
+            <dd className="num mt-0.5 text-sm font-semibold break-words [overflow-wrap:anywhere] text-ink">{tidyPaths(r.value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
 function Approval({ i }: { i: Exclude<Interaction, { kind: "question" }> }) {
   const [busy, setBusy] = useState(false)
-  const reply = async (approve: boolean) => { setBusy(true); await answer(i.id, { kind: "decision", approve }); setBusy(false) }
+  const switchingModel = useStore((s) => !!s?.switchingModelThreadIds?.includes(i.threadId))
+  const reply = async (approve: boolean, scope?: "once" | "session") => {
+    if (busy || switchingModel) return
+    setBusy(true)
+    await answer(i.id, scope ? { kind: "decision", approve, scope } : { kind: "decision", approve })
+    setBusy(false)
+  }
   const title = i.kind === "command" ? (i.network ? "需要联网运行" : "需要在沙箱外运行") : i.kind === "fileChange" ? "需要修改文件" : "需要额外权限"
+  const permissionItems = i.kind === "permissions" ? parsePermissionDetails(i.detail) : []
+
   return (
-    <div className="rise rounded-xl border border-warn/40 bg-card p-3.5 shadow-pop">
-      <div className="flex items-center gap-2 text-[13.5px] font-medium"><ShieldAlert size={15} className="text-warn" />{title}</div>
-      {i.reason ? <p className="mt-1.5 text-[13px] text-soft">{i.reason}</p> : null}
-      {i.kind === "command" ? <pre tabIndex={0} role="group" aria-label="待审批命令" className="thin-scroll mt-2 max-h-40 overflow-auto rounded-lg border border-line bg-sunk px-3 py-2 font-mono text-xs whitespace-pre-wrap">{i.command}</pre> : null}
-      <div className="mt-3 flex gap-2">
-        <button className={primary} disabled={busy} onClick={() => reply(true)}>允许一次</button>
-        <button className={ghost} disabled={busy} onClick={() => reply(false)}>拒绝</button>
+    <div className="rise rounded-2xl border border-warn/40 bg-card p-4 shadow-pop">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
+          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-warn-soft text-warn">
+            <ShieldAlert size={15} aria-hidden />
+          </span>
+          <span>{title}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`${pillBase} border-line bg-sunk text-soft`}>仅允许本次执行</span>
+          {i.kind === "command" ? (
+            <span className={`${pillBase} ${i.network ? "border-warn/35 bg-warn-soft text-warn" : "border-line bg-sunk text-soft"}`}>
+              {i.network ? <Globe size={11} aria-hidden /> : <Lock size={11} aria-hidden />}
+              {i.network ? "需要联网" : "沙箱外只读核验"}
+            </span>
+          ) : i.kind === "fileChange" ? (
+            <span className={`${pillBase} border-line bg-sunk text-soft`}>工作区写操作</span>
+          ) : (
+            <span className={`${pillBase} border-line bg-sunk text-soft`}>额外权限申请</span>
+          )}
+        </div>
+      </div>
+
+      {i.reason ? <p className="mt-2 text-[13px] leading-relaxed break-words [overflow-wrap:anywhere] text-soft">{tidyPaths(i.reason)}</p> : null}
+
+      {i.kind === "command" ? (
+        <div className="mt-2.5 space-y-1.5">
+          {i.cwd ? <p className="text-[11.5px] text-mute">执行目录：<span className="font-mono text-soft">{tidyPaths(i.cwd)}</span></p> : null}
+          <pre tabIndex={0} role="group" aria-label="待审批命令" className="thin-scroll max-h-40 overflow-auto rounded-xl border border-line bg-sunk px-3 py-2 font-mono text-xs leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-wrap text-ink">
+            {tidyPaths(i.command)}
+          </pre>
+        </div>
+      ) : null}
+
+      {i.kind === "permissions" && permissionItems.length ? (
+        <div className="mt-2.5 flex min-w-0 flex-wrap gap-1.5">
+          {permissionItems.map((entry, idx) => (
+            <span key={`${entry.key}-${idx}`} className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-lg border border-line bg-sunk px-2.5 py-1 text-xs text-soft">
+              <span className="shrink-0 font-medium text-mute">{entry.key}：</span>
+              <span className="min-w-0 max-w-full font-mono break-words [overflow-wrap:anywhere] text-ink">{entry.value}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+        <button type="button" className={ghost} disabled={busy || switchingModel} onClick={() => void reply(false)}>拒绝</button>
+        {i.kind === "command" && !i.network ? (
+          <button type="button" className={ghost} disabled={busy || switchingModel} onClick={() => void reply(true, "session")}>本次研究不再询问</button>
+        ) : null}
+        <button type="button" className={primary} disabled={busy || switchingModel} onClick={() => void reply(true)}>允许一次</button>
       </div>
     </div>
   )
@@ -126,20 +366,71 @@ export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return false
 }
 
-/** 模型的提问：选项可用数字键选择（焦点不在输入框时），Enter 提交。 */
+/** 模型的提问：顶部横向问题标签 + 极简圆形单选 + 选中自动跳下一未答题，支持数字键选择、Enter 提交与 Esc 取消。 */
 function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "question" }>; keyboard?: boolean }) {
   const [values, setValues] = useState<Record<string, string>>({})
+  const [otherActive, setOtherActive] = useState<Record<string, boolean>>({})
+  const [activeIdx, setActiveIdx] = useState(0)
+  const [collapsed, setCollapsed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const switchingModel = useStore((s) => !!s?.switchingModelThreadIds?.includes(i.threadId))
   const box = useRef<HTMLDivElement>(null)
-  const ready = i.questions.every((q) => values[q.id]?.trim())
+  const otherInputRef = useRef<HTMLInputElement>(null)
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const totalQuestions = i.questions.length
+  const safeIdx = Math.min(Math.max(0, activeIdx), Math.max(0, totalQuestions - 1))
+  const activeQ = i.questions[safeIdx]
+  const answeredCount = i.questions.filter((q) => values[q.id]?.trim()).length
+  const ready = totalQuestions > 0 && answeredCount === totalQuestions && !switchingModel
+
+  const clearAdvanceTimer = () => {
+    if (advanceTimerRef.current !== null) {
+      clearTimeout(advanceTimerRef.current)
+      advanceTimerRef.current = null
+    }
+  }
+  useEffect(() => () => clearAdvanceTimer(), [])
+
+  const findNextUnanswered = (fromIdx: number, nextValues: Record<string, string>): number => {
+    for (let offset = 1; offset < totalQuestions; offset++) {
+      const idx = (fromIdx + offset) % totalQuestions
+      if (!nextValues[i.questions[idx]!.id]?.trim()) return idx
+    }
+    return -1
+  }
+
+  const selectPresetOption = (qId: string, label: string, fromIdx: number) => {
+    clearAdvanceTimer()
+    setSubmitError(null)
+    const nextValues = { ...values, [qId]: label }
+    setValues(nextValues)
+    setOtherActive((prev) => (prev[qId] ? { ...prev, [qId]: false } : prev))
+    if (totalQuestions > 1) {
+      const nextIdx = findNextUnanswered(fromIdx, nextValues)
+      if (nextIdx >= 0 && nextIdx !== fromIdx) {
+        advanceTimerRef.current = setTimeout(() => {
+          advanceTimerRef.current = null
+          setActiveIdx(nextIdx)
+        }, 140)
+      }
+    }
+  }
+
   const submit = async () => {
     if (!ready || busy) return
+    setSubmitError(null)
     setBusy(true)
-    try { await answer(i.id, { kind: "answers", answers: Object.fromEntries(i.questions.map((q) => [q.id, [values[q.id]!]])) }) }
-    finally { setBusy(false) }
+    try {
+      const res = await answer(i.id, { kind: "answers", answers: Object.fromEntries(i.questions.map((q) => [q.id, [values[q.id]!]])) })
+      if (res && !res.ok) setSubmitError(res.error || "提交失败，请重试或取消本次提问。")
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : "提交失败，请重试或取消本次提问。")
+    } finally { setBusy(false) }
   }
   const cancel = async () => {
-    if (busy) return
+    if (busy || switchingModel) return
+    clearAdvanceTimer()
     setBusy(true)
     try { await cancelInteraction(i) }
     finally { setBusy(false) }
@@ -151,65 +442,271 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
     if (el instanceof HTMLTextAreaElement && !el.value.trim()) el.blur()
   }, [keyboard])
   useEffect(() => {
-    if (!keyboard) return
+    if (!keyboard || !activeQ) return
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return
       const el = e.target as HTMLElement | null
       const tag = typeof el?.tagName === "string" ? el.tagName.toUpperCase() : ""
       const inputType = tag === "INPUT" ? ((el as HTMLInputElement).type || "").toLowerCase() : ""
+      if (document.querySelector("[role=dialog], [role=menu], [role=listbox]")) return
+      if (collapsed) return
+      if (e.key === "Escape") {
+        if (isEditableKeyboardTarget(el)) return
+        e.preventDefault()
+        clearAdvanceTimer()
+        setCollapsed(true)
+        return
+      }
       if (isEditableKeyboardTarget(el) || tag === "BUTTON" || tag === "SUMMARY" || tag === "A" || BUTTON_INPUT_TYPES.has(inputType)) return
-      if (document.querySelector("[role=dialog]")) return
-      const q = i.questions.find((x) => !values[x.id]) ?? i.questions.at(-1)!
       if (/^[1-9]$/.test(e.key)) {
         const n = Number(e.key)
-        if (n >= 1 && n <= q.options.length) { e.preventDefault(); setValues((v) => ({ ...v, [q.id]: q.options[n - 1]!.label })) }
+        if (n >= 1 && n <= activeQ.options.length) {
+          e.preventDefault()
+          selectPresetOption(activeQ.id, activeQ.options[n - 1]!.label, safeIdx)
+        }
       } else if (e.key === "Enter" && (box.current?.contains(el) || !el || el === document.body)) {
-        // 焦点在卡片里或页面空白处（刚按数字键选好）时，Enter 直接提交；焦点在别的控件上不抢。
-        e.preventDefault(); void submit()
+        e.preventDefault()
+        if (ready) {
+          clearAdvanceTimer()
+          void submit()
+        } else if (values[activeQ.id]?.trim()) {
+          const nextIdx = findNextUnanswered(safeIdx, values)
+          if (nextIdx >= 0) setActiveIdx(nextIdx)
+        }
       }
     }
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key)
   })
+
+  if (!activeQ) return null
+  const isPackageCard = activeQ.card && (activeQ.id === "approve_packages" || activeQ.card.title === "Python 扩展包安装申请")
+  const isSampleDropCard = activeQ.card && (activeQ.id === "sample_drop_confirm" || activeQ.card.title === "大比例删样确认")
+  const isSpecCard = activeQ.card && activeQ.card.title === "主规格卡"
+  const currentVal = values[activeQ.id] ?? ""
+  const matchesPreset = activeQ.options.some((o) => o.label === currentVal)
+  const isOtherSelected = activeQ.isOther !== false && (!!otherActive[activeQ.id] || (!matchesPreset && !!currentVal))
+
   return (
-    <div ref={box} className="rise flex max-h-[62vh] flex-col rounded-xl border border-accent/40 bg-card p-3 shadow-pop">
-      <div className="thin-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-        {i.questions.map((q) => (
-          <fieldset key={q.id} className="min-w-0">
-            <legend className="text-[13.5px] leading-relaxed font-medium"><span className="mb-0.5 flex items-center gap-1.5 text-xs font-medium text-accent"><CircleHelp size={13} />{q.header || "需要你确认"}</span>{q.card?.title === "主规格卡" && /^请确认这次要估计的主规格/.test(q.question) ? "确认本次估计的主规格" : q.question}</legend>
-            {q.card ? (
-              q.card.title === "主规格卡" && q.card.rows.length > 7 ? <SpecCardView card={q.card} /> : (
-                <dl tabIndex={0} aria-label={q.card.title} className="thin-scroll mt-2 max-h-[22vh] divide-y divide-line overflow-y-auto rounded-lg border border-line bg-sunk text-[13px]">
-                  {q.card.rows.map((r) => <div key={r.label} className="flex gap-3 px-3 py-1.5"><dt className="w-24 shrink-0 text-mute">{r.label}</dt><dd className="min-w-0 flex-1 break-words">{formatCardValue(r.value)}</dd></div>)}
-                </dl>
+    <div ref={box} className="rise flex max-h-[56vh] flex-col rounded-2xl border border-line bg-card shadow-pop">
+      <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 pt-2.5 pb-0">
+        {totalQuestions > 1 ? (
+          <div role="tablist" aria-label="待回答问题" className="thin-scroll flex min-w-0 flex-1 items-center gap-4 overflow-x-auto">
+            {i.questions.map((q, idx) => {
+              const active = idx === safeIdx
+              const done = !!values[q.id]?.trim()
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => { clearAdvanceTimer(); setActiveIdx(idx); setCollapsed(false) }}
+                  className={`relative inline-flex shrink-0 items-center gap-1.5 pb-2.5 text-[13px] transition-colors ${
+                    active ? "font-semibold text-ink" : done ? "text-soft hover:text-ink" : "text-mute hover:text-ink"
+                  }`}
+                >
+                  <span>{q.header || `问题 ${idx + 1}`}</span>
+                  {done && !active ? <Check size={12} aria-hidden className="text-ok" /> : null}
+                  {active ? <span aria-hidden className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-ink" /> : null}
+                </button>
               )
-            ) : null}
-            <div className="mt-2 space-y-1">
-              {q.options.map((o, n) => (
-                <label key={o.label} className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${values[q.id] === o.label ? "border-accent bg-accent-soft" : "border-line hover:bg-hover"}`}>
-                  <input type="radio" name={q.id} className="mt-1 accent-[var(--color-accent)]" checked={values[q.id] === o.label} onChange={() => setValues({ ...values, [q.id]: o.label })} />
-                  <span className="min-w-0 flex-1"><span className="font-medium">{o.label}</span>{o.description ? <span className="block text-[12px] text-soft">{o.description}</span> : null}</span>
-                  {keyboard && n < 9 ? <span aria-hidden className="mt-0.5 hidden sm:block"><Kbd>{n + 1}</Kbd></span> : null}
-                </label>
-              ))}
-              {q.isOther !== false ? (
-                <input aria-label="其他回答" placeholder={q.options.length ? "其他回答" : "输入你的回答"} className="w-full rounded-lg border border-line bg-transparent px-3 py-1.5 text-[13px] outline-none placeholder:text-mute focus:border-accent"
-                  value={q.options.some((o) => o.label === values[q.id]) ? "" : values[q.id] ?? ""} onChange={(e) => setValues({ ...values, [q.id]: e.target.value })}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void submit() } }} />
+            })}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => { if (collapsed) setCollapsed(false) }}
+            className={`min-w-0 flex-1 truncate pb-2.5 text-left text-[13px] font-medium text-soft ${collapsed ? "cursor-pointer hover:text-ink" : "cursor-default"}`}
+          >
+            {activeQ.header || "需要你确认"}
+          </button>
+        )}
+        <div className="mb-2 flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-label={collapsed ? "展开提问" : "收起提问"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "展开提问" : "收起提问"}
+            onClick={() => setCollapsed((v) => !v)}
+            className="grid size-7 place-items-center rounded-lg text-mute transition-colors hover:bg-hover hover:text-ink"
+          >
+            <ChevronDown size={15} aria-hidden className={`transition-transform ${collapsed ? "rotate-180" : ""}`} />
+          </button>
+          <button
+            type="button"
+            aria-label="取消"
+            disabled={busy || switchingModel}
+            title="取消提问并停止本轮研究"
+            onClick={() => void cancel()}
+            className="grid size-7 place-items-center rounded-lg text-mute transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
+          >
+            <X size={15} aria-hidden />
+          </button>
+        </div>
+      </div>
+
+      {!collapsed ? (
+        <>
+          <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-2.5 pb-1.5">
+            <fieldset key={activeQ.id} className="min-w-0">
+              <legend className="w-full text-[14px] leading-relaxed font-semibold break-words [overflow-wrap:anywhere] text-ink">
+                {activeQ.card?.title === "主规格卡" && /^请确认这次要估计的主规格/.test(activeQ.question) ? "确认本次估计的主规格" : activeQ.question}
+              </legend>
+
+              {activeQ.card ? (
+                isSpecCard ? (
+                  <SpecCardView card={activeQ.card} />
+                ) : isPackageCard ? (
+                  <PackageInstallCard card={activeQ.card} />
+                ) : isSampleDropCard ? (
+                  <SampleDropCard card={activeQ.card} />
+                ) : (
+                  <dl tabIndex={0} aria-label={activeQ.card.title} className="thin-scroll mt-2.5 max-h-[22vh] divide-y divide-line overflow-y-auto rounded-xl border border-line bg-sunk/70 text-[13px]">
+                    {activeQ.card.rows.map((r) => (
+                      <div key={r.label} className="flex flex-col gap-0.5 px-3 py-2 sm:flex-row sm:gap-3">
+                        <dt className="shrink-0 text-mute sm:w-24">{r.label}</dt>
+                        <dd className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-ink">{tidyPaths(formatCardValue(r.value))}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )
               ) : null}
+
+              <div className="mt-2 space-y-0.5">
+                {activeQ.options.map((o) => {
+                  const selected = currentVal === o.label && !otherActive[activeQ.id]
+                  const { displayLabel, recommended } = parseOptionRecommended(o.label)
+                  return (
+                    <label
+                      key={o.label}
+                      className={`group flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2 text-[13.5px] transition-colors focus-within:ring-2 focus-within:ring-accent/35 ${
+                        selected
+                          ? "border-ink bg-card"
+                          : "border-transparent hover:bg-hover/65"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name={activeQ.id}
+                        className="sr-only"
+                        checked={selected}
+                        onChange={() => selectPresetOption(activeQ.id, o.label, safeIdx)}
+                      />
+                      <span
+                        aria-hidden
+                        className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${
+                          selected ? "border-ink bg-card" : "border-line-strong bg-card group-hover:border-soft"
+                        }`}
+                      >
+                        {selected ? <span className="size-2 rounded-full bg-ink" /> : null}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-1.5 font-medium break-words [overflow-wrap:anywhere] text-ink">
+                          <span>{displayLabel}</span>
+                          {recommended ? (
+                            <span className="inline-flex shrink-0 items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                              推荐
+                            </span>
+                          ) : null}
+                        </span>
+                        {o.description ? <span className="mt-0.5 block text-[12.5px] leading-snug break-words [overflow-wrap:anywhere] text-soft">{o.description}</span> : null}
+                      </span>
+                    </label>
+                  )
+                })}
+                {activeQ.isOther !== false ? (
+                  <div
+                    onClick={() => {
+                      clearAdvanceTimer()
+                      setOtherActive((prev) => ({ ...prev, [activeQ.id]: true }))
+                      if (matchesPreset && !otherActive[activeQ.id]) setValues((prev) => ({ ...prev, [activeQ.id]: "" }))
+                      setTimeout(() => otherInputRef.current?.focus(), 0)
+                    }}
+                    className={`flex cursor-text items-center gap-3 rounded-xl border px-3.5 py-2 text-[13.5px] transition-colors focus-within:border-ink ${
+                      isOtherSelected ? "border-ink bg-card" : "border-transparent hover:bg-hover/65"
+                    }`}
+                  >
+                    <span
+                      aria-hidden
+                      className={`grid size-4 shrink-0 place-items-center rounded-full border ${
+                        isOtherSelected ? "border-ink bg-card" : "border-line-strong bg-card"
+                      }`}
+                    >
+                      {isOtherSelected ? <span className="size-2 rounded-full bg-ink" /> : null}
+                    </span>
+                    <input
+                      ref={otherInputRef}
+                      aria-label="其他回答"
+                      placeholder={activeQ.options.length ? "其他" : "输入你的回答"}
+                      className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:font-medium placeholder:text-ink/75"
+                      value={matchesPreset && !otherActive[activeQ.id] ? "" : currentVal}
+                      onFocus={() => {
+                        clearAdvanceTimer()
+                        setOtherActive((prev) => ({ ...prev, [activeQ.id]: true }))
+                        if (matchesPreset && !otherActive[activeQ.id]) setValues((prev) => ({ ...prev, [activeQ.id]: "" }))
+                      }}
+                      onChange={(e) => {
+                        setSubmitError(null)
+                        setOtherActive((prev) => ({ ...prev, [activeQ.id]: true }))
+                        setValues((prev) => ({ ...prev, [activeQ.id]: e.target.value }))
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                          e.preventDefault()
+                          if (ready) void submit()
+                          else if (values[activeQ.id]?.trim()) {
+                            const nextIdx = findNextUnanswered(safeIdx, values)
+                            if (nextIdx >= 0) setActiveIdx(nextIdx)
+                          }
+                        }
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            </fieldset>
+          </div>
+          <div className="shrink-0 space-y-1.5 px-4 pt-1.5 pb-2.5">
+            {submitError ? (
+              <p role="alert" data-testid="question-submit-error" className="rounded-lg border border-bad/35 bg-bad/8 px-3 py-1.5 text-[12px] text-bad">
+                {submitError}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              aria-label="提交回答"
+              disabled={!ready || busy || switchingModel}
+              onClick={() => { clearAdvanceTimer(); void submit() }}
+              className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-[13px] font-medium transition-colors ${
+                ready && !busy && !switchingModel
+                  ? "border-ink bg-ink text-bg hover:opacity-90"
+                  : "border-line bg-sunk/70 text-mute"
+              }`}
+            >
+              <span>提交回答</span>
+              {totalQuestions > 1 ? <span aria-hidden className="num text-[12px] opacity-75">{answeredCount}/{totalQuestions}</span> : null}
+            </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-mute">
+              {keyboard ? <span className="inline-flex items-center gap-1"><kbd className="font-mono text-[11px]">Esc</kbd><span>收起</span></span> : <span />}
+              <ThreadModelSwitcher threadId={i.threadId} />
             </div>
-          </fieldset>
-        ))}
-      </div>
-      <div className="mt-2.5 flex shrink-0 items-center justify-end gap-2 border-t border-line pt-2.5">
-        <button type="button" className={ghost} disabled={busy} title="取消提问并停止本轮研究" onClick={() => void cancel()}>取消</button>
-        <button type="button" className={primary} disabled={!ready || busy} onClick={() => void submit()}>提交回答</button>
-      </div>
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }
 
+const RECOMMENDED_SUFFIX_RE = /^(.*?)\s*(?:\(Recommended\)|（推荐）|\(推荐\))\s*$/i
+
+export function parseOptionRecommended(label: string): { displayLabel: string; recommended: boolean } {
+  const m = RECOMMENDED_SUFFIX_RE.exec(label)
+  if (m && m[1]!.trim()) return { displayLabel: m[1]!.trim(), recommended: true }
+  return { displayLabel: label, recommended: false }
+}
+
 export function InteractionCard({ i, keyboard = true }: { i: Interaction; keyboard?: boolean }) {
-  const readOnly = useStore((s) => s.readOnlyDemo)
+  const readOnly = useStore((s) => s?.readOnlyDemo)
   if (readOnly) return (
     <section aria-label="录制时的确认" className="rounded-xl border border-line bg-card p-3.5 text-[13px]">
       <p className="mb-1 text-xs font-medium text-accent">录制时的确认 · 预设回答</p>

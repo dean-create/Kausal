@@ -1,0 +1,49 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b16_firm_energy_tfp_fe",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "real-data",
+  "split": "core",
+  "canary": false,
+  "title": "上市公司单位产出能耗强度对 TFP_LP 的个体+年份双向固定效应估计",
+  "methods": [
+    "panel_merge",
+    "feols",
+    "crv1"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "上市公司-全要素生产率1999-2023年.xlsx",
+      "path": "data/上市公司-全要素生产率1999-2023年.xlsx",
+      "sha256": "d1432ae58926d21a22b5f5cf77d6ed8ba66437380c84bfbf76796a21def20219",
+      "read_spec": {
+        "sheet": "Sheet1",
+        "textColumns": [
+          "证券代码"
+        ]
+      }
+    },
+    {
+      "name": "上市公司能源消耗数据（2007-2022）.xlsx",
+      "path": "data/上市公司能源消耗数据（2007-2022）.xlsx",
+      "sha256": "be620a22053b653b85f26ccc1af4376ea5f6de22775d2803e60d768a898d3684",
+      "read_spec": {
+        "sheet": "Sheet1"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_b16_firm_energy_tfp_fe/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

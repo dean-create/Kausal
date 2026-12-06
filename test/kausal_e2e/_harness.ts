@@ -26,12 +26,17 @@ import type {
 export const REPO_ROOT = path.resolve(import.meta.dir, "../..")
 export const KSH_ROOT = path.join(REPO_ROOT, "killstata_harness")
 export const REAL_HOME = homedir()
+
+function resolveExistingHomeSubdir(...subpath: string[]): string {
+  const preferred = path.join(REAL_HOME, ".kausal", ...subpath)
+  if (existsSync(preferred)) return preferred
+  return path.join(REAL_HOME, ".killstata-harness", ...subpath)
+}
+
 export const PYTHON_BIN =
   process.env.KAUSAL_PYTHON ??
   process.env.KILLSTATA_PYTHON ??
-  path.join(
-    REAL_HOME,
-    ".killstata-harness",
+  resolveExistingHomeSubdir(
     "runtime",
     process.platform === "win32" ? "venv/Scripts/python.exe" : "venv/bin/python",
   )
@@ -62,6 +67,11 @@ const STRIPPED_LLM_ENV_KEYS = [
   "DEEPSEEK_API_KEY",
   "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "GEMINI_API_KEY",
+  "GOOGLE_API_KEY",
+  "GOOGLE_GENERATIVE_AI_API_KEY",
+  "OPENROUTER_API_KEY",
   "DASHSCOPE_API_KEY",
   "ALIBABA_API_KEY",
   "ARK_API_KEY",
@@ -239,7 +249,7 @@ export function createIsolatedSandbox(
   env.TMP = tmpDir
   env.TEMP = tmpDir
 
-  const realRuntimeDir = path.join(REAL_HOME, ".killstata-harness", "runtime")
+  const realRuntimeDir = resolveExistingHomeSubdir("runtime")
   if (existsSync(realRuntimeDir)) {
     env.KAUSAL_RUNTIME_DIR = realRuntimeDir
     env.KILLSTATA_RUNTIME_DIR = realRuntimeDir
@@ -248,7 +258,7 @@ export function createIsolatedSandbox(
     env.KAUSAL_PYTHON = PYTHON_BIN
     env.KILLSTATA_PYTHON = PYTHON_BIN
   }
-  const realBrowsersDir = path.join(REAL_HOME, ".killstata-harness", "browsers")
+  const realBrowsersDir = resolveExistingHomeSubdir("browsers")
   if (existsSync(realBrowsersDir)) {
     env.PLAYWRIGHT_BROWSERS_PATH = realBrowsersDir
   }
@@ -942,25 +952,30 @@ export function detectChromiumExecutable(): string | undefined {
   if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) {
     return process.env.CHROME_PATH
   }
-  const browsersBase =
+  const candidates =
     process.env.PLAYWRIGHT_BROWSERS_PATH &&
     existsSync(process.env.PLAYWRIGHT_BROWSERS_PATH)
-      ? process.env.PLAYWRIGHT_BROWSERS_PATH
-      : path.join(REAL_HOME, ".killstata-harness", "browsers")
-  if (!existsSync(browsersBase)) return undefined
-  const dirs = readdirSync(browsersBase)
-    .filter((name) => name.startsWith("chromium-"))
-    .sort()
-    .reverse()
-  for (const dir of dirs) {
-    for (const rel of [
-      "chrome-mac/Chromium.app/Contents/MacOS/Chromium",
-      "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium",
-      "chrome-linux/chrome",
-      "chrome-win/chrome.exe",
-    ]) {
-      const candidate = path.join(browsersBase, dir, rel)
-      if (existsSync(candidate)) return candidate
+      ? [process.env.PLAYWRIGHT_BROWSERS_PATH]
+      : [
+          path.join(REAL_HOME, ".kausal", "browsers"),
+          path.join(REAL_HOME, ".killstata-harness", "browsers"),
+        ]
+  for (const browsersBase of candidates) {
+    if (!existsSync(browsersBase)) continue
+    const dirs = readdirSync(browsersBase)
+      .filter((name) => name.startsWith("chromium-"))
+      .sort()
+      .reverse()
+    for (const dir of dirs) {
+      for (const rel of [
+        "chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+        "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium",
+        "chrome-linux/chrome",
+        "chrome-win/chrome.exe",
+      ]) {
+        const candidate = path.join(browsersBase, dir, rel)
+        if (existsSync(candidate)) return candidate
+      }
     }
   }
   return undefined
@@ -974,6 +989,43 @@ export type AuthedBrowserSession = {
   consoleErrors: string[]
   pageErrors: string[]
   close: () => Promise<void>
+}
+
+let sharedHeadlessBrowser: Browser | null = null
+let sharedHeadlessBrowserSyncKill: (() => void) | null = null
+
+const CHROMIUM_LAUNCH_ARGS = ["--disable-gpu", "--use-gl=swiftshader"]
+
+async function closeSharedHeadlessBrowser(): Promise<void> {
+  const b = sharedHeadlessBrowser
+  sharedHeadlessBrowser = null
+  if (sharedHeadlessBrowserSyncKill) {
+    activeSyncCleanups.delete(sharedHeadlessBrowserSyncKill)
+    sharedHeadlessBrowserSyncKill = null
+  }
+  if (!b) return
+  const winner = await Promise.race([
+    b.close().then(() => "closed" as const).catch(() => "closed" as const),
+    Bun.sleep(5_000).then(() => "timeout" as const),
+  ])
+  if (winner === "timeout") {
+    try {
+      const proc = (b as unknown as { process?: () => { kill?: (sig?: string) => void } | null }).process?.()
+      proc?.kill?.("SIGKILL")
+    } catch {
+      // Ignore if already exited
+    }
+  }
+}
+
+try {
+  // Register synchronously at module load time when running inside bun:test
+  const bunTest = require("bun:test") as { afterAll?: (fn: () => void | Promise<void>) => void }
+  bunTest.afterAll?.(async () => {
+    await closeSharedHeadlessBrowser()
+  })
+} catch {
+  // Not running inside bun:test; process exit hook still cleans up
 }
 
 export async function launchAuthedBrowser(
@@ -995,7 +1047,7 @@ export async function launchAuthedBrowser(
   const executablePath = detectChromiumExecutable()
   if (!executablePath) {
     throw new Error(
-      `Chromium executable not found under ${path.join(REAL_HOME, ".killstata-harness", "browsers")}`,
+      `Chromium executable not found under ${path.join(REAL_HOME, ".kausal", "browsers")} or ${path.join(REAL_HOME, ".killstata-harness", "browsers")}`,
     )
   }
 
@@ -1004,16 +1056,58 @@ export async function launchAuthedBrowser(
       launch: (options: {
         executablePath: string
         headless: boolean
+        args?: string[]
       }) => Promise<Browser>
     }
   }
-  const browser = await pw.chromium.launch({
-    executablePath,
-    headless: opts.headless ?? true,
-  })
+  const headless = opts.headless ?? true
+  const ensureSharedHeadless = async (): Promise<Browser> => {
+    if (!sharedHeadlessBrowser || !sharedHeadlessBrowser.isConnected()) {
+      await closeSharedHeadlessBrowser()
+      sharedHeadlessBrowser = await pw.chromium.launch({
+        executablePath,
+        headless: true,
+        args: CHROMIUM_LAUNCH_ARGS,
+      })
+      const spawned = sharedHeadlessBrowser
+      const syncKill = () => {
+        try {
+          const proc = (spawned as unknown as { process?: () => { kill?: (sig?: string) => void } | null }).process?.()
+          proc?.kill?.("SIGKILL")
+        } catch {
+          // Ignore if already exited
+        }
+      }
+      sharedHeadlessBrowserSyncKill = syncKill
+      activeSyncCleanups.add(syncKill)
+    }
+    return sharedHeadlessBrowser
+  }
 
+  let browser: Browser = headless
+    ? await ensureSharedHeadless()
+    : await pw.chromium.launch({
+        executablePath,
+        headless: false,
+        args: CHROMIUM_LAUNCH_ARGS,
+      })
+
+  let context: BrowserContext | null = null
   const close = async () => {
     activeAsyncCleanups.delete(close)
+    if (headless) {
+      const ctx = context
+      context = null
+      if (!ctx) return
+      const winner = await Promise.race([
+        ctx.close().then(() => "closed" as const).catch(() => "closed" as const),
+        Bun.sleep(5_000).then(() => "timeout" as const),
+      ])
+      if (winner === "timeout") {
+        await closeSharedHeadlessBrowser()
+      }
+      return
+    }
     const winner = await Promise.race([
       browser.close().then(() => "closed" as const).catch(() => "closed" as const),
       Bun.sleep(5_000).then(() => "timeout" as const),
@@ -1029,10 +1123,32 @@ export async function launchAuthedBrowser(
   }
   activeAsyncCleanups.add(close)
 
+  const createIsolatedContext = async (targetBrowser: Browser): Promise<BrowserContext> => {
+    const contextOpts = { viewport: opts.viewport ?? { width: 1360, height: 860 } }
+    if (!headless) return targetBrowser.newContext(contextOpts)
+    let timedOut = false
+    const result = await Promise.race([
+      targetBrowser.newContext(contextOpts),
+      Bun.sleep(10_000).then(() => {
+        timedOut = true
+        return null
+      }),
+    ])
+    if (timedOut || !result) {
+      throw new Error("shared browser newContext timed out")
+    }
+    return result
+  }
+
   try {
-    const context = await browser.newContext({
-      viewport: opts.viewport ?? { width: 1360, height: 860 },
-    })
+    try {
+      context = await createIsolatedContext(browser)
+    } catch (firstErr) {
+      if (!headless) throw firstErr
+      await closeSharedHeadlessBrowser()
+      browser = await ensureSharedHeadless()
+      context = await createIsolatedContext(browser)
+    }
     if (opts.cookie) {
       const eq = opts.cookie.indexOf("=")
       if (eq > 0) {
@@ -1061,7 +1177,7 @@ export async function launchAuthedBrowser(
       timeout: 30_000,
     })
     await page
-      .waitForLoadState("networkidle", { timeout: 10_000 })
+      .waitForLoadState("domcontentloaded", { timeout: 10_000 })
       .catch(() => {})
 
     return {

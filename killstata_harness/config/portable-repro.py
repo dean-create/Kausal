@@ -145,7 +145,7 @@ def role(name, version=1, arci=False):
     if name in ("__main__.py", "reproduce.py"): return "bootstrap"
     if version == 3:
         if name in ("README.md", "source/code-manifest.json", "source/run.json"): return "metadata"
-        if name.startswith("source/inputs/"): return "input"
+        if name.startswith("source/inputs/") or name.startswith("source/workdir/"): return "input"
         if name.startswith("source/code/"): return "code"
         if name.startswith("source/outputs-code/"): return "script"
         if name.startswith("expected/"): return "expected"
@@ -264,11 +264,11 @@ def script_bindings(manifest, content):
     actual_expected_entries = {name for name in content if name.startswith("expected/")}
     need(actual_expected_entries == expected_entries)
 
-    input_entries = {name for name in content if name.startswith("source/inputs/")}
+    input_entries = {name for name in content if name.startswith("source/inputs/") or name.startswith("source/workdir/")}
     for name in input_entries:
-        rel = name.removeprefix("source/inputs/")
+        rel = name.removeprefix("source/inputs/") if name.startswith("source/inputs/") else name.removeprefix("source/workdir/")
         relative(rel)
-        if rel.startswith(".ks-meta/") and rel.endswith(".read.json"):
+        if name.startswith("source/inputs/") and rel.startswith(".ks-meta/") and rel.endswith(".read.json"):
             parse(content[name])
 
     metadata_entries = {name for name in content if name in ("README.md", "source/code-manifest.json", "source/run.json")}
@@ -533,11 +533,13 @@ def report_bindings(manifest, content):
     relative(model["path"])
     need(model["role"] in ("main", "robustness", "exploratory"))
     need(fingerprint({key: model[key] for key in ("sha256", "bytes")}) == {key: manifest["expected"][0][key] for key in ("sha256", "bytes")})
-    options = fields(record["options"], "title interpretation limitations precision uncertainty stars")
+    need(type(record["options"]) is dict)
+    options = fields(record["options"], "title interpretation limitations precision uncertainty stars" + (" preset" if "preset" in record["options"] else ""))
     report_text(options["title"], 500, True)
     for key in ("interpretation", "limitations"): report_text(options[key], 100000)
-    need(type(options["precision"]) is int and 0 <= options["precision"] <= 12 and options["uncertainty"] in ("se", "ci") and type(options["stars"]) is bool)
-    if arci: need(options["uncertainty"] == "ci" and options["stars"] is False and model["role"] == "main")
+    preset = options.get("preset", "default")
+    need(type(options["precision"]) is int and 0 <= options["precision"] <= 12 and options["uncertainty"] in ("se", "ci", "t") and type(options["stars"]) is bool and preset in ("default", "ej_zh", "glsj_zh", "aer", "qje", "jpe"))
+    if arci: need(options["uncertainty"] == "ci" and options["stars"] is False and preset == "default" and model["role"] == "main")
     renderer = fields(parse(content["report/renderer-manifest.json"]), "schema version workspaceId reportId origin digest files")
     need(renderer["schema"] == "killstata_report_renderer" and type(renderer["version"]) is int and renderer["version"] == 1 and renderer["workspaceId"] == manifest["workspaceId"] and renderer["reportId"] == header["id"] and renderer["origin"] == header["rendererOrigin"] and renderer["digest"] == header["rendererDigest"])
     need(type(renderer["files"]) is list and 1 <= len(renderer["files"]) <= 512)
@@ -661,10 +663,14 @@ def _run_script_archive(file, output, manifest, content, original, entrypoint):
         record["environment"] = script_environment(manifest["environment"], content["source/code/requirements.lock"])
         workspace = output / "workspace" / manifest["workspaceId"]
         inputs_dir = workspace / "inputs"; inputs_dir.mkdir(parents=True, mode=0o700)
+        has_workdir = any(name.startswith("source/workdir/") for name in content)
+        workdir_dir = workspace / "workdir"
+        if has_workdir: workdir_dir.mkdir(parents=True, mode=0o700)
         outputs_dir = workspace / "outputs"; outputs_dir.mkdir(parents=True, mode=0o700)
         code_dir = workspace / "code"; code_dir.mkdir(parents=True, mode=0o700)
         for name, raw in content.items():
             if name.startswith("source/inputs/"): save(inputs_dir / name.removeprefix("source/inputs/"), raw)
+            elif name.startswith("source/workdir/"): save(workdir_dir / name.removeprefix("source/workdir/"), raw)
             elif name.startswith("source/code/"): save(code_dir / name.removeprefix("source/code/"), raw)
             elif name.startswith("source/outputs-code/"): save(outputs_dir / name.removeprefix("source/outputs-code/"), raw)
         def check():

@@ -80,8 +80,9 @@ def _supported(result: Any, model: Any) -> bool:
     from importlib.metadata import version
     from statsmodels.regression.linear_model import OLS, OLSResults, RegressionResultsWrapper
     from patsy.design_info import DesignInfo
+    from .save_result import _version_at_least
 
-    return (version("statsmodels") == "0.15.0"
+    return (_version_at_least(version("statsmodels"), (0, 15, 0))
             and type(model.data.model_spec) is DesignInfo
             and type(result) is RegressionResultsWrapper
             and type(result._results) is OLSResults and type(model) is OLS
@@ -110,7 +111,8 @@ def _lookup_model_sample(result: Any) -> dict | None:
             return None
         if _mathematics(result) != binding.mathematics:
             return None
-        return {"library": "statsmodels", "library_version": "0.15.0", "entrypoint": "fit_statsmodels_ols",
+        from importlib.metadata import version
+        return {"library": "statsmodels", "library_version": version("statsmodels"), "entrypoint": "fit_statsmodels_ols",
                 "components": [dict(zip(("column", "source_ref", "namespace"), component)) for component in binding.components],
                 "input": dict(binding.input_summary), "used": dict(binding.used_summary)}
     except Exception:  # 绑定是辅助证据；对象改动/提取失败不改变原生结果。
@@ -207,8 +209,9 @@ def _panel_design(result: Any, model: Any, count: int) -> tuple:
     from importlib.metadata import version
     from linearmodels.panel.model import PanelOLS
     from linearmodels.panel.results import PanelEffectsResults
+    from .save_result import _version_at_least
 
-    if version("linearmodels") != "7.0" or type(result) is not PanelEffectsResults or type(model) is not PanelOLS or result.model is not model:
+    if not _version_at_least(version("linearmodels"), (7, 0)) or type(result) is not PanelEffectsResults or type(model) is not PanelOLS or result.model is not model:
         raise ValueError("unsupported panel result")
     if isinstance(result.nobs, (bool, np.bool_)) or not isinstance(result.nobs, Real) or not math.isfinite(result.nobs) or result.nobs != count:
         raise ValueError("panel row count mismatch")
@@ -251,7 +254,8 @@ def _lookup_panel_sample(result: Any, binding: _PanelSampleBinding) -> dict | No
         pd.testing.assert_index_equal(current[3], frozen[3], exact=True)
     if _panel_mathematics(result) != binding.mathematics:
         return None
-    return {"library": "linearmodels", "library_version": "7.0", "entrypoint": "fit_linearmodels_panel",
+    from importlib.metadata import version
+    return {"library": "linearmodels", "library_version": version("linearmodels"), "entrypoint": "fit_linearmodels_panel",
             "components": [dict(zip(("column", "source_ref", "namespace"), component)) for component in binding.components],
             "input": dict(binding.input_summary), "used": dict(binding.used_summary)}
 

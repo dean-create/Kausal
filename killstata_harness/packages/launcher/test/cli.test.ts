@@ -26,7 +26,7 @@ test("Node消费端无全局Bun仍可显示帮助与版本", () => {
   expect(helpText).not.toContain("KillStata")
   expect(helpText).not.toContain("开发预览")
   expect(helpText).not.toContain("此本地包未发布")
-  const version = run(["--version"]); expect(version.exitCode).toBe(0); expect(version.stdout.toString().trim()).toBe("0.2.0-beta.1")
+  const version = run(["--version"]); expect(version.exitCode).toBe(0); expect(version.stdout.toString().trim()).toBe("0.2.1")
 })
 test("坏输入在创建目录前拒绝且错误不泄露环境密钥", () => {
   const install = path.join(base, "not-created")

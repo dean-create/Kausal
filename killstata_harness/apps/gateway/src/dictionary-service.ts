@@ -54,7 +54,10 @@ export class DictionaryService {
     return profile
   }
   async proposals(input: string) {
-    const binding = dictionaryBindingOf(this.requireReady(await this.profile(input))), active = readDictionary(this.w, binding), result = listDictionaryProposals(this.w, binding)
+    const readyProfile = this.requireReady(await this.profile(input))
+    const binding = dictionaryBindingOf(readyProfile)
+    const active = readDictionary(this.w, binding, { variableLabels: readyProfile.profile.variableLabels })
+    const result = listDictionaryProposals(this.w, binding)
     return { schema: "killstata_data_dictionary_proposals", version: 1, binding, revision: active.revision, dictionaryDigest: active.digest, ...result } satisfies DataDictionaryProposalsResponse
   }
   async proposal(input: string, id: string) {
@@ -74,14 +77,14 @@ export class DictionaryService {
         await Bun.sleep(100); this.check(context); query = new URLSearchParams({ jobId: profile.jobId })
       }
     }
-    const readyProfile = await ready(request.inputName), binding = dictionaryBindingOf(readyProfile), active = readDictionary(this.w, binding)
+    const readyProfile = await ready(request.inputName), binding = dictionaryBindingOf(readyProfile), opts = { variableLabels: readyProfile.profile.variableLabels }, active = readDictionary(this.w, binding, opts)
     if (request.action === "read") {
       observation.verify()
       const suggestions = suggestDictionaryFromMemory(this.w, binding, readyProfile.profile.columns ?? [])
       return projectDictionaryForModel(active, request.columns, { profile: readyProfile.profile, suggestions })
     }
     const expected = () => {
-      const current = readDictionary(this.w, binding)
+      const current = readDictionary(this.w, binding, opts)
       if (binding.inputSHA256 !== request.expectedInputSHA256 || binding.readSpecHash !== request.expectedReadSpecHash || current.revision !== request.baseRevision || current.digest !== request.expectedDictionaryDigest) throw new DataDictionaryError("dictionary_conflict")
     }
     expected()
@@ -92,7 +95,7 @@ export class DictionaryService {
       relations!.push({ other, columns: relation.columns, otherColumns: relation.otherColumns, meaning: relation.meaning, note: relation.note })
     }
     observation.verify(); expected()
-    const proposal = proposeDictionary(this.w, binding, request.baseRevision, request.changes, relations)
+    const proposal = proposeDictionary(this.w, binding, request.baseRevision, request.changes, relations, opts)
     this.proposed({ inputName: binding.inputName, proposalId: proposal.id, baseRevision: proposal.baseRevision, digest: proposal.digest })
     return { schema: "killstata_data_dictionary_proposal_receipt", version: 1, id: proposal.id, source: proposal.source, inputName: binding.inputName, inputSHA256: binding.inputSHA256, readSpecHash: binding.readSpecHash, baseRevision: proposal.baseRevision, digest: proposal.digest, changeCount: proposal.changes.length, relationCount: proposal.relations?.length ?? 0, note: "模型建议已保存，用户字典未改变；需要用户选择并保存后才成为用户声明。" }
   }
@@ -102,8 +105,8 @@ export class DictionaryService {
 export async function readExistingDictionary(workspaceId: string, w: WorkspacePaths, input: string, options: { calculatorFingerprint?: () => string } = {}) {
   const profile = await readExistingDataProfile(workspaceId, w, input, options)
   if (!profile) return null
-  const binding = dictionaryBindingOf(profile.response), dictionary = readDictionary(w, binding), identity = JSON.stringify(dictionary)
-  return { profile, dictionary, assertCurrent: async () => { await profile.assertCurrent(); if (JSON.stringify(readDictionary(w, binding)) !== identity) throw new DataDictionaryError("dictionary_conflict") } }
+  const binding = dictionaryBindingOf(profile.response), opts = { variableLabels: profile.response.profile.variableLabels }, dictionary = readDictionary(w, binding, opts), identity = JSON.stringify(dictionary)
+  return { profile, dictionary, assertCurrent: async () => { await profile.assertCurrent(); if (JSON.stringify(readDictionary(w, binding, opts)) !== identity) throw new DataDictionaryError("dictionary_conflict") } }
 }
 
 export function inspectDictionaryWithProfile(w: WorkspacePaths, dictionary: DataDictionarySnapshot, profile: DataProfileProjection) {

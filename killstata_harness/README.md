@@ -1,6 +1,6 @@
 # Kausal
 
-面向实证研究者的本机 Web 工作台（`0.2.0-beta.1`），基于 [Codex](https://github.com/openai/codex) App Server。浏览器 → Gateway → `codex app-server` → 模型适配层 → 国产与本地模型。
+面向实证研究者的本机 Web 工作台（`0.2.1`），基于 [Codex](https://github.com/openai/codex) App Server。浏览器 → Gateway → `codex app-server` → 模型适配层 → 国产与本地模型。
 
 ## 快速开始
 

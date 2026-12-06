@@ -17,7 +17,7 @@ import statsmodels.api as sm
 import statsmodels.stats.sandwich_covariance as sw
 
 from .errors import EngineError
-from .managed_fit import _specification
+from .managed_fit import _specification, _version_at_least
 from .research_identity import _canonical_json
 from .result_schema import read_result_bytes
 
@@ -646,8 +646,8 @@ def _verify_frame(frame, metadata, record, *, verification_id, checks):
     checks = _request(verification_id, checks)
     report = _report(metadata, verification_id)
     roles, model = _specification(metadata["spec"])
-    if (metadata["fit"]["library"] != "pyfixest" or metadata["fit"]["library_version"] != "0.60.0"
-            or model["weights"] is not None or len(roles["fixedEffects"]) > 2 or version("statsmodels") != "0.15.0"):
+    if (metadata["fit"]["library"] != "pyfixest" or not _version_at_least(metadata["fit"]["library_version"], (0, 60, 0))
+            or model["weights"] is not None or len(roles["fixedEffects"]) > 2 or not _version_at_least(version("statsmodels"), (0, 15, 0))):
         report["executionOutcome"] = "not_applicable"
         report["items"].append(_item("reference", "identity", None, None, status="not_applicable", reason="unsupported_model_or_reference_version"))
         return _not_run(report, checks, "unsupported_model_or_reference_version")

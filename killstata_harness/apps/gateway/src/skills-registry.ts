@@ -1,0 +1,762 @@
+// 技能注册表：管理内置核心技能、精选技能、自定义/GitHub 导入技能及只读外部技能同步。
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
+import path from "node:path"
+import { unzipSync } from "fflate"
+import type {
+  SkillDetailView,
+  SkillImportGithubRequest,
+  SkillImportLocalRequest,
+  SkillsCatalogView,
+  SkillScope,
+  SkillSourceKind,
+  SkillSummary,
+  SkillToggleRequest,
+  SkillUpsertRequest,
+  ThreadProfile,
+} from "../../../packages/contract/src"
+import { paths } from "./config"
+import { defaultRoots, isPathInside, type LocalRoots } from "./local-files"
+import type { WorkspacePaths } from "./workspaces"
+
+export class SkillRegistryError extends Error {
+  constructor(readonly status: number, message: string, readonly code?: string) {
+    super(message)
+  }
+}
+
+export const SKILL_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,62}$/i
+export const CURATED_SKILL_REPOS: Readonly<Record<string, string>> = {
+  "stata-to-python": "kausal-curated/stata-to-python",
+  "econ-writing": "kausal-curated/econ-writing",
+  "referee-audit": "kausal-curated/referee-audit",
+  "causal-mixtape": "kausal-curated/causal-mixtape",
+  reporting: "kausal-curated/reporting",
+}
+
+const MAX_IMPORT_FILES = 20
+const MAX_IMPORT_BYTES = 512 * 1024
+const GITHUB_FETCH_TIMEOUT_MS = 15_000
+const TEXT_EXTS = new Set([".md", ".txt", ".json", ".yaml", ".yml", ".py", ".r", ".do", ".toml", ".csv", ".tsv", ".sh", ".js", ".ts"])
+
+export type SkillsGlobalConfig = {
+  version: 1
+  syncExternalDirs: boolean
+  disabled: Record<string, boolean> // true 表示禁用
+}
+
+export type SkillsWorkspaceConfig = {
+  version: 1
+  overrides: Record<string, boolean> // true = 启用, false = 禁用
+}
+
+type SkillMetaFile = {
+  source?: "custom" | "github"
+  originUrl?: string
+  originRepo?: string
+}
+
+export type ResolvedSkillEntry = SkillSummary & {
+  dir: string
+  skillMdPath: string
+}
+
+export type SkillRegistryPaths = {
+  dataDir?: string
+  skillsDir?: string
+  extraSkillsDir?: string
+  roots?: LocalRoots
+}
+
+function getDataDir(opts?: SkillRegistryPaths): string {
+  return opts?.dataDir ?? paths.data
+}
+
+function getBuiltinSkillsDir(opts?: SkillRegistryPaths): string {
+  return opts?.skillsDir ?? paths.skills
+}
+
+function getExtraSkillsDir(opts?: SkillRegistryPaths): string {
+  return opts?.extraSkillsDir ?? paths.extraSkills
+}
+
+function globalConfigPath(opts?: SkillRegistryPaths): string {
+  return path.join(getDataDir(opts), "skills-config.json")
+}
+
+function workspaceConfigPath(w: WorkspacePaths): string {
+  return path.join(w.root, "skills-workspace.json")
+}
+
+function customSkillsRoot(scope: SkillScope, w?: WorkspacePaths | null, opts?: SkillRegistryPaths): string {
+  if (scope === "workspace") {
+    if (!w) throw new SkillRegistryError(400, "工作区级技能需要指定工作区")
+    return path.join(w.root, "custom-skills")
+  }
+  return path.join(getDataDir(opts), "custom-skills")
+}
+
+function writePrivateJson(filePath: string, data: unknown) {
+  mkdirSync(path.dirname(filePath), { recursive: true })
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`
+  writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 })
+  try { chmodSync(tmp, 0o600) } catch {}
+  renameSync(tmp, filePath)
+  try { chmodSync(filePath, 0o600) } catch {}
+}
+
+export function readSkillsGlobalConfig(opts?: SkillRegistryPaths): SkillsGlobalConfig {
+  const file = globalConfigPath(opts)
+  try {
+    if (!existsSync(file)) return { version: 1, syncExternalDirs: false, disabled: {} }
+    const raw = JSON.parse(readFileSync(file, "utf8"))
+    const syncExternalDirs = raw?.syncExternalDirs === true
+    const disabled: Record<string, boolean> = {}
+    if (raw?.disabled && typeof raw.disabled === "object" && !Array.isArray(raw.disabled)) {
+      for (const [k, v] of Object.entries(raw.disabled)) {
+        if (SKILL_NAME_RE.test(k) && v === true) disabled[k] = true
+      }
+    }
+    return { version: 1, syncExternalDirs, disabled }
+  } catch {
+    return { version: 1, syncExternalDirs: false, disabled: {} }
+  }
+}
+
+export function writeSkillsGlobalConfig(cfg: SkillsGlobalConfig, opts?: SkillRegistryPaths): SkillsGlobalConfig {
+  const clean: SkillsGlobalConfig = {
+    version: 1,
+    syncExternalDirs: Boolean(cfg.syncExternalDirs),
+    disabled: Object.fromEntries(Object.entries(cfg.disabled).filter(([k, v]) => SKILL_NAME_RE.test(k) && v === true)),
+  }
+  writePrivateJson(globalConfigPath(opts), clean)
+  return clean
+}
+
+export function readSkillsWorkspaceConfig(w?: WorkspacePaths | null): SkillsWorkspaceConfig {
+  if (!w) return { version: 1, overrides: {} }
+  const file = workspaceConfigPath(w)
+  try {
+    if (!existsSync(file)) return { version: 1, overrides: {} }
+    const raw = JSON.parse(readFileSync(file, "utf8"))
+    const overrides: Record<string, boolean> = {}
+    if (raw?.overrides && typeof raw.overrides === "object" && !Array.isArray(raw.overrides)) {
+      for (const [k, v] of Object.entries(raw.overrides)) {
+        if (SKILL_NAME_RE.test(k) && typeof v === "boolean") overrides[k] = v
+      }
+    }
+    return { version: 1, overrides }
+  } catch {
+    return { version: 1, overrides: {} }
+  }
+}
+
+export function writeSkillsWorkspaceConfig(w: WorkspacePaths, cfg: SkillsWorkspaceConfig): SkillsWorkspaceConfig {
+  const clean: SkillsWorkspaceConfig = {
+    version: 1,
+    overrides: Object.fromEntries(Object.entries(cfg.overrides).filter(([k, v]) => SKILL_NAME_RE.test(k) && typeof v === "boolean")),
+  }
+  writePrivateJson(workspaceConfigPath(w), clean)
+  return clean
+}
+
+export function parseSkillFrontmatter(markdown: string): { name?: string; title?: string; description: string; body: string } {
+  const normalized = markdown.replace(/\r\n/g, "\n")
+  let name: string | undefined
+  let title: string | undefined
+  let description = ""
+  let body = normalized
+  const fmMatch = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(normalized)
+  if (fmMatch) {
+    const fm = fmMatch[1]!
+    body = fmMatch[2]!
+    for (const line of fm.split("\n")) {
+      const m = /^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(line.trim())
+      if (!m) continue
+      const key = m[1]!.toLowerCase()
+      const val = m[2]!.trim().replace(/^["']|["']$/g, "")
+      if (key === "name" && val) name = val
+      else if (key === "title" && val) title = val
+      else if (key === "description" && val) description = val
+    }
+  }
+  if (!title) {
+    const h1 = /^#\s+(.+)$/m.exec(body)
+    if (h1) title = h1[1]!.trim()
+  }
+  if (!description) {
+    const firstPara = body
+      .split("\n")
+      .map((l) => l.trim())
+      .find((l) => l && !l.startsWith("#") && !l.startsWith("---"))
+    description = firstPara ? firstPara.slice(0, 200) : ""
+  }
+  return { name, title, description, body }
+}
+
+function buildSkillMarkdown(name: string, description: string, body: string): string {
+  const trimmedBody = body.replace(/\r\n/g, "\n").trimStart()
+  if (/^---\n[\s\S]*?\n---/.test(trimmedBody)) return trimmedBody
+  const safeDesc = description.replace(/\r?\n/g, " ").trim()
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(safeDesc)}\n---\n\n${trimmedBody}\n`
+}
+
+function readMetaJson(dir: string): SkillMetaFile {
+  const file = path.join(dir, ".kausal-skill.json")
+  try {
+    const st = lstatSync(file)
+    if (!st.isFile() || st.isSymbolicLink()) return {}
+    const raw = JSON.parse(readFileSync(file, "utf8"))
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
+    return raw as SkillMetaFile
+  } catch {
+    return {}
+  }
+}
+
+function scanSkillDirs(rootDir: string): Array<{ name: string; dir: string; skillMdPath: string }> {
+  try {
+    const st = lstatSync(rootDir)
+    if (!st.isDirectory() || st.isSymbolicLink()) return []
+    const out: Array<{ name: string; dir: string; skillMdPath: string }> = []
+    for (const entry of readdirSync(rootDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.isSymbolicLink() || !SKILL_NAME_RE.test(entry.name)) continue
+      const dir = path.join(rootDir, entry.name)
+      const skillMdPath = path.join(dir, "SKILL.md")
+      try {
+        const mdSt = lstatSync(skillMdPath)
+        if (mdSt.isFile() && !mdSt.isSymbolicLink()) {
+          out.push({ name: entry.name, dir, skillMdPath })
+        }
+      } catch {
+        // 缺少 SKILL.md 的目录跳过
+      }
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name))
+  } catch {
+    return []
+  }
+}
+
+function listSkillRelativeFiles(skillDir: string): string[] {
+  const files: string[] = []
+  const walk = (cur: string, rel: string) => {
+    let entries
+    try { entries = readdirSync(cur, { withFileTypes: true }) } catch { return }
+    for (const e of entries) {
+      if (e.name.startsWith(".") || e.isSymbolicLink()) continue
+      const full = path.join(cur, e.name)
+      const nextRel = rel ? `${rel}/${e.name}` : e.name
+      if (e.isDirectory()) walk(full, nextRel)
+      else if (e.isFile()) files.push(nextRel)
+    }
+  }
+  walk(skillDir, "")
+  return files.sort()
+}
+
+function builtinSkillNames(opts?: SkillRegistryPaths): Set<string> {
+  const names = new Set<string>(Object.keys(CURATED_SKILL_REPOS))
+  for (const item of scanSkillDirs(getBuiltinSkillsDir(opts))) names.add(item.name)
+  for (const item of scanSkillDirs(getExtraSkillsDir(opts))) names.add(item.name)
+  return names
+}
+
+function resolveExternalHome(): string {
+  return process.env.KAUSAL_EXTERNAL_SKILLS_HOME || homedir()
+}
+
+export function resolveAllSkills(
+  w?: WorkspacePaths | null,
+  opts?: SkillRegistryPaths,
+): { config: SkillsGlobalConfig; workspaceConfig: SkillsWorkspaceConfig; entries: ResolvedSkillEntry[] } {
+  const config = readSkillsGlobalConfig(opts)
+  const workspaceConfig = readSkillsWorkspaceConfig(w)
+  const byName = new Map<string, ResolvedSkillEntry>()
+
+  const makeEntry = (
+    item: { name: string; dir: string; skillMdPath: string },
+    source: SkillSourceKind,
+    scope: SkillScope,
+    extra: { originRepo?: string; originUrl?: string } = {},
+  ): ResolvedSkillEntry | null => {
+    let md: string
+    try { md = readFileSync(item.skillMdPath, "utf8") } catch { return null }
+    const parsed = parseSkillFrontmatter(md)
+    const globalEnabled = config.disabled[item.name] !== true
+    const workspaceOverride = w && Object.hasOwn(workspaceConfig.overrides, item.name)
+      ? workspaceConfig.overrides[item.name]!
+      : null
+    const effectiveEnabled = workspaceOverride !== null ? workspaceOverride : globalEnabled
+    const managedCompatible = source === "builtin" || source === "curated"
+    const editable = source === "custom" || source === "github"
+    const deletable = source === "custom" || source === "github"
+    return {
+      name: item.name,
+      ...(parsed.title ? { title: parsed.title } : {}),
+      description: parsed.description,
+      source,
+      scope,
+      globalEnabled,
+      ...(w ? { workspaceOverride } : {}),
+      effectiveEnabled,
+      managedCompatible,
+      ...(extra.originRepo ? { originRepo: extra.originRepo } : {}),
+      ...(extra.originUrl ? { originUrl: extra.originUrl } : {}),
+      editable,
+      deletable,
+      dir: item.dir,
+      skillMdPath: item.skillMdPath,
+    }
+  }
+
+  // 1. 内置与精选技能（合并核心技能目录与扩展技能目录）
+  for (const item of [...scanSkillDirs(getBuiltinSkillsDir(opts)), ...scanSkillDirs(getExtraSkillsDir(opts))]) {
+    if (byName.has(item.name)) continue
+    const curatedRepo = CURATED_SKILL_REPOS[item.name]
+    const source: SkillSourceKind = curatedRepo ? "curated" : "builtin"
+    const entry = makeEntry(item, source, "global", curatedRepo ? { originRepo: curatedRepo } : {})
+    if (entry) byName.set(item.name, entry)
+  }
+
+  // 2. 全局自定义 / GitHub 技能
+  for (const item of scanSkillDirs(customSkillsRoot("global", null, opts))) {
+    if (byName.has(item.name)) continue
+    const meta = readMetaJson(item.dir)
+    const source: SkillSourceKind = meta.source === "github" ? "github" : "custom"
+    const entry = makeEntry(item, source, "global", { originUrl: meta.originUrl, originRepo: meta.originRepo })
+    if (entry) byName.set(item.name, entry)
+  }
+
+  // 3. 工作区自定义 / GitHub 技能
+  if (w) {
+    for (const item of scanSkillDirs(customSkillsRoot("workspace", w, opts))) {
+      if (byName.has(item.name) && (byName.get(item.name)!.source === "builtin" || byName.get(item.name)!.source === "curated")) continue
+      const meta = readMetaJson(item.dir)
+      const source: SkillSourceKind = meta.source === "github" ? "github" : "custom"
+      const entry = makeEntry(item, source, "workspace", { originUrl: meta.originUrl, originRepo: meta.originRepo })
+      if (entry) byName.set(item.name, entry)
+    }
+  }
+
+  // 4. 仅在显式开启 syncExternalDirs 时只读扫描 ~/.claude/skills 与 ~/.codex/skills
+  if (config.syncExternalDirs) {
+    const extHome = resolveExternalHome()
+    const extDirs: Array<{ dir: string; source: "claude" | "codex" }> = [
+      { dir: path.join(extHome, ".claude", "skills"), source: "claude" },
+      { dir: path.join(extHome, ".codex", "skills"), source: "codex" },
+    ]
+    for (const { dir, source } of extDirs) {
+      for (const item of scanSkillDirs(dir)) {
+        if (byName.has(item.name)) continue
+        const entry = makeEntry(item, source, "global")
+        if (entry) byName.set(item.name, entry)
+      }
+    }
+  }
+
+  const entries = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
+  return { config, workspaceConfig, entries }
+}
+
+function toSummary(entry: ResolvedSkillEntry): SkillSummary {
+  const { dir: _d, skillMdPath: _s, ...summary } = entry
+  return summary
+}
+
+export function listSkillsCatalog(
+  workspaceId: string | null,
+  w?: WorkspacePaths | null,
+  opts?: SkillRegistryPaths,
+): SkillsCatalogView {
+  const { config, entries } = resolveAllSkills(w, opts)
+  return {
+    schema: "killstata_skills_catalog",
+    version: 1,
+    syncExternalDirs: config.syncExternalDirs,
+    workspaceId,
+    skills: entries.map(toSummary),
+  }
+}
+
+export function getSkillDetail(
+  name: string,
+  w?: WorkspacePaths | null,
+  opts?: SkillRegistryPaths,
+): SkillDetailView {
+  if (!SKILL_NAME_RE.test(name)) throw new SkillRegistryError(400, "技能名称无效")
+  const { entries } = resolveAllSkills(w, opts)
+  const found = entries.find((e) => e.name === name)
+  if (!found) throw new SkillRegistryError(404, `找不到技能：${name}`)
+  const body = readFileSync(found.skillMdPath, "utf8")
+  const files = listSkillRelativeFiles(found.dir)
+  return { ...toSummary(found), body, files }
+}
+
+export function isSkillEnabledForContext(
+  name: string,
+  w?: WorkspacePaths | null,
+  profile: ThreadProfile = "free",
+  opts?: SkillRegistryPaths,
+): boolean {
+  const { entries } = resolveAllSkills(w, opts)
+  const found = entries.find((e) => e.name === name)
+  if (!found) return false
+  if (!found.effectiveEnabled) return false
+  if (profile === "managed" && !found.managedCompatible) return false
+  return true
+}
+
+export function listEnabledSkillsForContext(
+  w?: WorkspacePaths | null,
+  profile: ThreadProfile = "free",
+  opts?: SkillRegistryPaths,
+): ResolvedSkillEntry[] {
+  const { entries } = resolveAllSkills(w, opts)
+  return entries.filter((e) => e.effectiveEnabled && (profile !== "managed" || e.managedCompatible))
+}
+
+export function toggleSkill(
+  name: string,
+  req: SkillToggleRequest,
+  w?: WorkspacePaths | null,
+  opts?: SkillRegistryPaths,
+): SkillSummary {
+  if (!SKILL_NAME_RE.test(name)) throw new SkillRegistryError(400, "技能名称无效")
+  if (req.scope !== "global" && req.scope !== "workspace") throw new SkillRegistryError(400, "scope 只能是 global 或 workspace")
+  const { entries } = resolveAllSkills(w, opts)
+  if (!entries.some((e) => e.name === name)) throw new SkillRegistryError(404, `找不到技能：${name}`)
+
+  if (req.scope === "global") {
+    if (typeof req.enabled !== "boolean") throw new SkillRegistryError(400, "全局开关必须为布尔值")
+    const cfg = readSkillsGlobalConfig(opts)
+    if (req.enabled) delete cfg.disabled[name]
+    else cfg.disabled[name] = true
+    writeSkillsGlobalConfig(cfg, opts)
+  } else {
+    if (!w) throw new SkillRegistryError(400, "工作区开关需要指定有效工作区")
+    if (req.enabled !== null && typeof req.enabled !== "boolean") throw new SkillRegistryError(400, "工作区开关必须为布尔值或 null")
+    const wCfg = readSkillsWorkspaceConfig(w)
+    if (req.enabled === null) delete wCfg.overrides[name]
+    else wCfg.overrides[name] = req.enabled
+    writeSkillsWorkspaceConfig(w, wCfg)
+  }
+  const updated = resolveAllSkills(w, opts).entries.find((e) => e.name === name)
+  if (!updated) throw new SkillRegistryError(404, `找不到技能：${name}`)
+  return toSummary(updated)
+}
+
+export function setSyncExternalDirs(enabled: boolean, opts?: SkillRegistryPaths): SkillsGlobalConfig {
+  const cfg = readSkillsGlobalConfig(opts)
+  cfg.syncExternalDirs = Boolean(enabled)
+  return writeSkillsGlobalConfig(cfg, opts)
+}
+
+export function upsertCustomSkill(
+  req: SkillUpsertRequest,
+  w?: WorkspacePaths | null,
+  opts?: SkillRegistryPaths,
+): SkillDetailView {
+  const name = String(req.name ?? "").trim()
+  if (!SKILL_NAME_RE.test(name)) throw new SkillRegistryError(400, "技能名称只能包含字母、数字、连字符和下划线（1-63 字符）")
+  if (builtinSkillNames(opts).has(name)) throw new SkillRegistryError(409, `不能覆盖内置或精选技能：${name}`)
+  const scope: SkillScope = req.scope === "workspace" ? "workspace" : "global"
+  const body = String(req.body ?? "")
+  if (!body.trim()) throw new SkillRegistryError(400, "技能正文不能为空")
+  if (Buffer.byteLength(body, "utf8") > MAX_IMPORT_BYTES) throw new SkillRegistryError(413, "技能正文超过 512KB 上限")
+  const description = String(req.description ?? "").trim()
+  const root = customSkillsRoot(scope, w, opts)
+  const dir = path.join(root, name)
+  mkdirSync(dir, { recursive: true })
+  const md = buildSkillMarkdown(name, description, body)
+  writeFileSync(path.join(dir, "SKILL.md"), md, "utf8")
+  const existingMeta = readMetaJson(dir)
+  writePrivateJson(path.join(dir, ".kausal-skill.json"), {
+    source: existingMeta.source ?? "custom",
+    ...(existingMeta.originUrl ? { originUrl: existingMeta.originUrl } : {}),
+    ...(existingMeta.originRepo ? { originRepo: existingMeta.originRepo } : {}),
+  })
+  return getSkillDetail(name, w, opts)
+}
+
+export function deleteCustomSkill(
+  name: string,
+  scope: SkillScope,
+  w?: WorkspacePaths | null,
+  opts?: SkillRegistryPaths,
+): { trashedPath: string } {
+  if (!SKILL_NAME_RE.test(name)) throw new SkillRegistryError(400, "技能名称无效")
+  if (builtinSkillNames(opts).has(name)) throw new SkillRegistryError(403, `内置或精选技能不可删除：${name}`)
+  const root = customSkillsRoot(scope, w, opts)
+  const dir = path.join(root, name)
+  let st
+  try { st = lstatSync(dir) } catch { throw new SkillRegistryError(404, `找不到自定义技能：${name}`) }
+  if (!st.isDirectory() || st.isSymbolicLink()) throw new SkillRegistryError(404, `找不到自定义技能：${name}`)
+  const trashDir = path.join(getDataDir(opts), "trash")
+  mkdirSync(trashDir, { recursive: true })
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-")
+  const trashedPath = path.join(trashDir, `${stamp}-skill-${name}`)
+  renameSync(dir, trashedPath)
+  return { trashedPath }
+}
+
+function sanitizeRelativeSkillPath(raw: string): string {
+  const norm = raw.replace(/\\/g, "/").replace(/^\/+/, "")
+  const parts = norm.split("/").filter(Boolean)
+  if (!parts.length || parts.some((p) => p === "." || p === ".." || p.startsWith("."))) {
+    throw new SkillRegistryError(400, `非法技能文件路径：${raw}`)
+  }
+  return parts.join("/")
+}
+
+function inferSkillNameFromFiles(files: Array<{ relPath: string; content: Buffer }>): { name: string; normalized: Array<{ relPath: string; content: Buffer }> } {
+  // 如果所有文件共享同一个顶层目录，剥离顶层目录并将目录名作为候选技能名
+  const firstSegments = new Set(files.map((f) => f.relPath.split("/")[0]!))
+  let candidateName = ""
+  let normalized = files
+  if (firstSegments.size === 1 && files.every((f) => f.relPath.includes("/"))) {
+    const top = [...firstSegments][0]!
+    candidateName = top
+    normalized = files.map((f) => ({ relPath: f.relPath.slice(top.length + 1), content: f.content }))
+  }
+  // 如果只有单个 .md 文件且不是 SKILL.md，将其重命名为 SKILL.md
+  if (normalized.length === 1 && normalized[0]!.relPath.toLowerCase().endsWith(".md") && normalized[0]!.relPath !== "SKILL.md") {
+    const base = path.basename(normalized[0]!.relPath, path.extname(normalized[0]!.relPath))
+    if (!candidateName) candidateName = base
+    normalized = [{ relPath: "SKILL.md", content: normalized[0]!.content }]
+  }
+  const skillMd = normalized.find((f) => f.relPath === "SKILL.md")
+  if (!skillMd) throw new SkillRegistryError(400, "导入包中缺少 SKILL.md")
+  const parsed = parseSkillFrontmatter(skillMd.content.toString("utf8"))
+  const rawName = (parsed.name || candidateName || "").trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "")
+  if (!SKILL_NAME_RE.test(rawName)) throw new SkillRegistryError(400, "无法从 SKILL.md 或目录名解析合法技能名称")
+  return { name: rawName, normalized }
+}
+
+function writeImportedSkillFiles(
+  name: string,
+  files: Array<{ relPath: string; content: Buffer }>,
+  scope: SkillScope,
+  meta: SkillMetaFile,
+  w?: WorkspacePaths | null,
+  opts?: SkillRegistryPaths,
+): SkillDetailView {
+  if (!SKILL_NAME_RE.test(name)) throw new SkillRegistryError(400, "技能名称无效")
+  if (builtinSkillNames(opts).has(name)) throw new SkillRegistryError(409, `不能覆盖内置或精选技能：${name}`)
+  if (files.length > MAX_IMPORT_FILES) throw new SkillRegistryError(400, `技能文件数不能超过 ${MAX_IMPORT_FILES} 个`)
+  const totalBytes = files.reduce((acc, f) => acc + f.content.length, 0)
+  if (totalBytes > MAX_IMPORT_BYTES) throw new SkillRegistryError(413, "技能总大小不能超过 512KB")
+  const root = customSkillsRoot(scope, w, opts)
+  const dir = path.join(root, name)
+  mkdirSync(dir, { recursive: true })
+  for (const f of files) {
+    const dest = path.join(dir, f.relPath)
+    mkdirSync(path.dirname(dest), { recursive: true })
+    writeFileSync(dest, f.content)
+  }
+  writePrivateJson(path.join(dir, ".kausal-skill.json"), meta)
+  return getSkillDetail(name, w, opts)
+}
+
+export function importLocalSkill(
+  req: SkillImportLocalRequest,
+  w?: WorkspacePaths | null,
+  opts?: SkillRegistryPaths,
+): SkillDetailView {
+  const scope: SkillScope = req.scope === "workspace" ? "workspace" : "global"
+
+  if (req.localPath && typeof req.localPath === "string") {
+    const rawPath = req.localPath.trim()
+    if (!rawPath || !path.isAbsolute(rawPath) || rawPath.includes("\0")) {
+      throw new SkillRegistryError(400, "localPath 必须是合法绝对路径")
+    }
+    const roots = opts?.roots ?? defaultRoots()
+    let st
+    try { st = lstatSync(rawPath) } catch { throw new SkillRegistryError(404, "本地路径不存在") }
+    if (st.isSymbolicLink()) throw new SkillRegistryError(403, "不允许导入符号链接")
+    const realTarget = realpathSync(rawPath)
+    if (roots.denied.some((d) => {
+      let rd = path.resolve(d)
+      try { rd = realpathSync(d) } catch {}
+      return isPathInside(realTarget, rd)
+    })) {
+      throw new SkillRegistryError(403, "禁止从受保护目录导入技能")
+    }
+    const collected: Array<{ relPath: string; content: Buffer }> = []
+    if (st.isFile()) {
+      if (!rawPath.toLowerCase().endsWith(".md")) throw new SkillRegistryError(400, "单文件导入仅支持 .md")
+      const content = readFileSync(realTarget)
+      collected.push({ relPath: path.basename(realTarget), content })
+    } else if (st.isDirectory()) {
+      const walk = (cur: string, rel: string) => {
+        for (const e of readdirSync(cur, { withFileTypes: true })) {
+          if (e.name.startsWith(".") || e.isSymbolicLink()) continue
+          const full = path.join(cur, e.name)
+          const nextRel = rel ? `${rel}/${e.name}` : e.name
+          if (e.isDirectory()) walk(full, nextRel)
+          else if (e.isFile()) {
+            const fst = lstatSync(full)
+            if (fst.isSymbolicLink() || !fst.isFile()) continue
+            collected.push({ relPath: nextRel, content: readFileSync(full) })
+          }
+        }
+      }
+      walk(realTarget, "")
+      if (!collected.some((f) => f.relPath === "SKILL.md")) {
+        throw new SkillRegistryError(400, "目录中缺少 SKILL.md")
+      }
+    } else {
+      throw new SkillRegistryError(400, "不支持的路径类型")
+    }
+    const { name, normalized } = inferSkillNameFromFiles(
+      st.isDirectory()
+        ? collected.map((f) => ({ relPath: `${path.basename(realTarget)}/${f.relPath}`, content: f.content }))
+        : collected,
+    )
+    return writeImportedSkillFiles(name, normalized, scope, { source: "custom" }, w, opts)
+  }
+
+  if (!Array.isArray(req.files) || req.files.length === 0) {
+    throw new SkillRegistryError(400, "请提供要导入的文件或本地路径")
+  }
+
+  const collected: Array<{ relPath: string; content: Buffer }> = []
+  if (req.files.length === 1 && req.files[0]!.path.toLowerCase().endsWith(".zip")) {
+    const zipBuf = Buffer.from(req.files[0]!.contentBase64, "base64")
+    if (zipBuf.length > MAX_IMPORT_BYTES * 2) throw new SkillRegistryError(413, "ZIP 包过大")
+    let entries: Record<string, Uint8Array>
+    try { entries = unzipSync(new Uint8Array(zipBuf)) } catch { throw new SkillRegistryError(400, "无效的 ZIP 文件") }
+    for (const [entryPath, bytes] of Object.entries(entries)) {
+      if (entryPath.endsWith("/")) continue
+      if (entryPath.includes("..") || entryPath.startsWith("/") || entryPath.includes("\\")) {
+        throw new SkillRegistryError(400, `ZIP 包含非法路径：${entryPath}`)
+      }
+      const cleanRel = sanitizeRelativeSkillPath(entryPath)
+      collected.push({ relPath: cleanRel, content: Buffer.from(bytes) })
+    }
+  } else {
+    for (const f of req.files) {
+      if (!f || typeof f.path !== "string" || typeof f.contentBase64 !== "string") {
+        throw new SkillRegistryError(400, "文件项格式无效")
+      }
+      const cleanRel = sanitizeRelativeSkillPath(f.path)
+      collected.push({ relPath: cleanRel, content: Buffer.from(f.contentBase64, "base64") })
+    }
+  }
+  const { name, normalized } = inferSkillNameFromFiles(collected)
+  return writeImportedSkillFiles(name, normalized, scope, { source: "custom" }, w, opts)
+}
+
+export type ParsedGithubUrl =
+  | { kind: "raw"; url: string; owner: string; repo: string; ref: string; filePath: string }
+  | { kind: "repo"; owner: string; repo: string; ref?: string; subPath: string }
+
+export function parseGithubSkillUrl(rawUrl: string): ParsedGithubUrl {
+  let u: URL
+  try { u = new URL(rawUrl.trim()) } catch { throw new SkillRegistryError(400, "GitHub URL 格式无效") }
+  if (u.protocol !== "https:") throw new SkillRegistryError(400, "仅支持 HTTPS GitHub URL")
+  const parts = u.pathname.split("/").filter(Boolean)
+  if (u.hostname === "raw.githubusercontent.com") {
+    if (parts.length < 4) throw new SkillRegistryError(400, "raw.githubusercontent.com URL 不完整")
+    return {
+      kind: "raw",
+      url: u.toString(),
+      owner: parts[0]!,
+      repo: parts[1]!,
+      ref: parts[2]!,
+      filePath: parts.slice(3).join("/"),
+    }
+  }
+  if (u.hostname !== "github.com") throw new SkillRegistryError(400, "仅支持 github.com 或 raw.githubusercontent.com 链接")
+  if (parts.length < 2) throw new SkillRegistryError(400, "GitHub 仓库 URL 不完整")
+  const owner = parts[0]!
+  const repo = parts[1]!.replace(/\.git$/, "")
+  if (parts.length === 2) return { kind: "repo", owner, repo, subPath: "" }
+  if (parts[2] === "tree" && parts.length >= 4) {
+    return { kind: "repo", owner, repo, ref: parts[3]!, subPath: parts.slice(4).join("/") }
+  }
+  if (parts[2] === "blob" && parts.length >= 5) {
+    const ref = parts[3]!
+    const filePath = parts.slice(4).join("/")
+    return {
+      kind: "raw",
+      url: `https://raw.githubusercontent.com/${owner}/${repo}/${ref}/${filePath}`,
+      owner,
+      repo,
+      ref,
+      filePath,
+    }
+  }
+  throw new SkillRegistryError(400, "不支持的 GitHub URL 路径格式")
+}
+
+async function fetchWithTimeout(url: string, fetcher: typeof fetch): Promise<Response> {
+  const ac = new AbortController()
+  const timer = setTimeout(() => ac.abort(), GITHUB_FETCH_TIMEOUT_MS)
+  try {
+    return await fetcher(url, {
+      signal: ac.signal,
+      headers: { "user-agent": "Kausal-Skills-Importer/1.0", accept: "application/vnd.github+json,text/plain,*/*" },
+    })
+  } catch (e) {
+    throw new SkillRegistryError(502, `拉取 GitHub 技能失败：${(e as Error).message}`)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function importGithubSkill(
+  req: SkillImportGithubRequest,
+  w?: WorkspacePaths | null,
+  opts?: SkillRegistryPaths & { fetcher?: typeof fetch },
+): Promise<SkillDetailView> {
+  const scope: SkillScope = req.scope === "workspace" ? "workspace" : "global"
+  const parsed = parseGithubSkillUrl(req.url)
+  const fetcher = opts?.fetcher ?? fetch
+  const collected: Array<{ relPath: string; content: Buffer }> = []
+
+  if (parsed.kind === "raw") {
+    const res = await fetchWithTimeout(parsed.url, fetcher)
+    if (!res.ok) throw new SkillRegistryError(502, `GitHub 返回 ${res.status}`)
+    const text = await res.text()
+    const buf = Buffer.from(text, "utf8")
+    if (buf.length > MAX_IMPORT_BYTES) throw new SkillRegistryError(413, "技能文件超过 512KB 上限")
+    const base = path.basename(parsed.filePath)
+    collected.push({ relPath: base.toLowerCase() === "skill.md" ? "SKILL.md" : base, content: buf })
+  } else {
+    const apiPath = parsed.subPath ? `/contents/${parsed.subPath}` : "/contents"
+    const refQuery = parsed.ref ? `?ref=${encodeURIComponent(parsed.ref)}` : ""
+    const apiUrl = `https://api.github.com/repos/${parsed.owner}/${parsed.repo}${apiPath}${refQuery}`
+    const res = await fetchWithTimeout(apiUrl, fetcher)
+    if (!res.ok) throw new SkillRegistryError(502, `GitHub API 返回 ${res.status}`)
+    const listing = (await res.json()) as Array<{ type?: string; name?: string; download_url?: string; size?: number }>
+    if (!Array.isArray(listing)) throw new SkillRegistryError(400, "GitHub 目标路径不是目录")
+    let totalBytes = 0
+    for (const item of listing) {
+      if (item.type !== "file" || !item.name || !item.download_url) continue
+      const ext = path.extname(item.name).toLowerCase()
+      if (!TEXT_EXTS.has(ext)) continue
+      if (collected.length >= MAX_IMPORT_FILES) break
+      const fRes = await fetchWithTimeout(item.download_url, fetcher)
+      if (!fRes.ok) throw new SkillRegistryError(502, `下载 ${item.name} 失败：HTTP ${fRes.status}`)
+      const buf = Buffer.from(await fRes.text(), "utf8")
+      totalBytes += buf.length
+      if (totalBytes > MAX_IMPORT_BYTES) throw new SkillRegistryError(413, "技能总大小超过 512KB 上限")
+      collected.push({ relPath: sanitizeRelativeSkillPath(item.name), content: buf })
+    }
+  }
+
+  const fallbackName = parsed.kind === "repo" && parsed.subPath
+    ? path.basename(parsed.subPath)
+    : parsed.repo
+  const wrapped = collected.map((f) => ({ relPath: `${fallbackName}/${f.relPath}`, content: f.content }))
+  const { name, normalized } = inferSkillNameFromFiles(wrapped)
+  return writeImportedSkillFiles(
+    name,
+    normalized,
+    scope,
+    { source: "github", originUrl: req.url.trim(), originRepo: `${parsed.owner}/${parsed.repo}` },
+    w,
+    opts,
+  )
+}

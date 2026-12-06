@@ -1,0 +1,36 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_e06_cattaneo_senate_rdd",
+  "legacy_id": null,
+  "module": "E",
+  "data_source": "public-classic",
+  "split": "core",
+  "canary": false,
+  "title": "Cattaneo-Frandsen-Titiunik (2015) 美国参议院选举 Sharp RDD 局部线性三角核复现",
+  "methods": [
+    "sharp_rdd",
+    "local_linear_wls",
+    "hc1"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "rdrobust_senate.csv",
+      "path": "datasets/public-classic/rdrobust_senate.csv",
+      "sha256": "2ce48a5b13499a6ed9c949f5ea64657ff6c131ded582fc7f7f58c92e924f90cd",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_e06_cattaneo_senate_rdd/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

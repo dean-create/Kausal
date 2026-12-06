@@ -1,7 +1,7 @@
 // 方法包HTTP只处理用户显式动作；包内代码与说明始终作为数据读取。
 import path from "node:path"
-import type { MethodChecksResponse, MethodDraftRequest, MethodPackageSaveRequest, MethodPackageSelectionRequest, MethodPackageSharePreview } from "../../../packages/contract/src"
-import { listMethodDrafts, listMethodPackages, listMethodVersions, MethodPackageError, prepareMethodPackageShare, previewMethodDraft, readMethodSelection, readMethodVersion, saveMethodVersion, scaffoldMethodDraft, selectMethodVersions } from "./method-packages"
+import type { MethodChecksResponse, MethodDraftRequest, MethodPackageSaveRequest, MethodPackageSelectionRequest, MethodPackageSharePreview, MethodScaffoldRequest } from "../../../packages/contract/src"
+import { deleteMethodPackage, listMethodDrafts, listMethodPackages, listMethodVersions, MethodPackageError, prepareMethodPackageShare, previewMethodDraft, readMethodSelection, readMethodVersion, saveMethodVersion, scaffoldMethodDraft, selectMethodVersions } from "./method-packages"
 import { MethodCheckError, methodQualification } from "./method-check-records"
 import { supportsArFQualification } from "./method-ar-f-oracle"
 import type { MethodPackageCheckService } from "./method-package-checks"
@@ -58,12 +58,13 @@ async function body(request: Request, onIncomplete?: () => void): Promise<unknow
 
 export async function handleMethodPackageHTTP(request: Request, url: URL, w?: WorkspacePaths, checks?: MethodPackageCheckService): Promise<Response | null> {
   const global = !w && /^\/api\/method-packages(?:\/([^/]+)\/versions(?:\/([^/]+))?)?$/.exec(url.pathname)
+  const delItem = !w && /^\/api\/method-packages\/items\/([^/]+)$/.exec(url.pathname)
   const local = w && /^\/api\/workspaces\/([^/]+)\/method-packages\/(drafts|preview|save|selection|scaffold)$/.exec(url.pathname)
   const check = w && /^\/api\/workspaces\/([^/]+)\/method-packages\/([^/]+)\/versions\/([^/]+)\/checks$/.exec(url.pathname)
   const share = w && /^\/api\/workspaces\/([^/]+)\/method-packages\/([^/]+)\/versions\/([^/]+)\/share\/(preview|export)$/.exec(url.pathname)
-  if (!global && !local && !check && !share) return null
+  if (!global && !delItem && !local && !check && !share) return null
   const action = local?.[2], method = request.method
-  const allowed = share ? ["POST"] : check ? ["GET", "POST"] : global || action === "drafts" ? ["GET"] : action === "selection" ? ["GET", "PUT"] : ["POST"]
+  const allowed = delItem ? ["DELETE"] : share ? ["POST"] : check ? ["GET", "POST"] : global || action === "drafts" ? ["GET"] : action === "selection" ? ["GET", "PUT"] : ["POST"]
   if (!allowed.includes(method)) return Response.json({ error: "不支持的操作" }, { status: 405, headers: { allow: allowed.join(", ") } })
   let closeConnection = false
   const readBody = () => body(request, () => { closeConnection = true })
@@ -99,6 +100,7 @@ export async function handleMethodPackageHTTP(request: Request, url: URL, w?: Wo
       const record = await checks.create(packageId, contentHash, raw, { signal: request.signal, isCurrent: () => !request.signal.aborted })
       current(); return Response.json(record, { status: 201 })
     }
+    if (delItem) return Response.json(deleteMethodPackage(delItem[1]!))
     if (global) return Response.json(global[2] ? readMethodVersion(global[1]!, global[2]) : global[1] ? listMethodVersions(global[1]) : listMethodPackages())
     if (action === "drafts") return Response.json(listMethodDrafts(w!))
     if (action === "selection" && method === "GET") return Response.json(readMethodSelection(w!))
@@ -106,7 +108,7 @@ export async function handleMethodPackageHTTP(request: Request, url: URL, w?: Wo
     // Store验证完整字段与CAS；HTTP不从包数据提取权限或命令。
     if (action === "preview") return Response.json(previewMethodDraft(w!, raw as MethodDraftRequest))
     if (action === "save") return Response.json(saveMethodVersion(w!, raw as MethodPackageSaveRequest), { status: 201 })
-    if (action === "scaffold") return Response.json(scaffoldMethodDraft(w!, raw as { deliveryId: string }), { status: 201 })
+    if (action === "scaffold") return Response.json(scaffoldMethodDraft(w!, raw as MethodScaffoldRequest), { status: 201 })
     return Response.json(selectMethodVersions(w!, raw as MethodPackageSelectionRequest))
   } catch (error) {
     const failure = error instanceof MethodCheckError ? new MethodCheckError(error.code) : new MethodPackageError(error instanceof MethodPackageError ? error.code : "method_unavailable")

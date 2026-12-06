@@ -34,6 +34,38 @@ export type DataProfileSuspicionCode =
 export type DataProfileSuspicion = {
   code: DataProfileSuspicionCode; column: string; evidence: string; observed: Record<string, DataProfileJSON>; ruleVersion: string
 }
+export type DataProfileStaggeredTreatment = {
+  treatmentColumn: string
+  entityColumn: string
+  timeColumn: string
+  cohortCount: number
+  treatedUnits: number
+  neverTreatedUnits: number
+  cohorts: (string | number)[]
+}
+export type DataProfileClusterCandidate = {
+  column: string
+  distinctCount: number
+}
+export type DataProfileDependentCandidate = {
+  column: string
+  isBinary: boolean
+  nonNegative: boolean
+  zeroShare: number
+  zeroInflated: boolean
+  leftCensoredAtZero: boolean
+}
+export type DataProfileCollinearPair = {
+  colA: string
+  colB: string
+  r: number
+}
+export type DataProfileDynamicTraits = {
+  staggeredTreatment?: DataProfileStaggeredTreatment | null
+  clusterCandidates?: DataProfileClusterCandidate[]
+  dependentCandidates?: DataProfileDependentCandidate[]
+  collinearPairs?: DataProfileCollinearPair[]
+}
 export type DataProfile = {
   schema: "killstata_data_profile"; version: 2; inputSHA256: string; readSpecHash: string; effectiveReadSpec: Record<string, DataProfileJSON>
   calculator: { version: string; engineVersion: string; pythonVersion: string; libraries: Record<string, string>; policy: Record<string, DataProfileJSON> }
@@ -41,6 +73,13 @@ export type DataProfile = {
   table: { rows: number; columns: number; droppedEmptyRows: number }
   scope: { kind: "full" | "sample"; populationRows: number; observedRows: number; strategy: "all" | "evenly_spaced_v1"; positionsSha256: string }
   columns: DataProfileColumn[]; keyCandidates: DataProfileKey[]; timeCoverage: DataProfileTime[]; suspicions: DataProfileSuspicion[]
+  format?: string
+  encoding?: string | null
+  hasValueLabels?: boolean
+  variableLabels?: Record<string, string>
+  valueLabels?: Record<string, Record<string, string>>
+  duckdbBacked?: boolean
+  dynamicTraits?: DataProfileDynamicTraits
   readDiagnostics: { scope: "full_read"; confirmedByUser: boolean; fullReadRows: number; warnings: string[]; warningSummary: DataProfileStringSummary; warningOmissionReason: null | "column_selection" }
 }
 export type DataProfileProjection = Omit<DataProfile, DataProfileSection> & Partial<Pick<DataProfile, DataProfileSection>>
@@ -72,7 +111,7 @@ export function isDataProfileValue(value: unknown): value is DataProfileValue {
   if (v.type === "number") return !v.truncated && typeof v.value === "number" && isDataProfileObservedNumber(v.value)
   if (v.type === "missing") return !v.truncated && v.value === null
   if (v.type === "bool") return !v.truncated && typeof v.value === "boolean"
-  return ["text", "date", "nonfinite"].includes(v.type) && typeof v.value === "string" && v.value.length <= 160 && (v.type !== "nonfinite" || !v.truncated && ["+Infinity", "-Infinity"].includes(v.value))
+  return ["text", "date", "nonfinite"].includes(v.type) && typeof v.value === "string" && v.value.length <= 160 && (v.type !== "nonfinite" || !v.truncated && ["+Infinity", "-Infinity", "NaN"].includes(v.value))
 }
 export function isDataProfilePrecision(value: unknown, rows: number): value is DataProfilePrecision | null {
   if (value === null) return true

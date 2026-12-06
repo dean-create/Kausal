@@ -2,6 +2,7 @@
 node_modules/
 *.log
 .cache/
+.ks-cache/
 packages/codex-client/generated/
 __pycache__/
 *.pyc

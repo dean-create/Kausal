@@ -3,47 +3,93 @@ import { createHash, randomUUID } from "node:crypto"
 import { chmodSync, closeSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, writeFileSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
-import { AR_F_REPORT_FILE_NAMES, REPORT_FILE_NAMES, type MainSpec, type ReportRecord, type ReportRequest, type ReportFileName } from "../../../packages/contract/src"
+import { readGlobalTypography } from "./typography"
+import {
+  AR_F_REPORT_FILE_NAMES,
+  EVIDENCE_MATRIX_SECTION_KEYS,
+  REPORT_FILE_NAMES,
+  REPORT_PRESETS,
+  type EvidenceMatrixReportRecord,
+  type EvidenceMatrixSectionKey,
+  type MainSpec,
+  type ReportFileName,
+  type ReportOptions,
+  type ReportPreset,
+  type ReportRecord,
+  type ReportRequest,
+} from "../../../packages/contract/src"
 import { parseArFResultText } from "../../../packages/contract/src/arci"
+import { reproEnv } from "./codex-home"
 import { paths } from "./config"
 import { copyOutputSnapshot, listDeliveries } from "./delivery"
 import { readSpec } from "./inputs-read"
 import { currentMainSpec, inferMethodKind } from "./ledger"
 import { buildPythonSubprocessEnv, hasExpectedFileMode, SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
+import { redact } from "./redact"
 import { captureReportRenderer, readReportRenderer } from "./report-renderer"
 import { readCompletedManagedRun, type ManagedExec } from "./managed-run"
 import { summarize } from "./results"
 import type { WorkspacePaths } from "./workspaces"
 
-const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/, SHA = /^[a-f0-9]{64}$/
-const MODEL_LIMIT = 64 * 1024 * 1024, FILE_LIMIT = 16 * 1024 * 1024, TOTAL_LIMIT = 64 * 1024 * 1024, META_LIMIT = 1024 * 1024
-const NOTICE = "表图派生包仅引用所选交付字节；标签与角色是排版选择，不认证来源、主结果身份或研究结论。"
+export const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+export const SHA = /^[a-f0-9]{64}$/
+export const MODEL_LIMIT = 64 * 1024 * 1024
+export const FILE_LIMIT = 16 * 1024 * 1024
+export const TOTAL_LIMIT = 64 * 1024 * 1024
+export const META_LIMIT = 1024 * 1024
+export const REPORT_NOTICE = "表图派生包仅引用所选交付字节；标签与角色是排版选择，不认证来源、主结果身份或研究结论。"
+const NOTICE = REPORT_NOTICE
 type Code = "report_invalid" | "report_missing" | "report_spec_missing" | "report_changed" | "report_cancelled" | "report_failed" | "report_io"
 export class ReportsError extends Error {
   readonly status: number
-  constructor(readonly code: Code) {
-    super(({ report_invalid: "报告请求或记录格式无效。", report_missing: "所选交付、报告或文件不存在。", report_spec_missing: "尚未确认主规格，无法生成参考 Stata 脚本。", report_changed: "报告来源、实现或文件已变化，无法确认本次导出。", report_cancelled: "报告导出已取消，未发布新记录。", report_failed: "固定报告导出未完成，未发布新记录。", report_io: "报告文件无法稳定读取或保存。" })[code])
+  constructor(readonly code: Code, detail?: string) {
+    const base = ({ report_invalid: "报告请求或记录格式无效。", report_missing: "所选交付、报告或文件不存在。", report_spec_missing: "尚未确认主规格，无法生成参考 Stata 脚本。", report_changed: "报告来源、实现或文件已变化，无法确认本次导出。", report_cancelled: "报告导出已取消，未发布新记录。", report_failed: "固定报告导出未完成，未发布新记录。", report_io: "报告文件无法稳定读取或保存。" })[code]
+    const cleanDetail = detail ? redact(detail).replace(/\s+/g, " ").trim().slice(0, 200) : ""
+    super(cleanDetail ? `${base.replace(/。$/, "")}：${cleanDetail}` : base)
     this.status = ({ report_invalid: 400, report_missing: 404, report_spec_missing: 409, report_changed: 409, report_cancelled: 409, report_failed: 422, report_io: 500 })[code]
   }
 }
-function need(value: unknown, code: Code = "report_invalid"): asserts value { if (!value) throw new ReportsError(code) }
-function guard<T>(run: () => T): T { try { return run() } catch (error) { if (error instanceof ReportsError) throw error; throw new ReportsError("report_io") } }
-const hash = (raw: Buffer) => createHash("sha256").update(raw).digest("hex")
-const object = (v: any): v is Record<string, any> => v !== null && typeof v === "object" && !Array.isArray(v)
-const fields = (v: any, keys: string) => { need(object(v) && Object.keys(v).sort().join(" ") === keys.split(" ").sort().join(" ")); return v }
-const count = (v: any, maximum: number) => Number.isSafeInteger(v) && v >= 0 && v <= maximum
+export function extractReportFailureDetail(result: { timedOut?: boolean; exitCode?: number | null; stdout?: unknown; stderr?: unknown }): string | undefined {
+  let raw: string | undefined
+  if (result.timedOut) raw = "导出超时"
+  else if (typeof result.stdout === "string" && result.stdout.trim()) {
+    try {
+      const parsed = JSON.parse(result.stdout.trim()) as { error?: unknown; message?: unknown }
+      if (typeof parsed?.error === "string" && typeof parsed?.message === "string" && parsed.message.trim()) {
+        raw = parsed.message.trim()
+      }
+    } catch {}
+  }
+  if (!raw && typeof result.exitCode === "number" && result.exitCode !== 0) raw = `退出码 ${result.exitCode}`
+  if (!raw) return undefined
+  return redact(raw).replace(/\s+/g, " ").trim().slice(0, 200) || undefined
+}
+export function need(value: unknown, code: Code = "report_invalid"): asserts value { if (!value) throw new ReportsError(code) }
+export function guard<T>(run: () => T): T { try { return run() } catch (error) { if (error instanceof ReportsError) throw error; throw new ReportsError("report_io") } }
+export const hash = (raw: Buffer) => createHash("sha256").update(raw).digest("hex")
+export const object = (v: any): v is Record<string, any> => v !== null && typeof v === "object" && !Array.isArray(v)
+export const fields = (v: any, keys: string) => { need(object(v) && Object.keys(v).sort().join(" ") === keys.split(" ").sort().join(" ")); return v }
+export const fieldsWithOptional = (v: any, requiredKeys: string, optionalKeys: string[]) => {
+  need(object(v))
+  const req = requiredKeys.split(" ").filter(Boolean)
+  const allowed = new Set([...req, ...optionalKeys])
+  const actual = Object.keys(v)
+  need(req.every((k) => Object.hasOwn(v, k)) && actual.every((k) => allowed.has(k)))
+  return v
+}
+export const count = (v: any, maximum: number) => Number.isSafeInteger(v) && v >= 0 && v <= maximum
 const stamp = (s: Stats) => [s.dev, s.ino, s.size, s.mtimeMs, s.ctimeMs, s.mode].join(":")
-function directories(directory: string) {
+export function directories(directory: string) {
   let current = path.parse(directory).root
   for (const part of directory.slice(current.length).split(path.sep).filter(Boolean)) { current = path.join(current, part); const stat = lstatSync(current); need(stat.isDirectory() && !stat.isSymbolicLink(), "report_changed") }
 }
-function optional(file: string) { try { return lstatSync(file) } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error } }
-function directory(directory: string) {
+export function optional(file: string) { try { return lstatSync(file) } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error } }
+export function directory(directory: string) {
   directories(path.dirname(directory))
   if (!optional(directory)) mkdirSync(directory, { mode: 0o700 })
   directories(directory)
 }
-function stable(file: string, maximum: number) {
+export function stable(file: string, maximum: number) {
   directories(path.dirname(file)); const before = lstatSync(file)
   need(before.isFile() && !before.isSymbolicLink() && count(before.size, maximum), "report_changed")
   const fd = openSync(file, SAFE_READ_OPEN_FLAGS)
@@ -56,27 +102,56 @@ function stable(file: string, maximum: number) {
     return { raw: raw.subarray(0, length), stamp: stamp(before), mode: before.mode & 0o777 }
   } finally { closeSync(fd) }
 }
-function json(raw: Buffer) { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)) }
-function workspace(w: WorkspacePaths) {
+export function json(raw: Buffer) { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)) }
+export function workspace(w: WorkspacePaths) {
   need(typeof w.root === "string" && path.isAbsolute(w.root) && path.resolve(w.root) === w.root && UUID.test(path.basename(w.root)))
   for (const key of ["inputs", "outputs", "deliveries", "repro"] as const) need(w[key] === path.join(w.root, key))
   need(w.codexHome === path.join(w.root, "codex-home")); directories(w.root)
 }
-function text(value: any, maximum: number, nonempty = false) {
+export function text(value: any, maximum: number, nonempty = false) {
   need(typeof value === "string" && [...value].length <= maximum && (!nonempty || !!value.trim()) && !/[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]/u.test(value))
   return value as string
 }
-function relative(value: any) {
+export function relative(value: any) {
   need(typeof value === "string" && !!value && Buffer.byteLength(value) <= 4096 && Buffer.from(value).toString("utf8") === value && !/[\\:\x00-\x1f\x7f]/.test(value) && !path.isAbsolute(value) && value.split("/").every((part: string) => !!part && part !== "." && part !== ".."))
   return value as string
 }
-function request(raw: unknown): ReportRequest {
-  const r = fields(raw, "title interpretation limitations precision uncertainty stars models")
+export function validateReportOptions(raw: unknown): ReportOptions {
+  const r = fieldsWithOptional(raw, "title interpretation limitations precision uncertainty stars", ["preset"])
   text(r.title, 500, true); text(r.interpretation, 100000); text(r.limitations, 100000)
-  need(Number.isInteger(r.precision) && r.precision >= 0 && r.precision <= 12 && ["se", "ci"].includes(r.uncertainty) && typeof r.stars === "boolean" && Array.isArray(r.models) && r.models.length >= 1 && r.models.length <= 8)
+  need(Number.isInteger(r.precision) && r.precision >= 0 && r.precision <= 12 && ["se", "ci", "t"].includes(r.uncertainty) && typeof r.stars === "boolean")
+  let preset: ReportPreset | undefined
+  if (Object.hasOwn(r, "preset") && r.preset !== undefined) {
+    need(typeof r.preset === "string" && (REPORT_PRESETS as readonly string[]).includes(r.preset))
+    preset = r.preset as ReportPreset
+  } else {
+    const saved = readGlobalTypography()
+    if (saved && saved.preset !== "default") preset = saved.preset
+  }
+  return {
+    title: r.title,
+    interpretation: r.interpretation,
+    limitations: r.limitations,
+    precision: r.precision,
+    uncertainty: r.uncertainty,
+    stars: r.stars,
+    ...(preset !== undefined ? { preset } : {}),
+  }
+}
+function request(raw: unknown): ReportRequest {
+  const r = fieldsWithOptional(raw, "title interpretation limitations precision uncertainty stars models", ["preset"])
+  const { models: rawModels, ...rawOptions } = r
+  const options = validateReportOptions(rawOptions)
+  need(Array.isArray(rawModels) && rawModels.length >= 1 && rawModels.length <= 8)
   const seen = new Set<string>()
-  const models = r.models.map((value: any) => { const m = fields(value, "path label role"), rel = relative(m.path); text(m.label, 500, true); need(["main", "robustness", "exploratory"].includes(m.role) && !seen.has(rel)); seen.add(rel); return { path: rel, label: m.label as string, role: m.role as ReportRequest["models"][number]["role"] } })
-  return { title: r.title, interpretation: r.interpretation, limitations: r.limitations, precision: r.precision, uncertainty: r.uncertainty, stars: r.stars, models }
+  const models = rawModels.map((value: any) => {
+    const m = fields(value, "path label role"), rel = relative(m.path)
+    text(m.label, 500, true)
+    need(["main", "robustness", "exploratory"].includes(m.role) && !seen.has(rel))
+    seen.add(rel)
+    return { path: rel, label: m.label as string, role: m.role as ReportRequest["models"][number]["role"] }
+  })
+  return { ...options, models }
 }
 function published(w: WorkspacePaths, id: string) {
   workspace(w); need(typeof id === "string" && UUID.test(id)); directories(w.deliveries)
@@ -89,7 +164,7 @@ function published(w: WorkspacePaths, id: string) {
 }
 function checkedArF(w: WorkspacePaths, source: ReturnType<typeof published>, r: ReportRequest) {
   const ledger = source.value.ledger, model = r.models[0]
-  need(r.models.length === 1 && model!.role === "main" && r.uncertainty === "ci" && r.stars === false, "report_invalid")
+  need(r.models.length === 1 && model!.role === "main" && r.uncertainty === "ci" && r.stars === false && (r.preset === undefined || r.preset === "default"), "report_invalid")
   need(typeof ledger?.managed?.runId === "string" && UUID.test(ledger.managed.runId) && model?.path === ledger.mainResult && ledger.managed.mainResult === model.path, "report_invalid")
   const selected = source.value.files.find((file: any) => file.path === model!.path)
   const receipt = readCompletedManagedRun(w, ledger.managed.runId)
@@ -104,7 +179,7 @@ function checkedArF(w: WorkspacePaths, source: ReturnType<typeof published>, r: 
     catch { throw new ReportsError("report_changed") }
   }
 }
-function copied(w: WorkspacePaths, root: string, rel: string, destination: string, maximum: number, expected: { sha256: string; bytes: number }) {
+export function copied(w: WorkspacePaths, root: string, rel: string, destination: string, maximum: number, expected: { sha256: string; bytes: number }) {
   const before = stable(path.join(root, rel), maximum)
   need(before.raw.length === expected.bytes && hash(before.raw) === expected.sha256, "report_changed")
   directories(path.dirname(destination))
@@ -115,7 +190,7 @@ function copied(w: WorkspacePaths, root: string, rel: string, destination: strin
   const saved = stable(destination, maximum); need(saved.raw.length === expected.bytes && hash(saved.raw) === expected.sha256 && hasExpectedFileMode(saved.mode, 0o444), "report_changed")
   return { sourceStamp: before.stamp, savedStamp: saved.stamp }
 }
-function fileManifest(value: any, id: string, names: readonly ReportFileName[]): ReportRecord["files"] {
+export function fileManifest(value: any, id: string, names: readonly ReportFileName[]): ReportRecord["files"] {
   fields(value, "schema version exportId files"); need(value.schema === "killstata_report_files" && value.version === 1 && value.exportId === id && Array.isArray(value.files) && value.files.length === names.length, "report_failed")
   let total = 0
   return value.files.map((raw: any, index: number) => { const item = fields(raw, "path sha256 bytes"); need(item.path === names[index] && typeof item.sha256 === "string" && SHA.test(item.sha256) && count(item.bytes, FILE_LIMIT) && (total += item.bytes) <= TOTAL_LIMIT, "report_failed"); return { path: item.path as ReportFileName, sha256: item.sha256 as string, bytes: item.bytes as number } })
@@ -124,11 +199,75 @@ function validRecord(w: WorkspacePaths, id: string, value: any): ReportRecord {
   const arF = value?.resultKind === "arci"
   fields(value, "schema version id workspaceId deliveryId threadId createdAt rendererFingerprint options models files notice" + (arF ? " resultKind" : ""))
   need(value.schema === "killstata_report" && value.version === 1 && value.id === id && value.workspaceId === path.basename(w.root) && typeof value.deliveryId === "string" && UUID.test(value.deliveryId) && typeof value.threadId === "string" && UUID.test(value.threadId) && count(value.createdAt, Number.MAX_SAFE_INTEGER) && typeof value.rendererFingerprint === "string" && SHA.test(value.rendererFingerprint) && value.notice === NOTICE && Array.isArray(value.models), "report_changed")
-  fields(value.options, "title interpretation limitations precision uncertainty stars")
+  fieldsWithOptional(value.options, "title interpretation limitations precision uncertainty stars", ["preset"])
   request({ ...value.options, models: value.models.map((m: any, i: number) => { fields(m, "id path label role sha256 bytes"); need(m.id === "model-" + i && typeof m.sha256 === "string" && SHA.test(m.sha256) && count(m.bytes, MODEL_LIMIT), "report_changed"); return { path: m.path, label: m.label, role: m.role } }) })
-  if (arF) need(value.options.uncertainty === "ci" && value.options.stars === false && value.models.length === 1 && value.models[0].role === "main", "report_changed")
+  if (arF) need(value.options.uncertainty === "ci" && value.options.stars === false && (value.options.preset === undefined || value.options.preset === "default") && value.models.length === 1 && value.models[0].role === "main", "report_changed")
   fileManifest({ schema: "killstata_report_files", version: 1, exportId: id, files: value.files }, id, arF ? AR_F_REPORT_FILE_NAMES : REPORT_FILE_NAMES)
   return value as ReportRecord
+}
+
+export function validMatrixRecord(w: WorkspacePaths, id: string, value: any): EvidenceMatrixReportRecord {
+  fields(value, "schema version kind id workspaceId deliveryId threadId createdAt rendererFingerprint options sections models files notice")
+  need(
+    value.schema === "killstata_report" &&
+    value.version === 1 &&
+    value.kind === "evidence_matrix" &&
+    value.id === id &&
+    value.workspaceId === path.basename(w.root) &&
+    value.deliveryId === null &&
+    value.threadId === null &&
+    count(value.createdAt, Number.MAX_SAFE_INTEGER) &&
+    typeof value.rendererFingerprint === "string" &&
+    SHA.test(value.rendererFingerprint) &&
+    value.notice === NOTICE &&
+    Array.isArray(value.sections) &&
+    value.sections.length >= 1 &&
+    value.sections.length <= 20 &&
+    Array.isArray(value.models) &&
+    value.models.length >= 1 &&
+    value.models.length <= 100,
+    "report_changed",
+  )
+  validateReportOptions(value.options)
+  const modelIds = new Set<string>()
+  value.models.forEach((m: any, i: number) => {
+    fieldsWithOptional(m, "id deliveryId threadId sectionKey sectionTitle path label role sha256 bytes verification", ["provenance", "credibilityTier", "credibilityLabel"])
+    need(
+      m.id === "model-" + i &&
+      typeof m.deliveryId === "string" && UUID.test(m.deliveryId) &&
+      typeof m.threadId === "string" && UUID.test(m.threadId) &&
+      typeof m.sectionKey === "string" && (EVIDENCE_MATRIX_SECTION_KEYS as readonly string[]).includes(m.sectionKey) &&
+      ["main", "robustness", "exploratory"].includes(m.role) &&
+      typeof m.sha256 === "string" && SHA.test(m.sha256) &&
+      count(m.bytes, MODEL_LIMIT) &&
+      ["unverified", "verified"].includes(m.verification),
+      "report_changed",
+    )
+    text(m.sectionTitle, 200, true)
+    relative(m.path)
+    text(m.label, 500, true)
+    if (m.provenance !== undefined) need(m.provenance === "managed" || m.provenance === "script_reproduced", "report_changed")
+    if (m.credibilityTier !== undefined) need(["L1", "L2", "L3"].includes(m.credibilityTier), "report_changed")
+    if (m.credibilityLabel !== undefined) text(m.credibilityLabel, 500)
+    modelIds.add(m.id)
+  })
+  const seenSections = new Set<string>()
+  for (const s of value.sections) {
+    fields(s, "key title modelIds")
+    need(
+      typeof s.key === "string" &&
+      (EVIDENCE_MATRIX_SECTION_KEYS as readonly string[]).includes(s.key as EvidenceMatrixSectionKey) &&
+      !seenSections.has(s.key) &&
+      Array.isArray(s.modelIds) &&
+      s.modelIds.length >= 1 &&
+      s.modelIds.every((mid: unknown) => typeof mid === "string" && modelIds.has(mid)),
+      "report_changed",
+    )
+    seenSections.add(s.key)
+    text(s.title, 200, true)
+  }
+  fileManifest({ schema: "killstata_report_files", version: 1, exportId: id, files: value.files }, id, REPORT_FILE_NAMES)
+  return value as EvidenceMatrixReportRecord
 }
 
 export async function createReport(w: WorkspacePaths, deliveryId: string, raw: unknown, exec: ManagedExec, isCurrent: () => boolean = () => true, expectedThreadId?: string): Promise<ReportRecord> {
@@ -145,6 +284,11 @@ export async function createReport(w: WorkspacePaths, deliveryId: string, raw: u
       const file = source.value.files.find((item: any) => item.path === model.path); need(file && (file.role === undefined || file.role === "result"))
       const saved = path.join(snapshot, "model-" + index + ".json"), expected = { sha256: file.sha256 as string, bytes: file.size as number }
       const stamps = copied(w, source.root, model.path, saved, MODEL_LIMIT, expected)
+      if (!arF) {
+        let parsed: unknown
+        try { parsed = json(stable(saved, MODEL_LIMIT).raw) } catch { throw new ReportsError("report_invalid") }
+        need(object(parsed) && typeof parsed.schema_version === "number", "report_invalid")
+      }
       snapshots.push({ file: saved, source: path.join(source.root, model.path), ...stamps, ...expected })
       models.push({ id: "model-" + index, ...model, ...expected })
     }
@@ -160,8 +304,12 @@ export async function createReport(w: WorkspacePaths, deliveryId: string, raw: u
       for (const item of snapshots) for (const [file, expectedStamp] of [[item.source, item.sourceStamp], [item.file, item.savedStamp]]) { const value = stable(file!, MODEL_LIMIT); need(value.stamp === expectedStamp && value.raw.length === item.bytes && hash(value.raw) === item.sha256, "report_changed") }
     }
     check()
-    const result = await exec([python, "-P", "-m", "killstata_econometrics_engine.report_export", "--manifest", manifest, "--output", output], runtime, buildPythonSubprocessEnv(python, { PYTHONPATH: path.join(renderer.codeRoot, "src"), PYTHONDONTWRITEBYTECODE: "1", PYTHONHASHSEED: "0", MPLBACKEND: "Agg" }), 600_000)
-    checkScope(); need(!result.timedOut && result.exitCode === 0 && typeof result.stdout === "string" && Buffer.byteLength(result.stdout) <= 65536, "report_failed")
+    const cacheEnv = reproEnv()
+    const result = await exec([python, "-P", "-m", "killstata_econometrics_engine.report_export", "--manifest", manifest, "--output", output], runtime, buildPythonSubprocessEnv(python, { PYTHONPATH: path.join(renderer.codeRoot, "src"), PYTHONDONTWRITEBYTECODE: "1", PYTHONHASHSEED: "0", MPLBACKEND: "Agg", MPLCONFIGDIR: cacheEnv.MPLCONFIGDIR!, XDG_CACHE_HOME: cacheEnv.XDG_CACHE_HOME!, NUMBA_CACHE_DIR: cacheEnv.NUMBA_CACHE_DIR! }), 600_000)
+    checkScope()
+    if (result.timedOut || result.exitCode !== 0 || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 65536) {
+      throw new ReportsError("report_failed", extractReportFailureDetail(result))
+    }
     check(); const files = fileManifest(json(Buffer.from(result.stdout)), id, names)
     directories(output); need(readdirSync(output).sort().join("\0") === [...names].sort().join("\0"), "report_failed")
     const privateRoot = path.join(root, id), privateFiles = path.join(privateRoot, "files")
@@ -177,18 +325,35 @@ export async function createReport(w: WorkspacePaths, deliveryId: string, raw: u
   } catch (error) { if (error instanceof ReportsError) throw error; throw new ReportsError("report_io") }
 }
 
-export function readReport(w: WorkspacePaths, id: string): ReportRecord | null {
-  return guard(() => { workspace(w); need(typeof id === "string" && UUID.test(id)); const root = path.join(w.root, "reports"); if (!optional(root)) return null; directories(root); const file = path.join(root, id + ".json"); if (!optional(file)) return null; return validRecord(w, id, json(stable(file, META_LIMIT).raw)) })
+export function readReport(w: WorkspacePaths, id: string): ReportRecord | EvidenceMatrixReportRecord | null {
+  return guard(() => {
+    workspace(w)
+    need(typeof id === "string" && UUID.test(id))
+    const root = path.join(w.root, "reports")
+    if (optional(root)) {
+      directories(root)
+      const file = path.join(root, id + ".json")
+      if (optional(file)) return validRecord(w, id, json(stable(file, META_LIMIT).raw))
+    }
+    const matrixRoot = path.join(w.root, "evidence-matrix-reports")
+    if (optional(matrixRoot)) {
+      directories(matrixRoot)
+      const file = path.join(matrixRoot, id + ".json")
+      if (optional(file)) return validMatrixRecord(w, id, json(stable(file, META_LIMIT).raw))
+    }
+    return null
+  })
 }
 export function listReports(w: WorkspacePaths, deliveryId: string): ReportRecord[] {
-  return guard(() => { workspace(w); need(typeof deliveryId === "string" && UUID.test(deliveryId)); const root = path.join(w.root, "reports"); if (!optional(root)) return []; directories(root); return readdirSync(root).filter(name => name.endsWith(".json") && UUID.test(name.slice(0, -5))).map(name => readReport(w, name.slice(0, -5))!).filter(record => record.deliveryId === deliveryId).sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id)) })
+  return guard(() => { workspace(w); need(typeof deliveryId === "string" && UUID.test(deliveryId)); const root = path.join(w.root, "reports"); if (!optional(root)) return []; directories(root); return readdirSync(root).filter(name => name.endsWith(".json") && UUID.test(name.slice(0, -5))).map(name => readReport(w, name.slice(0, -5))!).filter((record): record is ReportRecord => !("kind" in record) && record.deliveryId === deliveryId).sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id)) })
 }
-export function readReportFile(w: WorkspacePaths, id: string, name: string): { record: ReportRecord; raw: Buffer } {
+export function readReportFile(w: WorkspacePaths, id: string, name: string): { record: ReportRecord | EvidenceMatrixReportRecord; raw: Buffer } {
   return guard(() => {
     need((REPORT_FILE_NAMES as readonly string[]).includes(name) || name === "confidence-set.svg")
     const record = readReport(w, id); need(record, "report_missing")
     const file = record.files.find(file => file.path === name); need(file, "report_missing")
-    const value = stable(path.join(w.root, "reports", id, "files", name), FILE_LIMIT)
+    const baseDir = "kind" in record && record.kind === "evidence_matrix" ? "evidence-matrix-reports" : "reports"
+    const value = stable(path.join(w.root, baseDir, id, "files", name), FILE_LIMIT)
     need(value.raw.length === file.bytes && hash(value.raw) === file.sha256, "report_changed")
     return { record, raw: value.raw }
   })
@@ -209,7 +374,7 @@ export function listReportCandidates(w: WorkspacePaths, deliveryId: string): Rep
   })
 }
 
-const STATA_DATA_EXTS = new Set([".xlsx", ".xls", ".xlsm", ".csv", ".tsv", ".dta", ".parquet"])
+const STATA_DATA_EXTS = new Set([".xlsx", ".xls", ".xlsm", ".csv", ".tsv", ".dta", ".sav", ".zsav", ".parquet", ".pq"])
 const cleanStataComment = (raw: string): string =>
   raw
     .replace(/(?:\/Users|\/home|\/tmp|\/var|\/private|[A-Za-z]:\\)[^\s"'`]+/g, "<path>")

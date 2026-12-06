@@ -9,10 +9,25 @@ import {
   pickModelDeclaration,
   PROTOCOL_LABELS,
 } from "./ModelsSettings"
+import { isCuratedProvider, ProviderBadge } from "./ProviderLogos"
 
 const field = "w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus:border-accent placeholder:text-mute"
 const fieldLabel = "mb-1 block text-[13px] font-medium text-soft"
 const btn = "shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+export const MAX_OUTPUT_TOKENS_LIMIT = 2_097_152
+
+export function parseMaxOutputTokensInput(raw: string): { ok: true; value: number | null } | { ok: false; error: string } {
+  const trimmed = raw.trim()
+  if (!trimmed) return { ok: true, value: null }
+  if (!/^\d+$/.test(trimmed)) {
+    return { ok: false, error: "最大输出长度必须是 1 到 2,097,152 之间的整数" }
+  }
+  const value = Number(trimmed)
+  if (!Number.isSafeInteger(value) || value < 1 || value > MAX_OUTPUT_TOKENS_LIMIT) {
+    return { ok: false, error: "最大输出长度必须是 1 到 2,097,152 之间的整数" }
+  }
+  return { ok: true, value }
+}
 
 /** 厂商卡片内部极简内联配置：API 密钥与测连同行、默认模型下拉、低频协议/端点收在折叠区。 */
 export function InlineProviderEditor({ providerId, view, autoFocus = false, onUpdate, onKeySaved, onCancel, onSaved }: {
@@ -46,6 +61,8 @@ export function InlineProviderEditor({ providerId, view, autoFocus = false, onUp
   const [region, setRegion] = useState(() => (isCurrent ? view.region : p?.regions[0]?.id ?? ""))
   const [protocol, setProtocol] = useState<ModelProtocol>(initProto)
   const [baseURL, setBaseURL] = useState(initBase)
+  const [maxOutputInput, setMaxOutputInput] = useState(() => (isCurrent && typeof view.maxOutputTokens === "number" ? String(view.maxOutputTokens) : ""))
+  const initialMaxOutputRef = useRef(isCurrent && typeof view.maxOutputTokens === "number" ? String(view.maxOutputTokens) : "")
   const [advOpen, setAdvOpen] = useState(() => !isCustom && (!!initBase || initProto !== defaultProto))
   const [key, setKey] = useState("")
   const [revealed, setRevealed] = useState(false)
@@ -171,6 +188,14 @@ export function InlineProviderEditor({ providerId, view, autoFocus = false, onUp
   })
 
   const saveAndUse = () => run("save", async () => {
+    const parsedMax = parseMaxOutputTokensInput(maxOutputInput)
+    if (!parsedMax.ok) throw new Error(parsedMax.error)
+    const maxEdited = maxOutputInput.trim() !== initialMaxOutputRef.current.trim()
+    const maxPatch = maxEdited
+      ? { maxOutputTokens: parsedMax.value }
+      : isCurrent
+        ? (view.maxOutputTokens !== undefined ? { maxOutputTokens: view.maxOutputTokens } : {})
+        : (parsedMax.value !== null ? { maxOutputTokens: parsedMax.value } : {})
     const afterMeta = await flushCustomMeta(view)
     if (metaOnlySave) {
       if (customMetaChanged) onUpdate(afterMeta, { ok: true, text: `已更新 ${cpName.trim() || p.name}` })
@@ -198,6 +223,7 @@ export function InlineProviderEditor({ providerId, view, autoFocus = false, onUp
         baseURL: isCustom ? "" : baseURL,
         reasoningEffort: nextEffort,
         contextWindowLimit: nextLimit,
+        ...maxPatch,
         modelInfo: matched ? pickModelDeclaration(matched) : (routeChanged ? { contextWindow: null, images: null } : (view.modelInfo ?? { contextWindow: null, images: null })),
       }
     } else {
@@ -218,10 +244,12 @@ export function InlineProviderEditor({ providerId, view, autoFocus = false, onUp
         baseURL: isCustom ? "" : baseURL,
         reasoningEffort: nextEffort,
         contextWindowLimit: finalWindow,
+        ...maxPatch,
         modelInfo: picked ? pickModelDeclaration(picked) : { contextWindow: null, images: null },
       }
     }
     const next = await api.saveSettings(payload)
+    initialMaxOutputRef.current = typeof next.maxOutputTokens === "number" ? String(next.maxOutputTokens) : ""
     await refreshHealth()
     onUpdate(next, { ok: true, text: "已保存，下一次对话生效" })
     if (alive.current) onSaved?.()
@@ -385,6 +413,18 @@ export function InlineProviderEditor({ providerId, view, autoFocus = false, onUp
               <input id={`${uid}-cp-model`} className={field} placeholder="测试连接后也可从列表选择" value={cpDefaultModel} onChange={(e) => setCpDefaultModel(e.target.value)} />
             </div>
           )}
+          <div>
+            <label className={fieldLabel} htmlFor={`${uid}-max-output`}>最大输出长度（可选）</label>
+            <input
+              id={`${uid}-max-output`}
+              type="text"
+              inputMode="numeric"
+              className={field}
+              placeholder="默认由模型决定（1 – 2,097,152）"
+              value={maxOutputInput}
+              onChange={(e) => setMaxOutputInput(e.target.value)}
+            />
+          </div>
         </div>
       </details>
 
@@ -411,16 +451,17 @@ export function InlineProviderEditor({ providerId, view, autoFocus = false, onUp
 }
 
 /** 底部「+ 添加模型提供商」展开的内联面板：内置厂商检索 / 自定义模型 API 接入。 */
-export function InlineAddProviderPanel({ view, onUpdate, onSelectBuiltin, onCreatedCustom, onCancel }: {
+export function InlineAddProviderPanel({ view, onUpdate, onSelectBuiltin, onCreatedCustom, onCancel, customOnly = false }: {
   view: SettingsView
   onUpdate: (next: SettingsView, notice?: { ok: boolean; text: string }) => void
   onSelectBuiltin: (provider: ProviderView) => void
   onCreatedCustom: (providerId: string) => void
   onCancel: () => void
+  customOnly?: boolean
 }) {
-  const availableBuiltin = view.providers.filter((p) => !p.configured && p.builtin !== false)
+  const availableBuiltin = view.providers.filter((p) => !p.configured && p.builtin !== false && isCuratedProvider(p.id))
   const uid = useId()
-  const [mode, setMode] = useState<"builtin" | "custom">(() => (availableBuiltin.length === 0 ? "custom" : "builtin"))
+  const [mode, setMode] = useState<"builtin" | "custom">(() => (customOnly || availableBuiltin.length === 0 ? "custom" : "builtin"))
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState<"all" | ProviderCategory>("all")
 
@@ -428,6 +469,7 @@ export function InlineAddProviderPanel({ view, onUpdate, onSelectBuiltin, onCrea
   const [protocol, setProtocol] = useState<ModelProtocol>("openai-completions")
   const [baseURL, setBaseURL] = useState("")
   const [defaultModel, setDefaultModel] = useState("")
+  const [setAsDefault, setSetAsDefault] = useState(true)
   const [apiKey, setApiKey] = useState("")
   const [keyRev, setKeyRev] = useState(0)
   const [revealed, setRevealed] = useState(false)
@@ -519,6 +561,9 @@ export function InlineAddProviderPanel({ view, onUpdate, onSelectBuiltin, onCrea
       if (apiKey.trim() && targetId) {
         latestView = await api.saveKey(targetId, apiKey)
         setApiKey(""); setKeyRev((n) => n + 1); setRevealed(false); setTest(undefined)
+        if (setAsDefault && effectiveDefaultModel && (latestView.provider !== targetId || latestView.model !== effectiveDefaultModel)) {
+          try { latestView = await api.saveSettings({ provider: targetId, model: effectiveDefaultModel }) } catch {}
+        }
         await refreshHealth()
       }
       onUpdate(latestView, { ok: true, text: `已添加 ${name.trim()}` })
@@ -535,16 +580,20 @@ export function InlineAddProviderPanel({ view, onUpdate, onSelectBuiltin, onCrea
   return (
     <div className="space-y-3.5 rounded-xl border border-line bg-sunk/40 p-4" aria-label="添加模型提供商">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-line bg-sunk p-0.5" role="group" aria-label="提供商类型">
-          <button type="button" disabled={busy !== ""} aria-pressed={mode === "builtin"} onClick={() => setMode("builtin")}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${mode === "builtin" ? "bg-card text-ink shadow-xs" : "text-soft hover:text-ink"}`}>
-            内置厂商
-          </button>
-          <button type="button" disabled={busy !== ""} aria-pressed={mode === "custom"} onClick={() => setMode("custom")}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${mode === "custom" ? "bg-card text-ink shadow-xs" : "text-soft hover:text-ink"}`}>
-            自定义模型 API
-          </button>
-        </div>
+        {customOnly ? (
+          <span className="text-xs font-semibold text-ink">自定义模型 API</span>
+        ) : (
+          <div className="inline-flex rounded-lg border border-line bg-sunk p-0.5" role="group" aria-label="提供商类型">
+            <button type="button" disabled={busy !== ""} aria-pressed={mode === "builtin"} onClick={() => setMode("builtin")}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${mode === "builtin" ? "bg-card text-ink shadow-xs" : "text-soft hover:text-ink"}`}>
+              内置厂商
+            </button>
+            <button type="button" disabled={busy !== ""} aria-pressed={mode === "custom"} onClick={() => setMode("custom")}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${mode === "custom" ? "bg-card text-ink shadow-xs" : "text-soft hover:text-ink"}`}>
+              自定义模型 API
+            </button>
+          </div>
+        )}
         <button type="button" aria-label="收起添加提供商" disabled={busy !== ""} onClick={onCancel}
           className="rounded-md p-1 text-soft hover:bg-hover hover:text-ink disabled:opacity-50">
           <X size={15} aria-hidden />
@@ -583,7 +632,10 @@ export function InlineAddProviderPanel({ view, onUpdate, onSelectBuiltin, onCrea
             <div className="thin-scroll max-h-56 divide-y divide-line overflow-y-auto rounded-xl border border-line bg-card">
               {filteredAvailable.map((p) => (
                 <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                  <span className="min-w-0 truncate text-xs font-medium text-ink">{p.name}</span>
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <ProviderBadge id={p.id} name={p.name} size="sm" />
+                    <span className="min-w-0 truncate text-xs font-medium text-ink">{p.name}</span>
+                  </div>
                   <button type="button" aria-label={`连接 ${p.name}`} onClick={() => onSelectBuiltin(p)}
                     className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-soft hover:border-line-strong hover:bg-hover hover:text-ink">
                     连接
@@ -669,6 +721,10 @@ export function InlineAddProviderPanel({ view, onUpdate, onSelectBuiltin, onCrea
               <input id={`${uid}-cp-model`} className={field} placeholder="例如：gpt-4o / claude-sonnet-4-5" value={defaultModel} onChange={(e) => setDefaultModel(e.target.value)} />
             </div>
           )}
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-soft select-none">
+            <input type="checkbox" checked={setAsDefault} onChange={(e) => setSetAsDefault(e.target.checked)} className="size-3.5 accent-accent" />
+            <span>保存后设为当前默认模型</span>
+          </label>
           {error ? <p role="alert" className="break-words [overflow-wrap:anywhere] text-xs text-danger">{error}</p> : null}
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             <button type="button" className={`${btn} border border-line bg-card text-soft hover:text-ink`} disabled={busy !== ""} onClick={onCancel}>取消</button>

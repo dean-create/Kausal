@@ -329,7 +329,8 @@ test("WorkspaceWorker 自动跨库 Oracle 复算：标准模式 script_reproduce
     status: "matched",
     note: "纯 NumPy/SciPy 独立复算一致",
   })
-  expect(payload.reproductionBundleUrl).toBe(`/api/workspaces/${id}/deliveries/${payload.deliveryId}/reproduction-bundle`)
+  expect(payload.reproductionBundleReady).toBe(true)
+  expect(JSON.stringify(payload)).not.toContain("/api/workspaces/")
   expect(payload.mainResultSummary).toBeDefined()
   expect(payload.mainResultSummary.dependent).toBe("y")
   expect(payload.mainResultSummary.nobs).toBe(30)
@@ -446,7 +447,8 @@ test("WorkspaceWorker 受管 feols 交付自动触发 VerificationService.create
   expect(payload.verificationSummary?.oracleId).toBe("builtin-ols-fe-v1")
   expect(payload.verificationSummary?.status).toBe("matched")
   expect(payload.mainResultSummary?.dependent).toBe("y")
-  expect(payload.reproductionBundleUrl).toContain(`/deliveries/${payload.deliveryId}/reproduction-bundle`)
+  expect(payload.reproductionBundleReady).toBe(true)
+  expect(JSON.stringify(payload)).not.toContain("/api/workspaces/")
   const saved = deliveryById(w, payload.deliveryId)!
   expect(saved.verification).toBe("verified")
   expect(saved.provenance).toBe("managed")

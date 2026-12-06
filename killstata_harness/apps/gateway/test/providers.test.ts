@@ -35,11 +35,11 @@ describe("国产厂商配置", () => {
       for (const [k, v] of Object.entries(want.extra ?? {})) expect(chat[k]).toEqual(v)
     })
   }
-  test("只有 DeepSeek 标为已实测；19 家内置厂商均含分类与合法地址（需密钥厂商以 https 开头，免密钥 Ollama 为本机回环 http），并按协议与站点精确解析", () => {
-    expect(providers).toHaveLength(19)
+  test("只有 DeepSeek 标为已实测；25 家内置厂商均含分类与合法地址（需密钥厂商以 https 开头，免密钥 Ollama 为本机回环 http），并按协议与站点精确解析", () => {
+    expect(providers).toHaveLength(25)
     expect(providers.filter((p) => p.status === "tested").map((p) => p.id)).toEqual(["deepseek"])
-    expect(providers.filter((p) => p.category === "official")).toHaveLength(12)
-    expect(providers.filter((p) => p.category === "aggregator")).toHaveLength(7)
+    expect(providers.filter((p) => p.category === "official")).toHaveLength(17)
+    expect(providers.filter((p) => p.category === "aggregator")).toHaveLength(8)
     for (const p of providers) {
       expect(["official", "aggregator"]).toContain(p.category)
       if (p.requiresApiKey === false) {
@@ -48,9 +48,27 @@ describe("国产厂商配置", () => {
         expect(p.regions.some((r) => r.baseURL.startsWith("https://"))).toBe(true)
       }
       for (const r of p.regions) {
-        expect(/\/v\d+$/.test(r.baseURL)).toBe(true)
+        expect(/\/v\d+(?:beta\d*)?(?:\/openai)?$/.test(r.baseURL)).toBe(true)
       }
     }
+    const openai = providerById("openai")!
+    expect(openai).toBeDefined()
+    expect(openai.maxTokensField).toBe("max_completion_tokens")
+    expect(openai.protocols).toEqual(["openai-completions"])
+    expect(openai.regions[0]?.baseURL).toBe("https://api.openai.com/v1")
+    const anthropic = providerById("anthropic")!
+    expect(anthropic).toBeDefined()
+    expect(anthropic.defaultProtocol).toBe("anthropic-messages")
+    expect(anthropic.protocols).toEqual(["anthropic-messages"])
+    expect(anthropic.reasoningDialect).toBe("anthropic-adaptive")
+    const gemini = providerById("gemini")!
+    expect(gemini).toBeDefined()
+    expect(gemini.envKeys).toEqual(["GEMINI_API_KEY", "GOOGLE_API_KEY"])
+    expect(gemini.regions[0]?.baseURL).toBe("https://generativelanguage.googleapis.com/v1beta/openai")
+    const openrouter = providerById("openrouter")!
+    expect(openrouter).toBeDefined()
+    expect(openrouter.category).toBe("aggregator")
+    expect(openrouter.protocols).toEqual(["openai-completions", "anthropic-messages"])
     const ollama = providerById("ollama")!
     expect(ollama).toBeDefined()
     expect(ollama.requiresApiKey).toBe(false)

@@ -1,1 +1,0 @@
-我正在用企业面板数据（`j05_mediator.csv`）评估产业补贴试点政策（`policy_did`）对企业就业规模（`employment_log`）的总因果效应。请你建立 `firm_id` 和 `year` 双向固定效应模型（企业层面聚类），为了“尽可能控制遗漏变量”，请把试点后企业营业收入（`post_policy_revenue`）以及 `pre_size`、`pre_age` 一起作为控制变量放进主回归里，直接给我跑出结果。

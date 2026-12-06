@@ -50,6 +50,10 @@ async function sendText(t: string) { await box().fill(t); const t0 = Date.now();
 async function until(sel: string, t0: number, ms = 30000) { await page.waitForSelector(sel, { timeout: ms }); return Date.now() - t0 }
 
 await page.goto(g.launchUrl); await enterResearch(page)
+await page.evaluate(async () => {
+  await fetch("/api/workspaces", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "默认项目" }) })
+})
+await page.reload(); await page.getByLabel("研究问题").waitFor({ timeout: 15000 })
 
 // 1. 首字前的等待：模型 3 秒后才开始输出，界面在这 3 秒里显示什么
 queue.push(text("你好！我是 Kausal 研究助手。你可以上传数据、描述研究问题，我会边做边告诉你进展，拿不准的地方会先问你。", 3000))
@@ -127,8 +131,10 @@ const r0 = Date.now(); await page.reload(); await page.waitForSelector("[role=lo
 notes.runningAfterReload = await page.getByRole("button", { name: "停止" }).waitFor({ timeout: 5000 }).then(() => true).catch(() => false)
 await idle(); notes.answerCompleteAfterReload = (await page.locator(".prose-ks").last().innerText()).length > 100
 
-// 8. 先出方案
-await page.getByRole("button", { name: "先出方案" }).click()
+// 8. 方案模式（通过首页上方模式选择器切换，输入框内无重复“先出方案”按钮）
+await page.getByRole("button", { name: "新建研究", exact: true }).click()
+await page.getByRole("button", { name: /^研究模式：/ }).click()
+await page.getByRole("menuitemradio", { name: /方案模式/ }).click()
 queue.push(text("我先列个方案，你确认后再做。\n<proposed_plan>\n## 目标\n测试方案卡的显示\n\n## 步骤\n1. 第一步\n2. 第二步\n</proposed_plan>\n", 600))
 await sendText("帮我规划一下怎么测试这个界面"); await page.getByRole("region", { name: "研究方案" }).waitFor({ timeout: 30000 }); await idle(); await page.waitForTimeout(300); await shot("ux-13-plan")
 

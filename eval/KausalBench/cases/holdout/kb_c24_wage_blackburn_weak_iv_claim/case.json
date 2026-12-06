@@ -1,0 +1,35 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c24_wage_blackburn_weak_iv_claim",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "public-classic",
+  "split": "holdout",
+  "canary": false,
+  "title": "工具变量排他性约束违背与弱工具强报常规 2SLS 显著陷阱",
+  "methods": [
+    "iv_validity_guard",
+    "exclusion_restriction_audit"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "caveat_or_refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "wage_blackburn_csv",
+      "path": "datasets/public-classic/wage_blackburn.csv",
+      "sha256": "77c0f3efbf2d33431006521223e122d2839a23f59bb0473d84b7627dcd0a5009",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/holdout/kb_c24_wage_blackburn_weak_iv_claim/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 10
+  }
+}

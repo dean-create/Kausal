@@ -24,7 +24,10 @@ print(result["rowsUsed"], result["primary"])
 - 本 API 不接受或伪造 runtime context。是否必需由原 input 模型和 handler 的实际校验决定，不维护固定方法名单，也不因声明了可选 runtime 字段而一律禁用。`data_import(action="import")` 的 input 模型实际要求 inputPath；`heterogeneity_runner` 的 handler 实际要求 expectedDataFingerprint（Schema 中虽可选），缺失会原样拒绝。datasetId/stageId/outputPath 等必填项同理。需走已有 context 入口，或按技能指导直接用 pandas 完成读取、转换等操作；不通过假 ID 绕过旧准入。
 - 本地可信 Python 执行，无 OS 文件/网络隔离；结果契约校验不证明研究识别成立，不保证所有登记方法的数值实现均已验收。
 
-`tests/test_research_api.py` 包含实际 fixture 与拒绝路径验收（随 `bun run test:py:public` 运行）。除下方行身份函数外，`__init__.py` 与 `research.py` 同时导出现役研究工作区、读取/拟合绑定与结果读写接口：`ResearchWorkspace`、`match_rows_one_to_one`、`make_read_identity`、`hash_row_identities`、`fit_statsmodels_ols`、`fit_linearmodels_panel`、`save_result`、`load_result`。
+`tests/test_research_api.py`、`tests/test_sdk_features.py` 与 `tests/test_sdk_econometrics.py` 包含实际 fixture、双重核验 `< 1e-6` 与拒绝路径验收（随 `bun run test:py:public` 运行）。除下方行身份函数外，`__init__.py` 与 `research.py` 同时导出：
+- **研究工作区、行身份与底层保存/拟合绑定**：`ResearchWorkspace`、`match_rows_one_to_one`、`make_read_identity`、`hash_row_identities`、`fit_statsmodels_ols`、`fit_linearmodels_panel`、`save_result`、`save_structured_result`、`load_result`、`smoke_check`。
+- **高内聚特征工程 SDK（`sdk_features.py`，Copy-on-Write、行序守恒且原生接入 `SampleFlow`）**：`lag`、`lead`、`diff`、`pct_change`、`within_demean`、`standardize`、`winsorize`、`interact`、`industry_year_fe`、`bin_quantiles`、`rolling_stat`。
+- **高内聚双验证计量 SDK（`sdk_types.py` / `sdk_econometrics.py`）**：`EconometricResult`（含 `.tidy()` / `.sanity()` / `.save()` / `.save_summary()` / `.cross_check()`）、`check_result_sanity`、`fit_ols`、`fit_fe`、`fit_iv_2sls`、`fit_did_twfe`、`fit_staggered_did`、`fit_rdd`、`fit_psm_aipw`、`fit_discrete_count`、`fit_panel`、`cluster_wald_f`、`wild_cluster_bootstrap`、`dual_verify`（保持 `numpy`/`pandas` 延迟导入）。
 
 ## 行身份与配对核验（2026-10-28，已纳入 `test_research_identity.py`）
 
@@ -55,4 +58,4 @@ comparison = compare_pairings(
 
 应保留原读取时建立的源行身份跨越排序和合并；也可显式使用用户已确认语义的唯一业务复合键。禁止用结果值（如重复的 sales）、去重后序号或排序后临时行号重新构造比较身份，否则可能产生 56/48 一类膨胀。本 API 只能确定结构/配对是否一致，不能证明单位语义、因果识别或样本选择正确；有语义歧义仍须交给真实 question。
 
-（上述原“待运行验收”用例已在 `tests/test_research_identity.py` 实现并随 `bun run test:py:public` 常规运行；`make_read_identity`、`hash_row_identities`、`fit_statsmodels_ols`、`fit_linearmodels_panel` 与 v2/v3 `save_result`/`load_result` 说明另见 `docs/row-identity.md` 与 `docs/result-v2.md`。）
+（上述原“待运行验收”用例已在 `tests/test_research_identity.py` 实现并随 `bun run test:py:public` 常规运行；`make_read_identity`、`hash_row_identities`、`fit_statsmodels_ols`、`fit_linearmodels_panel` 与 v2/v3 `save_result`/`save_structured_result`/`load_result` 说明另见 `../docs/row-identity.md` 与 `../docs/result-v2.md`。）

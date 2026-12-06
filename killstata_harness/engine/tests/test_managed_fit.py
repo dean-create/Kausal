@@ -1,6 +1,7 @@
 """固定PF拟合的机械观测；不把库一致性当独立科学验收。"""
 
 from copy import deepcopy
+from dataclasses import replace
 import importlib
 import importlib.util
 import json
@@ -24,7 +25,7 @@ def specification(*, fixed=False, weighted=None, vcov=None):
             "clusterBy": ["group"] if fixed else [], "inference": "只使用显式参数", "identification": "机械验证",
             "execution": {"version": 1, "reads": [{"name": "table", "inputName": "public.csv"}],
                           "steps": [], "data": "table", "model": {
-                              "engine": "pyfixest.feols@0.60.0", "intercept": True,
+                              "engine": "pyfixest.feols", "intercept": True,
                               "weights": None if weighted is None else {"column": "weight", "type": weighted},
                               "vcov": vcov or ("CRV1" if fixed else "iid"),
                               "ssc": {"k_adj": False, "k_fixef": "full", "G_adj": False, "G_df": "conventional"},
@@ -86,10 +87,24 @@ class ManagedFitTests(unittest.TestCase):
         self.assertEqual(len(facts["input_mapping"]), 24)
         self.assertEqual(facts["parameters"]["model"], specification()["execution"]["model"])
         self.assertEqual(facts["inference"]["distribution"], "t")
-        self.assertEqual(facts["inference"]["df"], result._df_t)
+        self.assertEqual(facts["inference"]["df"], result.variance_covariance.df_t)
         beta = np.linalg.lstsq(np.column_stack([np.ones(24), data.x, data.z]), data.y, rcond=None)[0]
         np.testing.assert_allclose(result._beta_hat, beta, rtol=1e-12)
         self.assertNotIn("managed_execution", facts)
+
+    def test_legacy_and_versioned_feols_engine_identifiers(self):
+        for engine_id in ("pyfixest.feols", "pyfixest.feols@0.60.0", "pyfixest.feols@0.70.0"):
+            with self.subTest(engine=engine_id):
+                spec = specification()
+                spec["execution"]["model"]["engine"] = engine_id
+                _, facts = self.fit(spec=spec)
+                self.assertEqual(facts["parameters"]["model"]["engine"], engine_id)
+                self.assertEqual(facts["library_version"], "0.70.0")
+        for bad_engine in ("pyfixest.feols@0.59.0", "pyfixest.feols@0.70.1", "pyfixest.feols@0.71.0", "pyfixest.feols@1.0.0", "pyfixest.feols@99.0.0", "pyfixest.feols@future"):
+            with self.subTest(bad_engine=bad_engine):
+                spec = specification()
+                spec["execution"]["model"]["engine"] = bad_engine
+                self.rejected(dataset(), spec)
 
     def test_missing_singleton_used_rows_and_fweights_keep_physical_and_statistical_n(self):
         data = dataset(); data.index = ["same"] * 24
@@ -97,9 +112,9 @@ class ManagedFitTests(unittest.TestCase):
         data.iloc[22, data.columns.get_loc("group")] = 99
         result, facts = self.fit(data, specification(fixed=True, weighted="fweights"))
         positions = [i for i in range(24) if i not in (1, 22)]
-        self.assertEqual(result._na_index, frozenset({1, 22}))
+        self.assertEqual(result.sample_info.dropped_row_index, frozenset({1, 22}))
         self.assertEqual(result._data["ks_position"].tolist(), positions)
-        self.assertEqual((result._N_rows, result._N), (22, 44))
+        self.assertEqual((result.sample_info.n_rows, result.sample_info.n_obs), (22, 44))
         self.assertEqual((facts["physical_count"], facts["statistical_nobs"]), (22, 44))
         self.assertEqual(facts["used_positions"], positions)
         self.assertEqual(facts["dropped_positions"], [1, 22])
@@ -112,11 +127,11 @@ class ManagedFitTests(unittest.TestCase):
         data = dataset(); data["weight"] = np.linspace(.5, 2, len(data))
         data.loc[3, "weight"] = np.nan
         result, facts = self.fit(data, specification(weighted="aweights", vcov="HC1"))
-        self.assertEqual(result._weights_type, "aweights")
+        self.assertEqual(result.observation_weights.weights_type, "aweights")
         self.assertEqual(facts["statistical_nobs"], 23)
         self.assertEqual(facts["physical_count"], 23)
         self.assertEqual(facts["dropped_positions"], [3])
-        np.testing.assert_array_equal(result._weights.ravel(), data.weight.drop(index=3))
+        np.testing.assert_array_equal(result.observation_weights.values.ravel(), data.weight.drop(index=3))
 
     def test_original_column_names_never_become_executable_formula(self):
         changes = {"y": "结果 ~ + (`)", "x": "__import__('os').system('unexpected')", "z": "Intercept",
@@ -139,7 +154,7 @@ class ManagedFitTests(unittest.TestCase):
         data = dataset(); data["z"] = data.x * 2
         spec = specification(); spec["execution"]["model"]["intercept"] = False
         result, facts = self.fit(data, spec)
-        self.assertTrue(result._drop_intercept)
+        self.assertTrue(result.options.drop_intercept)
         self.assertFalse(facts["has_intercept"])
         self.assertEqual(facts["dropped_terms"], [{"term": "ksv2", "column": "z"}])
         self.assertEqual(facts["term_map"], [{"term": "ksv1", "column": "x"}])
@@ -176,9 +191,12 @@ class ManagedFitTests(unittest.TestCase):
         import pyfixest as pf
         native = pf.feols
         def corrupt_data(model): model._data.iloc[[0, 1]] = model._data.iloc[[1, 0]].to_numpy()
-        def corrupt_y(model): model._Y_untransformed.iloc[0, 0] += 1
-        def corrupt_n(model): model._N += 1
-        def corrupt_ssc(model): model._ssc_dict["k_adj"] = True
+        def corrupt_y(model):
+            dep_bad = model.model_matrix.dependent.copy()
+            dep_bad.iloc[0, 0] += 1
+            model.model_matrix = replace(model.model_matrix, dependent=dep_bad)
+        def corrupt_n(model): model.sample_info = replace(model.sample_info, n_obs=model.sample_info.n_obs + 1)
+        def corrupt_ssc(model): model.options = replace(model.options, ssc=replace(model.options.ssc, k_adj=True))
         def corrupt_beta(model): model._beta_hat[0] += 1
         for corrupt in (corrupt_data, corrupt_y, corrupt_n, corrupt_ssc, corrupt_beta):
             with self.subTest(corruption=corrupt.__name__):
@@ -191,8 +209,8 @@ class ManagedFitTests(unittest.TestCase):
         data = dataset(); data["year"] = np.tile(np.arange(2020, 2024), 6)
         spec = specification(fixed=True); spec["fixedEffects"] = ["group", "year"]
         result, facts = self.fit(data, spec)
-        self.assertEqual(result._fml, "ksv0 ~ ksv1 + ksv2 | ksv3 + ksv4")
-        self.assertEqual(result._fixef, "ksv3 + ksv4")
+        self.assertEqual(result.model.model_name, "ksv0 ~ ksv1 + ksv2 | ksv3 + ksv4")
+        self.assertEqual(result.model.fixed_effects, ("ksv3", "ksv4"))
         self.assertEqual(facts["parameters"]["fixedEffects"], ["group", "year"])
         self.assertEqual(facts["extracted"]["fixed_effects"], ["ksv3", "ksv4"])
         self.assertEqual((facts["physical_count"], facts["statistical_nobs"]), (24, 24))
@@ -203,12 +221,76 @@ class ManagedFitTests(unittest.TestCase):
         native = pf.feols
         data = dataset(); data["year"] = np.tile(np.arange(2020, 2024), 6)
         spec = specification(fixed=True); spec["fixedEffects"] = ["group", "year"]
-        for fixed_effects in ("ksv3 + ksv5", "ksv4 + ksv3", "ksv3"):
+        for fixed_effects in (("ksv3", "ksv5"), ("ksv4", "ksv3"), ("ksv3",)):
             with self.subTest(fixed_effects=fixed_effects):
                 def changed(*args, **kwargs):
-                    model = native(*args, **kwargs); model._fixef = fixed_effects; return model
+                    model = native(*args, **kwargs)
+                    model.model = replace(model.model, fixed_effects=fixed_effects)
+                    return model
                 with patch("pyfixest.feols", side_effect=changed):
                     self.rejected(data, spec)
+
+    def test_object_dtype_fixed_effects_and_clusters_including_na_succeed(self):
+        data = dataset()
+        data["group"] = data["group"].map(lambda v: f"grp_{v}").astype(object)
+        data["year"] = pd.Series([2020 + (i % 4) for i in range(len(data))], dtype=object)
+        # Set one row FE to None (mimicking .dta int+NA object column)
+        data.loc[len(data) - 1, "year"] = None
+        data["year"] = data["year"].astype(object)
+        spec = specification(fixed=True)
+        spec["fixedEffects"] = ["group", "year"]
+        spec["clusterBy"] = ["group"]
+
+        result, facts = self.fit(data, spec)
+        self.assertEqual(str(data["group"].dtype), "object")
+        self.assertEqual(str(data["year"].dtype), "object")
+        self.assertEqual(facts["physical_count"], len(data) - 1)
+        self.assertEqual(facts["dropped_positions"], [len(data) - 1])
+        self.assertEqual(facts["expected"], facts["actual"])
+        self.assertEqual(result.model.fixed_effects, ("ksv3", "ksv4"))
+
+    def test_valid_float_and_bool_object_fe_cluster_succeed(self):
+        data = dataset()
+        data["group"] = pd.Series(
+            [-0.0 if (i // 4) == 0 else (0.0 if (i // 4) == 1 else float(i // 4)) for i in range(len(data))],
+            dtype=object,
+        )
+        data["flag_fe"] = pd.Series([True if i % 2 == 0 else False for i in range(len(data))], dtype=object)
+        spec = specification(fixed=True)
+        spec["fixedEffects"] = ["group", "flag_fe"]
+        spec["clusterBy"] = ["group"]
+        result, facts = self.fit(data, spec)
+        self.assertEqual(facts["extracted"]["clusters"]["counts"], {"ksv3": 5})
+        self.assertEqual(result.model.fixed_effects, ("ksv3", "ksv4"))
+
+    def test_mixed_type_and_unhashable_object_fe_cluster_reject_invalid_argument(self):
+        n = len(dataset())
+        cases = [
+            ("int+str", [2010 if i % 3 == 0 else ("2010" if i % 3 == 1 else 2011) for i in range(n)]),
+            ("int+float", [2010 if i % 3 == 0 else (2010.0 if i % 3 == 1 else 2011) for i in range(n)]),
+            ("bool+int", [True if i % 4 == 0 else (1 if i % 4 == 1 else (False if i % 4 == 2 else 0)) for i in range(n)]),
+            ("bool+str", [True if i % 4 == 0 else ("True" if i % 4 == 1 else (False if i % 4 == 2 else "False")) for i in range(n)]),
+            ("float+str", [1.5 if i % 3 == 0 else ("1.5" if i % 3 == 1 else 2.5) for i in range(n)]),
+            ("dict", [{"k": i % 6} for i in range(n)]),
+            ("list", [[i % 6] for i in range(n)]),
+            ("set", [{i % 6} for i in range(n)]),
+            ("ndarray", [np.array([i % 6]) for i in range(n)]),
+        ]
+        for label, vals in cases:
+            with self.subTest(kind=label):
+                data_fe = dataset()
+                data_fe["group"] = pd.Series(vals, dtype=object)
+                err_fe = self.rejected(data_fe, specification(fixed=True))
+                self.assertEqual(err_fe.code, "INVALID_ARGUMENT")
+                self.assertEqual(err_fe.field, "spec.fixedEffects")
+
+                data_cl = dataset()
+                data_cl["cl_bad"] = pd.Series(vals, dtype=object)
+                spec_cl = specification(fixed=True)
+                spec_cl["clusterBy"] = ["cl_bad"]
+                err_cl = self.rejected(data_cl, spec_cl)
+                self.assertEqual(err_cl.code, "INVALID_ARGUMENT")
+                self.assertEqual(err_cl.field, "spec.clusterBy")
 
 
 if __name__ == "__main__":

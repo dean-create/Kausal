@@ -7,6 +7,7 @@ PyFixest, and emits one JSON result on stdout.
 
 from __future__ import annotations
 
+from dataclasses import replace as _dc_replace
 import json
 import math
 import re
@@ -18,8 +19,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pyfixest as pf
-from pyfixest.did.did2s import _did2s_vcov
+from pyfixest.did.did2s import _did2s_covariance, _did2s_vcov
 from killstata_econometrics_engine.did2s_contract import did2s_timing_diagnostics
+from killstata_econometrics_engine.errors import EngineError
+from killstata_econometrics_engine.sdk_features import _coerce_categorical_fe_cluster_dtypes
 
 
 def scalar(value: Any) -> Any:
@@ -105,6 +108,17 @@ def require_numeric(frame: pd.DataFrame, aliases: dict[str, str], names: list[st
         raise ValueError(f"以下变量必须是数值型：{', '.join(invalid)}")
 
 
+def coerce_fe_cluster(frame: pd.DataFrame, aliases: dict[str, str], names: list[str]) -> None:
+    alias_cols = [aliases[name] for name in names if isinstance(name, str) and name in aliases]
+    if not alias_cols:
+        return
+    field_map = {aliases[name]: name for name in names if isinstance(name, str) and name in aliases}
+    try:
+        _coerce_categorical_fe_cluster_dtypes(frame, alias_cols, field_map=field_map)
+    except EngineError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def require_unique_panel(frame: pd.DataFrame, entity: str, time: str) -> None:
     if frame.duplicated([entity, time]).any():
         raise ValueError("个体变量与时间变量不能存在重复组合")
@@ -179,6 +193,7 @@ def run_hdfe(payload: dict[str, Any]) -> dict[str, Any]:
     frame, aliases, rows_input = prepare_frame(payload)
     numeric = [payload["dependentVar"], payload["treatmentVar"], *payload.get("covariates", [])]
     require_numeric(frame, aliases, numeric)
+    coerce_fe_cluster(frame, aliases, [*payload["fixedEffects"], *payload.get("clusterVars", [])])
 
     for fixed_effect in payload["fixedEffects"]:
         if frame[aliases[fixed_effect]].nunique() < 2:
@@ -294,26 +309,24 @@ def fit_did2s_preserving_singletons(
     if second_fit._N != len(stage_two_data) or len(second_residual) != len(stage_two_data):
         raise ValueError("DID2S 第二阶段改变了样本，拒绝计算不一致的 GMM 方差")
 
-    # Parquet 规范化阶段可能把字符串聚类列读成 ArrowExtensionArray；PyFixest 的
-    # GMM 协方差实现会对 cluster_col.values 做 NumPy 布尔索引，需在这里转换为
-    # 普通 object 数组。实体/聚类标签语义不变，也不改变样本或估计规格。
-    stage_two_data[cluster] = np.asarray(stage_two_data[cluster], dtype=object)
+    # PyFixest 0.70+ 字符串聚类列（ArrowExtensionArray）在稀疏索引时缺 .nonzero()，
+    # 而 FE 列又禁止 object dtype；将聚类列因子化到独立数值列供 _did2s_vcov 分组，同时保留原列名。
+    cluster_code_col = "__did2s_cluster_code"
+    stage_two_data[cluster_code_col] = pd.factorize(stage_two_data[cluster])[0].astype(np.int64)
     covariance, cluster_count = _did2s_vcov(
+        first_stage=first_fit,
+        second_stage=second_fit,
         data=stage_two_data,
-        yname=dependent,
-        first_stage=first_stage,
-        second_stage=second_stage,
         treatment=treatment,
-        first_u=first_residual.copy(),
-        second_u=second_residual.copy(),
+        cluster=cluster_code_col,
+    )
+    second_fit.variance_covariance = _did2s_covariance(
+        fit=second_fit,
+        vcov=covariance,
+        G=cluster_count,
         cluster=cluster,
     )
-    second_fit._vcov = covariance
-    second_fit._G = cluster_count
-    second_fit.get_inference()
-    second_fit._vcov_type = "CRV1"
-    second_fit._vcov_type_detail = "CRV1 (GMM)"
-    second_fit._method = "did2s"
+    second_fit.model = _dc_replace(second_fit.model, method="did2s")
     return second_fit
 
 
@@ -330,6 +343,7 @@ def run_did2s(payload: dict[str, Any]) -> dict[str, Any]:
         *payload.get("covariates", []),
     ]
     require_numeric(frame, aliases, numeric)
+    coerce_fe_cluster(frame, aliases, [payload["entityVar"], payload["clusterVar"]])
     entity = aliases[payload["entityVar"]]
     time = aliases[payload["timeVar"]]
     relative_time = aliases[payload["relativeTimeVar"]]
@@ -444,6 +458,7 @@ def run_saturated_event_study(payload: dict[str, Any]) -> dict[str, Any]:
             )
         numeric.append(treatment_name)
     require_numeric(frame, aliases, numeric)
+    coerce_fe_cluster(frame, aliases, [payload["entityVar"], payload["clusterVar"]])
     require_unique_panel(frame, aliases[payload["entityVar"]], aliases[payload["timeVar"]])
     if frame[aliases[payload["clusterVar"]]].nunique() < 2:
         raise ValueError("聚类变量至少需要两个簇")
@@ -486,7 +501,7 @@ def run_saturated_event_study(payload: dict[str, Any]) -> dict[str, Any]:
     if result["primary"] is None:
         raise ValueError("现代交错处理事件研究没有生成事件期 0 的处理效应")
     result["warnings"].append(
-        "PyFixest 0.60.0 将 saturated 事件研究标记为 beta，结果需做独立稳健性核验。"
+        "PyFixest 将 saturated 事件研究标记为 beta，结果需做独立稳健性核验。"
     )
     if missing_cohort.any():
         result["warnings"].append(

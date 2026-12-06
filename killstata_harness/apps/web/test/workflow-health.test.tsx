@@ -88,6 +88,7 @@ function renderWithMockState(elementFn: () => React.ReactNode, mockState: Partia
   internal.H = {
     useState: <T,>(init: T | (() => T)) => [typeof init === "function" ? (init as () => T)() : init, () => {}],
     useEffect: () => {},
+    useLayoutEffect: () => {},
     useMemo: <T,>(fn: () => T) => fn(),
     useRef: <T,>(val: T) => ({ current: val }),
     useSyncExternalStore: (_sub: unknown, get: () => unknown) => get(),

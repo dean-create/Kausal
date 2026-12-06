@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { chmodSync, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, writeFileSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
-import type { ExecutionBinding, MainSpec } from "../../../packages/contract/src"
+import { isMinPackageVersion, isSupportedFeolsEngine, type ExecutionBinding, type MainSpec } from "../../../packages/contract/src"
 import { parseArFResult, parseArFResultText } from "../../../packages/contract/src/arci"
 import { paths } from "./config"
 import { buildPythonSubprocessEnv, isSecureFileStat, SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
@@ -280,7 +280,7 @@ function verifyPreparedData(observed:any,spec:MainSpec,prepared:ManagedInputsPre
 
 function verify(observed: any, record: any, run: { version: 1 | 2 | 3; resultKind?: "arci"; workspaceId: string; threadId: string; turnId: string; runId: string; specId: string; specRevision: 1; codeSHA256: string; spec: MainSpec }, prepared: ManagedInputsPrepared, artifact: Artifact) {
   const arci=run.version===3
-  need(arci ? run.resultKind==="arci" && run.spec.execution?.model.engine==="killstata.ar_f@1" : (run.version===1||run.version===2) && run.spec.execution?.model.engine==="pyfixest.feols@0.60.0")
+  need(arci ? run.resultKind==="arci" && run.spec.execution?.model.engine==="killstata.ar_f@1" : (run.version===1||run.version===2) && isSupportedFeolsEngine(run.spec.execution?.model.engine))
   fields(observed, "schema version workspaceId threadId turnId runId specId specRevision codeSHA256 reads steps fit result" + (arci ? " resultKind preview environment" : run.version === 2 ? " preview" : ""))
   if(arci)need(observed.resultKind==="arci")
   need(observed.schema === "killstata_managed_execution_observations" && observed.version === run.version)
@@ -305,10 +305,10 @@ function verify(observed: any, record: any, run: { version: 1 | 2 | 3; resultKin
     need(Object.values(environment).every(v=>typeof v==="string"&&!!v.trim()&&Buffer.byteLength(v)<=4096&&!/[\x00-\x1f\x7f]/.test(v)&&Buffer.from(v).toString("utf8")===v))
     return fit
   }
-  const model=plan.model; need(model.engine==="pyfixest.feols@0.60.0")
+  const model=plan.model; need(isSupportedFeolsEngine(model.engine))
   fields(record, "schema_version library library_version model_class spec dependent label coefficients vcov nobs df fixed_effects clusters sample r2 r2_within environment identity analysis_sample inference evidence")
   const fit = fields(observed.fit, "schema version library library_version entrypoint input expected actual input_mapping used_mapping expected_positions used_positions dropped_positions physical_count statistical_nobs column_map term_map dropped_terms has_intercept parameters extracted inference")
-  const declared = components.get(plan.data)!; need(declared && fit.schema === "killstata_managed_fit_observations" && fit.version === 1 && fit.library === "pyfixest" && fit.library_version === "0.60.0" && fit.entrypoint === "fit_managed_feols")
+  const declared = components.get(plan.data)!; need(declared && fit.schema === "killstata_managed_fit_observations" && fit.version === 1 && fit.library === "pyfixest" && isMinPackageVersion(fit.library_version, [0, 60, 0]) && fit.entrypoint === "fit_managed_feols")
   const input = fingerprint(fit.input_mapping, declared), actual = fingerprint(fit.used_mapping, declared)
   need(same(fit.input, input) && same(fit.input, frames.get(plan.data)?.lineage) && same(fit.actual, actual) && same(fit.expected, actual)
     && fit.physical_count === actual.physical_count && fit.physical_count > 0 && count(fit.statistical_nobs) && fit.statistical_nobs >= fit.physical_count)
@@ -327,10 +327,14 @@ function verify(observed: any, record: any, run: { version: 1 | 2 | 3; resultKin
   const extracted = fields(fit.extracted, "library library_version model_class spec dependent coefficients vcov nobs df fixed_effects r2 r2_within clusters")
   const alias = (original: string) => fit.column_map.find((pair: any) => pair.original === original)!.internal as string
   const requestedTerms = [...(model.intercept && !run.spec.fixedEffects.length ? ["Intercept"] : []), ...run.spec.explanatory.map(alias), ...run.spec.controls.map(alias)]
-  const formula = alias(run.spec.dependent) + " ~ " + [...run.spec.explanatory, ...run.spec.controls].map(alias).join(" + ")
+  const rhsTerms = [...run.spec.explanatory, ...run.spec.controls].map(alias).join(" + ")
+  const formula = alias(run.spec.dependent) + " ~ " + rhsTerms
     + (run.spec.fixedEffects.length ? " | " + run.spec.fixedEffects.map(alias).join(" + ") : "")
-  need(extracted.library === "pyfixest" && extracted.library_version === "0.60.0" && extracted.model_class === "Feols" && extracted.nobs === fit.statistical_nobs
-    && extracted.spec === formula && same([...terms.keys()].sort(), requestedTerms.sort())
+  const formulaNormalized = run.spec.fixedEffects.length
+    ? formula
+    : alias(run.spec.dependent) + " ~ 1 + " + rhsTerms
+  need(extracted.library === "pyfixest" && isMinPackageVersion(extracted.library_version, [0, 60, 0]) && extracted.library_version === fit.library_version && extracted.model_class === "Feols" && extracted.nobs === fit.statistical_nobs
+    && (extracted.spec === formula || extracted.spec === formulaNormalized) && same([...terms.keys()].sort(), requestedTerms.sort())
     && same(extracted.coefficients.names, fit.term_map.map((pair: any) => pair.term)) && fit.has_intercept === fit.term_map.some((pair: any) => pair.term === "Intercept"))
   const expected = structuredClone(extracted)
   expected.dependent = columns.get(expected.dependent)

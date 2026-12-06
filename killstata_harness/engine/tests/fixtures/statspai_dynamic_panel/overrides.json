@@ -1,0 +1,24 @@
+{
+  "methods": [
+    {
+      "id": "statspai_xtabond",
+      "family": "dynamic_panel",
+      "familyLabel": "动态面板",
+      "fn": "xtabond",
+      "label": "Arellano–Bond 动态面板 GMM（xtabond）",
+      "methodKind": "other",
+      "assumptions": [
+        "大 N、短/中 T 动态面板结构，一阶差分消除不随时间变化的个体固定效应",
+        "差分方程误差项不存在二阶序列相关（AR(2) 检验不应拒绝原假设），以确保滞后两期及以上水平变量作为工具变量有效",
+        "工具变量数量需受控（避免工具过度增殖削弱 Hansen/Sargan 过度识别检验效力），必要时折叠（collapse）或限制滞后深度"
+      ],
+      "requiredDiagnostics": ["ar2_serial_correlation_test", "hansen_sargan_overid_test", "instrument_count_check"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_dynamic_panel.py",
+      "preferredImpl": "statspai.xtabond",
+      "verifier": null,
+      "citation": "Arellano & Bond (1991), Review of Economic Studies 58(2), 277-297; Blundell & Bond (1998), Journal of Econometrics 87(1), 115-143."
+    }
+  ],
+  "violationTemplates": {}
+}

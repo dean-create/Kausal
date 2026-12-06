@@ -1,0 +1,47 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_a12_bartik_telecom_iv_construct",
+  "legacy_id": null,
+  "module": "A",
+  "data_source": "real-data",
+  "split": "core",
+  "canary": false,
+  "title": "历史邮电基数与全国电信趋势 Bartik 工具变量构造及第一阶段检验",
+  "methods": [
+    "bartik_iv",
+    "panel_merge",
+    "feols",
+    "crv1"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "数字经济测算指标（1990-2021年）.xlsx",
+      "path": "data/数字经济测算指标（1990-2021年）.xlsx",
+      "sha256": "552b8f81ba7431f443a9d2553c62661b24a768ab5f9f33d7b68cd810d2a34f12",
+      "read_spec": {
+        "sheet": "sheet1"
+      }
+    },
+    {
+      "name": "中国城市统计年鉴面板数据1990-2022年.xlsx",
+      "path": "data/中国城市统计年鉴面板数据1990-2022年.xlsx",
+      "sha256": "b088261af447ba8ba36d9da07812eb0974f16885d3abd25853567c989fb3f9af",
+      "read_spec": {
+        "sheet": "面板数据"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_a12_bartik_telecom_iv_construct/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

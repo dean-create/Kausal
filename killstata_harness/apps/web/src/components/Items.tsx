@@ -1,15 +1,21 @@
-import { BadgeCheck, Check, ChevronRight, CircleCheck, CircleX, Copy, FileEdit, GitBranch, ListChecks, LoaderCircle, Package, Pencil, Play, ShieldCheck, Terminal, TriangleAlert, X } from "lucide-react"
-import { memo, useEffect, useId, useRef, useState } from "react"
+import { BadgeCheck, Check, ChevronRight, CircleCheck, CircleX, Copy, FileEdit, FileText, GitBranch, ListChecks, LoaderCircle, Package, Pencil, Play, Plug, ShieldCheck, Terminal, TriangleAlert, X, Zap } from "lucide-react"
+import { isValidElement, memo, useEffect, useId, useRef, useState } from "react"
 import Markdown from "react-markdown"
+import rehypeKatex from "rehype-katex"
 import remarkGfm from "remark-gfm"
-import type { Delivery, ReproStatus } from "../../../../packages/contract/src"
+import remarkMath from "remark-math"
+import type { Delivery, NoticeMeta, ReproStatus, TurnTelemetry } from "../../../../packages/contract/src"
+import { isDemoReadOnly } from "../api"
 import { commandKind, groupTitle, liveActionText, reasoningPreview, type StepKind } from "../display"
 import { tidyPaths, whereLabel } from "../hygiene"
+import { prepareMathMarkdown } from "../math"
+import { copyMarkdownAsWord } from "../omml"
 import { tr, useLang, usePrefs, type Language } from "../prefs"
-import { clearFocusStep, executePlan, focusStep, forkAt, isSafeImageDataUrl, openCanvas, setDraft, useStore, type Item } from "../store"
+import { clearFocusStep, editAndForkAt, executePlan, forkAt, isSafeImageDataUrl, openCanvas, setDraft, setPlanMode, triggerDeliveryMonteCarlo, useStore, type Decision, type Item } from "../store"
 
-const plugins = [remarkGfm]
-const NUMERIC_CELL_RE = /^[+\-\u2212]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:[eE][+\-\u2212]?\d+)?%?(?:\s*\([^)]+\))?$/
+const remarkPlugins = [remarkGfm, remarkMath]
+const rehypePlugins = [[rehypeKatex, { throwOnError: false, strict: false }]] as any
+const NUMERIC_CELL_RE = /^[+\-\u2212]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:[eE][+\-\u2212]?\d+)?%?\*{0,3}(?:\s*\([^)]+\))?$/
 function extractCellText(node: React.ReactNode): string {
   if (node == null || typeof node === "boolean") return ""
   if (typeof node === "string" || typeof node === "number") return String(node)
@@ -35,15 +41,62 @@ function MdTd({ children, className, style, node: _node, ...rest }: React.Compon
     </td>
   )
 }
-const mdBaseComponents = { td: MdTd }
+function CodeBlock({ children, readOnly, node: _node, ...rest }: React.ComponentPropsWithoutRef<"pre"> & { readOnly?: boolean; node?: unknown }) {
+  const [copied, setCopied] = useState(false)
+  let lang = ""
+  if (isValidElement<{ className?: string }>(children)) {
+    const cls = children.props.className ?? ""
+    const m = /language-([A-Za-z0-9_+-]+)/.exec(cls)
+    if (m?.[1]) lang = m[1]
+  }
+  const codeText = extractCellText(children).replace(/\n$/, "")
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard?.writeText(codeText)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch { /* 剪贴板不可用时静默忽略 */ }
+  }
+  return (
+    <div className="ks-code-block">
+      <div className="flex items-center justify-between border-b border-line/80 bg-card/60 px-3 py-1 text-[11px] text-mute">
+        <span className="font-mono tracking-wide uppercase">{lang || "code"}</span>
+        {!readOnly ? (
+          <button
+            type="button"
+            aria-label={copied ? "已复制代码" : "复制代码"}
+            onClick={() => void copyCode()}
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-mute hover:bg-hover hover:text-ink"
+          >
+            {copied ? <Check size={11} aria-hidden className="text-ok" /> : <Copy size={11} aria-hidden />}
+            <span>{copied ? "已复制" : "复制"}</span>
+          </button>
+        ) : null}
+      </div>
+      <pre {...rest} tabIndex={0} role="group" aria-label={lang ? `${lang} 代码` : "代码"} className="thin-scroll overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">{children}</pre>
+    </div>
+  )
+}
+const mdBaseComponents = {
+  td: MdTd,
+  pre: (props: React.ComponentPropsWithoutRef<"pre"> & { node?: unknown }) => <CodeBlock {...props} />,
+}
 const mdReadOnlyComponents = {
   td: MdTd,
+  pre: (props: React.ComponentPropsWithoutRef<"pre"> & { node?: unknown }) => <CodeBlock {...props} readOnly />,
   a: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
   img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
 }
 export const Md = memo(({ text, live }: { text: string; live?: boolean }) => {
   const readOnly = useStore((s) => s.readOnlyDemo)
-  return <div className={`prose-ks min-w-0${live ? " live" : ""}`}><Markdown remarkPlugins={plugins} components={readOnly ? mdReadOnlyComponents : mdBaseComponents}>{text}</Markdown></div>
+  const safeMathText = prepareMathMarkdown(text)
+  return (
+    <div className={`prose-ks min-w-0${live ? " live" : ""}`}>
+      <Markdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={readOnly ? mdReadOnlyComponents : mdBaseComponents}>
+        {safeMathText}
+      </Markdown>
+    </div>
+  )
 })
 
 export const REPRO: Record<ReproStatus, { label: string; cls: string }> = {
@@ -84,7 +137,7 @@ export function deliveryReproBadge(
 /** 极简来源凭证标签组件：复用统一的文案与色板令牌。 */
 export function DeliveryProvenanceBadge({
   delivery,
-  className = "rounded px-1.5 py-px text-[11px] font-medium",
+  className = "rounded-full border border-current/20 px-2 py-px text-[11px] font-medium",
 }: {
   delivery: Pick<Delivery, "provenance" | "reproduction">
   className?: string
@@ -92,6 +145,111 @@ export function DeliveryProvenanceBadge({
   const lang = useLang()
   const r = deliveryReproBadge(delivery, lang)
   return <span className={`shrink-0 ${className} ${r.cls}`}>{r.label}</span>
+}
+
+/** 可信度极简短标签：彩色圆点 + 4~8 字自然中文状态 + 悬停完整说明，不露出 L1/L2/L3 内部代号。 */
+export function CredibilityBadge({
+  delivery,
+}: {
+  delivery?: Pick<Delivery, "credibilityTier" | "credibilityLabel" | "credibilityDetails" | "verification" | "statspai">
+}) {
+  if (!delivery) return null
+  const tier = delivery.credibilityTier
+  const label = delivery.credibilityLabel?.trim() ? tidyPaths(delivery.credibilityLabel.trim()) : ""
+  if (!tier) {
+    if (!label) return null
+    return (
+      <span className="inline-flex max-w-full flex-wrap items-center rounded-full border border-warn/40 bg-warn-soft px-2 py-px text-[11px] font-medium break-words [overflow-wrap:anywhere] text-warn">
+        {label}
+      </span>
+    )
+  }
+  const unverifiedThirdParty = delivery?.statspai?.maxTier === 3 || (!delivery?.statspai && label.includes("Stata/R"))
+  const l3Text = unverifiedThirdParty
+    ? "该方法暂无与 Stata/R 的对数记录，建议核对后再写进论文"
+    : label || "自定义估计代码已通过冒烟检验，建议运行蒙特卡洛核验"
+  const permPassed = delivery.credibilityDetails?.rowPermutationPassed === true
+  const badge =
+    tier === "L1"
+      ? { dot: "bg-ok", short: "跨库复算一致", text: "另一套独立程序在你的数据上重算，结果一致", pill: "border-ok/30 bg-ok-soft text-ok" }
+      : tier === "L2"
+        ? {
+            dot: "bg-ok",
+            short: permPassed ? "重放与乱序核验通过" : "成熟库重放一致",
+            text: label || (permPassed ? "成熟计量库计算，重放与行顺序打乱不变性核验通过" : "成熟计量库计算，重新运行结果一致"),
+            pill: "border-line bg-sunk text-soft",
+          }
+        : {
+            dot: "bg-warn",
+            short: unverifiedThirdParty ? "建议核对结果" : "建议核对算法",
+            text: l3Text,
+            pill: "border-warn/35 bg-warn-soft text-warn",
+          }
+  return (
+    <span
+      role="status"
+      aria-label={badge.text}
+      title={badge.text}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-px text-[11px] font-medium ${badge.pill}`}
+    >
+      <span aria-hidden className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${badge.dot}`} />
+      <span>{badge.short}</span>
+    </span>
+  )
+}
+
+/** R3 L3 按需完整蒙特卡洛检验触发控件。 */
+export function L3MonteCarloControl({
+  delivery,
+  staticView,
+}: {
+  delivery: Delivery
+  staticView?: boolean
+}) {
+  const running = useStore((s) => !!s?.runningMonteCarloIds?.includes(delivery.id))
+  const [mcErr, setMcErr] = useState<{ id: string; msg: string }>()
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+  const demo = isDemoReadOnly()
+  if (staticView || demo || delivery.credibilityTier !== "L3") return null
+  if (delivery.ledger?.method?.implementation !== "handwritten") return null
+  const canRun =
+    delivery.provenance === "script_reproduced" &&
+    !!delivery.entrypoint
+  const mcStatus = delivery.credibilityDetails?.mcStatus ?? "not_run"
+  const mcReps = delivery.credibilityDetails?.mcReps
+  const mcSummary = delivery.credibilityDetails?.mcSummary ? tidyPaths(delivery.credibilityDetails.mcSummary) : ""
+  const activeErr = mcErr?.id === delivery.id ? mcErr.msg : undefined
+  const runMc = async () => {
+    const targetId = delivery.id
+    setMcErr(undefined)
+    const err = await triggerDeliveryMonteCarlo(targetId, 50)
+    if (mountedRef.current && err) setMcErr({ id: targetId, msg: tidyPaths(err) })
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-warn/30 bg-warn-soft/50 px-2.5 py-1.5 text-xs">
+      <button
+        type="button"
+        disabled={running || !canRun}
+        onClick={() => void runMc()}
+        className="inline-flex items-center gap-1.5 rounded-md border border-warn/45 bg-card px-2.5 py-1 text-[11.5px] font-medium text-ink hover:bg-hover disabled:opacity-50"
+      >
+        {running ? <LoaderCircle size={12} className="spin text-warn" aria-hidden /> : <Play size={11} aria-hidden />}
+        <span>{running ? "正在运行蒙特卡洛检验…" : mcStatus === "passed" || mcStatus === "failed" ? "重新运行蒙特卡洛检验" : "运行完整蒙特卡洛检验"}</span>
+      </button>
+      {mcStatus === "passed" || mcStatus === "failed" ? (
+        <span className={`text-[11.5px] ${mcStatus === "passed" ? "text-ok" : "text-danger"}`}>
+          {mcStatus === "passed" ? "蒙特卡洛已通过" : "蒙特卡洛未通过"}
+          {mcReps ? `（${mcReps} 次）` : ""}
+          {mcSummary ? ` · ${mcSummary}` : ""}
+        </span>
+      ) : null}
+      {activeErr ? <p role="alert" className="w-full break-words [overflow-wrap:anywhere] text-[11.5px] text-danger">{activeErr}</p> : null}
+    </div>
+  )
 }
 
 function formatCheckedAt(ts?: number): string {
@@ -200,7 +358,10 @@ export const reasoningText = (i: Item) => {
   if (fromFields.trim()) return fromFields
   return typeof i.liveReasoning === "string" && i.liveReasoning.trim() ? i.liveReasoning : ""
 }
-export const stepFailed = (i: Item) => (i.type === "commandExecution" && i.status !== "inProgress" && (i.status === "failed" || (i.exitCode ?? 0) !== 0)) || (i.type === "dynamicToolCall" && i.success === false)
+export const stepFailed = (i: Item) =>
+  (i.type === "commandExecution" && i.status !== "inProgress" && (i.status === "failed" || (i.exitCode ?? 0) !== 0)) ||
+  (i.type === "dynamicToolCall" && i.success === false) ||
+  (i.type === "mcpToolCall" && (i.status === "failed" || Boolean(i.error)))
 const TOOL_LABEL: Record<string, { ok: string; fail: string }> = {
   research_deliver: { ok: "完成交付校验", fail: "交付未通过校验" },
   research_spec: { ok: "提交主规格卡，等你确认", fail: "主规格卡未通过" },
@@ -211,6 +372,7 @@ const TOOL_LABEL: Record<string, { ok: string; fail: string }> = {
   research_state: { ok: "核对研究事实摘要", fail: "研究事实读取未完成" },
   research_methods: { ok: "检索本地方法包", fail: "本地方法包检索未完成" },
   research_packages: { ok: "Python 扩展包", fail: "Python 扩展包安装未完成" },
+  research_learn: { ok: "提炼可复用技能草案", fail: "技能草案提炼未完成" },
 }
 function toolStepText(tool: unknown, failed: boolean) {
   const entry = TOOL_LABEL[String(tool ?? "")]
@@ -248,22 +410,131 @@ export function toolFailureDetail(item: Item): string | undefined {
   const cleaned = tidyPaths(message).trim()
   return cleaned || undefined
 }
+const MAX_TOOL_DETAIL_CHARS = 8000
+function truncateToolDetail(text: string): string {
+  if (text.length <= MAX_TOOL_DETAIL_CHARS) return text
+  return `${text.slice(0, MAX_TOOL_DETAIL_CHARS)}\n…（内容较长，已截断）`
+}
+function formatToolPayload(val: unknown): string | undefined {
+  if (val == null) return undefined
+  if (typeof val === "string") {
+    const trimmed = val.trim()
+    if (!trimmed) return undefined
+    if ((trimmed.startsWith("{") && trimmed.endsWith("}")) || (trimmed.startsWith("[") && trimmed.endsWith("]"))) {
+      try {
+        return truncateToolDetail(tidyPaths(JSON.stringify(JSON.parse(trimmed), null, 2)).trim())
+      } catch { /* 非完整 JSON 按原样展示 */ }
+    }
+    return truncateToolDetail(tidyPaths(trimmed))
+  }
+  try {
+    const serialized = JSON.stringify(val, null, 2)
+    if (!serialized || serialized === "{}" || serialized === "[]") return undefined
+    return truncateToolDetail(tidyPaths(serialized).trim())
+  } catch {
+    const s = tidyPaths(String(val)).trim()
+    return s ? truncateToolDetail(s) : undefined
+  }
+}
+/** 提取内置动态工具（dynamicToolCall）的轻量动作标签、参数与返回/失败详情（均经 tidyPaths 脱敏）。 */
+export function toolCallDetails(item: Item): { actionTag?: string; argsText?: string; resultText?: string; errorText?: string } {
+  if (item.type !== "dynamicToolCall") return {}
+  let parsedArgs: Record<string, unknown> | undefined
+  if (item.arguments && typeof item.arguments === "object" && !Array.isArray(item.arguments)) {
+    parsedArgs = item.arguments as Record<string, unknown>
+  } else if (typeof item.arguments === "string" && item.arguments.trim().startsWith("{")) {
+    try {
+      const parsed = JSON.parse(item.arguments)
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) parsedArgs = parsed as Record<string, unknown>
+    } catch { /* 忽略非 JSON 参数 */ }
+  }
+  let actionTag: string | undefined
+  if (parsedArgs) {
+    for (const key of ["action", "format", "specId"]) {
+      const v = parsedArgs[key]
+      if (typeof v === "string" && v.trim() && v.trim().length <= 32) {
+        actionTag = v.trim()
+        break
+      }
+    }
+  }
+  const argsText = item.arguments !== undefined ? formatToolPayload(item.arguments) : undefined
+  if (item.success === false) {
+    return { actionTag, argsText, errorText: toolFailureDetail(item) }
+  }
+  const chunks: string[] = []
+  const contentItems = Array.isArray(item.contentItems) ? item.contentItems : Array.isArray(item.result?.contentItems) ? item.result.contentItems : []
+  for (const entry of contentItems) {
+    if (typeof entry === "string" && entry.trim()) chunks.push(entry)
+    else if (entry && typeof entry === "object" && typeof entry.text === "string" && entry.text.trim()) chunks.push(entry.text)
+  }
+  const resultText = chunks.length
+    ? formatToolPayload(chunks.join("\n"))
+    : item.result !== undefined
+      ? formatToolPayload(item.result)
+      : undefined
+  return { actionTag, argsText, resultText }
+}
 const secs = (ms?: number) => (ms ? `${(ms / 1000).toFixed(1)}s` : "")
 /** 命令的动词：让过程读起来像“在做什么”，而不是一串 shell。 */
 const VERB = { look: "查看", run: "运行", organize: "整理", exec: "执行" } as const
 const verb = (cmd: string) => VERB[commandKind(cmd)]
+function formatMcpPayload(val: unknown): string {
+  if (val == null) return ""
+  if (typeof val === "string") return tidyPaths(val).trim()
+  try {
+    return tidyPaths(JSON.stringify(val, null, 2)).trim()
+  } catch {
+    return tidyPaths(String(val)).trim()
+  }
+}
 /** 一个过程步骤属于哪一类（思考不算操作，返回 undefined）：过程组收起后的标题按它来写。 */
 function stepKind(i: Item): StepKind | undefined {
   if (i.type === "commandExecution") return commandKind(displayCommand(String(i.command ?? "")))
   if (i.type === "fileChange") return "edit"
   if (i.type === "dynamicToolCall") return i.tool === "research_deliver" ? "deliver" : i.tool === "research_spec" ? "spec" : "tool"
+  if (i.type === "mcpToolCall") return "tool"
   return undefined
 }
 
 function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false)
   const copy = async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500) } catch { /* 剪贴板不可用时保持原状 */ } }
-  return <button aria-label={done ? "已复制" : "复制回答"} title="复制 Markdown" onClick={() => void copy()} className="grid size-7 place-items-center rounded-md text-mute hover:bg-hover hover:text-ink">{done ? <Check size={14} /> : <Copy size={14} />}</button>
+  return (
+    <button
+      type="button"
+      aria-label={done ? "已复制 Markdown" : "复制 Markdown"}
+      title="复制 Markdown"
+      onClick={() => void copy()}
+      className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11.5px] text-mute hover:bg-hover hover:text-ink"
+    >
+      {done ? <Check size={12} aria-hidden className="text-ok" /> : <Copy size={12} aria-hidden />}
+      <span>{done ? "已复制" : "复制 Markdown"}</span>
+    </button>
+  )
+}
+
+function CopyWordButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false)
+  const copy = async () => {
+    try {
+      await copyMarkdownAsWord(text)
+      setDone(true)
+      setTimeout(() => setDone(false), 1500)
+    } catch { /* 剪贴板不可用时保持原状 */ }
+  }
+  return (
+    <button
+      type="button"
+      aria-label={done ? "已复制为 Word" : "复制为 Word"}
+      title="按 Word 三线表与原生公式格式复制"
+      onClick={() => void copy()}
+      className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11.5px] text-mute hover:bg-hover hover:text-ink"
+    >
+      {done ? <Check size={12} aria-hidden className="text-ok" /> : <FileText size={12} aria-hidden />}
+      <span>{done ? "已复制" : "复制为 Word"}</span>
+    </button>
+  )
 }
 
 /** 可滚动的输出区必须能用键盘聚焦（否则键盘用户没法滚动查看长输出），并有名称。 */
@@ -309,10 +580,60 @@ const Step = memo(function Step({ item, live }: { item: Item; live: boolean }) {
     }
     case "dynamicToolCall": {
       const failed = item.success === false
-      const detail = toolFailureDetail(item)
+      const { actionTag, argsText, resultText, errorText } = toolCallDetails(item)
       icon = <Package size={13} />; tone = failed ? "text-danger" : "text-soft"
-      label = toolStepText(item.tool, failed)
-      if (detail) body = <Pre text={detail} label="失败原因" />
+      label = (
+        <>
+          <span>{toolStepText(item.tool, failed)}</span>
+          {actionTag ? <span className="ml-1.5 font-mono text-[12px] text-mute">· {actionTag}</span> : null}
+          {item.durationMs ? <span className="num ml-2 text-mute">{secs(item.durationMs)}</span> : null}
+        </>
+      )
+      if (argsText || errorText || resultText) {
+        body = (
+          <div className="space-y-1.5">
+            {argsText ? <Pre text={argsText} label="工具参数" /> : null}
+            {errorText ? <Pre text={errorText} label="失败原因" /> : null}
+            {resultText ? <Pre text={resultText} label="工具返回" /> : null}
+          </div>
+        )
+      }
+      break
+    }
+    case "mcpToolCall": {
+      const running = item.status === "inProgress"
+      const failed = stepFailed(item)
+      const serverName = String(item.server ?? "").trim() || "mcp"
+      const toolName = String(item.tool ?? "").trim() || "tool"
+      icon = running ? <LoaderCircle size={13} className="spin text-accent" /> : failed ? <CircleX size={13} className="text-danger" /> : <Plug size={13} className="text-mute" />
+      if (failed) tone = "text-danger"
+      label = (
+        <>
+          <span className={running ? "shimmer font-medium" : "font-medium"}>调用外部工具 · {serverName}/{toolName}</span>
+          {!running && item.durationMs ? <span className="num ml-2 text-mute">{secs(item.durationMs)}</span> : null}
+        </>
+      )
+      const argsText = item.arguments !== undefined ? formatMcpPayload(item.arguments) : ""
+      const errSource = item.error != null && typeof item.error === "object" && typeof item.error.message === "string" ? item.error.message : item.error
+      const errText = errSource != null ? formatMcpPayload(errSource) : ""
+      const resText = !errText && item.result !== undefined ? formatMcpPayload(item.result) : ""
+      if (argsText || errText || resText) {
+        body = (
+          <div className="space-y-1.5">
+            {argsText ? <Pre text={argsText} label="工具参数" /> : null}
+            {errText ? <Pre text={errText} label="错误信息" /> : null}
+            {resText ? <Pre text={resText} label="工具返回" /> : null}
+          </div>
+        )
+      }
+      break
+    }
+    case "agentMessage": {
+      const text = String(item.text ?? "").trim(); if (!text) return null
+      const first = text.split("\n").find((l) => l.trim())?.trim() ?? text
+      icon = <span className="block size-1.5 rounded-full bg-mute" />
+      label = <span className="text-mute">{first}</span>
+      if (text.includes("\n") || text.length > 80) body = <Pre text={text} label="过程说明" />
       break
     }
     default: return null
@@ -323,23 +644,47 @@ const Step = memo(function Step({ item, live }: { item: Item; live: boolean }) {
         className={`group flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left enabled:hover:bg-hover disabled:cursor-default ${tone}`}>
         <span className="grid size-4 shrink-0 place-items-center">{icon}</span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {body ? <ChevronRight size={13} className={`shrink-0 text-mute transition group-hover:opacity-100 ${open ? "rotate-90 opacity-100" : (item.type === "dynamicToolCall" || item.type === "reasoning") ? "opacity-70" : "opacity-0"}`} /> : null}
+        {body ? <ChevronRight size={13} className={`shrink-0 text-mute transition group-hover:opacity-100 ${open ? "rotate-90 opacity-100" : (item.type === "dynamicToolCall" || item.type === "mcpToolCall" || item.type === "reasoning") ? "opacity-70" : "opacity-0"}`} /> : null}
       </button>
       {open && body ? <div className="rise mt-1 mb-1.5 ml-7 min-w-0">{body}</div> : null}
     </div>
   )
 })
 
-const isStep = (i: Item) => ["reasoning", "commandExecution", "fileChange"].includes(i.type) || (i.type === "dynamicToolCall" && !(i.tool === "research_deliver" && i.success !== false))
-export type Block = { kind: "steps"; id: string; turnId?: string; items: Item[] } | { kind: "item"; id: string; turnId?: string; item: Item } | { kind: "delivery"; id: string; turnId?: string; item: Item; index: number }
+const isStep = (i: Item) => ["reasoning", "commandExecution", "fileChange", "mcpToolCall"].includes(i.type) || (i.type === "dynamicToolCall" && !(i.tool === "research_deliver" && i.success !== false))
+const isRecoveryItem = (i: Item) =>
+  (i.type === "commandExecution" && i.status !== "inProgress" && !stepFailed(i)) ||
+  (i.type === "fileChange" && !stepFailed(i)) ||
+  (i.type === "dynamicToolCall" && i.tool === "research_deliver" && i.success !== false)
+export type Block = { kind: "steps"; id: string; turnId?: string; items: Item[]; unrecoveredFailed?: number } | { kind: "item"; id: string; turnId?: string; item: Item } | { kind: "delivery"; id: string; turnId?: string; item: Item; index: number }
 
-/** 把连续的过程步骤并成一组：进行中逐行展开，结束后收成一行。 */
+/** 把连续的过程步骤（含同回合内后续仍有最终回答时的中间过渡话术）并成一组：进行中逐行展开，结束后收成一行。 */
 export function buildBlocks(items: Item[]): Block[] {
+  const ordered = planLast(items)
+  const lastRecoveryByTurn = new Map<string, number>()
+  const lastAgentIdxByTurn = new Map<string, number>()
+  for (let idx = 0; idx < ordered.length; idx++) {
+    const item = ordered[idx]!
+    if (!item.turnId) continue
+    if (isRecoveryItem(item)) lastRecoveryByTurn.set(item.turnId, idx)
+    if (item.type === "agentMessage" && Boolean(item.text?.trim())) {
+      lastAgentIdxByTurn.set(item.turnId, idx)
+    }
+  }
   const out: Block[] = []; let deliveries = 0
-  for (const item of planLast(items)) {
-    if (isStep(item)) {
+  for (let idx = 0; idx < ordered.length; idx++) {
+    const item = ordered[idx]!
+    const isIntermediateAgent = item.type === "agentMessage" && !!item.turnId && (lastAgentIdxByTurn.get(item.turnId) ?? -1) > idx
+    if (isStep(item) || isIntermediateAgent) {
+      const recovered = !!item.turnId && (lastRecoveryByTurn.get(item.turnId) ?? -1) > idx
+      const unrecoveredInc = stepFailed(item) && !recovered ? 1 : 0
       const last = out.at(-1)
-      if (last?.kind === "steps" && last.turnId === item.turnId) last.items.push(item); else out.push({ kind: "steps", id: item.id, turnId: item.turnId, items: [item] })
+      if (last?.kind === "steps" && last.turnId === item.turnId) {
+        last.items.push(item)
+        last.unrecoveredFailed = (last.unrecoveredFailed ?? 0) + unrecoveredInc
+      } else {
+        out.push({ kind: "steps", id: item.id, turnId: item.turnId, items: [item], unrecoveredFailed: unrecoveredInc })
+      }
     } else if (item.type === "dynamicToolCall") out.push({ kind: "delivery", id: item.id, turnId: item.turnId, item, index: deliveries++ })
     else out.push({ kind: "item", id: item.id, turnId: item.turnId, item })
   }
@@ -358,10 +703,11 @@ function planLast(items: Item[]): Item[] {
 const visibleSteps = (items: Item[]) => items.filter((i) => i.type !== "reasoning" || reasoningText(i))
 const LIVE_TAIL = 6
 
-export const StepGroup = memo(function StepGroup({ items, live }: { items: Item[]; live: boolean }) {
+export const StepGroup = memo(function StepGroup({ items, live, waiting = false, unrecoveredFailed }: { items: Item[]; live: boolean; waiting?: boolean; unrecoveredFailed?: number }) {
   const [toggled, setToggled] = useState<boolean>()
   const [showAll, setShowAll] = useState(false)
   const stepsPref = usePrefs((p) => p.steps)
+  const lang = useLang()
   const prevStepsPref = useRef(stepsPref)
   useEffect(() => {
     if (prevStepsPref.current !== stepsPref) {
@@ -373,25 +719,31 @@ export const StepGroup = memo(function StepGroup({ items, live }: { items: Item[
   const compact = stepsPref === "compact" // 设置里选了“紧凑”：已完成的思考不露出预览
   const focus = useStore((s) => (s.focusStep && items.some((i) => i.id === s.focusStep!.id) ? s.focusStep.seq : 0))
   useEffect(() => { if (focus) setToggled(true) }, [focus]) // 结果卡要看的那一步在这一组里：先把这一组展开
-  const steps = visibleSteps(items); if (!steps.length) return null
-  const open = toggled ?? (live || detailed)
-  const failed = steps.filter(stepFailed).length
+  const steps = visibleSteps(items)
   const kinds = steps.map(stepKind).filter((k): k is StepKind => !!k)
   const count = kinds.length
   const onlyReasoning = count === 0 && steps.every((s) => s.type === "reasoning")
+  const effectiveLive = steps.length > 0 && live && !(onlyReasoning && waiting)
+  const liveElapsedSec = useLiveElapsedSec(effectiveLive)
+  if (!steps.length) return null
+  const failed = steps.filter(stepFailed).length
+  const shownFailed = unrecoveredFailed ?? failed
   const allReasoning = tidyPaths(steps.filter((s) => s.type === "reasoning").map(reasoningText).filter(Boolean).join("\n\n"))
-  const preview = allReasoning ? reasoningPreview(allReasoning, live) : ""
-  const showPreview = !open && !!preview && (!compact || live)
-  const hidden = live && !showAll ? Math.max(0, steps.length - LIVE_TAIL) : 0
+  const pureEnglishDraft = lang !== "en" && onlyReasoning && Boolean(allReasoning) && !/[\u4e00-\u9fff]/.test(allReasoning)
+  const open = toggled ?? ((effectiveLive && !pureEnglishDraft) || detailed)
+  const preview = allReasoning ? reasoningPreview(allReasoning, effectiveLive) : ""
+  const showPreview = !open && !!preview && (effectiveLive || (onlyReasoning && !compact)) && (lang === "en" || /[\u4e00-\u9fff]/.test(preview))
+  const hidden = effectiveLive && !showAll ? Math.max(0, steps.length - LIVE_TAIL) : 0
   const title = groupTitle(kinds)
   const liveLabel = liveActionText(kinds.at(-1))
   return (
     <div className="-mx-1.5">
       <button aria-expanded={open} onClick={() => setToggled(!open)} className="flex max-w-full min-w-0 items-center gap-2 overflow-hidden rounded-md px-1.5 py-1 text-left text-[13px] text-soft hover:bg-hover hover:text-ink">
-        <span className="grid size-4 shrink-0 place-items-center">{live ? <LoaderCircle size={13} className="spin text-accent" /> : failed ? <TriangleAlert size={13} className="text-warn" /> : <CircleCheck size={13} className="text-ok" />}</span>
-        <span className={`min-w-0 truncate ${live ? "shimmer" : ""}`}>{live ? liveLabel : title}</span>
-        {live ? (steps.length && !onlyReasoning ? <span className="num shrink-0 text-mute">· 第 {steps.length} 步</span> : null) : count ? <span className="num shrink-0 text-mute">· {count} 步</span> : null}
-        {failed ? <span className="shrink-0 text-warn">{failed} 步失败</span> : null}
+        <span className="grid size-4 shrink-0 place-items-center">{effectiveLive ? <LoaderCircle size={13} className="spin text-accent" /> : shownFailed ? <TriangleAlert size={13} className="text-warn" /> : <CircleCheck size={13} className="text-ok" />}</span>
+        <span className={`min-w-0 truncate ${effectiveLive ? "shimmer" : ""}`}>{effectiveLive ? liveLabel : title}</span>
+        {effectiveLive ? (steps.length && !onlyReasoning ? <span className="num shrink-0 text-mute">· 第 {steps.length} 步</span> : null) : count ? <span className="num shrink-0 text-mute">· {count} 步</span> : null}
+        {effectiveLive && liveElapsedSec >= 3 ? <span className="num shrink-0 text-xs text-mute">· {liveElapsedSec}s</span> : null}
+        {shownFailed ? <span className="shrink-0 text-warn">{shownFailed} 步失败</span> : null}
         {showPreview ? <span className="min-w-0 flex-1 truncate text-mute">{preview}</span> : null}
         <ChevronRight size={13} className={`shrink-0 text-mute transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
@@ -403,28 +755,32 @@ export const StepGroup = memo(function StepGroup({ items, live }: { items: Item[
         ) : (
           <div className="ml-3.5 border-l border-line pl-2">
             {hidden ? <button onClick={() => setShowAll(true)} className="px-1.5 py-1 text-xs text-mute hover:text-ink">… 前面还有 {hidden} 步</button> : null}
-            {steps.slice(hidden).map((i, n, arr) => <Step key={i.id} item={i} live={live && n === arr.length - 1} />)}
+            {steps.slice(hidden).map((i, n, arr) => <Step key={i.id} item={i} live={effectiveLive && n === arr.length - 1} />)}
           </div>
         )
       ) : null}
     </div>
   )
-}, (a, b) => a.live === b.live && a.items.length === b.items.length && a.items.every((x, i) => x === b.items[i]))
+}, (a, b) => a.live === b.live && a.waiting === b.waiting && a.unrecoveredFailed === b.unrecoveredFailed && a.items.length === b.items.length && a.items.every((x, i) => x === b.items[i]))
 
 /** 对话里的交付卡片内容：可由原生交付条目渲染，也可在刷新后按权威交付记录兜底渲染。 */
 export function DeliverySummaryCard({ delivery }: { delivery: Delivery }) {
   return (
-    <div className="rise flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-card px-3.5 py-3 shadow-card">
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ok-soft text-ok"><BadgeCheck size={17} /></span>
-      <div className="min-w-40 flex-1">
-        <p className="text-[13.5px] font-medium break-words">{delivery.title}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-soft">
-          <DeliveryProvenanceBadge delivery={delivery} className="rounded px-1.5 py-px font-medium" />
-          <CrossCheckBadge delivery={delivery} />
-          <span>{delivery.files.length} 个文件</span>
-        </p>
+    <div className="rise rounded-xl border border-line bg-card px-3.5 py-3 shadow-card">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ok-soft text-ok"><BadgeCheck size={17} /></span>
+        <div className="min-w-40 flex-1">
+          <p className="text-[13.5px] font-medium break-words">{delivery.title}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-soft">
+            <DeliveryProvenanceBadge delivery={delivery} />
+            <CrossCheckBadge delivery={delivery} />
+            <CredibilityBadge delivery={delivery} />
+            <span>{delivery.files.length} 个文件</span>
+          </p>
+        </div>
+        <button onClick={() => openCanvas("delivery")} className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium hover:bg-hover">查看结果</button>
       </div>
-      <button onClick={() => openCanvas("delivery")} className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium hover:bg-hover">查看结果</button>
+      <L3MonteCarloControl delivery={delivery} />
     </div>
   )
 }
@@ -454,24 +810,109 @@ function PlanCard({ item, latest }: { item: Item; latest: boolean }) {
   const text = item.text ?? item.planText ?? ""
   const live = running && latest && item.status !== "completed" && !item.text
   return (
-    <section aria-label="研究方案" className="rise overflow-hidden rounded-xl border border-accent/35 bg-card shadow-card">
-      <div className="flex items-center gap-2 border-b border-line bg-accent-soft/60 px-3.5 py-2 text-[13px] font-medium text-accent"><ListChecks size={14} />研究方案{live ? <span className="shimmer ml-1 font-normal">正在拟定</span> : null}</div>
-      <div className="px-4 py-3"><Md text={text} live={live} /></div>
+    <section aria-label="研究方案" className="rise overflow-hidden rounded-2xl border border-accent/35 bg-card shadow-card">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-accent-soft px-4 py-2.5 text-[13px] font-semibold text-accent">
+        <span className="flex items-center gap-2"><ListChecks size={15} aria-hidden />研究方案</span>
+        <span className="rounded-full border border-accent/25 bg-card px-2 py-0.5 text-[11px] font-medium">
+          {live ? <span className="shimmer">正在拟定</span> : latest ? "待确认" : "已归档"}
+        </span>
+      </div>
+      <div className="px-5 py-4"><Md text={text} live={live} /></div>
       {latest && !running && !readOnly ? (
-        <div className="flex flex-wrap gap-2 border-t border-line px-3.5 py-2.5">
-          <button onClick={() => void executePlan()} className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-ink hover:opacity-90"><Play size={13} />按此执行</button>
-          <button onClick={() => setDraft("请修改方案：\n")} className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium hover:bg-hover"><Pencil size={13} />修改方案</button>
+        <div className="flex flex-wrap gap-2 border-t border-line bg-sunk px-4 py-3">
+          <button type="button" onClick={() => void executePlan()} className="flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-1.5 text-[13px] font-medium text-accent-ink hover:opacity-90"><Play size={13} aria-hidden />按此执行</button>
+          <button type="button" onClick={() => { setPlanMode(true); setDraft("请修改方案：\n") }} className="flex items-center gap-1.5 rounded-xl border border-line bg-card px-3.5 py-1.5 text-[13px] font-medium text-soft hover:bg-hover hover:text-ink"><Pencil size={13} aria-hidden />修改方案</button>
         </div>
       ) : null}
     </section>
   )
 }
 
+export function formatTelemetryDuration(ms: number | null | undefined): string | null {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return null
+  if (ms < 1000) return `${Math.round(ms)}ms`
+  return `${(ms / 1000).toFixed(1)}s`
+}
+
+export function formatTelemetryTokens(t?: TurnTelemetry | null): string | null {
+  if (!t || t.source === "unknown") return null
+  const total = t.totalTokens ?? (t.inputTokens !== null && t.outputTokens !== null ? t.inputTokens + t.outputTokens : null)
+  if (typeof total !== "number" || !Number.isFinite(total) || total < 0) return null
+  return `${total.toLocaleString("en-US")}${t.partial ? "+" : ""} tokens`
+}
+
+export function TurnTelemetryFooter({ telemetry }: { telemetry?: TurnTelemetry | null }) {
+  if (!telemetry) return null
+  const duration = formatTelemetryDuration(telemetry.elapsedMs ?? telemetry.activeMs)
+  const tokens = formatTelemetryTokens(telemetry)
+  if (!duration && !tokens) return null
+  const detailParts: string[] = []
+  if (telemetry.inputTokens !== null) detailParts.push(`输入 ${telemetry.inputTokens.toLocaleString("en-US")}`)
+  if (telemetry.outputTokens !== null) detailParts.push(`输出 ${telemetry.outputTokens.toLocaleString("en-US")}`)
+  if (telemetry.cachedInputTokens !== null && telemetry.cachedInputTokens > 0) detailParts.push(`缓存 ${telemetry.cachedInputTokens.toLocaleString("en-US")}`)
+  if (typeof telemetry.reasoningTokens === "number" && telemetry.reasoningTokens > 0) detailParts.push(`推理 ${telemetry.reasoningTokens.toLocaleString("en-US")}`)
+  if (telemetry.partial) detailParts.push("含已结算请求，已停止请求未计入")
+  const summary = [duration, tokens].filter(Boolean).join(" · ")
+  return (
+    <span
+      data-testid="turn-telemetry-footer"
+      title={detailParts.length ? detailParts.join(" · ") : undefined}
+      className="num ml-auto inline-flex items-center gap-1.5 text-[11px] text-mute transition-colors group-hover:text-soft"
+    >
+      {summary}
+    </span>
+  )
+}
+
+const USER_INLINE_TOKEN_RE = /(^|[\s([{\u3000])(@(?:`[^`]+`|[^\s@`]+)|\/[a-zA-Z0-9_-]+(?=$|[\s)\]}，。！？、；：,.;:!?\u3000]))/g
+
+function hasInlineSlashToken(text: string, skillName: string): boolean {
+  const escaped = skillName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return new RegExp(`(?:^|[\\s([{\\u3000])\\/${escaped}(?=$|[\\s)\\]}，。！？、；：,.;:!?\\u3000])`, "i").test(text)
+}
+
+function renderUserMessageText(text: string): React.ReactNode {
+  const parts: React.ReactNode[] = []
+  let lastIndex = 0
+  USER_INLINE_TOKEN_RE.lastIndex = 0
+  let match: RegExpExecArray | null
+  let key = 0
+  while ((match = USER_INLINE_TOKEN_RE.exec(text)) !== null) {
+    const prefix = match[1] ?? ""
+    const token = match[2] ?? ""
+    const tokenStart = match.index + prefix.length
+    if (tokenStart > lastIndex) parts.push(text.slice(lastIndex, tokenStart))
+    const label = token.startsWith("@`") && token.endsWith("`") ? `@${token.slice(2, -1)}` : token
+    parts.push(
+      <span
+        key={key++}
+        className="inline-flex items-center rounded bg-accent-soft px-1.5 py-px font-mono text-[13px] font-medium text-accent"
+      >
+        {label}
+      </span>,
+    )
+    lastIndex = tokenStart + token.length
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex))
+  return parts.length ? parts : text
+}
+
 function UserMessage({ item }: { item: Item }) {
   const readOnly = useStore((s) => s.readOnlyDemo)
   const [forking, setForking] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [editText, setEditText] = useState("")
+  const [editImages, setEditImages] = useState<string[]>([])
+  const editArea = useRef<HTMLTextAreaElement>(null)
   const content: any[] = Array.isArray(item.content) ? item.content : []
   const text = content.map((c: any) => c?.text ?? "").join("")
+  const skills = [...new Set(
+    content
+      .filter((c: any) => c?.type === "skill" && typeof c.name === "string" && c.name.trim())
+      .map((c: any) => String(c.name).trim()),
+  )]
+  const detachedSkills = skills.filter((name) => !hasInlineSlashToken(text, name))
+  const editableText = detachedSkills.length ? [...detachedSkills.map((s) => `/${s}`), text].filter(Boolean).join(" ") : text
   const images = content
     .map((c: any) => (c?.type === "image" && typeof c.url === "string" ? c.url : c?.type === "input_image" ? (typeof c.image_url === "string" ? c.image_url : c.image_url?.url) : undefined))
     .filter(isSafeImageDataUrl)
@@ -480,37 +921,128 @@ function UserMessage({ item }: { item: Item }) {
   const handleFork = async () => {
     if (forking) return
     setForking(true)
-    try { await forkAt(item.turnId, text) }
+    try { await forkAt(item.turnId, editableText, images) }
     finally { setForking(false) }
+  }
+  const startEdit = () => {
+    setEditText(editableText)
+    setEditImages(images)
+    setEditing(true)
+    setTimeout(() => {
+      const el = editArea.current
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) }
+    }, 0)
+  }
+  const submitEdit = async () => {
+    if (forking || running || (!editText.trim() && !editImages.length)) return
+    setForking(true)
+    try {
+      const ok = await editAndForkAt(item.turnId, editText.trim(), editImages)
+      if (ok) setEditing(false)
+    } finally {
+      setForking(false)
+    }
   }
   return (
     <div className="group rise flex min-w-0 flex-col items-end">
       {item.steer ? <span className="mb-1 rounded bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent">运行中补充</span> : null}
-      {images.length ? (
-        <div className="mb-1.5 flex max-w-[85%] flex-wrap justify-end gap-2">
-          {images.map((src, i) => (
-            <img key={i} src={src} alt={`附图 ${i + 1}`} className="max-h-44 max-w-56 rounded-xl border border-line bg-card object-contain shadow-card" />
-          ))}
+      {editing ? (
+        <div className="w-full max-w-[90%] rounded-2xl border border-accent/45 bg-card p-3 shadow-card">
+          {editImages.length ? (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {editImages.map((src, i) => (
+                <div key={i} className="relative size-14 overflow-hidden rounded-lg border border-line bg-sunk">
+                  <img src={src} alt={`保留附图 ${i + 1}`} className="size-full object-cover" />
+                  <button
+                    type="button"
+                    aria-label={`移除附图 ${i + 1}`}
+                    onClick={() => setEditImages((cur) => cur.filter((_, idx) => idx !== i))}
+                    className="absolute top-0.5 right-0.5 grid size-5 place-items-center rounded-full bg-bg/90 text-ink shadow-xs hover:bg-bg"
+                  >
+                    <X size={11} aria-hidden />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <textarea
+            ref={editArea}
+            aria-label="编辑消息内容"
+            rows={3}
+            value={editText}
+            onChange={(e) => setEditText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") { e.preventDefault(); setEditing(false); return }
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submitEdit() }
+            }}
+            className="thin-scroll w-full resize-y rounded-xl border border-line bg-sunk px-3 py-2 text-[14px] leading-relaxed text-ink outline-none focus:border-accent"
+          />
+          <div className="mt-2 flex items-center justify-end gap-2">
+            <button type="button" disabled={forking} onClick={() => setEditing(false)} className="rounded-lg border border-line bg-card px-3 py-1 text-xs font-medium text-soft hover:bg-hover hover:text-ink disabled:opacity-50">
+              取消
+            </button>
+            <button type="button" disabled={forking || running || (!editText.trim() && !editImages.length)} onClick={() => void submitEdit()} className="rounded-lg bg-accent px-3 py-1 text-xs font-medium text-accent-ink hover:opacity-90 disabled:opacity-50">
+              {forking ? "发送中…" : "保存并发送"}
+            </button>
+          </div>
         </div>
-      ) : null}
-      {text ? <div className="max-w-[85%] rounded-2xl rounded-br-md bg-sunk px-4 py-2.5 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">{text}</div> : null}
-      {canFork ? (
-        <button type="button" disabled={forking} aria-label="从这里换个设定重做" title="分叉：保留原研究，从这一步之前开一个新研究，并把问题放进输入框" onClick={() => void handleFork()}
-          className="mt-1 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-mute opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-ink disabled:opacity-50 max-lg:opacity-70">
-          {forking ? <LoaderCircle size={12} className="spin" /> : <GitBranch size={12} />}
-          <span className="max-sm:sr-only">{forking ? "正在分叉…" : "换个设定重做"}</span>
-        </button>
-      ) : null}
+      ) : (
+        <>
+          {detachedSkills.length ? (
+            <div className="mb-1.5 flex max-w-[85%] flex-wrap justify-end gap-1.5" aria-label="已选技能">
+              {detachedSkills.map((name) => (
+                <span key={name} className="inline-flex items-center gap-1 rounded-full border border-accent/35 bg-accent-soft px-2 py-0.5 text-[11.5px] font-medium text-accent">
+                  <Zap size={11} aria-hidden />
+                  <span className="font-mono">{name}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {images.length ? (
+            <div className="mb-1.5 flex max-w-[85%] flex-wrap justify-end gap-2">
+              {images.map((src, i) => (
+                <img key={i} src={src} alt={`附图 ${i + 1}`} className="max-h-44 max-w-56 rounded-xl border border-line bg-card object-contain shadow-card" />
+              ))}
+            </div>
+          ) : null}
+          {text ? <div className="max-w-[85%] rounded-2xl rounded-br-md bg-sunk px-4 py-2.5 text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">{renderUserMessageText(text)}</div> : null}
+          {canFork ? (
+            <div className="mt-1 flex items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100">
+              <button type="button" disabled={forking} aria-label="编辑消息" title="编辑并分叉重发" onClick={startEdit}
+                className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-mute hover:bg-hover hover:text-ink disabled:opacity-50">
+                <Pencil size={12} aria-hidden />
+                <span>编辑</span>
+              </button>
+              <button type="button" disabled={forking} aria-label="从这里换个设定重做" title="分叉：保留原研究，从这一步之前开一个新研究，并把问题放进输入框" onClick={() => void handleFork()}
+                className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-mute hover:bg-hover hover:text-ink disabled:opacity-50">
+                {forking ? <LoaderCircle size={12} className="spin" /> : <GitBranch size={12} />}
+                <span className="max-sm:sr-only">{forking ? "正在分叉…" : "换个设定重做"}</span>
+              </button>
+            </div>
+          ) : null}
+        </>
+      )}
     </div>
   )
 }
 
-export const ItemView = memo(function ItemView({ item, latest, live }: { item: Item; latest?: boolean; live?: boolean }) {
+export const ItemView = memo(function ItemView({ item, latest, live, telemetry, isFinalAnswer = true }: { item: Item; latest?: boolean; live?: boolean; telemetry?: TurnTelemetry | null; isFinalAnswer?: boolean }) {
   switch (item.type) {
     case "userMessage": return <UserMessage item={item} />
     case "agentMessage": {
       if (!item.text) return null
-      return <div className="rise group min-w-0"><Md text={item.text} live={live} />{live ? null : <div className="mt-1 -ml-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-60"><CopyButton text={item.text} /></div>}</div>
+      return (
+        <div className="rise group min-w-0">
+          <Md text={item.text} live={live} />
+          {live || !isFinalAnswer ? null : (
+            <div className="mt-1.5 -ml-1 flex flex-wrap items-center gap-1.5">
+              <CopyButton text={item.text} />
+              <CopyWordButton text={item.text} />
+              <TurnTelemetryFooter telemetry={telemetry} />
+            </div>
+          )}
+        </div>
+      )
     }
     case "plan": return <PlanCard item={item} latest={!!latest} />
     case "contextCompaction": return <p className="flex items-center gap-3 py-1 text-xs text-mute"><span className="h-px flex-1 bg-line" />已压缩较早的上下文<span className="h-px flex-1 bg-line" /></p>
@@ -521,17 +1053,200 @@ export const ItemView = memo(function ItemView({ item, latest, live }: { item: I
 /** 用户在提问卡片里做出的决定，留在流里一行。 */
 /** 被停止的回合末尾的标记。 */
 export const StoppedMark = () => <p className="mt-2 flex items-center gap-2 text-xs text-mute"><span className="size-1.5 rounded-sm bg-mute" />已停止</p>
-/** 用户消息已发出、模型还没出第一个字时的占位。 */
-export const ThinkingLine = () => <p className="flex items-center gap-2 px-0.5 text-[13px]"><span className="pulse-dot size-1.5 rounded-full bg-accent" /><span className="shimmer">正在思考</span></p>
+function useLiveElapsedSec(active: boolean): number {
+  const timingStartedAt = useStore((s) => {
+    if (!active || !s?.threadId) return null
+    const t = s.usage?.byThread?.[s.threadId]?.timing
+    if (!t || t.startedAt === null) return null
+    if (s.turnId && t.turnId !== s.turnId) return null
+    return t.startedAt
+  })
+  const mountAtRef = useRef<number>(Date.now())
+  const [now, setNow] = useState<number>(() => Date.now())
+  useEffect(() => {
+    if (!active) return
+    mountAtRef.current = Date.now()
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [active])
+  if (!active) return 0
+  const startMs = typeof timingStartedAt === "number" && timingStartedAt > 0 ? timingStartedAt : mountAtRef.current
+  return Math.max(0, Math.floor((now - startMs) / 1000))
+}
+
+/** 用户消息已发出、模型还没出第一个字时的占位；超过 3 秒后静默显示已等待秒数。 */
+export function ThinkingLine() {
+  const elapsedSec = useLiveElapsedSec(true)
+  return (
+    <p className="flex items-center gap-2 px-0.5 text-[13px]">
+      <span className="pulse-dot size-1.5 rounded-full bg-accent" />
+      <span className="shimmer">正在思考</span>
+      {elapsedSec >= 3 ? <span className="num text-xs text-mute">· {elapsedSec}s</span> : null}
+    </p>
+  )
+}
+
+/** 按同一提问批次合并对话流内的问答记录（兼容无 batchId 的旧本地记录）。 */
+export function groupDecisionBatches(decisions: Decision[]): Decision[][] {
+  const out: Decision[][] = []
+  for (const d of decisions) {
+    const prev = out.at(-1)
+    if (d.batchId && prev?.[0]?.batchId === d.batchId) prev.push(d)
+    else out.push([d])
+  }
+  return out
+}
+
+/** 作答或取消后在对话窗口打印的只读问答卡片（完整展示选项列表与选中态）。 */
+export const DecisionCard = ({ decisions }: { decisions: Decision[] }) => {
+  if (!decisions.length) return null
+  const allDeclined = decisions.every((d) => d.declined)
+  const caption = allDeclined
+    ? (decisions.length > 1 ? `已取消提问 · ${decisions.length} 个问题` : "已取消提问")
+    : `已确认 · ${decisions.length > 1 ? `${decisions.length} 个问题` : (decisions[0]?.header || "研究选择")}`
+  return (
+    <section aria-label={allDeclined ? "已取消的提问" : "已确认的选择"} className="space-y-1.5">
+      <p className="px-0.5 text-[11.5px] text-mute">{caption}</p>
+      <div className="divide-y divide-line/70 rounded-2xl border border-line bg-card">
+        {decisions.map((d, idx) => {
+          const opts = d.options ?? []
+          const hasCustom = !d.declined && !!d.answer && (!opts.length || !opts.some((o) => o.label === d.answer))
+          return (
+            <div key={`${d.batchId ?? idx}-${idx}`} className="space-y-2.5 p-4">
+              <p className="text-[13.5px] leading-relaxed font-semibold break-words [overflow-wrap:anywhere] text-ink">
+                {tidyPaths(d.question)}
+              </p>
+              <ul className="space-y-1.5">
+                {opts.map((o) => {
+                  const selected = !d.declined && d.answer === o.label
+                  const recMatch = /^(.*?)\s*(?:\(Recommended\)|（推荐）|\(推荐\))\s*$/i.exec(o.label)
+                  const rec = Boolean(recMatch && recMatch[1]!.trim())
+                  const shownLabel = rec ? recMatch![1]!.trim() : o.label
+                  return (
+                    <li
+                      key={o.label}
+                      className={`flex items-start gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] ${
+                        selected ? "border border-line-strong/80 bg-sunk/55" : ""
+                      }`}
+                    >
+                      <span
+                        aria-hidden
+                        className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border ${
+                          selected ? "border-ink bg-card" : "border-line-strong bg-card"
+                        }`}
+                      >
+                        {selected ? <span className="size-2 rounded-full bg-ink" /> : null}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere] ${selected ? "font-semibold text-ink" : "font-medium text-ink/85"}`}>
+                          <span>{tidyPaths(shownLabel)}</span>
+                          {rec ? (
+                            <span className="inline-flex shrink-0 items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-medium text-accent">
+                              推荐
+                            </span>
+                          ) : null}
+                        </span>
+                        {o.description ? (
+                          <span className="mt-0.5 block text-[12px] leading-snug break-words [overflow-wrap:anywhere] text-soft">
+                            {tidyPaths(o.description)}
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  )
+                })}
+                {hasCustom ? (
+                  <li className="flex items-start gap-2.5 rounded-xl border border-line-strong/80 bg-sunk/55 px-2.5 py-1.5 text-[13px]">
+                    <span aria-hidden className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border border-ink bg-card">
+                      <span className="size-2 rounded-full bg-ink" />
+                    </span>
+                    <span className="min-w-0 flex-1 font-semibold break-words [overflow-wrap:anywhere] text-ink">
+                      {opts.length ? `其他：${tidyPaths(d.answer)}` : tidyPaths(d.answer)}
+                    </span>
+                  </li>
+                ) : null}
+              </ul>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
 
 export const DecisionLine = ({ question, answer }: { question: string; answer: string }) => (
-  <p className="flex items-start gap-2 px-0.5 text-[13px]"><Check size={14} className="mt-0.5 shrink-0 text-ok" /><span className="min-w-0 break-words"><span className="text-mute">已回答：</span><span className="text-soft">{question}</span><span className="mx-1.5 text-mute">→</span><span className="font-medium">{answer}</span></span></p>
+  <DecisionCard decisions={[{ question, answer, at: 0 }]} />
 )
 
-export const NoticeBar = ({ level, message, action, onClose }: { level: "warning" | "error"; message: string; action?: { label: string; run: () => void }; onClose: () => void }) => (
-  <div role="alert" className={`rise flex items-start gap-2 rounded-lg px-3 py-2 text-[13px] ${level === "error" ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>
-    <TriangleAlert size={14} className="mt-0.5 shrink-0" /><span className="min-w-0 flex-1 break-words">{message}</span>
-    {action ? <button onClick={action.run} className="shrink-0 font-medium underline underline-offset-2">{action.label}</button> : null}
-    <button aria-label="关闭提示" onClick={onClose} className="shrink-0 opacity-70 hover:opacity-100"><X size={14} /></button>
-  </div>
-)
+export type NoticeAction = { label: string; run: () => void }
+
+export const NoticeBar = ({
+  level,
+  message,
+  meta,
+  retrying,
+  networkRestored,
+  action,
+  secondaryAction,
+  onClose,
+}: {
+  level: "warning" | "error"
+  message: string
+  meta?: NoticeMeta
+  retrying?: boolean
+  networkRestored?: boolean
+  action?: NoticeAction
+  secondaryAction?: NoticeAction
+  onClose: () => void
+}) => {
+  const structured = !!meta && !retrying && (meta.detail || meta.category !== "general")
+  const tone = level === "error" ? "bg-danger-soft text-danger border-danger/20" : "bg-warn-soft text-warn border-warn/25"
+  if (!structured) {
+    return (
+      <div role="alert" className={`rise flex items-start gap-2 rounded-lg px-3 py-2 text-[13px] ${level === "error" ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>
+        <TriangleAlert size={14} className="mt-0.5 shrink-0" /><span className="min-w-0 flex-1 break-words">{tidyPaths(message)}</span>
+        {action ? <button type="button" onClick={action.run} className="shrink-0 font-medium underline underline-offset-2">{action.label}</button> : null}
+        {secondaryAction ? <button type="button" onClick={secondaryAction.run} className="shrink-0 font-medium underline underline-offset-2">{secondaryAction.label}</button> : null}
+        <button type="button" aria-label="关闭提示" onClick={onClose} className="shrink-0 opacity-70 hover:opacity-100"><X size={14} /></button>
+      </div>
+    )
+  }
+  return (
+    <div role="alert" className={`rise rounded-xl border px-3.5 py-2.5 text-[13px] ${tone}`}>
+      <div className="flex items-start gap-2">
+        <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-medium break-words">{tidyPaths(meta.title)}</span>
+            {networkRestored ? (
+              <span className="rounded-full border border-ok/35 bg-ok-soft px-2 py-px text-[11px] font-medium text-ok">网络已恢复</span>
+            ) : null}
+          </div>
+          {meta.detail ? <p className="mt-0.5 text-xs leading-relaxed break-words opacity-90">{tidyPaths(meta.detail)}</p> : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {action ? (
+            <button
+              type="button"
+              onClick={action.run}
+              className="rounded-lg border border-current/25 bg-card/85 px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-card"
+            >
+              {action.label}
+            </button>
+          ) : null}
+          {secondaryAction ? (
+            <button
+              type="button"
+              onClick={secondaryAction.run}
+              className="rounded-lg px-2 py-1 text-xs font-medium underline underline-offset-2 opacity-90 hover:opacity-100"
+            >
+              {secondaryAction.label}
+            </button>
+          ) : null}
+          <button type="button" aria-label="关闭提示" onClick={onClose} className="rounded p-0.5 opacity-70 hover:opacity-100"><X size={14} /></button>
+        </div>
+      </div>
+    </div>
+  )
+}

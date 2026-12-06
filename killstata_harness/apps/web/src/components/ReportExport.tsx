@@ -1,19 +1,51 @@
 import { Download, FileSpreadsheet } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type { Delivery, ReportFileName, ReportOptions, ReportRecord, ReportRequest, ReportRole } from "../../../../packages/contract/src"
+import type { Delivery, ReportFileName, ReportOptions, ReportPreset, ReportRecord, ReportRequest, ReportRole } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
 import { tidyPaths } from "../hygiene"
+import { getPrefs } from "../prefs"
 import { isCurrentReportListGeneration, isCurrentReportListScope, setPreview, useReportListGenerations } from "../store"
 import { canDownloadReproductionBundle, ReproductionDownload } from "./ReproductionDownload"
 
 const FORMATS: Partial<Record<ReportFileName, string>> = { "table.docx": "Word", "table.xlsx": "Excel", "table.md": "Markdown", "table.csv": "CSV", "table.tex": "LaTeX", "table.json": "表数据", "derivation.json": "来源清单" }
 const ROLES: [ReportRole, string][] = [["main", "主结果"], ["robustness", "稳健性"], ["exploratory", "探索性"]]
-const defaults = (delivery: Delivery): ReportOptions => ({ title: delivery.title, interpretation: delivery.summary ?? "", limitations: "", precision: 3, uncertainty: delivery.environment?.ar_f ? "ci" : "se", stars: !delivery.environment?.ar_f })
+const JOURNAL_PRESETS: [ReportPreset, string][] = [
+  ["default", "默认排版"],
+  ["ej_zh", "《经济研究》"],
+  ["glsj_zh", "《管理世界》"],
+  ["aer", "AER"],
+  ["qje", "QJE"],
+  ["jpe", "JPE"],
+]
+const PRESET_LABELS: Record<ReportPreset, string> = Object.fromEntries(JOURNAL_PRESETS) as Record<ReportPreset, string>
+const defaults = (delivery: Delivery): ReportOptions => {
+  const journal = getPrefs().journal
+  if (delivery.environment?.ar_f) {
+    return {
+      title: delivery.title,
+      interpretation: delivery.summary ?? "",
+      limitations: "",
+      precision: journal.precision,
+      uncertainty: "ci",
+      stars: false,
+      preset: "default",
+    }
+  }
+  return {
+    title: delivery.title,
+    interpretation: delivery.summary ?? "",
+    limitations: "",
+    precision: journal.precision,
+    uncertainty: journal.uncertainty,
+    stars: journal.stars,
+    preset: journal.preset,
+  }
+}
 
 export function reportDraft(workspaceId: string, delivery: Delivery, candidates: ReportRequest["models"], record?: ReportRecord) {
   const saved = record?.workspaceId === workspaceId && record.deliveryId === delivery.id && record.models.every(model => candidates.some(candidate => candidate.path === model.path)) ? record : undefined
   const first = candidates.find(model => model.role === "main") ?? candidates[0]
-  const options: ReportOptions = saved ? { title: saved.options.title, interpretation: saved.options.interpretation, limitations: saved.options.limitations, precision: saved.options.precision, uncertainty: saved.options.uncertainty, stars: saved.options.stars } : defaults(delivery)
+  const options: ReportOptions = saved ? { title: saved.options.title, interpretation: saved.options.interpretation, limitations: saved.options.limitations, precision: saved.options.precision, uncertainty: saved.options.uncertainty, stars: saved.options.stars, ...(saved.options.preset ? { preset: saved.options.preset } : {}) } : defaults(delivery)
   return { options, models: saved ? saved.models.map(({ path, label, role }) => ({ path, label, role })) : first ? [{ ...first }] : [] }
 }
 
@@ -43,8 +75,8 @@ export function ReportLinks({ workspaceId, report, delivery, summaryLabel, child
       <summary className="cursor-pointer font-medium text-soft hover:text-ink">{summaryLabel ?? "更多格式与报告详情"}</summary>
       <div className="mt-2 space-y-2 pb-1">
         <p className="break-words font-medium">{report.options.title}</p>
-        <p className="text-mute">{report.options.precision} 位小数 · {arF ? "AR-F 置信集" : report.options.uncertainty === "se" ? "标准误" : "置信区间"} · {report.models.length} 个模型</p>
-        <p className="text-mute">{report.notice}</p>
+        <p className="text-mute">{report.options.precision} 位小数 · {arF ? "AR-F 置信集" : report.options.uncertainty === "se" ? "标准误" : report.options.uncertainty === "t" ? "t 值" : "置信区间"}{report.options.preset && report.options.preset !== "default" ? ` · ${PRESET_LABELS[report.options.preset] ?? report.options.preset}` : ""} · {report.models.length} 个模型</p>
+        <p className="text-mute">{tidyPaths(report.notice)}</p>
         <div className="flex flex-wrap gap-1.5">
           {report.files.filter(f => FORMATS[f.path]).map(f => <a key={f.path} href={api.reportFileUrl(workspaceId, report.id, f.path)} download className="inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 hover:bg-hover"><Download size={12} />{FORMATS[f.path]}</a>)}
           {delivery ? <a href={api.stataDoUrl(workspaceId, delivery.id)} download title="随附参考脚本，未在 Stata 中运行" className="inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 hover:bg-hover"><Download size={12} />Stata (.do)</a> : null}
@@ -158,6 +190,20 @@ export function ReportExport({ workspaceId, delivery, onEmptyChange, summaryLabe
                 <button type="button" disabled={!index} onClick={() => move(index, -1)} className="rounded px-2 py-1 hover:bg-hover disabled:opacity-40">上移</button><button type="button" disabled={index === models.length - 1} onClick={() => move(index, 1)} className="rounded px-2 py-1 hover:bg-hover disabled:opacity-40">下移</button></div>
               : null}
             </div>)}
+            {!arF ? (
+              <label className="block">期刊格式预设
+                <select aria-label="期刊格式预设" value={options.preset ?? "default"} onChange={e => {
+                  const preset = e.target.value as ReportPreset
+                  setOptions(old => ({
+                    ...old,
+                    preset,
+                    ...(preset === "ej_zh" || preset === "glsj_zh" ? { uncertainty: "t" as const } : preset === "aer" || preset === "qje" || preset === "jpe" ? { uncertainty: "se" as const } : {}),
+                  }))
+                }} className="mt-1 w-full min-w-0 rounded border border-line bg-card px-1 py-1">
+                  {JOURNAL_PRESETS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+            ) : null}
             <div className="grid grid-cols-2 gap-2"><label>小数位数<input type="number" min={0} max={12} required value={precisionInput} onChange={e => {
               const raw = e.target.value
               setPrecisionInput(raw)
@@ -166,7 +212,7 @@ export function ReportExport({ workspaceId, delivery, onEmptyChange, summaryLabe
                 if (Number.isInteger(n) && n >= 0 && n <= 12) setOptions(old => ({ ...old, precision: n }))
               }
             }} className="mt-1 w-full min-w-0 rounded border border-line bg-card px-2 py-1" /></label>
-              {!arF ? <label>不确定性<select value={options.uncertainty} onChange={e => setOptions(old => ({ ...old, uncertainty: e.target.value as "se" | "ci" }))} className="mt-1 w-full min-w-0 rounded border border-line bg-card px-1 py-1"><option value="se">标准误</option><option value="ci">置信区间</option></select></label> : null}</div>
+              {!arF ? <label>不确定性<select aria-label="不确定性" value={options.uncertainty} onChange={e => setOptions(old => ({ ...old, uncertainty: e.target.value as "se" | "ci" | "t" }))} className="mt-1 w-full min-w-0 rounded border border-line bg-card px-1 py-1"><option value="se">标准误</option><option value="t">t 值</option><option value="ci">置信区间</option></select></label> : null}</div>
             {!arF ? <label className="flex items-center gap-1.5"><input type="checkbox" checked={options.stars} onChange={e => setOptions(old => ({ ...old, stars: e.target.checked }))} />显示显著性星号（仅使用已有 p 值）</label> : null}
             <details><summary className="cursor-pointer text-soft">解释与局限（未经独立核验）</summary>
               <label className="mt-1 block">解释<textarea maxLength={100000} value={options.interpretation} onChange={e => setOptions(old => ({ ...old, interpretation: e.target.value }))} rows={3} className="mt-1 w-full min-w-0 rounded border border-line bg-card px-2 py-1" /></label>

@@ -1,0 +1,7629 @@
+{
+  "methods": [
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "平行趋势：在无处理反事实下，各处理队列与从未处理（或尚未处理）对照组结果变化平行",
+        "无预期效应：处理发生前个体未提前改变行为",
+        "处理不可逆（交错吸收设计）且存在有效对照组"
+      ],
+      "citation": "Callaway & Sant'Anna (2021), Journal of Econometrics 225(2), 200-230.",
+      "companions": [
+        "aggte"
+      ],
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "callaway_santanna",
+      "id": "statspai_callaway_santanna",
+      "label": "Callaway–Sant'Anna 交错 DID（ATT(g,t)）",
+      "methodKind": "staggered_did",
+      "preferredImpl": "statspai.callaway_santanna",
+      "requiredDiagnostics": [
+        "pretrend",
+        "heterogeneity_robust_estimator"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "平行趋势：各处理队列与对照组在未处理状态下趋势平行",
+        "无预期效应：处理前各相对期系数应接近 0",
+        "允许不同处理队列间存在异质性动态处理效应"
+      ],
+      "citation": "Sun & Abraham (2021), Journal of Econometrics 225(2), 175-199.",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "sun_abraham",
+      "id": "statspai_sun_abraham",
+      "label": "Sun–Abraham 交互加权事件研究",
+      "methodKind": "staggered_did",
+      "preferredImpl": "killstata_econometrics_engine.staggered_did.sun_abraham_es",
+      "requiredDiagnostics": [
+        "pretrend",
+        "heterogeneity_robust_estimator"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.staggered_did.sun_abraham_es",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 pyfixest/linearmodels/statsmodels；在 mpdta 上与自研 sun_abraham_es 的 ATT（rel_diff 8.1e-12）与 SE 均一致。运行时尚未接入独立 Sun-Abraham oracle 家族，当前交付最高定 L2。"
+      }
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "未处理潜在结果服从双向固定效应平行趋势模型",
+        "无预期效应：仅使用未处理观测估计个体与时间固定效应",
+        "允许处理效应随队列与暴露时长任意异质"
+      ],
+      "citation": "Borusyak, Jaravel & Spiess (2024), Review of Economic Studies 91(6), 3253-3285.",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "did_imputation",
+      "id": "statspai_did_imputation",
+      "label": "BJS 插补法交错 DID（did_imputation）",
+      "methodKind": "staggered_did",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.fit_staggered_did",
+      "requiredDiagnostics": [
+        "pretrend",
+        "heterogeneity_robust_estimator"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.fit_staggered_did(estimator='did2s')",
+        "independent": true,
+        "note": "StatsPAI 原生实现不依赖 pyfixest/linearmodels/statsmodels；在 mpdta 上点估计与 Gardner DID2S 一致（rel_diff 1.0e-9），但两者标准误理论口径不同（BJS 插补方差 vs 两阶段 GMM 方差），运行时未映射至 did2s oracle，当前交付最高定 L2。"
+      }
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "平衡面板且处理为交错吸收型二元变量（0→1 不退回）",
+        "用于诊断传统 TWFE 中“已处理组作对照”所占权重与负权重风险"
+      ],
+      "citation": "Goodman-Bacon (2021), Journal of Econometrics 225(2), 254-277.",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "bacon_decomposition",
+      "id": "statspai_bacon_decomposition",
+      "label": "Goodman-Bacon 双向固定效应分解",
+      "methodKind": "staggered_did",
+      "preferredImpl": "statspai.bacon_decomposition",
+      "requiredDiagnostics": [
+        "pretrend",
+        "heterogeneity_robust_estimator"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "输入事件研究估计量具有渐近正态性与显式联合协方差矩阵",
+        "允许平行趋势在平滑度（Delta^SD(M)）或相对幅度约束下适度偏离"
+      ],
+      "citation": "Rambachan & Roth (2023), Review of Economic Studies 90(5), 2555-2591.",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "honest_did",
+      "id": "statspai_honest_did",
+      "label": "HonestDiD 平行趋势敏感性边界（FLCI）",
+      "methodKind": "staggered_did",
+      "preferredImpl": "statspai.honest_did",
+      "requiredDiagnostics": [
+        "pretrend"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_synth.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "平衡面板且存在充足的从未处理对照个体与处理前时期",
+        "经个体权重与时间权重双重加权后，处理组与合成对照在处理前趋势匹配且外推结构稳定",
+        "无预期效应与跨个体处理溢出（SUTVA）"
+      ],
+      "citation": "Arkhangelsky, Athey, Hirshberg, Imbens & Wager (2021), American Economic Review 111(12), 4088-4118.",
+      "family": "synth",
+      "familyLabel": "合成控制",
+      "fn": "sdid",
+      "id": "statspai_sdid",
+      "label": "合成双重差分（SDID）",
+      "methodKind": "synth",
+      "preferredImpl": "statspai.sdid",
+      "requiredDiagnostics": [
+        "pre_fit",
+        "placebo_inference"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_synth.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "未处理潜在结果服从低维交互固定效应因子模型（单位与时间固定效应加潜在因子载荷）",
+        "处理前时期数与对照个体数足以通过交叉验证稳定识别因子数 r 与因子载荷",
+        "误差项与处理分配在给定潜在因子与协变量条件下条件独立"
+      ],
+      "citation": "Xu (2017), Political Analysis 25(1), 57-76.",
+      "family": "synth",
+      "familyLabel": "合成控制",
+      "fn": "gsynth",
+      "id": "statspai_gsynth",
+      "label": "广义合成控制（交互固定效应 / gsynth）",
+      "methodKind": "synth",
+      "preferredImpl": "statspai.gsynth",
+      "requiredDiagnostics": [
+        "pre_fit",
+        "factor_selection"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_synth.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "处理个体处理前结果与预测特征位于对照池凸包内（非负权重且和为 1，无外推）",
+        "对照池个体不受政策干预溢出影响，且处理前无显著预期效应",
+        "处理前拟合期足够长，以降低过拟合噪声导致的反事实偏误"
+      ],
+      "citation": "Abadie, Diamond & Hainmueller (2010), Journal of the American Statistical Association 105(490), 493-505.",
+      "family": "synth",
+      "familyLabel": "合成控制",
+      "fn": "synth",
+      "id": "statspai_synth",
+      "label": "经典合成控制法（ADH SCM）",
+      "methodKind": "synth",
+      "preferredImpl": "statspai.synth",
+      "requiredDiagnostics": [
+        "pre_fit",
+        "placebo_inference",
+        "donor_weights"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_matching.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "条件独立（可观测选择）：给定处理前协变量，潜在结果与处理分配独立",
+        "共同支撑：对照组协变量支撑能够覆盖处理组目标矩，避免极端权重集中",
+        "一行一个独立分析单位（横截面）且无不可观测混杂"
+      ],
+      "citation": "Hainmueller (2012), Political Analysis 20(1), 25-46.",
+      "family": "matching",
+      "familyLabel": "匹配增强",
+      "fn": "ebalance",
+      "id": "statspai_ebalance",
+      "label": "熵平衡加权（Entropy Balancing）",
+      "methodKind": "psm",
+      "preferredImpl": "statspai.ebalance",
+      "requiredDiagnostics": [
+        "balance",
+        "weight_concentration"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_matching.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "条件独立（CIA）：给定处理前协变量（倾向得分），处理分配与潜在结果独立",
+        "共同支撑（Overlap）：处理组与对照组在倾向得分分布上存在充分重叠",
+        "SUTVA 且一行一个独立分析单位（长面板须先切期聚合或改用面板方法）"
+      ],
+      "citation": "Leuven & Sianesi (2003), PSMATCH2: Stata module to perform full Mahalanobis and propensity score matching.",
+      "family": "matching",
+      "familyLabel": "匹配增强",
+      "fn": "psmatch2",
+      "id": "statspai_psmatch2",
+      "label": "Stata 口径倾向得分匹配（psmatch2：近邻/核/半径）",
+      "methodKind": "psm",
+      "preferredImpl": "statspai.psmatch2",
+      "requiredDiagnostics": [
+        "common_support",
+        "balance"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "空间权重矩阵 W 外生给定且与样本行顺序严格一致，平稳性要求 |rho| < 1",
+        "结果变量与解释变量均可能存在空间溢出效应（包含 Wy 与 WX 项）",
+        "边际效应须经空间乘数矩阵分解为直接效应、间接（溢出）效应与总效应，而非直接解读回归系数"
+      ],
+      "citation": "LeSage & Pace (2009), Introduction to Spatial Econometrics, CRC Press.",
+      "companions": [
+        "impacts",
+        "moran"
+      ],
+      "family": "spatial",
+      "familyLabel": "空间计量",
+      "fn": "sdm",
+      "id": "statspai_sdm",
+      "label": "空间杜宾模型（SDM）",
+      "methodKind": "spatial",
+      "preferredImpl": "statspai.sdm",
+      "requiredDiagnostics": [
+        "moran_i",
+        "impact_decomposition",
+        "spatial_weights_sensitivity"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "空间权重矩阵 W 外生给定，且空间滞后项 WX（及高阶滞后）作为 Wy 的有效工具变量",
+        "排除外生解释变量空间滞后直接进入结果方程（否则应考虑 SDM）",
+        "不依赖误差项正态分布假设，但在工具变量较弱时有限样本偏误增大"
+      ],
+      "citation": "Kelejian & Prucha (1998), Journal of Real Estate Finance and Economics 17(1), 99-121.",
+      "companions": [
+        "impacts",
+        "moran"
+      ],
+      "family": "spatial",
+      "familyLabel": "空间计量",
+      "fn": "sar_gmm",
+      "id": "statspai_sar_gmm",
+      "label": "空间自回归两阶段最小二乘（SAR-GMM / 2SLS）",
+      "methodKind": "spatial",
+      "preferredImpl": "statspai.sar_gmm",
+      "requiredDiagnostics": [
+        "moran_i",
+        "impact_decomposition",
+        "spatial_weights_sensitivity"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "空间相关性仅通过误差项传导（u = lambda W u + eps），不包含因变量空间滞后 Wy",
+        "空间权重矩阵 W 外生给定且满足平稳性条件 |lambda| < 1",
+        "一阶误差广义矩条件在无正态分布假设下可一致估计 lambda 与可行 GLS 系数"
+      ],
+      "citation": "Kelejian & Prucha (1999), International Economic Review 40(2), 509-533.",
+      "companions": [
+        "moran",
+        "moran_residuals"
+      ],
+      "family": "spatial",
+      "familyLabel": "空间计量",
+      "fn": "sem_gmm",
+      "id": "statspai_sem_gmm",
+      "label": "空间误差广义矩估计（SEM-GMM）",
+      "methodKind": "spatial",
+      "preferredImpl": "statspai.sem_gmm",
+      "requiredDiagnostics": [
+        "moran_i",
+        "spatial_weights_sensitivity"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_dml.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "条件无混淆（PLR/IRM）或有效工具变量排他性（PLIV/IIVM），且二元处理/工具变量满足重叠支撑条件",
+        "Neyman 正交得分函数与 K 折交叉拟合（cross-fitting）控制高维干扰函数正则化偏误",
+        "干扰项学习器收敛速率乘积满足 n^(-1/2) 条件，确保主参数渐近正态"
+      ],
+      "citation": "Chernozhukov, Chetverikov, Demirer, Duflo, Hansen, Newey & Robins (2018), Econometrics Journal 21(1), C1-C68.",
+      "companions": [
+        "dml_diagnostics",
+        "dml_sensitivity"
+      ],
+      "family": "dml",
+      "familyLabel": "双重机器学习",
+      "fn": "dml",
+      "id": "statspai_dml",
+      "label": "双重/去偏机器学习（DML：PLR / IRM / PLIV / IIVM）",
+      "methodKind": "dml",
+      "preferredImpl": "statspai.dml",
+      "requiredDiagnostics": [
+        "cross_fitting_stability",
+        "nuisance_r2",
+        "common_support",
+        "sensitivity_to_unobservables"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_dml.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "严格外生性：给定个体（及时间）固定效应与时变协变量，处理变量与各期误差项正交",
+        "按个体（cluster）划分交叉拟合折，防止同一单元跨期泄露导致过拟合",
+        "个体聚类数充足（建议 >= 30）且处理变量在组内变换后仍保留充分变异"
+      ],
+      "citation": "Clarke & Polselli (2025), Econometrics Journal 29(1), 69-86; Chernozhukov et al. (2018).",
+      "companions": [
+        "dml_diagnostics"
+      ],
+      "family": "dml",
+      "familyLabel": "双重机器学习",
+      "fn": "dml_panel",
+      "id": "statspai_dml_panel",
+      "label": "面板固定效应双重机器学习（DML-Panel）",
+      "methodKind": "dml",
+      "preferredImpl": "statspai.dml_panel",
+      "requiredDiagnostics": [
+        "within_info",
+        "cluster_level_matches_assignment",
+        "cross_fitting_stability",
+        "nuisance_r2"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "选择方程与结果方程的误差项服从二元联合正态分布",
+        "存在有效排他性约束变量（影响进入样本概率但不直接进入结果方程），否则仅靠函数形式识别",
+        "所有样本（含结果缺失个体）均可观测到选择指示变量与选择方程协变量"
+      ],
+      "citation": "Heckman (1979), Econometrica 47(1), 153-161.",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "heckman",
+      "id": "statspai_heckman",
+      "label": "Heckman 样本选择模型（两步法 / MLE）",
+      "methodKind": "other",
+      "preferredImpl": "statspai.heckman",
+      "requiredDiagnostics": [
+        "exclusion_restriction_strength",
+        "imr_significance"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "潜变量误差项严格服从同方差正态分布（异方差或非正态会导致 MLE 不一致）",
+        "删失阈值已知且观测值在阈值处截断堆积（角点解或数据删失），区别于样本选择缺失"
+      ],
+      "citation": "Tobin (1958), Econometrica 26(1), 24-36.",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "tobit",
+      "id": "statspai_tobit",
+      "label": "Tobit 删失回归（左/右/双侧删失 MLE）",
+      "methodKind": "other",
+      "preferredImpl": "statspai.tobit",
+      "requiredDiagnostics": [
+        "censoring_share_check",
+        "latent_vs_observed_scale"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "因变量为至少 3 个具有自然顺序的离散类别",
+        "比例优势（平行回归）假设：协变量对各类别累积对数几率的影响系数相同，仅截点不同",
+        "截点满足严格单调递增且潜变量误差服从标准 Logistic 分布"
+      ],
+      "citation": "McKelvey & Zavoina (1975), Journal of Mathematical Sociology 4(1), 103-120.",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "ologit",
+      "id": "statspai_ologit",
+      "label": "有序 Logit 回归（比例优势模型）",
+      "methodKind": "other",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count",
+      "requiredDiagnostics": [
+        "threshold_ordering_check",
+        "proportional_odds_awareness"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count(model_type='ordered_logit')",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 statsmodels/pyfixest/linearmodels；在 45_ologit 上与自研 fit_discrete_count(model_type='ordered_logit')（基于 statsmodels OrderedModel）的斜率（rel_diff 3.0e-8）、SE（9.6e-9）及换算后截点（<=5.8e-8）均一致。运行时尚未接入独立 ordered_logit oracle 家族，当前交付最高定 L2。"
+      }
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "因变量为无序离散多分类，数据为一人一行（若原始为长表须先按选中方案筛选）",
+        "无关方案独立性（IIA）：任意两类别的相对几率比不受其余备选类别增减影响",
+        "基准类别设定清晰，各类别样本量充足且无完全分离"
+      ],
+      "citation": "McFadden (1974), Frontiers in Econometrics, 105-142.",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "mlogit",
+      "id": "statspai_mlogit",
+      "label": "多项 Logit 回归（无序多分类 MNL）",
+      "methodKind": "other",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count",
+      "requiredDiagnostics": [
+        "choice_filter_check",
+        "marginal_effect_scale"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count(model_type='mnlogit')",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 statsmodels/pyfixest/linearmodels；在 44_mlogit 上与自研 fit_discrete_count(model_type='mnlogit')（基于 statsmodels MNLogit）全部 6 个系数（rel_diff <= 1.3e-15）与 SE（<= 1.7e-16）一致。运行时尚未接入独立 mnlogit oracle 家族，当前交付最高定 L2。"
+      }
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "因变量为二元 0/1，内生解释变量为连续变量且一阶段约简式误差与结构潜变量误差联合正态",
+        "工具变量满足相关性（一阶段足够强）与排他性约束（仅通过内生变量影响潜变量结果）",
+        "MLE 归一化 Var(u)=1，Newey 两步法归一化 Var(u|v)=1，两者系数存在 1/sqrt(1-rho^2) 尺度差"
+      ],
+      "citation": "Newey (1987), Journal of Econometrics 36(3), 231-250; Rivers & Vuong (1988), Journal of Econometrics 39(3), 347-366.",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "ivprobit",
+      "id": "statspai_ivprobit",
+      "label": "工具变量 Probit（MLE / Newey 两步法）",
+      "methodKind": "other",
+      "preferredImpl": "statspai.ivprobit",
+      "requiredDiagnostics": [
+        "first_stage_f",
+        "exogeneity_wald_test",
+        "marginal_effect_scale"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_dynamic_panel.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "大 N、短/中 T 动态面板结构，一阶差分消除不随时间变化的个体固定效应",
+        "差分方程误差项不存在二阶序列相关（AR(2) 检验不应拒绝原假设），以确保滞后两期及以上水平变量作为工具变量有效",
+        "工具变量数量需受控（避免工具过度增殖削弱 Hansen/Sargan 过度识别检验效力），必要时折叠（collapse）或限制滞后深度"
+      ],
+      "citation": "Arellano & Bond (1991), Review of Economic Studies 58(2), 277-297; Blundell & Bond (1998), Journal of Econometrics 87(1), 115-143.",
+      "family": "dynamic_panel",
+      "familyLabel": "动态面板",
+      "fn": "xtabond",
+      "id": "statspai_xtabond",
+      "label": "Arellano–Bond 动态面板 GMM（xtabond）",
+      "methodKind": "other",
+      "preferredImpl": "statspai.xtabond",
+      "requiredDiagnostics": [
+        "ar2_serial_correlation_test",
+        "hansen_sargan_overid_test",
+        "instrument_count_check"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "锐利零假设（Sharp Null）：处理对每个个体的处理效应均为 0（或已知常数）",
+        "重排分布与实际随机分配机制一致（含聚类或分层分配结构）"
+      ],
+      "citation": "Young (2019), Quarterly Journal of Economics 134(2), 557-598.",
+      "family": "robustness",
+      "familyLabel": "稳健性与安慰剂",
+      "fn": "ri_test",
+      "id": "statspai_ri_test",
+      "label": "随机化推断检验（Randomization Inference）",
+      "methodKind": "other",
+      "preferredImpl": "statspai.ri_test",
+      "requiredDiagnostics": [
+        "ri_assignment_design",
+        "permutation_count"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "不可观测变量与可观测控制变量对处理变量的选择呈比例关系（比例参数 δ）",
+        "给定理论最大拟合优度 R_max（常见基准 min(1, 1.3·R̃²)），系数在合理 δ 区间内保持符号稳健"
+      ],
+      "citation": "Oster (2019), Journal of Business & Economic Statistics 37(2), 187-204.",
+      "companions": [
+        "oster_delta"
+      ],
+      "family": "robustness",
+      "familyLabel": "稳健性与安慰剂",
+      "fn": "oster_bounds",
+      "id": "statspai_oster_bounds",
+      "label": "Oster 不可观测选择偏误边界（δ* 与 β*）",
+      "methodKind": "other",
+      "preferredImpl": "statspai.oster_bounds",
+      "requiredDiagnostics": [
+        "r_max_sensitivity",
+        "delta_threshold_check"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "误差项在聚类簇间相互独立，允许簇内任意自相关与异方差",
+        "少聚类（G < 30）下在零假设约束（WCR）下通过 Rademacher/Webb 权重构造渐近精化 t 分布"
+      ],
+      "citation": "Cameron, Gelbach & Miller (2008), Review of Economics and Statistics 90(3), 414-427.",
+      "family": "robustness",
+      "familyLabel": "稳健性与安慰剂",
+      "fn": "wild_cluster_bootstrap",
+      "id": "statspai_wild_cluster_bootstrap",
+      "label": "野聚类自助法（Wild Cluster Bootstrap）",
+      "methodKind": "other",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.wild_cluster_bootstrap",
+      "requiredDiagnostics": [
+        "few_clusters",
+        "bootstrap_weight_and_reps"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.wild_cluster_bootstrap",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 pyfixest/linearmodels/statsmodels；在 inference_sens_reg 上与自研 wild_cluster_bootstrap 的检验 t 统计量一致（rel_diff <= 7.4e-14）。两者在少聚类下 p 值策略不同（StatsPAI 在 G<=12 时全枚举 2^G，自研采用随机蒙特卡洛抽样），运行时未映射至独立 oracle 家族，当前交付最高定 L2。"
+      }
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "序列可忽略性（Sequential Ignorability）：给定处理前协变量，处理分配独立于潜在中介与潜在结果",
+        "给定处理与处理前协变量，中介变量独立于潜在结果（无未观测的中介–结果混杂因素）",
+        "无受处理影响的中介–结果混杂变量（No post-treatment confounding）"
+      ],
+      "citation": "Imai, Keele & Tingley (2010), Psychological Methods 15(4), 309-334.",
+      "companions": [
+        "mediation"
+      ],
+      "family": "mechanism",
+      "familyLabel": "机制与异质性",
+      "fn": "mediate",
+      "id": "statspai_mediate",
+      "label": "因果中介分析（ACME / ADE 分解）",
+      "methodKind": "other",
+      "preferredImpl": "statspai.mediate",
+      "requiredDiagnostics": [
+        "sequential_ignorability_sensitivity",
+        "mediator_outcome_confounding"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "条件分位数函数在指定分位点 τ 处对解释变量呈线性关系",
+        "响应变量在条件分位数附近具有正连续条件密度，以保证三明治（NID）标准误渐近有效"
+      ],
+      "citation": "Koenker & Bassett (1978), Econometrica 46(1), 33-50.",
+      "family": "mechanism",
+      "familyLabel": "机制与异质性",
+      "fn": "qreg",
+      "id": "statspai_qreg",
+      "label": "分位数回归（Quantile Regression）",
+      "methodKind": "other",
+      "preferredImpl": "statspai.qreg",
+      "requiredDiagnostics": [
+        "multi_quantile_profile",
+        "heteroskedasticity_nid_se"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "样本按外生门槛变量 q_i 相对未知门槛 γ 划分为不同区制，区制内斜率恒定",
+        "门槛搜索在两端留有足够修剪比例（trim），并检验是否存在门槛效应（而非线性模型退化）"
+      ],
+      "citation": "Hansen (2000), Econometrica 68(3), 575-603; Hansen (2017), JBES 35(2), 228-243.",
+      "family": "mechanism",
+      "familyLabel": "机制与异质性",
+      "fn": "threshold",
+      "id": "statspai_threshold",
+      "label": "门槛回归与拐点模型（Hansen Threshold / Kink）",
+      "methodKind": "other",
+      "preferredImpl": "statspai.threshold",
+      "requiredDiagnostics": [
+        "threshold_existence_bootstrap",
+        "trim_boundary_check"
+      ],
+      "tier": 1,
+      "upstreamStatus": "validated",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "三重差分平行趋势：处理组与对照组在目标子群体与非目标子群体间的相对趋势差在无处理反事实下保持平行",
+        "无预期效应与跨组政策溢出"
+      ],
+      "citation": "Olden & Møen (2022), Econometrics Journal 25(3), 531-553.",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "ddd",
+      "id": "statspai_ddd",
+      "label": "三重差分（DDD）",
+      "methodKind": "did",
+      "preferredImpl": "statspai.ddd",
+      "requiredDiagnostics": [
+        "pretrend"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "无混杂性（Unconfoundedness）与共同支撑（Overlap）",
+        "诚实分裂（Honest Splitting）保证条件平均处理效应（CATE）渐近正态与有效置信区间"
+      ],
+      "citation": "Wager & Athey (2018), Journal of the American Statistical Association 113(523), 1228-1242.",
+      "family": "causal_ml",
+      "familyLabel": "因果机器学习",
+      "fn": "causal_forest",
+      "id": "statspai_causal_forest",
+      "label": "诚实因果森林（Causal Forest / CATE）",
+      "methodKind": "dml",
+      "preferredImpl": "statspai.causal_forest",
+      "requiredDiagnostics": [],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "外生份额假设（Goldsmith-Pinkham et al. 2020）或外生冲击假设（Borusyak et al. 2022）至少成立其一",
+        "工具变量与内生解释变量强相关（第一阶段有效 F 充足）"
+      ],
+      "citation": "Goldsmith-Pinkham, Sorkin & Swift (2020), AER 110(8); Borusyak, Hull & Jaravel (2022), REStud 89(1).",
+      "family": "iv_advanced",
+      "familyLabel": "高级工具变量",
+      "fn": "bartik",
+      "id": "statspai_bartik",
+      "label": "份额移动工具变量（Bartik / Shift-Share IV）",
+      "methodKind": "iv",
+      "preferredImpl": "statspai.bartik",
+      "requiredDiagnostics": [
+        "first_stage_f"
+      ],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    },
+    {
+      "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
+      "admitted": true,
+      "admittedVersion": "1.47.0",
+      "assumptions": [
+        "两组结果方程为线性可加模型，可分解为特征差异（可解释部分）与系数差异（不可解释部分）",
+        "组间特征支撑充分重叠且基准系数口径明确（Twofold / Threefold）"
+      ],
+      "citation": "Blinder (1973), JHR 8(4), 436-455; Oaxaca (1973), IER 14(3), 693-709.",
+      "family": "quantile_decomp",
+      "familyLabel": "分位数与分解",
+      "fn": "oaxaca",
+      "id": "statspai_oaxaca",
+      "label": "Oaxaca–Blinder 均值分解",
+      "methodKind": "quantile",
+      "preferredImpl": "statspai.oaxaca",
+      "requiredDiagnostics": [],
+      "tier": 1,
+      "upstreamStatus": "certified",
+      "verifier": null
+    }
+  ],
+  "overlapPreferred": {
+    "aipw": "killstata_econometrics_engine.research.fit_psm_aipw",
+    "did": "killstata_econometrics_engine.research.fit_staggered_did",
+    "did2s": "killstata_econometrics_engine.research.fit_staggered_did",
+    "event_study": "killstata_econometrics_engine.research.fit_staggered_did",
+    "feols": "killstata_econometrics_engine.research.fit_fe",
+    "hdfe": "killstata_econometrics_engine.research.fit_fe",
+    "ipw": "killstata_econometrics_engine.research.fit_psm_aipw",
+    "iv": "killstata_econometrics_engine.research.fit_iv_2sls",
+    "iv2sls": "killstata_econometrics_engine.research.fit_iv_2sls",
+    "ivreg": "killstata_econometrics_engine.research.fit_iv_2sls",
+    "logit": "killstata_econometrics_engine.research.fit_discrete_count",
+    "mlogit": "killstata_econometrics_engine.research.fit_discrete_count",
+    "nbreg": "killstata_econometrics_engine.research.fit_discrete_count",
+    "ologit": "killstata_econometrics_engine.research.fit_discrete_count",
+    "ppmlhdfe": "killstata_econometrics_engine.research.fit_discrete_count",
+    "probit": "killstata_econometrics_engine.research.fit_discrete_count",
+    "psm": "killstata_econometrics_engine.research.fit_psm_aipw",
+    "rd": "killstata_econometrics_engine.research.fit_rdd",
+    "rdrobust": "killstata_econometrics_engine.research.fit_rdd",
+    "regress": "killstata_econometrics_engine.research.fit_ols",
+    "sun_abraham": "killstata_econometrics_engine.research.fit_staggered_did",
+    "wild_cluster_bootstrap": "killstata_econometrics_engine.research.wild_cluster_bootstrap",
+    "wls": "killstata_econometrics_engine.research.fit_ols",
+    "xtreg": "killstata_econometrics_engine.research.fit_fe"
+  },
+  "registry": {
+    "AKMResult": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "ALearningResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "ARDLResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "ARIMAResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "AbnormalReturnsResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "Absorber": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "AdaptiveInferenceResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "AssimilationResult": {
+      "category": "assimilation",
+      "status": "api_stable"
+    },
+    "AssumptionResult": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "AssumptionViolation": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "AssumptionWarning": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "AttritionResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "AutoCATEResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "AutoDIDResult": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "AutoIVResult": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "BARTResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BCFFactorExposureResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BCFLongResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BCFOrdinalResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BLPResult": {
+      "category": "structural",
+      "status": "api_stable"
+    },
+    "BMAResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BVARResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "BaggedForecastResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "BalTabResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BalanceDiagnosticsResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BalanceRandomizationResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BalanceResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "BalkePearlResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BanditBenchmarkResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BanditExperimentResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "BartikIV": {
+      "category": "bartik",
+      "status": "validated"
+    },
+    "BayesCausalResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesFactorResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesMixedResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesNet": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "BayesR2Result": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesRDHTEResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BayesRegressResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesianCausalForest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "BayesianCausalResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesianDIDResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesianDMLResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesianHTEIVResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesianIVResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BayesianMTEResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "BeveridgeNelsonResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "BeyondAverageResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BiTestResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "BootstrapResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "BoundsResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "BoxCoxResult": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "BridgeResult": {
+      "category": "bridge",
+      "status": "api_stable"
+    },
+    "BunchingEstimator": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CATEEvalResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CATEGainCurveResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CEVAE": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "CEVAEResult": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "CFPolicyResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CFRNet": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "CSReport": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CTreeResult": {
+      "category": "nonparametric",
+      "status": "api_stable"
+    },
+    "CardinalityMatchResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CausalBanditResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CausalDQNResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CausalForest": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CausalImpactEstimator": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CausalMASResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CausalPolicyForestResult": {
+      "category": "ope",
+      "status": "api_stable"
+    },
+    "CausalQuestion": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "CausalResult": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "CausalSurvivalForestResult": {
+      "category": "survival",
+      "status": "api_stable"
+    },
+    "CausalWorkflow": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "CentralityResult": {
+      "category": "network",
+      "status": "api_stable"
+    },
+    "ChooSiowResult": {
+      "category": "structural",
+      "status": "api_stable"
+    },
+    "ClassicTestResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "CloneCensorWeightResult": {
+      "category": "target_trial",
+      "status": "api_stable"
+    },
+    "ClusterCATEResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "CointegrationResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "Collection": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "CollectionItem": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "CommunityResult": {
+      "category": "network",
+      "status": "api_stable"
+    },
+    "ComparisonResult": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "ComponentsResult": {
+      "category": "network",
+      "status": "api_stable"
+    },
+    "ConcordanceResult": {
+      "category": "transport",
+      "status": "api_stable"
+    },
+    "ConformalCATE": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "ConformalCounterfactualResult": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "ConformalDensityResult": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "ConformalITEResult": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "ConleySensitivityResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "ContinuousConformalResult": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "ContinuousLATEResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "ConvergenceFailure": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "ConvergenceWarning": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "CounterfactualIdentification": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "CoxResult": {
+      "category": "survival",
+      "status": "api_stable"
+    },
+    "CrossClusterRCTResult": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "CrossCorrelogram": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "CrossValidationResult": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "CumIncResult": {
+      "category": "survival",
+      "status": "api_stable"
+    },
+    "CumulativePeriodogramResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "DAG": {
+      "category": "dag",
+      "status": "validated"
+    },
+    "DAGValidationResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DDCResult": {
+      "category": "structural",
+      "status": "api_stable"
+    },
+    "DDDResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DIDAnalysis": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DIDForestResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DLMResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "DMLAveragingResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DMLDiagnostics": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DMLPanelResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DMLSensitivityResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DNCGNNDiDResult": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "DRLearner": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DTEResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DYNOTEARSResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DataInsufficient": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "DataSplitResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "DebiasedConformalResult": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "DecompositionResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "DeepIV": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DesignResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "DiDStep": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DiDWorkflow": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DiagnosticFinding": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "DiagnosticTestResult": {
+      "category": "epi",
+      "status": "api_stable"
+    },
+    "DistIVResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DistRDResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DoseResponse": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DoubleML": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "DoubleMLIIVM": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DoubleMLIRM": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DoubleMLPLIV": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DoubleMLPLR": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "DragonNet": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "DyadicRegressionResult": {
+      "category": "network",
+      "status": "api_stable"
+    },
+    "DynamicDMLResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "EFCWelfareResult": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "ERGMResult": {
+      "category": "network",
+      "status": "api_stable"
+    },
+    "ETSResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "EconometricResults": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "EffectSummary": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "EstimationResult": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "EvidenceFactorsResult": {
+      "category": "diagnostics",
+      "status": "api_stable"
+    },
+    "EvidenceSynthesisResult": {
+      "category": "transport",
+      "status": "api_stable"
+    },
+    "EvidenceWithoutInjusticeResult": {
+      "category": "fairness",
+      "status": "api_stable"
+    },
+    "ExpectedInstrumentResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "FCIResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "FEOLSResult": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "FMMResult": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "FStatisticResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "FactorImportanceResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "FactorResult": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "FactorialDesignResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "FactorialEffectsResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "FailureMode": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "FairConformalResult": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "FairnessAudit": {
+      "category": "fairness",
+      "status": "api_stable"
+    },
+    "FairnessResult": {
+      "category": "fairness",
+      "status": "api_stable"
+    },
+    "FilterResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "FineGrayResult": {
+      "category": "survival",
+      "status": "api_stable"
+    },
+    "FisherResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "FourWayResult": {
+      "category": "mediation",
+      "status": "api_stable"
+    },
+    "FrontierResult": {
+      "category": "frontier",
+      "status": "api_stable"
+    },
+    "FrontierSensitivityResult": {
+      "category": "robustness",
+      "status": "api_stable"
+    },
+    "FullMatchResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "FunctionalCATEResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "FuzzyDiDResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "GAMResult": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "GARCHResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "GESResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "GEstimation": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "GLMEstimator": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "GLMRegression": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "GNNCausalResult": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "GPResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "GelbachResult": {
+      "category": "decomposition",
+      "status": "api_stable"
+    },
+    "GenMatchResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "GeneralBunchingResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "GlmnetResult": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "Graph": {
+      "category": "network",
+      "status": "api_stable"
+    },
+    "GrappleResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "GroupSequentialResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "HALClassifier": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "HALRegressor": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "HDPanelQTEResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "HarvestDIDResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "HelpResult": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "HeterogeneityResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "Hierarchy": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "ICEResult": {
+      "category": "gformula",
+      "status": "api_stable"
+    },
+    "ICPResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "IDAResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "IPCWResult": {
+      "category": "censoring",
+      "status": "api_stable"
+    },
+    "ITSResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "IVDiagResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "IVForestResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "IVMediateResult": {
+      "category": "mediation",
+      "status": "api_stable"
+    },
+    "IVRegression": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "IbragimovMuellerResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "IdentificationError": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "IdentificationFailure": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "IdentificationPlan": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "IdentificationReport": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "IdentificationResult": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "IntakeResult": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "InterferenceConformalResult": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "InterferenceTestResult": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "InwardOutwardResult": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "JackknifeResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "JohansenLRTest": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "KDensityResult": {
+      "category": "nonparametric",
+      "status": "api_stable"
+    },
+    "KMResult": {
+      "category": "survival",
+      "status": "api_stable"
+    },
+    "KalmanResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "KappaResult": {
+      "category": "epi",
+      "status": "api_stable"
+    },
+    "KernelIVResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "KinkUnifiedResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "KitagawaResult": {
+      "category": "diagnostics",
+      "status": "api_stable"
+    },
+    "KrippendorffAlphaResult": {
+      "category": "epi",
+      "status": "api_stable"
+    },
+    "LLMAnnotatorResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LLMCausalAssessResult": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "LLMClientRequired": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LLMCodingResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LLMConstrainedDAGResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LLMDAGProposal": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LLMDAGResult": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "LMForestResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LOOResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "LPCMCIResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LPolyResult": {
+      "category": "nonparametric",
+      "status": "api_stable"
+    },
+    "LProbustPoint": {
+      "category": "nonparametric",
+      "status": "api_stable"
+    },
+    "LTMLEMSMResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LTMLEResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LTMLESurvivalResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LeaveOneOutResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "LiNGAMResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "LocalProjectionsResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "LongRunVariance": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "LongitudinalResult": {
+      "category": "longitudinal",
+      "status": "api_stable"
+    },
+    "MCGFormulaResult": {
+      "category": "gformula",
+      "status": "api_stable"
+    },
+    "MCMCDiagnostic": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "MCPanel": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "MDPPolicyValueResult": {
+      "category": "ope",
+      "status": "api_stable"
+    },
+    "MEGLMResult": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "MICEResult": {
+      "category": "missing",
+      "status": "api_stable"
+    },
+    "MLBoundsResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "MRBMAResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "MRClustResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "MRLapResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "MRPressoResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "MRRapsResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "MRResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "MRcMLResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "MSPRTResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "MVMRResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "MalmquistResult": {
+      "category": "frontier",
+      "status": "api_stable"
+    },
+    "MarginalPolicyEffectResult": {
+      "category": "ope",
+      "status": "api_stable"
+    },
+    "MarginalStructuralModel": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "MarkovSwitchingLRTest": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "MarkovSwitchingResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "MatchEstimator": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "MatchedPairResult": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "MatchingEquilibrium": {
+      "category": "structural",
+      "status": "api_stable"
+    },
+    "MeanComparisonResult": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "MediationAnalysis": {
+      "category": "mediation",
+      "status": "api_stable"
+    },
+    "MediationMRResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "MetaAnalysisResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "MetaRegressionResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "MetafrontierResult": {
+      "category": "frontier",
+      "status": "api_stable"
+    },
+    "MethodIncompatibility": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "MixedResult": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "ModeBasedResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "ModelAverageResult": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "ModelDesignResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "MorrisResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "MultiArmForestResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "MultiDPConformalResult": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "MultiScoreRDResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "MultiTreatment": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "NOTEARS": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "NegativeControlResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "NetworkExposureResult": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "NetworkHTEResult": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "NetworkSummaryResult": {
+      "category": "network",
+      "status": "api_stable"
+    },
+    "NotchResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "NumericalInstability": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "OPEResult": {
+      "category": "ope",
+      "status": "api_stable"
+    },
+    "OaxacaResult": {
+      "category": "decomposition",
+      "status": "api_stable"
+    },
+    "OfflineSafeResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "OptimalDesignResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "OptimalMatchResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "OutReg2": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "PATEEstimator": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "PCAResult": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "PCAlgorithm": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PCMCIResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PPCResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "PSBalanceResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PSISResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "PSMatch2Result": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PScoreResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PairwiseBenchmarkResult": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "PanelCompareResults": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "PanelRegression": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "PanelResults": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "PanelUnitRootResult": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "PaperDraft": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "PaperTables": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "ParallelTrendsRobustnessResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "ParityStatus": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "PathAnalysisResult": {
+      "category": "structural",
+      "status": "api_stable"
+    },
+    "PeerEffectsResult": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "PleiotropyResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "PolicyTree": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PolicyTreeResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PooledPriceRatioResult": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "PositiveCorrelationResult": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "PoststratResult": {
+      "category": "survey",
+      "status": "api_stable"
+    },
+    "PowerResult": {
+      "category": "power",
+      "status": "api_stable"
+    },
+    "PredictionForest": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PrincipalStratResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PrivateInfoBoundResult": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "ProductionResult": {
+      "category": "structural",
+      "status": "api_stable"
+    },
+    "Provenance": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "ProximalCausalInference": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "ProximalRegResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "ProxyScoreResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "PubReadyResult": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "QAPResult": {
+      "category": "network",
+      "status": "api_stable"
+    },
+    "QLearningResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "QTEResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "RDInterferenceResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "RDMultiResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "RITestResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "RLearner": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "RMSTResult": {
+      "category": "survival",
+      "status": "api_stable"
+    },
+    "ROCResult": {
+      "category": "epi",
+      "status": "api_stable"
+    },
+    "RadialResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "RandomizationResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "RecommendationResult": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "ReconcileResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "RefutationResult": {
+      "category": "robustness",
+      "status": "api_stable"
+    },
+    "Regime": {
+      "category": "longitudinal",
+      "status": "api_stable"
+    },
+    "RegtableResult": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "ReplicateDesign": {
+      "category": "survey",
+      "status": "api_stable"
+    },
+    "ReplicationPack": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "ReplicationVerification": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "ReproductionResult": {
+      "category": "validation",
+      "status": "api_stable"
+    },
+    "ReproductionStep": {
+      "category": "validation",
+      "status": "api_stable"
+    },
+    "ResultCard": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "RetrodesignResult": {
+      "category": "power",
+      "status": "api_stable"
+    },
+    "RidgeResult": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "RiskClassSelectionResult": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "RlassoClassifier": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "RlassoRegressor": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "RlassologitClassifier": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "RobustnessResult": {
+      "category": "robustness",
+      "status": "api_stable"
+    },
+    "RomanoWolfResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "RosenbaumResult": {
+      "category": "diagnostics",
+      "status": "api_stable"
+    },
+    "RuleCheck": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "SBWResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SCM": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "SDTestResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "SLearner": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SNMMResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SRMResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "SURResult": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "SVARResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "SWIGGraph": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "ScalarEffect": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "SelectionResult": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "SemiparametricBayesResult": {
+      "category": "bayes",
+      "status": "api_stable"
+    },
+    "SensitivityDashboard": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "SensitivityPriorProposal": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SensitivityResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SensitivityTestResult": {
+      "category": "diagnostics",
+      "status": "api_stable"
+    },
+    "SequentialDesignResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "SequentialSDIDResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "ShapleyR2Result": {
+      "category": "decomposition",
+      "status": "api_stable"
+    },
+    "SharpOPEResult": {
+      "category": "ope",
+      "status": "api_stable"
+    },
+    "ShiftSharePoliticalPanelResult": {
+      "category": "bartik",
+      "status": "api_stable"
+    },
+    "ShiftSharePoliticalResult": {
+      "category": "bartik",
+      "status": "api_stable"
+    },
+    "ShrinkageResult": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "SimpleForecastResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "SlopeSpec": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "SobolResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "SpatialDiDResult": {
+      "category": "spatial",
+      "status": "api_stable"
+    },
+    "SpatialIVResult": {
+      "category": "spatial",
+      "status": "api_stable"
+    },
+    "SpatialModel": {
+      "category": "spatial",
+      "status": "api_stable"
+    },
+    "SpatialTreatmentResult": {
+      "category": "spatial",
+      "status": "api_stable"
+    },
+    "SpecCurveResult": {
+      "category": "robustness",
+      "status": "api_stable"
+    },
+    "SpectrumResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "SpilloverEstimator": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "StaggeredClusterRCTResult": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "StateSpaceResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "StatsPAIError": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "StatsPAIWarning": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "SteigerResult": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "StructuralBreakResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "StructuralMDPResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SubgroupResult": {
+      "category": "robustness",
+      "status": "api_stable"
+    },
+    "SuestResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "SummaryIndexResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "SuperLearner": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SupportPointsResult": {
+      "category": "experimental",
+      "status": "api_stable"
+    },
+    "SurveyDesign": {
+      "category": "survey",
+      "status": "api_stable"
+    },
+    "SurvivalForestResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SynthComparison": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SynthExperimentalDesignResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SyntheticControl": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "SyntheticSurvivalResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "TARNet": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "TLearner": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "TMLE": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "TSCVResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "TTestResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "TVPVARResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "TVPVARSVResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "TargetTrialProtocol": {
+      "category": "target_trial",
+      "status": "api_stable"
+    },
+    "TargetTrialResult": {
+      "category": "target_trial",
+      "status": "api_stable"
+    },
+    "TextTreatmentResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "TransportIdentificationResult": {
+      "category": "transport",
+      "status": "api_stable"
+    },
+    "TransportWeightResult": {
+      "category": "transport",
+      "status": "api_stable"
+    },
+    "TrimFillResult": {
+      "category": "inference",
+      "status": "api_stable"
+    },
+    "TwoCriteriaMatchResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "UnitRootResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "UnobservedConfounderProposal": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "VARResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "VCNetResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "VECResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "ValidationReport": {
+      "category": "validation",
+      "status": "api_stable"
+    },
+    "ValidationScope": {
+      "category": "validation",
+      "status": "api_stable"
+    },
+    "W": {
+      "category": "spatial",
+      "status": "validated"
+    },
+    "WeakRobustResult": {
+      "category": "diagnostics",
+      "status": "api_stable"
+    },
+    "WeightItResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "WeightedRankPowerResult": {
+      "category": "diagnostics",
+      "status": "api_stable"
+    },
+    "WeightedRankResult": {
+      "category": "diagnostics",
+      "status": "api_stable"
+    },
+    "XLearner": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "YuElwertResult": {
+      "category": "decomposition",
+      "status": "api_stable"
+    },
+    "ZeroFirstStageResult": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "ZivotAndrewsResult": {
+      "category": "timeseries",
+      "status": "api_stable"
+    },
+    "a_learning": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "abc": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "abnormal_returns": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "absorb_ols": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "acf": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "ackerberg_caves_frazer": {
+      "category": "structural",
+      "status": "certified"
+    },
+    "adaptive_inference": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "adjust_pvalues": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "aft": {
+      "category": "survival",
+      "status": "certified"
+    },
+    "agent_card": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "agent_cards": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "agent_schema": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "aggte": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "aggte_from_influence": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "aipw": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "akm": {
+      "category": "panel",
+      "status": "validated"
+    },
+    "all_schemas": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "always_treat": {
+      "category": "longitudinal",
+      "status": "validated"
+    },
+    "amplify": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "ancova": {
+      "category": "other",
+      "status": "certified"
+    },
+    "anderson_rubin_ci": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "anderson_rubin_test": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "anthropic_client": {
+      "category": "causal_llm",
+      "status": "api_stable"
+    },
+    "ardl": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "arima": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "as_svrepdesign": {
+      "category": "survey",
+      "status": "validated"
+    },
+    "assign_placebo_dates": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "assimilative_causal": {
+      "category": "assimilation",
+      "status": "validated"
+    },
+    "assortativity": {
+      "category": "network",
+      "status": "certified"
+    },
+    "assumption_audit": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "attach_provenance": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "attributable_risk": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "attrition_bounds": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "attrition_test": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "auc": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "audit": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "augsynth": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "auto_cate": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "auto_cate_tuned": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "auto_did": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "auto_iv": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "available_methods": {
+      "category": "decomposition",
+      "status": "api_stable"
+    },
+    "average_treatment_effect": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "avg_comparisons": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "avg_predictions": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "avg_slopes": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "bacon_decomposition": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "bacon_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "bagged_forecast": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "bal_tab": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "balance_check": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "balance_diagnostics": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "balance_panel": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "balance_table": {
+      "category": "output",
+      "status": "validated"
+    },
+    "balance_vs_randomization": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "balanceplot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "balke_pearl": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "bandit_allocate": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "bandit_experiment": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "bart": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bart_causal": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "bartik": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "basque_terrorism": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "bauer_sinning": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "bayes_arima": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_bootstrap": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_did": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_dml": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_factor": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_fuzzy_rd": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_hte_iv": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_its": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_iv": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_ivreg": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_mixed": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_mixture": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_mnprobit": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_mte": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_mvprobit": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_net": {
+      "category": "dag",
+      "status": "certified"
+    },
+    "bayes_r2": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_rd": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_regress": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_shrink": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_sur": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bayes_synth": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "bcf": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "bcf_factor_exposure": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "bcf_longitudinal": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "bcf_ordinal": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "bds": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "benjamini_hochberg": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "best_linear_projection": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "best_subset": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "betareg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "betweenness_centrality": {
+      "category": "network",
+      "status": "certified"
+    },
+    "beveridge_nelson": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "beyond_average_late": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "bias_factor": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "bib_for": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "bibtex": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "bidirectional_pci": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "binned_residuals": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "binned_residuals_plot": {
+      "category": "diagnostics",
+      "status": "api_stable"
+    },
+    "binscatter": {
+      "category": "plots",
+      "status": "api_stable"
+    },
+    "biprobit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "bitest": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "bjs": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "bjs_pretrend_joint": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "block_weights": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "blp": {
+      "category": "structural",
+      "status": "certified"
+    },
+    "blp_instruments": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "blp_test": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "bma": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "bonacich_power": {
+      "category": "network",
+      "status": "certified"
+    },
+    "bonferroni": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "bootstrap": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "bootstrap_edges": {
+      "category": "causal_discovery",
+      "status": "validated"
+    },
+    "bootstrap_series": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "borusyak_jaravel_spiess": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "boundary_rd": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "boxcox": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "boxcox_lambda": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "bradford_hill": {
+      "category": "epi",
+      "status": "validated"
+    },
+    "breakdown_frontier": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "breakdown_m": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "breslow_day_test": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "bridge": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "brief": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "bunching": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "bvar": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "calibrate_cate": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "calibrate_confounding_strength": {
+      "category": "robustness",
+      "status": "certified"
+    },
+    "calibration_test": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "california_prop99": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "california_tobacco": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "callaway_santanna": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "cardinality_match": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "cate_by_group": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "cate_eval": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "cate_gain_curve": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "cate_group_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "cate_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "cate_pretrend_test": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "cate_summary": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "causal_bandit": {
+      "category": "causal_rl",
+      "status": "validated"
+    },
+    "causal_discovery": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "causal_dqn": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "causal_forest": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "causal_gap": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "causal_impact": {
+      "category": "panel",
+      "status": "validated"
+    },
+    "causal_kalman": {
+      "category": "assimilation",
+      "status": "validated"
+    },
+    "causal_mas": {
+      "category": "causal_llm",
+      "status": "api_stable"
+    },
+    "causal_policy_forest": {
+      "category": "ope",
+      "status": "validated"
+    },
+    "causal_question": {
+      "category": "workflow",
+      "status": "api_stable"
+    },
+    "causal_rl_benchmark": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "causal_survival": {
+      "category": "survival",
+      "status": "validated"
+    },
+    "causal_survival_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "cbps": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "cdlz_bunching": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "centrality": {
+      "category": "network",
+      "status": "certified"
+    },
+    "cevae": {
+      "category": "neural_causal",
+      "status": "validated"
+    },
+    "cfm_decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "cfrnet": {
+      "category": "neural_causal",
+      "status": "validated"
+    },
+    "cgs_continuous_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "check_absorbing": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "check_identification": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "chilean_households": {
+      "category": "decomposition",
+      "status": "api_stable"
+    },
+    "choo_siow": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "chow_test": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "ci": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "cic": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "citation": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "citations_to_bib_entries": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "cite": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "classical_decompose": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "clogit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "cloglog": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "clone_censor_weight": {
+      "category": "target_trial",
+      "status": "certified"
+    },
+    "closeness_centrality": {
+      "category": "network",
+      "status": "certified"
+    },
+    "cluster_cate": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "cluster_cross_interference": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "cluster_matched_pair": {
+      "category": "interference",
+      "status": "certified"
+    },
+    "cluster_robust_se": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "cluster_staggered_rollout": {
+      "category": "interference",
+      "status": "validated"
+    },
+    "clustering": {
+      "category": "network",
+      "status": "certified"
+    },
+    "cmtest": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "cnsreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "coefplot": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "coefplot_tikz": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "cohen_kappa": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "cohort_anchored_event_study": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "cohort_event_study_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "collapse": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "collect": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "community_detection": {
+      "category": "network",
+      "status": "certified"
+    },
+    "compare_estimators": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "compare_event_study_conventions": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "compare_metalearners": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "comparisons": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "compute_data_hash": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "conditional_lr_ci": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "conformal": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "conformal_available_kinds": {
+      "category": "conformal_causal",
+      "status": "api_stable"
+    },
+    "conformal_cate": {
+      "category": "conformal_causal",
+      "status": "validated"
+    },
+    "conformal_continuous": {
+      "category": "conformal_causal",
+      "status": "validated"
+    },
+    "conformal_counterfactual": {
+      "category": "conformal_causal",
+      "status": "certified"
+    },
+    "conformal_debiased_ml": {
+      "category": "conformal_causal",
+      "status": "validated"
+    },
+    "conformal_density_ite": {
+      "category": "conformal_causal",
+      "status": "validated"
+    },
+    "conformal_fair_ite": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "conformal_interference": {
+      "category": "conformal_causal",
+      "status": "validated"
+    },
+    "conformal_ite": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "conformal_ite_interval": {
+      "category": "conformal_causal",
+      "status": "certified"
+    },
+    "conformal_ite_multidp": {
+      "category": "conformal_causal",
+      "status": "validated"
+    },
+    "conformal_regression": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "conformal_synth": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "confounder_adjust": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "confounder_tip": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "conley": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "conley_sensitivity": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "contextual_bandit": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "continuous_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "continuous_iv_late": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "contrast": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "copula_sensitivity": {
+      "category": "robustness",
+      "status": "validated"
+    },
+    "cor_test": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "corrgram": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "counterfactual_data": {
+      "category": "plots",
+      "status": "api_stable"
+    },
+    "counterfactual_fairness": {
+      "category": "fairness",
+      "status": "validated"
+    },
+    "counterfactual_plot": {
+      "category": "plots",
+      "status": "api_stable"
+    },
+    "counterfactual_policy_optimization": {
+      "category": "causal_rl",
+      "status": "validated"
+    },
+    "coverage_matrix": {
+      "category": "validation",
+      "status": "api_stable"
+    },
+    "cox": {
+      "category": "survival",
+      "status": "certified"
+    },
+    "cox_frailty": {
+      "category": "survival",
+      "status": "certified"
+    },
+    "cps_wage": {
+      "category": "decomposition",
+      "status": "api_stable"
+    },
+    "cr2_se": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "cr3_jackknife_vcov": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "cross_validate": {
+      "category": "workflow",
+      "status": "api_stable"
+    },
+    "cs_jackknife": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "cs_report": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "csl_filename": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "csl_url": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "ctmle": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "ctree": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "cuminc": {
+      "category": "survival",
+      "status": "certified"
+    },
+    "cumulative_periodogram_test": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "cuped": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "cusum_test": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "dag": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "dag_example": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "dag_example_positions": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "dag_examples": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "dag_recommend_estimator": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "dag_simulate": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "das_gupta": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "ddc": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "ddd": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "ddd_heterogeneous": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "decision_guide": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "decode": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "deepiv": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "degree_centrality": {
+      "category": "network",
+      "status": "certified"
+    },
+    "demean": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "demeaned_synth": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "demographic_parity": {
+      "category": "fairness",
+      "status": "validated"
+    },
+    "describe": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "describe_function": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "design_aberration": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "design_augment": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "design_criteria": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "design_intake": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "design_robust_event_study": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "detect_design": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "dfl_decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "dgp_bartik": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_bunching": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_cluster_rct": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_ddc": {
+      "category": "structural",
+      "status": "api_stable"
+    },
+    "dgp_did": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_iv": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_observational": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_panel": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_rct": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_rd": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_rd_2d": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_rd_hte": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_rd_kink": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_rd_multi": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_rdit": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "dgp_synth": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "diagnose": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "diagnose_result": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "diagnostic_test": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "did": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_2stage": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "did_2x2": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "did_analysis": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_balance": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_bcf": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_calibrated_simulation": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_cluster_diagnostics": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_design_contract": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "did_estimate": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "did_few_treated": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_had": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_imputation": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "did_misclassified": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_multiplegt": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "did_multiplegt_dyn": {
+      "category": "causal",
+      "status": "experimental"
+    },
+    "did_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "did_protocol": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "did_report": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_summary": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "did_summary_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "did_summary_to_latex": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "did_summary_to_markdown": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "did_timevarying_covariates": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "did_workflow": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "didregress": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "diff": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "difference_in_means": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "direct_method": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "direct_standardize": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "discos": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "discos_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "discos_test": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "disparity_decompose": {
+      "category": "decomposition",
+      "status": "validated"
+    },
+    "disparity_panel": {
+      "category": "decomposition",
+      "status": "api_stable"
+    },
+    "dist_iv": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "distance_band": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "distance_to_feature": {
+      "category": "spatial",
+      "status": "validated"
+    },
+    "distributional_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "distributional_te": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "diversity_index": {
+      "category": "decomposition",
+      "status": "validated"
+    },
+    "dl_propensity_score": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "dlm": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "dm_test": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "dml": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "dml_diagnostics": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "dml_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "dml_model_averaging": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "dml_panel": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "dml_sensitivity": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "dnc_gnn_did": {
+      "category": "interference",
+      "status": "validated"
+    },
+    "do_calculus_apply": {
+      "category": "dag",
+      "status": "certified"
+    },
+    "do_rule1": {
+      "category": "dag",
+      "status": "certified"
+    },
+    "do_rule2": {
+      "category": "dag",
+      "status": "certified"
+    },
+    "do_rule3": {
+      "category": "dag",
+      "status": "certified"
+    },
+    "doctor": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "doe_optimal": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "dose_response": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "double_negative_control": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "doubly_robust": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "dragonnet": {
+      "category": "neural_causal",
+      "status": "validated"
+    },
+    "drdid": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "dyadic_regression": {
+      "category": "network",
+      "status": "certified"
+    },
+    "dynamic_dml": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "dynotears": {
+      "category": "causal_discovery",
+      "status": "validated"
+    },
+    "ebalance": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "echo_client": {
+      "category": "causal_llm",
+      "status": "api_stable"
+    },
+    "efc_welfare": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "effect_summary": {
+      "category": "core",
+      "status": "api_stable"
+    },
+    "effective_f_test": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "egen": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "eigenvector_centrality": {
+      "category": "network",
+      "status": "certified"
+    },
+    "eivreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "energy_distance": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "engle_granger": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "enhanced_event_study_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "equalized_odds": {
+      "category": "fairness",
+      "status": "validated"
+    },
+    "ergm": {
+      "category": "network",
+      "status": "certified"
+    },
+    "esize": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "ess": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "estat": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "estclear": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "eststo": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "esttab": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "etable": {
+      "category": "panel",
+      "status": "api_stable"
+    },
+    "etpoisson": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "etregress": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "ets": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "etwfe": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "etwfe_emfx": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "evalue": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "evalue_from_result": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "evalue_rd": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "evalue_rr": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "event_study": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "event_study_convention": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "event_study_table": {
+      "category": "postestimation",
+      "status": "api_stable"
+    },
+    "event_study_vcov": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "evidence_factors": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "evidence_without_injustice": {
+      "category": "fairness",
+      "status": "validated"
+    },
+    "examples": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "expected_instrument": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "factor": {
+      "category": "multivariate",
+      "status": "validated"
+    },
+    "factor_importance": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "factorial_design": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "factorial_effects": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "fairlie": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "fairness_audit": {
+      "category": "fairness",
+      "status": "validated"
+    },
+    "fama_macbeth": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "fci": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "fect": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "feglm": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "feols": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "fepois": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "ffl_decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "finegray": {
+      "category": "survival",
+      "status": "certified"
+    },
+    "fisher_exact": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "florentine_families": {
+      "category": "network",
+      "status": "certified"
+    },
+    "fmm": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "focal_cate": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "forecast_accuracy": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "forest_diagnostics": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "forest_group_effects": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "forest_policy_tree": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "forest_support": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "format_provenance": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "fortified_pci": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "four_way_decomposition": {
+      "category": "mediation",
+      "status": "certified"
+    },
+    "fourier_terms": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "fracreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "from_fred": {
+      "category": "datasets",
+      "status": "api_stable"
+    },
+    "from_r": {
+      "category": "agent",
+      "status": "validated"
+    },
+    "from_sdmx": {
+      "category": "datasets",
+      "status": "api_stable"
+    },
+    "from_stata": {
+      "category": "agent",
+      "status": "validated"
+    },
+    "from_worldbank": {
+      "category": "datasets",
+      "status": "api_stable"
+    },
+    "front_door": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "frontdoor": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "frontier": {
+      "category": "frontier",
+      "status": "certified"
+    },
+    "full_match": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "function_schema": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "functional_form_test": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "fuzzy_did": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "g_computation": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "g_estimation": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "gam": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "gap_closing": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "garch": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "gardner_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "gate_test": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "geary": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "gee": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "gelbach": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "gelman_rubin": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "general_bunching": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "genmatch": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "geographic_rd": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "geolift": {
+      "category": "other",
+      "status": "validated"
+    },
+    "german_reunification": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "ges": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "get_code": {
+      "category": "plots",
+      "status": "api_stable"
+    },
+    "get_journal_template": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "get_label": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "get_labels": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "get_provenance": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "get_scores": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "getis_ord_g": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "getis_ord_local": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "geweke_diag": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "gformula_ice_fn": {
+      "category": "gformula",
+      "status": "certified"
+    },
+    "gformula_mc": {
+      "category": "gformula",
+      "status": "validated"
+    },
+    "ggdid": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "glm": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "glmnet": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "gmm": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "gnn_causal": {
+      "category": "neural_causal",
+      "status": "validated"
+    },
+    "gns": {
+      "category": "spatial",
+      "status": "validated"
+    },
+    "gologit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "gp_regress": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "granger_causality": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "grapple": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "grf_calibration": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "group_sequential": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "group_time_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "gsynth": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "gt": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "gwr": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "gwr_bandwidth": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "hal_tmle": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "harvest_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "hausman": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "hausman_test": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "hdfe_ols": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "heckman": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "heckprobit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "heidel_diag": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "help": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "het_test": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "heterogeneity_of_effect": {
+      "category": "transport",
+      "status": "certified"
+    },
+    "hierarchy": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "hill_climb": {
+      "category": "causal_discovery",
+      "status": "certified"
+    },
+    "hits": {
+      "category": "network",
+      "status": "certified"
+    },
+    "holm": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "honest_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "honest_did_from_moments": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "honest_did_from_result": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "honest_variance": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "horowitz_manski": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "hpd_interval": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "hurdle": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "hypotheses": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "ibragimov_mueller": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "icc": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "icp": {
+      "category": "causal_discovery",
+      "status": "certified"
+    },
+    "ida": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "identify": {
+      "category": "dag",
+      "status": "certified"
+    },
+    "identify_counterfactual": {
+      "category": "dag",
+      "status": "validated"
+    },
+    "identify_transport": {
+      "category": "transport",
+      "status": "validated"
+    },
+    "immortal_time_check": {
+      "category": "target_trial",
+      "status": "validated"
+    },
+    "impactplot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "impacts": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "implied_weights": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "incidence_rate_ratio": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "indirect_standardize": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "inequality_index": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "influence_functions": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "influence_measures": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "instrumental_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "interactive": {
+      "category": "plots",
+      "status": "api_stable"
+    },
+    "interactive_fe": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "interference": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "interference_available_designs": {
+      "category": "interference",
+      "status": "api_stable"
+    },
+    "interference_test": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "interflex": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "interflex_plot": {
+      "category": "regression",
+      "status": "api_stable"
+    },
+    "intreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "invlogit": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "inward_outward_spillover": {
+      "category": "interference",
+      "status": "certified"
+    },
+    "ipcw": {
+      "category": "censoring",
+      "status": "certified"
+    },
+    "ips": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "ipw": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "irf": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "is_great_tables_available": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "itcv": {
+      "category": "robustness",
+      "status": "certified"
+    },
+    "its": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "iv": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "iv_bounds": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "iv_compare": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "iv_diag": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "iv_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "iv_mediate": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "iv_wild_bootstrap": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "ivpoisson": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "ivprobit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "ivqreg": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "ivreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "ivtobit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "jackknife": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "jackknife_se": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "jive": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "johansen": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "johansen_lrtest": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "join_counts": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "jwdid": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "kalman_filter": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "kaplan_meier": {
+      "category": "survival",
+      "status": "certified"
+    },
+    "karate_club": {
+      "category": "network",
+      "status": "certified"
+    },
+    "katz_centrality": {
+      "category": "network",
+      "status": "certified"
+    },
+    "kdensity": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "kernel_iv": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "kernel_weights": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "kfold": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "kfold_split": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "kink_unified": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "kitagawa_decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "kitagawa_test": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "knn_weights": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "krippendorff_alpha": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "ksmirnov": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "ktau": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "kwallis": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "l1_imbalance": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "label_values": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "label_var": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "label_vars": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "lag": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "lasso_iv": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "lasso_select": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "lcsf": {
+      "category": "frontier",
+      "status": "certified"
+    },
+    "lead": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "leave_out_mean": {
+      "category": "panel",
+      "status": "validated"
+    },
+    "lee_bounds": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "levinsohn_petrin": {
+      "category": "structural",
+      "status": "certified"
+    },
+    "levpet": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "liml": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "lincom": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "line_length_in_polygon": {
+      "category": "spatial",
+      "status": "validated"
+    },
+    "lineage_summary": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "linear_calibration": {
+      "category": "survey",
+      "status": "certified"
+    },
+    "lingam": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "lisa_cluster_map": {
+      "category": "spatial",
+      "status": "validated"
+    },
+    "list_csl_styles": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "list_datasets": {
+      "category": "datasets",
+      "status": "api_stable"
+    },
+    "list_functions": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "list_journal_templates": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "list_replications": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "list_themes": {
+      "category": "plots",
+      "status": "api_stable"
+    },
+    "ljungbox": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "llm_annotator_correct": {
+      "category": "causal_text",
+      "status": "experimental"
+    },
+    "llm_causal_assess": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "llm_code_responses": {
+      "category": "causal_text",
+      "status": "experimental"
+    },
+    "llm_dag": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "llm_dag_constrained": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "llm_dag_propose": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "llm_dag_validate": {
+      "category": "dag",
+      "status": "validated"
+    },
+    "llm_sensitivity_priors": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "llm_unobserved_confounders": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "lm_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "lm_lin": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "lm_tests": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "lmtp": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "load_dataset": {
+      "category": "datasets",
+      "status": "api_stable"
+    },
+    "load_preregister": {
+      "category": "workflow",
+      "status": "api_stable"
+    },
+    "local_projections": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "logit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "logit_gof": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "logit_influence": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "logrank_test": {
+      "category": "survival",
+      "status": "certified"
+    },
+    "loneway": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "long_term_from_short": {
+      "category": "surrogate",
+      "status": "validated"
+    },
+    "longitudinal_analyze": {
+      "category": "longitudinal",
+      "status": "certified"
+    },
+    "longitudinal_contrast": {
+      "category": "longitudinal",
+      "status": "certified"
+    },
+    "loo": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "loo_compare": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "loo_predict": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "loo_r2": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "love_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "lp_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "lpbwselect_ce_rot": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "lpbwselect_imse_dpi": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "lpbwselect_imse_rot": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "lpbwselect_mse_dpi": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "lpbwselect_mse_rot": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "lpcmci": {
+      "category": "causal_discovery",
+      "status": "validated"
+    },
+    "lpoly": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "lprobust_at_point": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "lrtest": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "lrvar": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "ltmle": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "ltmle_msm": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "ltmle_survival": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "machado_mata": {
+      "category": "decomposition",
+      "status": "validated"
+    },
+    "mad_sd": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "make_bib_key": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "malmquist": {
+      "category": "frontier",
+      "status": "certified"
+    },
+    "manski_bounds": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "mantel_haenszel": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "marginal_policy_effect": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "margins": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "margins_at": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "margins_at_plot": {
+      "category": "postestimation",
+      "status": "api_stable"
+    },
+    "margins_table": {
+      "category": "postestimation",
+      "status": "api_stable"
+    },
+    "marginsplot": {
+      "category": "postestimation",
+      "status": "api_stable"
+    },
+    "markup": {
+      "category": "structural",
+      "status": "certified"
+    },
+    "match": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "matrix_completion": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "mc_panel": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "mc_synth": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "mccrary_test": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "mcmc_ess": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "mcmc_summary": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "mde": {
+      "category": "power",
+      "status": "certified"
+    },
+    "mdp_policy_value": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "mean_comparison": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "median_test": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "mediate": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "mediate_interventional": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "mediate_paths": {
+      "category": "mediation",
+      "status": "validated"
+    },
+    "mediate_sensitivity": {
+      "category": "mediation",
+      "status": "certified"
+    },
+    "mediation": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "mediation_decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "megamma": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "meglm": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "melly_decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "melogit": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "menbreg": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "mendelian_randomization": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "meologit": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "mepoisson": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "meta_analysis": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "meta_regression": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "metafrontier": {
+      "category": "frontier",
+      "status": "validated"
+    },
+    "metalearner": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "methods_appendix": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "mgwr": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "mi_estimate": {
+      "category": "missing",
+      "status": "certified"
+    },
+    "mi_test": {
+      "category": "missing",
+      "status": "validated"
+    },
+    "mice": {
+      "category": "missing",
+      "status": "validated"
+    },
+    "mincer_wage_panel": {
+      "category": "decomposition",
+      "status": "api_stable"
+    },
+    "mixed": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "mixlogit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "mixture_design": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "ml_bounds": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "mlogit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "mmhc": {
+      "category": "causal_discovery",
+      "status": "validated"
+    },
+    "mmpc": {
+      "category": "causal_discovery",
+      "status": "certified"
+    },
+    "mmqreg": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "model_average": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "model_averaging_dml": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "modelsummary": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "moran": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "moran_local": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "moran_plot": {
+      "category": "spatial",
+      "status": "api_stable"
+    },
+    "moran_residuals": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "morris_screening": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "mprobit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "mr": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "mr_available_methods": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "mr_bma": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_clust": {
+      "category": "mendelian",
+      "status": "validated"
+    },
+    "mr_cml": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_egger": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_f_statistic": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_funnel_plot": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "mr_heterogeneity": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_ivw": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_lap": {
+      "category": "mendelian",
+      "status": "validated"
+    },
+    "mr_leave_one_out": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_median": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_mediation": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_mode": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_multivariable": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_pleiotropy_egger": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_presso": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_radial": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_raps": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "mr_scatter_plot": {
+      "category": "mendelian",
+      "status": "api_stable"
+    },
+    "mr_steiger": {
+      "category": "mendelian",
+      "status": "certified"
+    },
+    "msm": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "msprt": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "msprt_lambda": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "mswitch": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "mswitch_lrtest": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "multi_arm_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "multi_cutoff_rd": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "multi_outcome_synth": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "multi_regression_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "multi_score_rd": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "multi_treatment": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "multiway_cluster_vcov": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "nbreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "ndcg": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "ndiffs": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "negative_control_exposure": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "negative_control_outcome": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "negd": {
+      "category": "other",
+      "status": "certified"
+    },
+    "netlm": {
+      "category": "network",
+      "status": "certified"
+    },
+    "netlogit": {
+      "category": "network",
+      "status": "certified"
+    },
+    "network_components": {
+      "category": "network",
+      "status": "certified"
+    },
+    "network_exposure": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "network_graph": {
+      "category": "network",
+      "status": "validated"
+    },
+    "network_hte": {
+      "category": "interference",
+      "status": "validated"
+    },
+    "network_modularity": {
+      "category": "network",
+      "status": "certified"
+    },
+    "network_plot": {
+      "category": "network",
+      "status": "api_stable"
+    },
+    "network_summary": {
+      "category": "network",
+      "status": "certified"
+    },
+    "neural_causal_plot": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "neural_causal_to_excel": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "neural_causal_to_html": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "neural_causal_to_markdown": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "neural_effects_frame": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "neural_summary_frame": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "neural_training_frame": {
+      "category": "neural_causal",
+      "status": "api_stable"
+    },
+    "never_treat": {
+      "category": "longitudinal",
+      "status": "validated"
+    },
+    "nlcom": {
+      "category": "postestimation",
+      "status": "validated"
+    },
+    "nlogit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "nls": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "noether_test": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "noisy_covariates": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "nonlinear_icp": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "notch": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "notears": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "nsdiffs": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "number_needed_to_treat": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "oaxaca": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "odds_ratio": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "offline_safe_policy": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "olley_pakes": {
+      "category": "structural",
+      "status": "certified"
+    },
+    "ologit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "oneway": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "openai_client": {
+      "category": "causal_llm",
+      "status": "api_stable"
+    },
+    "opreg": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "oprobit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "optimal_design": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "optimal_match": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "orthogonal_to_bias": {
+      "category": "fairness",
+      "status": "validated"
+    },
+    "oster_bounds": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "oster_delta": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "outlier_indicator": {
+      "category": "utils",
+      "status": "validated"
+    },
+    "outreg2": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "overlap_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "overlap_weighted_did": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "overlap_weights": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "pagerank": {
+      "category": "network",
+      "status": "certified"
+    },
+    "pairwise_causal_benchmark": {
+      "category": "dag",
+      "status": "api_stable"
+    },
+    "panel": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "panel_compare": {
+      "category": "panel",
+      "status": "validated"
+    },
+    "panel_fgls": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "panel_logit": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "panel_match": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "panel_probit": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "panel_qtet": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "panel_unitroot": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "panel_view": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "paper": {
+      "category": "workflow",
+      "status": "api_stable"
+    },
+    "paper_tables": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "parallel_trends_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "parallel_trends_robustness": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "parity_gap_report": {
+      "category": "validation",
+      "status": "api_stable"
+    },
+    "parity_matrix": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "parity_status": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "parity_summary": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "parse_citation_to_bib": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "partial_corr_pvalue": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "partial_identification": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "particle_filter": {
+      "category": "assimilation",
+      "status": "validated"
+    },
+    "pate": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "path_analysis": {
+      "category": "structural",
+      "status": "certified"
+    },
+    "pc_algorithm": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "pca": {
+      "category": "multivariate",
+      "status": "validated"
+    },
+    "pci_mtp": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "pcmci": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "peer_effects": {
+      "category": "interference",
+      "status": "certified"
+    },
+    "periodogram": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "poisson": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "policy_targeting": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "policy_tree": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "policy_value": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "policy_weight_ate": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "policy_weight_marginal": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "policy_weight_observed_prte": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "policy_weight_prte": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "policy_weight_subsidy": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "pooled_price_ratio": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "positive_correlation_test": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "postestimation_contract": {
+      "category": "postestimation",
+      "status": "api_stable"
+    },
+    "postestimation_report": {
+      "category": "postestimation",
+      "status": "api_stable"
+    },
+    "poststratify": {
+      "category": "survey",
+      "status": "validated"
+    },
+    "power": {
+      "category": "power",
+      "status": "validated"
+    },
+    "power_case_control": {
+      "category": "power",
+      "status": "certified"
+    },
+    "power_cluster_rct": {
+      "category": "power",
+      "status": "certified"
+    },
+    "power_did": {
+      "category": "power",
+      "status": "validated"
+    },
+    "power_iv": {
+      "category": "power",
+      "status": "validated"
+    },
+    "power_logrank": {
+      "category": "power",
+      "status": "certified"
+    },
+    "power_ols": {
+      "category": "power",
+      "status": "validated"
+    },
+    "power_rct": {
+      "category": "power",
+      "status": "certified"
+    },
+    "power_rd": {
+      "category": "power",
+      "status": "validated"
+    },
+    "power_ttest": {
+      "category": "power",
+      "status": "certified"
+    },
+    "power_two_proportions": {
+      "category": "power",
+      "status": "certified"
+    },
+    "ppc": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "ppi_mean": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "ppi_ols": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "ppmlhdfe": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "prais": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "predict_cate": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "predictions": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "preflight": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "preregister": {
+      "category": "workflow",
+      "status": "api_stable"
+    },
+    "pretrends_equivalence": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "pretrends_power": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "pretrends_slope_for_power": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "pretrends_summary": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "pretrends_test": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "prevalence_ratio": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "principal_strat": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "private_info_bound": {
+      "category": "structural",
+      "status": "certified"
+    },
+    "probability_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "probit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "prod_fn": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "propensity_score": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "proximal": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "proximal_regression": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "proximal_surrogate_index": {
+      "category": "surrogate",
+      "status": "validated"
+    },
+    "prtest": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "ps_balance": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "ps_weights": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "pscore": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "psis": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "psm": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "psmatch2": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "psplot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "pub_ready": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "pwcompare": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "pwcorr": {
+      "category": "utils",
+      "status": "validated"
+    },
+    "q_learning": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "qdid": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "qqsynth": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "qreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "qte": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "qte_hd_panel": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "quantile_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "quasi_untreated_test": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "queen_weights": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "raftery_diag": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "rake": {
+      "category": "survey",
+      "status": "certified"
+    },
+    "randomize": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "rank": {
+      "category": "utils",
+      "status": "validated"
+    },
+    "ranksum": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "rate": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rate_split": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd2d": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rd2d_bw": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rd2d_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "rd_bayes_hte": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_bias_aware_fuzzy": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rd_boost": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_cate_summary": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_compare": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_dashboard": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "rd_diff_in_disc": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_discrete": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rd_distribution": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_distributional_design": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_external_validity": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_extrapolate": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_flex": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_honest": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rd_interference": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_lasso": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_multi_extrapolate": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_multi_score": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_optimized": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rd_robustness_table": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rdbalance": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rdbwhte": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdbwselect": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdbwsensitivity": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rdd": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rddensity": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "rdhte": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdhte_lincom": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdit": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rdmc": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdmcplot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "rdms": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdplacebo": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rdplot": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdplotdensity": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdpower": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdrandinf": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdrbounds": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdrobust": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdsampsi": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdsensitivity": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rdsummary": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "rdwinselect": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "read_data": {
+      "category": "utils",
+      "status": "validated"
+    },
+    "recentered_iv": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "reciprocity": {
+      "category": "network",
+      "status": "certified"
+    },
+    "recommend": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "recommend_benchmark": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "reconcile": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "refresh_legend": {
+      "category": "plots",
+      "status": "api_stable"
+    },
+    "refute": {
+      "category": "robustness",
+      "status": "validated"
+    },
+    "regime": {
+      "category": "longitudinal",
+      "status": "validated"
+    },
+    "regress": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "regression_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "regtable": {
+      "category": "output",
+      "status": "validated"
+    },
+    "relative_risk": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "render_agent_block": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "render_agent_blocks": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "replicate": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "replication_pack": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "reproduce_jss_tables": {
+      "category": "validation",
+      "status": "api_stable"
+    },
+    "reset_spec_counter": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "reset_test": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "reshape": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "residual_balance": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "result_card": {
+      "category": "other",
+      "status": "validated"
+    },
+    "retrodesign": {
+      "category": "power",
+      "status": "certified"
+    },
+    "ri_test": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "ridge": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "rif_decomposition": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "rifreg": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "risk_class_selection": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "risk_difference": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "rkd": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rlasso": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rlasso_effect": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rlasso_effects": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rlasso_iv": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rlassologit": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rlassologit_effect": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rlassologit_effects": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "rmst": {
+      "category": "survival",
+      "status": "validated"
+    },
+    "robreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "robust_synth": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "robustness_report": {
+      "category": "robustness",
+      "status": "validated"
+    },
+    "robvar": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "roc_curve": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "rolling": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "romano_wolf": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "rook_weights": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "rosenbaum_bounds": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "rosenbaum_gamma": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "rosenbaum_stratified": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "rotemberg_summary": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "route": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "rowcount": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "rowmax": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "rowmean": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "rowmin": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "rowsd": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "rowtotal": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "rwd_rct_concordance": {
+      "category": "transport",
+      "status": "validated"
+    },
+    "sac": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "sar": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "sar_gmm": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "sarar_gmm": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "savage_dickey": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "sbw": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "sc_estimate": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "scalar_iv_projection": {
+      "category": "utils",
+      "status": "validated"
+    },
+    "scdata": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "scest": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "scigan": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "scpi": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "sdem": {
+      "category": "spatial",
+      "status": "validated"
+    },
+    "sdid": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "sdm": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "sdtest": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "search_functions": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "seasonal_dummies": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "select_pci_proxies": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "selection_bounds": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "sem": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "sem_gmm": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "semiparametric_bayes": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "sensemakr": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "sensitivity_dashboard": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "sensitivity_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "sensitivity_rr": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "sensitivity_specificity": {
+      "category": "epi",
+      "status": "certified"
+    },
+    "sequential_design": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "sequential_sdid": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "series": {
+      "category": "nonparametric",
+      "status": "certified"
+    },
+    "session": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "set_theme": {
+      "category": "plots",
+      "status": "api_stable"
+    },
+    "shapley_inequality": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "shapley_r2": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "share_within_buffer": {
+      "category": "spatial",
+      "status": "validated"
+    },
+    "sharp_ope_unobserved": {
+      "category": "ope",
+      "status": "validated"
+    },
+    "sharpened_qvalues": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "shift_share_political": {
+      "category": "bartik",
+      "status": "certified"
+    },
+    "shift_share_political_panel": {
+      "category": "bartik",
+      "status": "certified"
+    },
+    "shift_share_se": {
+      "category": "bartik",
+      "status": "certified"
+    },
+    "shrinkage": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "signrank": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "silence": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "simex": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "simple_forecast": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "sktest": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "slopes": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "slx": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "smm": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "snips": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "snmm": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "sobol_indices": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "source_decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "space_filling": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "spatial_did": {
+      "category": "spatial",
+      "status": "validated"
+    },
+    "spatial_iv": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "spatial_panel": {
+      "category": "spatial",
+      "status": "certified"
+    },
+    "spatial_treatment": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "spearman": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "spec_curve": {
+      "category": "robustness",
+      "status": "validated"
+    },
+    "spillover": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "spillover_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "split_data": {
+      "category": "experimental",
+      "status": "certified"
+    },
+    "sqreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "srm_test": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "ssaggregate": {
+      "category": "bartik",
+      "status": "certified"
+    },
+    "ssc": {
+      "category": "core",
+      "status": "validated"
+    },
+    "stabilized_weights": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "stacked_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "staggered_cs": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "staggered_rollout": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "staggered_sa": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "staggered_synth": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "standardize": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "standardize_coefs": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "stata": {
+      "category": "agent",
+      "status": "validated"
+    },
+    "statespace": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "stepwise": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "stl": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "stochastic_dominance": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "stochvol": {
+      "category": "bayes",
+      "status": "validated"
+    },
+    "structural_break": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "structural_mdp": {
+      "category": "causal_rl",
+      "status": "validated"
+    },
+    "stteffects": {
+      "category": "survival",
+      "status": "validated"
+    },
+    "subcluster_wild_bootstrap": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "subgroup_analysis": {
+      "category": "robustness",
+      "status": "certified"
+    },
+    "subgroup_decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "suest": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "summary_index": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "sumstats": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "sun_abraham": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "super_learner": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "support_points": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "support_tier": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "sureg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "surrogate_index": {
+      "category": "surrogate",
+      "status": "validated"
+    },
+    "survival_forest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "survival_sensitivity": {
+      "category": "robustness",
+      "status": "validated"
+    },
+    "survivor_average_causal_effect": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "survreg": {
+      "category": "survival",
+      "status": "certified"
+    },
+    "svar": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "svrepdesign": {
+      "category": "survey",
+      "status": "validated"
+    },
+    "svydesign": {
+      "category": "survey",
+      "status": "certified"
+    },
+    "svyglm": {
+      "category": "survey",
+      "status": "certified"
+    },
+    "svymean": {
+      "category": "survey",
+      "status": "certified"
+    },
+    "svytotal": {
+      "category": "survey",
+      "status": "certified"
+    },
+    "swig": {
+      "category": "dag",
+      "status": "validated"
+    },
+    "swilk": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "switchback": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "switchback_design": {
+      "category": "experimental",
+      "status": "validated"
+    },
+    "synth": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "synth_compare": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "synth_donor_sensitivity": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "synth_experimental_design": {
+      "category": "synth",
+      "status": "validated"
+    },
+    "synth_loo": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "synth_mde": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "synth_power": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "synth_power_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "synth_recommend": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "synth_report": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "synth_report_to_file": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "synth_rmspe_filter": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "synth_sensitivity": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "synth_sensitivity_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "synth_survival": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "synth_time_placebo": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "synth_to_excel": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "synth_to_latex": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "synth_to_markdown": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "synth_ttest": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "synthdid_estimate": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "synthdid_placebo": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "synthdid_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "synthdid_rmse_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "synthdid_units_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "synthesise_evidence": {
+      "category": "transport",
+      "status": "certified"
+    },
+    "synthplot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "tF_adjustment": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "tF_critical_value": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "tab": {
+      "category": "output",
+      "status": "validated"
+    },
+    "target_trial_checklist": {
+      "category": "target_trial",
+      "status": "validated"
+    },
+    "target_trial_emulate": {
+      "category": "target_trial",
+      "status": "certified"
+    },
+    "target_trial_protocol": {
+      "category": "target_trial",
+      "status": "validated"
+    },
+    "target_trial_report": {
+      "category": "target_trial",
+      "status": "validated"
+    },
+    "tarnet": {
+      "category": "neural_causal",
+      "status": "validated"
+    },
+    "te_rank": {
+      "category": "frontier",
+      "status": "validated"
+    },
+    "te_summary": {
+      "category": "frontier",
+      "status": "validated"
+    },
+    "test": {
+      "category": "postestimation",
+      "status": "certified"
+    },
+    "test_calibration": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "text_treatment_effect": {
+      "category": "causal_text",
+      "status": "experimental"
+    },
+    "three_sls": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "threshold": {
+      "category": "regression",
+      "status": "validated"
+    },
+    "tighten_blocks": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "tmle": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "tobit": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "transitivity": {
+      "category": "network",
+      "status": "certified"
+    },
+    "translation_coverage": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "translog_design": {
+      "category": "frontier",
+      "status": "validated"
+    },
+    "transport_generalize": {
+      "category": "transport",
+      "status": "validated"
+    },
+    "transport_weights_fn": {
+      "category": "transport",
+      "status": "certified"
+    },
+    "treatment_rollout_plot": {
+      "category": "causal",
+      "status": "api_stable"
+    },
+    "trim_and_fill": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "trimming": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "truncated_product": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "truncreg": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "ts_features": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "tscv": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "tsfilter": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "ttest": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "tune_causal_forest": {
+      "category": "forest",
+      "status": "validated"
+    },
+    "tvp_var": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "tvp_var_sv": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "twfe_decomposition": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "two_criteria_match": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "two_stage_interference": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "two_step_bootstrap": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "twoway_cluster": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "twowayfeweights": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "unified_sensitivity": {
+      "category": "robustness",
+      "status": "certified"
+    },
+    "uniform_bands": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "unitroot": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "use_chinese": {
+      "category": "plots",
+      "status": "api_stable"
+    },
+    "validation_report": {
+      "category": "validation",
+      "status": "api_stable"
+    },
+    "validation_scope": {
+      "category": "validation",
+      "status": "validated"
+    },
+    "var": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "variable_importance": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "varsoc": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "vcnet": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "vcov": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "vcov_compare": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "vec": {
+      "category": "timeseries",
+      "status": "validated"
+    },
+    "verify": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "verify_benchmark": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "verify_recommendation": {
+      "category": "smart",
+      "status": "api_stable"
+    },
+    "verify_replication_pack": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "version_info": {
+      "category": "other",
+      "status": "api_stable"
+    },
+    "vif": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "vuong": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "waic": {
+      "category": "bayes",
+      "status": "certified"
+    },
+    "weakrobust": {
+      "category": "diagnostics",
+      "status": "certified"
+    },
+    "weighted_conformal_prediction": {
+      "category": "conformal_causal",
+      "status": "certified"
+    },
+    "weighted_rank": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "weighted_rank_power": {
+      "category": "diagnostics",
+      "status": "validated"
+    },
+    "weightit": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "westfall_young": {
+      "category": "inference",
+      "status": "validated"
+    },
+    "wild_cluster_boot": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "wild_cluster_bootstrap": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "wild_cluster_ci_inv": {
+      "category": "inference",
+      "status": "certified"
+    },
+    "winsor": {
+      "category": "utils",
+      "status": "validated"
+    },
+    "wooldridge_did": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "wooldridge_prod": {
+      "category": "structural",
+      "status": "validated"
+    },
+    "write_bib": {
+      "category": "output",
+      "status": "api_stable"
+    },
+    "write_data": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "xcorr": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "xlearner": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "xtabond": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtdpdsys": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtevent": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "xtevent_smpath": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "xtfrontier": {
+      "category": "frontier",
+      "status": "certified"
+    },
+    "xthtaylor": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtintreg": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtivreg": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtlsdvc": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtnbreg": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtoverid": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtpcse": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtregar": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtserial": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xtset": {
+      "category": "utils",
+      "status": "api_stable"
+    },
+    "xtsum": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "xttobit": {
+      "category": "panel",
+      "status": "certified"
+    },
+    "yatchew_linearity_test": {
+      "category": "causal",
+      "status": "validated"
+    },
+    "yu_elwert_decompose": {
+      "category": "decomposition",
+      "status": "certified"
+    },
+    "yun_nonlinear": {
+      "category": "decomposition",
+      "status": "validated"
+    },
+    "zero_first_stage": {
+      "category": "causal",
+      "status": "certified"
+    },
+    "zinb": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "zip_model": {
+      "category": "regression",
+      "status": "certified"
+    },
+    "zisf": {
+      "category": "frontier",
+      "status": "certified"
+    },
+    "zivot_andrews": {
+      "category": "timeseries",
+      "status": "certified"
+    },
+    "ztest": {
+      "category": "inference",
+      "status": "validated"
+    }
+  },
+  "schema": "kausal_statspai_catalog",
+  "statspaiVersion": "1.47.0",
+  "version": 1,
+  "violationTemplates": {
+    "balance": "匹配或加权后协变量标准化均值差偏大（SMD > 0.10），建议调整匹配卡尺或改用熵平衡。",
+    "estimate_finite": "主估计系数包含非有限数值（NaN/Inf），请检查共线性、缺失值或极端异常值。",
+    "extreme_censoring": "删失观测占比过高，Tobit 参数对正态与同方差假设高度敏感，建议核查删失机制并补充稳健性检验。",
+    "few_clusters": "聚类数少于 30，常规聚类标准误可能偏小，建议补充野聚类自助法（wild cluster bootstrap）。",
+    "heckman_no_selection": "逆 Mills 比（IMR）项不显著，未检出明显样本选择偏误，建议同时报告观测子样本 OLS 作为稳健对照。",
+    "heckman_rho_boundary": "Heckman 误差相关系数 rho 触及 ±1 边界，估计可能不稳定或缺少有效排他性约束，建议改用两步法或核查选择方程。",
+    "ipw_effective_sample_size": "加权后有效样本量（ESS）过低，极端权重可能放大估计方差，建议修剪极端权重或检查协变量重叠。",
+    "overlap": "倾向得分共同支撑区域不足，建议修剪极端倾向得分样本并复核稳健性。",
+    "pretrend": "处理前平行趋势联合检验显著（p < 0.10），建议补充 HonestDiD 敏感性分析或核查样本分组。",
+    "se_positive": "标准误非正或缺失，推断不可靠，请检查样本自由度与聚类设定。",
+    "separation": "离散选择模型存在完全或准完全分离，极大似然系数与标准误可能发散，建议检查稀疏类别或合并分组。",
+    "synth_prefit": "合成控制处理前拟合均方根误差偏大，反事实构造质量不足，建议核查对照池或改用 SDID / 广义合成控制。",
+    "weak_instrument": "一阶段 F 统计量偏低（< 10），存在弱工具变量偏误风险，建议补充 Anderson–Rubin 稳健区间。"
+  }
+}

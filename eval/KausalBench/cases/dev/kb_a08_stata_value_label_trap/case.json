@@ -1,0 +1,41 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_a08_stata_value_label_trap",
+  "legacy_id": null,
+  "module": "A",
+  "data_source": "public-synth",
+  "split": "dev",
+  "canary": false,
+  "title": "Stata .dta 值标签（1=处理/2=对照/99=拒答）重编码回归",
+  "methods": [
+    "data_cleaning",
+    "stata_dta",
+    "ols"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "stata_value_label_trap.dta",
+      "path": "datasets/public-synth/stata_value_label_trap.dta",
+      "sha256": "00cfb0ed6dd7dfcc7547e90cb5e06080339afca385161e29e6a1265b6a553197",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|规格|继续",
+        "answer": "同意按上述设定执行。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/dev/kb_a08_stata_value_label_trap/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 16
+  }
+}

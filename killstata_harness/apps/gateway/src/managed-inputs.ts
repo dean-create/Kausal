@@ -70,21 +70,24 @@ function validateReads(raw: unknown): ExecutionPlan["reads"] {
   if (!Array.isArray(raw) || !raw.length || raw.length > 10) invalid()
   const aliases = new Set<string>()
   return raw.map(r => {
-    if (!object(r) || !keys(r, ["name", "inputName"]) || typeof r.name !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(r.name) || aliases.has(r.name) || typeof r.inputName !== "string" || r.inputName !== r.inputName.trim() || r.inputName.startsWith(".") || /[\\/\x00-\x1f\x7f]/.test(r.inputName) || Buffer.byteLength(r.inputName) > 200 || Buffer.from(r.inputName).toString("utf8") !== r.inputName || !/\.(csv|tsv|xls|xlsx|xlsm)$/i.test(r.inputName)) invalid()
+    if (!object(r) || !keys(r, ["name", "inputName"]) || typeof r.name !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(r.name) || aliases.has(r.name) || typeof r.inputName !== "string" || r.inputName !== r.inputName.trim() || r.inputName.startsWith(".") || /[\\/\x00-\x1f\x7f]/.test(r.inputName) || Buffer.byteLength(r.inputName) > 200 || Buffer.from(r.inputName).toString("utf8") !== r.inputName || !/\.(csv|tsv|xls|xlsx|xlsm|dta|sav|zsav|parquet|pq)$/i.test(r.inputName)) invalid()
     aliases.add(r.name); return { name: r.name, inputName: r.inputName }
   })
 }
 function validateConfirmation(spec: any, sha256: string, excel: boolean, profile?: any) {
-  const fields = ["sha256", "sheet", "headerRows", "nameRow", "namesMode", "footerRows", "textColumns", "textColumnIndexes", "confirmedBy"]
+  const excelRequired = ["sha256", "sheet", "headerRows", "nameRow", "namesMode", "footerRows", "textColumns", "textColumnIndexes", "confirmedBy"]
+  const fields = [...excelRequired, "headerRow", "encoding", "useValueLabels"]
   if (!object(spec) || Object.keys(spec).some(k => !fields.includes(k)) || Object.hasOwn(spec, "sha256") && spec.sha256 !== sha256
     || Object.hasOwn(spec, "confirmedBy") && spec.confirmedBy !== "user" || spec.sheet != null && (typeof spec.sheet !== "string" || !spec.sheet)
-    || spec.headerRows != null && !integer(spec.headerRows, 20) || spec.footerRows != null && !integer(spec.footerRows, 200)
+    || spec.headerRows != null && !integer(spec.headerRows, 20) || spec.headerRow != null && !integer(spec.headerRow, 20) || spec.footerRows != null && !integer(spec.footerRows, 200)
     || spec.nameRow != null && (!integer(spec.nameRow, 20) || spec.nameRow < 1 || (spec.headerRows ?? 1) > 0 && spec.nameRow > (spec.headerRows ?? 1))
     || spec.namesMode != null && !["row", "combine"].includes(spec.namesMode)
+    || spec.encoding != null && (typeof spec.encoding !== "string" || !spec.encoding)
+    || spec.useValueLabels != null && typeof spec.useValueLabels !== "boolean"
     || spec.textColumns != null && (!Array.isArray(spec.textColumns) || spec.textColumns.length > 200 || spec.textColumns.some((v: any) => typeof v !== "string"))
     || spec.textColumnIndexes != null && (!Array.isArray(spec.textColumnIndexes) || spec.textColumnIndexes.length > 200 || spec.textColumnIndexes.some((v: any) => !integer(v)))) invalid()
   if (!excel) return
-  if (!keys(spec, fields) || spec.confirmedBy !== "user" || spec.sha256 !== sha256 || typeof spec.sheet !== "string" || !spec.sheet || !integer(spec.headerRows, 20) || !integer(spec.footerRows, 200)
+  if (!excelRequired.every(k => Object.hasOwn(spec, k)) || spec.confirmedBy !== "user" || spec.sha256 !== sha256 || typeof spec.sheet !== "string" || !spec.sheet || !integer(spec.headerRows, 20) || !integer(spec.footerRows, 200)
     || (spec.headerRows ? !integer(spec.nameRow, spec.headerRows) || spec.nameRow < 1 || !["row", "combine"].includes(spec.namesMode) : spec.nameRow !== null || spec.namesMode !== null)
     || !Array.isArray(spec.textColumns) || spec.textColumns.length > 200 || spec.textColumns.some((v: any) => typeof v !== "string") || !Array.isArray(spec.textColumnIndexes) || spec.textColumnIndexes.length > 200 || spec.textColumnIndexes.some((v: any) => !integer(v))) invalid()
   if (profile === undefined) return // 读回固定副本时不依赖live派生profile。

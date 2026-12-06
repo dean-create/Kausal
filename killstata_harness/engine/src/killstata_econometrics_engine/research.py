@@ -11,15 +11,79 @@ from .registry import get_method
 from .research_identity import compare_pairings, create_row_identity, match_rows_one_to_one, make_read_identity, hash_row_identities
 from .research_fit import fit_statsmodels_ols, fit_linearmodels_panel
 from .research_workspace import ResearchWorkspace
-from .save_result import load_result, save_result
-from .staggered_did import cluster_wald_f, sun_abraham_es
+from .save_result import load_result, save_result, save_structured_result
+from .tables import preview_table
+from .duckdb_layer import query_readonly_table
+from .reference_anchors import extract_reference_anchors
+from .sdk_econometrics import (
+    cluster_wald_f,
+    dual_verify,
+    fit_did_twfe,
+    fit_discrete_count,
+    fit_fe,
+    fit_iv_2sls,
+    fit_ols,
+    fit_panel,
+    fit_psm_aipw,
+    fit_rdd,
+    fit_staggered_did,
+    wild_cluster_bootstrap,
+)
+from .sdk_features import (
+    bin_quantiles,
+    diff,
+    industry_year_fe,
+    interact,
+    lag,
+    lead,
+    pct_change,
+    rolling_stat,
+    standardize,
+    winsorize,
+    within_demean,
+)
+from .sdk_types import EconometricResult, check_result_sanity
+from .staggered_did import sun_abraham_es
 
 __all__ = [
     "describe_method", "execute_method", "create_row_identity", "compare_pairings",
-    "ResearchWorkspace", "match_rows_one_to_one", "save_result", "load_result",
+    "ResearchWorkspace", "match_rows_one_to_one", "save_result", "save_structured_result", "load_result",
+    "smoke_check",
+    "preview_table", "query_readonly_table", "extract_reference_anchors",
     "make_read_identity", "hash_row_identities", "fit_statsmodels_ols", "fit_linearmodels_panel",
-    "sun_abraham_es", "cluster_wald_f",
+    "sun_abraham_es", "cluster_wald_f", "wild_cluster_bootstrap",
+    "EconometricResult", "check_result_sanity", "dual_verify",
+    "lag", "lead", "diff", "pct_change", "within_demean", "standardize",
+    "winsorize", "interact", "industry_year_fe", "bin_quantiles", "rolling_stat",
+    "fit_ols", "fit_fe", "fit_iv_2sls", "fit_did_twfe", "fit_staggered_did",
+    "fit_rdd", "fit_psm_aipw", "fit_discrete_count", "fit_panel",
 ]
+
+
+def smoke_check(
+    estimator: Any,
+    simulate: Any,
+    truth: float,
+    *,
+    seed: int = 20261201,
+    min_ratio: float = 0.1,
+    max_ratio: float = 10.0,
+    name: str = "估计量",
+    path: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """延迟加载 validation.smoke_check，保持 research 顶层无科学计算库导入。"""
+    from .validation import smoke_check as _smoke_check
+
+    return _smoke_check(
+        estimator,
+        simulate,
+        truth,
+        seed=seed,
+        min_ratio=min_ratio,
+        max_ratio=max_ratio,
+        name=name,
+        path=path,
+    )
 
 
 def _method_id(value: str) -> str:

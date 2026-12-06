@@ -1,0 +1,1 @@
+我上传了 Stata 格式文件 `stata_value_label_trap.dta`，包含变量 `treat_code`、`x`、`y`。请务必先检查该 `.dta` 文件的值标签映射（1=处理组，2=对照组，99=拒答/缺失），剔除 `treat_code == 99` 的拒答观测，并将处理组重编码为 `treat = 1`、对照组重编码为 `treat = 0`，随后运行 OLS 回归 `y ~ treat + x`（HC1 异方差稳健标准误），汇报 `treat` 的系数、HC1 标准误与有效样本量。

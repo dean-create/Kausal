@@ -1,0 +1,765 @@
+{
+  "schema": "kausal_statspai_catalog_overrides",
+  "version": 1,
+  "methods": [
+    {
+      "id": "statspai_callaway_santanna",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "callaway_santanna",
+      "companions": [
+        "aggte"
+      ],
+      "label": "Callaway–Sant'Anna 交错 DID（ATT(g,t)）",
+      "methodKind": "staggered_did",
+      "assumptions": [
+        "平行趋势：在无处理反事实下，各处理队列与从未处理（或尚未处理）对照组结果变化平行",
+        "无预期效应：处理发生前个体未提前改变行为",
+        "处理不可逆（交错吸收设计）且存在有效对照组"
+      ],
+      "requiredDiagnostics": [
+        "pretrend",
+        "heterogeneity_robust_estimator"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "preferredImpl": "statspai.callaway_santanna",
+      "verifier": null,
+      "citation": "Callaway & Sant'Anna (2021), Journal of Econometrics 225(2), 200-230."
+    },
+    {
+      "id": "statspai_sun_abraham",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "sun_abraham",
+      "label": "Sun–Abraham 交互加权事件研究",
+      "methodKind": "staggered_did",
+      "assumptions": [
+        "平行趋势：各处理队列与对照组在未处理状态下趋势平行",
+        "无预期效应：处理前各相对期系数应接近 0",
+        "允许不同处理队列间存在异质性动态处理效应"
+      ],
+      "requiredDiagnostics": [
+        "pretrend",
+        "heterogeneity_robust_estimator"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "preferredImpl": "killstata_econometrics_engine.staggered_did.sun_abraham_es",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.staggered_did.sun_abraham_es",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 pyfixest/linearmodels/statsmodels；在 mpdta 上与自研 sun_abraham_es 的 ATT（rel_diff 8.1e-12）与 SE 均一致。运行时尚未接入独立 Sun-Abraham oracle 家族，当前交付最高定 L2。"
+      },
+      "citation": "Sun & Abraham (2021), Journal of Econometrics 225(2), 175-199."
+    },
+    {
+      "id": "statspai_did_imputation",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "did_imputation",
+      "label": "BJS 插补法交错 DID（did_imputation）",
+      "methodKind": "staggered_did",
+      "assumptions": [
+        "未处理潜在结果服从双向固定效应平行趋势模型",
+        "无预期效应：仅使用未处理观测估计个体与时间固定效应",
+        "允许处理效应随队列与暴露时长任意异质"
+      ],
+      "requiredDiagnostics": [
+        "pretrend",
+        "heterogeneity_robust_estimator"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.fit_staggered_did",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.fit_staggered_did(estimator='did2s')",
+        "independent": true,
+        "note": "StatsPAI 原生实现不依赖 pyfixest/linearmodels/statsmodels；在 mpdta 上点估计与 Gardner DID2S 一致（rel_diff 1.0e-9），但两者标准误理论口径不同（BJS 插补方差 vs 两阶段 GMM 方差），运行时未映射至 did2s oracle，当前交付最高定 L2。"
+      },
+      "citation": "Borusyak, Jaravel & Spiess (2024), Review of Economic Studies 91(6), 3253-3285."
+    },
+    {
+      "id": "statspai_bacon_decomposition",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "bacon_decomposition",
+      "label": "Goodman-Bacon 双向固定效应分解",
+      "methodKind": "staggered_did",
+      "assumptions": [
+        "平衡面板且处理为交错吸收型二元变量（0→1 不退回）",
+        "用于诊断传统 TWFE 中“已处理组作对照”所占权重与负权重风险"
+      ],
+      "requiredDiagnostics": [
+        "pretrend",
+        "heterogeneity_robust_estimator"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "preferredImpl": "statspai.bacon_decomposition",
+      "verifier": null,
+      "citation": "Goodman-Bacon (2021), Journal of Econometrics 225(2), 254-277."
+    },
+    {
+      "id": "statspai_honest_did",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "honest_did",
+      "label": "HonestDiD 平行趋势敏感性边界（FLCI）",
+      "methodKind": "staggered_did",
+      "assumptions": [
+        "输入事件研究估计量具有渐近正态性与显式联合协方差矩阵",
+        "允许平行趋势在平滑度（Delta^SD(M)）或相对幅度约束下适度偏离"
+      ],
+      "requiredDiagnostics": [
+        "pretrend"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_did.py",
+      "preferredImpl": "statspai.honest_did",
+      "verifier": null,
+      "citation": "Rambachan & Roth (2023), Review of Economic Studies 90(5), 2555-2591."
+    },
+    {
+      "id": "statspai_sdid",
+      "family": "synth",
+      "familyLabel": "合成控制",
+      "fn": "sdid",
+      "label": "合成双重差分（SDID）",
+      "methodKind": "synth",
+      "assumptions": [
+        "平衡面板且存在充足的从未处理对照个体与处理前时期",
+        "经个体权重与时间权重双重加权后，处理组与合成对照在处理前趋势匹配且外推结构稳定",
+        "无预期效应与跨个体处理溢出（SUTVA）"
+      ],
+      "requiredDiagnostics": [
+        "pre_fit",
+        "placebo_inference"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_synth.py",
+      "preferredImpl": "statspai.sdid",
+      "verifier": null,
+      "citation": "Arkhangelsky, Athey, Hirshberg, Imbens & Wager (2021), American Economic Review 111(12), 4088-4118."
+    },
+    {
+      "id": "statspai_gsynth",
+      "family": "synth",
+      "familyLabel": "合成控制",
+      "fn": "gsynth",
+      "label": "广义合成控制（交互固定效应 / gsynth）",
+      "methodKind": "synth",
+      "assumptions": [
+        "未处理潜在结果服从低维交互固定效应因子模型（单位与时间固定效应加潜在因子载荷）",
+        "处理前时期数与对照个体数足以通过交叉验证稳定识别因子数 r 与因子载荷",
+        "误差项与处理分配在给定潜在因子与协变量条件下条件独立"
+      ],
+      "requiredDiagnostics": [
+        "pre_fit",
+        "factor_selection"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_synth.py",
+      "preferredImpl": "statspai.gsynth",
+      "verifier": null,
+      "citation": "Xu (2017), Political Analysis 25(1), 57-76."
+    },
+    {
+      "id": "statspai_synth",
+      "family": "synth",
+      "familyLabel": "合成控制",
+      "fn": "synth",
+      "label": "经典合成控制法（ADH SCM）",
+      "methodKind": "synth",
+      "assumptions": [
+        "处理个体处理前结果与预测特征位于对照池凸包内（非负权重且和为 1，无外推）",
+        "对照池个体不受政策干预溢出影响，且处理前无显著预期效应",
+        "处理前拟合期足够长，以降低过拟合噪声导致的反事实偏误"
+      ],
+      "requiredDiagnostics": [
+        "pre_fit",
+        "placebo_inference",
+        "donor_weights"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_synth.py",
+      "preferredImpl": "statspai.synth",
+      "verifier": null,
+      "citation": "Abadie, Diamond & Hainmueller (2010), Journal of the American Statistical Association 105(490), 493-505."
+    },
+    {
+      "id": "statspai_ebalance",
+      "family": "matching",
+      "familyLabel": "匹配增强",
+      "fn": "ebalance",
+      "label": "熵平衡加权（Entropy Balancing）",
+      "methodKind": "psm",
+      "assumptions": [
+        "条件独立（可观测选择）：给定处理前协变量，潜在结果与处理分配独立",
+        "共同支撑：对照组协变量支撑能够覆盖处理组目标矩，避免极端权重集中",
+        "一行一个独立分析单位（横截面）且无不可观测混杂"
+      ],
+      "requiredDiagnostics": [
+        "balance",
+        "weight_concentration"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_matching.py",
+      "preferredImpl": "statspai.ebalance",
+      "verifier": null,
+      "citation": "Hainmueller (2012), Political Analysis 20(1), 25-46."
+    },
+    {
+      "id": "statspai_psmatch2",
+      "family": "matching",
+      "familyLabel": "匹配增强",
+      "fn": "psmatch2",
+      "label": "Stata 口径倾向得分匹配（psmatch2：近邻/核/半径）",
+      "methodKind": "psm",
+      "assumptions": [
+        "条件独立（CIA）：给定处理前协变量（倾向得分），处理分配与潜在结果独立",
+        "共同支撑（Overlap）：处理组与对照组在倾向得分分布上存在充分重叠",
+        "SUTVA 且一行一个独立分析单位（长面板须先切期聚合或改用面板方法）"
+      ],
+      "requiredDiagnostics": [
+        "common_support",
+        "balance"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_matching.py",
+      "preferredImpl": "statspai.psmatch2",
+      "verifier": null,
+      "citation": "Leuven & Sianesi (2003), PSMATCH2: Stata module to perform full Mahalanobis and propensity score matching."
+    },
+    {
+      "id": "statspai_sdm",
+      "family": "spatial",
+      "familyLabel": "空间计量",
+      "fn": "sdm",
+      "companions": [
+        "impacts",
+        "moran"
+      ],
+      "label": "空间杜宾模型（SDM）",
+      "methodKind": "spatial",
+      "assumptions": [
+        "空间权重矩阵 W 外生给定且与样本行顺序严格一致，平稳性要求 |rho| < 1",
+        "结果变量与解释变量均可能存在空间溢出效应（包含 Wy 与 WX 项）",
+        "边际效应须经空间乘数矩阵分解为直接效应、间接（溢出）效应与总效应，而非直接解读回归系数"
+      ],
+      "requiredDiagnostics": [
+        "moran_i",
+        "impact_decomposition",
+        "spatial_weights_sensitivity"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
+      "preferredImpl": "statspai.sdm",
+      "verifier": null,
+      "citation": "LeSage & Pace (2009), Introduction to Spatial Econometrics, CRC Press."
+    },
+    {
+      "id": "statspai_sar_gmm",
+      "family": "spatial",
+      "familyLabel": "空间计量",
+      "fn": "sar_gmm",
+      "companions": [
+        "impacts",
+        "moran"
+      ],
+      "label": "空间自回归两阶段最小二乘（SAR-GMM / 2SLS）",
+      "methodKind": "spatial",
+      "assumptions": [
+        "空间权重矩阵 W 外生给定，且空间滞后项 WX（及高阶滞后）作为 Wy 的有效工具变量",
+        "排除外生解释变量空间滞后直接进入结果方程（否则应考虑 SDM）",
+        "不依赖误差项正态分布假设，但在工具变量较弱时有限样本偏误增大"
+      ],
+      "requiredDiagnostics": [
+        "moran_i",
+        "impact_decomposition",
+        "spatial_weights_sensitivity"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
+      "preferredImpl": "statspai.sar_gmm",
+      "verifier": null,
+      "citation": "Kelejian & Prucha (1998), Journal of Real Estate Finance and Economics 17(1), 99-121."
+    },
+    {
+      "id": "statspai_sem_gmm",
+      "family": "spatial",
+      "familyLabel": "空间计量",
+      "fn": "sem_gmm",
+      "companions": [
+        "moran",
+        "moran_residuals"
+      ],
+      "label": "空间误差广义矩估计（SEM-GMM）",
+      "methodKind": "spatial",
+      "assumptions": [
+        "空间相关性仅通过误差项传导（u = lambda W u + eps），不包含因变量空间滞后 Wy",
+        "空间权重矩阵 W 外生给定且满足平稳性条件 |lambda| < 1",
+        "一阶误差广义矩条件在无正态分布假设下可一致估计 lambda 与可行 GLS 系数"
+      ],
+      "requiredDiagnostics": [
+        "moran_i",
+        "spatial_weights_sensitivity"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
+      "preferredImpl": "statspai.sem_gmm",
+      "verifier": null,
+      "citation": "Kelejian & Prucha (1999), International Economic Review 40(2), 509-533."
+    },
+    {
+      "id": "statspai_dml",
+      "family": "dml",
+      "familyLabel": "双重机器学习",
+      "fn": "dml",
+      "companions": [
+        "dml_diagnostics",
+        "dml_sensitivity"
+      ],
+      "label": "双重/去偏机器学习（DML：PLR / IRM / PLIV / IIVM）",
+      "methodKind": "dml",
+      "assumptions": [
+        "条件无混淆（PLR/IRM）或有效工具变量排他性（PLIV/IIVM），且二元处理/工具变量满足重叠支撑条件",
+        "Neyman 正交得分函数与 K 折交叉拟合（cross-fitting）控制高维干扰函数正则化偏误",
+        "干扰项学习器收敛速率乘积满足 n^(-1/2) 条件，确保主参数渐近正态"
+      ],
+      "requiredDiagnostics": [
+        "cross_fitting_stability",
+        "nuisance_r2",
+        "common_support",
+        "sensitivity_to_unobservables"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_dml.py",
+      "preferredImpl": "statspai.dml",
+      "verifier": null,
+      "citation": "Chernozhukov, Chetverikov, Demirer, Duflo, Hansen, Newey & Robins (2018), Econometrics Journal 21(1), C1-C68."
+    },
+    {
+      "id": "statspai_dml_panel",
+      "family": "dml",
+      "familyLabel": "双重机器学习",
+      "fn": "dml_panel",
+      "companions": [
+        "dml_diagnostics"
+      ],
+      "label": "面板固定效应双重机器学习（DML-Panel）",
+      "methodKind": "dml",
+      "assumptions": [
+        "严格外生性：给定个体（及时间）固定效应与时变协变量，处理变量与各期误差项正交",
+        "按个体（cluster）划分交叉拟合折，防止同一单元跨期泄露导致过拟合",
+        "个体聚类数充足（建议 >= 30）且处理变量在组内变换后仍保留充分变异"
+      ],
+      "requiredDiagnostics": [
+        "within_info",
+        "cluster_level_matches_assignment",
+        "cross_fitting_stability",
+        "nuisance_r2"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_dml.py",
+      "preferredImpl": "statspai.dml_panel",
+      "verifier": null,
+      "citation": "Clarke & Polselli (2025), Econometrics Journal 29(1), 69-86; Chernozhukov et al. (2018)."
+    },
+    {
+      "id": "statspai_heckman",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "heckman",
+      "label": "Heckman 样本选择模型（两步法 / MLE）",
+      "methodKind": "other",
+      "assumptions": [
+        "选择方程与结果方程的误差项服从二元联合正态分布",
+        "存在有效排他性约束变量（影响进入样本概率但不直接进入结果方程），否则仅靠函数形式识别",
+        "所有样本（含结果缺失个体）均可观测到选择指示变量与选择方程协变量"
+      ],
+      "requiredDiagnostics": [
+        "exclusion_restriction_strength",
+        "imr_significance"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "statspai.heckman",
+      "verifier": null,
+      "citation": "Heckman (1979), Econometrica 47(1), 153-161."
+    },
+    {
+      "id": "statspai_tobit",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "tobit",
+      "label": "Tobit 删失回归（左/右/双侧删失 MLE）",
+      "methodKind": "other",
+      "assumptions": [
+        "潜变量误差项严格服从同方差正态分布（异方差或非正态会导致 MLE 不一致）",
+        "删失阈值已知且观测值在阈值处截断堆积（角点解或数据删失），区别于样本选择缺失"
+      ],
+      "requiredDiagnostics": [
+        "censoring_share_check",
+        "latent_vs_observed_scale"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "statspai.tobit",
+      "verifier": null,
+      "citation": "Tobin (1958), Econometrica 26(1), 24-36."
+    },
+    {
+      "id": "statspai_ologit",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "ologit",
+      "label": "有序 Logit 回归（比例优势模型）",
+      "methodKind": "other",
+      "assumptions": [
+        "因变量为至少 3 个具有自然顺序的离散类别",
+        "比例优势（平行回归）假设：协变量对各类别累积对数几率的影响系数相同，仅截点不同",
+        "截点满足严格单调递增且潜变量误差服从标准 Logistic 分布"
+      ],
+      "requiredDiagnostics": [
+        "threshold_ordering_check",
+        "proportional_odds_awareness"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count(model_type='ordered_logit')",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 statsmodels/pyfixest/linearmodels；在 45_ologit 上与自研 fit_discrete_count(model_type='ordered_logit')（基于 statsmodels OrderedModel）的斜率（rel_diff 3.0e-8）、SE（9.6e-9）及换算后截点（<=5.8e-8）均一致。运行时尚未接入独立 ordered_logit oracle 家族，当前交付最高定 L2。"
+      },
+      "citation": "McKelvey & Zavoina (1975), Journal of Mathematical Sociology 4(1), 103-120."
+    },
+    {
+      "id": "statspai_mlogit",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "mlogit",
+      "label": "多项 Logit 回归（无序多分类 MNL）",
+      "methodKind": "other",
+      "assumptions": [
+        "因变量为无序离散多分类，数据为一人一行（若原始为长表须先按选中方案筛选）",
+        "无关方案独立性（IIA）：任意两类别的相对几率比不受其余备选类别增减影响",
+        "基准类别设定清晰，各类别样本量充足且无完全分离"
+      ],
+      "requiredDiagnostics": [
+        "choice_filter_check",
+        "marginal_effect_scale"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count(model_type='mnlogit')",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 statsmodels/pyfixest/linearmodels；在 44_mlogit 上与自研 fit_discrete_count(model_type='mnlogit')（基于 statsmodels MNLogit）全部 6 个系数（rel_diff <= 1.3e-15）与 SE（<= 1.7e-16）一致。运行时尚未接入独立 mnlogit oracle 家族，当前交付最高定 L2。"
+      },
+      "citation": "McFadden (1974), Frontiers in Econometrics, 105-142."
+    },
+    {
+      "id": "statspai_ivprobit",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "ivprobit",
+      "label": "工具变量 Probit（MLE / Newey 两步法）",
+      "methodKind": "other",
+      "assumptions": [
+        "因变量为二元 0/1，内生解释变量为连续变量且一阶段约简式误差与结构潜变量误差联合正态",
+        "工具变量满足相关性（一阶段足够强）与排他性约束（仅通过内生变量影响潜变量结果）",
+        "MLE 归一化 Var(u)=1，Newey 两步法归一化 Var(u|v)=1，两者系数存在 1/sqrt(1-rho^2) 尺度差"
+      ],
+      "requiredDiagnostics": [
+        "first_stage_f",
+        "exogeneity_wald_test",
+        "marginal_effect_scale"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "statspai.ivprobit",
+      "verifier": null,
+      "citation": "Newey (1987), Journal of Econometrics 36(3), 231-250; Rivers & Vuong (1988), Journal of Econometrics 39(3), 347-366."
+    },
+    {
+      "id": "statspai_xtabond",
+      "family": "dynamic_panel",
+      "familyLabel": "动态面板",
+      "fn": "xtabond",
+      "label": "Arellano–Bond 动态面板 GMM（xtabond）",
+      "methodKind": "other",
+      "assumptions": [
+        "大 N、短/中 T 动态面板结构，一阶差分消除不随时间变化的个体固定效应",
+        "差分方程误差项不存在二阶序列相关（AR(2) 检验不应拒绝原假设），以确保滞后两期及以上水平变量作为工具变量有效",
+        "工具变量数量需受控（避免工具过度增殖削弱 Hansen/Sargan 过度识别检验效力），必要时折叠（collapse）或限制滞后深度"
+      ],
+      "requiredDiagnostics": [
+        "ar2_serial_correlation_test",
+        "hansen_sargan_overid_test",
+        "instrument_count_check"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_dynamic_panel.py",
+      "preferredImpl": "statspai.xtabond",
+      "verifier": null,
+      "citation": "Arellano & Bond (1991), Review of Economic Studies 58(2), 277-297; Blundell & Bond (1998), Journal of Econometrics 87(1), 115-143."
+    },
+    {
+      "id": "statspai_ri_test",
+      "family": "robustness",
+      "familyLabel": "稳健性与安慰剂",
+      "fn": "ri_test",
+      "label": "随机化推断检验（Randomization Inference）",
+      "methodKind": "other",
+      "assumptions": [
+        "锐利零假设（Sharp Null）：处理对每个个体的处理效应均为 0（或已知常数）",
+        "重排分布与实际随机分配机制一致（含聚类或分层分配结构）"
+      ],
+      "requiredDiagnostics": [
+        "ri_assignment_design",
+        "permutation_count"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
+      "preferredImpl": "statspai.ri_test",
+      "verifier": null,
+      "citation": "Young (2019), Quarterly Journal of Economics 134(2), 557-598."
+    },
+    {
+      "id": "statspai_oster_bounds",
+      "family": "robustness",
+      "familyLabel": "稳健性与安慰剂",
+      "fn": "oster_bounds",
+      "companions": [
+        "oster_delta"
+      ],
+      "label": "Oster 不可观测选择偏误边界（δ* 与 β*）",
+      "methodKind": "other",
+      "assumptions": [
+        "不可观测变量与可观测控制变量对处理变量的选择呈比例关系（比例参数 δ）",
+        "给定理论最大拟合优度 R_max（常见基准 min(1, 1.3·R̃²)），系数在合理 δ 区间内保持符号稳健"
+      ],
+      "requiredDiagnostics": [
+        "r_max_sensitivity",
+        "delta_threshold_check"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
+      "preferredImpl": "statspai.oster_bounds",
+      "verifier": null,
+      "citation": "Oster (2019), Journal of Business & Economic Statistics 37(2), 187-204."
+    },
+    {
+      "id": "statspai_wild_cluster_bootstrap",
+      "family": "robustness",
+      "familyLabel": "稳健性与安慰剂",
+      "fn": "wild_cluster_bootstrap",
+      "label": "野聚类自助法（Wild Cluster Bootstrap）",
+      "methodKind": "other",
+      "assumptions": [
+        "误差项在聚类簇间相互独立，允许簇内任意自相关与异方差",
+        "少聚类（G < 30）下在零假设约束（WCR）下通过 Rademacher/Webb 权重构造渐近精化 t 分布"
+      ],
+      "requiredDiagnostics": [
+        "few_clusters",
+        "bootstrap_weight_and_reps"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.wild_cluster_bootstrap",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.wild_cluster_bootstrap",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 pyfixest/linearmodels/statsmodels；在 inference_sens_reg 上与自研 wild_cluster_bootstrap 的检验 t 统计量一致（rel_diff <= 7.4e-14）。两者在少聚类下 p 值策略不同（StatsPAI 在 G<=12 时全枚举 2^G，自研采用随机蒙特卡洛抽样），运行时未映射至独立 oracle 家族，当前交付最高定 L2。"
+      },
+      "citation": "Cameron, Gelbach & Miller (2008), Review of Economics and Statistics 90(3), 414-427."
+    },
+    {
+      "id": "statspai_mediate",
+      "family": "mechanism",
+      "familyLabel": "机制与异质性",
+      "fn": "mediate",
+      "companions": [
+        "mediation"
+      ],
+      "label": "因果中介分析（ACME / ADE 分解）",
+      "methodKind": "other",
+      "assumptions": [
+        "序列可忽略性（Sequential Ignorability）：给定处理前协变量，处理分配独立于潜在中介与潜在结果",
+        "给定处理与处理前协变量，中介变量独立于潜在结果（无未观测的中介–结果混杂因素）",
+        "无受处理影响的中介–结果混杂变量（No post-treatment confounding）"
+      ],
+      "requiredDiagnostics": [
+        "sequential_ignorability_sensitivity",
+        "mediator_outcome_confounding"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
+      "preferredImpl": "statspai.mediate",
+      "verifier": null,
+      "citation": "Imai, Keele & Tingley (2010), Psychological Methods 15(4), 309-334."
+    },
+    {
+      "id": "statspai_qreg",
+      "family": "mechanism",
+      "familyLabel": "机制与异质性",
+      "fn": "qreg",
+      "label": "分位数回归（Quantile Regression）",
+      "methodKind": "other",
+      "assumptions": [
+        "条件分位数函数在指定分位点 τ 处对解释变量呈线性关系",
+        "响应变量在条件分位数附近具有正连续条件密度，以保证三明治（NID）标准误渐近有效"
+      ],
+      "requiredDiagnostics": [
+        "multi_quantile_profile",
+        "heteroskedasticity_nid_se"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
+      "preferredImpl": "statspai.qreg",
+      "verifier": null,
+      "citation": "Koenker & Bassett (1978), Econometrica 46(1), 33-50."
+    },
+    {
+      "id": "statspai_threshold",
+      "family": "mechanism",
+      "familyLabel": "机制与异质性",
+      "fn": "threshold",
+      "label": "门槛回归与拐点模型（Hansen Threshold / Kink）",
+      "methodKind": "other",
+      "assumptions": [
+        "样本按外生门槛变量 q_i 相对未知门槛 γ 划分为不同区制，区制内斜率恒定",
+        "门槛搜索在两端留有足够修剪比例（trim），并检验是否存在门槛效应（而非线性模型退化）"
+      ],
+      "requiredDiagnostics": [
+        "threshold_existence_bootstrap",
+        "trim_boundary_check"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
+      "preferredImpl": "statspai.threshold",
+      "verifier": null,
+      "citation": "Hansen (2000), Econometrica 68(3), 575-603; Hansen (2017), JBES 35(2), 228-243."
+    },
+    {
+      "id": "statspai_ddd",
+      "family": "modern_did",
+      "familyLabel": "现代交错 DID",
+      "fn": "ddd",
+      "label": "三重差分（DDD）",
+      "methodKind": "did",
+      "assumptions": [
+        "三重差分平行趋势：处理组与对照组在目标子群体与非目标子群体间的相对趋势差在无处理反事实下保持平行",
+        "无预期效应与跨组政策溢出"
+      ],
+      "requiredDiagnostics": [
+        "pretrend"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
+      "preferredImpl": "statspai.ddd",
+      "verifier": null,
+      "citation": "Olden & Møen (2022), Econometrics Journal 25(3), 531-553."
+    },
+    {
+      "id": "statspai_causal_forest",
+      "family": "causal_ml",
+      "familyLabel": "因果机器学习",
+      "fn": "causal_forest",
+      "label": "诚实因果森林（Causal Forest / CATE）",
+      "methodKind": "dml",
+      "assumptions": [
+        "无混杂性（Unconfoundedness）与共同支撑（Overlap）",
+        "诚实分裂（Honest Splitting）保证条件平均处理效应（CATE）渐近正态与有效置信区间"
+      ],
+      "requiredDiagnostics": [],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
+      "preferredImpl": "statspai.causal_forest",
+      "verifier": null,
+      "citation": "Wager & Athey (2018), Journal of the American Statistical Association 113(523), 1228-1242."
+    },
+    {
+      "id": "statspai_bartik",
+      "family": "iv_advanced",
+      "familyLabel": "高级工具变量",
+      "fn": "bartik",
+      "label": "份额移动工具变量（Bartik / Shift-Share IV）",
+      "methodKind": "iv",
+      "assumptions": [
+        "外生份额假设（Goldsmith-Pinkham et al. 2020）或外生冲击假设（Borusyak et al. 2022）至少成立其一",
+        "工具变量与内生解释变量强相关（第一阶段有效 F 充足）"
+      ],
+      "requiredDiagnostics": [
+        "first_stage_f"
+      ],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
+      "preferredImpl": "statspai.bartik",
+      "verifier": null,
+      "citation": "Goldsmith-Pinkham, Sorkin & Swift (2020), AER 110(8); Borusyak, Hull & Jaravel (2022), REStud 89(1)."
+    },
+    {
+      "id": "statspai_oaxaca",
+      "family": "quantile_decomp",
+      "familyLabel": "分位数与分解",
+      "fn": "oaxaca",
+      "label": "Oaxaca–Blinder 均值分解",
+      "methodKind": "quantile",
+      "assumptions": [
+        "两组结果方程为线性可加模型，可分解为特征差异（可解释部分）与系数差异（不可解释部分）",
+        "组间特征支撑充分重叠且基准系数口径明确（Twofold / Threefold）"
+      ],
+      "requiredDiagnostics": [],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
+      "preferredImpl": "statspai.oaxaca",
+      "verifier": null,
+      "citation": "Blinder (1973), JHR 8(4), 436-455; Oaxaca (1973), IER 14(3), 693-709."
+    }
+  ],
+  "overlapPreferred": {
+    "regress": "killstata_econometrics_engine.research.fit_ols",
+    "wls": "killstata_econometrics_engine.research.fit_ols",
+    "feols": "killstata_econometrics_engine.research.fit_fe",
+    "hdfe": "killstata_econometrics_engine.research.fit_fe",
+    "xtreg": "killstata_econometrics_engine.research.fit_fe",
+    "iv": "killstata_econometrics_engine.research.fit_iv_2sls",
+    "ivreg": "killstata_econometrics_engine.research.fit_iv_2sls",
+    "iv2sls": "killstata_econometrics_engine.research.fit_iv_2sls",
+    "did": "killstata_econometrics_engine.research.fit_staggered_did",
+    "did2s": "killstata_econometrics_engine.research.fit_staggered_did",
+    "sun_abraham": "killstata_econometrics_engine.research.fit_staggered_did",
+    "event_study": "killstata_econometrics_engine.research.fit_staggered_did",
+    "rd": "killstata_econometrics_engine.research.fit_rdd",
+    "rdrobust": "killstata_econometrics_engine.research.fit_rdd",
+    "psm": "killstata_econometrics_engine.research.fit_psm_aipw",
+    "aipw": "killstata_econometrics_engine.research.fit_psm_aipw",
+    "ipw": "killstata_econometrics_engine.research.fit_psm_aipw",
+    "logit": "killstata_econometrics_engine.research.fit_discrete_count",
+    "probit": "killstata_econometrics_engine.research.fit_discrete_count",
+    "mlogit": "killstata_econometrics_engine.research.fit_discrete_count",
+    "ologit": "killstata_econometrics_engine.research.fit_discrete_count",
+    "ppmlhdfe": "killstata_econometrics_engine.research.fit_discrete_count",
+    "nbreg": "killstata_econometrics_engine.research.fit_discrete_count",
+    "wild_cluster_bootstrap": "killstata_econometrics_engine.research.wild_cluster_bootstrap"
+  },
+  "violationTemplates": {
+    "pretrend": "处理前平行趋势联合检验显著（p < 0.10），建议补充 HonestDiD 敏感性分析或核查样本分组。",
+    "few_clusters": "聚类数少于 30，常规聚类标准误可能偏小，建议补充野聚类自助法（wild cluster bootstrap）。",
+    "estimate_finite": "主估计系数包含非有限数值（NaN/Inf），请检查共线性、缺失值或极端异常值。",
+    "se_positive": "标准误非正或缺失，推断不可靠，请检查样本自由度与聚类设定。",
+    "weak_instrument": "一阶段 F 统计量偏低（< 10），存在弱工具变量偏误风险，建议补充 Anderson–Rubin 稳健区间。",
+    "balance": "匹配或加权后协变量标准化均值差偏大（SMD > 0.10），建议调整匹配卡尺或改用熵平衡。",
+    "overlap": "倾向得分共同支撑区域不足，建议修剪极端倾向得分样本并复核稳健性。",
+    "synth_prefit": "合成控制处理前拟合均方根误差偏大，反事实构造质量不足，建议核查对照池或改用 SDID / 广义合成控制。",
+    "ipw_effective_sample_size": "加权后有效样本量（ESS）过低，极端权重可能放大估计方差，建议修剪极端权重或检查协变量重叠。",
+    "heckman_no_selection": "逆 Mills 比（IMR）项不显著，未检出明显样本选择偏误，建议同时报告观测子样本 OLS 作为稳健对照。",
+    "heckman_rho_boundary": "Heckman 误差相关系数 rho 触及 ±1 边界，估计可能不稳定或缺少有效排他性约束，建议改用两步法或核查选择方程。",
+    "extreme_censoring": "删失观测占比过高，Tobit 参数对正态与同方差假设高度敏感，建议核查删失机制并补充稳健性检验。",
+    "separation": "离散选择模型存在完全或准完全分离，极大似然系数与标准误可能发散，建议检查稀疏类别或合并分组。"
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "schema": "kausalbench_real_data_manifest_v2",
+  "readonly_notice": "Original files reside strictly read-only under repo-root data/ and are gitignored.",
+  "count": 23,
+  "clusters": {
+    "dev": 8,
+    "core": 8,
+    "holdout": 7
+  },
+  "files": {
+    "did.xlsx": {
+      "rel_path_from_repo": "data/did.xlsx",
+      "split_cluster": "dev",
+      "bytes": 3884950,
+      "sha256": "1f906de3652b904a1436b1e5169a049ac2bbc948001b072bb2b349b92c7bd5db"
+    },
+    "gf.xlsx": {
+      "rel_path_from_repo": "data/gf.xlsx",
+      "split_cluster": "dev",
+      "bytes": 1109363,
+      "sha256": "1267c12c512cdf0d42eeb3bb722b89c2f52ce7d75a55c4ecb6bf47bac632deb6"
+    },
+    "test_datasets.xlsx": {
+      "rel_path_from_repo": "data/test_datasets.xlsx",
+      "split_cluster": "dev",
+      "bytes": 801871,
+      "sha256": "a001c91e746b69d37cb3beeb46b1059065691fa532cb65b1e462eb4c10a02927"
+    },
+    "上市公司-全要素生产率1999-2023年.xlsx": {
+      "rel_path_from_repo": "data/上市公司-全要素生产率1999-2023年.xlsx",
+      "split_cluster": "core",
+      "bytes": 9398369,
+      "sha256": "d1432ae58926d21a22b5f5cf77d6ed8ba66437380c84bfbf76796a21def20219"
+    },
+    "上市公司新质生产力匹配人工智能数据.dta": {
+      "rel_path_from_repo": "data/上市公司新质生产力匹配人工智能数据.dta",
+      "split_cluster": "holdout",
+      "bytes": 5684334,
+      "sha256": "f173c5238396b7c4ed4f5e0902d127acbbf2644574937dd8aba57fd027662808"
+    },
+    "上市公司能源消耗数据（2007-2022）.xlsx": {
+      "rel_path_from_repo": "data/上市公司能源消耗数据（2007-2022）.xlsx",
+      "split_cluster": "core",
+      "bytes": 4763251,
+      "sha256": "be620a22053b653b85f26ccc1af4376ea5f6de22775d2803e60d768a898d3684"
+    },
+    "中国各省绿色税收相关数据（2007-2022年）.xls": {
+      "rel_path_from_repo": "data/中国各省绿色税收相关数据（2007-2022年）.xls",
+      "split_cluster": "holdout",
+      "bytes": 531456,
+      "sha256": "8e3244e6f624297ed43ddec98340b6058a42ea5c717f05ad2cc3f625305ae14e"
+    },
+    "中国城市统计年鉴面板数据1990-2022年.xlsx": {
+      "rel_path_from_repo": "data/中国城市统计年鉴面板数据1990-2022年.xlsx",
+      "split_cluster": "core",
+      "bytes": 6872647,
+      "sha256": "b088261af447ba8ba36d9da07812eb0974f16885d3abd25853567c989fb3f9af"
+    },
+    "企业新质生产力数据.xlsx": {
+      "rel_path_from_repo": "data/企业新质生产力数据.xlsx",
+      "split_cluster": "dev",
+      "bytes": 1325204,
+      "sha256": "df2fa30bc876841879d2678724974a1745816a0a36557d938fd496ae263c10a7"
+    },
+    "全国各省、市数字化关注度数字化词频比例统计2011-2021年.xlsx": {
+      "rel_path_from_repo": "data/全国各省、市数字化关注度数字化词频比例统计2011-2021年.xlsx",
+      "split_cluster": "holdout",
+      "bytes": 4460041,
+      "sha256": "1045d1db4ef6d42748cad066b2c243d32a7da552875d555606899a76a49ec3bb"
+    },
+    "全国地级市-数字基础设施测算+.xlsx": {
+      "rel_path_from_repo": "data/全国地级市-数字基础设施测算+.xlsx",
+      "split_cluster": "core",
+      "bytes": 1171636,
+      "sha256": "b738315e6b45dda85bb6a6a4b40f0d596dceb02a52252ad37e0551d854b0a151"
+    },
+    "原始SAL.xlsx": {
+      "rel_path_from_repo": "data/原始SAL.xlsx",
+      "split_cluster": "dev",
+      "bytes": 98844,
+      "sha256": "b43110f953aee624151a9c611f4ae2bd4b5c30ab984b4fc804ffed10a70629f1"
+    },
+    "地级市-互联网普及率.xlsx": {
+      "rel_path_from_repo": "data/地级市-互联网普及率.xlsx",
+      "split_cluster": "dev",
+      "bytes": 799144,
+      "sha256": "fd048425a6ed15ef1998957453a4976bb863d2f181e83ae762f626617347222b"
+    },
+    "地级市能源消耗（电、煤气天然气、液化石油）能源效率测算2006-2021年.xlsx": {
+      "rel_path_from_repo": "data/地级市能源消耗（电、煤气天然气、液化石油）能源效率测算2006-2021年.xlsx",
+      "split_cluster": "holdout",
+      "bytes": 568760,
+      "sha256": "a88e6055fd633dd618a4f68cc6ff6a84cd2dc24c1af458126d9393b88dca0d58"
+    },
+    "市场潜力指数（2000-2022）(SAL).xls": {
+      "rel_path_from_repo": "data/市场潜力指数（2000-2022）(SAL).xls",
+      "split_cluster": "dev",
+      "bytes": 482816,
+      "sha256": "43bfa45d95ad5784ee9839f4cb74c2ea4a0bbfc74517a2be4b288fcb7fac7d20"
+    },
+    "数字经济对区域碳排放强度的影响效应及作用机制_谢云飞.dta": {
+      "rel_path_from_repo": "data/数字经济对区域碳排放强度的影响效应及作用机制_谢云飞.dta",
+      "split_cluster": "holdout",
+      "bytes": 70259,
+      "sha256": "f2ea821d586e17f0126df6e94a32a5a0e05ad6f3c4e153aaa34474ee7910740c"
+    },
+    "数字经济测算指标（1990-2021年）.xlsx": {
+      "rel_path_from_repo": "data/数字经济测算指标（1990-2021年）.xlsx",
+      "split_cluster": "core",
+      "bytes": 141107,
+      "sha256": "552b8f81ba7431f443a9d2553c62661b24a768ab5f9f33d7b68cd810d2a34f12"
+    },
+    "新质生产力指数指标构建体系05-21年.xlsx": {
+      "rel_path_from_repo": "data/新质生产力指数指标构建体系05-21年.xlsx",
+      "split_cluster": "dev",
+      "bytes": 197765,
+      "sha256": "9294fa776aebf73834da56740b65d57d5fcc214bbac11386b1dbbeab3f375004"
+    },
+    "新质生产力数据Excel版本.xlsx": {
+      "rel_path_from_repo": "data/新质生产力数据Excel版本.xlsx",
+      "split_cluster": "core",
+      "bytes": 64102,
+      "sha256": "782144858c07786506a0a9ec4a910c9186ca5812d9e78851a78f46d6c1cf6b5d"
+    },
+    "最终结果-突破性和渐进性创新.xlsx": {
+      "rel_path_from_repo": "data/最终结果-突破性和渐进性创新.xlsx",
+      "split_cluster": "holdout",
+      "bytes": 8277741,
+      "sha256": "0d2afb4f8a1ffeb514d073e8c2cc5a63f4eebfc4129a877393f91de56b23d3f2"
+    },
+    "每百人新创企业数2000-2021.xlsx": {
+      "rel_path_from_repo": "data/每百人新创企业数2000-2021.xlsx",
+      "split_cluster": "core",
+      "bytes": 305743,
+      "sha256": "d0dc05732488e43d5c62d3654af4fec81eb7894c3826e4ca4a0a220a83662a2d"
+    },
+    "环保词频和-地级市.xlsx": {
+      "rel_path_from_repo": "data/环保词频和-地级市.xlsx",
+      "split_cluster": "holdout",
+      "bytes": 1313828,
+      "sha256": "1692a4d79136b7dc4edc3f7abf09d1bf590806fee72618e529574d4092aa85f6"
+    },
+    "计算用数据.xlsx": {
+      "rel_path_from_repo": "data/计算用数据.xlsx",
+      "split_cluster": "core",
+      "bytes": 168003,
+      "sha256": "c77eb2e6876059abd673ab17c75ef62bd2cf170615d210b7163a01a4c41d2ea9"
+    }
+  }
+}

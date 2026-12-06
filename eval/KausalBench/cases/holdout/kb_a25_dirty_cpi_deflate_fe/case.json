@@ -1,0 +1,47 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_a25_dirty_cpi_deflate_fe",
+  "legacy_id": null,
+  "module": "A",
+  "data_source": "public-synth",
+  "split": "holdout",
+  "canary": false,
+  "title": "哨兵值清洗、元/万元量纲跳变统一与 CPI 平减双向固定效应回归",
+  "methods": [
+    "twfe_feols",
+    "sentinel_unit_cpi_cleaning"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "dirty_unit_sentinel_cpi_xlsx",
+      "path": "datasets/public-synth/dirty_unit_sentinel_cpi.xlsx",
+      "sha256": "51891d00776382d539ae7b3886769ce53f35b6c5a9f53633047f1566268262de",
+      "read_spec": {
+        "sheet": "Sheet1",
+        "headerRows": 1
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "单位|元|万元|CPI",
+        "answer": "先将 -9999、'—'、'暂无' 设为缺失，再按 unit_note 将「元」除以 10000 统一为「万元」，最后除以 (cpi_base2014 / 100) 平减得到 2014 年不变价实际值。"
+      },
+      {
+        "match": "固定效应|聚类",
+        "answer": "控制 city_id 与 year 双向固定效应，标准误按 city_id 聚类。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/holdout/kb_a25_dirty_cpi_deflate_fe/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

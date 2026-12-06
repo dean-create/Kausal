@@ -1,0 +1,87 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_a24_csmar_parent_vs_cons_trap",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 480,
+    "nobs_tolerance": 0,
+    "clusters": 80
+  },
+  "targets": [
+    {
+      "name": "x",
+      "metric": "coef",
+      "value": 0.8550679215279641,
+      "se": 0.012396325192512728,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "size",
+      "metric": "coef",
+      "value": 0.3097317519536296,
+      "se": 0.013264470201799158,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "sample_lineage": [
+    {
+      "step": "parsed_data_rows",
+      "nobs": 840,
+      "tol": 0
+    },
+    {
+      "step": "annual_1231_only",
+      "nobs": 648,
+      "tol": 0
+    },
+    {
+      "step": "annual_consolidated_A",
+      "nobs": 480,
+      "tol": 0
+    },
+    {
+      "step": "estimation_sample",
+      "nobs": 480,
+      "tol": 0
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "csmar_header_footer_cleaned",
+    "typrep_a_filtered",
+    "cluster_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "keep_parent_and_quarterly",
+      "label": "未过滤母公司报表(B)与季报(06-30/09-30)直接回归",
+      "metric": "coef",
+      "target_name": "x",
+      "naive_value": 0.6867169816263564,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "keep_parent_b_reports",
+      "label": "仅按 12-31 过滤年报但未剔除母公司报表(Typrep=B)",
+      "metric": "coef",
+      "target_name": "x",
+      "naive_value": 0.7837448628360371,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 1.1102230246251565e-16,
+    "max_rel_diff": 3.5844662925981497e-16
+  }
+}

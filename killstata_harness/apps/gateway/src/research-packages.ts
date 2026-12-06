@@ -49,7 +49,7 @@ const FALLBACK_CORE_LOCKED_PACKAGES: Readonly<Record<string, string>> = {
   scipy: "1.18.1",
   statsmodels: "0.15.0",
   linearmodels: "7.0",
-  pyfixest: "0.60.0",
+  pyfixest: "0.70.0",
   rdrobust: "2.0.0",
   matplotlib: "3.11.1",
   "scikit-learn": "1.9.0",
@@ -57,6 +57,11 @@ const FALLBACK_CORE_LOCKED_PACKAGES: Readonly<Record<string, string>> = {
   xlrd: "2.0.2",
   pyarrow: "25.0.1",
   "python-docx": "1.2.0",
+  duckdb: "2.0.1",
+  pyreadstat: "1.3.8",
+  pypdf: "7.2.0",
+  "charset-normalizer": "3.5.3",
+  statspai: "1.47.0",
 }
 
 const CORE_ENGINE_PACKAGE = "killstata-econometrics-engine"
@@ -69,6 +74,7 @@ const CORE_TOP_LEVEL_MODULES = new Set([
   "statsmodels",
   "linearmodels",
   "pyfixest",
+  "within",
   "rdrobust",
   "matplotlib",
   "sklearn",
@@ -76,12 +82,45 @@ const CORE_TOP_LEVEL_MODULES = new Set([
   "xlrd",
   "pyarrow",
   "docx",
+  "duckdb",
+  "pyreadstat",
+  "pypdf",
+  "charset_normalizer",
+  "statspai",
 ])
+
+export const BUILTIN_OVERLAP_PACKAGE_HINTS: Readonly<Record<string, string>> = {
+  doubleml: "sp.dml",
+  econml: "sp.dml / sp.causal_forest",
+  causalml: "sp.causal_forest / sp.meta_learner",
+  causalimpact: "sp.causal_impact",
+  pycausalimpact: "sp.causal_impact",
+  tfcausalimpact: "sp.causal_impact",
+  spreg: "sp.sar / sp.sem / sp.sdm",
+  pysal: "sp.sar / sp.sem / sp.sdm",
+  csdid: "sp.csdid",
+  synthdid: "sp.sdid",
+}
+
+export function findBuiltinPackageHints(canonicalNames: string[]): { pkg: string; builtin: string }[] {
+  const hints: { pkg: string; builtin: string }[] = []
+  const seen = new Set<string>()
+  for (const name of canonicalNames) {
+    const key = canonicalizePackageName(name)
+    if (seen.has(key)) continue
+    const builtin = BUILTIN_OVERLAP_PACKAGE_HINTS[key]
+    if (builtin) {
+      seen.add(key)
+      hints.push({ pkg: key, builtin })
+    }
+  }
+  return hints
+}
 
 export const packagesToolSpec = {
   name: "research_packages",
   description:
-    "查看或安装当前工作区隔离目录 pydeps/ 中的 Python 扩展包。先调用 list 查看预装核心包与工作区已安装扩展包；仅在核心包缺少所需方法库时调用 install（单次最多 5 个合法 PyPI 包名或 == 精确版本，须经用户批准，严禁修改基础 venv 或通过 shell 运行 pip/uv）。",
+    "查看或安装当前工作区隔离目录 pydeps/ 中的 Python 扩展包。安装前请先调用 research_inspect(action=\"methods\", query=...) 核查内置 statspai/自研引擎是否已提供该方法，并调用 list 查看预装核心包与工作区已安装扩展包；仅在核心库确实缺少所需方法库时调用 install（单次最多 5 个合法 PyPI 包名或 == 精确版本，须经用户批准，严禁修改基础 venv 或通过 shell 运行 pip/uv）。",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -156,7 +195,7 @@ export function canonicalizePackageName(name: string): string {
   return name.trim().replace(/[-_.]+/g, "-").toLowerCase()
 }
 
-function readLockedCorePackages(engineDir: string): Record<string, string> {
+export function readLockedCorePackages(engineDir: string): Record<string, string> {
   const lockPath = path.join(engineDir, "requirements.lock")
   const out: Record<string, string> = {}
   try {
@@ -510,7 +549,7 @@ export function createResearchPackagesHandler(opts: {
     typeof opts.workspace === "function" ? opts.workspace(workspaceId) : opts.workspace
 
   const coreLocked = readLockedCorePackages(opts.engineDir)
-  const staticProtected = new Set<string>([CORE_ENGINE_PACKAGE, ...Object.keys(coreLocked)])
+  const staticProtected = new Set<string>([CORE_ENGINE_PACKAGE, "within-py", "within", ...Object.keys(coreLocked)])
 
   const list = (workspaceId: string): ResearchPackagesListResult => {
     const w = resolveWorkspace(workspaceId)

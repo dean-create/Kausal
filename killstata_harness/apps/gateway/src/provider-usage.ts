@@ -160,4 +160,36 @@ export class ProviderUsageJournal {
     const source = turn.total !== null || cumulative.total !== null ? "provider_reported" : "unknown"
     return { source, turnId, turn, cumulative, complete: source === "provider_reported" && document.state.fresh && requests.every((r) => r.status === "known") }
   }
+  turnConsumptions(threadId: string): Record<string, { input: number | null; output: number | null; total: number | null; cachedInput: number | null; reasoningTokens: number | null; partial?: boolean; source: "provider_reported" | "unknown" }> {
+    const document = this.load(threadId)
+    if (!document || document.state.gap) return {}
+    const requests = [...document.state.requests.values()]
+    const turnIds = new Set<string>(document.state.turns)
+    for (const r of requests) turnIds.add(r.turnId)
+    const out: Record<string, { input: number | null; output: number | null; total: number | null; cachedInput: number | null; reasoningTokens: number | null; partial?: boolean; source: "provider_reported" | "unknown" }> = {}
+    for (const tid of turnIds) {
+      const rows = requests.filter((r) => r.turnId === tid)
+      const covered = document.state.fresh || document.state.turns.has(tid)
+      const knownRows = rows.filter((r) => r.status === "known")
+      const hasUnknown = rows.length !== knownRows.length
+      if (!covered || knownRows.length === 0) {
+        out[tid] = { input: null, output: null, total: null, cachedInput: null, reasoningTokens: null, source: "unknown" }
+        continue
+      }
+      const values = knownRows.map((r) => r.usage!)
+      const sumKey = (key: "input" | "output" | "total") => values.reduce((n, v) => n + v[key], 0)
+      const input = sumKey("input")
+      const output = sumKey("output")
+      const total = sumKey("total")
+      if (total === 0 && input === 0 && output === 0) {
+        out[tid] = { input: null, output: null, total: null, cachedInput: null, reasoningTokens: null, source: "unknown" }
+        continue
+      }
+      const cachedInput = values.every((v) => v.cachedInput !== null) ? values.reduce((n, v) => n + v.cachedInput!, 0) : null
+      const reasoningTokens = values.every((v) => v.reasoningOutput !== null) ? values.reduce((n, v) => n + v.reasoningOutput!, 0) : null
+      check([input, output, total].every(uint) && (cachedInput === null || uint(cachedInput)) && (reasoningTokens === null || uint(reasoningTokens)))
+      out[tid] = { input, output, total, cachedInput, reasoningTokens, ...(hasUnknown ? { partial: true } : {}), source: "provider_reported" }
+    }
+    return out
+  }
 }

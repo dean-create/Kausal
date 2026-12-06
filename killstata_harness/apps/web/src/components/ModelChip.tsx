@@ -1,10 +1,11 @@
-import { Check, ChevronRight, ChevronUp, Cpu, Pencil } from "lucide-react"
+import { Check, ChevronRight, ChevronUp, Pencil } from "lucide-react"
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { DEFAULT_CONTEXT_WINDOW_PRESET, type ModelProtocol, type ReasoningEffort } from "../../../../packages/contract/src"
-import { api, type ProviderView, type SettingsView, type TestResult } from "../api"
+import { api, isDemoReadOnly, type ProviderView, type SettingsView, type TestResult } from "../api"
 import { saveModelPref, setPrefs, tr, useLang, usePrefs } from "../prefs"
-import { openSettings, refreshHealth, useStore } from "../store"
+import { fail, openSettings, refreshHealth, switchThreadModel, useStore } from "../store"
+import { inferProviderFromModel, ProviderLogo } from "./ProviderLogos"
 import {
   contextOptionsForModel,
   effectiveContextWindow,
@@ -246,9 +247,12 @@ export function ContextWindowRing() {
 export function ModelChip() {
   const lang = useLang()
   const modelPrefs = usePrefs((p) => p.modelPrefs)
-  const model = useStore((s) => s.health?.model)
-  const modelName = useStore((s) => s.health?.modelName)
-  const configured = useStore((s) => s.health?.modelConfigured)
+  const model = useStore((s) => s?.health?.model)
+  const modelName = useStore((s) => s?.health?.modelName)
+  const healthProvider = useStore((s) => s?.health?.provider)
+  const configured = useStore((s) => s?.health?.modelConfigured)
+  const threadId = useStore((s) => s?.threadId)
+  const waiting = useStore((s) => !!s?.threadId && (s?.pending ?? []).some((p) => p.threadId === s.threadId))
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -290,7 +294,7 @@ export function ModelChip() {
 
   useLayoutEffect(() => {
     if (open) measureAnchor()
-  }, [open, wide, measureAnchor])
+  }, [open, measureAnchor])
 
   useEffect(() => {
     if (!open) {
@@ -340,6 +344,16 @@ export function ModelChip() {
       window.removeEventListener("scroll", measureAnchor, true)
     }
   }, [open, measureAnchor])
+
+  useEffect(() => {
+    const onOpenPicker = () => {
+      if (!configured) { setPrefs({ settingsTab: "model" }); openSettings(); return }
+      measureAnchor()
+      setOpen(true)
+    }
+    window.addEventListener("ks-open-model-picker", onOpenPicker)
+    return () => window.removeEventListener("ks-open-model-picker", onOpenPicker)
+  }, [configured, measureAnchor])
 
   if (!label) return null
 
@@ -435,18 +449,32 @@ export function ModelChip() {
     const nextWindow = resolveWindowFor(p, item, false)
     try {
       rememberCurrentModel(view)
-      await api.saveSettings({
-        provider: p.id,
-        model: item.id,
-        modelName: item.name,
-        region: sameProvider ? view.region : p.regions?.[0]?.id,
-        baseURL: sameProvider ? view.baseURL : undefined,
-        protocol: sameProvider ? view.protocol : p.defaultProtocol,
-        reasoningEffort: nextEffort,
-        contextWindowLimit: nextWindow,
-        modelInfo: pickModelDeclaration(item),
-      })
-      await refreshHealth()
+      if (waiting && threadId) {
+        await switchThreadModel(threadId, {
+          provider: p.id,
+          model: item.id,
+          modelName: item.name,
+          region: sameProvider ? view.region : p.regions?.[0]?.id,
+          baseURL: sameProvider ? view.baseURL : undefined,
+          protocol: sameProvider ? view.protocol : p.defaultProtocol,
+          reasoningEffort: nextEffort,
+          modelInfo: pickModelDeclaration(item),
+        })
+        saveModelPref(`${p.id}:${item.id}`, { reasoningEffort: nextEffort })
+      } else {
+        await api.saveSettings({
+          provider: p.id,
+          model: item.id,
+          modelName: item.name,
+          region: sameProvider ? view.region : p.regions?.[0]?.id,
+          baseURL: sameProvider ? view.baseURL : undefined,
+          protocol: sameProvider ? view.protocol : p.defaultProtocol,
+          reasoningEffort: nextEffort,
+          contextWindowLimit: nextWindow,
+          modelInfo: pickModelDeclaration(item),
+        })
+        await refreshHealth()
+      }
       if (gen === reqGen.current) setOpen(false)
     } catch (e) {
       if (gen === reqGen.current) setError((e as Error).message)
@@ -468,25 +496,52 @@ export function ModelChip() {
     const key = `${p.id}:${item.id}`
     try {
       if (!sameModel) rememberCurrentModel(view)
-      const next = sameModel
-        ? await api.saveSettings(patch)
-        : await api.saveSettings({
-            provider: p.id,
-            model: item.id,
-            modelName: item.name,
-            region: sameProvider ? view.region : p.regions?.[0]?.id,
-            baseURL: sameProvider ? view.baseURL : undefined,
-            protocol: sameProvider ? view.protocol : p.defaultProtocol,
-            reasoningEffort: patch.reasoningEffort !== undefined ? patch.reasoningEffort : resolveEffortFor(p, item, false),
-            contextWindowLimit: patch.contextWindowLimit !== undefined ? patch.contextWindowLimit : resolveWindowFor(p, item, false),
-            modelInfo: pickModelDeclaration(item),
-          })
+      let next: SettingsView
+      if (waiting && threadId && patch.contextWindowLimit === undefined) {
+        const eff = patch.reasoningEffort !== undefined ? patch.reasoningEffort : resolveEffortFor(p, item, false)
+        const sw = sameModel
+          ? await switchThreadModel(threadId, { reasoningEffort: eff })
+          : await switchThreadModel(threadId, {
+              provider: p.id,
+              model: item.id,
+              modelName: item.name,
+              region: sameProvider ? view.region : p.regions?.[0]?.id,
+              baseURL: sameProvider ? view.baseURL : undefined,
+              protocol: sameProvider ? view.protocol : p.defaultProtocol,
+              reasoningEffort: eff,
+              modelInfo: pickModelDeclaration(item),
+            })
+        next = {
+          ...view,
+          provider: sw?.provider ?? p.id,
+          model: sw?.model ?? item.id,
+          modelName: item.name,
+          region: sameProvider ? view.region : (p.regions?.[0]?.id ?? view.region),
+          protocol: sameProvider ? view.protocol : p.defaultProtocol,
+          reasoningEffort: sw?.reasoningEffort ?? eff,
+          modelInfo: pickModelDeclaration(item),
+        }
+      } else {
+        next = sameModel
+          ? await api.saveSettings(patch)
+          : await api.saveSettings({
+              provider: p.id,
+              model: item.id,
+              modelName: item.name,
+              region: sameProvider ? view.region : p.regions?.[0]?.id,
+              baseURL: sameProvider ? view.baseURL : undefined,
+              protocol: sameProvider ? view.protocol : p.defaultProtocol,
+              reasoningEffort: patch.reasoningEffort !== undefined ? patch.reasoningEffort : resolveEffortFor(p, item, false),
+              contextWindowLimit: patch.contextWindowLimit !== undefined ? patch.contextWindowLimit : resolveWindowFor(p, item, false),
+              modelInfo: pickModelDeclaration(item),
+            })
+        await refreshHealth()
+      }
       saveModelPref(key, patch)
       if (gen === reqGen.current) {
         setView(next)
         setHovered({ providerId: p.id, modelId: item.id })
       }
-      await refreshHealth()
     } catch (e) {
       if (gen === reqGen.current) setError((e as Error).message)
     } finally {
@@ -751,13 +806,286 @@ export function ModelChip() {
         onClick={toggle}
         className={`flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2.5 text-[13px] transition-colors ${open ? "border-line-strong bg-hover text-ink" : "border-line/80 bg-sunk/70 text-soft hover:border-line-strong hover:bg-hover hover:text-ink"}`}
       >
-        <Cpu size={13} aria-hidden className="shrink-0 text-accent" />
+        <ProviderLogo id={view?.provider ?? healthProvider ?? inferProviderFromModel(model)} size={14} />
         <span className="num min-w-0 truncate font-medium">{label}</span>
         <ChevronUp size={13} aria-hidden className={`shrink-0 text-mute transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && liveAlert ? <div role="alert" className="sr-only">{liveAlert}</div> : null}
 
+      {menuNode ? (typeof document !== "undefined" ? createPortal(menuNode, document.body) : menuNode) : null}
+    </div>
+  )
+}
+
+/** 提问与主规格等待确认期间的精简切模与思考强度控件（严格走 PUT /api/workspaces/:id/threads/:tid/model）。 */
+export function ThreadModelSwitcher({ threadId }: { threadId: string }) {
+  const lang = useLang()
+  const modelPrefs = usePrefs((p) => p.modelPrefs)
+  const workspaceId = useStore((s) => s?.workspaceId)
+  const readOnlyDemo = useStore((s) => !!s?.readOnlyDemo)
+  const health = useStore((s) => s?.health)
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+  const [view, setView] = useState<SettingsView>()
+  const [catalogs, setCatalogs] = useState<Record<string, TestResult>>({})
+  const [anchor, setAnchor] = useState<{ left: number; bottom: number; maxHeight: number }>({ left: 12, bottom: 64, maxHeight: 340 })
+  const wrap = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const reqGen = useRef(0)
+  const aliveRef = useRef(true)
+  useEffect(() => {
+    aliveRef.current = true
+    return () => { aliveRef.current = false }
+  }, [])
+
+  const label = health?.modelName || health?.model
+  const configured = !!health?.modelConfigured
+
+  const measureAnchor = useCallback(() => {
+    if (typeof window === "undefined") return
+    const vw = (typeof document !== "undefined" && document.documentElement.clientWidth) || window.innerWidth
+    const rect = trigger.current?.getBoundingClientRect()
+    if (!rect) return
+    const menuW = Math.min(288, vw - 24)
+    const bottom = Math.max(12, Math.round(window.innerHeight - rect.top + 8))
+    const maxHeight = Math.max(180, Math.min(360, Math.round(rect.top - 20)))
+    const left = Math.max(12, Math.min(Math.round(rect.left), Math.max(12, vw - menuW - 12)))
+    setAnchor({ left, bottom, maxHeight })
+  }, [])
+
+  useLayoutEffect(() => {
+    if (open) measureAnchor()
+  }, [open, measureAnchor])
+
+  useEffect(() => {
+    if (!open) {
+      reqGen.current++
+      return
+    }
+    let cancelled = false
+    const gen = ++reqGen.current
+    setView(undefined); setCatalogs({}); setLoading(true); setError("")
+    void api.settings().then((v) => {
+      if (cancelled || gen !== reqGen.current) return
+      setView(v)
+      const activeFirst = v.providers.filter((p) => p.configured).sort((a, b) => (a.id === v.provider ? -1 : b.id === v.provider ? 1 : 0))
+      if (!activeFirst.length) { setLoading(false); return }
+      return Promise.all(activeFirst.map(async (p) => {
+        try {
+          const r = await api.models(p.id)
+          if (!cancelled && gen === reqGen.current) setCatalogs((prev) => ({ ...prev, [p.id]: r }))
+        } catch (e) {
+          if (!cancelled && gen === reqGen.current) setCatalogs((prev) => ({ ...prev, [p.id]: { ok: false, error: (e as Error).message } }))
+        }
+      })).finally(() => { if (!cancelled && gen === reqGen.current) setLoading(false) })
+    }).catch((e) => { if (!cancelled && gen === reqGen.current) { setError((e as Error).message); setLoading(false) } })
+
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); trigger.current?.focus() } }
+    const onPointer = (e: PointerEvent) => {
+      const t = e.target as Node
+      if (!wrap.current?.contains(t) && !menuRef.current?.contains(t)) setOpen(false)
+    }
+    window.addEventListener("keydown", onKey, true)
+    window.addEventListener("pointerdown", onPointer)
+    window.addEventListener("resize", measureAnchor)
+    window.addEventListener("scroll", measureAnchor, true)
+    return () => {
+      cancelled = true
+      reqGen.current++
+      window.removeEventListener("keydown", onKey, true)
+      window.removeEventListener("pointerdown", onPointer)
+      window.removeEventListener("resize", measureAnchor)
+      window.removeEventListener("scroll", measureAnchor, true)
+    }
+  }, [open, measureAnchor])
+
+  if (readOnlyDemo || isDemoReadOnly() || !workspaceId || !threadId || !configured || !label) return null
+
+  const connected = view?.providers.filter((p) => p.configured).sort((a, b) => (a.id === view.provider ? -1 : b.id === view.provider ? 1 : 0)) ?? []
+  const listForProvider = (p: ProviderView): ChipMenuModel[] => {
+    const res = catalogs[p.id]
+    const list: ChipMenuModel[] = res?.ok ? [...(res.models ?? [])] : []
+    if (p.id === view?.provider && view.model && !loading && !list.some((m) => m.id === view.model)) {
+      list.unshift({
+        id: view.model,
+        name: view.modelName || view.model,
+        contextWindow: view.modelInfo?.contextWindow ?? null,
+        images: view.modelInfo?.images ?? null,
+        maxOutputTokens: view.modelInfo?.maxOutputTokens,
+        supportedEfforts: view.modelInfo?.supportedEfforts,
+        defaultEffort: view.modelInfo?.defaultEffort,
+      })
+    }
+    return list
+  }
+
+  const activeProvider = view?.providers.find((p) => p.id === view.provider)
+  const activeModel: ChipMenuModel | undefined = view
+    ? (catalogs[view.provider]?.models?.find((m) => m.id === view.model) ?? {
+        id: view.model,
+        name: view.modelName || view.model,
+        contextWindow: view.modelInfo?.contextWindow ?? null,
+        images: view.modelInfo?.images ?? null,
+        maxOutputTokens: view.modelInfo?.maxOutputTokens,
+        supportedEfforts: view.modelInfo?.supportedEfforts,
+        defaultEffort: view.modelInfo?.defaultEffort,
+      })
+    : undefined
+  const activeProto: ModelProtocol = view?.protocol ?? activeProvider?.defaultProtocol ?? "openai-completions"
+  const activeEffortMeta = activeProvider && activeModel
+    ? effortOptionsForModel(activeProvider, activeModel, lang, activeProto)
+    : { supported: false, choices: [], defaultValue: null }
+  const activeEffortVal = view?.reasoningEffort ?? health?.reasoningEffort ?? activeEffortMeta.defaultValue
+
+  const switchToModel = async (p: ProviderView, item: ChipMenuModel) => {
+    if (!view || saving) return
+    const gen = ++reqGen.current
+    setSaving(true); setError("")
+    const sameProvider = p.id === view.provider
+    const meta = effortOptionsForModel(p, item, lang, sameProvider ? activeProto : (p.defaultProtocol ?? "openai-completions"))
+    const saved = modelPrefs[`${p.id}:${item.id}`]
+    const nextEffort = !meta.supported
+      ? null
+      : saved && saved.reasoningEffort !== undefined && meta.choices.some((c) => c.value === saved.reasoningEffort)
+        ? saved.reasoningEffort
+        : meta.defaultValue
+    try {
+      const sw = await switchThreadModel(threadId, {
+        provider: p.id,
+        model: item.id,
+        modelName: item.name,
+        region: sameProvider ? view.region : p.regions?.[0]?.id,
+        baseURL: sameProvider ? view.baseURL : undefined,
+        protocol: sameProvider ? view.protocol : p.defaultProtocol,
+        reasoningEffort: nextEffort,
+        modelInfo: pickModelDeclaration(item),
+      })
+      saveModelPref(`${p.id}:${item.id}`, { reasoningEffort: nextEffort })
+      if (aliveRef.current && gen === reqGen.current) {
+        setView({
+          ...view,
+          provider: sw?.provider ?? p.id,
+          model: sw?.model ?? item.id,
+          modelName: item.name,
+          region: sameProvider ? view.region : (p.regions?.[0]?.id ?? view.region),
+          protocol: sameProvider ? view.protocol : p.defaultProtocol,
+          reasoningEffort: sw?.reasoningEffort ?? nextEffort,
+          modelInfo: pickModelDeclaration(item),
+        })
+      }
+    } catch (e) {
+      if (!aliveRef.current) fail(e)
+      else if (gen === reqGen.current) setError((e as Error).message)
+    } finally {
+      if (aliveRef.current && gen === reqGen.current) setSaving(false)
+    }
+  }
+
+  const switchEffort = async (effort: ReasoningEffort | null) => {
+    if (!view || saving) return
+    const gen = ++reqGen.current
+    setSaving(true); setError("")
+    try {
+      const sw = await switchThreadModel(threadId, { reasoningEffort: effort })
+      saveModelPref(`${view.provider}:${view.model}`, { reasoningEffort: effort })
+      if (aliveRef.current && gen === reqGen.current) {
+        setView({ ...view, reasoningEffort: sw?.reasoningEffort ?? effort })
+      }
+    } catch (e) {
+      if (!aliveRef.current) fail(e)
+      else if (gen === reqGen.current) setError((e as Error).message)
+    } finally {
+      if (aliveRef.current && gen === reqGen.current) setSaving(false)
+    }
+  }
+
+  const menuNode = open ? (
+    <div
+      ref={menuRef}
+      style={{ left: anchor.left, bottom: anchor.bottom, maxHeight: anchor.maxHeight }}
+      className="rise thin-scroll fixed z-30 w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-card p-2 shadow-pop"
+    >
+      <div role="menu" aria-label="等待期切换模型与思考强度">
+        <div role="none" className="space-y-1">
+          {connected.map((p) => {
+            const list = listForProvider(p)
+            if (!list.length) return null
+            return (
+              <div key={p.id} role="group" aria-label={p.name}>
+                {connected.length > 1 ? <p role="presentation" className="px-2 pt-1 pb-0.5 text-[11px] font-medium text-mute">{p.name}</p> : null}
+                {list.map((m) => {
+                  const active = p.id === view?.provider && m.id === view.model
+                  return (
+                    <button
+                      key={`${p.id}:${m.id}`}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      disabled={saving}
+                      onClick={() => void switchToModel(p, m)}
+                      className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors disabled:opacity-50 ${active ? "bg-accent-soft/60 font-medium text-ink" : "text-soft hover:bg-hover hover:text-ink"}`}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                      {active ? <Check size={13} aria-hidden className="shrink-0 text-accent" /> : null}
+                    </button>
+                  )
+                })}
+              </div>
+            )
+          })}
+          {loading ? <p role="presentation" className="px-2 py-1.5 text-[11.5px] text-mute">{tr(lang, "正在读取模型列表…", "Loading models…")}</p> : null}
+        </div>
+
+        {activeEffortMeta.supported ? (
+          <div role="group" aria-label={tr(lang, "思考强度", "Thinking")} className="mt-2 border-t border-line pt-2">
+            <p role="presentation" className="mb-1.5 px-1 text-[11px] font-medium text-mute">{tr(lang, "思考强度", "Thinking")}</p>
+            <div role="none" className="flex flex-wrap gap-1">
+              {activeEffortMeta.choices.map((opt) => {
+                const active = activeEffortVal === opt.value
+                return (
+                  <button
+                    key={opt.value ?? "default"}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    disabled={saving}
+                    onClick={() => void switchEffort(opt.value)}
+                    className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-50 ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-sunk text-soft hover:text-ink"}`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {error ? <p role="alert" className="mt-2 break-words [overflow-wrap:anywhere] px-1 text-[11px] text-danger">{error}</p> : null}
+    </div>
+  ) : null
+
+  return (
+    <div ref={wrap} className="relative flex min-w-0 shrink">
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`等待期切换模型：${label}`}
+        title={tr(lang, "等待期切换模型与思考强度", "Switch model or thinking effort")}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex h-7 max-w-[14rem] min-w-0 items-center gap-1.5 rounded-lg border border-line/80 bg-sunk/80 px-2 text-xs text-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
+      >
+        <ProviderLogo id={view?.provider ?? health?.provider ?? inferProviderFromModel(health?.model)} size={13} />
+        <span className="num min-w-0 truncate font-medium">{label}</span>
+        {health?.reasoningEffort ? <span className="hidden shrink-0 rounded bg-card px-1 py-px text-[10px] text-mute sm:inline">{effortLabel(health.reasoningEffort, lang)}</span> : null}
+        <ChevronUp size={12} aria-hidden className={`shrink-0 text-mute transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
       {menuNode ? (typeof document !== "undefined" ? createPortal(menuNode, document.body) : menuNode) : null}
     </div>
   )

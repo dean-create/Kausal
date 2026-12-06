@@ -208,4 +208,73 @@ describe("usage snapshot：保留坏历史且不影响研究", () => {
     expect(() => expect(store.beginTurn("t1", "u1", timing())).toBe(true)).not.toThrow()
     expect(JSON.parse(readFileSync(file(root), "utf8")).revision).toBe(1)
   })
+  test("多回合遥测保留历史回合耗时、token 与 reasoningTokens 并在损坏 turns 时拒绝伪造", () => {
+    const { root, store } = started()
+    expect(store.updateTiming("t1", timing("u1", { phase: "ended", phaseSince: null, activeMs: 1200, waitingMs: 300, observedAt: 2500 }))).toBe(true)
+    expect(store.beginTurn("t1", "u2", timing("u2", { startedAt: 3000, phaseSince: 3000, activeMs: 0, waitingMs: 0, observedAt: 3000 }))).toBe(true)
+    expect(store.updateTiming("t1", timing("u2", { phase: "ended", phaseSince: null, activeMs: 850, waitingMs: 0, observedAt: 3850 }))).toBe(true)
+    const snap = store.read("t1")!
+    expect(snap.turns).toHaveLength(2)
+    expect(snap.turns![0]).toMatchObject({ turnId: "u1", phase: "ended", elapsedMs: 1200, activeMs: 1200, waitingMs: 300 })
+    expect(snap.turns![1]).toMatchObject({ turnId: "u2", phase: "ended", elapsedMs: 850, activeMs: 850, waitingMs: 0 })
+    expect(store.readTurnTelemetry("t1").u1?.elapsedMs).toBe(1200)
+    expect(store.readTurnTelemetry("t1").u2?.elapsedMs).toBe(850)
+
+    const disk = JSON.parse(readFileSync(file(root), "utf8"))
+    disk.turns[0].source = "unknown"
+    disk.turns[0].totalTokens = 999
+    writeFileSync(file(root), JSON.stringify(disk))
+    expect(new UsageStore(root).read("t1")!.availability).toBe("unavailable")
+  })
+  test("reconcileTurns 在降级为 unknown 或 reasoningTokens=null 时清除旧 reasoningTokens，不损坏快照", () => {
+    const { root, store } = started()
+    const meta1 = {
+      requestId: "req-1",
+      threadId: "t1",
+      turnId: "u1",
+      model: "deepseek-reasoner",
+      endpointId: "endpoint:" + "a".repeat(64),
+      inputBytes: 120,
+      maxOutputTokens: 4096,
+      startedAt: 1100,
+    }
+    expect(store.requestStarted(meta1)).toBe(true)
+    expect(store.requestFinished(meta1, {
+      outcome: "completed",
+      rawUsage: {
+        prompt_tokens: 100,
+        completion_tokens: 40,
+        total_tokens: 140,
+        completion_tokens_details: { reasoning_tokens: 25 },
+      },
+    })).toBe(true)
+    const afterReasoning = store.read("t1")!
+    expect(afterReasoning.turns?.[0]?.reasoningTokens).toBe(25)
+    expect(afterReasoning.turns?.[0]?.source).toBe("provider_reported")
+
+    // 同回合出现第二个未知用量请求：turnTelemetry 保留已结算下界并标 partial=true，严格 consumption 降为 unknown
+    const meta2 = { ...meta1, requestId: "req-2", startedAt: 1200 }
+    expect(store.requestStarted(meta2)).toBe(true)
+    expect(store.requestFinished(meta2, { outcome: "unknown", reason: "stream_error" })).toBe(true)
+    const afterPartial = store.read("t1")!
+    expect(afterPartial.availability).toBe("available")
+    expect(afterPartial.consumption.complete).toBe(false)
+    expect(afterPartial.turns?.[0]?.source).toBe("provider_reported")
+    expect(afterPartial.turns?.[0]?.partial).toBe(true)
+
+    // 标记覆盖缺口导致降级为 unknown：不得保留旧数字 reasoningTokens 或 partial
+    expect(store.markCoverageGap("t1")).toBe(true)
+    const afterUnknown = store.read("t1")!
+    expect(afterUnknown.availability).toBe("available")
+    expect(afterUnknown.turns?.[0]?.source).toBe("unknown")
+    expect(afterUnknown.turns?.[0]?.reasoningTokens).toBeUndefined()
+    expect(afterUnknown.turns?.[0]?.partial).toBeUndefined()
+
+    // 重新从磁盘加载必须保持 available，不得因残留 reasoningTokens 损坏
+    const reloaded = new UsageStore(root).read("t1")!
+    expect(reloaded.availability).toBe("available")
+    expect(reloaded.turns?.[0]?.source).toBe("unknown")
+    expect(reloaded.turns?.[0]?.reasoningTokens).toBeUndefined()
+    expect(reloaded.turns?.[0]?.partial).toBeUndefined()
+  })
 })

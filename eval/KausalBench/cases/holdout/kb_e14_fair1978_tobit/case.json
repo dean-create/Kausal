@@ -1,0 +1,40 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_e14_fair1978_tobit",
+  "legacy_id": null,
+  "module": "E",
+  "data_source": "public-classic",
+  "split": "holdout",
+  "canary": false,
+  "title": "Fair (1978, JPE) 婚外情时间左删失归并 Tobit 经典复现",
+  "methods": [
+    "tobit_mle",
+    "paper_replication"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "fair_csv",
+      "path": "datasets/public-classic/fair.csv",
+      "sha256": "676760f996c29de72f72b023086f4888f5edc9c939153ca3823a789a9b5e4903",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "Tobit|删失|变量",
+        "answer": "在左删失阈值 0 处估计高斯 Tobit 最大似然模型：affairs ~ rate_marriage + age + yrs_married + children + religious + educ + occupation + occupation_husb。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/holdout/kb_e14_fair1978_tobit/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

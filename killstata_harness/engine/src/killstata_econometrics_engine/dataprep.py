@@ -92,6 +92,33 @@ class DataChecks:
         self.periods.append(rec)
         return rec
 
+    def checked_merge(
+        self,
+        left: Any,
+        right: Any,
+        on: list[str],
+        *,
+        relationship: str = "one_to_one",
+        how: str = "inner",
+        flow: Any = None,
+        left_name: str = "左表",
+        right_name: str = "右表",
+        reason: str | None = None,
+    ):
+        """便捷实例方法：调用模块级 checked_merge 并自动将合并检查记录到当前 DataChecks。"""
+        return checked_merge(
+            left,
+            right,
+            on,
+            relationship=relationship,
+            how=how,
+            checks=self,
+            flow=flow,
+            left_name=left_name,
+            right_name=right_name,
+            reason=reason,
+        )
+
     def as_dict(self) -> dict[str, Any]:
         return {"schema": SCHEMA, "version": 1, "merges": self.merges, "variables": self.variables, "periods": self.periods}
 

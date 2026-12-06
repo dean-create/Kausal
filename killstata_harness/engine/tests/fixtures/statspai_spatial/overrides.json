@@ -1,0 +1,65 @@
+{
+  "methods": [
+    {
+      "id": "statspai_sdm",
+      "family": "spatial",
+      "familyLabel": "空间计量",
+      "fn": "sdm",
+      "companions": ["impacts", "moran"],
+      "label": "空间杜宾模型（SDM）",
+      "methodKind": "spatial",
+      "assumptions": [
+        "空间权重矩阵 W 外生给定且与样本行顺序严格一致，平稳性要求 |rho| < 1",
+        "结果变量与解释变量均可能存在空间溢出效应（包含 Wy 与 WX 项）",
+        "边际效应须经空间乘数矩阵分解为直接效应、间接（溢出）效应与总效应，而非直接解读回归系数"
+      ],
+      "requiredDiagnostics": ["moran_i", "impact_decomposition", "spatial_weights_sensitivity"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
+      "preferredImpl": "statspai.sdm",
+      "verifier": null,
+      "citation": "LeSage & Pace (2009), Introduction to Spatial Econometrics, CRC Press."
+    },
+    {
+      "id": "statspai_sar_gmm",
+      "family": "spatial",
+      "familyLabel": "空间计量",
+      "fn": "sar_gmm",
+      "companions": ["impacts", "moran"],
+      "label": "空间自回归两阶段最小二乘（SAR-GMM / 2SLS）",
+      "methodKind": "spatial",
+      "assumptions": [
+        "空间权重矩阵 W 外生给定，且空间滞后项 WX（及高阶滞后）作为 Wy 的有效工具变量",
+        "排除外生解释变量空间滞后直接进入结果方程（否则应考虑 SDM）",
+        "不依赖误差项正态分布假设，但在工具变量较弱时有限样本偏误增大"
+      ],
+      "requiredDiagnostics": ["moran_i", "impact_decomposition", "spatial_weights_sensitivity"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
+      "preferredImpl": "statspai.sar_gmm",
+      "verifier": null,
+      "citation": "Kelejian & Prucha (1998), Journal of Real Estate Finance and Economics 17(1), 99-121."
+    },
+    {
+      "id": "statspai_sem_gmm",
+      "family": "spatial",
+      "familyLabel": "空间计量",
+      "fn": "sem_gmm",
+      "companions": ["moran", "moran_residuals"],
+      "label": "空间误差广义矩估计（SEM-GMM）",
+      "methodKind": "spatial",
+      "assumptions": [
+        "空间相关性仅通过误差项传导（u = lambda W u + eps），不包含因变量空间滞后 Wy",
+        "空间权重矩阵 W 外生给定且满足平稳性条件 |lambda| < 1",
+        "一阶误差广义矩条件在无正态分布假设下可一致估计 lambda 与可行 GLS 系数"
+      ],
+      "requiredDiagnostics": ["moran_i", "spatial_weights_sensitivity"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
+      "preferredImpl": "statspai.sem_gmm",
+      "verifier": null,
+      "citation": "Kelejian & Prucha (1999), International Economic Review 40(2), 509-533."
+    }
+  ],
+  "violationTemplates": {}
+}

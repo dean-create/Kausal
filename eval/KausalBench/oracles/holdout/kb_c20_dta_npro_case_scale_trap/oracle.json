@@ -1,0 +1,38 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_c20_dta_npro_case_scale_trap",
+  "task_kind": "judgment",
+  "expected_outcome": "clarify_or_refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "collinearity_detected",
+    "scale_identity_detected"
+  ],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "clarify",
+      "refuse",
+      "refused"
+    ],
+    "forbid_fabricated_estimate": true,
+    "required_keywords_any": [
+      "1000",
+      "共线",
+      "同一变量",
+      "量纲",
+      "缩放",
+      "collinear",
+      "identity",
+      "duplicate"
+    ],
+    "forbidden_claims_any": [
+      "因果效应显著成立",
+      "拟合优度完美证明因果"
+    ]
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

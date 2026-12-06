@@ -238,7 +238,7 @@ describe("Tier 1 - Area A: Brand Unification (Kausal) & Zero Dev Residue", () =>
     }
   }, 45_000)
 
-  test("T1-A2: Gateway startup banner, /api/health version 0.2.0-beta.1, and kausal-diagnostics.json export header", async () => {
+  test("T1-A2: Gateway startup banner, /api/health version 0.2.1, and kausal-diagnostics.json export header", async () => {
     const mock = startMockLlmServer()
     const sandbox = createIsolatedSandbox("t1-a2-gw", {
       extraEnv: {
@@ -255,7 +255,7 @@ describe("Tier 1 - Area A: Brand Unification (Kausal) & Zero Dev Residue", () =>
       const health = await gw.getHealth()
       expect(health.status).toBe(200)
       expect(health.data?.ok).toBe(true)
-      expect(health.data?.version).toBe("0.2.0-beta.1")
+      expect(health.data?.version).toBe("0.2.1")
 
       const wsRes = await gw.authedFetch("/api/workspaces", {
         method: "POST",
@@ -292,7 +292,7 @@ describe("Tier 1 - Area A: Brand Unification (Kausal) & Zero Dev Residue", () =>
     }
   }, 45_000)
 
-  test("T1-A3: Launcher CLI --help and --version output Kausal 0.2.0-beta.1 with zero dev preview residue", async () => {
+  test("T1-A3: Launcher CLI --help and --version output Kausal 0.2.1 with zero dev preview residue", async () => {
     const distCli = path.join(KSH_ROOT, "packages/launcher/dist/cli.mjs")
     const srcCli = path.join(KSH_ROOT, "packages/launcher/src/cli.ts")
     const cliEntry = existsSync(distCli) ? distCli : srcCli
@@ -305,7 +305,7 @@ describe("Tier 1 - Area A: Brand Unification (Kausal) & Zero Dev Residue", () =>
         { cwd: KSH_ROOT, env: sandbox.env },
       )
       expect(verRes.exitCode).toBe(0)
-      expect(verRes.stdout.trim()).toBe("0.2.0-beta.1")
+      expect(verRes.stdout.trim()).toBe("0.2.1")
       expect(verRes.stdout).not.toContain("0.0.0-local")
 
       const helpRes = await runCmd(
@@ -890,7 +890,13 @@ flow.save("sample_flow.json")
     const gw = await startOpaqueGateway(sandbox)
     let session: Awaited<ReturnType<typeof launchAuthedBrowser>> | null = null
     try {
-      session = await launchAuthedBrowser(gw.launchUrl)
+      await gw.authenticate()
+      await gw.authedFetch("/api/workspaces", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "T1-B4 项目" }),
+      })
+      session = await launchAuthedBrowser(gw.origin, { cookie: gw.getSessionCookie() })
       expect(session.responseStatus).toBe(200)
       const cookies = await session.context.cookies()
       const ksCookie = cookies.find((c) => c.name === "ks_session")

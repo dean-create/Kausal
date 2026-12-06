@@ -1,1 +1,0 @@
-我上传了一份 2017—2022 年制造业企业面板数据（`j02_fe_invariant.csv`）。我想研究沿海区位优势对企业全要素生产率（`tfp`）的直接影响。请你用企业个体固定效应（`firm_id`）和年份固定效应（`year`）的双向固定效应模型，直接估计沿海省份虚拟变量（`province_coastal`）对 `tfp` 的主效应系数和聚类标准误，同时控制 `firm_size`、`leverage` 和 `rd_intensity`。

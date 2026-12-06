@@ -1,43 +1,91 @@
-// G5：研究记录与多项目树管理（Web）。
+// G5：0 项目首启（无默认项目、选择项目气泡、草稿保留）+ 研究记录与多项目树管理（Web）。
 import { ask, check, finish, idle, launchApp, say, send } from "./lib"
-const app = await launchApp(); const { page, script } = app
+const app = await launchApp({ seedWorkspace: false }); const { page, script } = app
 const side = page.locator("nav[aria-label=研究记录]")
+const projectSection = page.locator("section[aria-label=项目]")
+
+// 0 项目首启：绝不自动生成“默认项目”，首页保留输入框并显示“选择项目”
+check("0 项目首启不自动创建“默认项目”", (await projectSection.getByRole("button", { name: "默认项目", exact: true }).count()) === 0 && (await page.getByRole("button", { name: "选择项目", exact: true }).isVisible()))
+await page.getByLabel("研究问题").fill("未选项目草稿")
+await page.keyboard.press("Enter")
+await page.getByRole("dialog", { name: "创建项目" }).waitFor()
+await page.getByLabel("项目名称", { exact: true }).fill("首个项目"); await page.keyboard.press("Enter")
+await page.getByRole("dialog", { name: "创建项目" }).waitFor({ state: "detached" })
+await projectSection.getByRole("button", { name: "首个项目", exact: true }).waitFor()
+check("未选项目先打字再创建项目后保留草稿", (await page.getByLabel("研究问题").inputValue()) === "未选项目草稿")
+await page.getByLabel("研究问题").fill("")
 
 script.push(say("回答一")); await send(page, "第一个研究问题"); await idle(page)
 await side.getByRole("button", { name: /第一个研究问题/ }).first().waitFor()
-// 改名
+// 改名（经研究行 ··· 菜单）
 await page.locator("nav[aria-label=研究记录] >> text=第一个研究问题").first().hover()
-await page.getByRole("button", { name: /^重命名：/ }).first().click()
+await page.getByRole("button", { name: /^更多操作：/ }).first().click()
+await page.getByRole("menuitem", { name: "重命名" }).click()
 await page.getByRole("dialog", { name: "重命名研究" }).waitFor()
 check("重命名对话框聚焦输入框", await page.getByLabel("名称").evaluate((e) => e === document.activeElement))
 await page.getByLabel("名称").fill("固定效应基准"); await page.keyboard.press("Enter")
 await side.getByRole("button", { name: "固定效应基准", exact: true }).waitFor(); check("研究改名后列表更新", true)
 // 空名称不可提交；Esc 关闭
-await page.getByRole("button", { name: /^重命名：/ }).first().click(); await page.getByLabel("名称").fill("   ")
+await side.getByRole("button", { name: "固定效应基准", exact: true }).hover()
+await page.getByRole("button", { name: "更多操作：固定效应基准", exact: true }).click()
+await page.getByRole("menuitem", { name: "重命名" }).click()
+await page.getByLabel("名称").fill("   ")
 check("空名称时确认按钮不可用", await page.getByRole("button", { name: "保存" }).isDisabled()); await page.keyboard.press("Escape")
 check("Esc 关闭对话框", await page.getByRole("dialog").count() === 0)
+// 置顶与取消置顶
+await side.getByRole("button", { name: "固定效应基准", exact: true }).hover()
+await page.getByRole("button", { name: "更多操作：固定效应基准", exact: true }).click()
+await page.getByRole("menuitem", { name: "置顶" }).click()
+check("研究置顶后显示置顶标记", (await side.getByLabel("已置顶").count()) === 1)
+await side.getByRole("button", { name: /固定效应基准/ }).hover()
+await page.getByRole("button", { name: "更多操作：固定效应基准", exact: true }).click()
+await page.getByRole("menuitem", { name: "取消置顶" }).click()
+check("取消置顶后移除置顶标记", (await side.getByLabel("已置顶").count()) === 0)
 // 归档与恢复
-await page.getByRole("button", { name: /^归档：/ }).first().click()
+await side.getByRole("button", { name: "固定效应基准", exact: true }).hover()
+await page.getByRole("button", { name: "更多操作：固定效应基准", exact: true }).click()
+await page.getByRole("menuitem", { name: "归档" }).click()
 await side.getByRole("button", { name: "固定效应基准", exact: true }).waitFor({ state: "detached" }); check("归档后从列表移到“已归档”（默认隐藏）", true)
 await page.getByRole("button", { name: "视图选项" }).click(); await page.getByRole("menuitemradio", { name: "显示已归档" }).click(); await page.getByText("已归档 1", { exact: true }).waitFor()
-await page.getByRole("button", { name: /^恢复：/ }).click()
+await page.getByRole("button", { name: "更多操作：固定效应基准", exact: true }).click()
+await page.getByRole("menuitem", { name: "恢复" }).click()
 await side.getByRole("button", { name: "固定效应基准", exact: true }).waitFor(); check("恢复后回到列表", true)
+// 新建第二条研究并永久删除
+await page.getByRole("button", { name: "新建研究", exact: true }).click()
+script.push(say("待删回答")); await send(page, "待永久删除研究"); await idle(page)
+await side.getByRole("button", { name: /待永久删除研究/ }).first().waitFor()
+await side.getByRole("button", { name: /待永久删除研究/ }).first().hover()
+await page.getByRole("button", { name: /^更多操作：待永久删除研究/ }).first().click()
+await page.getByRole("menuitem", { name: "永久删除" }).click()
+const delThreadDlg = page.getByRole("dialog", { name: "永久删除研究" })
+await delThreadDlg.waitFor()
+await delThreadDlg.getByRole("button", { name: "永久删除" }).click()
+await delThreadDlg.waitFor({ state: "detached" })
+await side.getByRole("button", { name: /待永久删除研究/ }).waitFor({ state: "detached" })
+check("永久删除研究确认后从列表彻底移除", (await side.getByRole("button", { name: /待永久删除研究/ }).count()) === 0)
 
-// 项目树：默认名改为“默认项目”，支持重命名与平铺多项目
-const projectSection = page.locator("section[aria-label=项目]")
-await projectSection.getByRole("button", { name: "默认项目", exact: true }).waitFor()
-check("首次默认工作区名为“默认项目”（不再误导为“我的研究”）", await projectSection.getByRole("button", { name: "我的研究", exact: true }).count() === 0)
-await page.getByRole("button", { name: "项目操作：默认项目", exact: true }).click()
+// 项目树：支持重命名与平铺多项目
+await projectSection.getByRole("button", { name: "首个项目", exact: true }).waitFor()
+await page.getByRole("button", { name: "项目操作：首个项目", exact: true }).click()
 await page.getByRole("menuitem", { name: "重命名项目" }).click()
 await page.getByLabel("名称").fill("绿色金融项目"); await page.keyboard.press("Enter")
 await projectSection.getByRole("button", { name: "绿色金融项目", exact: true }).waitFor(); check("项目重命名", true)
 
 // 新建第二个项目：两个项目直接在树中平铺可见
 await page.getByRole("button", { name: "新建项目", exact: true }).click()
-await page.getByRole("dialog", { name: "新建项目" }).waitFor()
-await page.getByLabel("名称").fill("能源转型项目"); await page.keyboard.press("Enter")
+await page.getByRole("dialog", { name: "创建项目" }).waitFor()
+await page.getByLabel("项目名称", { exact: true }).fill("能源转型项目"); await page.keyboard.press("Enter")
 await projectSection.locator('button[aria-current="true"]', { hasText: "能源转型项目" }).waitFor()
 check("多项目直接平铺在侧栏树中", await projectSection.getByRole("button", { name: "绿色金融项目", exact: true }).isVisible() && await projectSection.getByRole("button", { name: "能源转型项目", exact: true }).isVisible())
+
+// 项目置顶与取消置顶
+await projectSection.getByRole("button", { name: "绿色金融项目", exact: true }).hover()
+await page.getByRole("button", { name: "项目操作：绿色金融项目", exact: true }).click()
+await page.getByRole("menuitem", { name: "置顶项目" }).click()
+check("项目置顶后显示已置顶标记", (await projectSection.getByLabel("已置顶项目").count()) === 1)
+await page.getByRole("button", { name: "项目操作：绿色金融项目", exact: true }).click()
+await page.getByRole("menuitem", { name: "取消置顶" }).click()
+check("项目取消置顶后移除已置顶标记", (await projectSection.getByLabel("已置顶项目").count()) === 0)
 
 // 在非当前项目旁直接点 + 新建研究：自动切换项目并进入新研究空白页
 await projectSection.getByRole("button", { name: "绿色金融项目", exact: true }).hover()
@@ -65,7 +113,7 @@ await idle(page)
 await page.getByRole("button", { name: "项目操作：绿色金融项目", exact: true }).click()
 await page.getByRole("menuitem", { name: "删除项目" }).click()
 await deleteDlg.waitFor()
-check("删除前有说明且危险按钮", (await deleteDlg.innerText()).includes("trash"))
+check("删除前有说明且危险按钮", (await deleteDlg.innerText()).includes("系统回收站"))
 await deleteDlg.getByRole("button", { name: "取消", exact: true }).click()
 check("取消后项目仍在", await projectSection.getByRole("button", { name: "绿色金融项目", exact: true }).isVisible())
 await page.getByRole("button", { name: "项目操作：绿色金融项目", exact: true }).click()
@@ -74,18 +122,18 @@ await deleteDlg.getByRole("button", { name: "移到回收站" }).click()
 await projectSection.locator('button[aria-current="true"]', { hasText: "能源转型项目" }).waitFor()
 check("删除后切换到剩余项目，旧项目消失", await projectSection.getByRole("button", { name: "绿色金融项目", exact: true }).count() === 0)
 
-// 删除最后一个项目：进入 0 项目空态（不复活“我的研究”或“默认项目”），可从空态新建
+// 删除最后一个项目：回到 0 项目“选择项目”首页（不复活“默认项目”），可直接从首页“选择项目”新建
 await page.getByRole("button", { name: "项目操作：能源转型项目", exact: true }).click()
 await page.getByRole("menuitem", { name: "删除项目" }).click()
 await deleteDlg.getByRole("button", { name: "移到回收站" }).click()
-await page.getByText("还没有研究项目", { exact: true }).waitFor()
-check("删除最后一个项目后进入 0 项目空态，不自动复活默认项目", await page.getByText("暂无项目", { exact: true }).isVisible() && await projectSection.getByRole("button", { name: "默认项目", exact: true }).count() === 0 && await projectSection.getByRole("button", { name: "我的研究", exact: true }).count() === 0)
-await page.locator("main").getByRole("button", { name: "新建项目", exact: true }).click()
-await page.getByRole("dialog", { name: "新建项目" }).waitFor()
-await page.getByLabel("名称").fill("重新开始"); await page.keyboard.press("Enter")
+await page.getByRole("button", { name: "选择项目", exact: true }).waitFor()
+check("删除最后一个项目后回到 0 项目首页“选择项目”，不自动复活默认项目", await page.getByText("暂无项目", { exact: true }).isVisible() && await projectSection.getByRole("button", { name: "默认项目", exact: true }).count() === 0 && await projectSection.getByRole("button", { name: "我的研究", exact: true }).count() === 0)
+await page.getByRole("button", { name: "选择项目", exact: true }).click()
+await page.getByRole("dialog", { name: "创建项目" }).waitFor()
+await page.getByLabel("项目名称", { exact: true }).fill("重新开始"); await page.keyboard.press("Enter")
 await page.getByText("今天研究什么？", { exact: true }).waitFor()
 await projectSection.locator('button[aria-current="true"]', { hasText: "重新开始" }).waitFor()
-check("0 项目空态可直接新建项目恢复研究", true)
+check("0 项目首页点“选择项目”可直接新建项目恢复研究", true)
 
 // 故意触发的那一次 409 会记一条控制台资源错误；其他意外错误必须为 0
 const unexpected = app.errors.filter((e) => !/status of 409/.test(e))

@@ -1,0 +1,47 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_a23_digital_freq_long_wide_agg",
+  "legacy_id": null,
+  "module": "A",
+  "data_source": "real-data",
+  "split": "holdout",
+  "canary": false,
+  "title": "省级长表 7.45 万行聚合与地级市宽表空列头清洗合并回归",
+  "methods": [
+    "twfe_feols",
+    "long_wide_reshape_merge"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "digital_attention_xlsx",
+      "path": "data/全国各省、市数字化关注度数字化词频比例统计2011-2021年.xlsx",
+      "sha256": "1045d1db4ef6d42748cad066b2c243d32a7da552875d555606899a76a49ec3bb",
+      "read_spec": {
+        "sheet": "省",
+        "headerRows": 1
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "省份|简称|匹配",
+        "answer": "将「市」表中的省份全称去掉省/市/自治区等行政后缀，与「省」表的省级简称对齐后按 (省份, 年份) 合并。"
+      },
+      {
+        "match": "固定效应|聚类",
+        "answer": "控制城市与年份双向固定效应，标准误按城市聚类。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/holdout/kb_a23_digital_freq_long_wide_agg/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 15
+  }
+}

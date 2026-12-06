@@ -1,0 +1,1 @@
+请使用经典二元选择数据集 `spector.csv`（32 名学生），以成绩提升哑变量 `GRADE` 为因变量，以 `GPA`、`TUCE`、`PSI` 为解释变量，分别拟合 Logit 与 Probit 模型。请计算并汇报核心教学干预变量 `PSI` 在 Logit 与 Probit 模型下的**整体平均边际效应（AME, dydx）及其 Delta-method 标准误**（注意不要把原始 log-odds/潜变量系数误当边际效应）。

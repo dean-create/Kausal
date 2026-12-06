@@ -1,4 +1,5 @@
 """v2写出、实际推断与保守来源声明；公开合成数据，不认证研究结论。"""
+from dataclasses import replace
 import importlib
 import json
 from pathlib import Path
@@ -104,7 +105,7 @@ class ResultV2WriterTests(unittest.TestCase):
 
     def test_config_whitelist_does_not_dump_extra_attrs_or_original_groups(self):
         r = pf.feols("y ~ x | entity", self.data, vcov={"CRV1": "entity"})
-        r._ssc_dict["secret_payload"] = "SYNTHETIC_PRIVATE_CANARY"
+        r.options = replace(r.options, ssc={"k_adj": True, "k_fixef": "nonnested", "G_adj": True, "G_df": "min", "secret_payload": "SYNTHETIC_PRIVATE_CANARY"})
         rec = self.saved(r)
         self.assertEqual(set(rec["inference"]["library_config"]["ssc"]), {"k_adj", "k_fixef", "G_adj", "G_df"})
         self.assertNotIn("SYNTHETIC_PRIVATE_CANARY", json.dumps(rec))
@@ -123,7 +124,8 @@ class ResultV2WriterTests(unittest.TestCase):
         self.assertEqual(writer._metadata_value(np.array([[1, 2]])), [[1, 2]])
 
     def test_unknown_method_iv_and_missing_df_do_not_guess_distribution(self):
-        r = pf.feols("y ~ x", self.data); r._method = "fepois"
+        r = pf.feols("y ~ x", self.data)
+        r.model = replace(r.model, method="fepois")
         rec = self.saved(r)
         self.assertEqual(rec["inference"]["distribution"], "unknown")
         self.assertIsNone(rec["inference"]["ci_level"])

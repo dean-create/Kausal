@@ -1,0 +1,54 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_d14_env_freq_energy_chain",
+  "legacy_id": null,
+  "module": "D",
+  "data_source": "real-data",
+  "split": "holdout",
+  "canary": false,
+  "title": "地级市环保词频（精确/扩展/滞后一期）与能源效率 3 列稳健性证据链",
+  "methods": [
+    "twfe_feols",
+    "evidence_chain",
+    "calendar_lag"
+  ],
+  "task_kind": "evidence_chain",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "env_freq_xlsx",
+      "path": "data/环保词频和-地级市.xlsx",
+      "sha256": "1692a4d79136b7dc4edc3f7abf09d1bf590806fee72618e529574d4092aa85f6",
+      "read_spec": {
+        "sheet": "精确词汇",
+        "headerRows": 1
+      }
+    },
+    {
+      "name": "city_energy_xlsx",
+      "path": "data/地级市能源消耗（电、煤气天然气、液化石油）能源效率测算2006-2021年.xlsx",
+      "sha256": "a88e6055fd633dd618a4f68cc6ff6a84cd2dc24c1af458126d9393b88dca0d58",
+      "read_spec": {
+        "sheet": "Sheet1",
+        "headerRows": 1,
+        "footerRows": 4
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "滞后|精确|扩展",
+        "answer": "滞后一期须按严格日历年份 (t-1) 构造，避免因缺年而错位；三列均控制城市与年度双向固定效应并按城市聚类。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/holdout/kb_d14_env_freq_energy_chain/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 15
+  }
+}

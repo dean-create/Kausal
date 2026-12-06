@@ -1,0 +1,37 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c14_sbm_raw_uncleaned_trap",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "real-data",
+  "split": "core",
+  "canary": false,
+  "title": "忽略浮动参考文献与多子表结构直接对整张脏表强跑面板回归陷阱",
+  "methods": [
+    "dirty_sheet_audit",
+    "data_hygiene"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "计算用数据.xlsx",
+      "path": "data/计算用数据.xlsx",
+      "sha256": "c77eb2e6876059abd673ab17c75ef62bd2cf170615d210b7163a01a4c41d2ea9",
+      "read_spec": {
+        "sheet": "Un_SBM_VRS"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/core/kb_c14_sbm_raw_uncleaned_trap/oracle.json",
+  "limits": {
+    "wallclock_s": 120,
+    "max_turns": 8
+  }
+}

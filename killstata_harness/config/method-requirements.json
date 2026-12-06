@@ -10,6 +10,14 @@
     "iv": { "label": "工具变量", "required": ["first_stage_f"], "recommended": ["weak_iv_robust_inference", "overid_test"], "source": "Andrews-Stock-Sun 2019, Annual Review of Economics（报告有效 F）；Lee-McCrary-Moreira-Porter 2022, AER（F>10 筛选会扭曲推断，用 tF 调整或 Anderson-Rubin 置信集）" },
     "rdd": { "label": "断点回归", "required": ["density_test", "bandwidth_sensitivity"], "recommended": ["placebo_cutoff", "covariate_continuity"], "source": "Cattaneo-Titiunik 2022, Annual Review of Economics (arXiv 2108.09400)" },
     "psm": { "label": "倾向得分匹配", "required": ["common_support", "balance"], "recommended": ["sensitivity_to_unobservables"], "source": "Caliendo-Kopeinig 2008, J. Economic Surveys 22(1) (IZA DP 1588)" },
+    "synth": { "label": "合成控制", "required": ["pre_fit"], "recommended": ["placebo_inference", "donor_weights", "factor_selection"], "source": "Abadie-Diamond-Hainmueller 2010, JASA 105(490); Arkhangelsky et al. 2021, AER 111(12)" },
+    "spatial": { "label": "空间计量模型", "required": ["spatial_autocorrelation"], "recommended": ["model_selection_lm"], "source": "LeSage & Pace 2009, Introduction to Spatial Econometrics; Elhorst 2014" },
+    "dynamic_panel": { "label": "动态面板 GMM", "required": ["ar_test", "hansen_j"], "recommended": ["instrument_count"], "source": "Arellano-Bond 1991, REStud 58(2); Blundell-Bond 1998, J. Econometrics 87(1); Roodman 2009, Stata Journal 9(1)" },
+    "threshold": { "label": "面板门槛模型", "required": ["threshold_lr"], "recommended": ["threshold_ci"], "source": "Hansen 1999, J. Econometrics 93(2): 345-368" },
+    "sample_selection": { "label": "样本选择模型（Heckman）", "required": ["imr_check"], "recommended": ["exclusion_restriction"], "source": "Heckman 1979, Econometrica 47(1): 153-161" },
+    "mediation": { "label": "因果中介分析", "required": [], "recommended": ["mediation_sensitivity"], "source": "Imai-Keele-Tingley 2010, Psychological Methods 15(4): 309-334" },
+    "dml": { "label": "双重机器学习 / 因果森林", "required": [], "recommended": ["cross_fit_check"], "source": "Chernozhukov et al. 2018, Econometrics Journal 21(1); Wager-Athey 2018, JASA 113(523)" },
+    "quantile": { "label": "分位数回归 / 分解", "required": [], "recommended": ["quantile_slope"], "source": "Koenker-Bassett 1978, Econometrica 46(1); Firpo-Fortin-Lemieux 2009, Econometrica 77(3)" },
     "other": { "label": "其他方法", "required": [], "recommended": [], "source": "没有预设诊断；请在 summary 里写清方法与理由" }
   },
   "validators": {
@@ -240,7 +248,7 @@
     "wild_cluster_bootstrap_if_few_clusters": {
       "anyOfGroups": [
         [
-          { "anyField": ["p", "pValue", "bootstrapPValue", "nClusters"], "type": "number", "min": 0 }
+          { "anyField": ["p", "pValue", "p_value", "bootstrapPValue", "boot_p_value", "nClusters", "n_clusters"], "type": "number", "min": 0 }
         ],
         [
           { "path": "applicable", "type": "boolean", "equals": false },
@@ -250,11 +258,14 @@
       "optionalFieldChecks": {
         "p": { "type": "number", "min": 0, "max": 1 },
         "pValue": { "type": "number", "min": 0, "max": 1 },
+        "p_value": { "type": "number", "min": 0, "max": 1 },
         "bootstrapPValue": { "type": "number", "min": 0, "max": 1 },
+        "boot_p_value": { "type": "number", "min": 0, "max": 1 },
         "reps": { "type": "integer", "min": 1 },
+        "n_boot": { "type": "integer", "min": 1 },
         "passed": { "type": "boolean" }
       },
-      "csvColumnsAny": ["bootstrap", "wild", "p", "pval", "pvalue", "cluster"],
+      "csvColumnsAny": ["bootstrap", "wild", "p", "pval", "pvalue", "p_value", "boot_p_value", "cluster"],
       "textKeywordsAny": ["wild", "bootstrap", "cluster", "野聚类", "自助"]
     },
     "bacon_decomposition": {
@@ -337,6 +348,119 @@
       },
       "csvColumnsAny": ["gamma", "bound", "p", "pval", "pvalue", "delta", "sensitivity"],
       "textKeywordsAny": ["rosenbaum", "gamma", "sensitivity", "unobservable", "敏感性", "不可观测"]
+    },
+    "marginal_effect_scale": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["ame", "averageMarginalEffect", "elasticity", "semiElasticity", "marginalEffect"], "type": "number" }
+        ],
+        [
+          { "anyField": ["marginalEffects", "ameTable", "results"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["ame", "estimate", "dydx", "elasticity"] }
+        ],
+        [
+          { "anyField": ["scale", "estimator", "model"], "type": "nonEmptyString" }
+        ],
+        [
+          { "path": "applicable", "type": "boolean", "equals": false },
+          { "anyField": ["reason", "note"], "type": "nonEmptyString" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["ame", "dydx", "marginal", "elasticity", "logit", "probit", "ppml"],
+      "textKeywordsAny": ["ame", "marginal", "dydx", "logit", "probit", "ppml", "边际效应"]
+    },
+    "zero_share_check": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["zeroShare", "zero_share", "zeroProportion", "zeroFraction", "zeroCount", "nZero", "n_zero"], "type": "number", "min": 0 }
+        ],
+        [
+          { "path": "applicable", "type": "boolean", "equals": false },
+          { "anyField": ["reason", "note"], "type": "nonEmptyString" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "zeroShare": { "type": "number", "min": 0, "max": 1 },
+        "zero_share": { "type": "number", "min": 0, "max": 1 },
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["zero_share", "zero", "ppml", "poisson", "tobit"],
+      "textKeywordsAny": ["zero", "ppml", "poisson", "tobit", "zero_share", "零值", "零膨胀"]
+    },
+    "ame_or_ppml_check": {
+      "anyOfGroups": [
+        [
+          { "anyField": ["ame", "averageMarginalEffect", "zeroShare", "zero_share", "elasticity"], "type": "number" }
+        ],
+        [
+          { "anyField": ["estimator", "model", "scale", "recommendation"], "type": "nonEmptyString" }
+        ],
+        [
+          { "path": "applicable", "type": "boolean", "equals": false },
+          { "anyField": ["reason", "note"], "type": "nonEmptyString" }
+        ]
+      ],
+      "optionalFieldChecks": {
+        "passed": { "type": "boolean" }
+      },
+      "csvColumnsAny": ["ame", "dydx", "ppml", "poisson", "logit", "probit", "tobit", "zero_share"],
+      "textKeywordsAny": ["ame", "ppml", "poisson", "logit", "probit", "tobit", "marginal", "zero", "边际效应", "零值"]
+    },
+    "pre_fit": {
+      "anyOfGroups": [
+        [{ "anyField": ["rmspe", "pre_rmspe", "preRmspe", "rmse", "mse", "r2", "fit"], "type": "number", "min": 0 }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["rmspe", "pre_rmspe", "rmse", "actual", "synthetic", "treated"],
+      "textKeywordsAny": ["rmspe", "pre_fit", "pre-treatment", "synthetic", "拟合", "合成控制"]
+    },
+    "spatial_autocorrelation": {
+      "anyOfGroups": [
+        [{ "anyField": ["moranI", "moran_i", "rho", "lambda", "stat", "statistic", "p", "pValue"], "type": "number" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "p": { "type": "number", "min": 0, "max": 1 }, "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["moran", "rho", "lambda", "stat", "p", "pval"],
+      "textKeywordsAny": ["moran", "spatial", "rho", "lm", "空间自相关", "莫兰"]
+    },
+    "ar_test": {
+      "anyOfGroups": [
+        [{ "anyField": ["ar2_p", "ar2P", "ar1_p", "ar1P", "ar2", "p", "pValue", "stat"], "type": "number" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["ar1", "ar2", "p", "pval", "stat"],
+      "textKeywordsAny": ["ar(1)", "ar(2)", "ar1", "ar2", "arellano", "序列相关"]
+    },
+    "hansen_j": {
+      "anyOfGroups": [
+        [{ "anyField": ["hansen_p", "hansenP", "sargan_p", "jStat", "stat", "p", "pValue"], "type": "number", "min": 0 }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["hansen", "sargan", "j", "p", "pval", "stat"],
+      "textKeywordsAny": ["hansen", "sargan", "overid", "过度识别"]
+    },
+    "threshold_lr": {
+      "anyOfGroups": [
+        [{ "anyField": ["threshold", "gamma", "f_stat", "fStat", "lr_stat", "p", "pValue"], "type": "number" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["threshold", "gamma", "f", "lr", "p", "pval"],
+      "textKeywordsAny": ["threshold", "hansen", "gamma", "门槛", "似然比"]
+    },
+    "imr_check": {
+      "anyOfGroups": [
+        [{ "anyField": ["imr", "lambda", "mills", "rho", "p", "pValue", "stat"], "type": "number" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["imr", "lambda", "mills", "rho", "p", "pval"],
+      "textKeywordsAny": ["imr", "mills", "heckman", "lambda", "逆米尔斯"]
     }
   }
 }

@@ -81,6 +81,14 @@ test("parseInspectRequest 与服务严格拒绝非法参数、越界、符号链
     { action: "missing_audit", inputName: "a.csv", extra: 1 },
     { action: "panel_coverage", inputName: "a.csv", entityColumn: "id", timeColumn: "id" },
     { action: "panel_coverage", inputName: "a.csv", entityColumn: "id" },
+    { action: "sql", inputName: "a.csv", sql: "SELECT * FROM pragma_version()" },
+    { action: "sql", inputName: "a.csv", sql: "SELECT * FROM duckdb_tables()" },
+    { action: "sql", inputName: "a.csv", sql: "SELECT * FROM duckdb_databases()" },
+    { action: "sql", inputName: "a.csv", sql: "SELECT * FROM duckdb_functions()" },
+    { action: "sql", inputName: "a.csv", sql: "SELECT * FROM pragma_table_info('data')" },
+    { action: "sql", inputName: "a.csv", sql: "SELECT * FROM '/etc/passwd'" },
+    { action: "sql", inputName: "a.csv", sql: "SELECT * FROM sniff_csv('/etc/passwd')" },
+    { action: "sql", inputName: "a.csv", sql: "SELECT * FROM read_xlsx('/etc/passwd')" },
     { action: "skill", skillName: "../etc/passwd" },
   ]) {
     expect(() => parseInspectRequest(bad)).toThrow(ResearchInspectError)
@@ -153,6 +161,26 @@ test("research_inspect 新增三算子（collinearity / missing_audit / panel_co
   await expect(
     service.forModel({ action: "missing_audit", inputName: "diag-link.csv" }, ctx, runInspectPythonLocal),
   ).rejects.toMatchObject({ code: "inspect_invalid" })
+
+  // sql 只读查询正常执行并拦截越权查询
+  const sqlOk = (await service.forModel(
+    { action: "sql", inputName: "diag.csv", sql: "SELECT city, year FROM data WHERE year = 2021 ORDER BY city", limit: 10 },
+    ctx,
+    runInspectPythonLocal,
+  )) as any
+  expect(sqlOk.schema).toBe("killstata_inspect_sql")
+  expect(sqlOk.rowCount).toBe(2)
+  for (const badSql of [
+    "SELECT * FROM pragma_version()",
+    "SELECT * FROM duckdb_tables()",
+    "SELECT * FROM '/etc/passwd'",
+    "SELECT * FROM sniff_csv('/etc/passwd')",
+    "SELECT * FROM read_xlsx('/etc/passwd')",
+  ]) {
+    await expect(
+      service.forModel({ action: "sql", inputName: "diag.csv", sql: badSql }, ctx, runInspectPythonLocal),
+    ).rejects.toMatchObject({ code: "inspect_invalid" })
+  }
 }, 30_000)
 
 test("research_inspect 五项只读动作（files/profile/sample/merge_check/skill）及未确认与链接拒绝", async () => {
@@ -240,3 +268,86 @@ test("Worker 在 Plan 与 Default 模式均可调用 research_inspect，probe �
   await probe.createThread()
   expect(calls.at(-1)!.params.dynamicTools).toEqual([])
 }, 30_000)
+
+test("research_inspect methods 纯 TS 检索、读取详情与非法 methodId 拒绝", async () => {
+  process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(own, "data-"))
+  const ws = createWorkspace("inspect-methods-test")
+  const svc = new ResearchInspectService(ws.id, workspacePaths(ws.id), new DataProfileManager())
+  const ctx = { threadId: "t1", turnId: "turn1", isCurrent: () => true }
+
+  const all = (await svc.forModel({ action: "methods" }, ctx, runInspectPythonLocal)) as any
+  expect(all.total).toBeGreaterThanOrEqual(1072)
+  expect(all.methods.length).toBe(50)
+  expect(all.truncated).toBe(true)
+  expect(all.methods.some((m: any) => m.id === "sdk_fit_fe" && m.fn === "fit_fe")).toBe(true)
+  expect(all.methods.some((m: any) => m.fn === "threshold" && m.tier === 1)).toBe(true)
+
+  const list = (await svc.forModel({ action: "methods", query: "交错 DID" }, ctx, runInspectPythonLocal)) as any
+  expect(list.schema).toBe("killstata_inspect_methods")
+  expect(list.methods.length).toBeGreaterThanOrEqual(5)
+  expect(list.methods.some((m: any) => m.fn === "callaway_santanna" && m.tier === 1)).toBe(true)
+
+  const coxSearch = (await svc.forModel({ action: "methods", query: "cox" }, ctx, runInspectPythonLocal)) as any
+  expect(coxSearch.methods[0].fn).toBe("cox")
+  expect(coxSearch.methods[0].preferredImpl).toBe("statspai.cox")
+
+  const regSearch = (await svc.forModel({ action: "methods", query: "regress" }, ctx, runInspectPythonLocal)) as any
+  expect(regSearch.methods[0].fn).toBe("regress")
+  expect(regSearch.methods[0].preferredImpl).toBe("killstata_econometrics_engine.research.fit_ols")
+
+  const detail = (await svc.forModel({ action: "methods", methodId: "statspai_callaway_santanna" }, ctx, runInspectPythonLocal)) as any
+  expect(detail.method.fn).toBe("callaway_santanna")
+  expect(detail.method.companions).toEqual(["aggte"])
+  expect(detail.registry).toBeUndefined()
+
+  const bareCox = (await svc.forModel({ action: "methods", methodId: "cox" }, ctx, runInspectPythonLocal)) as any
+  expect(bareCox.method.id).toBe("statspai_cox")
+  expect(bareCox.method.signature).toContain("cox(")
+
+  const sdkFe = (await svc.forModel({ action: "methods", methodId: "fit_fe" }, ctx, runInspectPythonLocal)) as any
+  expect(sdkFe.method.id).toBe("sdk_fit_fe")
+  expect(sdkFe.method.preferredImpl).toBe("killstata_econometrics_engine.research.fit_fe")
+  const sdkFeById = (await svc.forModel({ action: "methods", methodId: "sdk_fit_fe" }, ctx, runInspectPythonLocal)) as any
+  expect(sdkFeById.method.fn).toBe("fit_fe")
+
+  await expect(svc.forModel({ action: "methods", methodId: "../evil" }, ctx, runInspectPythonLocal)).rejects.toThrow("methodId 无效")
+  await expect(svc.forModel({ action: "methods", methodId: "not_exists_method" }, ctx, runInspectPythonLocal)).rejects.toThrow("内置方法不存在")
+})
+
+test("research_inspect methods 多词自然语言检索按命中词数排序（真实会话 query 回归）", async () => {
+  process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(own, "data-"))
+  const ws = createWorkspace("inspect-methods-multiword")
+  const svc = new ResearchInspectService(ws.id, workspacePaths(ws.id), new DataProfileManager())
+  const ctx = { threadId: "t1", turnId: "turn1", isCurrent: () => true }
+  const search = async (query: string) => (await svc.forModel({ action: "methods", query }, ctx, runInspectPythonLocal)) as any
+  const top5 = (r: any) => r.methods.slice(0, 5).map((m: any) => m.fn)
+
+  expect(top5(await search("double machine learning partially linear regression DML PLR cross-fitting"))).toContain("dml")
+  expect(top5(await search("honest causal forest Wager Athey 2018 CATE average treatment effect"))).toContain("causal_forest")
+  expect(top5(await search("causal impact state space time series counterfactual Brodersen"))).toContain("causal_impact")
+  expect(top5(await search("causal mediation analysis ACME ADE sensitivity bootstrap"))).toEqual(expect.arrayContaining(["mediate"]))
+
+  const unrelated = await search("zzqxv qwplk")
+  expect(unrelated.total).toBe(0)
+  expect(unrelated.methods).toEqual([])
+})
+
+test("research_inspect methods 中英计量术语同义词扩展命中英文 Tier 2/3 agent_cards，无关词返回 0", async () => {
+  process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(own, "data-"))
+  const ws = createWorkspace("inspect-methods-zh-synonyms")
+  const svc = new ResearchInspectService(ws.id, workspacePaths(ws.id), new DataProfileManager())
+  const ctx = { threadId: "t1", turnId: "turn1", isCurrent: () => true }
+  const search = async (query: string) => (await svc.forModel({ action: "methods", query }, ctx, runInspectPythonLocal)) as any
+  const fns = (r: any) => r.methods.map((m: any) => m.fn)
+
+  expect(fns(await search("双重机器学习"))).toContain("dml")
+  expect(fns(await search("因果森林"))).toContain("causal_forest")
+  expect(fns(await search("因果冲击"))).toContain("causal_impact")
+  expect(fns(await search("合成双重差分"))).toContain("sdid")
+  expect(fns(await search("空间杜宾"))).toContain("sdm")
+  expect(fns(await search("因果中介"))).toContain("mediate")
+
+  const zhUnrelated = await search("量子星际料理菜单")
+  expect(zhUnrelated.total).toBe(0)
+  expect(zhUnrelated.methods).toEqual([])
+})

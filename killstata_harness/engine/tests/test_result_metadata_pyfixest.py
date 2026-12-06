@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 import tempfile
 from pathlib import Path
 import unittest
@@ -34,12 +35,15 @@ class PyfixestClusterMetadataTests(unittest.TestCase):
         return pf.feols("y ~ x | unit_id + year", data, vcov={"CRV1": cluster})
 
     def state(self, model):
-        return {"estimate": model._beta_hat.copy(), "std_error": model._se.copy(),
-                "t": model._tstat.copy(), "p": model._pvalue.copy(),
-                "ci": model.confint().to_numpy().copy(), "vcov": model._vcov.copy(),
-                "df": model._df_t, "ssc": model._ssc.copy(), "G": deepcopy(model._G),
-                "nobs": model._N, "rows": getattr(model, "_N_rows", None),
-                "weights": model._weights.copy(), "weights_type": model._weights_type}
+        weights = model.observation_weights.values
+        return {"estimate": model.coeftable.estimate.copy(), "std_error": model.coeftable.se.copy(),
+                "t": model.coeftable.tstat.copy(), "p": model.coeftable.pvalue.copy(),
+                "ci": model.confint().to_numpy().copy(), "vcov": model.variance_covariance.vcov.copy(),
+                "df": model.variance_covariance.df_t, "ssc": model.variance_covariance.ssc.copy(),
+                "G": deepcopy(model.variance_covariance.G),
+                "nobs": model.sample_info.n_obs, "rows": model.sample_info.n_rows,
+                "weights": None if weights is None else weights.copy(),
+                "weights_type": model.observation_weights.weights_type}
 
     def export(self, model, data, name="result"):
         before = self.state(model)
@@ -53,16 +57,20 @@ class PyfixestClusterMetadataTests(unittest.TestCase):
         np.testing.assert_array_equal(np.asarray(record["vcov"]["matrix"], dtype=float), before["vcov"])
         self.assertEqual(record["df"]["t_dist"], before["df"])
         after = self.state(model)
-        for field in ("estimate", "std_error", "t", "p", "ci", "vcov", "ssc", "weights"):
+        for field in ("estimate", "std_error", "t", "p", "ci", "vcov", "ssc"):
             np.testing.assert_array_equal(after[field], before[field])
+        if before["weights"] is None:
+            self.assertIsNone(after["weights"])
+        else:
+            np.testing.assert_array_equal(after["weights"], before["weights"])
         for field in ("G", "df", "nobs", "rows", "weights_type"):
             self.assertEqual(after[field], before[field])
         return record
 
     def test_twoway_min_reports_actual_8_6_and_keeps_t_df5(self):
         data = panel(); model = self.fitted(data, "unit_id + year")
-        self.assertEqual(list(model._G), [6, 6, 6])
-        self.assertEqual(model._df_t, 5)
+        self.assertEqual(list(model.variance_covariance.G), [6, 6, 6])
+        self.assertEqual(model.variance_covariance.df_t, 5)
         record = self.export(model, data)
         self.assertEqual(record["clusters"]["variables"], ["unit_id", "year"])
         self.assertEqual(record["clusters"]["counts"], {"unit_id": 8, "year": 6})
@@ -74,9 +82,9 @@ class PyfixestClusterMetadataTests(unittest.TestCase):
         data.loc[(data.unit_id == "U1") & (data.year == 2015), "y"] = np.nan
         model = self.fitted(data, "unit_id + year")
         self.assertEqual(data.unit_id.nunique(), 8)
-        self.assertEqual(model._N, 41)
-        self.assertEqual(model._cluster_df.unit_id.nunique(), 7)
-        self.assertEqual(model._df_t, 5)
+        self.assertEqual(model.sample_info.n_obs, 41)
+        self.assertEqual(model._data.unit_id.nunique(), 7)
+        self.assertEqual(model.variance_covariance.df_t, 5)
         record = self.export(model, data)
         self.assertEqual(record["clusters"]["counts"], {"unit_id": 7, "year": 6})
 
@@ -94,9 +102,9 @@ class PyfixestClusterMetadataTests(unittest.TestCase):
             with self.subTest(cluster=cluster):
                 model = pf.feols("y ~ x", data, vcov={"CRV1": cluster},
                                  weights="frequency", weights_type="fweights")
-                self.assertEqual(model._N, 96)
-                self.assertEqual(model._N_rows, 48)
-                self.assertEqual(len(model._cluster_df), 48)
+                self.assertEqual(model.sample_info.n_obs, 96)
+                self.assertEqual(model.sample_info.n_rows, 48)
+                self.assertEqual(len(model._data), 48)
                 record = self.export(model, data)
                 self.assertEqual(record["clusters"]["counts"], counts)
                 self.assertIsNone(record["clusters"]["note"])
@@ -104,17 +112,13 @@ class PyfixestClusterMetadataTests(unittest.TestCase):
 
     def test_missing_physical_row_fact_stays_unknown_even_when_N_matches(self):
         data = panel()
-        for mode in ("missing", "null", "mismatch"):
+        for mode in ("null", "mismatch"):
             with self.subTest(mode=mode):
                 model = self.fitted(data, "unit_id + year")
-                self.assertEqual(len(model._cluster_df), model._N)
-                if mode == "missing":
-                    del model._N_rows
-                elif mode == "null":
-                    model._N_rows = None
-                else:
-                    model._N_rows += 1
-                record = self.export(model, data)
+                self.assertEqual(len(model._data), model.sample_info.n_obs)
+                bad_rows = None if mode == "null" else model.sample_info.n_rows + 1
+                model.sample_info = replace(model.sample_info, n_rows=bad_rows)
+                record = save_result(model, Path(self.folder.name) / f"rows_{mode}.json", data=data)
                 self.assertEqual(record["clusters"]["counts"], {"unit_id": None, "year": None})
                 self.assertIn("未知", record["clusters"]["note"])
 
@@ -123,20 +127,20 @@ class PyfixestClusterMetadataTests(unittest.TestCase):
         for mode in ("missing", "null", "empty"):
             model = self.fitted(data, "unit_id + year")
             if mode == "missing":
-                del model._cluster_df
+                del model._data
             elif mode == "null":
-                model._cluster_df = None
+                model._data = None
             else:
-                model._cluster_df = model._cluster_df.iloc[:0]
+                model._data = model._data.iloc[:0]
             with self.subTest(mode=mode):
-                self.assertEqual(list(model._G), [6, 6, 6])
+                self.assertEqual(list(model.variance_covariance.G), [6, 6, 6])
                 record = self.export(model, data, mode)
                 self.assertEqual(record["clusters"]["counts"], {"unit_id": None, "year": None})
                 self.assertIn("未知", record["clusters"]["note"])
 
     def test_missing_one_cluster_column_does_not_fall_back_to_effective_G(self):
         data = panel(); model = self.fitted(data, "unit_id + year")
-        model._cluster_df = model._cluster_df.drop(columns="year")
+        model._data = model._data.drop(columns="year")
         record = self.export(model, data)
         self.assertEqual(record["clusters"]["counts"], {"unit_id": 8, "year": None})
         self.assertIn("未知", record["clusters"]["note"])

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { ThreadUsageSnapshot, TokenCounts, UsageTiming } from "../../../packages/contract/src"
-import { beginUsageRequest, emptyUsage, parseTurnLimits, parseUsageSnapshot, projectUsageTiming, receiveUsageEvent, receiveUsageState } from "../src/usage"
+import type { ThreadUsageSnapshot, TokenCounts, TurnTelemetry, UsageTiming } from "../../../packages/contract/src"
+import { beginUsageRequest, emptyUsage, parseTurnLimits, parseTurnTelemetryEntry, parseUsageSnapshot, projectUsageTiming, receiveUsageEvent, receiveUsageState } from "../src/usage"
 
 const unknown = (): TokenCounts => ({ input: null, output: null, total: null, cachedInput: null })
 const counts = (): TokenCounts => ({ input: 100, output: 20, total: 120, cachedInput: 80 })
@@ -160,5 +160,48 @@ describe("计时只从后端observedAt外推", () => {
   test("溢出外推不显示不精确时长", () => {
     expect(projectUsageTiming({ ...timing(), activeMs: Number.MAX_SAFE_INTEGER }, 1600)?.activeMs).toBeNull()
     expect(projectUsageTiming({ ...timing("waiting"), waitingMs: Number.MAX_SAFE_INTEGER }, 1600)?.waitingMs).toBeNull()
+  })
+})
+
+describe("TurnTelemetry 单轮遥测解析", () => {
+  const validTurn = (over: Partial<TurnTelemetry> = {}): TurnTelemetry => ({
+    turnId: "turn-1",
+    phase: "ended",
+    elapsedMs: 1420,
+    activeMs: 1400,
+    waitingMs: 20,
+    inputTokens: 320,
+    outputTokens: 48,
+    totalTokens: 368,
+    cachedInputTokens: 0,
+    reasoningTokens: 12,
+    source: "provider_reported",
+    ...over,
+  })
+
+  test("合法 turns 列表随快照保留，unavailable 快照不透出 turns", () => {
+    const s = snapshot()
+    s.turns = [validTurn(), validTurn({ turnId: "turn-2", inputTokens: null, outputTokens: null, totalTokens: null, cachedInputTokens: null, reasoningTokens: undefined, source: "unknown" })]
+    const parsed = parseUsageSnapshot(s)
+    expect(parsed?.turns).toEqual(s.turns)
+
+    const unavail = { ...unavailable(), turns: [validTurn()] }
+    expect(parseUsageSnapshot(unavail)?.turns).toBeUndefined()
+  })
+
+  test("拒绝非法 TurnTelemetry 条目与超长 turns 数组", () => {
+    expect(parseTurnTelemetryEntry({ ...validTurn(), source: "unknown" })).toBeUndefined()
+    expect(parseTurnTelemetryEntry({ ...validTurn(), totalTokens: 999 })).toBeUndefined()
+    expect(parseTurnTelemetryEntry({ ...validTurn(), cachedInputTokens: 321 })).toBeUndefined()
+    expect(parseTurnTelemetryEntry({ ...validTurn(), elapsedMs: -1 })).toBeUndefined()
+    expect(parseTurnTelemetryEntry({ ...validTurn(), turnId: "../bad" })).toBeUndefined()
+
+    const badSnap = snapshot()
+    badSnap.turns = [validTurn({ totalTokens: 999 })]
+    expect(parseUsageSnapshot(badSnap)).toBeUndefined()
+
+    const overCap = snapshot()
+    overCap.turns = Array.from({ length: 201 }, (_, idx) => validTurn({ turnId: `turn-${idx}` }))
+    expect(parseUsageSnapshot(overCap)).toBeUndefined()
   })
 })

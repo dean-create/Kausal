@@ -1,11 +1,11 @@
-import { Archive, ArchiveRestore, ArrowDownAZ, Check, ChevronDown, ChevronRight, CirclePlus, Clock, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, List, LoaderCircle, Lock, MoreHorizontal, PanelLeft, Pencil, Plus, ScrollText, Search, Settings, SlidersHorizontal, Trash2, X } from "lucide-react"
+import { Archive, ArchiveRestore, ArrowDownAZ, Check, ChevronRight, Clock, Folder, FolderOpen, GitBranch, LoaderCircle, Monitor, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Plus, Search, Settings, SlidersHorizontal, SquarePen, Sun, Trash2, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import type { ThreadSummary, WorkspaceInfo } from "../../../../packages/contract/src"
-import { tr, useLang } from "../prefs"
-import { archiveThread, createWorkspace, deleteWorkspace, newThread, openSettings, openThread, openWorkspace, renameThread, renameWorkspace, setPendingThreadProfile, setPlanMode, unarchiveThread, useStore } from "../store"
-import { ConventionsDialog } from "./Conventions"
+import type { ThreadSummary, WorkspaceInfo, WorkspaceSearchHit } from "../../../../packages/contract/src"
+import { api, isDemoReadOnly } from "../api"
+import { setPrefs, tr, useLang, usePrefs, type Theme } from "../prefs"
+import { archiveThread, deleteThread, deleteWorkspace, loadAllWorkspaceThreads, newThread, openSettings, openThread, openWorkspace, renameThread, renameWorkspace, togglePinThread, togglePinWorkspace, unarchiveThread, useStore } from "../store"
 import { Dialog } from "./Dialog"
-import { LocalImportDialog } from "./LocalImport"
+import { CreateProjectDialog } from "./LocalImport"
 import { Logo } from "./Logo"
 
 // 左栏的版式参照 deepseek-harness 的侧栏（MIT）；保留多项目树形列表与三段视图菜单，颜色用我们自己的令牌。
@@ -13,18 +13,16 @@ const iconBtn = "grid size-7 shrink-0 place-items-center rounded-md text-mute ho
 const smallIconBtn = "grid size-6 shrink-0 place-items-center rounded-md text-mute hover:bg-hover hover:text-ink"
 const menuItem = "flex w-full items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-left text-[13px] text-soft hover:bg-hover hover:text-ink disabled:opacity-50"
 const row = "flex min-h-8 w-full items-center gap-2 rounded-xl px-3 py-[5px] text-left text-[14px] leading-[22px] text-soft hover:bg-hover hover:text-ink"
+const NEXT_THEME: Record<Theme, Theme> = { light: "dark", dark: "system", system: "light" }
 type Modal =
-  | { kind: "conventions"; wsId: string }
-  | { kind: "import" }
   | { kind: "newWs" }
   | { kind: "renameWs"; ws: WorkspaceInfo }
   | { kind: "deleteWs"; ws: WorkspaceInfo }
   | { kind: "renameThread"; id: string; name: string }
+  | { kind: "deleteThread"; id: string; name: string }
   | null
-type GroupMode = "project" | "flat"
 type SortMode = "updated" | "name"
 type Archived = "hide" | "show" | "only"
-const GROUPS: { id: GroupMode; label: string; Icon: typeof Folder }[] = [{ id: "project", label: "按项目", Icon: Folder }, { id: "flat", label: "单列表", Icon: List }]
 const SORTS: { id: SortMode; label: string; Icon: typeof Clock }[] = [{ id: "updated", label: "最近更新", Icon: Clock }, { id: "name", label: "按名称", Icon: ArrowDownAZ }]
 const ARCHIVED: { id: Archived; label: string }[] = [{ id: "hide", label: "隐藏已归档" }, { id: "show", label: "显示已归档" }, { id: "only", label: "只看已归档" }]
 
@@ -39,9 +37,8 @@ function useDismiss(open: boolean, close: () => void, root: React.RefObject<HTML
   }, [open])
 }
 
-/** 视图选项：分组方式、排序方式与归档筛选。 */
-function ViewMenu({ group, onGroup, sort, onSort, archived, onArchived }: {
-  group: GroupMode; onGroup: (v: GroupMode) => void
+/** 视图选项：排序方式与归档筛选。 */
+function ViewMenu({ sort, onSort, archived, onArchived }: {
   sort: SortMode; onSort: (v: SortMode) => void
   archived: Archived; onArchived: (v: Archived) => void
 }) {
@@ -50,20 +47,9 @@ function ViewMenu({ group, onGroup, sort, onSort, archived, onArchived }: {
   const closeAndFocus = () => { setOpen(false); trigger.current?.focus() }
   return (
     <div ref={root} className="relative">
-      <button type="button" ref={trigger} aria-label="视图选项" title="视图选项" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className={iconBtn}><SlidersHorizontal size={16} aria-hidden /></button>
+      <button type="button" ref={trigger} aria-label="视图选项" title="视图选项" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className={iconBtn}><SlidersHorizontal size={15} aria-hidden /></button>
       {open ? (
-        <div role="menu" aria-label="视图选项" className="rise absolute top-full right-0 z-20 mt-1 min-w-48 rounded-xl border border-line bg-card p-1 shadow-lg">
-          <div role="group" aria-label="分组方式">
-            <p role="presentation" className="px-2.5 py-1 text-[11px] text-mute">分组方式</p>
-            {GROUPS.map((o) => (
-              <button type="button" key={o.id} role="menuitemradio" aria-checked={group === o.id} onClick={() => { onGroup(o.id); closeAndFocus() }} className={menuItem}>
-                <o.Icon size={13} aria-hidden className="shrink-0 text-mute" />
-                <span className="min-w-0 flex-1">{o.label}</span>
-                {group === o.id ? <Check size={14} className="shrink-0 text-accent" /> : null}
-              </button>
-            ))}
-          </div>
-          <div role="separator" className="my-1 border-t border-line" />
+        <div role="menu" aria-label="视图选项" className="rise absolute top-full right-0 z-20 mt-1 min-w-44 rounded-xl border border-line bg-card p-1 shadow-lg">
           <div role="group" aria-label="排序方式">
             <p role="presentation" className="px-2.5 py-1 text-[11px] text-mute">排序方式</p>
             {SORTS.map((o) => (
@@ -90,51 +76,143 @@ function ViewMenu({ group, onGroup, sort, onSort, archived, onArchived }: {
   )
 }
 
-function ThreadRow({ t, onPick, onRename }: { t: ThreadSummary; onPick?: () => void; onRename: () => void }) {
-  const current = useStore((s) => s.threadId === t.id); const running = useStore((s) => s.runningIds.includes(t.id)); const waiting = useStore((s) => s.pending.some((p) => p.threadId === t.id))
+function ThreadRow({ t, pinned, onPick, onRename, onDelete }: { t: ThreadSummary; pinned: boolean; onPick?: () => void; onRename: () => void; onDelete: () => void }) {
+  const current = useStore((s) => s.threadId === t.id)
+  const running = useStore((s) => s.runningIds.includes(t.id))
+  const waiting = useStore((s) => s.pending.some((p) => p.threadId === t.id))
+  const busy = running || waiting
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRoot = useRef<HTMLDivElement>(null)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  useDismiss(menuOpen, () => setMenuOpen(false), menuRoot, menuTrigger)
+  const openModalAfterMenu = (fn: () => void) => { setMenuOpen(false); menuTrigger.current?.focus(); fn() }
   return (
-    <div className={`group flex items-center rounded-lg ${current ? "bg-hover" : "hover:bg-hover"}`}>
+    <div className={`group relative flex items-center rounded-lg ${current || menuOpen ? "bg-hover" : "hover:bg-hover"}`}>
       <button type="button" onClick={() => { void openThread(t.id); onPick?.() }} aria-current={current} title={t.title}
         className={`flex min-h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg py-1 pr-1 pl-2.5 text-left text-[13.5px] leading-[20px] ${current ? "font-medium text-ink" : "text-soft group-hover:text-ink"}`}>
+        {pinned ? <span role="img" aria-label="已置顶" title="已置顶" className="shrink-0 text-mute"><Pin size={11} /></span> : null}
         {t.forkedFrom ? <span role="img" aria-label="分叉的研究" title="从另一个研究分叉而来" className="shrink-0 text-mute"><GitBranch size={12} /></span> : null}
         {t.profile === "managed" ? <span title="仅使用结构化检查与受管估计工具" className="shrink-0 rounded bg-ok-soft px-1 text-[11px] font-medium text-ok">受管</span> : null}
         <span className="min-w-0 flex-1 truncate">{t.title}</span>
         {waiting ? <span className="shrink-0 rounded bg-warn-soft px-1 text-[11px] text-warn">待决定</span> : running ? <LoaderCircle size={13} aria-label="运行中" className="spin shrink-0 text-accent" /> : null}
       </button>
-      <span className="hidden shrink-0 pr-1 group-focus-within:flex group-hover:flex max-lg:flex">
-        <button type="button" aria-label={`重命名：${t.title}`} title="重命名" onClick={onRename} className={iconBtn}><Pencil size={13} aria-hidden /></button>
-        <button type="button" aria-label={`归档：${t.title}`} title="归档" onClick={() => void archiveThread(t.id)} className={iconBtn}><Archive size={13} aria-hidden /></button>
-      </span>
+      <div ref={menuRoot} className={`relative shrink-0 pr-1 ${menuOpen ? "flex" : "hidden group-focus-within:flex group-hover:flex max-lg:flex"}`}>
+        <button
+          ref={menuTrigger}
+          type="button"
+          aria-label={`更多操作：${t.title}`}
+          title="更多操作"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((v) => !v)}
+          className={smallIconBtn}
+        >
+          <MoreHorizontal size={14} aria-hidden />
+        </button>
+        {menuOpen ? (
+          <div role="menu" aria-label={`研究操作：${t.title}`} className="rise absolute top-full right-0 z-30 mt-1 min-w-36 rounded-xl border border-line bg-card p-1 shadow-lg">
+            <button type="button" role="menuitem" onClick={() => openModalAfterMenu(onRename)} className={menuItem}>
+              <Pencil size={13} aria-hidden className="shrink-0 text-mute" /><span>重命名</span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); togglePinThread(t.id) }} className={menuItem}>
+              {pinned ? <PinOff size={13} aria-hidden className="shrink-0 text-mute" /> : <Pin size={13} aria-hidden className="shrink-0 text-mute" />}
+              <span>{pinned ? "取消置顶" : "置顶"}</span>
+            </button>
+            <div role="separator" className="my-1 border-t border-line" />
+            <button type="button" role="menuitem" disabled={busy} title={busy ? "运行或待确认期间不可归档" : undefined} onClick={() => { setMenuOpen(false); void archiveThread(t.id) }} className={menuItem}>
+              <Archive size={13} aria-hidden className="shrink-0 text-mute" /><span>归档</span>
+            </button>
+            <button type="button" role="menuitem" disabled={busy} title={busy ? "运行或待确认期间不可删除" : undefined} onClick={() => openModalAfterMenu(onDelete)} className={`${menuItem} text-danger hover:text-danger`}>
+              <Trash2 size={13} aria-hidden className="shrink-0" /><span>永久删除</span>
+            </button>
+          </div>
+        ) : null}
+      </div>
     </div>
   )
 }
 
-function ActiveThreadList({ activeThreads, archivedThreads, query, view, emptyNote, onPick, onModal, indented = true }: {
-  activeThreads: ThreadSummary[]; archivedThreads: ThreadSummary[]; query: string; view: Archived; emptyNote?: string; onPick?: () => void; onModal: (m: Modal) => void; indented?: boolean
+function ArchivedThreadRow({ t, onDelete }: { t: ThreadSummary; onDelete: () => void }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRoot = useRef<HTMLDivElement>(null)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  useDismiss(menuOpen, () => setMenuOpen(false), menuRoot, menuTrigger)
+  return (
+    <div className={`group relative flex items-center rounded-lg py-0.5 pr-1 pl-2.5 text-[13.5px] text-mute ${menuOpen ? "bg-hover" : "hover:bg-hover"}`}>
+      <span className="min-w-0 flex-1 truncate" title={t.title}>{t.title}</span>
+      <div ref={menuRoot} className="relative shrink-0">
+        <button
+          ref={menuTrigger}
+          type="button"
+          aria-label={`更多操作：${t.title}`}
+          title="更多操作"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((v) => !v)}
+          className={smallIconBtn}
+        >
+          <MoreHorizontal size={14} aria-hidden />
+        </button>
+        {menuOpen ? (
+          <div role="menu" aria-label={`已归档操作：${t.title}`} className="rise absolute top-full right-0 z-30 mt-1 min-w-32 rounded-xl border border-line bg-card p-1 shadow-lg">
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void unarchiveThread(t.id) }} className={menuItem}>
+              <ArchiveRestore size={13} aria-hidden className="shrink-0 text-mute" /><span>恢复</span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); menuTrigger.current?.focus(); onDelete() }} className={`${menuItem} text-danger hover:text-danger`}>
+              <Trash2 size={13} aria-hidden className="shrink-0" /><span>永久删除</span>
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function ActiveThreadList({ activeThreads, archivedThreads, pinnedSet, query, view, emptyNote, onPick, onModal, indented = true }: {
+  activeThreads: ThreadSummary[]; archivedThreads: ThreadSummary[]; pinnedSet: Set<string>; query: string; view: Archived; emptyNote?: string; onPick?: () => void; onModal: (m: Modal) => void; indented?: boolean
 }) {
   const emptyActive = !activeThreads.length && !archivedThreads.length
   return (
     <nav aria-label="研究记录" className={indented ? "ml-3 border-l border-line pl-1.5" : "px-1"}>
       <div className="space-y-0.5">
-        {activeThreads.map((t) => <ThreadRow key={t.id} t={t} onPick={onPick} onRename={() => onModal({ kind: "renameThread", id: t.id, name: t.title })} />)}
+        {activeThreads.map((t) => (
+          <ThreadRow
+            key={t.id}
+            t={t}
+            pinned={pinnedSet.has(t.id)}
+            onPick={onPick}
+            onRename={() => onModal({ kind: "renameThread", id: t.id, name: t.title })}
+            onDelete={() => onModal({ kind: "deleteThread", id: t.id, name: t.title })}
+          />
+        ))}
         {archivedThreads.length ? <p className="px-2.5 pt-2 pb-1 text-[11px] text-mute">已归档 {archivedThreads.length}</p> : null}
         {archivedThreads.map((t) => (
-          <div key={t.id} className="flex items-center rounded-lg py-0.5 pr-1 pl-2.5 text-[13.5px] text-mute hover:bg-hover">
-            <span className="min-w-0 flex-1 truncate" title={t.title}>{t.title}</span>
-            <button type="button" aria-label={`恢复：${t.title}`} title="恢复" onClick={() => void unarchiveThread(t.id)} className={iconBtn}><ArchiveRestore size={13} aria-hidden /></button>
-          </div>
+          <ArchivedThreadRow key={t.id} t={t} onDelete={() => onModal({ kind: "deleteThread", id: t.id, name: t.title })} />
         ))}
       </div>
-      {emptyActive ? (
+      {emptyActive && emptyNote !== "" ? (
         <p className="px-2.5 py-1.5 text-xs text-mute">{emptyNote ?? (query ? "没有匹配的研究" : view === "only" ? "没有已归档的研究" : "暂无研究")}</p>
       ) : null}
     </nav>
   )
 }
 
+export function groupSearchHitsByWorkspace(hits: WorkspaceSearchHit[]): Record<string, WorkspaceSearchHit[]> {
+  const grouped: Record<string, WorkspaceSearchHit[]> = {}
+  for (const hit of hits) {
+    const list = grouped[hit.workspaceId] ?? []
+    if (hit.threadId && list.some((x) => x.threadId === hit.threadId)) continue
+    if (!hit.threadId && list.some((x) => x.threadId === null)) continue
+    list.push(hit)
+    grouped[hit.workspaceId] = list
+  }
+  return grouped
+}
+
 type ProjectNodeProps = {
   w: WorkspaceInfo
   isActive: boolean
+  isPinned: boolean
   isExpanded: boolean
   onToggleExpand: () => void
   query: string
@@ -142,12 +220,15 @@ type ProjectNodeProps = {
   sort: SortMode
   activeThreads: ThreadSummary[]
   archivedThreads: ThreadSummary[]
+  pinnedSet: Set<string>
   cachedThreads?: ThreadSummary[]
+  remoteHits?: WorkspaceSearchHit[]
+  suppressNoMatch?: boolean
   onPick?: () => void
   onModal: (m: Modal) => void
 }
 
-function ProjectNode({ w, isActive, isExpanded, onToggleExpand, query, view, sort, activeThreads, archivedThreads, cachedThreads, onPick, onModal }: ProjectNodeProps) {
+function ProjectNode({ w, isActive, isPinned, isExpanded, onToggleExpand, query, view, sort, activeThreads, archivedThreads, pinnedSet, cachedThreads, remoteHits, suppressNoMatch, onPick, onModal }: ProjectNodeProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRoot = useRef<HTMLDivElement>(null)
   const menuTrigger = useRef<HTMLButtonElement>(null)
@@ -162,32 +243,24 @@ function ProjectNode({ w, isActive, isExpanded, onToggleExpand, query, view, sor
     void openWorkspace(w.id, { freshThread: true })
     onPick?.()
   }
-  const startNewManagedInProject = () => {
-    setMenuOpen(false)
-    setPlanMode(false)
-    if (isActive) { newThread("managed"); onPick?.(); return }
-    if (!isExpanded) onToggleExpand()
-    void openWorkspace(w.id, { freshThread: true })
-    setPendingThreadProfile("managed")
-    onPick?.()
-  }
-  const importInProject = () => {
-    setMenuOpen(false); menuTrigger.current?.focus()
-    if (isActive) { onModal({ kind: "import" }); return }
-    if (!isExpanded) onToggleExpand()
-    void openWorkspace(w.id).then((ok) => { if (ok) onModal({ kind: "import" }) })
-  }
 
   const q = query.trim().toLowerCase()
   const visibleCached = useMemo(() => {
     const filtered = (cachedThreads ?? []).filter((t) => !q || t.title.toLowerCase().includes(q))
     return [...filtered].sort((a, b) => sort === "name" ? a.title.localeCompare(b.title, "zh") : b.updatedAt - a.updatedAt)
   }, [cachedThreads, q, sort])
+  const extraRemoteHits = useMemo(() => {
+    if (!q || !remoteHits?.length) return []
+    const localIds = new Set(isActive ? activeThreads.map((t) => t.id) : visibleCached.map((t) => t.id))
+    return remoteHits.filter((h) => !!h.threadId && !localIds.has(h.threadId))
+  }, [q, remoteHits, isActive, activeThreads, visibleCached])
+
+  const projectTitle = w.sourceDir ? `${w.name}（${w.sourceDir}）` : w.name
 
   return (
     <div className="space-y-0.5">
       <div className={`group flex min-h-8 items-center rounded-xl pr-1 transition-colors ${isActive ? "bg-hover/80" : "hover:bg-hover"}`}>
-        <button type="button" aria-expanded={isExpanded} aria-current={isActive ? "true" : undefined} title={w.name}
+        <button type="button" aria-expanded={isExpanded} aria-current={isActive ? "true" : undefined} title={projectTitle}
           onClick={() => {
             if (!isActive) { if (!isExpanded) onToggleExpand(); void openWorkspace(w.id) }
             else onToggleExpand()
@@ -196,6 +269,11 @@ function ProjectNode({ w, isActive, isExpanded, onToggleExpand, query, view, sor
           <ChevronRight size={13} aria-hidden className={`shrink-0 text-mute transition-transform ${isExpanded ? "rotate-90" : ""}`} />
           {isExpanded ? <FolderOpen size={15} aria-hidden className={`shrink-0 ${isActive ? "text-accent" : "text-soft"}`} /> : <Folder size={15} aria-hidden className={`shrink-0 ${isActive ? "text-accent" : "text-soft"}`} />}
           <span className="min-w-0 flex-1 truncate">{w.name}</span>
+          {isPinned ? (
+            <span role="img" aria-label="已置顶项目" title="已置顶" className="inline-flex shrink-0 items-center text-mute">
+              <Pin size={11} aria-hidden />
+            </span>
+          ) : null}
         </button>
         <div ref={menuRoot} className={`relative flex shrink-0 items-center gap-0.5 transition-opacity ${menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-lg:opacity-100"}`}>
           <button type="button" ref={menuTrigger} aria-label={`项目操作：${w.name}`} title="项目操作" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className={smallIconBtn}><MoreHorizontal size={14} aria-hidden /></button>
@@ -203,12 +281,13 @@ function ProjectNode({ w, isActive, isExpanded, onToggleExpand, query, view, sor
           {menuOpen ? (
             <div role="menu" aria-label={`项目操作：${w.name}`} className="rise absolute top-full right-0 z-30 mt-1 min-w-44 rounded-xl border border-line bg-card p-1 shadow-lg">
               <button type="button" role="menuitem" onClick={startNewInProject} className={menuItem}><Plus size={14} aria-hidden />新建研究</button>
-              <button type="button" role="menuitem" onClick={startNewManagedInProject} className={menuItem}><Lock size={14} aria-hidden className="text-ok" />新建严格受管研究</button>
-              <button type="button" role="menuitem" onClick={() => actModal({ kind: "conventions", wsId: w.id })} className={menuItem}><ScrollText size={14} aria-hidden />研究约定</button>
-              <button type="button" role="menuitem" onClick={importInProject} className={menuItem}><FolderInput size={14} aria-hidden />从本机导入数据</button>
               <div role="separator" className="my-1 border-t border-line" />
+              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); togglePinWorkspace(w.id) }} className={menuItem}>
+                {isPinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}
+                <span>{isPinned ? "取消置顶" : "置顶项目"}</span>
+              </button>
               <button type="button" role="menuitem" onClick={() => actModal({ kind: "renameWs", ws: w })} className={menuItem}><Pencil size={14} aria-hidden />重命名项目</button>
-              <button type="button" role="menuitem" onClick={() => actModal({ kind: "deleteWs", ws: w })} className={`${menuItem} hover:text-danger`}><Trash2 size={14} aria-hidden />删除项目</button>
+              <button type="button" role="menuitem" onClick={() => actModal({ kind: "deleteWs", ws: w })} className={`${menuItem} hover:text-danger`}><Trash2 size={14} aria-hidden />{w.sourceDir ? "移除文件夹" : "删除项目"}</button>
             </div>
           ) : null}
         </div>
@@ -216,10 +295,37 @@ function ProjectNode({ w, isActive, isExpanded, onToggleExpand, query, view, sor
 
       {isExpanded ? (
         isActive ? (
-          <ActiveThreadList activeThreads={activeThreads} archivedThreads={archivedThreads} query={q} view={view} onPick={onPick} onModal={onModal} />
+          <div className="space-y-0.5">
+            <ActiveThreadList
+              activeThreads={activeThreads}
+              archivedThreads={archivedThreads}
+              pinnedSet={pinnedSet}
+              query={q}
+              view={view}
+              emptyNote={extraRemoteHits.length || suppressNoMatch ? "" : undefined}
+              onPick={onPick}
+              onModal={onModal}
+            />
+            {extraRemoteHits.length ? (
+              <div className="ml-3 space-y-0.5 border-l border-line pl-1.5">
+                {extraRemoteHits.map((h, idx) => (
+                  <button
+                    type="button"
+                    key={`${h.workspaceId}:${h.threadId ?? "ws"}:${idx}`}
+                    title={h.snippet || h.threadTitle || h.workspaceName}
+                    onClick={() => { if (h.threadId) void openThread(h.threadId); onPick?.() }}
+                    className="flex min-h-8 w-full flex-col items-start rounded-lg py-1 pr-2 pl-2.5 text-left hover:bg-hover"
+                  >
+                    <span className="w-full truncate text-[13px] font-medium text-ink">{h.threadTitle || h.workspaceName}</span>
+                    {h.snippet && h.matchKind !== "thread_title" ? <span className="w-full truncate text-[11px] text-mute">{h.snippet}</span> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         ) : (
           <div aria-label={`${w.name}的研究`} className="ml-3 space-y-0.5 border-l border-line pl-1.5">
-            {view === "only" ? (
+            {view === "only" && !extraRemoteHits.length ? (
               <p className="px-2.5 py-1.5 text-xs text-mute">点击项目以查看已归档研究</p>
             ) : (
               <>
@@ -231,7 +337,19 @@ function ProjectNode({ w, isActive, isExpanded, onToggleExpand, query, view, sor
                     <span className="min-w-0 flex-1 truncate">{t.title}</span>
                   </button>
                 ))}
-                {!visibleCached.length ? <p className="px-2.5 py-1.5 text-xs text-mute">{q ? "没有匹配的研究" : "暂无研究"}</p> : null}
+                {extraRemoteHits.map((h, idx) => (
+                  <button
+                    type="button"
+                    key={`${h.workspaceId}:${h.threadId ?? "ws"}:${idx}`}
+                    title={h.snippet || h.threadTitle || h.workspaceName}
+                    onClick={() => { void openWorkspace(w.id, h.threadId ? { threadId: h.threadId } : undefined); onPick?.() }}
+                    className="flex min-h-8 w-full flex-col items-start rounded-lg py-1 pr-2 pl-2.5 text-left hover:bg-hover"
+                  >
+                    <span className="w-full truncate text-[13.5px] leading-[20px] text-soft hover:text-ink">{h.threadTitle || h.workspaceName}</span>
+                    {h.snippet && h.matchKind !== "thread_title" ? <span className="w-full truncate text-[11px] text-mute">{h.snippet}</span> : null}
+                  </button>
+                ))}
+                {!visibleCached.length && !extraRemoteHits.length && !suppressNoMatch ? <p className="px-2.5 py-1.5 text-xs text-mute">{q ? "没有匹配的研究" : "暂无研究"}</p> : null}
               </>
             )}
           </div>
@@ -241,178 +359,345 @@ function ProjectNode({ w, isActive, isExpanded, onToggleExpand, query, view, sor
   )
 }
 
-function NewResearchButton({ disabled, onPick }: { disabled: boolean; onPick?: () => void }) {
+function NewResearchButton({ hasWorkspace, onCreateProject, onPick }: { hasWorkspace: boolean; onCreateProject: () => void; onPick?: () => void }) {
   const lang = useLang()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const open = !disabled && menuOpen
-  useDismiss(open, () => setMenuOpen(false), root, trigger)
-
-  const start = (profile: "free" | "managed") => {
-    setMenuOpen(false)
-    trigger.current?.focus()
-    setPlanMode(false)
-    newThread(profile)
-    onPick?.()
-  }
-
   return (
-    <div ref={root} className="relative mx-1 shrink-0">
-      <div className="flex h-[38px] w-full items-stretch overflow-hidden rounded-xl border border-line-strong bg-elevated shadow-card">
-        <button
-          type="button"
-          aria-label={tr(lang, "新建研究", "New research")}
-          disabled={disabled}
-          onClick={() => { setMenuOpen(false); newThread("free"); onPick?.() }}
-          className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-3 text-[14px] font-medium text-ink hover:bg-elevated-hover disabled:opacity-50"
-        >
-          <CirclePlus size={17} aria-hidden />
-          <span className="truncate">{tr(lang, "新建研究", "New research")}</span>
-        </button>
-        <span aria-hidden className="my-2 w-px shrink-0 bg-line" />
-        <button
-          type="button"
-          ref={trigger}
-          aria-label={tr(lang, "选择新研究模式", "Choose new research mode")}
-          title={tr(lang, "选择新研究模式", "Choose new research mode")}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          disabled={disabled}
-          onClick={() => setMenuOpen((v) => !v)}
-          className="grid w-9 shrink-0 place-items-center text-soft hover:bg-elevated-hover hover:text-ink disabled:opacity-50"
-        >
-          <ChevronDown size={15} aria-hidden className={`transition-transform ${open ? "rotate-180" : ""}`} />
-        </button>
-      </div>
-      {open ? (
-        <div role="menu" aria-label={tr(lang, "选择新研究模式", "Choose new research mode")} className="rise absolute top-full right-0 left-0 z-30 mt-1 rounded-xl border border-line bg-card p-1 shadow-lg">
-          <button type="button" role="menuitem" onClick={() => start("free")} className="flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-hover">
-            <Layers size={14} aria-hidden className="mt-0.5 shrink-0 text-soft" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium text-ink">{tr(lang, "标准模式", "Standard")}</p>
-              <p className="mt-0.5 text-[11.5px] leading-snug text-mute">{tr(lang, "自由探索全谱系计量与脚本分析", "Full-spectrum econometric & script analysis")}</p>
-            </div>
-          </button>
-          <button type="button" role="menuitem" onClick={() => start("managed")} className="flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-hover">
-            <Lock size={14} aria-hidden className="mt-0.5 shrink-0 text-ok" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium text-ink">{tr(lang, "严格受管", "Managed")}</p>
-              <p className="mt-0.5 text-[11.5px] leading-snug text-mute">{tr(lang, "零命令行 · 固定预览 · 审稿级复现", "No shell · Fixed preview · Audit-grade")}</p>
-            </div>
-          </button>
-        </div>
-      ) : null}
+    <div className="shrink-0 px-0.5">
+      <button
+        type="button"
+        aria-label={tr(lang, "新建研究", "New research")}
+        onClick={() => {
+          if (!hasWorkspace) { onCreateProject(); return }
+          newThread("free")
+          onPick?.()
+        }}
+        className="flex h-9 w-full items-center gap-2 rounded-xl px-2.5 text-left text-[13.5px] font-medium text-ink transition-colors hover:bg-hover"
+      >
+        <SquarePen size={16} aria-hidden className="shrink-0 text-soft" />
+        <span className="truncate">{tr(lang, "新建研究", "New research")}</span>
+      </button>
     </div>
   )
 }
 
 export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; onClose?: () => void; onToggle?: () => void }) {
   const lang = useLang()
+  const theme = usePrefs((p) => p.theme)
   const workspaces = useStore((s) => s.workspaces); const workspaceId = useStore((s) => s.workspaceId)
   const threads = useStore((s) => s.threads); const threadsByWorkspace = useStore((s) => s.threadsByWorkspace)
   const archived = useStore((s) => s.archived); const health = useStore((s) => s.health)
-  const [modal, setModal] = useState<Modal>(null); const [group, setGroup] = useState<GroupMode>("project"); const [sort, setSort] = useState<SortMode>("updated"); const [view, setView] = useState<Archived>("hide"); const [query, setQuery] = useState(""); const [searching, setSearching] = useState(false)
+  const pinnedThreadsMap = useStore((s) => s.pinnedThreads)
+  const pinnedWorkspaces = useStore((s) => s.pinnedWorkspaces)
+  const [modal, setModal] = useState<Modal>(null)
+  const [projectsOpen, setProjectsOpen] = useState(true)
+  const [recentOpen, setRecentOpen] = useState(false)
+  const [sort, setSort] = useState<SortMode>("updated"); const [view, setView] = useState<Archived>("hide"); const [query, setQuery] = useState(""); const [searching, setSearching] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => (workspaceId ? new Set([workspaceId]) : new Set()))
+  const [remoteHits, setRemoteHits] = useState<Record<string, WorkspaceSearchHit[]>>({})
+  const readOnlyDemo = useStore((s) => s.readOnlyDemo)
   const search = useRef<HTMLInputElement>(null)
   const ws = workspaces.find((w) => w.id === workspaceId)
+  const pinnedSet = useMemo(() => new Set(workspaceId ? (pinnedThreadsMap?.[workspaceId] ?? []) : []), [pinnedThreadsMap, workspaceId])
+  const pinnedWsSet = useMemo(() => new Set(pinnedWorkspaces ?? []), [pinnedWorkspaces])
+  const orderedWorkspaces = useMemo(() => {
+    if (!pinnedWsSet.size) return workspaces
+    return [...workspaces].sort((a, b) => (pinnedWsSet.has(b.id) ? 1 : 0) - (pinnedWsSet.has(a.id) ? 1 : 0))
+  }, [workspaces, pinnedWsSet])
   const q = query.trim().toLowerCase()
   const match = (t: ThreadSummary) => !q || t.title.toLowerCase().includes(q)
-  const order = (list: ThreadSummary[]) => [...list].sort((a, b) => sort === "name" ? a.title.localeCompare(b.title, "zh") : b.updatedAt - a.updatedAt)
-  const active = useMemo(() => (view === "only" ? [] : order(threads.filter(match))), [threads, q, view, sort])
-  const gone = useMemo(() => (view === "hide" ? [] : order(archived.filter(match))), [archived, q, view, sort])
+  const order = (list: ThreadSummary[], pinFirst = false) => [...list].sort((a, b) => {
+    if (pinFirst) {
+      const pa = pinnedSet.has(a.id) ? 1 : 0
+      const pb = pinnedSet.has(b.id) ? 1 : 0
+      if (pa !== pb) return pb - pa
+    }
+    return sort === "name" ? a.title.localeCompare(b.title, "zh") : b.updatedAt - a.updatedAt
+  })
+  const active = useMemo(() => (view === "only" ? [] : order(threads.filter(match), true)), [threads, q, view, sort, pinnedSet])
+  const gone = useMemo(() => (view === "hide" ? [] : order(archived.filter(match), false)), [archived, q, view, sort])
+
+  const toggleRecentSection = () => {
+    setRecentOpen((prev) => {
+      const next = !prev
+      if (next) void loadAllWorkspaceThreads()
+      return next
+    })
+  }
+
+  /** 最近视图：汇总全部项目的未归档研究，按 updatedAt 倒序（或按名称）平铺展示。 */
+  const recentFlat = useMemo(() => {
+    if (!recentOpen || view === "only") return []
+    const seen = new Set<string>()
+    const list: { workspaceId: string; workspaceName: string; thread: ThreadSummary }[] = []
+    for (const w of workspaces) {
+      const wsThreads = w.id === workspaceId ? threads : (threadsByWorkspace[w.id] ?? [])
+      for (const t of wsThreads) {
+        if (q && !t.title.toLowerCase().includes(q)) continue
+        const key = `${w.id}:${t.id}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        list.push({ workspaceId: w.id, workspaceName: w.name, thread: t })
+      }
+    }
+    list.sort((a, b) => sort === "name"
+      ? a.thread.title.localeCompare(b.thread.title, "zh")
+      : b.thread.updatedAt - a.thread.updatedAt)
+    return list
+  }, [recentOpen, view, workspaces, workspaceId, threads, threadsByWorkspace, q, sort])
+
+  const flatRemoteHits = useMemo(() => {
+    if (!recentOpen || !q) return []
+    const localKeys = new Set([
+      ...recentFlat.map((item) => `${item.workspaceId}:${item.thread.id}`),
+      ...(workspaceId ? gone.map((t) => `${workspaceId}:${t.id}`) : []),
+    ])
+    const seen = new Set<string>()
+    const list: WorkspaceSearchHit[] = []
+    for (const hits of Object.values(remoteHits)) {
+      for (const h of hits) {
+        if (!h.threadId) continue
+        const key = `${h.workspaceId}:${h.threadId}`
+        if (localKeys.has(key) || seen.has(key)) continue
+        seen.add(key)
+        list.push(h)
+      }
+    }
+    list.sort((a, b) => sort === "name"
+      ? (a.threadTitle || a.workspaceName).localeCompare(b.threadTitle || b.workspaceName, "zh")
+      : b.updatedAt - a.updatedAt)
+    return list
+  }, [recentOpen, q, recentFlat, gone, remoteHits, workspaceId, sort])
+
+  useEffect(() => {
+    const trimmed = query.trim()
+    if (!trimmed || readOnlyDemo || isDemoReadOnly()) {
+      setRemoteHits({})
+      return
+    }
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      void api.searchWorkspaces(trimmed, 40, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted) {
+            setRemoteHits(groupSearchHitsByWorkspace(res.results ?? []))
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setRemoteHits({})
+        })
+    }, 100)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [query, readOnlyDemo])
 
   useEffect(() => {
     if (workspaceId) setExpanded((prev) => (prev.has(workspaceId) ? prev : new Set([...prev, workspaceId])))
   }, [workspaceId])
-  // ⌘K：展开搜索并聚焦（App 发事件，因为列表可能刚被展开）。
   useEffect(() => {
     const open = () => setSearching(true)
     window.addEventListener("ks-search", open); return () => window.removeEventListener("ks-search", open)
   }, [])
-  // 搜索框一出现就聚焦（用状态触发，不靠定时器：⌘K 走的不是 React 事件，渲染晚于定时器，之前聚焦不上）
   useEffect(() => { if (searching) search.current?.focus() }, [searching])
   const closeSearch = () => { setSearching(false); setQuery("") }
   const toggleExpand = (id: string) => setExpanded((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
 
+  const ThemeIcon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor
+  const themeTitle = theme === "light"
+    ? tr(lang, "外观：浅色", "Theme: Light")
+    : theme === "dark"
+      ? tr(lang, "外观：深色", "Theme: Dark")
+      : tr(lang, "外观：跟随系统", "Theme: System")
+
   return (
     <div className="flex h-full flex-col bg-sunk px-2 pt-1.5 pb-1.5 text-[14px]">
-      <div className="flex h-[60px] shrink-0 items-center gap-2 py-2 pl-2">
+      <div className="flex h-[52px] shrink-0 items-center gap-1 py-2 pl-2">
         <div className="flex min-w-0 flex-1 items-center gap-[5px]">
-          <Logo size={24} className="shrink-0" />
-          <span className="truncate text-[18px] leading-6 font-semibold tracking-[0.04em]">Kausal</span>
+          <Logo size={22} className="shrink-0" />
+          <span className="truncate text-[17px] leading-6 font-semibold tracking-[0.03em]">Kausal</span>
         </div>
-        {onClose ? <button type="button" aria-label={tr(lang, "关闭面板", "Close panel")} onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><X size={18} /></button>
-          : onToggle ? <button type="button" aria-label={tr(lang, "收起研究列表", "Collapse sidebar")} title={tr(lang, "研究列表（⌘B）", "Research sidebar (⌘B)")} onClick={onToggle} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><PanelLeft size={18} /></button> : null}
+        <button type="button" aria-label={tr(lang, "搜索研究", "Search research")} title={tr(lang, "搜索研究", "Search research")} onClick={() => setSearching((v) => !v)} className={iconBtn}><Search size={15} aria-hidden /></button>
+        {onClose ? <button type="button" aria-label={tr(lang, "关闭面板", "Close panel")} onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><X size={17} /></button>
+          : onToggle ? <button type="button" aria-label={tr(lang, "收起研究列表", "Collapse sidebar")} title={tr(lang, "研究列表（⌘B）", "Research sidebar (⌘B)")} onClick={onToggle} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><PanelLeft size={17} /></button> : null}
       </div>
-      <NewResearchButton disabled={!ws} onPick={onPick} />
-      <div className="mt-2 shrink-0 space-y-0.5">
-        <button type="button" disabled={!ws} onClick={() => ws && setModal({ kind: "conventions", wsId: ws.id })} className={`${row} disabled:opacity-50`}><ScrollText size={16} aria-hidden className="shrink-0 text-mute" />{tr(lang, "研究约定", "Conventions")}</button>
-        <button type="button" aria-label={tr(lang, "从本机导入数据", "Import local data")} title={tr(lang, "从本机选择数据文件，复制到当前项目", "Select local data files to copy into this project")} disabled={!ws} onClick={() => setModal({ kind: "import" })} className={`${row} disabled:opacity-50`}><FolderInput size={16} aria-hidden className="shrink-0 text-mute" />{tr(lang, "从本机导入数据", "Import local data")}</button>
-      </div>
-      <section aria-label={tr(lang, "项目", "Projects")} className="mt-2 flex min-h-0 flex-1 flex-col">
-        <div className="flex h-9 shrink-0 items-center gap-0.5 pl-3 text-mute">
-          {searching ? (
-            <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg bg-card pr-1 pl-2 ring-1 ring-line focus-within:ring-accent">
-              <Search size={14} className="shrink-0" /><span className="sr-only">{tr(lang, "搜索研究", "Search research")}</span>
-              <input ref={search} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSearch() } }} placeholder={tr(lang, "搜索研究", "Search research")} className="h-7 w-full min-w-0 bg-transparent text-[13px] text-ink outline-none placeholder:text-mute" />
-              <button type="button" aria-label={tr(lang, "清除搜索", "Clear search")} onClick={closeSearch} className="grid size-6 shrink-0 place-items-center rounded text-mute hover:text-ink"><X size={13} /></button>
-            </label>
-          ) : (
-            <>
-              <h2 className="min-w-0 flex-1 truncate text-[13px] font-normal">{tr(lang, "项目", "Projects")}</h2>
-              <button type="button" aria-label={tr(lang, "搜索研究", "Search research")} title={tr(lang, "搜索研究（⌘K）", "Search research (⌘K)")} onClick={() => setSearching(true)} className={iconBtn}><Search size={15} aria-hidden /></button>
-              <ViewMenu group={group} onGroup={setGroup} sort={sort} onSort={setSort} archived={view} onArchived={setView} />
-              <button type="button" aria-label={tr(lang, "新建项目", "New project")} title={tr(lang, "新建项目", "New project")} onClick={() => setModal({ kind: "newWs" })} className={iconBtn}><FolderPlus size={15} aria-hidden /></button>
-            </>
-          )}
+      <NewResearchButton hasWorkspace={!!ws} onCreateProject={() => setModal({ kind: "newWs" })} onPick={onPick} />
+      {searching ? (
+        <div className="mt-2 px-1">
+          <label className="flex min-w-0 items-center gap-1.5 rounded-lg bg-card pr-1 pl-2 ring-1 ring-line focus-within:ring-accent">
+            <Search size={14} className="shrink-0 text-mute" /><span className="sr-only">{tr(lang, "搜索研究", "Search research")}</span>
+            <input ref={search} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSearch() } }} placeholder={tr(lang, "搜索研究", "Search research")} className="h-7 w-full min-w-0 bg-transparent text-[13px] text-ink outline-none placeholder:text-mute" />
+            <button type="button" aria-label={tr(lang, "清除搜索", "Clear search")} onClick={closeSearch} className="grid size-6 shrink-0 place-items-center rounded text-mute hover:text-ink"><X size={13} /></button>
+          </label>
         </div>
-        <div className="thin-scroll mt-0.5 min-h-0 flex-1 space-y-1 overflow-y-auto pb-24">
-          {workspaces.length ? (
-            group === "flat" ? (
-              ws ? (
-                <ActiveThreadList activeThreads={active} archivedThreads={gone} query={q} view={view} onPick={onPick} onModal={setModal} indented={false} />
-              ) : null
+      ) : null}
+      <div className="thin-scroll mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto pb-20">
+        <section aria-label={tr(lang, "项目", "Projects")} className="space-y-1">
+          <div className="flex h-8 items-center gap-1 pr-0.5 pl-1.5 text-mute">
+            <button
+              type="button"
+              aria-expanded={projectsOpen}
+              onClick={() => setProjectsOpen((v) => !v)}
+              className="flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-[12.5px] font-medium text-mute transition-colors hover:bg-hover hover:text-ink"
+            >
+              <span>{tr(lang, "项目", "Projects")}</span>
+              <ChevronRight size={13} aria-hidden className={`transition-transform ${projectsOpen ? "rotate-90" : ""}`} />
+            </button>
+            <span className="min-w-0 flex-1" />
+            <ViewMenu sort={sort} onSort={setSort} archived={view} onArchived={setView} />
+            <button type="button" aria-label={tr(lang, "新建项目", "New project")} title={tr(lang, "新建项目", "New project")} onClick={() => setModal({ kind: "newWs" })} className={iconBtn}><Plus size={15} aria-hidden /></button>
+          </div>
+          {projectsOpen ? (
+            workspaces.length ? (
+              <div className="space-y-1">
+                {(() => {
+                  const hasAnySearchMatch = !!q && (
+                    active.length > 0 ||
+                    gone.length > 0 ||
+                    Object.values(remoteHits).some((hits) => hits.length > 0) ||
+                    workspaces.some((w) => w.id !== workspaceId && (threadsByWorkspace[w.id] ?? []).some((t) => t.title.toLowerCase().includes(q)))
+                  )
+                  return orderedWorkspaces.map((w) => {
+                    const wsHits = remoteHits[w.id]
+                    const localMatch = w.id !== workspaceId && !!q && (threadsByWorkspace[w.id] ?? []).some((t) => t.title.toLowerCase().includes(q))
+                    const autoExpand = !!q && (!!wsHits?.length || localMatch)
+                    return (
+                      <ProjectNode
+                        key={w.id}
+                        w={w}
+                        isActive={w.id === workspaceId}
+                        isPinned={pinnedWsSet.has(w.id)}
+                        isExpanded={expanded.has(w.id) || autoExpand}
+                        onToggleExpand={() => toggleExpand(w.id)}
+                        query={query}
+                        view={view}
+                        sort={sort}
+                        activeThreads={active}
+                        archivedThreads={gone}
+                        pinnedSet={pinnedSet}
+                        cachedThreads={threadsByWorkspace[w.id]}
+                        remoteHits={wsHits}
+                        suppressNoMatch={hasAnySearchMatch}
+                        onPick={onPick}
+                        onModal={setModal}
+                      />
+                    )
+                  })
+                })()}
+              </div>
             ) : (
-              workspaces.map((w) => (
-                <ProjectNode
-                  key={w.id}
-                  w={w}
-                  isActive={w.id === workspaceId}
-                  isExpanded={expanded.has(w.id)}
-                  onToggleExpand={() => toggleExpand(w.id)}
-                  query={query}
-                  view={view}
-                  sort={sort}
-                  activeThreads={active}
-                  archivedThreads={gone}
-                  cachedThreads={threadsByWorkspace[w.id]}
-                  onPick={onPick}
-                  onModal={setModal}
-                />
-              ))
+              <p className="px-3 py-1 text-xs text-mute">{tr(lang, "暂无项目", "No projects yet")}</p>
             )
-          ) : (
-            <div className="flex flex-col items-center gap-2 px-3 pt-12 text-mute">
-              <Folder size={24} aria-hidden />
-              <p className="text-[14px]">{tr(lang, "暂无项目", "No projects yet")}</p>
-              <button type="button" onClick={() => setModal({ kind: "newWs" })} className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-hover"><Plus size={13} aria-hidden />{tr(lang, "新建项目", "New project")}</button>
+          ) : null}
+        </section>
+
+        <section aria-label={tr(lang, "最近研究", "Recent research")} className="space-y-1">
+          <div className="flex h-8 items-center gap-1 pr-0.5 pl-1.5 text-mute">
+            <button
+              type="button"
+              aria-expanded={recentOpen}
+              onClick={toggleRecentSection}
+              className="flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-[12.5px] font-medium text-mute transition-colors hover:bg-hover hover:text-ink"
+            >
+              <span>{tr(lang, "最近", "Recent")}</span>
+              <ChevronRight size={13} aria-hidden className={`transition-transform ${recentOpen ? "rotate-90" : ""}`} />
+            </button>
+          </div>
+          {recentOpen ? (
+            <div className="space-y-0.5">
+              <nav aria-label={tr(lang, "最近研究记录", "Recent threads")} className="px-1">
+                <div className="space-y-0.5">
+                  {recentFlat.map(({ workspaceId: itemWsId, workspaceName, thread: t }) => (
+                    itemWsId === workspaceId ? (
+                      <ThreadRow
+                        key={`${itemWsId}:${t.id}`}
+                        t={t}
+                        pinned={pinnedSet.has(t.id)}
+                        onPick={onPick}
+                        onRename={() => setModal({ kind: "renameThread", id: t.id, name: t.title })}
+                        onDelete={() => setModal({ kind: "deleteThread", id: t.id, name: t.title })}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        key={`${itemWsId}:${t.id}`}
+                        title={`${t.title} · ${workspaceName}`}
+                        onClick={() => { void openWorkspace(itemWsId, { threadId: t.id }); onPick?.() }}
+                        className="flex min-h-8 w-full items-center gap-1.5 rounded-lg py-1 pr-2 pl-2.5 text-left text-[13.5px] leading-[20px] text-soft hover:bg-hover hover:text-ink"
+                      >
+                        {t.forkedFrom ? <span role="img" aria-label="分叉的研究" className="shrink-0 text-mute"><GitBranch size={12} /></span> : null}
+                        {t.profile === "managed" ? <span title="仅使用结构化检查与受管估计工具" className="shrink-0 rounded bg-ok-soft px-1 text-[11px] font-medium text-ok">受管</span> : null}
+                        <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                        <span className="max-w-20 shrink-0 truncate rounded bg-card/80 px-1.5 py-px text-[10.5px] text-mute ring-1 ring-line/60">{workspaceName}</span>
+                      </button>
+                    )
+                  ))}
+                  {gone.length ? <p className="px-2.5 pt-2 pb-1 text-[11px] text-mute">已归档 {gone.length}</p> : null}
+                  {gone.map((t) => (
+                    <ArchivedThreadRow key={t.id} t={t} onDelete={() => setModal({ kind: "deleteThread", id: t.id, name: t.title })} />
+                  ))}
+                </div>
+                {!recentFlat.length && !gone.length && !flatRemoteHits.length ? (
+                  <p className="px-2.5 py-1.5 text-xs text-mute">{q ? "没有匹配的研究" : view === "only" ? "没有已归档的研究" : "暂无研究"}</p>
+                ) : null}
+              </nav>
+              {flatRemoteHits.length ? (
+                <div className="space-y-0.5 px-1">
+                  {flatRemoteHits.map((h) => (
+                    <button
+                      type="button"
+                      key={`${h.workspaceId}:${h.threadId}`}
+                      title={h.snippet || h.threadTitle || h.workspaceName}
+                      onClick={() => {
+                        if (!h.threadId) return
+                        if (h.workspaceId === workspaceId) void openThread(h.threadId)
+                        else void openWorkspace(h.workspaceId, { threadId: h.threadId })
+                        onPick?.()
+                      }}
+                      className="flex min-h-8 w-full flex-col items-start rounded-lg py-1 pr-2 pl-2.5 text-left hover:bg-hover"
+                    >
+                      <span className="flex w-full items-center gap-1.5">
+                        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{h.threadTitle || h.workspaceName}</span>
+                        {h.workspaceId !== workspaceId ? <span className="max-w-20 shrink-0 truncate rounded bg-card/80 px-1.5 py-px text-[10.5px] text-mute ring-1 ring-line/60">{h.workspaceName}</span> : null}
+                      </span>
+                      {h.snippet && h.matchKind !== "thread_title" ? <span className="w-full truncate text-[11px] text-mute">{h.snippet}</span> : null}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
-          )}
-        </div>
-      </section>
-      <div className="shrink-0">
-        <button type="button" aria-label={tr(lang, "模型设置", "Settings")} onClick={openSettings} className={`${row} font-normal`}>
-          <Settings size={17} aria-hidden className="shrink-0 text-soft" /><span className="min-w-0 flex-1 text-ink">{tr(lang, "设置", "Settings")}</span>
+          ) : null}
+        </section>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <button type="button" aria-label={tr(lang, "模型设置", "Settings")} onClick={openSettings} className={`${row} min-w-0 flex-1 font-normal`}>
+          <Settings size={17} aria-hidden className="shrink-0 text-soft" /><span className="min-w-0 flex-1 truncate text-ink">{tr(lang, "设置", "Settings")}</span>
           {health && !health.modelConfigured ? <span className="shrink-0 rounded bg-warn-soft px-1 text-[11px] text-warn">{tr(lang, "未配置模型", "No model")}</span> : null}
         </button>
+        <button
+          type="button"
+          aria-label={tr(lang, "切换外观主题", "Toggle appearance theme")}
+          title={themeTitle}
+          onClick={() => setPrefs({ theme: NEXT_THEME[theme] })}
+          className="grid size-8 shrink-0 place-items-center rounded-xl text-soft transition-colors hover:bg-hover hover:text-ink"
+        >
+          <ThemeIcon size={16} aria-hidden />
+        </button>
       </div>
-      {modal?.kind === "import" ? <LocalImportDialog onClose={() => setModal(null)} /> : null}
-      {modal?.kind === "conventions" ? <ConventionsDialog workspaceId={modal.wsId} onClose={() => setModal(null)} /> : null}
-      {modal?.kind === "newWs" ? <Dialog title="新建项目" label="名称" confirm="创建" onSubmit={(v) => createWorkspace(v)} onClose={() => setModal(null)} /> : null}
+      {modal?.kind === "newWs" ? <CreateProjectDialog onClose={() => setModal(null)} /> : null}
       {modal?.kind === "renameWs" ? <Dialog title="重命名项目" label="名称" initial={modal.ws.name} confirm="保存" onSubmit={(v) => renameWorkspace(modal.ws.id, v)} onClose={() => setModal(null)} /> : null}
-      {modal?.kind === "deleteWs" ? <Dialog title={`删除项目「${modal.ws.name}」？`} message="项目会被移到数据目录的 trash 文件夹，数据与研究记录均会保留，可手动恢复。正在运行的研究需要先停止。" confirm="移到回收站" danger onSubmit={() => deleteWorkspace(modal.ws.id)} onClose={() => setModal(null)} /> : null}
+      {modal?.kind === "deleteWs" ? (
+        <Dialog
+          title={modal.ws.sourceDir ? `移除文件夹「${modal.ws.name}」？` : `删除项目「${modal.ws.name}」？`}
+          message={modal.ws.sourceDir ? "仅从 Kausal 列表移除，电脑上的原文件夹不会受任何影响。正在运行的研究需要先停止。" : "项目及研究记录会移入系统回收站（尚未放入数据的空项目将直接清理）。正在运行的研究需要先停止。"}
+          confirm={modal.ws.sourceDir ? "移除" : "移到回收站"}
+          danger
+          onSubmit={() => deleteWorkspace(modal.ws.id)}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
       {modal?.kind === "renameThread" ? <Dialog title="重命名研究" label="名称" initial={modal.name} confirm="保存" onSubmit={(v) => renameThread(modal.id, v)} onClose={() => setModal(null)} /> : null}
+      {modal?.kind === "deleteThread" ? <Dialog title="永久删除研究" message={`确定永久删除「${modal.name}」吗？删除后对话记录无法恢复。`} confirm="永久删除" danger onSubmit={() => deleteThread(modal.id)} onClose={() => setModal(null)} /> : null}
     </div>
   )
 }

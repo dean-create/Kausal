@@ -29,7 +29,7 @@ m_dyn = pf.did2s(d2, yname="y", first_stage="~ c1 + c2 | entity + year", second_
 save_result(m_att, "did2s_att.json", data=d2, label="DID2S ATT")
 save_result(m_dyn, "did2s_event.json", data=d2, label="DID2S Event Study")
 ```
-- **Sun–Abraham 饱和事件研究与事前联合 Wald F 检验**：`pyfixest 0.60.0` 内置的 `SaturatedEventStudy` 会静默忽略 `xfml` 控制变量，因此**含控制变量的 Sun–Abraham 必须使用引擎核验函数 `sun_abraham_es`**（显式队列×相对期饱和虚拟交互项 + 控制变量同方程估计并按队列样本份额与完整聚类协方差阵聚合）；事前各期联合平行趋势检验**必须使用 `cluster_wald_f`**（同时返回精确 `F(q, G-1)` 与 `chi2(q)`，严禁将 $\chi^2$ 错标为 `F`）。脚本中**严禁使用全局 `warnings.filterwarnings("ignore")`**，避免吞掉共线剔除、单例固定效应或数值奇异警告：
+- **Sun–Abraham 饱和事件研究与事前联合 Wald F 检验**：`pyfixest` 早期或重构后的 `SaturatedEventStudy` 存在忽略 `xfml` 控制变量或接口变更问题，因此**含控制变量的 Sun–Abraham 必须使用引擎核验函数 `sun_abraham_es`**（显式队列×相对期饱和虚拟交互项 + 控制变量同方程估计并按队列样本份额与完整聚类协方差阵聚合）；事前各期联合平行趋势检验**必须使用 `cluster_wald_f`**（同时返回精确 `F(q, G-1)` 与 `chi2(q)`，严禁将 $\chi^2$ 错标为 `F`）。脚本中**严禁使用全局 `warnings.filterwarnings("ignore")`**，避免吞掉共线剔除、单例固定效应或数值奇异警告：
 ```python
 import pyfixest as pf
 from killstata_econometrics_engine.research import cluster_wald_f, sun_abraham_es
@@ -54,7 +54,7 @@ print(describe_method("did2s")["description"])
 ## 方法卡（交付时的 method.kind：did / staggered_did / event_study）
 - **适用条件**：有处理组与对照组、处理前后的观测。**交错处理**（不同单位在不同时点受处理）不能直接用双向固定效应的单一系数。
 - **识别假设**：没有处理时，处理组与对照组的结果会平行变化（平行趋势）；处理前没有预期效应。交错处理下还要求清楚的对照来源（从未处理或尚未处理）。
-- **必做诊断**（交付时在 `method.diagnostics` 里按名字指向文件）：`pretrend`（事件研究的处理前系数或平行趋势联合 Wald 检验，存成文件）；交错处理还要 `heterogeneity_robust_estimator`（说明用了哪种对异质性稳健的估计量）。建议：`bacon_decomposition`、`placebo`。
-- **推荐库与函数**：已装 pyfixest（`pf.did2s`、`pf.event_study`）和引擎的 `did2s`、`sun_abraham_es`、`cluster_wald_f`。**没装**：csdid、differences（见 docs/methods-libraries.md）。若需 Callaway–Sant'Anna `ATT(g,t)`，可用干净 2×2 分组-时间差分按从未处理组显式聚合实现并声明。
+- **必做诊断**（交付时在 `method.diagnostics` 里按名字指向文件）：`pretrend`（事件研究的处理前系数或平行趋势联合 Wald 检验，存成文件）；当数据检测到多处理队列/交错上线时，动态验证器将强制要求 `heterogeneity_robust_estimator`（说明用了 `fit_staggered_did`、`sun_abraham_es` 或 `pf.did2s` 等对异质性稳健的估计量）。建议：`bacon_decomposition`、`placebo`。
+- **推荐库与函数**：已装 pyfixest（`pf.did2s`、`pf.event_study`）、引擎自研（`did2s`、`sun_abraham_es`、`cluster_wald_f`）与 StatsPAI（可通过 `research_inspect` 的 `methods` 动作按关键词如 `"交错 DID"` 检索方法目录，调用 `sp.callaway_santanna` + `sp.aggte`、`sp.sun_abraham`、`sp.did_imputation`、`sp.bacon_decomposition`、`sp.honest_did`）。结果统一用 `save_result` 保存；标准误优先解析式（如 `bstrap=False`）或固定随机种子，确保干净目录重放逐字节一致。
 - **参考结果**：引擎的 `did2s` 在 mpdta 数据上与独立的 Gardner 两阶段 GMM 实现一致（`engine/tests/test_benchmark_oracles.py::test_did2s_matches_independent_gardner_gmm_oracle`）。
 - **出处**：Goodman-Bacon 2021（J. Econometrics 225(2)）：双向固定效应是所有 2×2 比较的加权平均，含“已处理单位当对照”的负权重比较；Callaway–Sant'Anna 2021（同刊）：只用干净的 2×2 比较，估计 ATT(g,t) 再汇总。

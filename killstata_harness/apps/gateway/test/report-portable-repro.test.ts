@@ -189,3 +189,76 @@ t("冻结报告的3CI/5SE原bytes分别保留；显式真实来源不写回", as
   }
   if (reuse) expect(inventory(reuse)).toEqual(originals!)
 })
+
+t("research_report 工具契约与 portable-repro.py 端到端支持 preset: ej_zh + uncertainty: t", async () => {
+  const { reportToolSpec, createResearchReport } = await import("../src/research-report-tool")
+  const { spawnSync } = await import("node:child_process")
+  const { sanitizedPythonEnv } = await import("../src/codex-home")
+  const reportSchema = reportToolSpec.inputSchema.properties.report.properties
+  expect(reportSchema.uncertainty.enum).toContain("t")
+  expect(reportSchema.preset.enum).toContain("ej_zh")
+  expect(reportToolSpec.inputSchema.properties.report.required).not.toContain("preset")
+
+  paths.harnessRoot = process.env.KILLSTATA_REPORT_PORTABLE_ASSET_ROOT ?? harness
+  const { policyManagedFixture } = await import("./fixtures/policy-v2")
+  const base = await policyManagedFixture(), w = clone(base.w)
+  const { readCompletedManagedRun } = await import("../src/managed-run"), receipt = readCompletedManagedRun(w, base.completed.runId)!
+  const delivery = await createDelivery(w, receipt.threadId, {
+    title: "经济研究中文体例与 t 值",
+    summary: "端到端验证 preset=ej_zh 与 uncertainty=t",
+    files: [receipt.result.path],
+    method: { kind: "panel_fe", implementation: "library", library: "pyfixest.feols" },
+  })
+  const realExec = async (command: string[], cwd: string, env: Record<string, string>, timeoutMs: number) => {
+    const proc = spawnSync(command[0]!, command.slice(1), {
+      cwd,
+      env: { ...sanitizedPythonEnv(), ...env },
+      encoding: "utf8",
+      timeout: timeoutMs,
+    })
+    return { exitCode: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "", timedOut: false }
+  }
+  const reportResult = await createResearchReport(
+    w,
+    {
+      deliveryId: delivery.id,
+      report: {
+        title: "基准回归结果（经济研究体例）",
+        interpretation: "",
+        limitations: "",
+        precision: 3,
+        uncertainty: "t",
+        stars: true,
+        preset: "ej_zh",
+        models: [{ path: receipt.result.path, label: "(1) 基准", role: "main" }],
+      },
+    },
+    { threadId: receipt.threadId, turnId: randomUUID(), mode: "default", isCurrent: () => true },
+    realExec,
+  )
+  const service = await api()
+  const bundle = service.buildReportPortableBundle(w, delivery.id, reportResult.id)
+  const entries = archive(bundle.raw)
+  const record = JSON.parse(entries["report/record.json"]!.toString("utf8"))
+  expect(record.options.preset).toBe("ej_zh")
+  expect(record.options.uncertainty).toBe("t")
+
+  const unpackDir = fs.mkdtempSync(path.join(cache, "ej-zh-t-repro-"))
+  for (const [rel, raw] of Object.entries(entries)) {
+    const dst = path.join(unpackDir, rel)
+    fs.mkdirSync(path.dirname(dst), { recursive: true })
+    fs.writeFileSync(dst, raw)
+  }
+  const bundlePath = path.join(unpackDir, "report-bundle.zip")
+  fs.writeFileSync(bundlePath, bundle.raw)
+  const reproOut = path.join(unpackDir, "repro-out")
+  const repro = spawnSync(paths.python, [bundlePath, "--output", reproOut], {
+    cwd: unpackDir,
+    env: sanitizedPythonEnv(),
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  expect({ exitCode: repro.status, stderr: repro.stderr }).toEqual({ exitCode: 0, stderr: "" })
+  const reproJson = JSON.parse(repro.stdout)
+  expect(reproJson).toMatchObject({ status: "strict_bytes_match", reason: "analysis_and_report_artifacts_match" })
+})

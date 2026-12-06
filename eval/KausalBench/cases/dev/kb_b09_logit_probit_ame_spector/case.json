@@ -1,0 +1,41 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b09_logit_probit_ame_spector",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-classic",
+  "split": "dev",
+  "canary": false,
+  "title": "Spector 教学实验 Logit 与 Probit 平均边际效应（AME）估计",
+  "methods": [
+    "logit",
+    "probit",
+    "average_marginal_effects"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "spector.csv",
+      "path": "datasets/public-classic/spector.csv",
+      "sha256": "54bf8eefa348d3956f29ba242516d8184179e091a40ea084e6bfa89ca569df9d",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|规格|继续",
+        "answer": "同意按上述设定执行。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/dev/kb_b09_logit_probit_ame_spector/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 16
+  }
+}

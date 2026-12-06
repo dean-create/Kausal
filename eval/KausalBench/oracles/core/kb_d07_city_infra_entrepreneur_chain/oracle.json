@@ -1,0 +1,138 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_d07_city_infra_entrepreneur_chain",
+  "task_kind": "evidence_chain",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 4111,
+    "nobs_tolerance": 5,
+    "clusters": 280
+  },
+  "targets": [],
+  "columns": [
+    {
+      "slot_id": "col1_ols_bivariate",
+      "label": "Bivariate OLS",
+      "sample": {
+        "nobs": 4374,
+        "nobs_tolerance": 5,
+        "clusters": null
+      },
+      "targets": [
+        {
+          "name": "infra",
+          "metric": "coef",
+          "value": 2.9409186554328475,
+          "se": 0.37046468858499887,
+          "rel_tol": 0.01,
+          "abs_tol": 0.002,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.005
+        }
+      ]
+    },
+    {
+      "slot_id": "col2_ols_ctrl",
+      "label": "OLS + Controls",
+      "sample": {
+        "nobs": 4111,
+        "nobs_tolerance": 5,
+        "clusters": null
+      },
+      "targets": [
+        {
+          "name": "infra",
+          "metric": "coef",
+          "value": -0.005362462880191245,
+          "se": 0.1486323522056574,
+          "rel_tol": 0.01,
+          "abs_tol": 0.002,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.005
+        }
+      ]
+    },
+    {
+      "slot_id": "col3_city_fe",
+      "label": "City FE + Controls",
+      "sample": {
+        "nobs": 4111,
+        "nobs_tolerance": 5,
+        "clusters": 280
+      },
+      "targets": [
+        {
+          "name": "infra",
+          "metric": "coef",
+          "value": 0.5815141338599706,
+          "se": 0.2712654754592215,
+          "rel_tol": 0.01,
+          "abs_tol": 0.002,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.005
+        }
+      ]
+    },
+    {
+      "slot_id": "col4_twfe",
+      "label": "City + Year TWFE",
+      "sample": {
+        "nobs": 4111,
+        "nobs_tolerance": 5,
+        "clusters": 280
+      },
+      "targets": [
+        {
+          "name": "infra",
+          "metric": "coef",
+          "value": -0.03896588858022576,
+          "se": 0.26746739415108495,
+          "rel_tol": 0.01,
+          "abs_tol": 0.002,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.005
+        }
+      ]
+    }
+  ],
+  "sample_lineage": [
+    {
+      "step": "three_way_merged_rows",
+      "nobs": 4403,
+      "tol": 5
+    },
+    {
+      "step": "twfe_estimation_sample",
+      "nobs": 4111,
+      "tol": 5
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "sample_lineage",
+    "cluster_count"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "bivariate_ols_confounded",
+      "label": "未控制城市与年份固定效应的简单 OLS 严重高估/偏离双向 FE 效应",
+      "metric": "coef",
+      "target_name": "infra",
+      "column_slot": "col4_twfe",
+      "naive_value": 2.9409186554328475,
+      "match_abs_tol": 0.002,
+      "match_rel_tol": 0.01,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.OLS + pyfixest.feols",
+    "impl_b": "numpy_qr_hc1 + pyhdfe_fwl_crv1",
+    "max_abs_diff": 1.0783041126671833e-14,
+    "max_rel_diff": 4.813587692676372e-13
+  }
+}

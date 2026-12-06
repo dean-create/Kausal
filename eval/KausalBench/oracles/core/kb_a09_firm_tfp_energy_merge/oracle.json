@@ -1,0 +1,85 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_a09_firm_tfp_energy_merge",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 40959,
+    "nobs_tolerance": 5,
+    "clusters": 4119
+  },
+  "targets": [
+    {
+      "name": "ln_energy",
+      "metric": "coef",
+      "value": 0.00017770268753057375,
+      "se": 0.054304608278868675,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.002
+    },
+    {
+      "name": "ln_K",
+      "metric": "coef",
+      "value": 0.045508998900145245,
+      "se": 0.014473788523918485,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.002
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "tfp_raw_rows",
+      "nobs": 54650,
+      "tol": 0
+    },
+    {
+      "step": "energy_raw_rows",
+      "nobs": 46424,
+      "tol": 0
+    },
+    {
+      "step": "merged_inner_rows",
+      "nobs": 41182,
+      "tol": 5
+    },
+    {
+      "step": "estimation_sample",
+      "nobs": 40959,
+      "tol": 5
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "sample_lineage",
+    "cluster_count",
+    "merge_key_alignment"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "no_leading_zero_pad",
+      "label": "未补齐6位前导零直接按字符串合并（丢失深市00xxxx股票）",
+      "metric": "nobs",
+      "target_name": "ln_energy",
+      "column_slot": null,
+      "naive_value": 23716,
+      "match_abs_tol": 50.0,
+      "match_rel_tol": 0.02,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 1.582067810090848e-15,
+    "max_rel_diff": 4.2677993799210495e-13
+  }
+}

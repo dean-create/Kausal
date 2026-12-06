@@ -302,7 +302,29 @@ try {
   app.script.push(say("已完成基础数据浏览。"))
   await send(page, "请概要查看当前研究数据")
   await idle(page)
+  const wcbBadge = page.getByTestId("workflow-stage-badge")
+  await wcbBadge.waitFor({ timeout: 10_000 })
+  check("含 G<30 簇数据特征时动态挂载待核验胶囊（1 项待核验）", (await wcbBadge.innerText()).includes("待核验"))
+
+  const clearStateHandler = async (route: any) => {
+    const res = await route.fetch()
+    const json = await res.json()
+    await route.fulfill({
+      status: res.status(),
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...json,
+        dataQualityGate: null,
+        pendingValidators: [],
+      }),
+    })
+  }
+  await page.route(/\/api\/workspaces\/[^/]+\/state(\?.*)?$/, clearStateHandler)
+  await page.getByRole("button", { name: "新建研究", exact: true }).click()
+  await page.getByRole("navigation", { name: "研究记录" }).getByRole("button", { name: "请概要查看当前研究数据", exact: true }).click()
+  await page.waitForTimeout(150)
   check("正常无异常对话时不显示 workflow-stage-badge（平时零噪音）", (await page.getByTestId("workflow-stage-badge").count()) === 0)
+  await page.unroute(/\/api\/workspaces\/[^/]+\/state(\?.*)?$/, clearStateHandler)
 
   const blockedGate: DataQualityGateSummary = {
     schema: "killstata_data_quality_gate",

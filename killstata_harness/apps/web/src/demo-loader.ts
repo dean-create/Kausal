@@ -46,7 +46,7 @@ export function demoFileURL(manifest: DemoManifest, path: string): string {
 function item(value: unknown) {
   need(obj(value) && nonempty(value.id, 200) && nonempty(value.type, 80), "条目缺少身份或类型")
   const i = value
-  need(["userMessage", "agentMessage", "reasoning", "commandExecution", "plan", "dynamicToolCall", "contextCompaction", "fileChange"].includes(i.type), "条目类型不支持")
+  need(["userMessage", "agentMessage", "reasoning", "commandExecution", "plan", "dynamicToolCall", "mcpToolCall", "contextCompaction", "fileChange"].includes(i.type), "条目类型不支持")
   if (i.type === "userMessage") need(Array.isArray(i.content) && i.content.every((p: unknown) => obj(p) && text(p.text, MAX_RECORDING)), "用户消息内容不合法")
   if (["agentMessage", "plan"].includes(i.type)) need(i.text == null || text(i.text, MAX_RECORDING), "回答或方案内容不合法")
   if (i.type === "reasoning") for (const parts of [i.content, i.summary]) need(parts == null || Array.isArray(parts) && parts.every((p: unknown) => text(p, MAX_RECORDING) || obj(p) && text(p.text, MAX_RECORDING)), "过程内容不合法")
@@ -57,6 +57,7 @@ function item(value: unknown) {
   }
   if (i.type === "fileChange") need(i.changes == null || Array.isArray(i.changes) && i.changes.every((p: unknown) => obj(p) && text(p.path)), "文件变更条目不合法")
   if (i.type === "dynamicToolCall") need(nonempty(i.tool, 100), "工具条目不合法")
+  if (i.type === "mcpToolCall") need(nonempty(i.tool, 100), "外部工具条目不合法")
 }
 
 function result(value: unknown, thread: string) {

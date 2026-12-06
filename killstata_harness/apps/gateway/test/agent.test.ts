@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { summarize } from "../src/results"
-import { humanizeNotice, PLAN_MODE_INSTRUCTIONS } from "../src/worker"
+import { classifyNotice, humanizeNotice, PLAN_MODE_INSTRUCTIONS, stripInternalAdapterNoise } from "../src/worker"
 
 const data = mkdtempSync(path.join(tmpdir(), "ks-agent-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake"
@@ -176,6 +176,83 @@ describe("W7 分叉", () => {
     await waitFor((e) => e.type === "turn.completed" && e.turnId === turnId, from)
     const bad = await post(`/api/workspaces/${ws}/threads/${t}/fork`, { lastTurnId: "no-such-turn" }); expect(bad.status).toBe(409); expect((await bad.json()).code).toBe("turn_not_found")
   }, 120000)
+
+  test("Turn-1 分叉（lastTurnId: null / beforeTurnId）创建 0 回合分叉、保附件且不自动启动新回合；非法参数返回 400", async () => {
+    const t = await startThread()
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    script = [say("第一轮原始回答")]
+    const a = await turn(t, { text: "第一轮带图提问", images: [png] })
+    script = [say("第二轮原始回答")]
+    await turn(t, { text: "第二轮提问" })
+
+    expect((await post(`/api/workspaces/${ws}/threads/${t}/fork`, { lastTurnId: 123 })).status).toBe(400)
+    expect((await post(`/api/workspaces/${ws}/threads/${t}/fork`, { images: ["data:text/html;base64,AAAA"] })).status).toBe(400)
+    expect((await post(`/api/workspaces/${ws}/threads/${t}/fork`, { lastTurnId: a.turnId, beforeTurnId: a.turnId })).status).toBe(400)
+
+    const beforeCount = bodies.length
+    const rNull = await post(`/api/workspaces/${ws}/threads/${t}/fork`, { lastTurnId: null, editPrompt: "修改首轮问题" })
+    expect(rNull.status).toBe(201)
+    const fork1 = await rNull.json()
+    expect(fork1.id).not.toBe(t)
+    expect(fork1.editPrompt).toBe("修改首轮问题")
+    expect(fork1.images).toEqual([png])
+    expect(fork1.truncatedBeforeTurn1).toBe(true)
+    expect(bodies.length).toBe(beforeCount) // 严禁在 /fork 内自动发起模型请求
+    const fork1Hist = await get(`/api/workspaces/${ws}/threads/${fork1.id}`)
+    expect(fork1Hist.turns).toEqual([])
+
+    const rBeforeFirst = await post(`/api/workspaces/${ws}/threads/${t}/fork`, { beforeTurnId: a.turnId })
+    expect(rBeforeFirst.status).toBe(201)
+    const forkBefore = await rBeforeFirst.json()
+    expect(forkBefore.truncatedBeforeTurn1).toBe(true)
+    expect((await get(`/api/workspaces/${ws}/threads/${forkBefore.id}`)).turns).toEqual([])
+  }, 120000)
+
+  test("beforeTurnId / lastTurnId / lastTurnId: null / 显式 images: [] / 空对象 {} 分叉均按预期保留或覆盖附件", async () => {
+    const t = await startThread()
+    const png1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    const gif2 = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+    script = [say("首轮回答")]
+    const t1 = await turn(t, { text: "首轮附图", images: [png1] })
+    script = [say("次轮回答")]
+    const t2 = await turn(t, { text: "次轮附图", images: [gif2] })
+
+    // 1. beforeTurnId 指向 Turn 2（未传 images）→ 保留 Turn 2 附件且仅含 Turn 1
+    const rBefore2 = await post(`/api/workspaces/${ws}/threads/${t}/fork`, { beforeTurnId: t2.turnId })
+    expect(rBefore2.status).toBe(201)
+    const fBefore2 = await rBefore2.json()
+    expect(fBefore2.images).toEqual([gif2])
+    expect((await get(`/api/workspaces/${ws}/threads/${fBefore2.id}`)).turns).toHaveLength(1)
+
+    // 2. lastTurnId 指向 Turn 1（未传 images）→ 保留紧随其后的 Turn 2 附件且仅含 Turn 1
+    const rAfter1 = await post(`/api/workspaces/${ws}/threads/${t}/fork`, { lastTurnId: t1.turnId })
+    expect(rAfter1.status).toBe(201)
+    const fAfter1 = await rAfter1.json()
+    expect(fAfter1.images).toEqual([gif2])
+    expect((await get(`/api/workspaces/${ws}/threads/${fAfter1.id}`)).turns).toHaveLength(1)
+
+    // 3. lastTurnId: null（未传 images）→ 保留 Turn 1 附件且为 0 回合分叉
+    const rNull = await post(`/api/workspaces/${ws}/threads/${t}/fork`, { lastTurnId: null })
+    expect(rNull.status).toBe(201)
+    const fNull = await rNull.json()
+    expect(fNull.images).toEqual([png1])
+    expect(fNull.truncatedBeforeTurn1).toBe(true)
+    expect((await get(`/api/workspaces/${ws}/threads/${fNull.id}`)).turns).toEqual([])
+
+    // 4. 显式传入 images: [] 覆盖 → 不继承附件且仍截断至 Turn 1
+    const rClear = await post(`/api/workspaces/${ws}/threads/${t}/fork`, { lastTurnId: t1.turnId, images: [] })
+    expect(rClear.status).toBe(201)
+    const fClear = await rClear.json()
+    expect(fClear.images).toBeUndefined()
+    expect((await get(`/api/workspaces/${ws}/threads/${fClear.id}`)).turns).toHaveLength(1)
+
+    // 5. 空对象 {} 全量分叉 → 不报错、不带 images 字段且保留全部 2 轮
+    const rPlain = await post(`/api/workspaces/${ws}/threads/${t}/fork`, {})
+    expect(rPlain.status).toBe(201)
+    const fPlain = await rPlain.json()
+    expect(fPlain.images).toBeUndefined()
+    expect((await get(`/api/workspaces/${ws}/threads/${fPlain.id}`)).turns).toHaveLength(2)
+  }, 180000)
 })
 
 describe("提示文字改写（Codex 英文提示 → 用户可读的中文）", () => {
@@ -199,6 +276,43 @@ describe("提示文字改写（Codex 英文提示 → 用户可读的中文）",
     expect(humanizeNotice("429 Too Many Requests on vision endpoint", true)).toContain("限流")
     expect(humanizeNotice("reasoning_effort is only supported by certain models", true)).not.toContain("当前模型不支持图片理解")
     expect(humanizeNotice("Invalid image_url: image exceeds 5MB limit", true)).not.toContain("当前模型不支持图片理解")
+  })
+
+  test("classifyNotice：精准识别 402 余额不足、404 模型不可用与断网异常，彻底剥离 127.0.0.1 URL 与裸 JSON", () => {
+    const raw402 =
+      'unexpected status 402 Payment Required: 模型服务返回 402：{"error":{"message":"Insufficient Balance (request_id: 7778b9b9-216d-4083-9d83-a2e5a147484e)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}, url: http://127.0.0.1:64146/v1/responses'
+    const c402 = classifyNotice(raw402, true, { provider: "deepseek", model: "deepseek-flash" })
+    expect(c402).not.toBeNull()
+    expect(c402!.meta.category).toBe("insufficient_balance")
+    expect(c402!.meta.retryable).toBe(false)
+    expect(c402!.meta.title).toContain("DeepSeek")
+    expect(c402!.meta.title).toContain("余额不足")
+    expect(c402!.message).not.toContain("127.0.0.1")
+    expect(c402!.message).not.toContain("request_id")
+    expect(c402!.message).not.toContain("{")
+
+    const c404 = classifyNotice("unexpected status 404 Not Found: model_not_found, url: http://127.0.0.1:51234/v1/responses", true, { provider: "openai", model: "gpt-99" })
+    expect(c404!.meta.category).toBe("model_unavailable")
+    expect(c404!.meta.retryable).toBe(false)
+    expect(c404!.meta.title).toContain("gpt-99")
+
+    const cNet = classifyNotice("unexpected status 502 Bad Gateway: 无法连接模型服务：Unable to connect. ENOTFOUND api.deepseek.com, url: http://127.0.0.1:51234/v1/responses", true, { provider: "deepseek", model: "deepseek-chat" })
+    expect(cNet!.meta.category).toBe("network_unreachable")
+    expect(cNet!.meta.retryable).toBe(true)
+    expect(cNet!.message).not.toContain("127.0.0.1")
+
+    const stripped = stripInternalAdapterNoise('unexpected status 418 I am a teapot: {"error":{"message":"Custom upstream msg (request_id: req-1)"}}, url: http://127.0.0.1:60000/v1/responses')
+    expect(stripped).toBe("Custom upstream msg")
+
+    const raw400 =
+      '模型服务返回 400：{"error":{"message":"Invalid request parameters. Please check the request parameters.","type":"invalid_request_error","param":null,"code":"10013"},"request_id":"e2d1d55effbd5c60-20261206122846126"}'
+    const c400 = classifyNotice(raw400, true, { provider: "scnet", model: "GLM-5.3-Flash" })
+    expect(c400).not.toBeNull()
+    expect(c400!.meta.category).toBe("invalid_request")
+    expect(c400!.meta.retryable).toBe(true)
+    expect(c400!.meta.title).toContain("400")
+    expect(c400!.message).not.toContain('{"error"')
+    expect(c400!.message).not.toContain("request_id")
   })
 
   test("上游一直返回 500：没有开发期警告、重试提示与最终错误都是中文，回合以 failed 结束", async () => {

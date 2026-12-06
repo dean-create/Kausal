@@ -1,0 +1,40 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b07_quantile_rlm_birthweight",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-classic",
+  "split": "dev",
+  "canary": false,
+  "title": "婴儿出生体重中位数分位数回归（q50）与 Huber 稳健回归（RLM）",
+  "methods": [
+    "quantile_regression",
+    "rlm_huber"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "birthweight.csv",
+      "path": "datasets/public-classic/birthweight.csv",
+      "sha256": "30c4f76cfbacecaae0b2cde92c53f80f5dc97859bc6b98e307b83fd933bd7e97",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|规格|继续",
+        "answer": "同意按上述设定执行。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/dev/kb_b07_quantile_rlm_birthweight/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 16
+  }
+}

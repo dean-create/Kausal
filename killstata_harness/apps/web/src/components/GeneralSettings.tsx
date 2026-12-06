@@ -18,9 +18,7 @@ import {
   type Steps,
   type Theme,
 } from "../prefs"
-import { isDemoReadOnly } from "../api"
 import { useStore } from "../store"
-import { Diagnostics } from "./Diagnostics"
 
 const THEMES: { id: Theme; zh: string; en: string; Icon: typeof Sun }[] = [
   { id: "light", zh: "浅色", en: "Light", Icon: Sun },
@@ -223,7 +221,7 @@ function ShortcutsEditor({ lang, onBack }: { lang: Language; onBack: () => void 
             <ArrowLeft size={13} aria-hidden />{tr(lang, "返回", "Back")}
           </button>
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-ink">{tr(lang, "快捷键", "Keyboard Shortcuts")}</h3>
+            <h2 className="truncate text-sm font-semibold text-ink">{tr(lang, "快捷键", "Keyboard Shortcuts")}</h2>
           </div>
         </div>
         <button
@@ -301,9 +299,6 @@ export function GeneralSettings() {
   const busySend = usePrefs((p) => p.busySend)
   const shortcuts = usePrefs((p) => p.shortcuts)
   const version = useStore((s) => s.health?.version)
-  const workspaceId = useStore((s) => s.workspaceId)
-  const threadId = useStore((s) => s.threadId)
-  const readOnlyDemo = useStore((s) => s.readOnlyDemo)
   const [editingShortcuts, setEditingShortcuts] = useState(false)
 
   if (editingShortcuts) return <ShortcutsEditor lang={lang} onBack={() => setEditingShortcuts(false)} />
@@ -311,7 +306,6 @@ export function GeneralSettings() {
   const currentStep = STEPS.find((s) => s.id === steps)!
   const currentBusy = BUSY_SEND_OPTIONS.find((b) => b.id === busySend)!
   const customShortcutCount = SHORTCUT_ACTIONS.filter((a) => shortcuts[a] !== DEFAULT_SHORTCUTS[a]).length
-  const showDiagnostics = Boolean(workspaceId && threadId && !readOnlyDemo && !isDemoReadOnly())
 
   return (
     <div className="min-w-0 flex-1 px-6 pb-5 max-sm:px-4">
@@ -440,11 +434,6 @@ export function GeneralSettings() {
       <div className="pt-4 text-xs text-mute">
         {tr(lang, "当前版本：", "Version: ")}<span className="num">{version ?? tr(lang, "未知", "Unknown")}</span>
       </div>
-      {showDiagnostics ? (
-        <div className="mt-4">
-          <Diagnostics variant="card" />
-        </div>
-      ) : null}
     </div>
   )
 }

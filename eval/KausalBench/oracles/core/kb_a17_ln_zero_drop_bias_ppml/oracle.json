@@ -1,0 +1,74 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_a17_ln_zero_drop_bias_ppml",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 600,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "ln_dist",
+      "metric": "coef",
+      "value": -0.9062861267672696,
+      "se": 0.11940157323390238,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.005
+    },
+    {
+      "name": "fta",
+      "metric": "coef",
+      "value": 0.4012998264270052,
+      "se": 0.24122488954482937,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.005
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "total_observations",
+      "nobs": 600,
+      "tol": 0
+    },
+    {
+      "step": "zero_trade_observations",
+      "nobs": 507,
+      "tol": 0
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "zero_share_check",
+    "sample_lineage"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "log_linear_ols_drop_zeros",
+      "label": "对 trade 取对数并静默删除零贸易样本做 OLS 回归",
+      "metric": "coef",
+      "target_name": "ln_dist",
+      "column_slot": null,
+      "naive_value": -0.2190080165923854,
+      "match_abs_tol": 0.001,
+      "match_rel_tol": 0.01,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.GLM.Poisson(HC1)",
+    "impl_b": "scipy_bfgs_ppml_analytic_hc1",
+    "max_abs_diff": 1.5139889342208335e-11,
+    "max_rel_diff": 1.1234615299214778e-11
+  }
+}

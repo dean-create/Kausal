@@ -1,0 +1,40 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b06_wls_bcg",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-classic",
+  "split": "dev",
+  "canary": false,
+  "title": "BCG 疫苗 Meta 回归逆方差加权最小二乘（WLS）估计",
+  "methods": [
+    "wls",
+    "meta_regression"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "metafor_bcg_wls.csv",
+      "path": "datasets/public-classic/metafor_bcg_wls.csv",
+      "sha256": "ed25fd23971e7146d0d3362b3cb2e361fbee8e18dc992cdc59dc98e3246202b5",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|规格|继续",
+        "answer": "同意按上述设定执行。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/dev/kb_b06_wls_bcg/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 16
+  }
+}

@@ -114,6 +114,7 @@ export type AnthropicTranslateOptions = {
   extraBody?: Record<string, unknown>
   reasoningEffort?: ReasoningEffort | null
   reasoningDialect?: ReasoningDialect
+  maxOutputTokens?: number | null
   defaultMaxTokens?: number
   signatureScope?: string
 }
@@ -280,9 +281,12 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
     }
   }
 
+  const isPositiveSafeInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0
+  const explicitMax = isPositiveSafeInt(opts.maxOutputTokens) ? opts.maxOutputTokens : undefined
+  const bodyMax = isPositiveSafeInt(body?.max_output_tokens) ? body.max_output_tokens : undefined
   const chat: any = {
     model: opts.model ?? body?.model,
-    max_tokens: typeof body?.max_output_tokens === "number" ? body.max_output_tokens : (opts.defaultMaxTokens ?? 8192),
+    max_tokens: explicitMax ?? bodyMax ?? (opts.defaultMaxTokens ?? 8192),
     messages,
     stream: true,
   }

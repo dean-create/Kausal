@@ -1,11 +1,11 @@
-# Kausal 安装与发行指南（0.2.0-beta.1）
+# Kausal 安装与发行指南（0.2.1）
 
-Kausal 对外内测版（`0.2.0-beta.1`）提供 Windows x64 离线完整发行包（`Kausal-win-x64.zip` / `Kausal.exe`）与本机启动器（`kausal`）。`macOS arm64` 已在冻结提交 `3f6cd64e110f224db9721e9ab737c899977a0494` 上完成本地发行构建与干净用户目录全链路验收（本地模拟上游，`realProviderCalls = 0`）；Windows x64 已在 macOS 宿主完成交叉编译、离线资产装配、安全审计与跨平台模拟单测，须在 Windows 实机完成最终开箱核验（见[《Windows 实机终验清单》](windows-acceptance-checklist.md)，不能把 macOS 实测或模拟测试直接等同于 Windows 实机通过）。
+Kausal 对外正式版（`0.2.1`）提供 Windows x64 离线完整发行包（`Kausal-win-x64.zip` / `Kausal.exe`）与本机启动器（`kausal`）。`macOS arm64` 已在冻结提交 `3f6cd64e110f224db9721e9ab737c899977a0494` 上完成本地发行构建与干净用户目录全链路验收（本地模拟上游，`realProviderCalls = 0`）；Windows x64 已在 macOS 宿主完成交叉编译、离线资产装配、安全审计与跨平台模拟单测，须在 Windows 实机完成最终开箱核验（见[《Windows 实机终验清单》](windows-acceptance-checklist.md)，不能把 macOS 实测或模拟测试直接等同于 Windows 实机通过）。
 
 ## 当前发行产物参考
 
-- **Windows x64 内测离线包**：`Kausal-win-x64.zip`（内置 `Kausal.exe`、`start.bat`、`start.ps1`、`runtime/bun.exe`、`runtime/uv.exe`、免安装 Windows x64 Python 3.12 压缩包与锁定 14 个核心依赖解析出的 72 个 `win_amd64` 离线 wheelhouse、`@openai/codex-win32-x64`、`apps/web/dist`、`engine/`、`skills/`、`config/`、`licenses/`，配套 `SHA256SUMS.txt`；零预装 Python、零科学上网即可断网首启并在本地浏览器打开网页版）
-- **独立 Node 启动器**：`packages/launcher`（CLI 命令 `kausal`，兼容别名 `killstata-harness`，版本 `0.2.0-beta.1`）
+- **Windows x64 内测离线包**：`Kausal-win-x64.zip`（内置 `Kausal.exe`、`start.bat`、`start.ps1`、`runtime/bun.exe`、`runtime/uv.exe`、免安装 Windows x64 Python 3.12 压缩包与锁定 18 个核心依赖解析出的 77 个 `win_amd64` 离线 wheelhouse、`@openai/codex-win32-x64`、`apps/web/dist`、`engine/`、`skills/`、`config/`、`licenses/`，配套 `SHA256SUMS.txt`；零预装 Python、零科学上网即可断网首启并在本地浏览器打开网页版）
+- **独立 Node 启动器**：`packages/launcher`（CLI 命令 `kausal`，兼容别名 `killstata-harness`，版本 `0.2.1`）
 - **历史 macOS arm64 验收基准（`3f6cd64e`）**：发行目录 `177` 文件（随包 `Bun 1.3.14`、`Codex 0.166.0`、`uv 0.11.26`；`release-manifest.json` SHA-256：`25e73e647e0c883b1a4a4b63211c9b0bc94506b4572075620bab00d8ad1f5103`）、发行 ZIP（`200,138,463` 字节，SHA-256：`3fa6f519c0303313699787e62af43cd0c2b7e0bbfcf8219634f1f1c170a8cb0b`）
 
 ## 使用发行包与启动器
@@ -50,7 +50,7 @@ kausal run --archive /absolute/release.zip --archive-sha <可信ZIP摘要> --man
 - 依赖下载或 health 失败：当前版本不切换。可重试未就绪的自有环境；已就绪环境发生变化则拒绝原地修补，保留供检查。
 - 端口占用：指定其他端口或用默认 0；现有监听者不会被停止。
 
-Python 虚拟环境不能通过搬目录升级。运行时在最终位置创建，按请求 Python 版本、requirements、随包 Python/uv 字节及平台生成环境 ID；就绪回执记录实际 Python、全部安装包版本和解释器摘要。现有 requirements 锁定 14 个直接依赖，传递依赖及 Python 补丁版本在打包或首次准备时解析并记录；它不是跨时间逐字节相同环境的保证。
+Python 虚拟环境不能通过搬目录升级。运行时在最终位置创建，按请求 Python 版本、requirements、随包 Python/uv 字节及平台生成环境 ID；就绪回执记录实际 Python、全部安装包版本和解释器摘要。现有 requirements 锁定 18 个直接依赖，传递依赖及 Python 补丁版本在打包或首次准备时解析并记录；它不是跨时间逐字节相同环境的保证。
 
 ## 维护者构建
 
@@ -71,7 +71,7 @@ Windows x64 离线发行包可在 macOS 宿主通过 `scripts/release-win.ts` �
 |---|---|---|
 | `macOS arm64` | **本地发行+干净用户目录（mock）与 `Source-04` 官方 DeepSeek（CSV → Excel）均已实测通过** | 同源离线门禁与 `release.ts verify`（177 文件）通过；干净 `HOME`/`install`/`data`、最小 `PATH`（仅 `node`/`npm`/`npx` + `/usr/bin:/bin`）经 `npx` 自动引导随包 `uv 0.11.26` + Python `3.12.13`（73 包，102,651ms）；真实 Chromium 完成受管双 CSV→FE→交付→9 份表图→下载 `599,068B` 复现包→`SIGINT` 退出→脱离主程序运行 `python bundle.zip` 达成 `strict_bytes_match`（13/13 逐字节一致，`credentialLeakHits = 0`，`realProviderCalls = 0`）。同冻结提交 `3f6cd64e` 上，`Source-04` 官方 `deepseek-flash`（CSV → Excel）受管小批顺序通过四区严格评分（`N=48, x=2.5`、`reproduced`、`423,909` token、新增 unknown `0`）。**边界**：仍为本机 macOS arm64 实测，不等同于独立 VM 或跨平台支持。 |
 | `Linux (x86_64 / arm64)` | **未作为发行版验收** | 仅保留历史 OCI 固定资源探针与旧任务日志（旧沙箱测试存在失败）；manifest 中虽区分 Linux GNU/musl，但未运行当前本地发行构建或端到端验收，**暂不宣称支持**。 |
-| `Windows (x64 原生)` | **macOS 交叉打包与模拟单测已通过（待 Windows 实机终验）** | 已完成 TS/Python 路径、NTFS 只读清理、进程树与 CRT 引号兼容改造，交叉编译生成 `Kausal.exe`（PE32+ x86-64）与 `Kausal-win-x64.zip`（内置 Python 3.12 + 72 个 `win_amd64` 离线轮子 + `SHA256SUMS.txt`）并通过零泄露审计；受限于无 Windows 实机，实际启动、SmartScreen、断网首启与浏览器操作须按 [《Windows 实机终验清单》](windows-acceptance-checklist.md) 在实机确认。 |
+| `Windows (x64 原生)` | **macOS 交叉打包与模拟单测已通过（待 Windows 实机终验）** | 已完成 TS/Python 路径、NTFS 只读清理、进程树与 CRT 引号兼容改造，交叉编译生成 `Kausal.exe`（PE32+ x86-64）与 `Kausal-win-x64.zip`（内置 Python 3.12 + 77 个 `win_amd64` 离线轮子 + `SHA256SUMS.txt`）并通过零泄露审计；受限于无 Windows 实机，实际启动、SmartScreen、断网首启与浏览器操作须按 [《Windows 实机终验清单》](windows-acceptance-checklist.md) 在实机确认。 |
 | `WSL2` | **未验证** | 尚未在 WSL2 环境下执行独立端到端验收。 |
 
 ## 已知限制

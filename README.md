@@ -2,7 +2,7 @@
 
 面向实证研究者的本机 Web 研究工作台：用户自带模型与算力，数据与计算留在本机。它交付的不是一段代码，而是一份别人能重跑、能审计的研究结果——多表 CSV/Excel → OLS/固定效应 → 诊断与稳健性 → 论文表图与可独立重跑的复现包，并记录“谁在什么时候决定了什么”。
 
-当前唯一现役产品位于 [killstata_harness/](killstata_harness/)（Kausal `0.2.0-beta.1` 本机 Web 研究工作台）。
+当前唯一现役产品位于 [killstata_harness/](killstata_harness/)（Kausal `0.2.1` 本机 Web 研究工作台）。
 
 ## 架构
 

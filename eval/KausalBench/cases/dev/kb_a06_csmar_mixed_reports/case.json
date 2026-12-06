@@ -1,0 +1,46 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_a06_csmar_mixed_reports",
+  "legacy_id": null,
+  "module": "A",
+  "data_source": "public-synth",
+  "split": "dev",
+  "canary": false,
+  "title": "CSMAR 三行表头、表尾注释与年报合并报表清洗回归",
+  "methods": [
+    "data_cleaning",
+    "csmar_cleaning",
+    "twfe"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "csmar_mixed_reports.xlsx",
+      "path": "datasets/public-synth/csmar_mixed_reports.xlsx",
+      "sha256": "8736dc27660092f78f96bdf46007aafeabb24dc1a26ba10d8d490f85b355ac90",
+      "read_spec": {
+        "sheet": "Sheet1",
+        "headerRows": 3,
+        "nameRow": 0,
+        "footerRows": 2
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|规格|继续",
+        "answer": "同意按上述设定执行。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/dev/kb_a06_csmar_mixed_reports/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 16
+  }
+}

@@ -1,9 +1,10 @@
-import { ChartColumn, Check, Copy, TriangleAlert } from "lucide-react"
+import { ChartColumn, Check, Copy, FileText, TriangleAlert } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { Delivery, SavedResult } from "../../../../packages/contract/src"
+import { copyAsWord, resultsToWordHtml } from "../omml"
 import { compareOnly, focusStep, toggleCompare, useStore } from "../store"
 import { ArFResultView } from "./ArFResultView"
-import { CrossCheckBadge, DeliveryProvenanceBadge } from "./Items"
+import { CredibilityBadge, CrossCheckBadge, DeliveryProvenanceBadge } from "./Items"
 
 /** 数字显示：只做格式化，不加显著性星号、不改口径。 */
 export const fmt = (v: number | null, digits = 3) => {
@@ -174,7 +175,7 @@ function findDeliveryForResult(deliveries: readonly Delivery[] | undefined, r: P
 
 function ResultDeliveryBadges({ delivery, isMain }: { delivery?: Delivery; isMain?: boolean }) {
   if (!delivery) {
-    return <span className="shrink-0 rounded bg-hover px-1.5 py-px text-[11px] font-medium text-soft">过程结果</span>
+    return <span className="shrink-0 rounded-full border border-line bg-hover px-2 py-px text-[11px] font-medium text-soft">过程结果</span>
   }
   const hasProvenance = delivery.reproduction?.status === "reproduced" && (delivery.provenance === "managed" || delivery.provenance === "script_reproduced")
   return (
@@ -182,9 +183,10 @@ function ResultDeliveryBadges({ delivery, isMain }: { delivery?: Delivery; isMai
       {hasProvenance ? (
         <DeliveryProvenanceBadge delivery={delivery} />
       ) : (
-        <span className="shrink-0 rounded bg-ok-soft px-1.5 py-px text-[11px] font-medium text-ok">已交付</span>
+        <span className="shrink-0 rounded-full border border-ok/30 bg-ok-soft px-2 py-px text-[11px] font-medium text-ok">已交付</span>
       )}
       {isMain ? <CrossCheckBadge delivery={delivery} /> : null}
+      {isMain ? <CredibilityBadge delivery={delivery} /> : null}
     </div>
   )
 }
@@ -192,8 +194,10 @@ function ResultDeliveryBadges({ delivery, isMain }: { delivery?: Delivery; isMai
 function OrdinaryResultCard({ r, cmd, delivery }: { r: SavedResult; cmd: unknown; delivery?: Delivery }) {
   const s = r.summary
   const [view, setView] = useState<"table" | "plot">("table")
+  const keyStats = (s as { keyStats?: { label: string; value: string }[] }).keyStats
   const facts = [s.dependent ? `因变量 ${s.dependent}` : null, [s.library, s.modelClass].filter(Boolean).join(" "), s.vcovType ? `标准误 ${s.vcovType}` : null,
-    s.nobs != null ? `N = ${s.nobs}` : null, clusterText(r) ? `聚类 ${clusterText(r)}` : null, s.fixedEffects.length ? `固定效应 ${s.fixedEffects.join("、")}` : null].filter(Boolean) as string[]
+    s.nobs != null ? `N = ${s.nobs}` : null, clusterText(r) ? `聚类 ${clusterText(r)}` : null, s.fixedEffects.length ? `固定效应 ${s.fixedEffects.join("、")}` : null,
+    ...(keyStats?.length ? keyStats.map((k) => `${k.label} ${k.value}`) : [])].filter(Boolean) as string[]
   const shown = s.terms.slice(0, 4)
   const allPlottable = extractPlottableTerms(s.terms)
   const plotTerms = allPlottable.slice(0, 6)
@@ -280,8 +284,13 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
   const [localCompare, setLocalCompare] = useState<string[]>([])
   const [view, setView] = useState<"table" | "plot">(defaultView)
   const [copied, setCopied] = useState(false)
+  const [copiedWord, setCopiedWord] = useState(false)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => { if (copyTimer.current !== undefined) clearTimeout(copyTimer.current) }, [])
+  const copyWordTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => {
+    if (copyTimer.current !== undefined) clearTimeout(copyTimer.current)
+    if (copyWordTimer.current !== undefined) clearTimeout(copyWordTimer.current)
+  }, [])
 
   const isStatic = resultsProp !== undefined
   const allDeliveries = deliveriesProp ?? (isStatic ? [] : storeDeliveries)
@@ -335,6 +344,16 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
     } catch { /* 无剪贴板权限时静默忽略 */ }
   }
 
+  const copyTableWord = async () => {
+    if (!cols.length) return
+    try {
+      await copyAsWord(resultsToWordHtml(cols), buildResultsTsv(cols))
+      setCopiedWord(true)
+      if (copyWordTimer.current !== undefined) clearTimeout(copyWordTimer.current)
+      copyWordTimer.current = setTimeout(() => { setCopiedWord(false); copyWordTimer.current = undefined }, 1800)
+    } catch { /* 无剪贴板权限时静默忽略 */ }
+  }
+
   return (
     <div className="space-y-3">
       {related.length >= 2 ? (
@@ -377,18 +396,29 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
                 </h4>
                 {singleDelivery && singleHasProvenance ? <DeliveryProvenanceBadge delivery={singleDelivery} /> : null}
                 {singleDelivery && singleDelivery.ledger?.mainResult === single.path ? <CrossCheckBadge delivery={singleDelivery} /> : null}
+                {singleDelivery && singleDelivery.ledger?.mainResult === single.path ? <CredibilityBadge delivery={singleDelivery} /> : null}
               </div>
             ) : <span className="flex-1" />}
             <div className="flex shrink-0 items-center gap-1.5">
               {!showPlot ? (
-                <button
-                  type="button"
-                  onClick={() => void copyTable()}
-                  className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-soft hover:bg-hover hover:text-ink"
-                >
-                  {copied ? <Check size={11} aria-hidden className="text-ok" /> : <Copy size={11} aria-hidden />}
-                  <span>{copied ? "已复制" : "复制表格"}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void copyTable()}
+                    className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-soft hover:bg-hover hover:text-ink"
+                  >
+                    {copied ? <Check size={11} aria-hidden className="text-ok" /> : <Copy size={11} aria-hidden />}
+                    <span>{copied ? "已复制" : "复制表格"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyTableWord()}
+                    className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-soft hover:bg-hover hover:text-ink"
+                  >
+                    {copiedWord ? <Check size={11} aria-hidden className="text-ok" /> : <FileText size={11} aria-hidden />}
+                    <span>{copiedWord ? "已复制" : "复制为 Word"}</span>
+                  </button>
+                </>
               ) : null}
               {single && plotTerms.length ? (
                 <div className="inline-flex shrink-0 rounded-md border border-line bg-sunk p-0.5 text-[11px]">

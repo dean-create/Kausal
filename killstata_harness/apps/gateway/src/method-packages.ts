@@ -3,7 +3,9 @@ import { createHash, randomUUID } from "node:crypto"
 import { closeSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
-import type { Delivery, MethodDraftCandidate, MethodDraftPreview, MethodDraftRequest, MethodMaterialization, MethodPackageDraft, MethodPackageSaveRequest, MethodPackageSelection, MethodPackageSelectionRequest, MethodPackageSummary, MethodPackageVersion, MethodParameter, MethodScalar, SharedMethodBundle } from "../../../packages/contract/src/method-package"
+import type { ExecutionStep } from "../../../packages/contract/src/execution-plan"
+import type { Delivery, MethodDraftCandidate, MethodDraftPreview, MethodDraftRequest, MethodDraftScaffoldResult, MethodMaterialization, MethodPackageDraft, MethodPackageSaveRequest, MethodPackageSelection, MethodPackageSelectionRequest, MethodPackageSummary, MethodPackageVersion, MethodParameter, MethodScalar, MethodScaffoldRequest, SharedMethodBundle } from "../../../packages/contract/src/method-package"
+export type { MethodDraftScaffoldResult, MethodScaffoldRequest }
 import { paths } from "./config"
 import { finalizeFileMode, isSecureFileStat, SAFE_READ_OPEN_FLAGS, SAFE_WRITE_EXCL_NONBLOCK_FLAGS, safeFchmodSync, safeRmSync } from "./lib/file-safety"
 import { readCompletedManagedRun } from "./managed-run"
@@ -7869,6 +7871,17 @@ export function listMethodPackages(): MethodPackageSummary[] {
 export function listMethodVersions(packageId: string): MethodPackageVersion[] {
   return guard(() => { const h = history(packageId); need(h.records.length > 0, "method_missing"); const result = h.records.map(v => snapshotVersion(packageId, v.contentHash).record); h.assertCurrent(); return result })
 }
+export function deleteMethodPackage(packageId: string): { ok: true; packageId: string } {
+  return guard(() => {
+    need(uuid(packageId), "method_invalid")
+    const root = store()
+    need(optional(root), "method_missing")
+    const target = exactPath(root, packageId)
+    directories(target)
+    safeRmSync(target, { recursive: true, force: true })
+    return { ok: true as const, packageId }
+  })
+}
 export function readMethodVersion(packageId: string, hash: string): MethodPackageVersion { return guard(() => snapshotVersion(packageId, hash).record) }
 export function readMethodAsset(packageId: string, hash: string, assetPath: string): string {
   return guard(() => { const name = relative(assetPath, true), snapshot = snapshotVersion(packageId, hash), frozen = snapshot.assets.get(name); need(frozen, "method_missing"); const result = utf8(frozen.raw); snapshot.assertCurrent(); return result })
@@ -7888,6 +7901,39 @@ function packageRefs(raw: any): MethodPackageSelection["packages"] {
   need(Array.isArray(raw)); need(raw.length <= 20, "method_limit"); const seen = new Set<string>()
   return raw.map(v => { fields(v, "packageId contentHash"); need(uuid(v.packageId) && digest(v.contentHash) && !seen.has(v.packageId)); seen.add(v.packageId); return { packageId: v.packageId, contentHash: v.contentHash } }).sort((a, b) => a.packageId < b.packageId ? -1 : a.packageId > b.packageId ? 1 : 0)
 }
+const FORBIDDEN_OVERRIDE_KEYS = new Set(["__proto__", "constructor", "prototype", "approved", "command", "qualification", "grantsExecution", "shellAllowed", "exec", "entrypoint", "run", "script"])
+function fieldsWithOptional(v: any, required: string[], optionalKeys: string[] = []): Record<string, any> {
+  need(object(v))
+  const allowed = new Set([...required, ...optionalKeys])
+  for (const k of required) need(Object.hasOwn(v, k))
+  for (const k of Object.keys(v)) need(allowed.has(k))
+  return v
+}
+function sanitizeParameterOverrides(raw: unknown): Record<string, MethodScalar> | undefined {
+  if (raw === undefined) return undefined
+  need(object(raw))
+  const keys = Object.keys(raw).sort()
+  need(keys.length <= 32, "method_limit")
+  const out: Record<string, MethodScalar> = {}
+  for (const k of keys) {
+    need(!FORBIDDEN_OVERRIDE_KEYS.has(k) && /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/.test(k))
+    const val = raw[k]
+    if (typeof val === "string") {
+      need(Buffer.byteLength(val) <= 256 && !val.includes("\0") && !hasSecretAssignment(val))
+      privateLiteral(val)
+      out[k] = val
+    } else if (typeof val === "number") {
+      need(Number.isFinite(val))
+      out[k] = val
+    } else if (typeof val === "boolean") {
+      out[k] = val
+    } else {
+      throw new MethodPackageError("method_invalid")
+    }
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
 function selection(w: Workspace) {
   const scope = workspace(w), parent = path.join(w.codexHome, "harness-methods"); if (optional(parent)) exactPath(w.codexHome, "harness-methods")
   const directory = path.join(parent, "revisions"); if (optional(directory)) exactPath(parent, "revisions")
@@ -7895,19 +7941,79 @@ function selection(w: Workspace) {
   let value: MethodPackageSelection = { schema: "killstata_method_selection", version: 1, workspaceId: scope.id, revision: 0, updatedAt: null, packages: [] }
   if (revision > 0) {
     try {
-      const file = path.join(directory, revision + ".json"), frozen = stable(file, DRAFT_BYTES, 0o600), raw = fields(json(frozen.raw), "schema version workspaceId revision updatedAt packages")
+      const file = path.join(directory, revision + ".json"), frozen = stable(file, DRAFT_BYTES, 0o600), raw = fieldsWithOptional(json(frozen.raw), ["schema", "version", "workspaceId", "revision", "updatedAt", "packages"], ["parameterOverrides", "grantsExecution"])
       need(raw.schema === "killstata_method_selection" && raw.version === 1 && raw.workspaceId === scope.id && raw.revision === revision && count(raw.updatedAt))
-      value = { schema: "killstata_method_selection", version: 1, workspaceId: scope.id, revision, updatedAt: raw.updatedAt, packages: packageRefs(raw.packages) }; need(frozen.raw.equals(document(value))); scope.pins.set(file, frozen)
+      const parameterOverrides = raw.parameterOverrides !== undefined ? sanitizeParameterOverrides(raw.parameterOverrides) : undefined
+      value = {
+        schema: "killstata_method_selection",
+        version: 1,
+        workspaceId: scope.id,
+        revision,
+        updatedAt: raw.updatedAt,
+        packages: packageRefs(raw.packages),
+        ...(parameterOverrides ? { parameterOverrides } : {}),
+        ...(raw.grantsExecution !== undefined ? (need(raw.grantsExecution === false), { grantsExecution: false as const }) : {}),
+      }
+      need(frozen.raw.equals(document(value))); scope.pins.set(file, frozen)
     } catch { throw new MethodPackageError("method_unavailable") }
   }
   return { value, directory, assertRecords() { recheck(scope.pins) }, assertCurrent() { recheck(scope.pins); need(same(numbers, revisionNames(directory)), "method_changed") } }
 }
 export function readMethodSelection(w: Workspace): MethodPackageSelection { return guard(() => { const current = selection(w); current.assertCurrent(); return current.value }) }
+/** 仅用于状态与 DynamicHarness 只读遥测的 fail-safe 读取；损坏版本返回空列表而不污染 /method-packages/selection 的 fail-closed 契约。 */
+export function readActiveMethodRecipesBestEffort(w: Workspace): Array<{
+  packageId: string
+  contentHash: string
+  name: string
+  tags: string[]
+  parameterOverrides?: Record<string, MethodScalar>
+  grantsExecution: false
+}> {
+  try {
+    const sel = readMethodSelection(w)
+    const out: Array<{
+      packageId: string
+      contentHash: string
+      name: string
+      tags: string[]
+      parameterOverrides?: Record<string, MethodScalar>
+      grantsExecution: false
+    }> = []
+    for (const ref of sel.packages) {
+      try {
+        const ver = readMethodVersion(ref.packageId, ref.contentHash)
+        out.push({
+          packageId: ver.packageId,
+          contentHash: ver.contentHash,
+          name: ver.draft.name,
+          tags: [...ver.draft.tags],
+          ...(sel.parameterOverrides ? { parameterOverrides: { ...sel.parameterOverrides } } : {}),
+          grantsExecution: false,
+        })
+      } catch {
+        // 单个缺失或损坏的方法版本不影响其余或状态接口
+      }
+    }
+    return out
+  } catch {
+    return []
+  }
+}
 export function selectMethodVersions(w: Workspace, request: MethodPackageSelectionRequest): MethodPackageSelection {
   return guard(() => {
-    fields(request, "expectedRevision packages"); need(count(request.expectedRevision)); const packages = packageRefs(request.packages), current = selection(w)
+    fieldsWithOptional(request, ["expectedRevision", "packages"], ["parameterOverrides"]); need(count(request.expectedRevision)); const packages = packageRefs(request.packages), current = selection(w)
     need(request.expectedRevision === current.value.revision, "method_conflict"); need(count(current.value.revision + 1), "method_limit")
-    const snapshots = packages.map(ref => snapshotVersion(ref.packageId, ref.contentHash)), value: MethodPackageSelection = { schema: "killstata_method_selection", version: 1, workspaceId: current.value.workspaceId, revision: current.value.revision + 1, updatedAt: Date.now(), packages }
+    const parameterOverrides = sanitizeParameterOverrides(request.parameterOverrides)
+    const snapshots = packages.map(ref => snapshotVersion(ref.packageId, ref.contentHash))
+    const value: MethodPackageSelection = {
+      schema: "killstata_method_selection",
+      version: 1,
+      workspaceId: current.value.workspaceId,
+      revision: current.value.revision + 1,
+      updatedAt: Date.now(),
+      packages,
+      ...(parameterOverrides ? { parameterOverrides, grantsExecution: false as const } : {}),
+    }
     let registered = false
     publish(path.join(current.directory, value.revision + ".json"), document(value), () => {
       current.assertRecords(); for (const snapshot of snapshots) snapshot.assertCurrent()
@@ -7928,17 +8034,6 @@ export function materializeMethodVersion(w: Workspace, request: { packageId: str
     assertCurrent(); copied.assertCurrent()
     return { schema: "killstata_method_materialization", version: 1, workspaceId: current.value.workspaceId, packageId: request.packageId, contentHash: request.contentHash, selectionRevision: request.selectionRevision, directory, manifest: directory + "/manifest.json", entrypoint: directory + "/" + snapshot.record.draft.entrypoint, files: snapshot.record.draft.files, qualification: methodQualification(snapshot.record.packageId, snapshot.record.contentHash), grantsExecution: false }
   })
-}
-
-export type MethodDraftScaffoldResult = {
-  schema: "killstata_method_draft_scaffold"
-  version: 1
-  workspaceId: string
-  deliveryId: string
-  draftPath: string
-  sha256: string
-  bytes: number
-  draft: MethodPackageDraft
 }
 
 const truncate = (value: string, maximum: number) => Array.from(value).slice(0, maximum).join("")
@@ -8031,9 +8126,13 @@ function stableDelivery(file: string, manifestFile: string, maximum: number) {
 }
 
 /** 从已交付研究确定性生成脱敏方法草稿；不执行包内代码，不保存、不启用、不授执行权。 */
-export function scaffoldMethodDraft(w: WorkspacePaths, request: { deliveryId: string }): MethodDraftScaffoldResult {
+export function scaffoldMethodDraft(w: WorkspacePaths, request: MethodScaffoldRequest): MethodDraftScaffoldResult {
   return guard(() => {
-    fields(request, "deliveryId"); need(uuid(request.deliveryId))
+    fieldsWithOptional(request, ["deliveryId"], ["includeCleaning", "includeMultiColumnSpecs"]); need(uuid(request.deliveryId))
+    if (request.includeCleaning !== undefined) need(typeof request.includeCleaning === "boolean")
+    if (request.includeMultiColumnSpecs !== undefined) need(typeof request.includeMultiColumnSpecs === "boolean")
+    const includeCleaning = Boolean(request.includeCleaning)
+    const includeMultiColumnSpecs = Boolean(request.includeMultiColumnSpecs)
     need(w.deliveries === path.join(w.root, "deliveries") && w.repro === path.join(w.root, "repro"))
     const scope = workspace(w), deliveryFile = path.join(w.deliveries, request.deliveryId + ".json"), manifestFile = path.join(w.deliveries, request.deliveryId, "manifest.json")
     need(optional(deliveryFile), "method_missing")
@@ -8062,6 +8161,7 @@ export function scaffoldMethodDraft(w: WorkspacePaths, request: { deliveryId: st
     let dependencies: Record<string, string> = {}
     let applicability = "由历史交付规格推导；仅作结构化复用起点，使用前须人工确认识别假设与样本口径。"
     const assetTexts: Record<string, string> = {}
+    let managedExecSteps: ExecutionStep[] = []
 
     if (delivery.ledger?.managed?.runId) {
       const runId = delivery.ledger.managed.runId
@@ -8071,6 +8171,7 @@ export function scaffoldMethodDraft(w: WorkspacePaths, request: { deliveryId: st
       try { receipt = readCompletedManagedRun(w, runId) } catch { receipt = null }
       need(receipt && receipt.spec.execution, "method_not_applicable")
       const spec = receipt.spec, execPlan = spec.execution!
+      managedExecSteps = Array.isArray(execPlan.steps) ? execPlan.steps : []
       const isArF = execPlan.model.engine === "killstata.ar_f@1"
       const stepCols: string[] = []
       const mergeKeyCandidates: string[][] = []
@@ -8376,6 +8477,119 @@ export function scaffoldMethodDraft(w: WorkspacePaths, request: { deliveryId: st
       ].join("\n"), redactIds)
     }
 
+    let cleaningWorkflow: MethodDraftScaffoldResult["cleaningWorkflow"]
+    let multiColumnSpecs: MethodDraftScaffoldResult["multiColumnSpecs"]
+    const filesRootForExtras = path.join(w.deliveries, delivery.id, "files")
+    if (includeCleaning) {
+      const summarizeExecutionStep = (step: ExecutionStep): { kind: string; details?: string } => {
+        const kind = truncate(sanitizeDraftText(String(step.kind), redactIds).trim(), 64) || "step"
+        let rawDetails = ""
+        if (step.kind === "merge") {
+          rawDetails = `${step.left} ${step.how} ${step.right} on [${step.leftOn.join(", ")}] (${step.relationship})`
+        } else if (step.kind === "filter") {
+          rawDetails = `${step.input} -> ${step.output} (${step.predicates.length} predicates, match=${step.match})`
+        } else if (step.kind === "winsor") {
+          rawDetails = `${step.columns.join(", ")} [${step.lower}, ${step.upper}]`
+        } else if (step.kind === "unit") {
+          rawDetails = `${step.column}: ${step.from} -> ${step.to} (*${step.factor})`
+        } else if (step.kind === "coerce_numeric") {
+          rawDetails = `${step.columns.join(", ")} (on_error=${step.on_error})`
+        } else if (step.kind === "pad_code") {
+          rawDetails = `${step.columns.join(", ")} (width=${step.width}, side=${step.side})`
+        } else if (step.kind === "deduplicate") {
+          rawDetails = `${step.subset.join(", ")} (keep=${step.keep})`
+        } else if (step.kind === "dropna") {
+          rawDetails = `${step.subset.join(", ")} (how=${step.how})`
+        }
+        const details = truncate(sanitizeDraftText(rawDetails, redactIds).trim(), 240)
+        return details ? { kind, details } : { kind }
+      }
+      const sampleFlowSteps = Array.isArray(delivery.ledger?.sampleFlow?.steps)
+        ? delivery.ledger!.sampleFlow!.steps.map((s: any) => {
+            const kind = truncate(sanitizeDraftText(String(s?.kind ?? "step"), redactIds).trim(), 64) || "step"
+            const reason = typeof s?.reason === "string" && s.reason.trim()
+              ? truncate(sanitizeDraftText(s.reason, redactIds).trim(), 240)
+              : ""
+            const details = typeof s?.details === "string" && s.details.trim()
+              ? truncate(sanitizeDraftText(s.details, redactIds).trim(), 240)
+              : typeof s?.before === "number" && typeof s?.after === "number"
+                ? `${s.before} -> ${s.after}${typeof s?.dropped === "number" ? ` (dropped ${s.dropped})` : ""}`
+                : ""
+            return {
+              kind,
+              ...(reason ? { reason } : {}),
+              ...(details ? { details } : {}),
+            }
+          })
+        : []
+      const execSteps = managedExecSteps.map(summarizeExecutionStep)
+      const flowSteps = [...sampleFlowSteps, ...execSteps].slice(0, 30)
+      const ledgerMerges = Array.isArray(delivery.ledger?.dataChecks?.merges)
+        ? delivery.ledger!.dataChecks!.merges.slice(0, 12).map((m: any) => ({
+            left: truncate(sanitizeDraftText(String(m?.left ?? "left"), redactIds).trim(), 64) || "left",
+            right: truncate(sanitizeDraftText(String(m?.right ?? "right"), redactIds).trim(), 64) || "right",
+            on: cleanColumnNames(Array.isArray(m?.on) ? m.on : []),
+            relationship: truncate(sanitizeDraftText(String(m?.relationship ?? "many_to_one"), redactIds).trim(), 32) || "many_to_one",
+            how: truncate(sanitizeDraftText(String(m?.how ?? "inner"), redactIds).trim(), 32) || "inner",
+          }))
+        : []
+      const managedMerges = !ledgerMerges.length
+        ? managedExecSteps
+            .filter((s): s is Extract<ExecutionStep, { kind: "merge" }> => s.kind === "merge")
+            .slice(0, 12)
+            .map((m) => ({
+              left: truncate(sanitizeDraftText(String(m.left || "left"), redactIds).trim(), 64) || "left",
+              right: truncate(sanitizeDraftText(String(m.right || "right"), redactIds).trim(), 64) || "right",
+              on: cleanColumnNames(Array.isArray(m.leftOn) ? m.leftOn : []),
+              relationship: truncate(sanitizeDraftText(String(m.relationship || "many_to_one"), redactIds).trim(), 32) || "many_to_one",
+              how: truncate(sanitizeDraftText(String(m.how || "inner"), redactIds).trim(), 32) || "inner",
+            }))
+        : []
+      const merges = ledgerMerges.length ? ledgerMerges : managedMerges
+      const sourceOperations = [...new Set(flowSteps.map((s) => s.kind))]
+      cleaningWorkflow = { steps: flowSteps, merges, sourceOperations }
+      const cleaningText = sanitizeDraftText(JSON.stringify({ schema: "killstata_cleaning_workflow_recipe", version: 1, grantsExecution: false, ...cleaningWorkflow }, null, 2) + "\n", redactIds)
+      privateLiteral(cleaningText)
+      assetTexts["cleaning_workflow.json"] = cleaningText
+      if (!tags.includes("recipe")) tags.push("recipe")
+    }
+    if (includeMultiColumnSpecs) {
+      const resultPaths = new Set<string>()
+      if (typeof delivery.ledger?.mainResult === "string" && delivery.ledger.mainResult) resultPaths.add(delivery.ledger.mainResult)
+      for (const f of delivery.files ?? []) {
+        if (f.role === "result" && typeof f.path === "string" && f.path.toLowerCase().endsWith(".json")) {
+          resultPaths.add(f.path)
+        }
+        if (resultPaths.size >= 12) break
+      }
+      const columns: NonNullable<MethodDraftScaffoldResult["multiColumnSpecs"]>["columns"] = []
+      if (optional(filesRootForExtras)) {
+        directories(filesRootForExtras)
+        for (const rel of [...resultPaths].sort()) {
+          try {
+            const rf = exactPath(filesRootForExtras, rel)
+            const rdoc = json(stable(rf, FILE_BYTES).raw)
+            if (!object(rdoc) || !Array.isArray(rdoc.coefficients?.names)) continue
+            columns.push({
+              path: rel,
+              label: typeof rdoc.label === "string" && rdoc.label.trim() ? truncate(sanitizeDraftText(rdoc.label, redactIds).trim(), 80) : null,
+              dependent: typeof rdoc.dependent === "string" && rdoc.dependent.trim() ? cleanColumnNames([rdoc.dependent])[0] ?? null : null,
+              terms: cleanColumnNames(rdoc.coefficients.names.filter((n: unknown) => n !== "Intercept" && n !== "const")),
+              fixedEffects: cleanColumnNames(Array.isArray(rdoc.fixed_effects) ? rdoc.fixed_effects : []),
+              clusterBy: cleanColumnNames(Array.isArray(rdoc.clusters?.variables) ? rdoc.clusters.variables : []),
+            })
+          } catch {
+            // 非结果 JSON（如诊断文件）跳过
+          }
+        }
+      }
+      multiColumnSpecs = { columns }
+      const specsText = sanitizeDraftText(JSON.stringify({ schema: "killstata_multi_column_specs_recipe", version: 1, grantsExecution: false, ...multiColumnSpecs }, null, 2) + "\n", redactIds)
+      privateLiteral(specsText)
+      assetTexts["multi_column_specs.json"] = specsText
+      if (!tags.includes("recipe")) tags.push("recipe")
+    }
+
     for (const relPath of Object.keys(assetTexts).sort()) {
       utf8(Buffer.from(assetTexts[relPath]!, "utf8"))
     }
@@ -8440,6 +8654,9 @@ export function scaffoldMethodDraft(w: WorkspacePaths, request: { deliveryId: st
         sha256: writtenDraft.sha256,
         bytes: writtenDraft.bytes,
         draft: parsedDraft,
+        grantsExecution: false,
+        ...(cleaningWorkflow ? { cleaningWorkflow } : {}),
+        ...(multiColumnSpecs ? { multiColumnSpecs } : {}),
       }
     } catch (error) {
       try { safeRmSync(destDir, { recursive: true, force: true }) } catch {}

@@ -1,0 +1,73 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b14_moderation_group_diff",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 1500,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "x_c_mod_c",
+      "metric": "coef",
+      "value": 0.35793425784775645,
+      "se": 0.0261609866032253,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.001
+    },
+    {
+      "name": "x_c",
+      "metric": "coef",
+      "value": 0.897502093454713,
+      "se": 0.024809409076094236,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.001
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "group_diff_coef",
+      "value": 0.8418074349441672,
+      "abs_tol": 0.001,
+      "rel_tol": 0.01
+    },
+    {
+      "name": "group_diff_p",
+      "value": 0.0,
+      "abs_tol": 0.01,
+      "rel_tol": 0.1
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "mean_centering_check",
+    "group_difference_wald_test"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "uncentered_main_effect",
+      "label": "未对调节变量去均值中心化导致主效应 x 系数严重偏离均值处边际效应",
+      "metric": "coef",
+      "target_name": "x_c",
+      "column_slot": null,
+      "naive_value": 0.1755192884582505,
+      "match_abs_tol": 0.05,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.OLS(HC1)",
+    "impl_b": "numpy.linalg.qr_analytic_HC1",
+    "max_abs_diff": 3.9968028886505635e-15,
+    "max_rel_diff": 5.615548227660878e-15
+  }
+}

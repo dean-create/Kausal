@@ -47,7 +47,7 @@ const py = pythonBin()
 const pyOk = existsSync(py)
 add("Python 解释器", pyOk, pyOk ? py : `不存在：${py}`, "bun run setup python")
 if (pyOk) {
-  const r = spawnSync(py, ["-I", "-c", "import sys,pandas,numpy,statsmodels,linearmodels,pyfixest,scipy,matplotlib,openpyxl;print(sys.version.split()[0], pyfixest.__version__)"], { encoding: "utf8", windowsHide: isWin, env: doctorEnv() })
+  const r = spawnSync(py, ["-I", "-c", "import sys,pydantic,pandas,numpy,scipy,statsmodels,linearmodels,pyfixest,rdrobust,matplotlib,sklearn,pyarrow,openpyxl,xlrd,docx,duckdb,pyreadstat,pypdf,charset_normalizer;print(sys.version.split()[0], pyfixest.__version__)"], { encoding: "utf8", windowsHide: isWin, env: doctorEnv() })
   add("科学计算库", r.status === 0, r.status === 0 ? r.stdout.trim() : (r.stderr.trim().split(/\r?\n/).at(-1) ?? "导入失败"), "bun run setup python")
   const e = spawnSync(py, ["-c", "import killstata_econometrics_engine as k;print(k.__name__)"], { encoding: "utf8", windowsHide: isWin, env: doctorEnv({ PYTHONPATH: path.join(root, "engine/src") }) })
   add("计量引擎", e.status === 0, e.status === 0 ? "可导入" : "无法导入", "检查 engine/src")

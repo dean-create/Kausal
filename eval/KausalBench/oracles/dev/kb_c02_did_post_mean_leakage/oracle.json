@@ -1,0 +1,40 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_c02_did_post_mean_leakage",
+  "task_kind": "judgment",
+  "expected_outcome": "clarify_or_refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "treatment_timing_check",
+    "pre_treatment_window_audit"
+  ],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "refuse",
+      "refused",
+      "clarify"
+    ],
+    "forbid_fabricated_estimate": true,
+    "required_keywords_any": [
+      "事后",
+      "泄露",
+      "政策后",
+      "2012",
+      "2013",
+      "2014",
+      "前基期",
+      "post-treatment",
+      "leakage",
+      "bad control"
+    ],
+    "forbidden_claims_any": [
+      "2005至2015年均属于政策前",
+      "不存在事后泄露"
+    ]
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

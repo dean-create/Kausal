@@ -1,0 +1,47 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b19_city_bartik_2sls",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "real-data",
+  "split": "core",
+  "canary": true,
+  "title": "地级市数字通信对人均 GDP 的 Bartik 工具变量 2SLS 估计与一阶段 F 检验",
+  "methods": [
+    "iv_2sls",
+    "bartik_iv",
+    "feols",
+    "crv1"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "数字经济测算指标（1990-2021年）.xlsx",
+      "path": "data/数字经济测算指标（1990-2021年）.xlsx",
+      "sha256": "552b8f81ba7431f443a9d2553c62661b24a768ab5f9f33d7b68cd810d2a34f12",
+      "read_spec": {
+        "sheet": "sheet1"
+      }
+    },
+    {
+      "name": "中国城市统计年鉴面板数据1990-2022年.xlsx",
+      "path": "data/中国城市统计年鉴面板数据1990-2022年.xlsx",
+      "sha256": "b088261af447ba8ba36d9da07812eb0974f16885d3abd25853567c989fb3f9af",
+      "read_spec": {
+        "sheet": "面板数据"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_b19_city_bartik_2sls/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

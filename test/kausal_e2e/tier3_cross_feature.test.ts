@@ -193,7 +193,7 @@ describe("Tier 3: Pairwise Cross-Feature Combinations (A+B, A+C, B+C, A+B+C)", (
       expect(gw.bannerPrefix).toBe("Kausal 已启动，请打开：")
       const health = await gw.getHealth()
       expect(health.status).toBe(200)
-      expect(health.data?.version).toBe("0.2.0-beta.1")
+      expect(health.data?.version).toBe("0.2.1")
 
       const homeRes = await gw.authedFetch("/")
       expect(homeRes.status).toBe(200)
@@ -720,7 +720,7 @@ describe("Tier 3: Pairwise Cross-Feature Combinations (A+B, A+C, B+C, A+B+C)", (
         env: sandbox.env,
       })
       expect(verOut.exitCode).toBe(0)
-      expect(verOut.stdout.trim()).toBe("0.2.0-beta.1")
+      expect(verOut.stdout.trim()).toBe("0.2.1")
       expect(verOut.stdout).not.toContain("0.0.0-local")
 
       // KAUSAL_DATA_DIR must override KILLSTATA_DATA_DIR when both are set
@@ -737,7 +737,7 @@ describe("Tier 3: Pairwise Cross-Feature Combinations (A+B, A+C, B+C, A+B+C)", (
         expect(gw.bannerPrefix).toBe("Kausal 已启动，请打开：")
         const health = await gw.getHealth()
         expect(health.status).toBe(200)
-        expect(health.data?.version).toBe("0.2.0-beta.1")
+        expect(health.data?.version).toBe("0.2.1")
 
         const createWs = await gw.authedFetch("/api/workspaces", {
           method: "POST",
@@ -1074,7 +1074,13 @@ for fmt in ("docx", "xlsx"):
     const gw = await startOpaqueGateway(sandbox)
     let session: Awaited<ReturnType<typeof launchAuthedBrowser>> | null = null
     try {
-      session = await launchAuthedBrowser(gw.launchUrl)
+      await gw.authenticate()
+      await gw.authedFetch("/api/workspaces", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "T3-7 项目" }),
+      })
+      session = await launchAuthedBrowser(gw.origin, { cookie: gw.getSessionCookie() })
       expect(session.responseStatus).toBe(200)
       const { page } = session
 
@@ -1100,6 +1106,7 @@ for fmt in ("docx", "xlsx"):
 
       const promptBox = page.getByLabel("研究问题")
       await promptBox.fill("安装 stat_addon")
+      await page.locator('button[aria-label="发送"]:not([disabled])').waitFor({ state: "visible", timeout: 15_000 })
       await page.keyboard.press("Enter")
 
       // Browser renders the approve_packages card cleanly

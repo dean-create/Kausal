@@ -45,11 +45,22 @@ export function summarize(rec: any, rawText?: string): ResultSummary | null {
   }))
   const counts: Record<string, number | null> = {}
   for (const [k, v] of Object.entries(rec.clusters?.counts ?? {}).slice(0, 4)) counts[String(k).slice(0, 80)] = num(v)
+  const keyStats: { label: string; value: string }[] = []
+  if (Array.isArray(rec.extra?.key_stats)) {
+    for (const item of rec.extra.key_stats) {
+      if (keyStats.length >= 4) break
+      if (!item || typeof item !== "object") continue
+      const label = str((item as any).label)?.slice(0, 80)
+      const value = str((item as any).value)?.slice(0, 120)
+      if (label && value) keyStats.push({ label, value })
+    }
+  }
   return {
     label: str(rec.label), dependent: str(rec.dependent), library: str(rec.library), modelClass: str(rec.model_class), spec: str(rec.spec),
     vcovType: str(rec.vcov?.type), nobs: num(rec.nobs),
     clusters: { variables: arr(rec.clusters?.variables).map(String).slice(0, 4), counts },
     fixedEffects: arr(rec.fixed_effects).map(String).slice(0, 8), terms, termCount: names.length,
+    ...(keyStats.length ? { keyStats } : {}),
   }
 }
 

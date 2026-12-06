@@ -23,6 +23,7 @@ _BASE_FIELDS = {
     "sample", "r2", "r2_within", "environment",
 }
 _V2_FIELDS = {"identity", "analysis_sample", "inference", "evidence"}
+_OPTIONAL_V2_FIELDS = {"panel", "structured", "method", "estimand", "converged", "extra"}
 
 
 @dataclass(frozen=True)
@@ -151,7 +152,7 @@ def _legacy(record: dict) -> None:
 
 def _core_v2(record: dict) -> None:
     _object(record, "", _BASE_FIELDS | _V2_FIELDS)
-    for name in record.keys() - _BASE_FIELDS - _V2_FIELDS - {"panel"}:
+    for name in record.keys() - _BASE_FIELDS - _V2_FIELDS - _OPTIONAL_V2_FIELDS:
         _invalid(_key("", name), "v2含不支持的顶层字段。")
     for name in ("library", "library_version", "model_class", "spec", "dependent", "label"):
         _text(record[name], _key("", name), nullable=True)
@@ -211,6 +212,21 @@ def _core_v2(record: dict) -> None:
     if "panel" in record:
         panel = _object(record["panel"], "/panel", {"entities"}, exact=True)
         _count(panel["entities"], "/panel/entities", nullable=True)
+    if "structured" in record:
+        _need(type(record["structured"]) is bool, "/structured", "structured 必须是布尔值。")
+    if "converged" in record:
+        _need(type(record["converged"]) is bool, "/converged", "converged 必须是布尔值。")
+    if "method" in record:
+        _text(record["method"], "/method", nullable=True)
+    if "estimand" in record:
+        _text(record["estimand"], "/estimand", nullable=True)
+    if "extra" in record:
+        extra = record["extra"]
+        _need(extra is None or isinstance(extra, dict), "/extra", "extra 必须是对象或 null。")
+        if isinstance(extra, dict):
+            for k in extra:
+                _need(isinstance(k, str) and "\x00" not in k, _key("/extra", k), "extra 键必须是有效字符串。")
+        _json_value(extra, "/extra")
 
 
 def _tokens(pointer: str) -> tuple[str, ...]:

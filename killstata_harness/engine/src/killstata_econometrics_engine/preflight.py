@@ -20,10 +20,16 @@ def _load_frame(data_path: str) -> pd.DataFrame:
     suffix = Path(data_path).suffix.lower()
     if suffix == ".csv":
         return pd.read_csv(data_path)
-    if suffix in {".xlsx", ".xls"}:
+    if suffix in {".xlsx", ".xls", ".xlsm"}:
         return pd.read_excel(data_path)
-    if suffix in {".dta"}:
-        return pd.read_stata(data_path)
+    if suffix == ".dta":
+        from .tables import _read_dta
+        df, _ = _read_dta(Path(data_path))
+        return df
+    if suffix in {".sav", ".zsav"}:
+        from .tables import _read_sav
+        df, _ = _read_sav(Path(data_path))
+        return df
     if suffix in {".parquet", ".pq"}:
         return pd.read_parquet(data_path)
     raise ValueError(f"不支持的数据格式：{suffix or '未知格式'}。")

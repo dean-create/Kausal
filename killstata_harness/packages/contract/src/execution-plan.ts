@@ -28,8 +28,39 @@ export type ExecutionPlan = {
   acknowledgeSampleLoss?: boolean
 }
 
+export const FEOLS_ENGINE_FAMILY = "pyfixest.feols" as const
+export type FeolsEngineId = typeof FEOLS_ENGINE_FAMILY | `pyfixest.feols@${number}.${number}.${number}`
+
+const FEOLS_ENGINE_VERSION_RE = /^pyfixest\.feols@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+const PACKAGE_VERSION_RE = /^(0|[1-9]\d*)(?:\.(0|[1-9]\d*))*$/
+
+export function isMinPackageVersion(value: unknown, min: readonly [number, ...number[]]): boolean {
+  if (typeof value !== "string") return false
+  const match = PACKAGE_VERSION_RE.exec(value)
+  if (!match) return false
+  const parts = value.split(".").map(Number)
+  const len = Math.max(parts.length, min.length)
+  for (let i = 0; i < len; i++) {
+    const a = parts[i] ?? 0
+    const b = min[i] ?? 0
+    if (a !== b) return a > b
+  }
+  return true
+}
+
+export function isSupportedFeolsEngine(value: unknown): value is FeolsEngineId {
+  if (value === FEOLS_ENGINE_FAMILY) return true
+  if (typeof value !== "string") return false
+  const match = FEOLS_ENGINE_VERSION_RE.exec(value)
+  if (!match) return false
+  const major = Number(match[1])
+  const minor = Number(match[2])
+  const patch = Number(match[3])
+  return major === 0 && minor >= 60 && minor <= 70 && patch >= 0
+}
+
 export type FeolsExecutionModel = {
-    engine: "pyfixest.feols@0.60.0"
+    engine: FeolsEngineId
     intercept: boolean
     weights: { column: string; type: "aweights" | "fweights" } | null
     vcov: "iid" | "hetero" | "HC1" | "HC2" | "HC3" | "CRV1" | "CRV3"

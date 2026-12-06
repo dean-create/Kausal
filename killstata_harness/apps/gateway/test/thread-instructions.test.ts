@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import path from "node:path"
 import { createWorkspace, workspacePaths } from "../src/workspaces"
 import { WorkspaceWorker } from "../src/worker"
-import { conventionsFile, saveConventions } from "../src/conventions"
+import { conventionsFile, globalConventionsFile, saveConventions, saveGlobalConventions } from "../src/conventions"
 import * as receipts from "../src/instruction-snapshots"
 import { readLedger } from "../src/ledger"
 
@@ -24,19 +24,25 @@ function currentWorkspace() {
   return { id, w }
 }
 
-test("createThread在ensure前冻结约定原文，最终参数与私有receipt一致，已loaded线程不重写", async () => {
+test("createThread绑定私有receipt，约定按轮动态注入，已loaded线程不重写receipt", async () => {
   const id = createWorkspace("freeze before await").id, w = workspacePaths(id), worker = new WorkspaceWorker(id, adapter), rpc = fake(worker)
-  saveConventions(w, " \nRAW-CONVENTIONS-A\r\n ")
+  saveGlobalConventions(" \nRAW-CONVENTIONS-A\r\n ")
   let release!: () => void
   worker.ensure = () => new Promise<void>(resolve => { release = resolve })
-  const creating = worker.createThread(); saveConventions(w, "RAW-CONVENTIONS-B"); release(); const thread = await creating
-  expect(rpc.calls[0]?.params.developerInstructions).toContain("RAW-CONVENTIONS-A"); expect(rpc.calls[0]?.params.developerInstructions).not.toContain("RAW-CONVENTIONS-B")
+  const creating = worker.createThread(); saveGlobalConventions("RAW-CONVENTIONS-B"); release(); const thread = await creating
   const record = receipts.readThreadInstructions(w, thread)!
-  expect(record.conventionsText).toBe(" \nRAW-CONVENTIONS-A\r\n "); expect(record.developerInstructions).toBe(rpc.calls[0]?.params.developerInstructions)
+  expect(record.developerInstructions).toBe(rpc.calls[0]?.params.developerInstructions)
   const before = readFileSync(path.join(w.codexHome, "harness-threads", thread + ".json")); worker.ensure = async () => {}
   await worker.startTurn(thread, "next")
+  const turnCall = rpc.calls.find(c => c.method === "turn/start")!
+  expect(turnCall.params.collaborationMode?.settings?.developer_instructions).toContain("RAW-CONVENTIONS-B")
   expect(rpc.calls.some(c => c.method === "thread/resume")).toBe(false)
   expect(readFileSync(path.join(w.codexHome, "harness-threads", thread + ".json"))).toEqual(before)
+  // 坏全局约定在 startTurn RPC 前拒绝
+  writeFileSync(globalConventionsFile(), Buffer.from([0xff]))
+  const callsBeforeBad = rpc.calls.length
+  await expect(worker.startTurn(thread, "bad")).rejects.toBeInstanceOf(Error)
+  expect(rpc.calls.length).toBe(callsBeforeBad)
 })
 
 test("约定坏UTF8或超限在RPC前拒绝，不能静默变空；空值正常绑定空hash", async () => {

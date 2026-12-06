@@ -118,12 +118,35 @@ function snapshot(b: DataDictionaryBinding, revision: number, columns: DataDicti
   if (Buffer.byteLength(JSON.stringify(value)) + 1 > MAX_DICTIONARY_FILE_BYTES) throw new DataDictionaryError("dictionary_limit")
   return value
 }
-function unknown(b: DataDictionaryBinding) { return snapshot(b, 0, b.columns.map(name => ({ name, meaning: null, unit: null, observationUnit: null, timeBasis: null, roles: [] })), []) }
+export type DataDictionaryReadOptions = { variableLabels?: Record<string, string> }
+function sanitizeVariableLabel(raw: unknown): string | null {
+  if (typeof raw !== "string") return null
+  const cleaned = raw.replace(/[\0\x01-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ").trim()
+  if (!cleaned) return null
+  if (Buffer.byteLength(cleaned, "utf8") <= MAX_DICTIONARY_TEXT_BYTES) return cleaned
+  let out = ""
+  for (const ch of cleaned) {
+    if (Buffer.byteLength(out + ch, "utf8") > MAX_DICTIONARY_TEXT_BYTES) break
+    out += ch
+  }
+  return out.trim() || null
+}
+function unknown(b: DataDictionaryBinding, options?: DataDictionaryReadOptions) {
+  const labels = options?.variableLabels
+  return snapshot(b, 0, b.columns.map(name => ({
+    name,
+    meaning: labels ? sanitizeVariableLabel(labels[name]) : null,
+    unit: null,
+    observationUnit: null,
+    timeBasis: null,
+    roles: [],
+  })), [])
+}
 function document<T>(file: string, validate: (raw: any) => T): T | null {
   try { const stored = read(file); if (!stored) return null; const value = validate(stored.raw); if (JSON.stringify(value) + "\n" !== stored.document) unavailable(); return value } catch { return unavailable() }
 }
-function current(directory: string, b: DataDictionaryBinding): DataDictionarySnapshot {
-  const history = path.join(directory, "revisions"); if (!directories(history)) return unknown(b)
+function current(directory: string, b: DataDictionaryBinding, options?: DataDictionaryReadOptions): DataDictionarySnapshot {
+  const history = path.join(directory, "revisions"); if (!directories(history)) return unknown(b, options)
   const revisions: number[] = []
   for (const name of readdirSync(history)) {
     const stat = lstatSync(path.join(history, name)); if (!stat.isFile() || stat.isSymbolicLink()) unavailable()
@@ -131,7 +154,7 @@ function current(directory: string, b: DataDictionaryBinding): DataDictionarySna
     const n = Number(name.slice(0, -5)); if (!uint(n) || n < 1 || name !== n + ".json") unavailable(); revisions.push(n)
   }
   revisions.sort((a, c) => a - c); if (!revisions.every((n, i) => n === i + 1)) unavailable()
-  let result = unknown(b)
+  let result = unknown(b, options)
   for (const revision of revisions) result = document(path.join(history, revision + ".json"), raw => {
     if (!object(raw) || !keys(raw, ["schema", "version", "binding", "revision", "source", "columns", "relations", "digest"]) || raw.schema !== "killstata_data_dictionary" || raw.version !== 1 || raw.revision !== revision || raw.source !== "user" || !same(binding(raw.binding, b.workspaceId), b) || !Array.isArray(raw.columns) || raw.columns.length !== b.columns.length) unavailable()
     const columns = raw.columns.map((c: any, i: number) => { if (!object(c) || !keys(c, ["name", ...fields]) || c.name !== b.columns[i]) unavailable(); return { name: c.name, ...values(Object.fromEntries(fields.map(k => [k, c[k]])), true) } as DataDictionaryColumn })
@@ -152,24 +175,24 @@ function publish(file: string, value: unknown) {
 function guard<T>(run: () => T): T { try { return run() } catch (error) { if (error instanceof DataDictionaryError) throw error; throw new DataDictionaryError("dictionary_unavailable") } }
 function revision(value: unknown, actual: number) { if (!uint(value)) invalid(); if (value !== actual) throw new DataDictionaryError("dictionary_conflict") }
 
-export function readDictionary(w: Workspace, source: DataDictionaryBinding): DataDictionarySnapshot {
-  return readDictionaryWithSource(w, source).dictionary
+export function readDictionary(w: Workspace, source: DataDictionaryBinding, options?: DataDictionaryReadOptions): DataDictionarySnapshot {
+  return readDictionaryWithSource(w, source, options).dictionary
 }
 /** 内部只读来源定位；不把磁盘路径投影给模型或Web。 */
-export function readDictionaryWithSource(w: Workspace, source: DataDictionaryBinding) {
-  return guard(() => { const t = target(w, source); return { dictionary: current(t.directory, t.binding), revisionsDirectory: path.join(t.directory, "revisions") } })
+export function readDictionaryWithSource(w: Workspace, source: DataDictionaryBinding, options?: DataDictionaryReadOptions) {
+  return guard(() => { const t = target(w, source); return { dictionary: current(t.directory, t.binding, options), revisionsDirectory: path.join(t.directory, "revisions") } })
 }
-export function updateDictionary(w: Workspace, source: DataDictionaryBinding, expectedRevision: number, input: DataDictionaryChange[], related?: DataDictionaryRelation[]): DataDictionarySnapshot {
+export function updateDictionary(w: Workspace, source: DataDictionaryBinding, expectedRevision: number, input: DataDictionaryChange[], related?: DataDictionaryRelation[], options?: DataDictionaryReadOptions): DataDictionarySnapshot {
   return guard(() => {
-    const t = target(w, source), delta = changes(input, t.binding), prior = current(t.directory, t.binding); revision(expectedRevision, prior.revision)
+    const t = target(w, source), delta = changes(input, t.binding), prior = current(t.directory, t.binding, options); revision(expectedRevision, prior.revision)
     if (!uint(prior.revision + 1)) throw new DataDictionaryError("dictionary_limit")
     const columns = prior.columns.map(c => ({ ...c, ...(delta.find(d => d.column === c.name)?.values ?? {}) })), value = snapshot(t.binding, prior.revision + 1, columns, related === undefined ? prior.relations : relations(related, t.binding))
     publish(path.join(t.directory, "revisions", value.revision + ".json"), value); return value
   })
 }
-export function proposeDictionary(w: Workspace, source: DataDictionaryBinding, baseRevision: number, input: DataDictionaryChange[], related?: DataDictionaryRelation[]): DataDictionaryProposal {
+export function proposeDictionary(w: Workspace, source: DataDictionaryBinding, baseRevision: number, input: DataDictionaryChange[], related?: DataDictionaryRelation[], options?: DataDictionaryReadOptions): DataDictionaryProposal {
   return guard(() => {
-    const t = target(w, source), delta = changes(input, t.binding); revision(baseRevision, current(t.directory, t.binding).revision)
+    const t = target(w, source), delta = changes(input, t.binding); revision(baseRevision, current(t.directory, t.binding, options).revision)
     const body = { schema: "killstata_data_dictionary_proposal" as const, version: 1 as const, id: randomUUID(), binding: t.binding, baseRevision, source: "model" as const, changes: delta, ...(related === undefined ? {} : { relations: relations(related, t.binding) }) }
     const value = { ...body, digest: hash("KillStata.data-dictionary-proposal.v1\0" + JSON.stringify(body)) }; publish(path.join(t.directory, "proposals", value.id + ".json"), value); return value
   })

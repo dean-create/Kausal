@@ -1,0 +1,46 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b20_city_entrepreneur_fe",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "real-data",
+  "split": "core",
+  "canary": false,
+  "title": "地级市每百人新创企业数对地区生产总值的城市+年份双向 FE 与聚类 SE 估计",
+  "methods": [
+    "panel_merge",
+    "feols",
+    "crv1"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "每百人新创企业数2000-2021.xlsx",
+      "path": "data/每百人新创企业数2000-2021.xlsx",
+      "sha256": "d0dc05732488e43d5c62d3654af4fec81eb7894c3826e4ca4a0a220a83662a2d",
+      "read_spec": {
+        "sheet": "Sheet1"
+      }
+    },
+    {
+      "name": "中国城市统计年鉴面板数据1990-2022年.xlsx",
+      "path": "data/中国城市统计年鉴面板数据1990-2022年.xlsx",
+      "sha256": "b088261af447ba8ba36d9da07812eb0974f16885d3abd25853567c989fb3f9af",
+      "read_spec": {
+        "sheet": "面板数据"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_b20_city_entrepreneur_fe/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

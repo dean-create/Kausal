@@ -11,7 +11,7 @@ const textOf = (content: any): string =>
 
 export type ReasoningEffort = import("../../contract/src").ReasoningEffort
 export type ReasoningDialect = import("../../contract/src").ReasoningDialect
-export type TranslateOptions = { model?: string; imageInput?: boolean; maxTokensField?: "max_tokens" | "max_completion_tokens"; extraBody?: Record<string, unknown>; reasoningEffort?: ReasoningEffort | null; reasoningDialect?: ReasoningDialect }
+export type TranslateOptions = { model?: string; imageInput?: boolean; maxTokensField?: "max_tokens" | "max_completion_tokens"; maxOutputTokens?: number | null; extraBody?: Record<string, unknown>; reasoningEffort?: ReasoningEffort | null; reasoningDialect?: ReasoningDialect }
 const imageUrl = (c: any): string => (typeof c.image_url === "string" ? c.image_url : c.image_url?.url ?? "")
 const customParams = { type: "object", properties: { input: { type: "string", description: "工具的完整文本输入，按工具说明的格式书写" } }, required: ["input"], additionalProperties: false }
 
@@ -53,11 +53,13 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
     const type = item.type ?? (item.role ? "message" : undefined)
     if (type !== "function_call_output" && type !== "custom_tool_call_output") drainImages()
     if (type === "reasoning") {
-      open().reasoning += [...(item.content ?? []), ...(item.summary ?? [])].map((c: any) => c.text ?? "").join("")
+      const chunk = [...(item.content ?? []), ...(item.summary ?? [])].map((c: any) => c.text ?? "").join("")
+      open().reasoning += chunk.replace(/ks-sig-v1:[^\s]+/g, "")
     } else if (type === "message" && item.role === "assistant") {
       open().content += textOf(item.content)
     } else if (type === "function_call") {
-      open().calls.push({ id: item.call_id, type: "function", function: { name: item.name, arguments: item.arguments ?? "{}" } })
+      const rawArgs = typeof item.arguments === "string" && item.arguments.trim() ? item.arguments : "{}"
+      open().calls.push({ id: item.call_id, type: "function", function: { name: item.name, arguments: rawArgs } })
     } else if (type === "custom_tool_call") {
       // 自由文本工具（如 apply_patch）在 Chat 协议里表示为单参数函数。
       open().calls.push({ id: item.call_id, type: "function", function: { name: item.name, arguments: JSON.stringify({ input: item.input ?? "" }) } })
@@ -93,7 +95,11 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
 
   const chat: any = { model: opts.model ?? body.model, messages, stream: true, stream_options: { include_usage: true } }
   if (tools.length) { chat.tools = tools; chat.tool_choice = body.tool_choice === "none" ? "none" : "auto" }
-  if (typeof body.max_output_tokens === "number") chat[opts.maxTokensField ?? "max_tokens"] = body.max_output_tokens
+  const isPositiveSafeInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0
+  const explicitMax = isPositiveSafeInt(opts.maxOutputTokens) ? opts.maxOutputTokens : undefined
+  const bodyMax = isPositiveSafeInt(body.max_output_tokens) ? body.max_output_tokens : undefined
+  const cap = explicitMax ?? bodyMax
+  if (cap !== undefined) chat[opts.maxTokensField ?? "max_tokens"] = cap
   const effort = opts.reasoningEffort
   const dialect = opts.reasoningDialect ?? "none"
   if (effort && dialect !== "none") {

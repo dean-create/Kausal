@@ -24,7 +24,8 @@
     "test:py:private": "bun --no-env-file scripts/test-py.ts --suite=private",
     "test:public": "bun --no-env-file test ./packages ./apps/gateway ./apps/web/test ./scripts && bun --no-env-file scripts/test-py.ts --suite=public",
     "test": "bun --no-env-file test ./packages ./apps/gateway ./apps/web/test ./scripts && bun --no-env-file scripts/test-py.ts",
-    "test:e2e": "bun scripts/e2e.ts"
+    "test:e2e": "bun scripts/e2e.ts",
+    "test:ui-guard": "bun scripts/e2e.ts ui-guard"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

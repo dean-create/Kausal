@@ -1,10 +1,13 @@
-import { Check, ChevronRight, CircleAlert, Plus, Trash2 } from "lucide-react"
+import { Check, ChevronRight, CircleAlert, Plus, Search, Trash2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { CONTEXT_WINDOW_PRESETS, type ContextWindowPreset, type ModelDeclaration, type ModelProtocol, type ReasoningEffort } from "../../../../packages/contract/src"
+import { CONTEXT_WINDOW_PRESETS, type ContextWindowPreset, type ModelDeclaration, type ModelProtocol, type ProviderCategory, type ReasoningEffort } from "../../../../packages/contract/src"
 import { api, type ProviderView, type SettingsView, type TestResult } from "../api"
 import { tr, useLang } from "../prefs"
 import { refreshHealth } from "../store"
+import { curatedProviderOrder, isCuratedProvider, ProviderBadge, ProviderLogo } from "./ProviderLogos"
 import { InlineAddProviderPanel, InlineProviderEditor } from "./ProvidersSettings"
+
+export { ProviderBadge, ProviderLogo }
 
 export const CONTEXT_PRESET_OPTIONS: readonly { value: ContextWindowPreset; label: string }[] = [
   { value: 262144, label: "256K" },
@@ -224,28 +227,67 @@ export function ModelsTab({ view, notice, onUpdate }: {
   })
   const [autoFocusId, setAutoFocusId] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
+  const [query, setQuery] = useState("")
+  const [category, setCategory] = useState<"all" | ProviderCategory>("all")
+  const [moreOpen, setMoreOpen] = useState(() => !view.providers.some((p) => p.configured))
+  const [editingUnconfiguredId, setEditingUnconfiguredId] = useState<string | null>(() => {
+    if (view.providers.some((p) => p.configured)) return null
+    if (view.providers.some((p) => !p.configured && p.builtin === false)) return null
+    return view.providers.find((p) => p.id === "deepseek")?.id ?? view.providers[0]?.id ?? null
+  })
+  const [openModelGroups, setOpenModelGroups] = useState<Record<string, boolean>>({})
+  const [modelQueries, setModelQueries] = useState<Record<string, string>>({})
 
   const connected = useMemo(
-    () => view.providers.filter((p) => p.configured).sort((a, b) => (a.id === view.provider ? -1 : b.id === view.provider ? 1 : 0)),
+    () => view.providers.filter((p) => p.configured).sort((a, b) => (a.id === view.provider ? -1 : b.id === view.provider ? 1 : curatedProviderOrder(a.id) - curatedProviderOrder(b.id))),
     [view.providers, view.provider],
   )
   const unconfiguredCustom = useMemo(
     () => view.providers.filter((p) => !p.configured && p.builtin === false),
     [view.providers],
   )
-  const providerRows = useMemo(() => {
-    const list: ProviderView[] = [...connected, ...unconfiguredCustom]
-    if (pendingProviderId && !list.some((p) => p.id === pendingProviderId)) {
+  const unconfiguredCurated = useMemo(
+    () => view.providers
+      .filter((p) => ((!p.configured && p.builtin !== false && isCuratedProvider(p.id)) || (editingUnconfiguredId === p.id && expandedId === p.id)))
+      .sort((a, b) => curatedProviderOrder(a.id) - curatedProviderOrder(b.id)),
+    [view.providers, editingUnconfiguredId, expandedId],
+  )
+  const topProviders = useMemo(
+    () => [...connected.filter((p) => !(editingUnconfiguredId === p.id && expandedId === p.id)), ...unconfiguredCustom],
+    [connected, unconfiguredCustom, editingUnconfiguredId, expandedId],
+  )
+  const unconfiguredCuratedList = useMemo(() => {
+    const list: ProviderView[] = [...unconfiguredCurated]
+    if (pendingProviderId && !topProviders.some((p) => p.id === pendingProviderId) && !list.some((p) => p.id === pendingProviderId)) {
       const picked = view.providers.find((p) => p.id === pendingProviderId)
       if (picked) list.push(picked)
     }
-    if (connected.length === 0) {
-      const ds = view.providers.find((p) => p.id === "deepseek")
-      if (ds && !list.some((p) => p.id === ds.id)) list.unshift(ds)
-      else if (list.length === 0 && view.providers[0]) list.push(view.providers[0])
-    }
+    if (topProviders.length === 0 && list.length === 0 && view.providers[0]) list.push(view.providers[0])
     return list
-  }, [connected, unconfiguredCustom, pendingProviderId, view.providers])
+  }, [topProviders, unconfiguredCurated, pendingProviderId, view.providers])
+
+  const prevConnectedLen = useRef(connected.length)
+  useEffect(() => {
+    if (prevConnectedLen.current > 0 && connected.length === 0) setMoreOpen(true)
+    else if (prevConnectedLen.current === 0 && connected.length > 0) setMoreOpen(false)
+    prevConnectedLen.current = connected.length
+  }, [connected.length])
+
+  const effectiveMoreOpen = moreOpen || unconfiguredCuratedList.some((p) => p.id === expandedId)
+
+  const unconfiguredRows = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return unconfiguredCuratedList.filter((p) => {
+      if (category !== "all" && p.builtin !== false && p.category !== category) return false
+      if (category !== "all" && p.builtin === false) return false
+      if (!q) return true
+      return (
+        p.name.toLowerCase().includes(q)
+        || p.id.toLowerCase().includes(q)
+        || (p.aliases?.some((a) => a.toLowerCase().includes(q)) ?? false)
+      )
+    })
+  }, [unconfiguredCuratedList, category, query])
 
   const configuredSig = connected.map((p) => `${p.id}:${p.source}:${p.defaultProtocol ?? ""}:${p.regions[0]?.baseURL ?? ""}`).join(",")
 
@@ -275,12 +317,14 @@ export function ModelsTab({ view, notice, onUpdate }: {
   const toggleExpand = (p: ProviderView) => {
     if (expandedId === p.id) {
       setExpandedId(null)
+      setEditingUnconfiguredId(null)
       setAutoFocusId(null)
       if (pendingProviderId === p.id && !p.configured) setPendingProviderId(null)
     } else {
       setAddOpen(false)
       setAutoFocusId(p.id)
       setExpandedId(p.id)
+      setEditingUnconfiguredId(!p.configured && p.builtin !== false ? p.id : null)
     }
   }
 
@@ -346,6 +390,7 @@ export function ModelsTab({ view, notice, onUpdate }: {
         baseURL: sameProvider ? view.baseURL : undefined,
         protocol: sameProvider ? view.protocol : p.defaultProtocol,
         reasoningEffort: nextEffort,
+        ...(view.maxOutputTokens !== undefined ? { maxOutputTokens: view.maxOutputTokens } : {}),
         modelInfo: nextModelInfo,
       })
       await refreshHealth()
@@ -377,10 +422,104 @@ export function ModelsTab({ view, notice, onUpdate }: {
 
   const feedback = localMsg ?? notice
 
+  const renderProviderCard = (p: ProviderView) => {
+    const current = p.configured && p.id === view.provider
+    const proto = current ? (view.protocol ?? p.defaultProtocol) : p.defaultProtocol
+    const isOpen = expandedId === p.id
+    const cat = catalogs[p.id]
+    const modelCount = cat?.res?.ok ? (cat.res.models?.length ?? 0) : null
+    const metaParts: string[] = []
+    if (p.builtin === false && proto) metaParts.push(PROTOCOL_SHORT_LABELS[proto])
+    if (modelCount !== null && modelCount > 0) metaParts.push(tr(lang, `${modelCount} 个模型`, `${modelCount} models`))
+    return (
+      <div
+        key={p.id}
+        className={`overflow-hidden rounded-xl border bg-card transition-colors ${current ? "border-accent/40" : "border-line"}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <ProviderBadge id={p.id} name={p.name} />
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="min-w-0 max-w-full truncate text-sm font-medium text-ink">{p.name}</span>
+                {current ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok">
+                    <span className="size-1.5 rounded-full bg-ok" aria-hidden />
+                    {tr(lang, "当前使用", "Active")}
+                  </span>
+                ) : p.configured ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft/75 px-2 py-0.5 text-[11px] font-medium text-ok">
+                    <span className="size-1.5 rounded-full bg-ok" aria-hidden />
+                    {tr(lang, "已配置", "Configured")}
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-line bg-sunk px-2 py-0.5 text-[11px] text-mute">
+                    {tr(lang, "未配置", "Not configured")}
+                  </span>
+                )}
+              </div>
+              {metaParts.length > 0 ? (
+                <p className="mt-0.5 truncate text-[11px] text-mute">{metaParts.join(" · ")}</p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {p.builtin === false ? (
+              <button type="button" aria-label={`删除 ${p.name}`} disabled={providerBusyId !== ""} onClick={() => void removeCustom(p)}
+                className="rounded-md p-1.5 text-soft hover:bg-danger-soft hover:text-danger disabled:opacity-50">
+                <Trash2 size={13} aria-hidden />
+              </button>
+            ) : null}
+            {p.configured && p.source === "file" ? (
+              <button type="button" aria-label={`断开 ${p.name}`} disabled={providerBusyId !== ""} onClick={() => void disconnect(p)}
+                className="rounded-md px-2 py-1 text-xs text-soft hover:bg-danger-soft hover:text-danger disabled:opacity-50">
+                {providerBusyId === p.id ? "断开中…" : "断开"}
+              </button>
+            ) : null}
+            <button type="button" aria-expanded={isOpen} aria-label={isOpen ? `收起 ${p.name}` : (p.configured ? `编辑 ${p.name}` : `配置 ${p.name}`)}
+              disabled={providerBusyId !== ""} onClick={() => toggleExpand(p)}
+              className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-ink hover:bg-hover disabled:opacity-50">
+              {isOpen ? tr(lang, "收起", "Close") : (p.configured ? tr(lang, "编辑", "Edit") : tr(lang, "配置", "Configure"))}
+            </button>
+          </div>
+        </div>
+        {isOpen ? (
+          <InlineProviderEditor
+            key={p.id}
+            providerId={p.id}
+            view={view}
+            autoFocus={autoFocusId === p.id}
+            onUpdate={onUpdate}
+            onKeySaved={fetchProvider}
+            onCancel={() => toggleExpand(p)}
+            onSaved={() => { setExpandedId(null); setEditingUnconfiguredId(null); setAutoFocusId(null); if (pendingProviderId === p.id) setPendingProviderId(null) }}
+          />
+        ) : null}
+      </div>
+    )
+  }
+
   return (
     <div className="min-w-0 flex-1 space-y-5 px-6 pb-6 max-sm:px-4">
-      <div className="min-w-0">
-        <h3 className="text-base font-semibold text-ink">{tr(lang, "模型", "Models")}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-ink">{tr(lang, "模型", "Models")}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-0.5 text-xs font-medium text-soft">
+            <span className={`size-1.5 rounded-full ${connected.length > 0 ? "bg-ok" : "bg-mute"}`} aria-hidden />
+            <span className="num">{tr(lang, `${connected.length} 个可用供应商`, `${connected.length} connected`)}</span>
+          </span>
+          <button
+            type="button"
+            aria-expanded={addOpen}
+            onClick={() => {
+              setAddOpen((v) => !v)
+              if (!addOpen) setExpandedId(null)
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-medium text-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
+          >
+            <Plus size={13} aria-hidden />{tr(lang, "自定义模型 API", "Custom API")}
+          </button>
+        </div>
       </div>
 
       {feedback ? <p role={feedback.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-xs ${feedback.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>{feedback.text}</p> : null}
@@ -392,141 +531,198 @@ export function ModelsTab({ view, notice, onUpdate }: {
         </div>
       ) : null}
 
+      {addOpen ? (
+        <InlineAddProviderPanel
+          customOnly
+          view={view}
+          onUpdate={onUpdate}
+          onSelectBuiltin={(p) => {
+            setAddOpen(false)
+            setPendingProviderId(p.id)
+            setAutoFocusId(p.id)
+            setExpandedId(p.id)
+          }}
+          onCreatedCustom={(id) => {
+            setAddOpen(false)
+            setAutoFocusId(id)
+            setExpandedId(id)
+          }}
+          onCancel={() => setAddOpen(false)}
+        />
+      ) : null}
+
       <section aria-label={tr(lang, "模型提供商", "Providers")} className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <h4 className="text-[11px] font-semibold tracking-wider text-mute">{tr(lang, "模型提供商", "Providers")}</h4>
-        </div>
-        <div className="space-y-2">
-          {providerRows.map((p) => {
-            const current = p.configured && p.id === view.provider
-            const proto = current ? (view.protocol ?? p.defaultProtocol) : p.defaultProtocol
-            const isOpen = expandedId === p.id
-            return (
-              <div key={p.id} className="overflow-hidden rounded-xl border border-line bg-card">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <span className={`size-2 shrink-0 rounded-full ${p.configured ? "bg-ok" : "bg-danger/70"}`} aria-hidden />
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className="min-w-0 max-w-full truncate text-sm font-medium text-ink">{p.name}</span>
-                      {current ? <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">{tr(lang, "当前使用", "Active")}</span> : null}
-                      {!p.configured ? (
-                        <span className="rounded-md border border-line bg-sunk px-1.5 py-0.5 text-[11px] text-mute">{tr(lang, "未配置", "Not configured")}</span>
-                      ) : null}
-                      {p.builtin === false && proto ? (
-                        <span className="rounded-md border border-line bg-sunk px-1.5 py-0.5 text-[11px] text-mute">{PROTOCOL_SHORT_LABELS[proto]}</span>
-                      ) : null}
-                    </div>
+        {topProviders.length > 0 ? (
+          <div className="space-y-2">
+            {topProviders.map(renderProviderCard)}
+          </div>
+        ) : null}
+
+        {unconfiguredCuratedList.length > 0 ? (
+          <div className="overflow-hidden rounded-xl border border-line bg-card/70">
+            <button
+              type="button"
+              aria-expanded={effectiveMoreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-hover/50"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <ChevronRight size={14} aria-hidden className={`shrink-0 text-mute transition-transform ${effectiveMoreOpen ? "rotate-90" : ""}`} />
+                <span className="text-[13.5px] font-medium text-ink">{tr(lang, "更多模型提供商", "More providers")}</span>
+              </span>
+              <span className="num shrink-0 text-xs text-mute">
+                {tr(lang, `${unconfiguredCuratedList.length} 家未配置`, `${unconfiguredCuratedList.length} available`)}
+              </span>
+            </button>
+
+            {effectiveMoreOpen ? (
+              <div className="space-y-3 border-t border-line/80 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1" role="group" aria-label="厂商分类">
+                    {([
+                      { id: "all", label: tr(lang, "全部", "All") },
+                      { id: "official", label: tr(lang, "官方直连", "Official") },
+                      { id: "aggregator", label: tr(lang, "算力与聚合", "Aggregators") },
+                    ] as const).map((item) => {
+                      const active = category === item.id
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setCategory(item.id)}
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-card text-soft hover:text-ink"}`}
+                        >
+                          {item.label}
+                        </button>
+                      )
+                    })}
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {p.builtin === false ? (
-                      <button type="button" aria-label={`删除 ${p.name}`} disabled={providerBusyId !== ""} onClick={() => void removeCustom(p)}
-                        className="rounded-md p-1.5 text-soft hover:bg-danger-soft hover:text-danger disabled:opacity-50">
-                        <Trash2 size={13} aria-hidden />
-                      </button>
-                    ) : null}
-                    {p.configured && p.source === "file" ? (
-                      <button type="button" aria-label={`断开 ${p.name}`} disabled={providerBusyId !== ""} onClick={() => void disconnect(p)}
-                        className="rounded-md px-2 py-1 text-xs text-soft hover:bg-danger-soft hover:text-danger disabled:opacity-50">
-                        {providerBusyId === p.id ? "断开中…" : "断开"}
-                      </button>
-                    ) : null}
-                    <button type="button" aria-expanded={isOpen} aria-label={isOpen ? `收起 ${p.name}` : `编辑 ${p.name}`}
-                      disabled={providerBusyId !== ""} onClick={() => toggleExpand(p)}
-                      className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-ink hover:bg-hover disabled:opacity-50">
-                      {isOpen ? tr(lang, "收起", "Close") : (p.configured ? tr(lang, "编辑", "Edit") : tr(lang, "配置", "Configure"))}
-                    </button>
+                  <div className="relative min-w-[12rem] flex-1 sm:max-w-60">
+                    <Search size={13} aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-mute" />
+                    <input
+                      type="search"
+                      aria-label="搜索厂商"
+                      placeholder={tr(lang, "搜索厂商（如 DeepSeek、百炼、豆包）…", "Search providers…")}
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      className="w-full rounded-lg border border-line bg-card py-1.5 pr-3 pl-8 text-xs text-ink outline-none focus:border-accent placeholder:text-mute"
+                    />
                   </div>
                 </div>
-                {isOpen ? (
-                  <InlineProviderEditor
-                    key={p.id}
-                    providerId={p.id}
-                    view={view}
-                    autoFocus={autoFocusId === p.id}
-                    onUpdate={onUpdate}
-                    onKeySaved={fetchProvider}
-                    onCancel={() => toggleExpand(p)}
-                    onSaved={() => { setExpandedId(null); setAutoFocusId(null); if (pendingProviderId === p.id) setPendingProviderId(null) }}
-                  />
-                ) : null}
+                <div className="space-y-2">
+                  {unconfiguredRows.length ? unconfiguredRows.map(renderProviderCard) : (
+                    <p className="rounded-xl border border-dashed border-line px-4 py-4 text-xs text-mute">
+                      {tr(lang, "未找到匹配厂商，可点击右上角「自定义模型 API」接入", "No matching provider found. Use Custom API above.")}
+                    </p>
+                  )}
+                </div>
               </div>
-            )
-          })}
-        </div>
-
-        <button type="button" aria-expanded={addOpen}
-          onClick={() => {
-            setAddOpen((v) => !v)
-            if (!addOpen) setExpandedId(null)
-          }}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line px-3.5 py-2.5 text-xs font-medium text-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink">
-          <Plus size={14} aria-hidden />{tr(lang, "添加模型提供商", "Add model provider")}
-        </button>
-
-        {addOpen ? (
-          <InlineAddProviderPanel
-            view={view}
-            onUpdate={onUpdate}
-            onSelectBuiltin={(p) => {
-              setAddOpen(false)
-              setPendingProviderId(p.id)
-              setAutoFocusId(p.id)
-              setExpandedId(p.id)
-            }}
-            onCreatedCustom={(id) => {
-              setAddOpen(false)
-              setAutoFocusId(id)
-              setExpandedId(id)
-            }}
-            onCancel={() => setAddOpen(false)}
-          />
+            ) : null}
+          </div>
         ) : null}
       </section>
 
       {connected.length ? (
         <section aria-label={tr(lang, "可用模型", "Available models")} className="space-y-3 border-t border-line pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-[11px] font-semibold tracking-wider text-mute">{tr(lang, "选择默认模型", "Default model")}</h4>
+            <h3 className="text-[11px] font-semibold tracking-wider text-mute">{tr(lang, "选择默认模型", "Default model")}</h3>
           </div>
-          <div className="space-y-4">
-            {groups.map(({ p, entry, items }) => (
-              <div key={p.id}>
-                <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
-                  <span className="min-w-0 truncate text-[11px] font-semibold tracking-wider text-mute">{p.name}</span>
-                  <button type="button" onClick={() => { setAddOpen(false); setAutoFocusId(p.id); setExpandedId(p.id) }} className="shrink-0 text-xs text-mute hover:text-ink">{tr(lang, "配置", "Configure")}</button>
-                </div>
-                <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
-                  {entry?.loading && !items.length ? (
-                    <p className="px-3.5 py-3 text-xs text-mute">{tr(lang, "正在读取模型列表…", "Loading models…")}</p>
-                  ) : null}
-                  {entry?.res && !entry.res.ok ? (
-                    <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-danger">
-                      <span className="min-w-0 break-words [overflow-wrap:anywhere]">{entry.res.error ?? "模型列表读取失败"}</span>
-                      <button type="button" onClick={() => fetchProvider(p.id)} className="shrink-0 rounded border border-line px-2 py-0.5 text-ink hover:bg-hover">重试</button>
+          <div className="space-y-2.5">
+            {groups.map(({ p, entry, items }) => {
+              const hasError = !!entry?.res && !entry.res.ok
+              const isGroupOpen = !!openModelGroups[p.id] || hasError
+              const isCurrentProvider = p.id === view.provider
+              const activeItem = isCurrentProvider ? items.find((m) => m.id === view.model) : undefined
+              const activeLabel = isCurrentProvider && view.model
+                ? (activeItem && !activeItem.manual ? activeItem.name : (view.modelName || view.model))
+                : null
+              const qModel = (modelQueries[p.id] ?? "").trim().toLowerCase()
+              const filteredItems = qModel
+                ? items.filter((m) => m.name.toLowerCase().includes(qModel) || m.id.toLowerCase().includes(qModel))
+                : items
+              return (
+                <div key={p.id} className="overflow-hidden rounded-xl border border-line bg-card">
+                  <button
+                    type="button"
+                    aria-expanded={isGroupOpen}
+                    aria-label={`${isGroupOpen ? tr(lang, "收起", "Collapse") : tr(lang, "展开", "Expand")} ${p.name}`}
+                    onClick={() => setOpenModelGroups((prev) => ({ ...prev, [p.id]: !isGroupOpen }))}
+                    className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-hover/50"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <ChevronRight size={14} aria-hidden className={`shrink-0 text-mute transition-transform ${isGroupOpen ? "rotate-90" : ""}`} />
+                      <ProviderBadge id={p.id} name={p.name} size="sm" />
+                      <span className="min-w-0 truncate text-sm font-medium text-ink">{p.name}</span>
+                      {items.length > 0 ? (
+                        <span className="num shrink-0 text-xs text-mute">{tr(lang, `${items.length} 个模型`, `${items.length} models`)}</span>
+                      ) : null}
+                    </span>
+                    {activeLabel ? (
+                      <span className="inline-flex max-w-48 items-center gap-1 truncate rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent">
+                        <Check size={12} className="shrink-0" aria-hidden />
+                        <span className="truncate">{activeLabel}</span>
+                      </span>
+                    ) : entry?.loading && !items.length ? (
+                      <span className="shrink-0 text-xs text-mute">{tr(lang, "读取中…", "Loading…")}</span>
+                    ) : null}
+                  </button>
+                  {isGroupOpen ? (
+                    <div className="border-t border-line/80">
+                      {items.length >= 6 ? (
+                        <div className="border-b border-line/70 px-3 py-2">
+                          <div className="relative">
+                            <Search size={13} aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-mute" />
+                            <input
+                              type="search"
+                              aria-label={`搜索 ${p.name} 模型`}
+                              placeholder={tr(lang, "搜索模型…", "Search models…")}
+                              value={modelQueries[p.id] ?? ""}
+                              onChange={(e) => setModelQueries((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                              className="w-full rounded-lg border border-line bg-bg py-1 pr-2.5 pl-8 text-xs text-ink outline-none focus:border-accent placeholder:text-mute"
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+                      {entry?.loading && !items.length ? (
+                        <p className="px-3.5 py-3 text-xs text-mute">{tr(lang, "正在读取模型列表…", "Loading models…")}</p>
+                      ) : null}
+                      {hasError ? (
+                        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-danger">
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">{entry.res?.error ?? "模型列表读取失败"}</span>
+                          <button type="button" onClick={() => fetchProvider(p.id)} className="shrink-0 rounded border border-line px-2 py-0.5 text-ink hover:bg-hover">重试</button>
+                        </div>
+                      ) : null}
+                      {filteredItems.length > 0 ? (
+                        <div className="max-h-72 divide-y divide-line overflow-y-auto">
+                          {filteredItems.map((m) => {
+                            const active = p.id === view.provider && m.id === view.model
+                            const ctx = formatContextWindow(m.contextWindow)
+                            return (
+                              <button key={m.id} type="button" disabled={busy || entry?.loading} aria-pressed={active}
+                                onClick={() => void applyModel(p, m, m.manual === true)}
+                                className={`flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors disabled:opacity-50 ${active ? "bg-accent-soft/55" : "hover:bg-hover"}`}>
+                                <span className="grid size-4 shrink-0 place-items-center text-accent" aria-hidden>{active ? <Check size={14} /> : null}</span>
+                                <span className="min-w-0 flex-1">
+                                  <span className={`block truncate text-[13.5px] ${active ? "font-semibold text-ink" : "font-medium text-ink"}`}>{m.name}</span>
+                                  {m.name !== m.id ? <span className="num block truncate font-mono text-[11px] text-mute">{m.id}</span> : null}
+                                </span>
+                                <span className="flex shrink-0 items-center gap-1.5">
+                                  {m.manual ? <span className="rounded bg-sunk px-1.5 py-0.5 text-[11px] text-mute">手动</span> : null}
+                                  {ctx ? <span className="num rounded bg-sunk px-1.5 py-0.5 text-[11px] text-mute">{ctx}</span> : null}
+                                </span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      ) : items.length > 0 ? (
+                        <p className="px-3.5 py-3 text-xs text-mute">{tr(lang, "无匹配模型", "No matching models")}</p>
+                      ) : null}
                     </div>
                   ) : null}
-                  {items.map((m) => {
-                    const active = p.id === view.provider && m.id === view.model
-                    const ctx = formatContextWindow(m.contextWindow)
-                    return (
-                      <button key={m.id} type="button" disabled={busy || entry?.loading} aria-pressed={active}
-                        onClick={() => void applyModel(p, m, m.manual === true)}
-                        className={`flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors disabled:opacity-50 ${active ? "bg-accent-soft/55" : "hover:bg-hover"}`}>
-                        <span className="grid size-4 shrink-0 place-items-center text-accent" aria-hidden>{active ? <Check size={14} /> : null}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className={`block truncate text-[13.5px] ${active ? "font-semibold text-ink" : "font-medium text-ink"}`}>{m.name}</span>
-                          {m.name !== m.id ? <span className="num block truncate font-mono text-[11px] text-mute">{m.id}</span> : null}
-                        </span>
-                        <span className="flex shrink-0 items-center gap-1.5">
-                          {m.manual ? <span className="rounded bg-sunk px-1.5 py-0.5 text-[11px] text-mute">手动</span> : null}
-                          {ctx ? <span className="num rounded bg-sunk px-1.5 py-0.5 text-[11px] text-mute">{ctx}</span> : null}
-                        </span>
-                      </button>
-                    )
-                  })}
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
 
           <details className="group border-t border-line pt-3">

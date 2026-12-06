@@ -30,6 +30,19 @@ describe("请求转换", () => {
     expect(() => toChatRequest({ input: [{ type: "local_shell_call" }] })).toThrow(AdapterRequestError)
     expect(() => toChatRequest({ input: [{ type: "message", role: "user", content: [{ type: "input_image", image_url: "x" }] }] }, { imageInput: false })).toThrow(AdapterRequestError)
   })
+  test("function_call 空白或缺失 arguments 兜底为合法 JSON {}", () => {
+    const { chat } = toChatRequest({
+      model: "deepseek-chat",
+      input: [
+        { type: "message", role: "user", content: [{ type: "input_text", text: "查文件" }] },
+        { type: "function_call", call_id: "c1", name: "research_inspect", arguments: "   " },
+        { type: "function_call", call_id: "c2", name: "research_inspect" },
+      ],
+    })
+    const a: any = chat.messages[1]
+    expect(a.tool_calls[0].function.arguments).toBe("{}")
+    expect(a.tool_calls[1].function.arguments).toBe("{}")
+  })
 })
 
 describe("流式转换", () => {

@@ -35,7 +35,7 @@ function fake(f: Fixture, edit?: (value: any, output: string, request: any) => v
   return async (command, cwd, env, timeout) => {
     const manifest = command[command.indexOf("--manifest") + 1]!, output = command[command.indexOf("--output") + 1]!, request = JSON.parse(fs.readFileSync(manifest, "utf8"))
     expect(command.slice(0, 4)).toEqual([paths.python, "-P", "-m", "killstata_econometrics_engine.report_export"])
-    expect(Object.keys(env).sort()).toEqual(["MPLBACKEND", "PATH", "PYTHONDONTWRITEBYTECODE", "PYTHONHASHSEED", "PYTHONPATH"])
+    expect(Object.keys(env).sort()).toEqual(["MPLBACKEND", "MPLCONFIGDIR", "NUMBA_CACHE_DIR", "PATH", "PYTHONDONTWRITEBYTECODE", "PYTHONHASHSEED", "PYTHONPATH", "XDG_CACHE_HOME"])
     expect(env.PATH).toBe(path.dirname(paths.python) + ":/usr/bin:/bin"); expect(env.PYTHONPATH).toBe(path.join(f.w.inputs, ".ks-reports", request.exportId, "code/src")); expect(timeout).toBe(600_000)
     expect(fs.existsSync(path.join(f.w.codexHome, "harness-reports", request.exportId, "renderer.json"))).toBe(true)
     expect(fs.statSync(manifest).mode & 0o777).toBe(0o444); expect(fs.readFileSync(path.join(path.dirname(manifest), "model-0.json"))).toEqual(f.raw)
@@ -156,4 +156,29 @@ test("未选择的大型其他产物不套用模型64MiB上限；发布失败不
   const linker = spyOn(fs, "linkSync").mockImplementation(() => { throw Error("private-path must not leak") })
   try { await expect(service.createReport(f.w, f.id, f.request, fake(f))).rejects.toBeInstanceOf(service.ReportsError) } finally { linker.mockRestore() }
   expect(published(f)).toEqual([record.id + ".json"]); expect(service.readReportFile(f.w, record.id, "table.csv").raw).toEqual(before)
+})
+
+test("createReport 透传可写缓存环境变量且退出非 0 时透传脱敏失败原因不吞错", async () => {
+  const service = await api(), f = fixture()
+  let seenEnv: Record<string, string> | undefined
+  await service.createReport(f.w, f.id, f.request, async (command, cwd, env, timeoutMs) => {
+    seenEnv = env
+    return fake(f)(command, cwd, env, timeoutMs)
+  })
+  expect(seenEnv?.MPLBACKEND).toBe("Agg")
+  expect(seenEnv?.MPLCONFIGDIR).toBeTruthy()
+  expect(seenEnv?.XDG_CACHE_HOME).toBeTruthy()
+  expect(seenEnv?.NUMBA_CACHE_DIR).toBeTruthy()
+
+  let caught: Error | null = null
+  try {
+    await service.createReport(f.w, f.id, f.request, async () => ({
+      exitCode: 1,
+      stdout: JSON.stringify({ error: "DEPENDENCY_MISSING", message: "报告导出依赖不可用。" }),
+      stderr: "",
+      timedOut: false,
+    }))
+  } catch (e) { caught = e as Error }
+  expect(caught).toBeInstanceOf(service.ReportsError)
+  expect(caught?.message).toContain("报告导出依赖不可用")
 })

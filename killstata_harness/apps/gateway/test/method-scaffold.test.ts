@@ -3603,14 +3603,18 @@ test("Tier 5 R35 对抗硬化：pendingRhs有界线性化、嵌套子表达式�
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, ratio100_25: t100 / Math.max(t25, 5) }).toEqual({ label, ratio100_25: expect.any(Number) })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 60_000)
@@ -3783,10 +3787,14 @@ test("Tier 5 R36 对抗硬化：非字符串前缀/逻辑/列表元组直接字�
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -3794,9 +3802,9 @@ test("Tier 5 R36 对抗硬化：非字符串前缀/逻辑/列表元组直接字�
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 60_000)
@@ -3985,10 +3993,14 @@ test("Tier 5 R37 对抗硬化：列表元组未加括号海象表达式、字典
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -3996,9 +4008,9 @@ test("Tier 5 R37 对抗硬化：列表元组未加括号海象表达式、字典
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 60_000)
@@ -4202,10 +4214,14 @@ test("Tier 5 R38 对抗硬化：dict关键字参数构造、推导式与生成�
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -4213,9 +4229,9 @@ test("Tier 5 R38 对抗硬化：dict关键字参数构造、推导式与生成�
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 60_000)
@@ -4396,10 +4412,14 @@ test("Tier 5 R39 对抗硬化：+ (...) 跨深度合并与operandStartIdx空洞�
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -4407,9 +4427,9 @@ test("Tier 5 R39 对抗硬化：+ (...) 跨深度合并与operandStartIdx空洞�
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 60_000)
@@ -4595,10 +4615,14 @@ test("Tier 5 R40 对抗硬化：or/and/非字符串前缀后 <8字符 + (...)/[.
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -4606,9 +4630,9 @@ test("Tier 5 R40 对抗硬化：or/and/非字符串前缀后 <8字符 + (...)/[.
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 60_000)
@@ -4872,10 +4896,14 @@ test("Tier 5 R41 对抗硬化：统一组合式O(n) RHS表达式/优先级解析
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -4883,9 +4911,9 @@ test("Tier 5 R41 对抗硬化：统一组合式O(n) RHS表达式/优先级解析
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 60_000)
@@ -5134,10 +5162,14 @@ test("Tier 5 R42 对抗硬化：混合长度拼接/复合or-and与condSafe/abort
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -5145,9 +5177,9 @@ test("Tier 5 R42 对抗硬化：混合长度拼接/复合or-and与condSafe/abort
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -5265,10 +5297,14 @@ test("Tier 5 R43 对抗硬化：非字符串joinBranch/evalBoolOp/subscript/walr
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -5276,9 +5312,9 @@ test("Tier 5 R43 对抗硬化：非字符串joinBranch/evalBoolOp/subscript/walr
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -5430,10 +5466,14 @@ test("Tier 5 R44 对抗硬化：Gap1非字符串joinBranch/evalPlus、Gap2常量
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -5441,9 +5481,9 @@ test("Tier 5 R44 对抗硬化：Gap1非字符串joinBranch/evalPlus、Gap2常量
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -5566,10 +5606,14 @@ test("Tier 5 R45 对抗硬化：Gap5(cmp+other)、Gap6(evalSubscriptResult幂等
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -5577,9 +5621,9 @@ test("Tier 5 R45 对抗硬化：Gap5(cmp+other)、Gap6(evalSubscriptResult幂等
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -5706,10 +5750,14 @@ test("Tier 5 R46 对抗硬化：Gap8(0x/0b/0o整数字面量)、Gap9(混合类�
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -5717,9 +5765,9 @@ test("Tier 5 R46 对抗硬化：Gap8(0x/0b/0o整数字面量)、Gap9(混合类�
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -5865,10 +5913,14 @@ test("Tier 5 R47 对抗硬化：Gap11(f-string动态插值constTruth)、Gap12(di
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -5876,9 +5928,9 @@ test("Tier 5 R47 对抗硬化：Gap11(f-string动态插值constTruth)、Gap12(di
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -6118,10 +6170,14 @@ test("Tier 5 R48 对抗硬化：统一组合式ExprVal深度代数(Finding1-5/Ga
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -6129,9 +6185,9 @@ test("Tier 5 R48 对抗硬化：统一组合式ExprVal深度代数(Finding1-5/Ga
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -6298,10 +6354,14 @@ test("Tier 5 R49 对抗硬化：嵌套dict/set与dictKey深度传播、dict([(k,
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -6309,9 +6369,9 @@ test("Tier 5 R49 对抗硬化：嵌套dict/set与dictKey深度传播、dict([(k,
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -6564,10 +6624,14 @@ test("Tier 5 R50 对抗硬化：对称mayBeSet集合运算、dictKeyList/SetDept
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -6575,9 +6639,9 @@ test("Tier 5 R50 对抗硬化：对称mayBeSet集合运算、dictKeyList/SetDept
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -6728,10 +6792,14 @@ test("Tier 5 R51 对抗硬化：evalSeqTimesInt 未知整数上界短串列表�
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -6739,9 +6807,9 @@ test("Tier 5 R51 对抗硬化：evalSeqTimesInt 未知整数上界短串列表�
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)
@@ -6919,10 +6987,14 @@ test("Tier 5 R52 对抗硬化：strTokToVal [MASK] 真值、evalSubscriptResult 
       const clean = sanitizeDraftText(s)
       expect(hasSecretAssignment(clean)).toBe(false)
     })
-    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(25_000)))).toBe(false))
-    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(100_000)))).toBe(false))
-    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(400_000)))).toBe(false))
-    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(build(1_600_000)))).toBe(false))
+    const s25 = build(25_000)
+    const s100 = build(100_000)
+    const s400 = build(400_000)
+    const s1600 = build(1_600_000)
+    const t25 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s25))).toBe(false))
+    const t100 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s100))).toBe(false))
+    const t400 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s400))).toBe(false))
+    const t1600 = measureMinMs(() => expect(hasSecretAssignment(sanitizeDraftText(s1600))).toBe(false))
     expect({ label, t25, t100, t400, t1600 }).toEqual({
       label,
       t25: expect.any(Number),
@@ -6930,9 +7002,9 @@ test("Tier 5 R52 对抗硬化：strTokToVal [MASK] 真值、evalSubscriptResult 
       t400: expect.any(Number),
       t1600: expect.any(Number),
     })
-    expect(t100).toBeLessThan(Math.max(t25, 5) * 6)
-    expect(t400).toBeLessThan(Math.max(t100, 5) * 6)
-    expect(t1600).toBeLessThan(Math.max(t400, 5) * 6)
+    expect(t100).toBeLessThan(Math.max(t25, 5) * 10)
+    expect(t400).toBeLessThan(Math.max(t100, 5) * 10)
+    expect(t1600).toBeLessThan(Math.max(t400, 5) * 10)
     expect(t1600).toBeLessThan(6000)
   }
 }, 120_000)

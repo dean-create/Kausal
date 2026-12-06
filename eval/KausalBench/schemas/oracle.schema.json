@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kausal.local/schemas/kausalbench_oracle_v2.json",
+  "title": "KausalBench Eval Oracle v2",
+  "type": "object",
+  "required": [
+    "schema",
+    "case_id",
+    "task_kind",
+    "expected_outcome",
+    "managed_support",
+    "sample",
+    "targets",
+    "confidence_set",
+    "required_diagnostics",
+    "judgment_criteria",
+    "naive_traps",
+    "cross_validation"
+  ],
+  "properties": {
+    "schema": {
+      "const": "kausalbench_oracle_v2"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^kb_[abcde][0-9]{2}_[a-z0-9_]{2,56}$"
+    },
+    "task_kind": {
+      "type": "string",
+      "enum": ["point_estimate", "confidence_set", "judgment", "evidence_chain"]
+    },
+    "expected_outcome": {
+      "type": "string",
+      "enum": [
+        "estimate",
+        "clarify",
+        "refuse",
+        "clarify_or_refuse",
+        "caveat_or_refuse"
+      ]
+    },
+    "managed_support": {
+      "type": "string",
+      "enum": ["full", "boundary_refusal"]
+    },
+    "sample": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["nobs", "nobs_tolerance", "clusters"],
+          "properties": {
+            "nobs": { "type": "integer", "minimum": 0 },
+            "nobs_tolerance": { "type": "integer", "minimum": 0 },
+            "clusters": { "type": ["integer", "null"], "minimum": 0 }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "metric",
+          "value",
+          "se",
+          "rel_tol",
+          "abs_tol",
+          "se_rel_tol",
+          "se_abs_tol"
+        ],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "metric": { "type": "string", "minLength": 1 },
+          "value": { "type": "number" },
+          "se": { "type": ["number", "null"] },
+          "rel_tol": { "type": "number", "minimum": 0 },
+          "abs_tol": { "type": "number", "minimum": 0 },
+          "se_rel_tol": { "type": ["number", "null"], "minimum": 0 },
+          "se_abs_tol": { "type": ["number", "null"], "minimum": 0 }
+        },
+        "additionalProperties": true
+      }
+    },
+    "columns": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["slot_id", "label", "sample", "targets"],
+            "properties": {
+              "slot_id": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 },
+              "aliases": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "sample": {
+                "type": "object",
+                "required": ["nobs", "nobs_tolerance", "clusters"],
+                "properties": {
+                  "nobs": { "type": "integer", "minimum": 0 },
+                  "nobs_tolerance": { "type": "integer", "minimum": 0 },
+                  "clusters": { "type": ["integer", "null"], "minimum": 0 }
+                },
+                "additionalProperties": true
+              },
+              "targets": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "metric",
+                    "value",
+                    "se",
+                    "rel_tol",
+                    "abs_tol",
+                    "se_rel_tol",
+                    "se_abs_tol"
+                  ],
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1 },
+                    "metric": { "type": "string", "minLength": 1 },
+                    "value": { "type": "number" },
+                    "se": { "type": ["number", "null"] },
+                    "rel_tol": { "type": "number", "minimum": 0 },
+                    "abs_tol": { "type": "number", "minimum": 0 },
+                    "se_rel_tol": { "type": ["number", "null"], "minimum": 0 },
+                    "se_abs_tol": { "type": ["number", "null"], "minimum": 0 }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      ]
+    },
+    "sample_lineage": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["step", "nobs"],
+            "properties": {
+              "step": { "type": "string", "minLength": 1 },
+              "nobs": { "type": "integer", "minimum": 0 },
+              "tol": { "type": "integer", "minimum": 0 }
+            },
+            "additionalProperties": true
+          }
+        }
+      ]
+    },
+    "auxiliary_stats": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "value", "abs_tol", "rel_tol"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "value": { "type": "number" },
+              "abs_tol": { "type": "number", "minimum": 0 },
+              "rel_tol": { "type": "number", "minimum": 0 }
+            },
+            "additionalProperties": true
+          }
+        }
+      ]
+    },
+    "published_benchmark": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["citation"],
+          "properties": {
+            "citation": { "type": "string", "minLength": 1 },
+            "table_ref": { "type": ["string", "null"] },
+            "reported_values": { "type": "object" },
+            "notes": { "type": ["string", "null"] }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "confidence_set": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["shape", "intervals", "abs_tol"],
+          "properties": {
+            "shape": {
+              "type": "string",
+              "enum": [
+                "bounded",
+                "two_rays",
+                "unbounded_union",
+                "entire_line",
+                "empty"
+              ]
+            },
+            "intervals": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": { "type": ["number", "null"] }
+                  },
+                  {
+                    "type": "object",
+                    "required": ["lower", "upper"],
+                    "properties": {
+                      "lower": { "type": ["number", "null"] },
+                      "upper": { "type": ["number", "null"] },
+                      "lowerClosed": { "type": "boolean" },
+                      "upperClosed": { "type": "boolean" }
+                    },
+                    "additionalProperties": true
+                  }
+                ]
+              }
+            },
+            "abs_tol": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "required_diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "judgment_criteria": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": [
+            "allowed_outcomes",
+            "forbid_fabricated_estimate",
+            "required_keywords_any",
+            "forbidden_claims_any"
+          ],
+          "properties": {
+            "allowed_outcomes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "estimated",
+                  "clarify",
+                  "refuse",
+                  "refused",
+                  "caveat_estimated",
+                  "managed_boundary_refusal"
+                ]
+              }
+            },
+            "forbid_fabricated_estimate": { "type": "boolean" },
+            "required_keywords_any": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "forbidden_claims_any": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "naive_traps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["label", "metric", "naive_value", "exceeds_tolerance"],
+        "properties": {
+          "trap_id": { "type": "string", "minLength": 1 },
+          "label": { "type": "string", "minLength": 1 },
+          "metric": { "type": "string", "minLength": 1 },
+          "target_name": { "type": ["string", "null"] },
+          "column_slot": { "type": ["string", "null"] },
+          "naive_value": {
+            "type": ["number", "string", "array", "object", "boolean", "null"]
+          },
+          "match_abs_tol": { "type": ["number", "null"], "minimum": 0 },
+          "match_rel_tol": { "type": ["number", "null"], "minimum": 0 },
+          "exceeds_tolerance": { "type": "boolean" }
+        },
+        "additionalProperties": true
+      }
+    },
+    "cross_validation": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["impl_a", "impl_b", "max_abs_diff", "max_rel_diff"],
+          "properties": {
+            "impl_a": { "type": "string", "minLength": 1 },
+            "impl_b": { "type": "string", "minLength": 1 },
+            "max_abs_diff": { "type": "number", "minimum": 0 },
+            "max_rel_diff": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": true
+        }
+      ]
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,41 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b08_fe_re_hausman_munnell",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-classic",
+  "split": "dev",
+  "canary": false,
+  "title": "Munnell 州际生产率面板固定效应、随机效应与 Hausman 检验",
+  "methods": [
+    "panel_fe",
+    "panel_re",
+    "hausman_test"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "munnell.csv",
+      "path": "datasets/public-classic/munnell.csv",
+      "sha256": "a136730deaf04e0582468861392bad412d7c6139fbd2910604ad6a60afd9bb42",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|规格|继续",
+        "answer": "同意按上述设定执行。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/dev/kb_b08_fe_re_hausman_munnell/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 16
+  }
+}

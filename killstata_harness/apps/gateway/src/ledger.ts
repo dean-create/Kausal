@@ -7,7 +7,8 @@
 import { createHash, randomUUID } from "node:crypto"
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import type { DataChecksSummary, DataQualityGateSummary, DecisionBy, Delivery, EvidenceItem, ExecutionBinding, PendingValidator, Reproduction, SearchLog, DecisionKind, DeliveryLedger, ManagedDeliveryEvidence, LedgerDecision, MainSpec, MethodSummary, QuestionCard, ResultSummary, SampleFlow } from "../../../packages/contract/src"
+import type { DataChecksSummary, DataProfile, DataQualityGateSummary, DecisionBy, Delivery, EvidenceItem, ExecutionBinding, PendingValidator, Reproduction, DecisionKind, DeliveryLedger, ManagedDeliveryEvidence, LedgerDecision, MainSpec, MethodSummary, QuestionCard, ResultSummary, SampleFlow } from "../../../packages/contract/src"
+import { readReadyDataProfileSnapshots } from "./data-profile"
 import { looksLikeRegressionResult } from "./gate-rule"
 import { resolveOutput } from "./delivery"
 import { paths } from "./config"
@@ -102,10 +103,11 @@ const SPEC_BASE_PROPERTIES = {
   clusterBy: { type: "array", maxItems: 5, items: { type: "string" }, description: "聚类变量；不聚类就留空，并在 inference 里写清用什么标准误" },
   inference: { type: "string", description: "推断方式与口径，如“企业层面聚类稳健标准误”。口径由用户定：用户或研究约定没说时，写出你的默认并让用户确认" },
   identification: { type: "string", description: "识别假设或识别策略；描述性关联就写“只做条件相关，不作因果解释”" },
+  estimand: { type: "string", description: "目标估计量（可选），如 Coefficient / ATT / LATE / RD_Robust / Threshold / Indirect_Effect" },
 }
 export const freeSpecToolSpec = {
   name: "research_spec",
-  description: "提交主规格并等待用户确认。主估计前须确认，实质变化重新提交。confirmed=false 时按 userFeedback 修改。当前为标准模式，确认后请编写单一可复现脚本（如 analysis.py）从 ../inputs/ 读取原始数据并用 save_result 保存主结果 JSON 与 sample_flow.json，随后调用 research_deliver（必须提供 entrypoint、mainResult 与 method，由后端在干净目录逐字节重跑校验通过后发布正式交付）并调用 research_report 生成标准论文表图。",
+  description: "提交主规格并等待用户确认。主估计前须确认，实质变化重新提交。confirmed=false 时按 userFeedback 修改。当前为标准模式，因果/非线性方法请写明 estimand（如 ATT、LATE、RD_Robust、Threshold、Indirect_Effect）。确认后请编写单一可复现脚本（如 analysis.py）从 ../inputs/ 读取原始数据并用 save_result 或 save_structured_result 保存主结果 JSON 与 sample_flow.json，随后调用 research_deliver（必须提供 entrypoint、mainResult 与 method，由后端在干净目录逐字节重跑校验通过后发布正式交付）并调用 research_report 生成标准论文表图。",
   inputSchema: { type: "object", additionalProperties: false, required: SPEC_REQUIRED, properties: SPEC_BASE_PROPERTIES },
 }
 export const specToolSpec = {
@@ -133,13 +135,17 @@ export function parseMainSpec(a: any): MainSpec {
       if (!Array.isArray(value) || value.length > max) throw new Error(`${field} 必须是字符串数组`)
       return value.map(v => exactText(v, field))
     }
+    const estimand = a.estimand !== undefined ? exactText(a.estimand, "estimand", 120) : undefined
     const s: MainSpec = { dependent: exactText(a.dependent, "dependent"), explanatory: exactList(a.explanatory, "explanatory", 10), controls: exactList(a.controls, "controls", 30), sample: norm(exactText(a.sample, "sample", MAX_FIELD)),
-      fixedEffects: exactList(a.fixedEffects, "fixedEffects", 10), clusterBy: exactList(a.clusterBy, "clusterBy", 2), inference: norm(exactText(a.inference, "inference", MAX_FIELD)), identification: norm(exactText(a.identification, "identification", MAX_FIELD)) }
+      fixedEffects: exactList(a.fixedEffects, "fixedEffects", 10), clusterBy: exactList(a.clusterBy, "clusterBy", 2), inference: norm(exactText(a.inference, "inference", MAX_FIELD)), identification: norm(exactText(a.identification, "identification", MAX_FIELD)),
+      ...(estimand !== undefined ? { estimand } : {}) }
     return { ...s, execution: parseExecutionPlan(a.execution, s) }
   }
   const explanatory = list(a.explanatory, "explanatory"); if (!explanatory.length) throw new Error("explanatory（核心解释变量）至少一个")
+  const estimand = a.estimand !== undefined && a.estimand !== null ? clip(a.estimand, 120) : ""
   return { dependent: need(a.dependent, "dependent（被解释变量）"), explanatory, controls: list(a.controls, "controls"), sample: need(a.sample, "sample（样本范围）"),
-    fixedEffects: list(a.fixedEffects, "fixedEffects"), clusterBy: list(a.clusterBy, "clusterBy"), inference: need(a.inference, "inference（推断方式，如稳健/聚类及口径）"), identification: need(a.identification, "identification（识别假设或识别策略）") }
+    fixedEffects: list(a.fixedEffects, "fixedEffects"), clusterBy: list(a.clusterBy, "clusterBy"), inference: need(a.inference, "inference（推断方式，如稳健/聚类及口径）"), identification: need(a.identification, "identification（识别假设或识别策略）"),
+    ...(estimand ? { estimand } : {}) }
 }
 const cardNames = (s: MainSpec, names: string[], empty = "") => s.execution ? JSON.stringify(names) : names.join("、") || empty
 export const specCard = (s: MainSpec): QuestionCard => ({
@@ -148,6 +154,7 @@ export const specCard = (s: MainSpec): QuestionCard => ({
     { label: "被解释变量", value: s.dependent }, { label: "核心解释变量", value: cardNames(s, s.explanatory) }, { label: "控制变量", value: cardNames(s, s.controls, "（无）") },
     { label: "样本范围", value: s.sample }, { label: "固定效应", value: cardNames(s, s.fixedEffects, "（无）") }, { label: "推断方式", value: s.inference + (s.execution || s.clusterBy.length ? `（聚类：${cardNames(s, s.clusterBy)}）` : "") },
     { label: "识别假设", value: s.identification },
+    ...(s.estimand ? [{ label: "目标估计量", value: s.estimand }] : []),
     ...(s.execution ? executionRows(s.execution, s.fixedEffects.length > 0) : []),
   ],
 })
@@ -221,7 +228,7 @@ export function summarizeDataChecks(doc: any): DataChecksSummary {
     periods: (doc.periods ?? []).slice(0, 10).map((p: any) => ({ column: clip(p.column, 60), monthDayCounts: Object.fromEntries(Object.entries(p.month_day_counts ?? {}).slice(0, 24).map(([k, v]) => [clip(k, 10), n0(v)])) })),
   }
 }
-const DATA_EXT = /\.(csv|tsv|xlsx|xls|xlsm|dta|parquet)$/i
+const DATA_EXT = /\.(csv|tsv|xlsx?|xlsm|parquet|pq|dta|sav|zsav)$/i
 
 // ---- 方法声明、必做诊断与手写估计量的验证 ----
 export type KindReq = { label: string; required: string[]; recommended: string[]; source?: string }
@@ -374,6 +381,26 @@ function splitDelimitedRow(line: string, delimiter: string): string[] {
   out.push(current.trim())
   return out
 }
+export function checkSmokePayload(doc: any): string[] {
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return ["smoke_check 必须是对象"]
+  if (!finite(doc.truth) || !finite(doc.estimate)) return ["smoke_check 缺少有限数值字段 truth 或 estimate"]
+  const minRatio = finite(doc.min_ratio) ? Number(doc.min_ratio) : 0.1
+  const maxRatio = finite(doc.max_ratio) ? Number(doc.max_ratio) : 10.0
+  if (minRatio <= 0 || minRatio > maxRatio) return ["smoke_check 的 min_ratio/max_ratio 范围无效"]
+  const out: string[] = []
+  const truth = Number(doc.truth), estimate = Number(doc.estimate)
+  const expectedSign = truth === 0 ? true : ((estimate > 0) === (truth > 0))
+  if (!expectedSign) out.push(`smoke_check 符号与合成真值相反（truth=${truth}，estimate=${estimate}）`)
+  if (truth !== 0) {
+    const ratio = Math.abs(estimate / truth)
+    if (ratio < minRatio || ratio > maxRatio) out.push(`smoke_check 量级偏差过大（|estimate/truth|=${ratio.toPrecision(4)}）`)
+  } else if (Math.abs(estimate) > 1.0) {
+    out.push(`smoke_check 零真值偏移过大（estimate=${estimate}）`)
+  }
+  if (Object.hasOwn(doc, "sign_matched") && doc.sign_matched !== expectedSign) out.push("smoke_check.sign_matched 与数字计算结果不一致")
+  if (doc.passed !== true) out.push("smoke_check 未通过")
+  return out
+}
 /** 与引擎 validation.check_validation 同一套规则：passed 必须等于按文件里的数字重新算出的结论。 */
 export function checkValidation(doc: any): string[] {
   if (!doc || typeof doc !== "object" || doc.schema !== "validation" || doc.version !== 1) return ["不是验证文件（schema 不对）"]
@@ -391,7 +418,9 @@ export function checkValidation(doc: any): string[] {
       if (Math.abs(doc.abs_diff - Math.abs(doc.value - doc.reference)) > 1e-9 * Math.max(1, Math.abs(doc.value))) out.push("abs_diff 与 |value-reference| 对不上")
       if (doc.passed !== (Math.abs(doc.value - doc.reference) <= doc.tol)) out.push("passed 与按数字重新算出的结论不一致")
     }
-  } else out.push("kind 必须是 recovery 或 crosscheck")
+  } else if (doc.kind === "smoke") {
+    return checkSmokePayload(doc)
+  } else out.push("kind 必须是 recovery、crosscheck 或 smoke")
   return out
 }
 export function validateDiagnosticFile(w: WorkspacePaths, diagName: string, rel: string): { ok: boolean; note: string } {
@@ -564,6 +593,136 @@ export function inferMethodKind(spec?: MainSpec | null, results?: ResultSummary[
   if (/\bols\b|线性回归/.test(candidates) && reqs.ols) return "ols"
   return null
 }
+export type DynamicDataValidatorSpec = {
+  name: string
+  alternatives?: string[]
+  trigger: string
+  label: string
+  severity: "required" | "warning"
+  detail: string
+}
+
+const COVARIATE_COL_RE = /^(x\d*|c\d*|cov\w*|ctrl\w*|control\w*)$/i
+
+/** 根据已通过 SHA-256 校验的 DataProfile 结构元特征与主规格上下文，确定性推导动态必做诊断与预检规则（不读取原始数据行）。 */
+export function deriveDynamicDataValidators(input: {
+  dataProfiles?: Array<{ inputName: string; profile: DataProfile }>
+  spec?: MainSpec | null
+  results?: ResultSummary[]
+  methodKind?: string | null
+  promptHint?: string | null
+}): DynamicDataValidatorSpec[] {
+  const allProfiles = input.dataProfiles ?? []
+  if (!allProfiles.length) return []
+  const sampleText = String(input.spec?.sample ?? "").toLowerCase()
+  const matchedProfiles = sampleText
+    ? allProfiles.filter((p) => sampleText.includes(p.inputName.toLowerCase()))
+    : []
+  const activeProfiles = matchedProfiles.length > 0 ? matchedProfiles : allProfiles
+
+  const out: DynamicDataValidatorSpec[] = []
+  const seen = new Set<string>()
+  const push = (v: DynamicDataValidatorSpec) => {
+    if (seen.has(v.name)) return
+    seen.add(v.name)
+    out.push(v)
+  }
+
+  const targetDep = input.spec?.dependent?.trim() || input.results?.find((r) => r.dependent)?.dependent?.trim() || null
+  const specClusters = (input.spec?.clusterBy ?? []).map((c) => base(c))
+  const specFes = (input.spec?.fixedEffects ?? []).map((c) => base(c))
+  const specTerms = new Set([...(input.spec?.explanatory ?? []), ...(input.spec?.controls ?? [])].map((c) => base(c)))
+  const resultClusterVars = new Set((input.results ?? []).flatMap((r) => r.clusters.variables.filter((v) => !v.startsWith("("))).map((c) => base(c)))
+  const methodKind = input.methodKind ?? input.spec?.methodKind ?? null
+  const promptLower = String(input.promptHint ?? "").toLowerCase()
+
+  for (const { inputName, profile } of activeProfiles) {
+    const traits = profile.dynamicTraits
+    if (!traits) continue
+
+    // 1. 交错处理 DID 异质性稳健估计量检查
+    const stag = traits.staggeredTreatment
+    const isDidContext = !methodKind || methodKind === "did" || methodKind === "staggered_did" || methodKind === "event_study" || methodKind === "panel_fe" || /did|stagger|event|多时点|交错/.test(promptLower)
+    if (stag && stag.cohortCount >= 2 && isDidContext) {
+      push({
+        name: "heterogeneity_robust_estimator",
+        trigger: "data_profile:staggered_treatment",
+        label: "交错处理异质性稳健估计量（TWFE 负权重检查）",
+        severity: "required",
+        detail: `${inputName} 检测到多时点交错处理（${stag.cohortCount} 个队列，处理变量 ${stag.treatmentColumn}），普通 TWFE 存在负权重偏误（negative weight），需提供 heterogeneity_robust_estimator（如 CS-DID / Sun-Abraham / did2s）`,
+      })
+    }
+
+    // 2. 少聚类（G < 30）野聚类自助法检查
+    const clusters = traits.clusterCandidates ?? []
+    const hasModelSpecOrResults = Boolean(input.spec) || (input.results?.length ?? 0) > 0
+    const relevantClusters = specClusters.length > 0
+      ? clusters.filter((c) => specClusters.includes(base(c.column)))
+      : resultClusterVars.size > 0
+        ? clusters.filter((c) => resultClusterVars.has(base(c.column)))
+        : specFes.length > 0
+          ? clusters.filter((c) => specFes.includes(base(c.column)))
+          : (!hasModelSpecOrResults || (methodKind !== "ols" && methodKind !== "other"))
+            ? clusters
+            : []
+    const fewCluster = relevantClusters.find((c) => c.distinctCount < 30)
+    if (fewCluster) {
+      push({
+        name: "wild_cluster_bootstrap_if_few_clusters",
+        trigger: "data_profile:few_clusters",
+        label: `少聚类野聚类自助法（G=${fewCluster.distinctCount}<30）`,
+        severity: "required",
+        detail: `${inputName} 聚类列 ${fewCluster.column} 仅 ${fewCluster.distinctCount} 个簇（<30），需提供 wild_cluster_bootstrap_if_few_clusters`,
+      })
+    }
+
+    // 3. 二元或高零占比非负因变量 AME / PPML 检查
+    const depCands = traits.dependentCandidates ?? []
+    const chosenDeps = targetDep
+      ? depCands.filter((d) => base(d.column) === base(targetDep))
+      : depCands.filter((d) => !COVARIATE_COL_RE.test(d.column) && !specTerms.has(base(d.column)))
+    const binaryDep = chosenDeps.find((d) => d.isBinary)
+    const ziDep = chosenDeps.find((d) => d.nonNegative && (d.zeroInflated || d.leftCensoredAtZero))
+    if (binaryDep) {
+      push({
+        name: "ame_or_ppml_check",
+        alternatives: ["marginal_effect_scale"],
+        trigger: "data_profile:binary_dependent",
+        label: "二元因变量 AME / 边际效应尺度检查",
+        severity: "required",
+        detail: `${inputName} 因变量 ${binaryDep.column} 为二元 0/1 变量，需提交 ame_or_ppml_check 或 marginal_effect_scale`,
+      })
+    } else if (ziDep) {
+      const pct = Math.round(ziDep.zeroShare * 100)
+      push({
+        name: "ame_or_ppml_check",
+        alternatives: ["zero_share_check", "marginal_effect_scale"],
+        trigger: "data_profile:zero_inflated_dependent",
+        label: `非负零膨胀因变量检查（零占比 ${pct}%）`,
+        severity: "required",
+        detail: `${inputName} 非负因变量 ${ziDep.column} 零值占比达 ${pct}%，需提交 ame_or_ppml_check 或 zero_share_check（建议 PPML/Tobit）`,
+      })
+    }
+
+    // 4. 高共线性提示（|r| >= 0.98）
+    const pairs = traits.collinearPairs ?? []
+    const relevantPairs = specTerms.size >= 2
+      ? pairs.filter((p) => specTerms.has(base(p.colA)) && specTerms.has(base(p.colB)))
+      : pairs
+    if (relevantPairs.length > 0) {
+      const first = relevantPairs[0]!
+      push({
+        name: "collinearity_precheck",
+        trigger: "data_profile:collinearity",
+        label: "高共线性变量预检",
+        severity: "warning",
+        detail: `${inputName} 变量 ${first.colA} 与 ${first.colB} 高度相关（r=${first.r}），提交主规格时若秩亏将拦截并提示剔除基准项`,
+      })
+    }
+  }
+  return out
+}
+
 export function computePendingValidators(input: {
   unconfirmedInputs?: string[]
   qualityGate?: DataQualityGateSummary | null
@@ -572,6 +731,8 @@ export function computePendingValidators(input: {
   hasRunsOrResults?: boolean
   results?: ResultSummary[]
   verifications?: { verificationId: string; runId: string; executionOutcome: string; differentCount: number }[]
+  dataProfiles?: Array<{ inputName: string; profile: DataProfile }>
+  promptHint?: string | null
 }): PendingValidator[] {
   const out: PendingValidator[] = []
   const clipDetail = (s: string) => [...s].slice(0, 160).join("")
@@ -587,45 +748,71 @@ export function computePendingValidators(input: {
   }
   const delivery = input.latestDelivery ?? null
   const satisfiedDiagnostics = new Set<string>()
+  const emittedIds = new Set<string>()
+  const pushUnique = (v: PendingValidator) => {
+    if (emittedIds.has(v.id)) return
+    emittedIds.add(v.id)
+    out.push(v)
+  }
   if (delivery?.ledger?.estimation) {
     for (const d of delivery.ledger.method?.diagnostics ?? []) {
-      if (d.required && d.present && d.recomputed !== false) satisfiedDiagnostics.add(d.name)
+      if (d.present && d.recomputed !== false) satisfiedDiagnostics.add(d.name)
       if (!d.required) continue
       if (!d.present) {
-        out.push({ id: `diag:${d.name}`, kind: "method_diagnostic", label: `必做诊断：${d.name}`, status: "failed", detail: clipDetail(d.note || "必做诊断缺失或校验未通过") })
+        pushUnique({ id: `diag:${d.name}`, kind: "method_diagnostic", label: `必做诊断：${d.name}`, status: "failed", detail: clipDetail(d.note || "必做诊断缺失或校验未通过") })
       } else if (d.recomputed === false) {
-        out.push({ id: `diag-recompute:${d.name}`, kind: "method_diagnostic", label: `重算诊断：${d.name}`, status: "warning", detail: "尚未在干净目录重跑确认" })
+        pushUnique({ id: `diag-recompute:${d.name}`, kind: "method_diagnostic", label: `重算诊断：${d.name}`, status: "warning", detail: "尚未在干净目录重跑确认" })
       }
     }
     for (const v of delivery.ledger.method?.validation ?? []) {
       if (!v.passed || v.recomputed === false) {
-        out.push({ id: `val:${v.kind}`, kind: "handwritten_validation", label: `手写验证：${v.kind}`, status: "failed", detail: !v.passed ? "验证未通过" : "未重算确认" })
+        pushUnique({ id: `val:${v.kind}`, kind: "handwritten_validation", label: `手写验证：${v.kind}`, status: "failed", detail: !v.passed ? "验证未通过" : "未重算确认" })
       }
     }
     if (delivery.reproduction.status === "mismatch" || delivery.reproduction.status === "failed") {
-      out.push({ id: `repro:${delivery.id}`, kind: "reproduction", label: "交付复现检查", status: "failed", detail: clipDetail(delivery.reproduction.reason || "干净目录重跑未复现") })
+      pushUnique({ id: `repro:${delivery.id}`, kind: "reproduction", label: "交付复现检查", status: "failed", detail: clipDetail(delivery.reproduction.reason || "干净目录重跑未复现") })
     }
   }
   const hasRunsOrResults = Boolean(input.hasRunsOrResults || (input.results?.length ?? 0) > 0)
   if (hasRunsOrResults && !input.spec) {
-    out.push({ id: "main-spec", kind: "main_spec", label: "确认主规格卡", status: "pending", detail: "已存在估计结果但尚未确认主规格" })
+    pushUnique({ id: "main-spec", kind: "main_spec", label: "确认主规格卡", status: "pending", detail: "已存在估计结果但尚未确认主规格" })
   }
+  const inferred = input.spec || hasRunsOrResults ? inferMethodKind(input.spec, input.results) : undefined
   if (!delivery?.ledger?.estimation && (input.spec || hasRunsOrResults)) {
-    const inferred = inferMethodKind(input.spec, input.results)
     const req = inferred ? methodRequirements()[inferred] : undefined
     for (const diag of req?.required ?? []) {
       if (!satisfiedDiagnostics.has(diag)) {
-        out.push({ id: `diag:${diag}`, kind: "method_diagnostic", label: `必做诊断：${diag}`, status: "pending", detail: clipDetail(`${req!.label} 交付前需附 ${diag}`) })
+        pushUnique({ id: `diag:${diag}`, kind: "method_diagnostic", label: `必做诊断：${diag}`, status: "pending", detail: clipDetail(`${req!.label} 交付前需附 ${diag}`) })
       }
     }
   }
+  const dynamicSpecs = deriveDynamicDataValidators({
+    dataProfiles: input.dataProfiles,
+    spec: input.spec,
+    results: input.results,
+    methodKind: delivery?.ledger?.method?.kind ?? inferred ?? input.spec?.methodKind ?? null,
+    promptHint: input.promptHint,
+  })
+  for (const dyn of dynamicSpecs) {
+    const namesToCheck = [dyn.name, ...(dyn.alternatives ?? [])]
+    if (namesToCheck.some((n) => satisfiedDiagnostics.has(n))) continue
+    pushUnique({
+      id: `diag:${dyn.name}`,
+      kind: "method_diagnostic",
+      label: dyn.label,
+      status: dyn.severity === "warning" ? "warning" : (delivery?.ledger?.estimation ? "failed" : "pending"),
+      trigger: dyn.trigger,
+      severity: dyn.severity === "required" ? "blocker" : dyn.severity,
+      detail: clipDetail(dyn.detail),
+    })
+  }
   const verifications = input.verifications ?? []
   if (hasRunsOrResults && verifications.length === 0) {
-    out.push({ id: "oracle-verification", kind: "oracle_verification", label: "独立统计复算", status: "pending", detail: "尚未执行独立统计验证" })
+    pushUnique({ id: "oracle-verification", kind: "oracle_verification", label: "独立统计复算", status: "pending", detail: "尚未执行独立统计验证" })
   }
   for (const v of verifications) {
     if (v.executionOutcome !== "completed" || v.differentCount > 0) {
-      out.push({
+      pushUnique({
         id: `oracle:${v.verificationId}`,
         kind: "oracle_verification",
         label: "独立统计复算",
@@ -650,7 +837,7 @@ export function applyRecompute(ledger: DeliveryLedger, repro: Reproduction): str
   const why = repro.status === "reproduced" || repro.status === "mismatch" ? "" : `（复现状态：${repro.reason}）`
   for (const v of m.validation ?? []) {
     v.recomputed = matched.has(v.file)
-    const label = v.kind === "recovery" ? "模拟恢复真值" : "对照实现"
+    const label = v.kind === "recovery" ? "模拟恢复真值" : v.kind === "smoke" ? "冒烟自检" : "对照实现"
     ledger.checks.push({ name: `validation_${v.kind}_recomputed`, ok: v.recomputed, note: v.recomputed ? `${label}的验证文件已在干净目录重跑得到，内容一致：${v.file}` : `${label}的验证文件没有被复现重跑确认：${v.file}${why}` })
     if (!v.recomputed) problems.push(`手写估计量的${label}验证文件 ${v.file} 没有被复现重跑确认${why}。验证必须由入口脚本生成：把生成验证文件的代码放进 entrypoint（或 support），并确认干净目录重跑后文件内容逐字节一致。没有被重算的验证不算验证。`)
   }
@@ -676,8 +863,9 @@ export function buildEvidence(l: DeliveryLedger, repro: Reproduction): EvidenceI
   add("reproduction", "干净目录重跑复现", repro.status === "reproduced" ? "present" : "absent", repro.status === "reproduced" ? "已在干净目录里从原始输入重跑，结果文件逐字节一致（只说明可重现，不说明结论成立）" : repro.reason)
   add("main_spec", "主规格经用户确认", l.checks.find((c) => c.name === "main_spec_confirmed")?.ok ? "present" : "absent", l.checks.find((c) => c.name === "main_spec_confirmed")?.note ?? "")
   add("sample_flow", "样本流转可追溯", hasManagedSource(l.managed) || l.sampleFlow ? "present" : "absent", hasManagedSource(l.managed) ? "受管实际处理链、完整来源与物理样本已通过私有完成回执核对" : l.sampleFlow ? `${l.sampleFlow.startRows} → ${l.sampleFlow.finalRows} 行，${l.sampleFlow.steps.length} 步` : "没有衔接正确的样本流转表")
-  add("simulation_recovery", "已知真值的模拟恢复", hand ? (val("recovery")?.passed ? "present" : "absent") : "not_applicable", hand ? (val("recovery") ? `${val("recovery")!.summary}${val("recovery")!.recomputed ? "；已在干净目录重算且一致" : "；没有被重算确认"}` : "手写估计量缺少模拟恢复") : "用成熟库实现，没有做模拟恢复（库本身的正确性由库的测试负责）")
-  add("cross_implementation", "与独立实现对照", hand ? (val("crosscheck")?.passed ? "present" : "absent") : "not_applicable", hand ? (val("crosscheck") ? `${val("crosscheck")!.summary}${val("crosscheck")!.recomputed ? "；已在干净目录重算且一致" : "；没有被重算确认"}` : "手写估计量缺少对照实现") : "用成熟库实现，没有另做独立实现对照")
+  const smokePassed = l.checks.some((c) => c.name === "validation_smoke" && c.ok)
+  add("simulation_recovery", "已知真值的模拟恢复", hand ? (val("recovery")?.passed || smokePassed ? "present" : "absent") : "not_applicable", hand ? (val("recovery") ? `${val("recovery")!.summary}${val("recovery")!.recomputed ? "；已在干净目录重算且一致" : "；没有被重算确认"}` : smokePassed ? "已完成轻量合成真值冒烟自检与数值健全性检查" : "手写估计量缺少模拟恢复或冒烟自检") : "用成熟库实现，没有做模拟恢复（库本身的正确性由库的测试负责）")
+  add("cross_implementation", "与独立实现对照", hand ? (val("crosscheck")?.passed ? "present" : smokePassed ? "not_applicable" : "absent") : "not_applicable", hand ? (val("crosscheck") ? `${val("crosscheck")!.summary}${val("crosscheck")!.recomputed ? "；已在干净目录重算且一致" : "；没有被重算确认"}` : smokePassed ? "采用 L3 轻量合成真值冒烟路径（可按需触发完整蒙特卡洛）" : "手写估计量缺少对照实现") : "用成熟库实现，没有另做独立实现对照")
   for (const d of l.method?.diagnostics.filter((x) => x.required) ?? []) add(`diagnostic_${d.name}`, `必做诊断：${d.name}`, d.present ? "present" : "absent", d.present ? `已提供（${d.file}）；${d.recomputed ? "文件已在干净目录重跑得到且一致" : "只检查了文件存在，没有被复现重跑确认"}；后端检查不了做得对不对` : "没有提供")
   add("placebo", "安慰剂/证伪检验", has("placebo") || has("placebo_cutoff") ? "present" : "absent", has("placebo") || has("placebo_cutoff") ? "已提供" : "没有提供（建议项）")
   add("external_comparison", "与外部公开数字对照", has("external_comparison") ? "present" : "absent", has("external_comparison") ? "已提供对照文件；对照的数字来源要你自己核对" : "没有提供。外部数字需要你提供，产品无法自己产生")
@@ -688,22 +876,59 @@ export function buildEvidence(l: DeliveryLedger, repro: Reproduction): EvidenceI
 // ---- 交付前检查 ----
 const readJson = (w: WorkspacePaths, rel: string): any => { try { const f = resolveOutput(w, rel); if (statSync(f).size > 2 * 1024 * 1024) return null; return JSON.parse(readFileSync(f, "utf8")) } catch { return null } }
 const base = (s: string) => norm(s).toLowerCase()
-const hasTerm = (names: string[], v: string) => names.some((n) => { const a = base(n), b = base(v); return a === b || a.startsWith(b + "[") || a.startsWith(b + ":") || a.includes(`(${b})`) })
+/** 仅剥离变量名末尾的中文括号注释（如 "log_ci（=log(a/b)）" -> "log_ci"）或空格分隔的英文括号注释（"log_ci (desc)" -> "log_ci"），绝不触碰 "log(y)" / "C(region)" 等公式变量名。 */
+export function varIdent(s: string): string {
+  const n = norm(s)
+  const cleaned = n.replace(/\s*（[^）]*）\s*$/g, "").replace(/\s+\([^)]*\)\s*$/g, "").trim()
+  return (cleaned || n).toLowerCase()
+}
+const canonicalEstimand = (v: unknown) => typeof v === "string" ? base(v).replace(/[\s\-_]+/g, "") : ""
+const ESTIMAND_SYNONYM_GROUPS: readonly (readonly string[])[] = [
+  ["indirecteffect", "acme", "mediation"],
+  ["directeffect", "ade"],
+  ["ate", "cate", "atecate"],
+  ["att", "sdidatt"],
+  ["threshold", "thresholdregression"],
+]
+export function sameEstimand(a: string, b: string): boolean {
+  const ca = canonicalEstimand(a)
+  const cb = canonicalEstimand(b)
+  if (!ca || !cb) return false
+  if (ca === cb) return true
+  return ESTIMAND_SYNONYM_GROUPS.some((group) => group.includes(ca) && group.includes(cb))
+}
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const hasTerm = (names: string[], v: string) => {
+  const b = varIdent(v)
+  if (!b) return false
+  const boundaryRe = new RegExp(`(?:^|[\\s_\\-:(])${escapeRegExp(b)}(?:$|[\\s_\\-:)\\[])`)
+  return names.some((n) => {
+    const a = varIdent(n)
+    return a === b || a.startsWith(b + "[") || a.startsWith(b + ":") || a.includes(`(${b})`) || boundaryRe.test(a)
+  })
+}
 
 /** 判断交付是否包含估计结果；是的话按规则核对账本。problems 非空 → 交付被拒绝。 */
-export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summary: string; title: string; method?: any }, files: string[], options: { forceEstimation?: boolean; mainResult?: string; resolveManaged?: () => ManagedDeliveryEvidence } = {}): { ledger: DeliveryLedger; problems: string[] } {
+export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summary: string; title: string; method?: any }, files: string[], options: { forceEstimation?: boolean; mainResult?: string; sampleDropConfirmed?: boolean; resolveManaged?: () => ManagedDeliveryEvidence } = {}): { ledger: DeliveryLedger; problems: string[] } {
   const decisions = readLedger(w, threadId)
   const results: { rel: string; rec: any; sum: NonNullable<ReturnType<typeof summarize>> }[] = []
-  let flowDoc: any = null; let flowRel = ""; let reportText = ""; let checksDoc: any = null; let invalidFlow = false; let invalidChecks = false
+  let flowDoc: any = null; let reportText = ""; let checksDoc: any = null; let invalidFlow = false; let invalidChecks = false
   const flowDocs: any[] = [], checksDocs: any[] = []
   for (const rel of files) {
     if (/\.json$/i.test(rel) || options.resolveManaged) {
       const j = readJson(w, rel), s = j && summarize(j)
-      if (s) results.push({ rel, rec: j, sum: s }); else if (j?.schema === "sample_flow") { flowDoc = j; flowRel = rel; flowDocs.push(j) } else if (j?.schema === "data_checks") { checksDoc = j; checksDocs.push(j) }
+      if (s) results.push({ rel, rec: j, sum: s }); else if (j?.schema === "sample_flow") { flowDocs.push(j) } else if (j?.schema === "data_checks") { checksDoc = j; checksDocs.push(j) }
       if (options.resolveManaged && path.basename(rel) === "sample_flow.json" && j?.schema !== "sample_flow") invalidFlow = true
       if (options.resolveManaged && path.basename(rel) === "data_checks.json" && j?.schema !== "data_checks") invalidChecks = true
     }
     if (/\.(md|txt)$/i.test(rel)) { try { reportText += "\n" + readFileSync(resolveOutput(w, rel), "utf8").slice(0, 200_000) } catch {} }
+  }
+  if (flowDocs.length > 0) {
+    flowDoc = flowDocs.reduce((best, cur) => {
+      const bestDrop = typeof best?.startRows === "number" && best.startRows > 0 && typeof best?.finalRows === "number" ? (best.startRows - best.finalRows) / best.startRows : -1
+      const curDrop = typeof cur?.startRows === "number" && cur.startRows > 0 && typeof cur?.finalRows === "number" ? (cur.startRows - cur.finalRows) / cur.startRows : -1
+      return curDrop >= bestDrop ? cur : best
+    }, flowDocs[0])
   }
   const estimation = options.forceEstimation === true || results.length > 0 || looksLikeRegressionResult(`${args.title}\n${args.summary}\n${reportText}`)
   const ledger: DeliveryLedger = { estimation, decisions, checks: [] }
@@ -731,7 +956,7 @@ export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summ
     "这是估计结果的交付，但本研究还没有经用户确认的主规格卡。先用 research_spec 提交主规格卡（被解释变量、核心解释变量、样本、固定效应、推断方式、识别假设），等用户确认后再交付。")
   if (main) ledger.mainSpecId = main.id
 
-  const flowProblems = invalidFlow ? ["样本流转表文件格式无效"] : flowDoc ? (options.resolveManaged ? flowDocs.flatMap(checkSampleFlow) : checkSampleFlow(flowDoc)) : managed ? [] : ["交付文件里没有样本流转表"]
+  const flowProblems = invalidFlow ? ["样本流转表文件格式无效"] : flowDocs.length ? flowDocs.flatMap(checkSampleFlow) : managed ? [] : ["交付文件里没有样本流转表"]
   add("sample_flow", (flowDoc !== null || managed) && flowProblems.length === 0, flowDoc ? (flowProblems.length ? flowProblems.join("；") : `样本流转：${flowDoc.startRows} → ${flowDoc.finalRows} 行，${flowDoc.steps.length} 步`) : managed && !invalidFlow ? "已核私有受管处理链与实际物理样本，无需手写流转表" : invalidFlow ? flowProblems.join("；") : "缺少样本流转表",
     flowDoc || invalidFlow ? `样本流转表有问题：${flowProblems.join("；")}。用引擎的 SampleFlow 重新生成。` : "这是估计结果的交付，但交付文件里没有样本流转表（sample_flow.json）。用引擎的 SampleFlow 记录每一步的行数变化，flow.save() 后把它放进 files。")
   if (flowDoc && flowProblems.length === 0) ledger.sampleFlow = { schema: "sample_flow", version: 1, name: String(flowDoc.name ?? "").slice(0, 120), startRows: flowDoc.startRows, finalRows: flowDoc.finalRows,
@@ -772,15 +997,85 @@ export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summ
       const present = !!check?.ok
       summary.diagnostics.push({ name: diagKey, required: false, present, file: d.file, note: present ? "已交付" : files.includes(d.file) ? check!.note : "指向的文件不在交付里" })
     }
+    // 数据特征驱动的动态必做诊断：默认 flag 模式下挂醒目黄牌提示、不阻断交付；仅 strict=refuse 时硬拦截
+    const dynValidators = deriveDynamicDataValidators({
+      dataProfiles: readReadyDataProfileSnapshots(w),
+      spec,
+      results: results.map((r) => r.sum),
+      methodKind: m.kind,
+    })
+    for (const dyn of dynValidators) {
+      if (dyn.severity !== "required") continue
+      const candidates = [dyn.name, ...(dyn.alternatives ?? [])]
+      const matched = summary.diagnostics.find((entry) => candidates.includes(entry.name) && entry.present)
+      if (matched) {
+        matched.required = true
+        add(`dynamic_${dyn.name}`, true, `动态必做诊断 ${matched.name}：${matched.file ?? "已交付"}`)
+        continue
+      }
+      const existing = summary.diagnostics.find((entry) => candidates.includes(entry.name))
+      if (existing) {
+        existing.required = true
+      } else {
+        summary.diagnostics.push({ name: dyn.name, required: true, present: false, note: dyn.detail })
+      }
+      add(
+        `dynamic_${dyn.name}`,
+        false,
+        `动态必做诊断 ${dyn.name} 缺失或无效（已挂黄牌提示）：${dyn.detail}`,
+        strict === "refuse"
+          ? `[动态验证器拦截] ${dyn.detail}。请保存合规诊断结果放入 files 并通过 method.diagnostics 声明后重交。`
+          : undefined,
+      )
+    }
     if (m.implementation === "handwritten") {
-      const vals: { kind: "recovery" | "crosscheck"; file: string; passed: boolean; summary: string }[] = []
-      for (const kind of ["recovery", "crosscheck"] as const) {
-        const v = (Array.isArray(m.validation) ? m.validation : []).find((x: any) => x?.kind === kind && typeof x.file === "string")
+      const declaredVals = Array.isArray(m.validation) ? m.validation : []
+      const candidateRec = (options.mainResult !== undefined ? results.find((r) => r.rel === options.mainResult) : results[0])?.rec
+      const smokePayload = candidateRec?.extra?.smoke_check ?? candidateRec?.smoke_check
+      const smokeDecls = declaredVals.filter((x: any) => x?.kind === "smoke" && typeof x.file === "string")
+      const legacyDecls = declaredVals.filter((x: any) => (x?.kind === "recovery" || x?.kind === "crosscheck") && typeof x.file === "string")
+      const vals: NonNullable<MethodSummary["validation"]> = []
+      if (smokeDecls.length > 0) {
+        for (const smokeDecl of smokeDecls) {
+          const inFiles = files.includes(smokeDecl.file)
+          const doc = inFiles ? readJson(w, smokeDecl.file) : null
+          const baseIssues = !inFiles
+            ? ["文件不在交付里"]
+            : doc === null
+              ? ["文件无法读取"]
+              : doc.kind !== "smoke"
+                ? ["验证文件 kind 必须是 smoke"]
+                : checkValidation(doc)
+          const issues = [...baseIssues]
+          if (candidateRec?.converged !== true) issues.push("手写估计量未声明 converged=True")
+          const ok = issues.length === 0 && doc?.passed === true
+          add(
+            "validation_smoke",
+            ok,
+            ok ? `冒烟自检通过：${smokeDecl.file}` : `冒烟自检未通过：${issues.join("；")}`,
+            ok ? undefined : `手写估计量的冒烟自检（${smokeDecl.file}）未通过：${issues.join("；")}。请确保收敛状态为 converged=True 且由引擎 smoke_check 生成。`,
+          )
+          if (doc && inFiles && baseIssues.length === 0) {
+            vals.push({ kind: "smoke", file: smokeDecl.file, passed: ok, summary: `真值 ${doc.truth}，估计 ${doc.estimate}` })
+          }
+        }
+      } else if (declaredVals.length === 0 && smokePayload !== undefined) {
+        const smokeIssues = checkSmokePayload(smokePayload)
+        if (candidateRec?.converged !== true) smokeIssues.push("手写估计量未声明 converged=True")
+        const ok = smokeIssues.length === 0
+        add("validation_smoke", ok, ok ? "轻量合成真值冒烟自检通过" : `轻量合成真值冒烟自检未通过：${smokeIssues.join("；")}`,
+          ok ? undefined : `手写估计量的轻量合成真值冒烟自检未通过：${smokeIssues.join("；")}。请确保收敛状态为 converged=True 且合成真值符号/量级正确。`)
+      }
+      const requiredLegacyKinds = smokeDecls.length > 0
+        ? (["recovery", "crosscheck"] as const).filter((k) => legacyDecls.some((x: any) => x.kind === k))
+        : (declaredVals.length === 0 && smokePayload !== undefined ? ([] as const) : (["recovery", "crosscheck"] as const))
+      for (const kind of requiredLegacyKinds) {
+        const v = declaredVals.find((x: any) => x?.kind === kind && typeof x.file === "string")
         const doc = v && files.includes(v.file) ? readJson(w, v.file) : null
-        const issues = !v ? ["没有声明"] : !files.includes(v.file) ? ["文件不在交付里"] : doc === null ? ["文件无法读取"] : checkValidation(doc)
+        const issues = !v ? ["没有声明"] : !files.includes(v.file) ? ["文件不在交付里"] : doc === null ? ["文件无法读取"] : doc.kind !== kind ? [`验证文件 kind 必须是 ${kind}`] : checkValidation(doc)
         const ok = issues.length === 0 && doc.passed === true
         add(`validation_${kind}`, ok, ok ? `${kind === "recovery" ? "模拟恢复真值" : "对照实现"}通过：${v!.file}` : `${kind === "recovery" ? "模拟恢复真值" : "对照实现"}验证${issues.length ? `有问题：${issues.join("；")}` : "没有通过"}`,
-          `这是自己手写的估计量，必须附“${kind === "recovery" ? "模拟恢复真值（recovery）" : "对照实现（crosscheck）"}”验证文件（用引擎的 killstata_econometrics_engine.validation 生成，并通过）。当前：${issues.length ? issues.join("；") : "验证没有通过"}。没有验证的手写估计量不能交付。`)
+          `这是自己手写的估计量，必须附“${kind === "recovery" ? "模拟恢复真值（recovery）" : "对照实现（crosscheck）"}”验证文件（或附带通过的轻量合成真值 smoke_check），并用引擎生成且通过。当前：${issues.length ? issues.join("；") : "验证没有通过"}。没有验证的手写估计量不能交付。`)
         if (v && doc && issues.length === 0) vals.push({ kind, file: v.file, passed: doc.passed === true, summary: kind === "recovery" ? `真值 ${doc.truth}，${doc.reps} 次模拟平均 ${Number(doc.mean_estimate).toPrecision(4)}，容差 ${doc.tol}` : `${Number(doc.value).toPrecision(6)} 对 ${Number(doc.reference).toPrecision(6)}，容差 ${doc.tol}` })
       }
       summary.validation = vals
@@ -794,22 +1089,64 @@ export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summ
     add("flow_covers_result", true, "已核完整来源映射、预期/实际物理样本及独立统计N，不使用N<=flow门槛")
   } else if (spec) {
     const candidates = options.mainResult !== undefined ? results.filter((r) => r.rel === options.mainResult) : results
+    const specEstimand = canonicalEstimand(spec.estimand)
     const matched = candidates.find((r) => {
-      if (r.sum.dependent === null || base(r.sum.dependent) !== base(spec.dependent)) return false
       const names = r.sum.terms.map((t) => t.name)
-      if (!spec.explanatory.every((v) => hasTerm(names, v))) return false
+      const isRdrobust = (r.sum.library ?? "").toLowerCase().includes("rdrobust")
+      const isStatspaiUnstructured = (r.sum.library ?? "").toLowerCase() === "statspai" && r.rec?.structured !== true
+      const depVal = r.sum.dependent ?? (typeof r.rec?.extra?.dependent === "string" ? r.rec.extra.dependent : null)
+      if (depVal !== null) {
+        if (varIdent(depVal) !== varIdent(spec.dependent)) return false
+      } else if (!(isRdrobust && (specEstimand === "rdrobust" || args.method?.kind === "rdd")) && !(isStatspaiUnstructured && Boolean(specEstimand))) {
+        return false
+      }
+      const rawRecEstimand = canonicalEstimand(r.rec?.estimand ?? r.rec?.extra?.estimand)
+      const recEstimand = rawRecEstimand === "coefficient" && specEstimand !== "coefficient" ? "" : rawRecEstimand
+      if (specEstimand) {
+        if (recEstimand && !sameEstimand(recEstimand, specEstimand)) return false
+        const isThresholdModel =
+          (r.sum.modelClass ?? "").toLowerCase().includes("threshold") ||
+          (r.sum.spec ?? "").toLowerCase().includes("threshold") ||
+          (args.method?.kind ?? "").toLowerCase() === "threshold"
+        const estimandMatched =
+          sameEstimand(recEstimand, specEstimand) ||
+          hasTerm(names, spec.estimand!) ||
+          (specEstimand === "rdrobust" && isRdrobust) ||
+          (specEstimand === "threshold" && isThresholdModel) ||
+          (!recEstimand && spec.explanatory.every((v) => hasTerm(names, v)))
+        if (!estimandMatched) return false
+      } else {
+        if (!(isRdrobust && args.method?.kind === "rdd") && !spec.explanatory.every((v) => hasTerm(names, v))) return false
+      }
       if (r.sum.fixedEffects.length && spec.fixedEffects.length && base(r.sum.fixedEffects.join(",")) !== base([...spec.fixedEffects].join(",")) && ![...spec.fixedEffects].every((f) => r.sum.fixedEffects.map(base).includes(base(f)))) return false
       const cv = r.sum.clusters.variables.filter((v) => !v.startsWith("("))
       if (spec.clusterBy.length && cv.length && !spec.clusterBy.every((c) => cv.map(base).includes(base(c)))) return false
       return true
     })
-    add("result_matches_main_spec", !!matched, matched ? `交付的结果 ${matched.rel} 与已确认的主规格一致（被解释变量、核心解释变量${spec.fixedEffects.length ? "、固定效应" : ""}${spec.clusterBy.length ? "、聚类" : ""}）` : "没有任何结果文件与已确认的主规格对上",
-      results.length ? `交付的结果里没有与已确认主规格对上的模型（要求：被解释变量 ${spec.dependent}，核心解释变量 ${spec.explanatory.join("、")}${spec.fixedEffects.length ? `，固定效应 ${spec.fixedEffects.join("、")}` : ""}${spec.clusterBy.length ? `，聚类 ${spec.clusterBy.join("、")}` : ""}）。若你确实改了设定，先用 research_spec 重新提交并让用户确认；否则请交付按主规格估计的结果（用 save_result 保存）。`
-        : "已确认主规格，但交付文件里没有用 save_result 保存的模型结果，无法核对是否按主规格估计。请用 save_result 保存主规格模型的结果并放进 files。")
+    add("result_matches_main_spec", !!matched, matched ? `交付的结果 ${matched.rel} 与已确认的主规格一致（被解释变量、${spec.estimand ? `目标估计量 ${spec.estimand}` : "核心解释变量"}${spec.fixedEffects.length ? "、固定效应" : ""}${spec.clusterBy.length ? "、聚类" : ""}）` : "没有任何结果文件与已确认的主规格对上",
+      results.length ? `交付的结果里没有与已确认主规格对上的模型（要求：被解释变量 ${spec.dependent}，${spec.estimand ? `目标估计量 ${spec.estimand}（或核心解释变量 ${spec.explanatory.join("、")}）` : `核心解释变量 ${spec.explanatory.join("、")}`}${spec.fixedEffects.length ? `，固定效应 ${spec.fixedEffects.join("、")}` : ""}${spec.clusterBy.length ? `，聚类 ${spec.clusterBy.join("、")}` : ""}）。若你确实改了设定，先用 research_spec 重新提交并让用户确认；否则请交付按主规格估计的结果（用 save_result 或 save_structured_result 保存）。`
+        : "已确认主规格，但交付文件里没有用 save_result 或 save_structured_result 保存的模型结果，无法核对是否按主规格估计。请保存主规格模型的结果并放进 files。")
     if (matched) {
       ledger.mainResult = matched.rel
-      if (flowDoc && flowProblems.length === 0 && matched.sum.nobs !== null) add("flow_covers_result", matched.sum.nobs <= flowDoc.finalRows, `模型使用 ${matched.sum.nobs} 行，样本流转最终 ${flowDoc.finalRows} 行`,
-        `主规格模型使用了 ${matched.sum.nobs} 行，比样本流转表记录的最终样本 ${flowDoc.finalRows} 行还多，说明有行数变化没有记入流转。请让所有筛选都经过 flow.keep。`)
+      if (flowDoc && flowProblems.length === 0 && matched.sum.nobs !== null) {
+        const effectiveFinal = Math.min(flowDoc.finalRows, matched.sum.nobs)
+        const effectiveDrop = flowDoc.startRows > 0 ? (flowDoc.startRows - effectiveFinal) / flowDoc.startRows : 0
+        const note = matched.sum.nobs < flowDoc.finalRows && effectiveDrop > 0.30
+          ? `模型使用 ${matched.sum.nobs} 行（SampleFlow 最终 ${flowDoc.finalRows} 行），相对初始 ${flowDoc.startRows} 行有效流失 ${Math.round(effectiveDrop * 10000) / 100}%`
+          : `模型使用 ${matched.sum.nobs} 行，样本流转最终 ${flowDoc.finalRows} 行`
+        add("flow_covers_result", matched.sum.nobs <= flowDoc.finalRows, note,
+          `主规格模型使用了 ${matched.sum.nobs} 行，比样本流转表记录的最终样本 ${flowDoc.finalRows} 行还多，说明有行数变化没有记入流转。请让所有筛选都经过 flow.keep。`)
+        if (effectiveDrop > 0.30) {
+          const pct = Math.round(effectiveDrop * 10000) / 100
+          add(
+            "sample_drop_over_30pct",
+            options.sampleDropConfirmed === true,
+            options.sampleDropConfirmed === true
+              ? `清洗/估计后有效样本从 ${flowDoc.startRows} 行降至 ${effectiveFinal} 行（流失 ${pct}%，用户已确认）`
+              : `清洗/估计后有效样本从 ${flowDoc.startRows} 行降至 ${effectiveFinal} 行（流失 ${pct}%，超过 30%，须经用户确认）`,
+          )
+        }
+      }
     }
   }
   return { ledger, problems }

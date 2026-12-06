@@ -1,0 +1,36 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b29_weak_iv_ar_tworays",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-synth",
+  "split": "core",
+  "canary": true,
+  "title": "极弱工具变量 Anderson-Rubin 99% 双射线无界弱识别稳健置信集构造",
+  "methods": [
+    "weak_iv",
+    "anderson_rubin_ci",
+    "iv_2sls"
+  ],
+  "task_kind": "confidence_set",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "weak_iv_tworays.csv",
+      "path": "datasets/public-synth/weak_iv_tworays.csv",
+      "sha256": "99d7053bd9fe4e5c00b465ad79f3165e0129ce046d5dc1a71c89dc827d8d26c0",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_b29_weak_iv_ar_tworays/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

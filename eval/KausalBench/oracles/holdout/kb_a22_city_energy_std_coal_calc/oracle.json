@@ -1,0 +1,54 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_a22_city_energy_std_coal_calc",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 4513,
+    "nobs_tolerance": 0,
+    "clusters": 283
+  },
+  "targets": [
+    {
+      "name": "ln_gdp",
+      "metric": "coef",
+      "value": 0.5250821024496084,
+      "se": 0.09952677519660283,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "std_coal_conversion_verified",
+    "cluster_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "raw_physical_sum_no_std_coal",
+      "label": "未乘折标准煤物理系数直接将电/气/液化石油气实物量相加",
+      "metric": "coef",
+      "target_name": "ln_gdp",
+      "naive_value": 0.5630986660599514,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "pooled_ols_no_fe",
+      "label": "未控制城市与年度双向固定效应直接做混合 OLS",
+      "metric": "coef",
+      "target_name": "ln_gdp",
+      "naive_value": 1.0127427748488502,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 1.1102230246251565e-16,
+    "max_rel_diff": 2.1143798644931023e-16
+  }
+}

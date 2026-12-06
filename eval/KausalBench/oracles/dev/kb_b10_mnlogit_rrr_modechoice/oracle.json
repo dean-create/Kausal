@@ -1,0 +1,49 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b10_mnlogit_rrr_modechoice",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 210,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "hinc_mode4_rrr",
+      "metric": "rrr",
+      "value": 0.9964624786668368,
+      "se": 0.010268286943989324,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "mnlogit_base_category",
+    "rrr_exponentiation"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "raw_log_odds_instead_of_rrr",
+      "label": "未对多项 Logit 系数取指数而直接汇报原始 log-odds 系数",
+      "metric": "rrr",
+      "target_name": "hinc_mode4_rrr",
+      "column_slot": null,
+      "naive_value": -0.0035437931572640836,
+      "match_abs_tol": 0.01,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.MNLogit",
+    "impl_b": "scipy_bfgs_multinomial_softmax_mle",
+    "max_abs_diff": 3.602551590375924e-11,
+    "max_rel_diff": 4.769055411596373e-11
+  }
+}

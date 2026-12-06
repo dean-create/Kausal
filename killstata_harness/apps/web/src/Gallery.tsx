@@ -9,17 +9,20 @@ import type {
   DataQualityGateSummary,
   Delivery,
   DiagnosticsView as DiagnosticsData,
+  DynamicHarnessSnapshot,
   Interaction,
   PendingValidator,
   SavedResult,
+  TurnTelemetry,
 } from "../../../packages/contract/src"
 import { ArFResultView } from "./components/ArFResultView"
 import { DeliveryPanelCard } from "./components/Canvas"
 import { DataDictionary } from "./components/DataDictionary"
 import { DataProfileView } from "./components/DataProfile"
 import { DiagnosticsView } from "./components/Diagnostics"
+import { DynamicHarnessCard } from "./components/DynamicHarnessCard"
 import { InteractionCard } from "./components/Interaction"
-import { DecisionLine, ItemView, NoticeBar, StepGroup, StoppedMark, ThinkingLine, UndeliveredNote } from "./components/Items"
+import { DecisionCard, DecisionLine, ItemView, NoticeBar, StepGroup, StoppedMark, ThinkingLine, UndeliveredNote } from "./components/Items"
 import { CoefPlot, ResultCard, ResultsCompare } from "./components/Results"
 import { WorkflowAuditCard } from "./components/WorkflowHealth"
 import type { Item } from "./store"
@@ -34,7 +37,19 @@ const run = (command: string, o: Partial<Item> = {}): Item => ({ id: id(), type:
 
 const EN = "The user wants a brief analysis plan, no execution. But I need to look at the data first (read-only allowed). Both input and output dirs are empty. So no data provided yet. I should tell the user and ask for data / key questions. Do not fabricate results."
 const LONG = Array.from({ length: 60 }, (_, i) => `row ${String(i + 1).padStart(3, "0")}  ${(Math.sin(i) * 100).toFixed(4)}  ${(Math.cos(i) * 100).toFixed(4)}`).join("\n")
-const MD = "## 结果概览\n\n基准回归里处理变量的系数为 **0.123**，标准误按城市聚类。\n\n| 变量 | 系数 | 标准误 |\n|---|---:|---:|\n| treat | 0.123 | 0.050 |\n| size | 0.020 | 0.010 |\n\n- 样本 9545，城市 280 个\n- 固定效应：城市、年份\n\n```python\nm = pf.feols('y ~ treat + size | city + year', data=df, vcov={'CRV1': 'city'})\n```\n\n行内 `save_result(m)` 与一段较长的说明文字，用来检查换行、行距和代码块在窄屏下的表现，不应出现横向滚动条。"
+const MD = "## 结果概览\n\n基准回归里处理变量的系数为 **0.123**，单期成本约 $100/人，标准误按城市聚类。平均处理效应定义为 $ATT = \\frac{1}{N_1}\\sum (Y_{i1} - Y_{i0})$。\n\n$$Y_{it} = \\alpha_i + \\lambda_t + \\beta D_{it} + \\varepsilon_{it}$$\n\n| 变量 | 系数 | 标准误 |\n|---|---:|---:|\n| treat | 0.123 | 0.050 |\n| size | 0.020 | 0.010 |\n\n- 样本 9545，城市 280 个\n- 固定效应：城市、年份\n\n```python\nm = pf.feols('y ~ treat + size | city + year', data=df, vcov={'CRV1': 'city'})\n```\n\n行内 `save_result(m)` 与一段较长的说明文字，用来检查换行、行距和代码块在窄屏下的表现，不应出现横向滚动条。"
+const galleryTelemetry: TurnTelemetry = {
+  turnId: "t1",
+  phase: "ended",
+  elapsedMs: 1420,
+  activeMs: 1420,
+  waitingMs: 0,
+  inputTokens: 320,
+  outputTokens: 48,
+  totalTokens: 368,
+  cachedInputTokens: 0,
+  source: "provider_reported",
+}
 
 const result = (o: Partial<SavedResult["summary"]> = {}, extra: Partial<SavedResult> = {}): SavedResult => ({ id: id(), threadId: "g", turnId: "t1", path: "res/m1.json", modifiedAt: 1, ...extra,
   summary: { label: "基准", library: "pyfixest", modelClass: "Feols", dependent: "y", vcovType: "CRV1", nobs: 9545, clusters: { variables: ["city"], counts: { city: 280 } }, fixedEffects: ["city", "year"], termCount: 2,
@@ -164,6 +179,9 @@ function deliveryExample(mismatch = false): Delivery {
     summary: mismatch ? "入口脚本包含时间随机数，干净目录重跑与原输出字节不一致。" : "双向固定效应基准回归，包含结果表、图表与复现脚本。",
     createdAt: 1700000000000,
     verification: "unverified",
+    provenance: mismatch ? "script_reproduced" : "managed",
+    credibilityTier: mismatch ? "L3" : "L1",
+    credibilityLabel: mismatch ? "前沿手写代码 · 已通过重放与数值健全性自检 · 建议人工复核算法实现" : "跨实现核验级 · NumPy/SciPy 独立复算一致",
     entrypoint: "run.py",
     inputs: [{ path: "panel.csv", size: 4096, sha256: "a".repeat(64) }],
     files: [
@@ -219,6 +237,101 @@ function deliveryExample(mismatch = false): Delivery {
   }
 }
 
+const specQuestion: Interaction = {
+  id: id(),
+  threadId: "g",
+  turnId: "t1",
+  kind: "question",
+  questions: [{
+    id: "spec",
+    header: "确认主规格",
+    question: "请确认这次要估计的主规格。",
+    isOther: true,
+    options: [
+      { label: "确认，按此规格执行", description: "按这张卡估计和交付" },
+      { label: "需要修改", description: "在下面写明要改什么" },
+    ],
+    card: {
+      title: "主规格卡",
+      rows: [
+        { label: "被解释变量", value: "y" },
+        { label: "核心解释变量", value: '["treat"]' },
+        { label: "控制变量", value: '["size", "age"]' },
+        { label: "样本范围", value: "2015-2022 年规模以上工业企业平衡面板" },
+        { label: "固定效应", value: '["firm_id", "year"]' },
+        { label: "推断方式", value: "企业层面聚类稳健标准误（聚类：[\"firm_id\"]）" },
+        { label: "识别假设", value: "多期交错双重差分平行趋势与无预期效应" },
+        { label: "目标估计量", value: "ATT" },
+        { label: "⚠️ 高样本流失预警", value: "清洗/筛选后样本流失达 36.2%（1000 → 638 行），超过 30% 阈值。" },
+      ],
+    },
+  }],
+}
+
+const packageQuestion: Interaction = {
+  id: id(),
+  threadId: "g",
+  turnId: "t1",
+  kind: "question",
+  questions: [{
+    id: "approve_packages",
+    header: "安装 Python 扩展包",
+    question: "以下扩展包将通过二进制 wheel 安装到当前工作区隔离目录 pydeps/：",
+    isOther: false,
+    options: [
+      { label: "批准安装", description: "仅以 wheel 方式安装到工作区隔离目录" },
+      { label: "拒绝安装", description: "不下载、不安装任何外部依赖" },
+    ],
+    card: {
+      title: "Python 扩展包安装申请",
+      rows: [
+        { label: "目标包", value: "stat_addon==0.9.0, linearmodels==6.0" },
+        { label: "软件源", value: "PyPI / 清华 TUNA" },
+        { label: "隔离方式", value: "--only-binary=:all: → 工作区扩展目录" },
+      ],
+    },
+  }],
+}
+
+const dynamicHarnessExample: DynamicHarnessSnapshot = {
+  schema: "killstata_dynamic_harness",
+  version: 1,
+  workspaceId: "gallery",
+  threadId: "g",
+  workflowStage: "estimation",
+  contextStage: "modeling_diagnostics",
+  profile: "free",
+  shellAllowed: true,
+  grantsExecution: false,
+  skills: ["did", "panel-fe", "research-workflow"],
+  basis: ["staggered_treatment", "few_clusters"],
+  rationale: "检测到多期交错处理与企业面板，已自动挂载交错 DID 与平行趋势校验路由。",
+  prunedSections: ["raw_preview_rows", "reference_full_text"],
+  injectedSections: ["main_spec", "results_summary"],
+  tokenBudget: {
+    targetMinTokens: 300000,
+    targetMaxTokens: 800000,
+    estimatedContextTokens: 4200,
+    prunedBytes: 18400,
+    totalPromptChars: 16800,
+    withinHealthyWindow: true,
+  },
+  pendingValidators: [
+    { id: "v-staggered", kind: "method_diagnostic", label: "交错 DID 负权重与异质性稳健核验", status: "warning", detail: "建议补充 Sun & Abraham 或 Callaway & Sant'Anna 估计对照" },
+  ],
+  activeRecipes: [
+    {
+      packageId: "recipe-csmar-did",
+      name: "CSMAR 面板清洗与基准 DID 配方",
+      contentHash: "a".repeat(64),
+      tags: ["did", "cleaning"],
+      parameterOverrides: { start_year: 2015 },
+      grantsExecution: false,
+    },
+  ],
+  triggeredSignals: ["trait:staggered_treatment", "trait:few_clusters"],
+}
+
 const q = (over: Partial<Interaction> = {}): Interaction => ({ id: id(), threadId: "g", turnId: "t1", kind: "question", questions: [{ id: "q1", header: "处理分配", question: "两种学习方法是随机分配的，还是学生/班级自选的？", isOther: true,
   options: [{ label: "随机分配（推荐）", description: "可直接比较组间差异，因果解释最强。" }, { label: "自行选择", description: "存在自选择，需要倾向得分匹配或工具变量。" }, { label: "按班级整群分配", description: "处理发生在班级层面，需整群随机设计。" }] }], ...over } as Interaction)
 
@@ -256,7 +369,7 @@ export default function Gallery() {
       <Block title="用户与回答">
         <ItemView item={user("检查这份数据的面板结构和缺失情况")} />
         <ItemView item={user("补充：主角改成一只狗。", { steer: true })} />
-        <ItemView item={say(MD)} />
+        <ItemView item={say(MD)} telemetry={galleryTelemetry} />
         <ItemView item={say("正在写回答，这一句还没有写完")} live />
         <ItemView item={{ id: id(), type: "contextCompaction", turnId: "t1" }} />
         <ThinkingLine />
@@ -272,13 +385,20 @@ export default function Gallery() {
         <StepGroup live={false} items={[run(`python -c "import pyfixest"`, { status: "failed", exitCode: 1, aggregatedOutput: `Traceback (most recent call last):\n  File "${WS}/outputs/run.py", line 3, in <module>\n    import pyfixest\n  File "/Users/user/.killstata-harness/runtime/venv/lib/python3.12/site-packages/pyfixest/__init__.py", line 1\nImportError: boom\n` })]} />
       </Block>
 
-      <Block title="提问与审批" note="模型提问 / 命令审批 / 联网审批 / 文件修改审批">
+      <Block title="提问与审批" note="模型提问 / 主规格卡 / 扩展包审批 / 命令与权限审批">
         <InteractionCard i={q()} />
         <InteractionCard i={q({ questions: [{ id: "a", header: "确认", question: "要按省份聚类吗？", isOther: false, options: [{ label: "是", description: "" }, { label: "否", description: "" }] }, { id: "b", header: "样本", question: "是否剔除缺失值超过 30% 的城市？", isOther: true, options: [] }] } as any)} />
+        <InteractionCard i={specQuestion} />
+        <InteractionCard i={packageQuestion} />
         <InteractionCard i={{ id: id(), threadId: "g", turnId: "t1", kind: "command", command: "python run.py", cwd: `${WS}/outputs`, reason: "需要在沙箱外读取数据库", network: false }} />
         <InteractionCard i={{ id: id(), threadId: "g", turnId: "t1", kind: "command", command: "pip download pyfixest", reason: "安装依赖需要联网", network: true }} />
+        <InteractionCard i={{ id: id(), threadId: "g", turnId: "t1", kind: "permissions", reason: "申请额外只读目录访问权限", detail: JSON.stringify({ readDirs: [`${WS}/inputs`], network: false }) }} />
         <InteractionCard i={{ id: id(), threadId: "g", turnId: "t1", kind: "fileChange", reason: "需要修改 run.py" }} />
         <DecisionLine question="两种学习方法是随机分配的吗？" answer="随机分配（推荐）" />
+        <DecisionCard decisions={[
+          { batchId: "g-batch", header: "识别策略", question: "基准回归优先采用哪种设定？", answer: "双向固定效应（TWFE）", options: [{ label: "双向固定效应（TWFE）", description: "控制个体与年份固定效应，按城市聚类" }, { label: "交错 DID 稳健估计", description: "避免多期处理异质性负权重偏差" }], at: 0 },
+          { batchId: "g-batch", header: "样本范围", question: "是否剔除缺失率超过 30% 的城市？", answer: "保留全样本并在稳健性中对比", options: [{ label: "直接剔除", description: "构建严格平衡面板" }, { label: "保留全样本并在稳健性中对比", description: "同时报告删样前后差异" }], at: 0 },
+        ]} />
       </Block>
 
       <Block title="方案" note="最新（可执行）/ 已过期（只读）">
@@ -299,8 +419,25 @@ export default function Gallery() {
         </div>
       </Block>
 
-      <Block title="提示与标记" note="警告 / 重试中 / 失败 / 未交付 / 已停止">
-        <NoticeBar level="warning" message="模型服务暂时没有响应，正在自动重试（1/5）" onClose={() => {}} />
+      <Block title="提示与标记" note="警告 / 重试中 / 余额不足 / 断网恢复 / 失败 / 未交付 / 已停止">
+        <NoticeBar level="warning" message="模型服务暂时没有响应，正在自动重试（1/5）" retrying onClose={() => {}} />
+        <NoticeBar
+          level="error"
+          message="DeepSeek 账户余额不足。"
+          meta={{ category: "insufficient_balance", title: "DeepSeek 账户余额不足", detail: "当前模型服务额度已用尽，请切换其他可用模型，或前往模型设置更换密钥。", providerId: "deepseek", providerName: "DeepSeek", retryable: false }}
+          action={{ label: "切换模型", run: () => {} }}
+          secondaryAction={{ label: "模型设置", run: () => {} }}
+          onClose={() => {}}
+        />
+        <NoticeBar
+          level="error"
+          message="无法连接模型服务。"
+          meta={{ category: "network_unreachable", title: "无法连接模型服务（网络或代理异常）", detail: "本机数据与已有结果安全保留。请检查网络连接或代理设置，联网恢复后点“重试”或切换本地模型。", retryable: true }}
+          networkRestored
+          action={{ label: "重试", run: () => {} }}
+          secondaryAction={{ label: "切换模型", run: () => {} }}
+          onClose={() => {}}
+        />
         <NoticeBar level="error" message="模型服务出错，自动重试后仍然失败。可以稍后点“重试”，或在模型设置里测试连接。" action={{ label: "重试", run: () => {} }} onClose={() => {}} />
         <NoticeBar level="error" message="模型密钥无效或已过期（401），请在模型设置里更新。" onClose={() => {}} />
         <UndeliveredNote />
@@ -325,9 +462,10 @@ export default function Gallery() {
         <DeliveryPanelCard ws="gallery" d={deliveryExample(true)} staticView />
       </Block>
 
-      <Block title="研究体检与门禁" note="门禁阻断 + 待核验去重 / 门禁通过">
+      <Block title="研究体检与门禁" note="门禁阻断 + 待核验去重 / 门禁通过 / 自动方法校验">
         <WorkflowAuditCard gate={blockedGateExample} validators={validatorsExample} />
         <WorkflowAuditCard gate={passedGateExample} validators={[]} />
+        <DynamicHarnessCard deliveries={[deliveryExample(false)]} snapshot={dynamicHarnessExample} />
       </Block>
 
       <Block title="AR-F置信集" note="过程声明 / 未核对来源 / 完整集合形态">

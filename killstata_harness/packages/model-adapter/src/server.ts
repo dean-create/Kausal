@@ -13,7 +13,7 @@ export type ModelProtocol = import("../../contract/src").ModelProtocol
 export type ReasoningEffort = import("../../contract/src").ReasoningEffort
 export type ReasoningDialect = import("../../contract/src").ReasoningDialect
 export type ResolveContext = { threadId: string | null; turnId: string | null }
-export type Upstream = { baseURL: string; apiKey?: string; model?: string; imageInput?: boolean; maxTokensField?: "max_tokens" | "max_completion_tokens"; extraBody?: Record<string, unknown>; protocol?: ModelProtocol; reasoningEffort?: ReasoningEffort | null; reasoningDialect?: ReasoningDialect }
+export type Upstream = { baseURL: string; apiKey?: string; model?: string; imageInput?: boolean; maxTokensField?: "max_tokens" | "max_completion_tokens"; maxOutputTokens?: number | null; extraBody?: Record<string, unknown>; protocol?: ModelProtocol; reasoningEffort?: ReasoningEffort | null; reasoningDialect?: ReasoningDialect }
 export type ProbeWireObserver = { sent(meta: UpstreamRequestMeta, encodedChat: string): void; finished(meta: UpstreamRequestMeta, terminal: UpstreamTerminal): void }
 export type AdapterOptions = {
   /** 只有可信实验runner注入；普通产品请求没有实验额度控制。 */
@@ -32,6 +32,21 @@ export type AdapterOptions = {
 
 const err = (status: number, message: string, type = "adapter_error") =>
   Response.json({ error: { message, type, code: type } }, { status })
+
+function extractFallbackMaxTokens(errorText: string, sentCap: number): number | null {
+  if (!Number.isSafeInteger(sentCap) || sentCap <= 1) return null
+  const looksLikeMaxTokenLimit =
+    /(?:max_tokens|max_completion_tokens|max_output_tokens)[^\n]{0,120}(?:exceed|greater|<=|less than|maximum|at most|too large|must be|range|limit)/i.test(errorText) ||
+    /(?:exceed|maximum|limit)[^\n]{0,120}(?:max_tokens|max_completion_tokens|max_output_tokens)/i.test(errorText)
+  if (!looksLikeMaxTokenLimit) return null
+  const rangeMatch = /(?:\[|\bfrom\b|\bbetween\b)\s*\d+\s*(?:,|-|\.\.|and|to)\s*(\d{1,7})\b/i.exec(errorText)
+  const strictLessMatch = /\bless than\s+(?!or\s+equal\b)(\d{1,7})\b/i.exec(errorText)
+  const capMatch = /(?:<=|at most|less than\s+or\s+equal(?:\s+to)?|max(?:imum)?(?:\s+allowed)?(?:\s*(?:of|is|:))?|limit(?:\s*(?:of|is|:))?)\s*(\d{1,7})\b/i.exec(errorText)
+  const parsed = strictLessMatch ? Number(strictLessMatch[1]) - 1 : Number(capMatch?.[1] ?? rangeMatch?.[1] ?? NaN)
+  if (Number.isSafeInteger(parsed) && parsed >= 1 && parsed < sentCap) return parsed
+  const halved = Math.min(4096, Math.floor(sentCap / 2))
+  return halved >= 1 && halved < sentCap ? halved : Math.max(1, sentCap - 1)
+}
 
 function notifyProbe(callback: () => unknown) {
   try {
@@ -79,8 +94,8 @@ export function startAdapter(o: AdapterOptions) {
       let translated
       try {
         translated = isAnthropic
-          ? toAnthropicRequest(body, { model: up.model, imageInput: up.imageInput, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect, defaultMaxTokens: o.accounting?.maxOutputTokens, signatureScope })
-          : toChatRequest(body, { model: up.model, imageInput: up.imageInput, maxTokensField: up.maxTokensField, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect })
+          ? toAnthropicRequest(body, { model: up.model, imageInput: up.imageInput, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect, maxOutputTokens: o.accounting ? undefined : up.maxOutputTokens, defaultMaxTokens: o.accounting?.maxOutputTokens, signatureScope })
+          : toChatRequest(body, { model: up.model, imageInput: up.imageInput, maxTokensField: up.maxTokensField, maxOutputTokens: o.accounting ? undefined : up.maxOutputTokens, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect })
       } catch (e) {
         if (e instanceof AdapterRequestError) return err(400, e.message, "invalid_request")
         throw e
@@ -136,27 +151,67 @@ export function startAdapter(o: AdapterOptions) {
       const disconnected = () => { abort.abort(); void terminal({ outcome: "unknown", reason: "request_aborted" }).catch(() => {}) }
       req.signal.addEventListener("abort", disconnected, { once: true })
       if (req.signal.aborted) disconnected()
-      const safeError = (text: string) => text.replaceAll(key, "[已脱敏]")
+      const safeError = (text: string) =>
+        text
+          .replaceAll(key, "[已脱敏]")
+          .replace(/\bBearer\s+\S+/gi, "Bearer [已脱敏]")
+          .replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, "[已脱敏]")
       if (!targetCurrent()) {
         req.signal.removeEventListener("abort", disconnected)
         try { await terminal({ outcome: "unknown", reason: "target_changed_before_fetch" }) } catch { return err(409, "实验预算结算失败，已停止新增实验请求。", "experiment_budget_blocked") }
         return targetChanged()
       }
       let upstream: Response | Error
-      try {
-        let pending: Promise<Response>
+      const endpointURL = isAnthropic ? anthropicMessagesURL(up.baseURL) : up.baseURL.replace(/\/$/, "") + "/chat/completions"
+      const upstreamHeaders: Record<string, string> = isAnthropic
+        ? { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }
+        : { "content-type": "application/json", authorization: `Bearer ${key}` }
+      const connectTimeoutRaw = Number(process.env.KAUSAL_UPSTREAM_CONNECT_TIMEOUT_MS ?? 30_000)
+      const connectTimeoutMs = Number.isFinite(connectTimeoutRaw) && connectTimeoutRaw >= 1000 ? connectTimeoutRaw : 30_000
+      const fetchWithConnectTimeout = async (bodyStr: string): Promise<Response> => {
+        const timer = setTimeout(() => { if (!abort.signal.aborted) abort.abort(new Error("upstream_connect_timeout")) }, connectTimeoutMs)
         try {
-          const endpointURL = isAnthropic ? anthropicMessagesURL(up.baseURL) : up.baseURL.replace(/\/$/, "") + "/chat/completions"
-          const upstreamHeaders: Record<string, string> = isAnthropic
-            ? { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }
-            : { "content-type": "application/json", authorization: `Bearer ${key}` }
-          pending = doFetch(endpointURL, {
-            method: "POST", headers: upstreamHeaders,
-            body: encoded, signal: abort.signal, ...(policy ? { redirect: "manual" as const } : {}),
-          })
-        } finally { notifyProbe(() => o.probeObserve?.sent({ ...meta }, encoded)) }
-        upstream = await pending
+          let pending: Promise<Response>
+          try {
+            pending = doFetch(endpointURL, {
+              method: "POST", headers: upstreamHeaders,
+              body: bodyStr, signal: abort.signal, ...(policy ? { redirect: "manual" as const } : {}),
+            })
+          } finally { notifyProbe(() => o.probeObserve?.sent({ ...meta }, bodyStr)) }
+          return await pending
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+      try {
+        upstream = await fetchWithConnectTimeout(encoded)
       } catch (error) { upstream = error instanceof Error ? error : new Error("上游请求失败") }
+      if (!(upstream instanceof Error) && !policy && upstream.status === 400 && !req.signal.aborted && !abort.signal.aborted) {
+        const sentCap = translated.chat[field]
+        const firstText = await upstream.text().catch(() => "")
+        const fallbackCap = typeof sentCap === "number" ? extractFallbackMaxTokens(firstText, sentCap) : null
+        if (fallbackCap !== null) {
+          if (!targetCurrent()) {
+            req.signal.removeEventListener("abort", disconnected)
+            try { await terminal({ outcome: "unknown", reason: "target_changed_before_retry" }) } catch { return err(409, "实验预算结算失败，已停止新增实验请求。", "experiment_budget_blocked") }
+            return targetChanged()
+          }
+          translated.chat[field] = fallbackCap
+          const retryEncoded = JSON.stringify(translated.chat)
+          try {
+            let retryPending: Promise<Response>
+            try {
+              retryPending = doFetch(endpointURL, {
+                method: "POST", headers: upstreamHeaders,
+                body: retryEncoded, signal: abort.signal,
+              })
+            } finally { notifyProbe(() => o.probeObserve?.sent({ ...meta }, retryEncoded)) }
+            upstream = await retryPending
+          } catch (error) { upstream = error instanceof Error ? error : new Error("上游请求失败") }
+        } else {
+          upstream = new Response(firstText, { status: upstream.status, statusText: upstream.statusText, headers: upstream.headers })
+        }
+      }
       if (upstream instanceof Error) {
         req.signal.removeEventListener("abort", disconnected)
         try { await terminal({ outcome: "unknown", reason: "fetch_failed" }) } catch { return err(409, "实验预算结算失败，已停止新增实验请求。", "experiment_budget_blocked") }

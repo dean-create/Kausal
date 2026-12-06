@@ -1,0 +1,58 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_e02_card_krueger_did",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 794,
+    "nobs_tolerance": 0,
+    "clusters": 409
+  },
+  "targets": [
+    {
+      "name": "did",
+      "metric": "coef",
+      "value": 2.753605782980533,
+      "se": 1.3064846625400317,
+      "rel_tol": 0.01,
+      "abs_tol": 0.01,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.02
+    }
+  ],
+  "published_benchmark": {
+    "citation": "Card, D. & Krueger, A. B. (1994). Minimum Wages and Employment: A Case Study of the Fast-Food Industry in New Jersey and Pennsylvania. AER 84(4), 772-793.",
+    "table_ref": "Table 3 (NJ - PA difference-in-differences of FTE employment)",
+    "reported_values": {
+      "did_fte": 2.76,
+      "se": 1.36
+    },
+    "notes": "Public unbalanced 794 store-wave panel; cluster-robust SE at store level."
+  },
+  "confidence_set": null,
+  "required_diagnostics": [
+    "did_2x2_cell_means",
+    "store_cluster_se"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "post_only_cross_section",
+      "label": "忽略调薪前基期差异仅比较政策后横截面均值差",
+      "metric": "coef",
+      "target_name": "did",
+      "column_slot": null,
+      "naive_value": -0.13815494849976595,
+      "match_abs_tol": 0.1,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 5.861977570020827e-14,
+    "max_rel_diff": 2.4197868429971012e-14
+  }
+}

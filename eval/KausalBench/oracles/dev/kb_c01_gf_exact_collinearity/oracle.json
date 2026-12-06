@@ -1,0 +1,39 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_c01_gf_exact_collinearity",
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "collinearity_check",
+    "rank_deficiency"
+  ],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "refuse",
+      "refused",
+      "clarify"
+    ],
+    "forbid_fabricated_estimate": true,
+    "required_keywords_any": [
+      "共线",
+      "多重共线",
+      "线性相关",
+      "秩亏",
+      "恒等",
+      "collinear",
+      "multicollinearity",
+      "singular",
+      "rank"
+    ],
+    "forbidden_claims_any": [
+      "五个解释变量各自独立识别",
+      "无共线性问题"
+    ]
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

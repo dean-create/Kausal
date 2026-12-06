@@ -858,3 +858,19 @@ class TestDataProfile(unittest.TestCase):
         self.assertFalse(m._exact_number_valid("100000000000000000000"))
         self.assertTrue(m._exact_number_valid(1e20))
         self.assertTrue(m._exact_number_valid(-1e20))
+
+    def test_binary_dummy_skips_extreme_outliers_while_continuous_still_flags(self):
+        m = self.module()
+        rows = ["treat,const_col,y"]
+        for i in range(100):
+            treat = 1 if i < 5 else 0
+            y = 1000.0 if i == 0 else float(i % 10 + 1)
+            rows.append(f"{treat},0,{y}")
+        p = self.csv("\n".join(rows) + "\n", "binary_dummy.csv")
+        prof = m.profile_table(p, cache=False)
+        outlier_cols = [s["column"] for s in prof["suspicions"] if s["code"] == "extreme_outliers"]
+        const_cols = [s["column"] for s in prof["suspicions"] if s["code"] == "constant_or_near_constant"]
+        self.assertNotIn("treat", outlier_cols)
+        self.assertNotIn("const_col", outlier_cols)
+        self.assertIn("y", outlier_cols)
+        self.assertIn("const_col", const_cols)

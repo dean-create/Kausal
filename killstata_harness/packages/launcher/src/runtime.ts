@@ -132,7 +132,7 @@ function runtimeRoot(directory: string) {
 const probe = `import importlib, importlib.metadata as m, json, re, sys
 assert sys.version_info[:2] == (3, 12), 'Python version mismatch'
 requirements = json.loads(sys.argv[1])
-aliases = {'scikit-learn':'sklearn', 'python-docx':'docx'}
+aliases = {'scikit-learn':'sklearn', 'python-docx':'docx', 'charset-normalizer':'charset_normalizer'}
 for name, version in requirements.items():
     assert m.version(name) == version, name + ' version mismatch'
     importlib.import_module(aliases.get(name, name.replace('-', '_')))

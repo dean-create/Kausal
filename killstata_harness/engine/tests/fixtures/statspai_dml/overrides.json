@@ -1,0 +1,45 @@
+{
+  "methods": [
+    {
+      "id": "statspai_dml",
+      "family": "dml",
+      "familyLabel": "双重机器学习",
+      "fn": "dml",
+      "companions": ["dml_diagnostics", "dml_sensitivity"],
+      "label": "双重/去偏机器学习（DML：PLR / IRM / PLIV / IIVM）",
+      "methodKind": "dml",
+      "assumptions": [
+        "条件无混淆（PLR/IRM）或有效工具变量排他性（PLIV/IIVM），且二元处理/工具变量满足重叠支撑条件",
+        "Neyman 正交得分函数与 K 折交叉拟合（cross-fitting）控制高维干扰函数正则化偏误",
+        "干扰项学习器收敛速率乘积满足 n^(-1/2) 条件，确保主参数渐近正态"
+      ],
+      "requiredDiagnostics": ["cross_fitting_stability", "nuisance_r2", "common_support", "sensitivity_to_unobservables"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_dml.py",
+      "preferredImpl": "statspai.dml",
+      "verifier": null,
+      "citation": "Chernozhukov, Chetverikov, Demirer, Duflo, Hansen, Newey & Robins (2018), Econometrics Journal 21(1), C1-C68."
+    },
+    {
+      "id": "statspai_dml_panel",
+      "family": "dml",
+      "familyLabel": "双重机器学习",
+      "fn": "dml_panel",
+      "companions": ["dml_diagnostics"],
+      "label": "面板固定效应双重机器学习（DML-Panel）",
+      "methodKind": "dml",
+      "assumptions": [
+        "严格外生性：给定个体（及时间）固定效应与时变协变量，处理变量与各期误差项正交",
+        "按个体（cluster）划分交叉拟合折，防止同一单元跨期泄露导致过拟合",
+        "个体聚类数充足（建议 >= 30）且处理变量在组内变换后仍保留充分变异"
+      ],
+      "requiredDiagnostics": ["within_info", "cluster_level_matches_assignment", "cross_fitting_stability", "nuisance_r2"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_dml.py",
+      "preferredImpl": "statspai.dml_panel",
+      "verifier": null,
+      "citation": "Clarke & Polselli (2025), Econometrics Journal 29(1), 69-86; Chernozhukov et al. (2018)."
+    }
+  ],
+  "violationTemplates": {}
+}

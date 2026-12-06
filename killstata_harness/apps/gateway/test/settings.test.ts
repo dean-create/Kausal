@@ -84,7 +84,10 @@ describe("凭据存储", () => {
 })
 
 describe("连通测试与模型列表", () => {
-  test("读取 /models：返回模型与图片能力；失败信息脱敏", async () => {
+  test("读取 /models：返回模型与图片能力；失败信息脱敏；拒绝向未保存域名外发已存密钥", async () => {
+    const blocked = await call("POST", "/api/settings/test", { provider: "moonshot", baseURL: "https://evil.example/v1" })
+    expect(blocked.status).toBe(400)
+    await call("PUT", "/api/settings", { provider: "moonshot", model: "kimi-x", baseURL: fakeBase })
     const ok = await call("POST", "/api/settings/test", { provider: "moonshot", baseURL: fakeBase })
     expect(ok.json()).toMatchObject({ ok: true }); expect(ok.json().models[0]).toMatchObject({ id: "m-a", images: true, contextWindow: 131072 }); expect(ok.text).not.toContain(SECRET_FILE)
     await call("PUT", "/api/settings/credentials", { provider: "moonshot", apiKey: "sk-WRONG-KEY-00000000" })
@@ -253,4 +256,243 @@ describe("输入字符校验（model / defaultModel / baseURL 拒绝控制字符
       expect(r.status).toBe(400)
     }
   })
+})
+
+describe("maxOutputTokens 校验、模型上限截断与等待交互期切模", () => {
+  test("maxOutputTokens 边界校验（0/-50/1.5/99999999/'max' -> 400；1 -> 200；null 清空；按 modelInfo.maxOutputTokens 截断）", async () => {
+    for (const bad of [0, -50, 1.5, 99_999_999, "max"]) {
+      expect((await call("PUT", "/api/settings", { maxOutputTokens: bad })).status).toBe(400)
+    }
+    const minOk = await call("PUT", "/api/settings", { maxOutputTokens: 1 })
+    expect(minOk.status).toBe(200)
+    expect(minOk.json().maxOutputTokens).toBe(1)
+
+    const { resolveEffectiveMaxOutputTokens, resolveUpstreamConfig } = await import("../src/settings")
+    expect((await call("PUT", "/api/settings", {
+      provider: "openai",
+      model: "gpt-4o",
+      baseURL: fakeBase,
+      maxOutputTokens: 8192,
+      modelInfo: { contextWindow: 128000, images: true, maxOutputTokens: 4096 },
+    })).status).toBe(200)
+    expect(resolveEffectiveMaxOutputTokens(resolveUpstreamConfig())).toBe(4096)
+
+    const cleared = await call("PUT", "/api/settings", { maxOutputTokens: null })
+    expect(cleared.status).toBe(200)
+    expect(cleared.json().maxOutputTokens ?? null).toBeNull()
+
+    const prevEnvBase = process.env.UPSTREAM_BASE_URL
+    process.env.UPSTREAM_BASE_URL = `${fakeBase}/v1`
+    try {
+      const envOverrideSaved = await call("PUT", "/api/settings", {
+        provider: "anthropic",
+        model: "claude-3-7-sonnet",
+        baseURL: fakeBase,
+        protocol: "anthropic-messages",
+        maxOutputTokens: 2048,
+      })
+      expect(envOverrideSaved.status).toBe(200)
+      expect(envOverrideSaved.json().maxOutputTokens).toBe(2048)
+      expect(resolveEffectiveMaxOutputTokens(resolveUpstreamConfig())).toBe(2048)
+    } finally {
+      if (prevEnvBase === undefined) delete process.env.UPSTREAM_BASE_URL
+      else process.env.UPSTREAM_BASE_URL = prevEnvBase
+    }
+  })
+
+  test("等待交互时支持 PUT /threads/:tid/model 与 PUT /api/settings 即时切模，工具运行中返回 409 turn_in_progress", async () => {
+    await call("PUT", "/api/settings/credentials", { provider: "deepseek", apiKey: SECRET_FILE })
+    await call("PUT", "/api/settings", {
+      provider: "deepseek",
+      model: "deepseek-chat",
+      baseURL: fakeBase,
+      reasoningEffort: "low",
+      maxOutputTokens: 2048,
+    })
+    const tid = (await call("POST", `/api/workspaces/${ws}/threads`)).json().id as string
+
+    let phase = 0
+    let runningEntered = () => {}
+    let releaseRunning = () => {}
+    const runningPromise = new Promise<void>((r) => { runningEntered = r })
+    const runningGate = new Promise<void>((r) => { releaseRunning = r })
+    chatResponder = async () => {
+      phase++
+      if (phase === 1) {
+        return new Response(
+          sse(
+            d({ tool_calls: [{ index: 0, id: "call_ask_switch", type: "function", function: { name: "request_user_input", arguments: JSON.stringify({ questions: [{ id: "q1", header: "确认", question: "继续？", isOther: false, options: [{ label: "是", description: "继续" }] }] }) } }] }),
+            d({}, "tool_calls"),
+            "[DONE]",
+          ),
+          { headers: { "content-type": "text/event-stream" } },
+        )
+      }
+      if (phase === 2) {
+        runningEntered()
+        await runningGate
+        return new Response(sse(d({ content: "切换完成" }), d({}, "stop"), "[DONE]"), { headers: { "content-type": "text/event-stream" } })
+      }
+      return new Response(sse(d({ content: "完成" }), d({}, "stop"), "[DONE]"), { headers: { "content-type": "text/event-stream" } })
+    }
+
+    try {
+      const t = await turn(tid, "等待中切模测试")
+      expect(t.status).toBe(202)
+      const reqEv = await waitFor((e) => e.type === "interaction.requested" && e.interaction?.threadId === tid, t.from)
+      expect(seen.at(-1)!.body.model).toBe("deepseek-chat")
+      expect(seen.at(-1)!.body.max_tokens).toBe(2048)
+
+      const sw = await call("PUT", `/api/workspaces/${ws}/threads/${tid}/model`, {
+        model: "deepseek-reasoner",
+        reasoningEffort: "high",
+        maxOutputTokens: 1024,
+      })
+      expect(sw.status).toBe(200)
+      expect(sw.json()).toMatchObject({ ok: true, model: "deepseek-reasoner", reasoningEffort: "high", maxOutputTokens: 1024 })
+
+      const replyIdx = seen.length
+      expect((await call("POST", `/api/workspaces/${ws}/interactions/${reqEv.interaction.id}`, { kind: "answers", answers: { q1: ["是"] } })).status).toBe(200)
+      await runningPromise
+      const busySw = await call("PUT", `/api/workspaces/${ws}/threads/${tid}/model`, { model: "deepseek-chat" })
+      expect(busySw.status).toBe(409)
+      expect(busySw.json().code).toBe("turn_in_progress")
+
+      releaseRunning()
+      await waitFor((e) => e.type === "turn.completed" && e.threadId === tid, t.from)
+      expect(seen[replyIdx]!.body.model).toBe("deepseek-reasoner")
+      expect(seen[replyIdx]!.body.reasoning_effort).toBe("high")
+      expect(seen[replyIdx]!.body.max_tokens).toBe(1024)
+    } finally {
+      chatResponder = undefined
+    }
+  }, 120000)
+
+  test("并发活跃线程锁旧上游时等待线程切模：旧线程全循环保持原样，完成后同线程下一轮与新线程均持久生效", async () => {
+    await call("PUT", "/api/settings/credentials", { provider: "deepseek", apiKey: SECRET_FILE })
+    await call("PUT", "/api/settings", {
+      provider: "deepseek",
+      model: "deepseek-chat",
+      baseURL: fakeBase,
+      reasoningEffort: "low",
+      maxOutputTokens: 1024,
+    })
+    const t2 = (await call("POST", `/api/workspaces/${ws}/threads`)).json().id as string
+    const t1 = (await call("POST", `/api/workspaces/${ws}/threads`)).json().id as string
+
+    let t1Entered = () => {}
+    let releaseT1 = () => {}
+    const t1EnteredPromise = new Promise<void>((r) => { t1Entered = r })
+    const t1Gate = new Promise<void>((r) => { releaseT1 = r })
+    let t2Step = 0
+    let t1Step = 0
+    const t1Reqs: Array<{ model: string; max_tokens: number; reasoning_effort: string }> = []
+    const t2ResumeReqs: Array<{ model: string; max_tokens: number; reasoning_effort: string }> = []
+
+    chatResponder = async (entry) => {
+      const msgDump = JSON.stringify(entry.body.messages ?? [])
+      if (msgDump.includes("T1_CONCURRENT_LOOP")) {
+        t1Reqs.push({ model: entry.body.model, max_tokens: entry.body.max_tokens, reasoning_effort: entry.body.reasoning_effort })
+        if (t1Step++ === 0) {
+          return new Response(
+            sse(
+              d({ tool_calls: [{ index: 0, id: "call_t1_exec", type: "function", function: { name: "exec_command", arguments: JSON.stringify({ cmd: "echo t1", yield_time_ms: 5000 }) } }] }),
+              d({}, "tool_calls"),
+              "[DONE]",
+            ),
+            { headers: { "content-type": "text/event-stream" } },
+          )
+        }
+        t1Entered()
+        await t1Gate
+        return new Response(sse(d({ content: "T1 完成" }), d({}, "stop"), "[DONE]"), { headers: { "content-type": "text/event-stream" } })
+      }
+      if (msgDump.includes("T2_WAITING_SWITCH")) {
+        if (t2Step++ === 0) {
+          return new Response(
+            sse(
+              d({ tool_calls: [{ index: 0, id: "call_t2_ask", type: "function", function: { name: "request_user_input", arguments: JSON.stringify({ questions: [{ id: "q1", header: "确认", question: "继续？", isOther: false, options: [{ label: "是", description: "继续" }] }] }) } }] }),
+              d({}, "tool_calls"),
+              "[DONE]",
+            ),
+            { headers: { "content-type": "text/event-stream" } },
+          )
+        }
+        t2ResumeReqs.push({ model: entry.body.model, max_tokens: entry.body.max_tokens, reasoning_effort: entry.body.reasoning_effort })
+        return new Response(sse(d({ content: "T2 回复完成" }), d({}, "stop"), "[DONE]"), { headers: { "content-type": "text/event-stream" } })
+      }
+      return new Response(sse(d({ content: "后续回合完成" }), d({}, "stop"), "[DONE]"), { headers: { "content-type": "text/event-stream" } })
+    }
+
+    try {
+      const rT2 = await turn(t2, "T2_WAITING_SWITCH")
+      expect(rT2.status).toBe(202)
+      const reqEv = await waitFor((e) => e.type === "interaction.requested" && e.interaction?.threadId === t2, rT2.from)
+
+      const rT1 = await turn(t1, "T1_CONCURRENT_LOOP")
+      expect(rT1.status).toBe(202)
+      await t1EnteredPromise
+
+      const busyT1 = await call("PUT", `/api/workspaces/${ws}/threads/${t1}/model`, { model: "deepseek-reasoner" })
+      expect(busyT1.status).toBe(409)
+      expect(busyT1.json().code).toBe("turn_in_progress")
+
+      const swT2 = await call("PUT", `/api/workspaces/${ws}/threads/${t2}/model`, {
+        model: "deepseek-reasoner",
+        reasoningEffort: "high",
+        maxOutputTokens: 2048,
+      })
+      expect(swT2.status).toBe(200)
+
+      expect((await call("POST", `/api/workspaces/${ws}/interactions/${reqEv.interaction.id}`, { kind: "answers", answers: { q1: ["是"] } })).status).toBe(200)
+      await waitFor((e) => e.type === "turn.completed" && e.threadId === t2, rT2.from)
+
+      releaseT1()
+      await waitFor((e) => e.type === "turn.completed" && e.threadId === t1, rT1.from)
+
+      expect(t2ResumeReqs).toEqual([{ model: "deepseek-reasoner", max_tokens: 2048, reasoning_effort: "high" }])
+      expect(t1Reqs.length).toBeGreaterThanOrEqual(2)
+      for (const req of t1Reqs) {
+        expect(req).toEqual({ model: "deepseek-chat", max_tokens: 1024, reasoning_effort: "low" })
+      }
+
+      chatResponder = undefined
+      const rT2Next = await turn(t2, "T2 第二轮应保持新模型")
+      expect(rT2Next.status).toBe(202)
+      await waitFor((e) => e.type === "turn.completed" && e.threadId === t2, rT2Next.from)
+      expect(seen.at(-1)!.body).toMatchObject({ model: "deepseek-reasoner", max_tokens: 2048, reasoning_effort: "high" })
+
+      const t3 = (await call("POST", `/api/workspaces/${ws}/threads`)).json().id as string
+      const rT3 = await turn(t3, "T3 新线程应使用新模型")
+      expect(rT3.status).toBe(202)
+      await waitFor((e) => e.type === "turn.completed" && e.threadId === t3, rT3.from)
+      expect(seen.at(-1)!.body).toMatchObject({ model: "deepseek-reasoner", max_tokens: 2048, reasoning_effort: "high" })
+    } finally {
+      chatResponder = undefined
+    }
+  }, 120000)
+
+  test("PUT /threads/:tid/model 对空 tid 或未知 tid 返回 404，不拉起 Codex 也不修改 settings/bindings", async () => {
+    const freshWs = (await call("POST", "/api/workspaces", { name: "未知线程校验" })).json().id as string
+    const settingsFile = path.join(data, "settings.json")
+    const beforeSettings = existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : null
+    const freshBindingsFile = path.join(data, "workspaces", freshWs, "thread-bindings.json")
+    const beforeFreshBindings = existsSync(freshBindingsFile) ? readFileSync(freshBindingsFile, "utf8") : null
+
+    expect((await call("PUT", `/api/workspaces/${freshWs}/threads//model`, { model: "deepseek-reasoner" })).status).toBe(404)
+    const unknownFresh = await call("PUT", `/api/workspaces/${freshWs}/threads/00000000-0000-0000-0000-000000000000/model`, { model: "deepseek-reasoner" })
+    expect(unknownFresh.status).toBe(404)
+    expect(unknownFresh.json().code).toBe("thread_not_found")
+    expect(existsSync(path.join(data, "workspaces", freshWs, "codex-home", "sessions"))).toBe(false)
+    expect(existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : null).toBe(beforeSettings)
+    expect(existsSync(freshBindingsFile) ? readFileSync(freshBindingsFile, "utf8") : null).toBe(beforeFreshBindings)
+
+    const wsBindingsFile = path.join(data, "workspaces", ws, "thread-bindings.json")
+    const beforeWsBindings = existsSync(wsBindingsFile) ? readFileSync(wsBindingsFile, "utf8") : null
+    const unknownExisting = await call("PUT", `/api/workspaces/${ws}/threads/00000000-0000-0000-0000-000000000000/model`, { model: "deepseek-chat" })
+    expect(unknownExisting.status).toBe(404)
+    expect(unknownExisting.json().code).toBe("thread_not_found")
+    expect(existsSync(settingsFile) ? readFileSync(settingsFile, "utf8") : null).toBe(beforeSettings)
+    expect(existsSync(wsBindingsFile) ? readFileSync(wsBindingsFile, "utf8") : null).toBe(beforeWsBindings)
+  }, 60000)
 })

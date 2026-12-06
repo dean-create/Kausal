@@ -348,7 +348,7 @@ def _sample_bundle_for_verify_sample() -> tuple[bytes, bytes]:
         "schema": "killstata_managed_fit_observations",
         "version": 1,
         "library": "pyfixest",
-        "library_version": "0.60.0",
+        "library_version": obs_fit["library_version"],
         "entrypoint": "fit_managed_feols",
         "input": actual,
         "expected": actual,

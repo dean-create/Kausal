@@ -103,7 +103,7 @@ await page.getByLabel("研究问题").fill("")
 await idle(page)
 await page.setViewportSize({ width: 1360, height: 860 })
 await open()
-check("设置窗口有左侧导航：通用、模型", await page.getByRole("navigation", { name: "设置分类" }).getByRole("button").allInnerTexts().then((t) => t.join(",") === "通用,模型"))
+check("设置窗口有左侧导航：通用、模型、期刊排版、项目与数据、方法与环境", await page.getByRole("navigation", { name: "设置分类" }).getByRole("button").allInnerTexts().then((t) => t.join(",") === "通用,模型,期刊排版,项目与数据,方法与环境"))
 check("已配置模型时默认落在“模型”页", (await page.getByRole("dialog", { name: "模型设置" }).count()) === 1)
 await page.getByRole("button", { name: "通用" }).click(); await page.getByRole("dialog", { name: "通用设置" }).waitFor()
 for (const w of ["语言", "外观", "字号大小", "工作步骤展示", "快捷键", "繁忙时的发送行为", "当前版本"]) {
@@ -158,10 +158,10 @@ check("字号超出范围时夹到 20", (await page.evaluate(() => document.docu
 await page.getByLabel("字号大小").fill("16")
 
 // 快捷键：页内切换编辑器（弹窗固定尺寸不变）、Esc 仅取消录制不关弹窗、改绑 Alt+S 真实生效、恢复默认
-const boxBefore = await page.getByRole("dialog").locator(":scope > div").last().boundingBox()
+const boxBefore = await page.getByRole("dialog").boundingBox()
 await page.getByRole("button", { name: "编辑快捷键" }).click()
-await page.getByRole("button", { name: "返回" }).waitFor()
-const boxAfter = await page.getByRole("dialog").locator(":scope > div").last().boundingBox()
+await page.getByRole("button", { name: "返回", exact: true }).waitFor()
+const boxAfter = await page.getByRole("dialog").boundingBox()
 check(
   "点击“编辑快捷键”在右侧页内切换，展示键帽且弹窗尺寸保持不变",
   (await page.getByRole("dialog").locator("kbd").count()) >= 5 &&
@@ -188,7 +188,7 @@ await open()
 await page.getByRole("button", { name: "编辑快捷键" }).click()
 await page.getByRole("button", { name: "恢复默认" }).click()
 check("点击“恢复默认”后按钮禁用", await page.getByRole("button", { name: "恢复默认" }).isDisabled())
-await page.getByRole("button", { name: "返回" }).click()
+await page.getByRole("button", { name: "返回", exact: true }).click()
 
 // 工作步骤展示
 script.push(call("exec_command", { cmd: "echo hello-steps", yield_time_ms: 2000 }), say("## 结果\n\n完成。"))

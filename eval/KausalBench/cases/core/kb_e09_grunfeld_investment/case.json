@@ -1,0 +1,36 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_e09_grunfeld_investment",
+  "legacy_id": null,
+  "module": "E",
+  "data_source": "public-classic",
+  "split": "core",
+  "canary": false,
+  "title": "Grunfeld (1958) 企业投资方程双向固定效应与少聚类推断复现",
+  "methods": [
+    "feols",
+    "crv1",
+    "wild_cluster_bootstrap"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "grunfeld.csv",
+      "path": "datasets/public-classic/grunfeld.csv",
+      "sha256": "45e6892bf942cf2ff61a9fe615b18af86eacbfc863daa9762b958c066b3c8fa7",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_e09_grunfeld_investment/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

@@ -1,5 +1,5 @@
 // 有限执行计划的确认内容；不创建运行、不读取数据、不授予处理或进程权限。
-import { isDataProfileInteger } from "../../../packages/contract/src"
+import { FEOLS_ENGINE_FAMILY, isDataProfileInteger, isSupportedFeolsEngine } from "../../../packages/contract/src"
 import type { FeolsExecutionModel, ExecutionCodeRef, ExecutionPlan, ExecutionPredicate, ExecutionScalar, ExecutionStep, MainSpec, QuestionCard } from "../../../packages/contract/src"
 
 const MAX_PLAN_BYTES = 48 * 1024
@@ -117,8 +117,8 @@ export function parseExecutionPlan(raw: unknown, spec: MainSpec, options?: Parse
   const reads = p.reads.map((v: unknown, i: number) => {
     const where = `execution.reads[${i}]`
     const r = fields(v, ["name", "inputName"], ["name", "inputName"], where), name = alias(r.name, `${where}.name`), inputName = text(r.inputName, `reads[${i}].inputName`, 200)
-    if (inputName !== inputName.trim() || inputName.startsWith(".") || /[\\/\x00-\x1f\x7f]/.test(inputName) || !/\.(csv|tsv|xls|xlsx|xlsm)$/i.test(inputName)) {
-      throw new Error(`${where}.inputName 无效（仅填输入目录内的文件名，不含路径，支持 csv/tsv/xls/xlsx/xlsm）`)
+    if (inputName !== inputName.trim() || inputName.startsWith(".") || /[\\/\x00-\x1f\x7f]/.test(inputName) || !/\.(csv|tsv|xls|xlsx|xlsm|dta|sav|zsav|parquet|pq)$/i.test(inputName)) {
+      throw new Error(`${where}.inputName 无效（仅填输入目录内的文件名，不含路径，支持 csv/tsv/xls/xlsx/xlsm/dta/sav/zsav/parquet）`)
     }
     if (frames.has(name)) throw new Error(`${where}.name 别名 "${name}" 重复`)
     if (inputs.has(inputName)) throw new Error(`${where}.inputName "${sanitizeKey(inputName)}" 不能重复读取同一文件`)
@@ -198,7 +198,12 @@ export function parseExecutionPlan(raw: unknown, spec: MainSpec, options?: Parse
   }
   if (codeRef) return fail("codeRef.model")
   const m = fields(p.model, ["engine", "intercept", "weights", "vcov", "ssc", "fixef_rm", "collin_tol"], ["vcov"], "execution.model")
-  const engine = choice(fallback(m.engine, "pyfixest.feols@0.60.0"), ["pyfixest.feols@0.60.0"] as const, "model.engine")
+  const rawEngine = fallback(m.engine, FEOLS_ENGINE_FAMILY)
+  if (!isSupportedFeolsEngine(rawEngine)) {
+    const got = typeof rawEngine === "string" ? JSON.stringify(sanitizeKey(rawEngine)) : typeof rawEngine
+    throw new Error(`execution.model.engine 无效（收到：${got}；仅允许：${FEOLS_ENGINE_FAMILY} 或 ${FEOLS_ENGINE_FAMILY}@0.60.0–@0.70.x）`)
+  }
+  const engine = rawEngine
   const vcov = choice(m.vcov, ["iid", "hetero", "HC1", "HC2", "HC3", "CRV1", "CRV3"] as const, "model.vcov")
   if (vcov.startsWith("CRV") !== (spec.clusterBy.length > 0)) {
     throw new Error(`execution.model.vcov（${vcov}）与主规格 clusterBy 不一致：使用 CRV1/CRV3 时顶层 clusterBy 不能为空；不聚类时请用 iid、hetero、HC1、HC2 或 HC3`)
@@ -283,7 +288,7 @@ export const executionPlanSchema = schemaObject({
     schemaObject({ kind: enumSchema("method_package"), packageId: { type: "string", pattern: "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$" }, contentHash: { type: "string", pattern: "^[a-f0-9]{64}$" }, selectionRevision: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER } }),
     schemaObject({ kind: enumSchema("workspace_python"), path: { type: "string", maxLength: 300 }, sha256: { type: "string", pattern: "^[a-f0-9]{64}$" }, bytes: { type: "integer", minimum: 1, maximum: 512 * 1024 } }),
   ] },
-  model: { description: "估计器参数（被解释变量/解释变量/固定效应/聚类请直接放在主规格顶层字段，不写在此处）", anyOf: [schemaObject({ engine: { ...enumSchema("pyfixest.feols@0.60.0"), description: "固定为 pyfixest.feols@0.60.0" }, intercept: { type: "boolean" }, weights: { anyOf: [{ type: "null" }, schemaObject({ column: stringSchema, type: enumSchema("aweights", "fweights") })] },
+  model: { description: "估计器参数（被解释变量/解释变量/固定效应/聚类请直接放在主规格顶层字段，不写在此处）", anyOf: [schemaObject({ engine: { ...enumSchema("pyfixest.feols", "pyfixest.feols@0.60.0", "pyfixest.feols@0.70.0"), description: "固定为 pyfixest.feols（或兼容版本标签 @0.60.0 / @0.70.0）" }, intercept: { type: "boolean" }, weights: { anyOf: [{ type: "null" }, schemaObject({ column: stringSchema, type: enumSchema("aweights", "fweights") })] },
     vcov: { ...enumSchema("iid", "hetero", "HC1", "HC2", "HC3", "CRV1", "CRV3"), description: "协方差口径字符串（有 clusterBy 时用 CRV1/CRV3，不聚类用 HC1/iid 等）" }, ssc: schemaObject({ k_adj: { type: "boolean" }, k_fixef: enumSchema("none", "full", "nonnested"), G_adj: { type: "boolean" }, G_df: enumSchema("min", "conventional") }, []), fixef_rm: enumSchema("singleton", "none"), collin_tol: { type: "number" } }, ["vcov"]),
     schemaObject({ engine: enumSchema("killstata.ar_f@1"), intercept: { type: "boolean", enum: [true] }, alpha: { type: "number", enum: [.05] }, instrument: stringSchema, missing: enumSchema("error") }),
   ] },

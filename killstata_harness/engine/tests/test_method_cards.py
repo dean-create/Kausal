@@ -49,7 +49,10 @@ class T(unittest.TestCase):
     def test_cards_do_not_promise_unavailable_tools(self):
         """卡里明确写了没装的库；如果某天装上了，这条提醒要更新卡。"""
         import importlib.util
-        for lib, needle in (("wildboottest", "野聚类自助法当前环境不可用"), ("rddensity", "`rddensity` 没装"), ("csdid", "csdid、differences")):
+        self.assertIn("wild_cluster_bootstrap", CARDS.get("panel-fe", ""))
+        self.assertIn("callaway_santanna", CARDS.get("did", ""))
+        self.assertIsNotNone(importlib.util.find_spec("statspai"))
+        for lib, needle in (("wildboottest", "不依赖外部 `wildboottest` 包"), ("rddensity", "`rddensity` 没装")):
             if importlib.util.find_spec(lib) is None:
                 self.assertIn(needle, "\n".join(CARDS.values()), lib)
             else:

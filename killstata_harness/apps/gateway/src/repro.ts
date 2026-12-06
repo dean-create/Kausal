@@ -1,7 +1,7 @@
 // 复现：在干净目录、同一权限（输入只读、仅复现目录可写、无网络）下重跑入口脚本，比较声明产物的哈希。
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, realpathSync, statSync, symlinkSync } from "node:fs"
+import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync, symlinkSync } from "node:fs"
 import path from "node:path"
 import type { Reproduction } from "../../../packages/contract/src"
 import { paths } from "./config"
@@ -9,9 +9,10 @@ import { reproEnv } from "./codex-home"
 import { redact } from "./redact"
 import { copyOutputSnapshot, resolveOutput } from "./delivery"
 import { SAFE_READ_OPEN_FLAGS, safeRmSync } from "./lib/file-safety"
+import { listSourceDirFiles, resolveSafeSourceFile } from "./local-files"
 import { harnessVersion } from "./outcomes"
 import { readWorkspacePydepsManifest } from "./research-packages"
-import type { WorkspacePaths } from "./workspaces"
+import { readWorkspaceSourceDir, type WorkspacePaths } from "./workspaces"
 
 export const NOTE = "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。"
 // 这些格式常内嵌时间戳或元数据，字节不同不等于结果不同；只在字节完全一致时记为一致，否则记为“未比较”。
@@ -25,7 +26,40 @@ export async function sha256File(file: string) {
   for await (const chunk of Bun.file(file).stream()) h.update(chunk)
   return h.digest("hex")
 }
-export async function hashInputs(w: WorkspacePaths) {
+/** 仅从入口/辅助脚本与 sample_flow 名称中提取实际引用的工作目录相对路径（不遍历读取无关文件）。 */
+export function collectReferencedWorkdirFiles(w: WorkspacePaths, codePaths: string[], sampleFlowName?: string): string[] {
+  const sourceDir = readWorkspaceSourceDir(w)
+  if (!sourceDir) return []
+  const candidates = listSourceDirFiles(sourceDir, { extraDenied: [paths.harnessRoot] })
+  if (!candidates.length) return []
+  let corpus = ""
+  for (const full of codePaths) {
+    try {
+      if (existsSync(full) && statSync(full).size <= MAX_SCRIPT_CODE_BYTES) {
+        corpus += "\n" + readFileSync(full, "utf8")
+      }
+    } catch {}
+  }
+  const normalizedFlow = typeof sampleFlowName === "string"
+    ? sampleFlowName.trim().replaceAll("\\", "/").replace(/^(?:\.\.\/workdir\/|workdir\/)/, "")
+    : ""
+  const found = new Set<string>()
+  for (const entry of candidates) {
+    const rel = entry.path
+    const base = path.posix.basename(rel)
+    if (
+      (normalizedFlow && (normalizedFlow === rel || normalizedFlow === base))
+      || corpus.includes(`../workdir/${rel}`)
+      || corpus.includes(`workdir/${rel}`)
+      || (corpus.includes("workdir") && (corpus.includes(rel) || corpus.includes(base)))
+    ) {
+      found.add(rel)
+    }
+  }
+  return [...found].sort((a, b) => a.localeCompare(b))
+}
+
+export async function hashInputs(w: WorkspacePaths, opts?: { workdirFiles?: string[] }) {
   const out: { path: string; size: number; sha256: string }[] = []
   const walk = async (dir: string) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -41,6 +75,15 @@ export async function hashInputs(w: WorkspacePaths) {
     if (!e.isFile() || e.isSymbolicLink() || !e.name.endsWith(".read.json")) continue
     const f = path.join(meta, e.name); out.push({ path: path.relative(w.inputs, f), size: statSync(f).size, sha256: await sha256File(f) })
   }
+  const sourceDir = opts?.workdirFiles?.length ? readWorkspaceSourceDir(w) : undefined
+  if (sourceDir && opts?.workdirFiles?.length) {
+    for (const rel of [...new Set(opts.workdirFiles)].sort((a, b) => a.localeCompare(b))) {
+      try {
+        const safe = resolveSafeSourceFile(sourceDir, rel, { extraDenied: [paths.harnessRoot] })
+        out.push({ path: `workdir/${safe.rel}`, size: safe.size, sha256: await sha256File(safe.full) })
+      } catch { /* 跳过不可用或越界的引用 */ }
+    }
+  }
   return out.sort((a, b) => a.path.localeCompare(b.path))
 }
 
@@ -50,7 +93,7 @@ export function environmentInfo(w?: WorkspacePaths): Record<string, string> {
   if (!envCache) {
     const info: Record<string, string> = { model: "", platform: `${process.platform}-${process.arch}` }
     try {
-      const code = "import sys,importlib.metadata as m\nprint('python',sys.version.split()[0])\nfor n in ['pandas','numpy','scipy','statsmodels','linearmodels','pyfixest','matplotlib','openpyxl']:\n    try: print(n,m.version(n))\n    except Exception: pass"
+      const code = "import sys,importlib.metadata as m\nprint('python',sys.version.split()[0])\nfor n in ['pydantic','pandas','numpy','scipy','statsmodels','linearmodels','pyfixest','rdrobust','matplotlib','scikit-learn','pyarrow','openpyxl','xlrd','python-docx','duckdb','pyreadstat','pypdf','charset-normalizer']:\n    try: print(n,m.version(n))\n    except Exception: pass"
       for (const line of execFileSync(paths.python, ["-I", "-c", code], { encoding: "utf8", timeout: 20000 }).trim().split(/\r?\n/)) { const [k, v] = line.trim().split(" "); if (k && v) info[k.trim()] = v.trim() }
     } catch { info.python = "unknown" }
     envCache = info
@@ -118,8 +161,10 @@ export function planReproduction(w: WorkspacePaths, args: any, files: string[]) 
 export async function reproduce(w: WorkspacePaths, deliveryId: string, plan: NonNullable<ReturnType<typeof planReproduction>>, delivered: Map<string, string>, exec: Exec): Promise<Reproduction> {
   const root = path.join(w.repro, deliveryId); const out = path.join(root, "outputs")
   safeRmSync(root, { recursive: true, force: true }); mkdirSync(out, { recursive: true })
-  // 与研究时的布局一致：outputs 的同级有 inputs（指向只读的原始输入），脚本里的 ../inputs/… 在复现时同样有效。
+  // 与研究时的布局一致：outputs 的同级有 inputs（指向只读的原始输入），若绑定了本地工作目录也同级只读挂载 workdir。
   symlinkSync(w.inputs, path.join(root, "inputs"), process.platform === "win32" ? "junction" : "dir")
+  const sourceDir = readWorkspaceSourceDir(w)
+  if (sourceDir) symlinkSync(sourceDir, path.join(root, "workdir"), process.platform === "win32" ? "junction" : "dir")
   const base = { entrypoint: plan.entry, note: NOTE }
   try {
     for (const rel of plan.code) {

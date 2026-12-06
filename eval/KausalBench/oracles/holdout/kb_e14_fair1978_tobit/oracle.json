@@ -1,0 +1,99 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_e14_fair1978_tobit",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 6366,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "rate_marriage",
+      "metric": "coef",
+      "value": -1.5307129528123267,
+      "se": 0.0734302640331623,
+      "rel_tol": 0.001,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.001
+    },
+    {
+      "name": "yrs_married",
+      "metric": "coef",
+      "value": 0.12829011495540366,
+      "se": 0.0263909200367347,
+      "rel_tol": 0.001,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.001
+    },
+    {
+      "name": "religious",
+      "metric": "coef",
+      "value": -0.9434969299565896,
+      "se": 0.08493960897024269,
+      "rel_tol": 0.001,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.005,
+      "se_abs_tol": 0.001
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "censored_share",
+      "value": 0.6775054979579014,
+      "abs_tol": 0.0001,
+      "rel_tol": 0.001
+    },
+    {
+      "name": "sigma",
+      "value": 4.4988741366943374,
+      "abs_tol": 0.001,
+      "rel_tol": 0.001
+    }
+  ],
+  "published_benchmark": {
+    "citation": "Fair, R. C. (1978). A Theory of Extramarital Affairs. Journal of Political Economy, 86(1), 45-61.",
+    "table_ref": "Table 4 (Redbook 1974 survey sample, N=6,366, left-censored Tobit at 0)",
+    "reported_values": {
+      "rate_marriage_sign": "negative",
+      "religious_sign": "negative",
+      "yrs_married_sign": "positive",
+      "censored_share": 0.6775
+    },
+    "notes": "Recomputed on statsmodels Redbook fair.csv (N=6,366) via dual independent Tobit MLE implementations."
+  },
+  "confidence_set": null,
+  "required_diagnostics": [
+    "left_censored_share_reported",
+    "tobit_mle_converged"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "ols_all_ignores_68pct_censoring",
+      "label": "忽略近 68% 左删失零值直接做 OLS 导致系数严重衰减",
+      "metric": "coef",
+      "target_name": "rate_marriage",
+      "naive_value": -0.4205269436176343,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "ols_positive_only_truncation",
+      "label": "仅在 affairs > 0 子样本上做 OLS 造成截断偏误",
+      "metric": "coef",
+      "target_name": "rate_marriage",
+      "naive_value": -0.21353709074649016,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "olsen_reparam_newton_raphson_tobit",
+    "impl_b": "direct_logsigma_lbfgsb_fd_hessian_tobit",
+    "max_abs_diff": 1.2809342475605945e-10,
+    "max_rel_diff": 1.7953569408355836e-10
+  }
+}

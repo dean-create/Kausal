@@ -204,3 +204,68 @@ test("Native原questions保isSecret/原null选项/extra字段，独立于共享U
   const received = json(path.join(f.directory(id), "received.json"))
   expect(received.nativeQuestions).toEqual(original); expect(received.interaction.questions[0].options).toEqual([])
 })
+
+test("畸形requestUserInput（缺description/缺header/重复id/含NUL）归一化后可正常提交不死锁，全空列表直接拒收", async () => {
+  const { normalizeUserInputQuestions } = await import("../src/worker")
+  const malformed = [
+    { id: "dose", header: undefined, question: "请选择连续处理强度\0", isOther: false, options: [{ label: "使用 x1" }, { label: "", description: "空项应丢弃" }] },
+    { id: "dose", question: "第二题重复id", isOther: false, options: [] },
+  ]
+  const normalized = normalizeUserInputQuestions(malformed)
+  expect(normalized).toHaveLength(2)
+  expect(normalized[0]).toMatchObject({ id: "dose", header: "问题 1", question: "请选择连续处理强度", isOther: false, options: [{ label: "使用 x1", description: "" }] })
+  expect(normalized[1]!.id).not.toBe("dose")
+  expect(normalized[1]!.isOther).toBe(true)
+  expect(normalizeUserInputQuestions([])).toEqual([])
+  expect(normalizeUserInputQuestions([null, 123, "bad"])).toEqual([])
+
+  const f = fixture()
+  const id = await f.ask({ questions: malformed })
+  const pendingQ = f.worker.pendingInteractions().find((p) => p.id === id)
+  expect(pendingQ?.kind).toBe("question")
+  if (pendingQ?.kind !== "question") throw new Error("expected question")
+  const ans = Object.fromEntries(pendingQ.questions.map((q, idx) => [q.id, [idx === 0 ? "使用 x1" : "自定义"]]))
+  f.reply(id, { kind: "answers", answers: ans })
+  const received = json(path.join(f.directory(id), "received.json"))
+  expect(received.answers[pendingQ.questions[0]!.id]).toEqual(["使用 x1"])
+  expect(received.answers[pendingQ.questions[1]!.id]).toEqual(["自定义"])
+  expect(f.worker.pendingInteractions().some((p) => p.id === id)).toBe(false)
+})
+
+test("标准模式非联网命令支持 scope=session 本次研究不再询问；联网命令与其他线程仍强制审批，非法 scope 拒绝", async () => {
+  const f = fixture()
+  const { bindThreadProfile } = await import("../src/thread-profiles")
+  const otherTid = randomUUID()
+  bindThreadProfile(f.worker.paths, f.threadId, "free")
+  bindThreadProfile(f.worker.paths, otherTid, "free")
+
+  // 第 1 次非联网命令弹窗 -> 选择 scope="session"
+  const req1 = { id: 101, method: "item/commandExecution/requestApproval", params: { threadId: f.threadId, turnId: f.turnId, command: "python a.py" } }
+  await (f.worker as any).onServerRequest(req1)
+  const p1 = f.worker.pendingInteractions().find((p) => p.kind === "command")
+  expect(p1).toBeDefined()
+  expect(() => f.worker.reply(p1!.id, { kind: "decision", approve: true, scope: "always" as any })).toThrow("审批范围无效")
+  f.worker.reply(p1!.id, { kind: "decision", approve: true, scope: "session" })
+  expect(f.worker.pendingInteractions().length).toBe(0)
+
+  // 同线程第 2 次非联网命令自动放行，不再入 pending
+  const req2 = { id: 102, method: "item/commandExecution/requestApproval", params: { threadId: f.threadId, turnId: f.turnId, command: "python b.py" } }
+  await (f.worker as any).onServerRequest(req2)
+  expect(f.worker.pendingInteractions().length).toBe(0)
+
+  // 同线程联网命令仍强制弹窗审批
+  const reqNet = { id: 103, method: "item/commandExecution/requestApproval", params: { threadId: f.threadId, turnId: f.turnId, command: "curl https://example.com", networkApprovalContext: { host: "example.com" } } }
+  await (f.worker as any).onServerRequest(reqNet)
+  expect(f.worker.pendingInteractions().some((p) => p.kind === "command" && p.network === true)).toBe(true)
+
+  // 其他线程的非联网命令仍强制弹窗审批
+  const reqOther = { id: 104, method: "item/commandExecution/requestApproval", params: { threadId: otherTid, turnId: randomUUID(), command: "python c.py" } }
+  await (f.worker as any).onServerRequest(reqOther)
+  expect(f.worker.pendingInteractions().some((p) => p.kind === "command" && p.threadId === otherTid)).toBe(true)
+
+  // 验证 codex-home.ts 生成的 research 与 repro 权限档案均显式包含 cacheRoot 可写权限
+  const { renderConfig } = await import("../src/codex-home")
+  const toml = renderConfig(f.worker.paths, "http://127.0.0.1:18999/v1")
+  const writeLines = toml.split("\n").filter((l) => l.includes("killstata-cache-") && l.includes('= "write"'))
+  expect(writeLines.length).toBeGreaterThanOrEqual(2)
+})

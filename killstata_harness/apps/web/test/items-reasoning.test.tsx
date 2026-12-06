@@ -96,14 +96,33 @@ describe("StepGroup 思考过程展示（标准 / 紧凑 / 详细 + 进行中 / 
     expect(nestedButtons.length).toBe(1)
   })
 
-  test("标准模式 + 已完成（思考 + 命令混合）：收起并隐藏命令，同时在折叠行露出 1 行思考预览", () => {
+  test("标准模式 + 已完成（思考 + 命令混合）：收起并隐藏命令，折叠行不露出思考预览尾巴", () => {
     mockUi("standard")
     const html = renderToStaticMarkup(createElement(StepGroup, { items: mixedSteps, live: false }))
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain("查看了文件")
     expect(html).toContain("1 步")
-    expect(html).toContain("先检查数据结构")
+    expect(html).not.toContain("先检查数据结构")
     expect(html).not.toContain("ls ../inputs")
+  })
+
+  test("标准模式 + 纯思考但仅含英文草稿：中文界面折叠行不露出英文草稿尾巴", () => {
+    mockUi("standard")
+    const engReasoning = [{ id: "r_eng", type: "reasoning", content: ["Need ensure detail defined later; we redefine coef_table"], summary: [] }]
+    const html = renderToStaticMarkup(createElement(StepGroup, { items: engReasoning, live: false }))
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain("思考过程")
+    expect(html).not.toContain("Need ensure detail")
+  })
+
+  test("自愈失败不显示外层失败徽章，未自愈失败保留外层警告", () => {
+    mockUi("standard")
+    const failedCmd = { id: "c1", type: "commandExecution", turnId: "t1", command: "python analysis.py", status: "completed", exitCode: 1 }
+    const okCmd = { id: "c2", type: "commandExecution", turnId: "t1", command: "python analysis.py", status: "completed", exitCode: 0 }
+    const htmlHealed = renderToStaticMarkup(createElement(StepGroup, { items: [failedCmd, okCmd], live: false, unrecoveredFailed: 0 }))
+    expect(htmlHealed).not.toContain("步失败")
+    const htmlUnhealed = renderToStaticMarkup(createElement(StepGroup, { items: [failedCmd], live: false, unrecoveredFailed: 1 }))
+    expect(htmlUnhealed).toContain("1 步失败")
   })
 
   test("详细模式 + 已完成（思考 + 命令混合）：展开命令及思考子行，思考子行箭头可见（非 opacity-0）", () => {
@@ -119,5 +138,31 @@ describe("StepGroup 思考过程展示（标准 / 紧凑 / 详细 + 进行中 / 
     mockUi("standard")
     const html = renderToStaticMarkup(createElement(StepGroup, { items: [{ id: "empty_r", type: "reasoning", content: [], summary: [] }], live: false }))
     expect(html).toBe("")
+  })
+
+  test("等待提问卡片时（waiting: true）：纯思考自动收起不占视野，含命令步骤组仍保持展开", () => {
+    mockUi("standard")
+    const engReasoning = [{ id: "r_wait", type: "reasoning", content: ["We need continue grill-me."], summary: [] }]
+    const htmlPure = renderToStaticMarkup(createElement(StepGroup, { items: engReasoning, live: true, waiting: true }))
+    expect(htmlPure).toContain('aria-expanded="false"')
+    expect(htmlPure).toContain("思考过程")
+    expect(htmlPure).not.toContain('aria-label="思考过程原文"')
+
+    const htmlMixed = renderToStaticMarkup(createElement(StepGroup, { items: mixedSteps, live: true, waiting: true }))
+    expect(htmlMixed).toContain('aria-expanded="true"')
+    expect(htmlMixed).toContain("ls ../inputs")
+  })
+
+  test("中文界面标准模式 + 进行中纯英文草稿：默认收起不糊脸，详细模式仍展开", () => {
+    const engReasoning = [{ id: "r_live_eng", type: "reasoning", content: ["We need respond in Chinese, use skill grill-me."], summary: [] }]
+    mockUi("standard")
+    const htmlStd = renderToStaticMarkup(createElement(StepGroup, { items: engReasoning, live: true, waiting: false }))
+    expect(htmlStd).toContain('aria-expanded="false"')
+    expect(htmlStd).not.toContain('aria-label="思考过程原文"')
+
+    mockUi("detailed")
+    const htmlDet = renderToStaticMarkup(createElement(StepGroup, { items: engReasoning, live: true, waiting: false }))
+    expect(htmlDet).toContain('aria-expanded="true"')
+    expect(htmlDet).toContain("We need respond in Chinese")
   })
 })

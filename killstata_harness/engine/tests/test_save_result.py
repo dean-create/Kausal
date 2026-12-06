@@ -209,6 +209,7 @@ class SaveResultTests(unittest.TestCase):
         self.assertEqual(rec_str["clusters"]["counts"], {"(groups)": 40})
 
     def test_pyfixest_did2s_cluster(self):
+        from dataclasses import replace
         import pyfixest as pf
         rng = np.random.default_rng(17)
         n, t = 40, 8
@@ -231,15 +232,37 @@ class SaveResultTests(unittest.TestCase):
         out = self.tmp / "did2s.json"
         rec = save_result(m, out, data=df, cluster="invented", label="DID2S")
         self.assertEqual(validate_result_record(rec), 2)
-        self.assertEqual(rec["vcov"]["type"], "CRV1")
+        self.assertEqual(rec["vcov"]["type"], "CRV")
+        self.assertEqual(rec["vcov"]["detail"], "CRV1 (GMM)")
         self.assertNotEqual(rec["clusters"]["note"], "非聚类标准误")
-        self.assertEqual(rec["clusters"]["variables"], ["(clusters)"])
-        self.assertEqual(rec["clusters"]["counts"], {"(clusters)": 40})
-        self.assertEqual(rec["evidence"]["/clusters/variables"]["source"], "unknown")
-        self.assertEqual(rec["evidence"]["/clusters/counts/(clusters)"]["source"], "library_extracted")
+        self.assertEqual(rec["clusters"]["variables"], ["unit_id"])
+        self.assertEqual(rec["clusters"]["counts"], {"unit_id": 40})
+        self.assertIsNone(rec["clusters"]["note"])
+        self.assertEqual(rec["evidence"]["/clusters/variables"]["source"], "library_extracted")
+        self.assertEqual(rec["evidence"]["/clusters/counts/unit_id"]["source"], "library_extracted")
         self.assertEqual(load_result(out), json.loads(json.dumps(rec)))
 
-        # 若 _G 不可验证（如 None 或超过 nobs），不得伪造组数，也不可退回“非聚类标准误”
+        # 若 clustervar 未保留但标量 G 有效，仍按匿名维度提取实际聚类数
+        m_anon = pf.did2s(
+            df,
+            yname="y",
+            first_stage="~ 0 | unit_id + year",
+            second_stage="~ i(treated)",
+            treatment="treated",
+            cluster="unit_id",
+        )
+        m_anon.variance_covariance = replace(
+            m_anon.variance_covariance,
+            spec=replace(m_anon.variance_covariance.spec, clustervar=()),
+        )
+        rec_anon = save_result(m_anon, self.tmp / "did2s_anon.json", data=df, cluster="invented")
+        self.assertEqual(validate_result_record(rec_anon), 2)
+        self.assertEqual(rec_anon["clusters"]["variables"], ["(clusters)"])
+        self.assertEqual(rec_anon["clusters"]["counts"], {"(clusters)": 40})
+        self.assertEqual(rec_anon["evidence"]["/clusters/variables"]["source"], "unknown")
+        self.assertEqual(rec_anon["evidence"]["/clusters/counts/(clusters)"]["source"], "library_extracted")
+
+        # 若 G 不可验证（如空元组/None 或超过 nobs），不得伪造组数，也不可退回“非聚类标准误”
         m_bad_g = pf.did2s(
             df,
             yname="y",
@@ -248,31 +271,17 @@ class SaveResultTests(unittest.TestCase):
             treatment="treated",
             cluster="unit_id",
         )
-        m_bad_g._G = None
+        m_bad_g.variance_covariance = replace(
+            m_bad_g.variance_covariance,
+            G=(),
+            spec=replace(m_bad_g.variance_covariance.spec, clustervar=()),
+        )
         rec_bad = save_result(m_bad_g, self.tmp / "did2s_bad_g.json", data=df, cluster="unit_id")
         self.assertEqual(validate_result_record(rec_bad), 2)
         self.assertEqual(rec_bad["clusters"]["variables"], [])
         self.assertEqual(rec_bad["clusters"]["counts"], {})
         self.assertNotEqual(rec_bad["clusters"]["note"], "非聚类标准误")
         self.assertIn("无法确定聚类数", rec_bad["clusters"]["note"])
-
-        # 若 did2s 对象保留了 _clustervar 且 _data 与 _N_rows 对齐，则直接从拟合样本计算精确组数
-        m_named = pf.did2s(
-            df,
-            yname="y",
-            first_stage="~ 0 | unit_id + year",
-            second_stage="~ i(treated)",
-            treatment="treated",
-            cluster="unit_id",
-        )
-        m_named._clustervar = ["unit_id"]
-        rec_named = save_result(m_named, self.tmp / "did2s_named.json", data=df)
-        self.assertEqual(validate_result_record(rec_named), 2)
-        self.assertEqual(rec_named["clusters"]["variables"], ["unit_id"])
-        self.assertEqual(rec_named["clusters"]["counts"], {"unit_id": 40})
-        self.assertIsNone(rec_named["clusters"]["note"])
-        self.assertEqual(rec_named["evidence"]["/clusters/variables"]["source"], "library_extracted")
-        self.assertEqual(rec_named["evidence"]["/clusters/counts/unit_id"]["source"], "library_extracted")
 
 
 if __name__ == "__main__":

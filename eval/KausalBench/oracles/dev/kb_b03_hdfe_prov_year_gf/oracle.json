@@ -1,0 +1,60 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b03_hdfe_prov_year_gf",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 9545,
+    "nobs_tolerance": 5,
+    "clusters": 31
+  },
+  "targets": [
+    {
+      "name": "数字普惠金融指数",
+      "metric": "coef",
+      "value": 0.000578267578548605,
+      "se": 6.704432317930328e-05,
+      "rel_tol": 0.01,
+      "abs_tol": 1e-05,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 1e-05
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "hdfe_absorption",
+    "province_cluster_se"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "pooled_ols_no_fe",
+      "label": "未控制地区与年份固定效应直接跑混池 OLS",
+      "metric": "coef",
+      "target_name": "数字普惠金融指数",
+      "column_slot": null,
+      "naive_value": 0.00012061575740595612,
+      "match_abs_tol": 0.0001,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "unclustered_hc1_se",
+      "label": "未按省份聚类而误用非聚类 HC1 标准误",
+      "metric": "se",
+      "target_name": "数字普惠金融指数",
+      "column_slot": null,
+      "naive_value": 1.380190421394547e-05,
+      "match_abs_tol": 1e-05,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 1.3336554083309693e-14,
+    "max_rel_diff": 5.341665968168917e-13
+  }
+}

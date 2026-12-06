@@ -1,0 +1,39 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b18_prov_nqp_pca_index",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "real-data",
+  "split": "core",
+  "canary": false,
+  "title": "省级新质生产力 19 项底层指标标准化 PCA 第一主成分合成与双向 FE 回归",
+  "methods": [
+    "pca",
+    "index_construction",
+    "feols",
+    "crv1"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "新质生产力数据Excel版本.xlsx",
+      "path": "data/新质生产力数据Excel版本.xlsx",
+      "sha256": "782144858c07786506a0a9ec4a910c9186ca5812d9e78851a78f46d6c1cf6b5d",
+      "read_spec": {
+        "sheet": "Sheet1"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_b18_prov_nqp_pca_index/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

@@ -1,29 +1,47 @@
-import { Cpu, Settings, X } from "lucide-react"
+import { ArrowLeft, BookOpenText, Cpu, FolderKanban, Plug, Puzzle, ScrollText, Settings, SlidersHorizontal } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api, type SettingsView } from "../api"
 import { useModalFocus } from "../focus"
-import { getPrefs, setPrefs, tr, useLang, type SettingsTab } from "../prefs"
+import { setPrefs, tr, useLang, usePrefs, type SettingsTab } from "../prefs"
 import { closeSettings, useStore } from "../store"
+import { ConventionsSettings } from "./ConventionsSettings"
 import { GeneralSettings } from "./GeneralSettings"
+import { McpSettings } from "./McpSettings"
 import { ModelsTab } from "./ModelsSettings"
+import { ProjectsDataSettings } from "./ProjectsDataSettings"
+import { RuntimeMethodsSettings } from "./RuntimeMethodsSettings"
+import { SkillsSettings } from "./SkillsSettings"
+import { TypographySettings } from "./TypographySettings"
 
 export function SettingsDialog() {
   const open = useStore((s) => s.settingsOpen)
   return open ? <SettingsShell /> : null
 }
 
-const TABS: { id: SettingsTab; zh: string; en: string; Icon: typeof Settings }[] = [
-  { id: "general", zh: "通用", en: "General", Icon: Settings },
-  { id: "model", zh: "模型", en: "Models", Icon: Cpu },
+const TABS: {
+  id: SettingsTab
+  zh: string
+  en: string
+  dialogZh: string
+  dialogEn: string
+  Icon: typeof Settings
+}[] = [
+  { id: "general", zh: "通用", en: "General", dialogZh: "通用设置", dialogEn: "General settings", Icon: Settings },
+  { id: "model", zh: "模型", en: "Models", dialogZh: "模型设置", dialogEn: "Model settings", Icon: Cpu },
+  { id: "skills", zh: "Skill", en: "Skill", dialogZh: "Skill 设置", dialogEn: "Skill settings", Icon: Puzzle },
+  { id: "mcp", zh: "MCP", en: "MCP", dialogZh: "MCP 设置", dialogEn: "MCP settings", Icon: Plug },
+  { id: "conventions", zh: "研究约定", en: "Conventions", dialogZh: "研究约定设置", dialogEn: "Research conventions settings", Icon: ScrollText },
+  { id: "typography", zh: "期刊排版", en: "Typography", dialogZh: "期刊排版设置", dialogEn: "Journal typography settings", Icon: BookOpenText },
+  { id: "projects", zh: "项目与数据", en: "Projects & data", dialogZh: "项目与数据设置", dialogEn: "Projects and data settings", Icon: FolderKanban },
+  { id: "runtime", zh: "方法与环境", en: "Methods & runtime", dialogZh: "方法与环境设置", dialogEn: "Methods and environment settings", Icon: SlidersHorizontal },
 ]
 
-/** 设置窗口：左侧两项导航（通用 / 模型），右侧单栏；厂商配置内联展开在模型页内。 */
-function SettingsShell() {
+/** 全视口 5 栏设置中心：左侧返回研究 + 分类导航，右侧居中限宽内容区。 */
+export function SettingsShell() {
   const box = useRef<HTMLDivElement>(null)
   useModalFocus(box, closeSettings)
   const lang = useLang()
-  const unconfigured = useStore((s) => !!s.health && !s.health.modelConfigured)
-  const [tab, setTab] = useState<SettingsTab>(() => (unconfigured ? "model" : getPrefs().settingsTab))
+  const tab = usePrefs((p) => p.settingsTab)
   const [view, setView] = useState<SettingsView>()
   const [loadError, setLoadError] = useState("")
   const [notice, setNotice] = useState<{ ok: boolean; text: string }>()
@@ -35,39 +53,75 @@ function SettingsShell() {
     return () => { cancelled = true }
   }, [])
 
-  const choose = (id: SettingsTab) => { setTab(id); setNotice(undefined); setPrefs({ settingsTab: id }) }
+  const choose = (id: SettingsTab) => { setNotice(undefined); setPrefs({ settingsTab: id }) }
   const updateView = (next: SettingsView, nextNotice?: { ok: boolean; text: string }) => {
     setView(next)
     if (nextNotice) setNotice(nextNotice)
   }
-  const dialogLabel = tab === "general" ? tr(lang, "通用设置", "General settings") : tr(lang, "模型设置", "Model settings")
+
+  const activeMeta = TABS.find((t) => t.id === tab) ?? TABS[1]!
+  const activeDialogLabel = tr(lang, activeMeta.dialogZh, activeMeta.dialogEn)
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={dialogLabel}>
-      <button aria-label={tr(lang, "关闭设置", "Close settings")} tabIndex={-1} className="absolute inset-0 bg-black/40" onClick={closeSettings} />
-      <div ref={box} className="rise relative flex h-[min(38.5rem,calc(100dvh-2rem))] max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-line px-6 py-3.5">
-          <h2 className="text-lg font-semibold text-ink">{tr(lang, "设置", "Settings")}</h2>
-          <button aria-label={tr(lang, "关闭", "Close")} onClick={closeSettings} className="rounded-md p-1 text-soft hover:bg-hover hover:text-ink"><X size={18} /></button>
+    <div
+      ref={box}
+      className="fixed inset-0 z-50 flex flex-col bg-bg sm:flex-row"
+      role="dialog"
+      aria-modal="true"
+      aria-label={activeDialogLabel}
+    >
+      <aside className="flex shrink-0 flex-col border-b border-line bg-sunk sm:w-56 sm:border-r sm:border-b-0">
+        <div className="flex h-12 shrink-0 items-center px-3">
+          <button
+            type="button"
+            onClick={closeSettings}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13.5px] font-medium text-soft transition-colors hover:bg-hover hover:text-ink"
+          >
+            <ArrowLeft size={15} aria-hidden />
+            <span>{tr(lang, "返回研究", "Back to research")}</span>
+          </button>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-          <nav aria-label={tr(lang, "设置分类", "Settings sections")} className="flex shrink-0 gap-1 overflow-x-auto px-3 py-2.5 max-sm:border-b max-sm:border-line sm:w-44 sm:flex-col sm:border-r sm:border-line sm:overflow-visible">
-            {TABS.map(({ id, zh, en, Icon }) => (
-              <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => choose(id)}
-                className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[14px] ${tab === id ? "bg-hover font-medium text-ink" : "text-soft hover:bg-hover hover:text-ink"}`}>
-                <Icon size={16} aria-hidden />{tr(lang, zh, en)}
-              </button>
-            ))}
-          </nav>
-          <div className="thin-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pt-4">
-            {tab === "general" ? (
-              <GeneralSettings />
-            ) : !view ? (
-              <p className="px-6 py-4 text-sm text-mute">{loadError || tr(lang, "正在读取…", "Loading…")}</p>
+        <nav
+          aria-label={tr(lang, "设置分类", "Settings sections")}
+          className="thin-scroll flex shrink-0 gap-1 overflow-x-auto px-3 pb-2.5 sm:flex-1 sm:flex-col sm:overflow-y-auto sm:py-2"
+        >
+          {TABS.map(({ id, zh, en, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => choose(id)}
+              className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] transition-colors ${tab === id ? "bg-hover font-medium text-ink" : "text-soft hover:bg-hover hover:text-ink"}`}
+            >
+              <Icon size={16} aria-hidden className="shrink-0" />
+              <span className="truncate">{tr(lang, zh, en)}</span>
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <div className="thin-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg">
+        <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-8">
+          {tab === "general" ? (
+            <GeneralSettings />
+          ) : tab === "model" ? (
+            !view ? (
+              <p className="px-2 py-4 text-sm text-mute">{loadError || tr(lang, "正在读取…", "Loading…")}</p>
             ) : (
               <ModelsTab view={view} notice={notice} onUpdate={updateView} />
-            )}
-          </div>
+            )
+          ) : tab === "conventions" ? (
+            <ConventionsSettings />
+          ) : tab === "typography" ? (
+            <TypographySettings />
+          ) : tab === "skills" ? (
+            <SkillsSettings />
+          ) : tab === "mcp" ? (
+            <McpSettings />
+          ) : tab === "projects" ? (
+            <ProjectsDataSettings />
+          ) : (
+            <RuntimeMethodsSettings />
+          )}
         </div>
       </div>
     </div>

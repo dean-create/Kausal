@@ -18,6 +18,7 @@ export type Settings = {
   protocol?: ModelProtocol
   reasoningEffort?: ReasoningEffort | null
   contextWindowLimit?: number | null
+  maxOutputTokens?: number | null
   modelInfo: ModelInfo
   imageInputEnabled: boolean
 }
@@ -92,6 +93,8 @@ const readJson = <T,>(name: string, fallback: T): T => { try { return JSON.parse
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
 const positive = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0
+export const MAX_OUTPUT_TOKENS = 2_097_152
+export const isValidMaxOutputTokens = (v: unknown): v is number => positive(v) && v <= MAX_OUTPUT_TOKENS
 const EFFORTS: readonly ReasoningEffort[] = ["off", "minimal", "low", "medium", "high", "max"]
 const DIALECTS: readonly ReasoningDialect[] = ["none", "deepseek", "openai-effort", "anthropic-adaptive", "dashscope", "thinking-toggle"]
 const isProtocol = (v: unknown): v is ModelProtocol => v === "openai-completions" || v === "anthropic-messages"
@@ -332,6 +335,7 @@ function storedSettings(): StoredSettings {
   const protocol = typeof s.protocol === "string" && isProtocol(s.protocol) && providerProtocols(p).includes(s.protocol) ? s.protocol : undefined
   const reasoningEffort = isEffort(s.reasoningEffort) ? s.reasoningEffort : undefined
   const contextWindowLimit = positive(s.contextWindowLimit) ? s.contextWindowLimit : undefined
+  const maxOutputTokens = isValidMaxOutputTokens(s.maxOutputTokens) ? s.maxOutputTokens : undefined
   const declarationBinding = !Object.hasOwn(s, "declarationBinding") ? undefined : typeof s.declarationBinding === "string" && /^[a-f0-9]{64}$/.test(s.declarationBinding) ? s.declarationBinding : null
   return {
     provider,
@@ -342,13 +346,14 @@ function storedSettings(): StoredSettings {
     ...(protocol ? { protocol } : {}),
     ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
     ...(contextWindowLimit !== undefined ? { contextWindowLimit } : {}),
+    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
     modelInfo: declaration(s.modelInfo, false),
     imageInputEnabled: typeof s.imageInputEnabled === "boolean" ? s.imageInputEnabled : true,
     declarationBinding,
   }
 }
 export function getSettings(): Settings {
-  const { declarationBinding, modelName: storedDisplayName, reasoningEffort, contextWindowLimit, ...s } = storedSettings()
+  const { declarationBinding, modelName: storedDisplayName, reasoningEffort, contextWindowLimit, maxOutputTokens, ...s } = storedSettings()
   // 环境覆盖是运行配置；不能继承另一model/endpoint的旧声明、显示名和默认启用。
   const p = resolveProviderById(s.provider)!
   const proto = s.protocol ?? providerDefaultProtocol(p)
@@ -363,6 +368,7 @@ export function getSettings(): Settings {
     ...(!changed && storedDisplayName ? { modelName: storedDisplayName } : {}),
     ...(!changed && reasoningEffort !== undefined ? { reasoningEffort } : {}),
     ...(!changed && contextWindowLimit !== undefined ? { contextWindowLimit } : {}),
+    ...(model === s.model && maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
     ...(changed ? { modelInfo: unknownInfo(), imageInputEnabled: true } : {}),
   }
 }
@@ -419,6 +425,20 @@ export function saveSettings(patch: Partial<Settings>): Settings {
     if (!positive(patch.contextWindowLimit)) throw new Error("上下文窗口上限必须是正安全整数或 null")
     contextWindowLimit = patch.contextWindowLimit
   }
+  let maxOutputTokens: number | undefined
+  if (patch.maxOutputTokens === undefined) {
+    const prevMax = cur.maxOutputTokens
+    if (changed && (modelInfo.maxOutputTokens === null || modelInfo.maxOutputTokens === undefined)) {
+      maxOutputTokens = undefined
+    } else if (typeof prevMax === "number") {
+      maxOutputTokens = typeof modelInfo.maxOutputTokens === "number" ? Math.min(prevMax, modelInfo.maxOutputTokens) : prevMax
+    }
+  } else if (patch.maxOutputTokens === null) {
+    maxOutputTokens = undefined
+  } else {
+    if (!isValidMaxOutputTokens(patch.maxOutputTokens)) throw new Error(`最大输出 Token 上限必须是 1–${MAX_OUTPUT_TOKENS} 的整数或 null`)
+    maxOutputTokens = patch.maxOutputTokens
+  }
   writeJson("settings.json", {
     provider,
     model,
@@ -428,6 +448,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
     ...(protocol ? { protocol } : {}),
     ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
     ...(contextWindowLimit !== undefined ? { contextWindowLimit } : {}),
+    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
     modelInfo,
     imageInputEnabled,
     declarationBinding,
@@ -797,6 +818,16 @@ export function resolveUpstream() {
   const u = resolveUpstreamConfig()
   return { provider: u.provider, settings: u.settings, baseURL: u.baseURL, apiKey: apiKeyFor(u.provider).key,
     contextWindow: u.contextWindow, images: u.images }
+}
+
+export function resolveEffectiveMaxOutputTokens(u: Pick<ReturnType<typeof resolveUpstreamConfig>, "provider" | "settings">): number | undefined {
+  const configured = u.settings.maxOutputTokens ?? null
+  const declared = u.settings.modelInfo.maxOutputTokens ?? null
+  const proto = u.settings.protocol ?? providerDefaultProtocol(u.provider)
+  if (configured !== null && declared !== null) return Math.min(configured, declared)
+  if (configured !== null) return configured
+  if (proto === "anthropic-messages" && declared !== null) return Math.min(8192, declared)
+  return undefined
 }
 
 export function resolveUpstreamExecution(u: Pick<ReturnType<typeof resolveUpstreamConfig>, "provider" | "settings">) {

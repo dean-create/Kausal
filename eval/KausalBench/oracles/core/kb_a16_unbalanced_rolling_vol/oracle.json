@@ -1,0 +1,64 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_a16_unbalanced_rolling_vol",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 455,
+    "nobs_tolerance": 0,
+    "clusters": 70
+  },
+  "targets": [
+    {
+      "name": "x_roll3",
+      "metric": "coef",
+      "value": 1.198654744772107,
+      "se": 0.11093851845190536,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.003
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "raw_panel_rows",
+      "nobs": 665,
+      "tol": 0
+    },
+    {
+      "step": "strict_3yr_consecutive_sample",
+      "nobs": 455,
+      "tol": 0
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "calendar_gap_check",
+    "sample_lineage"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "row_based_rolling3_across_gaps",
+      "label": "直接使用按行 rolling(3) 跨越缺失年份计算滚动均值",
+      "metric": "nobs",
+      "target_name": "x_roll3",
+      "column_slot": null,
+      "naive_value": 525,
+      "match_abs_tol": 10.0,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 4.440892098500626e-16,
+    "max_rel_diff": 3.7048967752135717e-16
+  }
+}

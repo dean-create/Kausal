@@ -58,6 +58,95 @@ def crosscheck(value: float, reference: float, *, tol: float, name: str = "估�
     return doc
 
 
+def smoke_check(
+    estimator: Callable[[Any], float],
+    simulate: Callable[[np.random.Generator], Any],
+    truth: float,
+    *,
+    seed: int = 20261201,
+    min_ratio: float = 0.1,
+    max_ratio: float = 10.0,
+    name: str = "估计量",
+    path: str | Path | None = None,
+) -> dict[str, Any]:
+    """轻量合成真值单次冒烟自检（1–5 秒验证大样本下符号与量级未写反）。"""
+    if isinstance(truth, bool) or not isinstance(truth, (int, float)) or not math.isfinite(float(truth)):
+        raise EngineError("INVALID_ARGUMENT", "truth 必须是有限实数。", field="truth")
+    if isinstance(seed, bool) or type(seed) is not int:
+        raise EngineError("INVALID_ARGUMENT", "seed 必须是整数。", field="seed")
+    if not (isinstance(min_ratio, (int, float)) and isinstance(max_ratio, (int, float)) and 0 < float(min_ratio) <= float(max_ratio)):
+        raise EngineError("INVALID_ARGUMENT", "min_ratio 与 max_ratio 必须满足 0 < min_ratio <= max_ratio。", field="min_ratio")
+    truth_f = float(truth)
+    est_raw = estimator(simulate(np.random.default_rng(seed)))
+    if isinstance(est_raw, bool):
+        raise EngineError("METHOD_EXECUTION_FAILED", "估计量不能返回布尔值。", field="estimate")
+    try:
+        est_f = float(est_raw)
+    except (TypeError, ValueError) as error:
+        raise EngineError("METHOD_EXECUTION_FAILED", "估计量返回了非数值结果。", field="estimate") from error
+    if not math.isfinite(est_f):
+        raise EngineError("METHOD_EXECUTION_FAILED", "冒烟自检中估计量返回了非有限值。", field="estimate")
+    sign_matched = True if truth_f == 0.0 else ((est_f > 0.0) == (truth_f > 0.0))
+    if truth_f == 0.0:
+        magnitude_ok = abs(est_f) <= 1.0
+    else:
+        ratio = abs(est_f / truth_f)
+        magnitude_ok = float(min_ratio) <= ratio <= float(max_ratio)
+    passed = bool(sign_matched and magnitude_ok)
+    doc = {
+        "schema": SCHEMA,
+        "version": 1,
+        "kind": "smoke",
+        "name": str(name)[:120],
+        "truth": truth_f,
+        "seed": int(seed),
+        "min_ratio": float(min_ratio),
+        "max_ratio": float(max_ratio),
+        "estimate": est_f,
+        "sign_matched": sign_matched,
+        "magnitude_ok": magnitude_ok,
+        "passed": passed,
+    }
+    if path is not None:
+        _write(doc, path)
+    return doc
+
+
+def verify_smoke_payload(doc: Any) -> list[str]:
+    """独立校验 smoke_check 字典（支持 validation 文件或 extra.smoke_check 载荷）。"""
+    if not isinstance(doc, dict):
+        return ["smoke_check 必须是对象"]
+    out: list[str] = []
+    num = lambda k: isinstance(doc.get(k), (int, float)) and not isinstance(doc.get(k), bool) and math.isfinite(float(doc[k]))
+    for k in ("truth", "estimate"):
+        if not num(k):
+            out.append(f"smoke_check 缺少有限数值字段 {k}")
+    if out:
+        return out
+    truth_f = float(doc["truth"])
+    est_f = float(doc["estimate"])
+    min_ratio = float(doc.get("min_ratio", 0.1)) if num("min_ratio") else 0.1
+    max_ratio = float(doc.get("max_ratio", 10.0)) if num("max_ratio") else 10.0
+    if not (0.0 < min_ratio <= max_ratio):
+        out.append("smoke_check 的 min_ratio/max_ratio 范围无效")
+        return out
+    expected_sign = True if truth_f == 0.0 else ((est_f > 0.0) == (truth_f > 0.0))
+    if not expected_sign:
+        out.append(f"smoke_check 符号与合成真值相反 (truth={truth_f}, estimate={est_f})")
+    if truth_f != 0.0:
+        ratio = abs(est_f / truth_f)
+        if not (min_ratio <= ratio <= max_ratio):
+            out.append(f"smoke_check 量级偏差过大 (|estimate/truth|={ratio:.4g})")
+    elif abs(est_f) > 1.0:
+        out.append(f"smoke_check 零真值偏移过大 (estimate={est_f})")
+    if "sign_matched" in doc and doc.get("sign_matched") is not expected_sign:
+        out.append("smoke_check.sign_matched 与数字计算结果不一致")
+    expected_passed = expected_sign and (abs(est_f) <= 1.0 if truth_f == 0.0 else (min_ratio <= abs(est_f / truth_f) <= max_ratio))
+    if doc.get("passed") is not True or not expected_passed:
+        out.append("smoke_check 未通过")
+    return out
+
+
 def check_validation(doc: Any) -> list[str]:
     """校验一份验证文件的结构与自洽：passed 必须等于按里面数字重新算出的结论。Gateway 用同样的规则在 TypeScript 里再核对一遍。"""
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA or doc.get("version") != 1:
@@ -77,6 +166,8 @@ def check_validation(doc: Any) -> list[str]:
         if not out:
             if abs(doc["abs_diff"] - abs(doc["value"] - doc["reference"])) > 1e-9 * max(1.0, abs(doc["value"])): out.append("abs_diff 与 |value-reference| 对不上")
             if doc.get("passed") != (abs(doc["value"] - doc["reference"]) <= doc["tol"]): out.append("passed 与按数字重新算出的结论不一致")
+    elif doc.get("kind") == "smoke":
+        out.extend(verify_smoke_payload(doc))
     else:
-        out.append("kind 必须是 recovery 或 crosscheck")
+        out.append("kind 必须是 recovery、crosscheck 或 smoke")
     return out

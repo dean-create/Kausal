@@ -20,8 +20,8 @@ try {
   check("手工模型未知声明保存null，默认支持发送图片", requests.at(-1)?.model === "manual-unlisted-model" && requests.at(-1)?.modelInfo?.contextWindow === null && requests.at(-1)?.modelInfo?.images === null && manualPersisted.modelInfo?.contextWindow === null && manualPersisted.modelInfo?.images === null && manualPersisted.imageInputEnabled === true)
 
   // 2. 在 DeepSeek 内联配置中测试自定义地址：不显示“环境变量 · 只读”，输入框可编辑；读取列表不替换用户手工模型、不冒称“连接成功”
-  check("环境变量后备厂商不显示“环境变量 · 只读”且不显示断开按钮", !(await modelsDlg.innerText()).includes("环境变量 · 只读") && (await modelsDlg.getByRole("button", { name: "断开 DeepSeek" }).count()) === 0)
-  await modelsDlg.getByRole("button", { name: "编辑 DeepSeek", exact: true }).click()
+  check("环境变量后备厂商不显示“环境变量 · 只读”且不显示断开按钮", !(await modelsDlg.innerText()).includes("环境变量 · 只读") && (await modelsDlg.getByRole("button", { name: "断开 深度求索（DeepSeek）" }).count()) === 0)
+  await modelsDlg.getByRole("button", { name: "编辑 深度求索（DeepSeek）", exact: true }).click()
   const expandedText = await modelsDlg.innerText()
   check("环境变量后备时 API 密钥输入框始终可写，且不显示只读提示与步骤条", !(await modelsDlg.getByLabel("API 密钥").isDisabled()) && !expandedText.includes("环境变量（只读）") && !expandedText.includes("启动环境变量优先于本地凭据文件") && !expandedText.includes("1 密钥"))
   await modelsDlg.getByText("自定义设置", { exact: true }).click()
@@ -33,14 +33,14 @@ try {
   const saved = page.waitForResponse((response) => response.request().method() === "PUT" && new URL(response.url()).pathname === "/api/settings")
   await modelsDlg.getByRole("button", { name: "保存设置", exact: true }).click()
   await saved
-  await modelsDlg.getByRole("button", { name: "编辑 DeepSeek", exact: true }).waitFor()
+  await modelsDlg.getByRole("button", { name: "编辑 深度求索（DeepSeek）", exact: true }).waitFor()
   check("读取列表不替换用户手工模型", requests.at(-1)?.model === "manual-unlisted-model")
 
   // 3. 验证已移除能力自检入口与“允许发送图片”勾选框
   check("模型设置已移除能力自检与图片勾选框", (await modelsDlg.getByRole("button", { name: "能力自检" }).count()) === 0 && (await modelsDlg.getByLabel("允许发送图片").count()) === 0)
 
   // 4. 在 DeepSeek 内联配置中验证清空地址不意外折叠自定义设置、旧地址迟到响应不污染新地址声明、保存新地址清零旧声明
-  await modelsDlg.getByRole("button", { name: "编辑 DeepSeek", exact: true }).click()
+  await modelsDlg.getByRole("button", { name: "编辑 深度求索（DeepSeek）", exact: true }).click()
   const provSection = modelsDlg.getByRole("region", { name: "模型提供商" })
   const customDetails = provSection.locator("details")
   if (!(await customDetails.evaluate((el) => (el as HTMLDetailsElement).open))) await modelsDlg.getByText("自定义设置", { exact: true }).click()
@@ -56,7 +56,7 @@ try {
   check("旧地址迟到声明不展示为新地址能力", !(await modelsDlg.innerText()).includes("旧地址声明") && !(await modelsDlg.innerText()).includes("模型列表读取成功"))
   const changedSaved = page.waitForResponse((response) => response.request().method() === "PUT" && new URL(response.url()).pathname === "/api/settings")
   await modelsDlg.getByRole("button", { name: "保存设置", exact: true }).click(); await changedSaved
-  await modelsDlg.getByRole("button", { name: "编辑 DeepSeek", exact: true }).waitFor()
+  await modelsDlg.getByRole("button", { name: "编辑 深度求索（DeepSeek）", exact: true }).waitFor()
   check("新地址保存不借旧声明", requests.at(-1)?.modelInfo?.contextWindow === null && requests.at(-1)?.modelInfo?.images === null)
 
   // 5. 375px 窄屏零溢出 + Axe 无严重无障碍问题（覆盖模型与厂商统一页与内联展开态）
@@ -72,7 +72,7 @@ try {
   }
   await page.setViewportSize({ width: 375, height: 812 })
   await checkLayoutAndAxe("模型设置页（收起态）", modelsDlg)
-  await modelsDlg.getByRole("button", { name: "编辑 DeepSeek", exact: true }).click()
+  await modelsDlg.getByRole("button", { name: "编辑 深度求索（DeepSeek）", exact: true }).click()
   await modelsDlg.getByLabel("API 密钥").waitFor()
   await checkLayoutAndAxe("模型设置页（内联展开态）", modelsDlg)
   if (process.env.SHOTS) { mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.SHOTS, `settings-declaration-${dark ? "dark" : "light"}.png`) }) }

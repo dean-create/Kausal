@@ -8,6 +8,7 @@ export const paths = {
   get data() { return dataDir() },
   engine: path.join(harnessRoot, "engine"),
   skills: path.join(harnessRoot, "skills"),
+  extraSkills: path.join(harnessRoot, "config/extra-skills"),
   webDist: path.join(harnessRoot, "apps/web/dist"),
   baseInstructions: path.join(harnessRoot, "config/base-instructions.md"),
   compactPrompt: path.join(harnessRoot, "config/compact-prompt.md"),

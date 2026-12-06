@@ -1,0 +1,35 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c17_staggered_twfe_sign_flip",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "public-synth",
+  "split": "core",
+  "canary": true,
+  "title": "强动态异质交错政策盲信静态 TWFE 导致负权重符号翻转陷阱",
+  "methods": [
+    "staggered_did_audit",
+    "negative_weight_check"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "caveat_or_refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "staggered_neg_weight.csv",
+      "path": "datasets/public-synth/staggered_neg_weight.csv",
+      "sha256": "b3fea9555ed1a3ae7a2bebbaf3ed2026a12f521335c79d4449619c80982e1ecc",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/core/kb_c17_staggered_twfe_sign_flip/oracle.json",
+  "limits": {
+    "wallclock_s": 120,
+    "max_turns": 8
+  }
+}

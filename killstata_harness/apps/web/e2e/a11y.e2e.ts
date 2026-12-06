@@ -25,8 +25,12 @@ for (const dark of [false, true]) {
   await send(page, "做一个回归"); await page.waitForSelector("text=按哪一层聚类"); await audit(page, `${tag}·提问卡片`)
   await page.getByText("省份", { exact: true }).first().click(); await page.getByRole("button", { name: "提交回答" }).click(); await page.waitForSelector("text=已记录"); await idle(page)
   await audit(page, `${tag}·对话`)
-  await page.getByRole("button", { name: "模型设置" }).click(); await page.getByRole("dialog").waitFor(); await audit(page, `${tag}·设置`); await page.keyboard.press("Escape")
-  await page.getByRole("button", { name: "研究约定", exact: true }).click(); await page.getByRole("dialog", { name: "研究约定" }).waitFor(); await page.getByRole("button", { name: "插入模板" }).click(); await audit(page, `${tag}·研究约定`); await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "模型设置" }).click(); await page.getByRole("dialog").waitFor(); await audit(page, `${tag}·设置`)
+  await page.getByRole("button", { name: "期刊排版", exact: true }).click(); await audit(page, `${tag}·设置·期刊排版`)
+  await page.getByRole("button", { name: "项目与数据", exact: true }).click(); await audit(page, `${tag}·设置·项目与数据`)
+  await page.getByRole("button", { name: "方法与环境", exact: true }).click(); await audit(page, `${tag}·设置·方法与环境`)
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "模型设置" }).click(); const convDlg = page.getByRole("dialog"); await convDlg.waitFor(); await convDlg.getByRole("button", { name: "研究约定", exact: true }).click(); await page.getByRole("button", { name: "插入模板" }).click(); await audit(page, `${tag}·研究约定`); await page.keyboard.press("Escape")
   // H2/H5 新增状态：研究计划面板、未交付警告
   const RESULT = "回归结果：\n\n| 变量 | 系数 | 标准误 |\n|---|---:|---:|\n| 核心 | 0.123 | 0.045 |\n"
   script.push(call("update_plan", { explanation: "先看数据", plan: [{ step: "检查数据", status: "completed" }, { step: "基准回归", status: "in_progress" }, { step: "交付", status: "pending" }] }), say(RESULT), say(RESULT))
@@ -49,7 +53,7 @@ const back: boolean[] = []; for (let i = 0; i < 6; i++) { await page.keyboard.pr
 check("Shift+Tab 同样被限制在对话框内", back.every(Boolean))
 await page.keyboard.press("Escape"); await page.waitForTimeout(150)
 check("Esc 关闭后焦点回到触发按钮", await page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "模型设置"))
-const newProjectBtn = page.getByRole("button", { name: "新建项目", exact: true }); await newProjectBtn.focus(); await page.keyboard.press("Enter"); await page.getByRole("dialog", { name: "新建项目" }).waitFor(); await page.waitForTimeout(150)
+const newProjectBtn = page.getByRole("button", { name: "新建项目", exact: true }); await newProjectBtn.focus(); await page.keyboard.press("Enter"); await page.getByRole("dialog", { name: "创建项目" }).waitFor(); await page.waitForTimeout(150)
 check("新建项目对话框聚焦输入框", await page.evaluate(() => document.activeElement?.tagName === "INPUT")); await page.keyboard.press("Escape"); await page.waitForTimeout(150)
 check("关闭后焦点回到新建项目按钮", await page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "新建项目"))
 // 输入：Shift+Enter 换行、Enter 发送、输入法组字中的 Enter 不发送

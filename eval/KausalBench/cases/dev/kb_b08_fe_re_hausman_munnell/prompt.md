@@ -1,0 +1,1 @@
+请使用经典美国州际生产率面板数据 `munnell.csv`（48 州 × 17 年，个体 `STATE`，年份 `YR`），构造自然对数变量 `ln_gsp = log(GSP)`、`ln_pcap = log(P_CAP)`、`ln_pc = log(PC)`、`ln_emp = log(EMP)`，分别估计个体固定效应（Within FE）与随机效应（RE，Swamy-Arora 广义最小二乘）模型：`ln_gsp ~ ln_pcap + ln_pc + ln_emp + UNEMP`。请执行传统 Hausman 检验比较 FE 与 RE，并汇报固定效应模型下 `ln_pcap` 的系数与常规（nonrobust）FE 标准误，同时附报 Hausman χ² 统计量与 RE 下 `ln_pcap` 系数。

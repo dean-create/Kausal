@@ -1,0 +1,141 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_d05_wage_panel_progressive_chain",
+  "task_kind": "evidence_chain",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": null,
+  "targets": [],
+  "columns": [
+    {
+      "slot_id": "col_1",
+      "label": "Pooled OLS (HC1)",
+      "sample": {
+        "nobs": 4360,
+        "nobs_tolerance": 0,
+        "clusters": null
+      },
+      "targets": [
+        {
+          "name": "union",
+          "metric": "coef",
+          "value": 0.16120660214635557,
+          "se": 0.016887794026344174,
+          "rel_tol": 0.01,
+          "abs_tol": 0.001,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.001
+        }
+      ]
+    },
+    {
+      "slot_id": "col_2",
+      "label": "Random Effects (Swamy-Arora GLS)",
+      "sample": {
+        "nobs": 4360,
+        "nobs_tolerance": 0,
+        "clusters": 545
+      },
+      "targets": [
+        {
+          "name": "union",
+          "metric": "coef",
+          "value": 0.10007283433565865,
+          "se": 0.018079707106442036,
+          "rel_tol": 0.01,
+          "abs_tol": 0.001,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.001
+        }
+      ]
+    },
+    {
+      "slot_id": "col_3",
+      "label": "Individual FE (Cluster nr)",
+      "sample": {
+        "nobs": 4360,
+        "nobs_tolerance": 0,
+        "clusters": 545
+      },
+      "targets": [
+        {
+          "name": "union",
+          "metric": "coef",
+          "value": 0.08208713473374908,
+          "se": 0.022826618341465914,
+          "rel_tol": 0.01,
+          "abs_tol": 0.001,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.001
+        }
+      ]
+    },
+    {
+      "slot_id": "col_4",
+      "label": "Two-way FE nr+year (Cluster nr)",
+      "sample": {
+        "nobs": 4360,
+        "nobs_tolerance": 0,
+        "clusters": 545
+      },
+      "targets": [
+        {
+          "name": "union",
+          "metric": "coef",
+          "value": 0.08000185412553183,
+          "se": 0.02274309991199366,
+          "rel_tol": 0.01,
+          "abs_tol": 0.001,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.001
+        }
+      ]
+    }
+  ],
+  "sample_lineage": [
+    {
+      "step": "raw_wage_panel",
+      "nobs": 4360,
+      "tol": 0
+    },
+    {
+      "step": "twfe_estimation",
+      "nobs": 4360,
+      "tol": 0
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "hausman_chi2",
+      "value": 250.25891786086314,
+      "abs_tol": 0.5,
+      "rel_tol": 0.05
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "hausman_test",
+    "fe_absorption_exper",
+    "cluster_se"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "col4_uses_pooled_ols",
+      "label": "在双向固定效应列误报混池 OLS 工会溢价系数",
+      "metric": "coef",
+      "target_name": "union",
+      "column_slot": "col_4",
+      "naive_value": 0.16120660214635557,
+      "match_abs_tol": 0.01,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.OLS+linearmodels.RandomEffects+pyfixest.feols",
+    "impl_b": "numpy_qr_hc1+numpy_swamy_arora_re+pyhdfe_fwl_crv1",
+    "max_abs_diff": 4.701234956883127e-10,
+    "max_rel_diff": 1.878548423795583e-12
+  }
+}

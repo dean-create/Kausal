@@ -5,7 +5,7 @@ import * as fs from "node:fs"
 import path from "node:path"
 import { captureThreadInstructions } from "../src/codex-home"
 import { paths } from "../src/config"
-import { saveConventions } from "../src/conventions"
+import { resolveEffectiveConventionsStrict, saveConventions } from "../src/conventions"
 import { readDataChangePreview } from "../src/data-changes"
 import { bindThreadInstructions, readThreadInstructions } from "../src/instruction-snapshots"
 import { readLedger } from "../src/ledger"
@@ -245,7 +245,7 @@ test("工作区重命名与新约定不改变旧thread固定source，身份错�
   expect(source.assertCurrent()).toBeUndefined()
   saveConventions(b.child, "新线程按年份聚类，旧线程保持原约定。")
   const nextId = randomUUID(), next = bindThreadInstructions(b.child, nextId, captureThreadInstructions(b.child))
-  expect(next.conventionsText).toBe("新线程按年份聚类，旧线程保持原约定。")
+  expect(resolveEffectiveConventionsStrict(b.child)).toBe("新线程按年份聚类，旧线程保持原约定。")
   expect(readThreadInstructions(b.child, b.record.child.threadId)).toEqual(original)
   expect(source.assertCurrent()).toBeUndefined(); expect(resolveManagedExecutionSource(b.child).engineRoot).toBe(source.engineRoot)
   const valid = fs.readFileSync(index)

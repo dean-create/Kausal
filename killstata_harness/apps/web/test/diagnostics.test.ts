@@ -118,7 +118,7 @@ test("错scope响应和改变预览内容的导出真正拒绝，不创建下载
   } finally { ui.dispose() }
 })
 
-test("card变体保持折叠与安全边界，GeneralSettings挂载Diagnostics而不自动请求，Canvas审计页不挂载Diagnostics", async () => {
+test("card变体保持折叠与安全边界，GeneralSettings与Canvas审计页均不对普通用户挂载Diagnostics", async () => {
   const { DiagnosticsView: View, DiagnosticsPanel, Diagnostics } = await feature()
   const cardHtml = renderToStaticMarkup(React.createElement(View, { title: "运行排错日志", variant: "card" }))
   expect(cardHtml).toContain("rounded-lg border border-line bg-card")
@@ -171,11 +171,11 @@ test("card变体保持折叠与安全边界，GeneralSettings挂载Diagnostics�
       expect(el?.props).toMatchObject({ workspaceId, threadId, turnId: null, variant: "card" })
     } finally { liveDiag.dispose() }
 
-    // GeneralSettings mounts <Diagnostics variant="card" /> without auto-fetching when a study is open
+    // GeneralSettings hides Diagnostics from end users even when a study is open
     const settingsUi = harness(() => GeneralSettings())
     try {
       const nodes = collectNodes(settingsUi.draw(false))
-      expect(nodes.some(n => n.type === Diagnostics && n.props?.variant === "card")).toBe(true)
+      expect(nodes.some(n => n.type === Diagnostics)).toBe(false)
       expect(reads).toHaveLength(0)
     } finally { settingsUi.dispose() }
 

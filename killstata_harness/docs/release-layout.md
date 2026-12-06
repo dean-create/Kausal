@@ -1,6 +1,6 @@
-# Kausal 发行目录结构与资产清单规范（0.2.0-beta.1）
+# Kausal 发行目录结构与资产清单规范（0.2.1）
 
-> **现状对齐说明**：本文原记录 S01a1/a2 阶段构建规范；现已对齐 **Kausal `0.2.0-beta.1`**（支持 `macOS arm64` 与 `Windows x64` 离线包交付）。`macOS arm64` 已完成本地发行与干净用户目录全链路验收（见 [install.md](install.md) 与 [phase4-clean-install-20261122/SUMMARY.md](../evals/report-evidence/phase4-clean-install-20261122/SUMMARY.md)）；`Windows x64` 已在 macOS 完成交叉打包、离线 Python 3.12 + 72 个 `win_amd64` wheelhouse 装配与跨平台模拟测试，待 Windows 实机终验（见 [《Windows 实机终验清单》](windows-acceptance-checklist.md)）；`Linux` 仍未验收。
+> **现状对齐说明**：本文原记录 S01a1/a2 阶段构建规范；现已对齐 **Kausal `0.2.1`**（支持 `macOS arm64` 与 `Windows x64` 离线包交付）。`macOS arm64` 已完成本地发行与干净用户目录全链路验收（见 [install.md](install.md) 与 [phase4-clean-install-20261122/SUMMARY.md](../evals/report-evidence/phase4-clean-install-20261122/SUMMARY.md)）；`Windows x64` 已在 macOS 完成交叉打包、离线 Python 3.12 + 77 个 `win_amd64` wheelhouse 装配与跨平台模拟测试，待 Windows 实机终验（见 [《Windows 实机终验清单》](windows-acceptance-checklist.md)）；`Linux` 仍未验收。
 
 ## 构建前提与命令
 
@@ -36,7 +36,7 @@ runtime/
   bun.exe                      Windows x64 Bun 运行时（1.3.14）
   uv.exe                       Windows x64 uv 工具（0.11.26）
   python-3.12-win32-x64.zip    免安装独立 Windows x64 Python 3.12 压缩包（零软链）
-  wheelhouse/                  72 个 win_amd64 / none-any 离线 .whl 轮子库
+  wheelhouse/                  77 个 win_amd64 / none-any 离线 .whl 轮子库
 apps/
   gateway/src/main.js          Gateway ESM 打包产物
   gateway/hooks/delivery-gate.ts  Stop Hook ESM 打包产物
@@ -44,7 +44,7 @@ apps/
 engine/
   src/killstata_econometrics_engine/...  Python 引擎源码
   python/...                   引擎已有 JSONL 方法
-  requirements.lock            锁定 14 个核心科学计算与计量依赖
+  requirements.lock            锁定 18 个核心科学计算与计量依赖
   pyproject.toml
   README.md
 skills/*/SKILL.md
@@ -82,7 +82,7 @@ Gateway 与 Hook 分别用 Bun 打成 ESM，并维持根目录下三层的已知
 
 运行目录与研究数据由 `KAUSAL_DATA_DIR` / `KAUSAL_RUNTIME_DIR` / `KAUSAL_PYTHON` 控制（保留 `KILLSTATA_*` 环境变量兼容回退），不写进发行目录。默认用户数据保存在 `~/.kausal`（Windows `%USERPROFILE%\.kausal`），自动兼容旧版 `.killstata-harness`。
 
-在 Windows 发行包中，Python 3.12 压缩包与 72 个 `win_amd64` `.whl` 已内嵌在 `runtime/` 下，首次启动零预装 Python、零外网即可在约 10–20 秒内于 `%LOCALAPPDATA%\Kausal\runtime` 完成私有 `venv` 构建；标准模式下若通过 `research_packages` 安装工作区隔离扩展包（`<workspace>/pydeps`），或在无离线资产的兜底场景在线安装，自动优先走清华 TUNA 镜像并回退官方 PyPI。
+在 Windows 发行包中，Python 3.12 压缩包与 77 个 `win_amd64` `.whl` 已内嵌在 `runtime/` 下，首次启动零预装 Python、零外网即可在约 10–20 秒内于 `%LOCALAPPDATA%\Kausal\runtime` 完成私有 `venv` 构建；标准模式下若通过 `research_packages` 安装工作区隔离扩展包（`<workspace>/pydeps`），或在无离线资产的兜底场景在线安装，自动优先走清华 TUNA 镜像并回退官方 PyPI。
 
 ## 清单接口
 
@@ -92,7 +92,7 @@ Gateway 与 Hook 分别用 Bun 打成 ESM，并维持根目录下三层的已知
 - `verifyRelease(directory, { expectedManifestSha256? })`：异步验证并返回同一结构；校验过程只使用 Node 标准库。提供可信摘要时，对自己读取并实际解析的同一份 manifest bytes 先核 SHA-256，避免调用者先读一次摘要再另读解析而混用两个版本。
 - `ReleaseManifest` 与 `ReleaseAsset` 类型。
 
-`schema` 为 `killstata_release`，`version=1` 只表示清单格式版本，不是产品发布身份（对外产品版本为 `Kausal 0.2.0-beta.1`）；安装层用整个 manifest 的可信 SHA-256 作为不可变产物 ID。字段含 `platform`（`"darwin" | "linux" | "win32"`）、`arch`（`"arm64" | "x64"`）、`entrypoint`（`"apps/gateway/src/main.js"`）；`bun.path/version`；`codex.path/version/platformPackage`；`python.status/requestedVersion/requirements/requirementsSha256`（以及可选 `bundledPython` / `wheelhouse` / `provisioner`）；`files` 中每项含相对 `path`、`size`、`sha256`、`mode`。资产清单不含本机绝对路径、模型密钥、原始输入、工作区、测试和评测记录。
+`schema` 为 `killstata_release`，`version=1` 只表示清单格式版本，不是产品发布身份（对外产品版本为 `Kausal 0.2.1`）；安装层用整个 manifest 的可信 SHA-256 作为不可变产物 ID。字段含 `platform`（`"darwin" | "linux" | "win32"`）、`arch`（`"arm64" | "x64"`）、`entrypoint`（`"apps/gateway/src/main.js"`）；`bun.path/version`；`codex.path/version/platformPackage`；`python.status/requestedVersion/requirements/requirementsSha256`（以及可选 `bundledPython` / `wheelhouse` / `provisioner`）；`files` 中每项含相对 `path`、`size`、`sha256`、`mode`。资产清单不含本机绝对路径、模型密钥、原始输入、工作区、测试和评测记录。
 
 校验器固定 Gateway/Bun/Codex/requirements 入口；`UV_TARGETS` 覆盖 macOS、Linux（GNU/musl）与 Windows（`x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`）。在 `win32` 宿主执行 `verifyRelease` 时，因 NTFS 无 POSIX `0o755`/`0o644` 权限位，跳过磁盘 `(mode & 0o777)` 相等断言，保留只读位/路径穿越/符号链接/大小与 SHA-256 严格核验。校验不会为了检查版本而运行不受信的二进制；跨平台 Windows 打包在 macOS 宿主使用 PE32+ x64 文件头校验替代执行 `uv.exe --version`。
 

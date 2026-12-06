@@ -1,0 +1,125 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_d09_prov_nqp_pca_entropy_chain",
+  "task_kind": "evidence_chain",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 150,
+    "nobs_tolerance": 2,
+    "clusters": 25
+  },
+  "targets": [],
+  "columns": [
+    {
+      "slot_id": "col1_entropy",
+      "label": "Entropy Index TWFE",
+      "sample": {
+        "nobs": 150,
+        "nobs_tolerance": 2,
+        "clusters": 25
+      },
+      "targets": [
+        {
+          "name": "nqp_entropy",
+          "metric": "coef",
+          "value": -0.3946608481815665,
+          "se": 0.510215402134737,
+          "rel_tol": 0.02,
+          "abs_tol": 0.005,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.01
+        }
+      ]
+    },
+    {
+      "slot_id": "col2_pca1",
+      "label": "PCA PC1 TWFE",
+      "sample": {
+        "nobs": 150,
+        "nobs_tolerance": 2,
+        "clusters": 25
+      },
+      "targets": [
+        {
+          "name": "nqp_pca1",
+          "metric": "coef",
+          "value": -0.02028468892953942,
+          "se": 0.02067637807120394,
+          "rel_tol": 0.02,
+          "abs_tol": 0.002,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.005
+        }
+      ]
+    },
+    {
+      "slot_id": "col3_lag1_entropy",
+      "label": "Lagged Entropy Index TWFE",
+      "sample": {
+        "nobs": 100,
+        "nobs_tolerance": 2,
+        "clusters": 22
+      },
+      "targets": [
+        {
+          "name": "L1_nqp_entropy",
+          "metric": "coef",
+          "value": -0.3319817931149659,
+          "se": 0.4983808677353533,
+          "rel_tol": 0.02,
+          "abs_tol": 0.005,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.01
+        }
+      ]
+    }
+  ],
+  "sample_lineage": [
+    {
+      "step": "complete_indicator_rows",
+      "nobs": 157,
+      "tol": 0
+    },
+    {
+      "step": "lag1_estimation_sample",
+      "nobs": 100,
+      "tol": 2
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "pca1_explained_variance_ratio",
+      "value": 0.5172785190463183,
+      "abs_tol": 0.001,
+      "rel_tol": 0.01
+    }
+  ],
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "entropy_weights",
+    "pca_variance_explained",
+    "cluster_count"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "pooled_ols_without_twfe",
+      "label": "未控制省份与年份固定效应的混合 OLS 严重偏离双向 FE 系数",
+      "metric": "coef",
+      "target_name": "nqp_entropy",
+      "column_slot": "col1_entropy",
+      "naive_value": 10.46664295042633,
+      "match_abs_tol": 0.005,
+      "match_rel_tol": 0.02,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols + numpy_svd_entropy",
+    "impl_b": "pyhdfe_fwl_crv1 + numpy_eigh_scalar_entropy",
+    "max_abs_diff": 7.233103005432895e-14,
+    "max_rel_diff": 1.4513203603298665e-13
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b04_lag_panel_internet",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 2554,
+    "nobs_tolerance": 5,
+    "clusters": 258
+  },
+  "targets": [
+    {
+      "name": "L1_ln_pop",
+      "metric": "coef",
+      "value": -20.680486547657008,
+      "se": 6.023510845634864,
+      "rel_tol": 0.01,
+      "abs_tol": 0.01,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.01
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "strict_calendar_lag",
+    "cluster_se"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "contemporaneous_instead_of_lag",
+      "label": "未构造滞后一期而直接使用当期 ln_pop 回归",
+      "metric": "coef",
+      "target_name": "L1_ln_pop",
+      "column_slot": null,
+      "naive_value": -17.93256253564231,
+      "match_abs_tol": 0.1,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 1.048061548658552e-08,
+    "max_rel_diff": 1.7399512933857575e-09
+  }
+}

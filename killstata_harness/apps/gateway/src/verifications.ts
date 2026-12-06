@@ -4,6 +4,7 @@ import { chmodSync, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSy
 import type { Stats } from "node:fs"
 import path from "node:path"
 import { isSecureFileStat, SAFE_READ_OPEN_FLAGS, safeRmSync } from "./lib/file-safety"
+import { isSupportedFeolsEngine } from "../../../packages/contract/src"
 import { VERIFICATION_CHECKS, type VerificationCandidates, type VerificationCheck, type VerificationRecord, type VerificationRequest, type VerificationSampleProof, type VerificationSummary } from "../../../packages/contract/src/verification"
 import { paths } from "./config"
 import { copyOutputSnapshot } from "./delivery"
@@ -11,7 +12,7 @@ import { inventoryManagedCode } from "./managed-code"
 import { readCompletedManagedRun, type ManagedRunReceipt } from "./managed-run"
 import type { ExecResult } from "./repro"
 import { parseVerificationReport, ORACLE_POLICIES, type RuntimeOracleId, type VerificationReportScope } from "./verification-report"
-import type { WorkspacePaths } from "./workspaces"
+import { readWorkspaceSourceDir, type WorkspacePaths } from "./workspaces"
 
 export const RUNTIME_ORACLE_METHODS = ["did_static", "did2s", "iv_2sls", "iv_test", "rdd_sharp", "psm_matching", "free_ols"] as const
 export type RuntimeOracleMethod = typeof RUNTIME_ORACLE_METHODS[number]
@@ -40,7 +41,7 @@ const ORACLE_METHOD_TO_ID: Readonly<Record<RuntimeOracleMethod, RuntimeOracleId>
   psm_matching: "builtin-psm-matching-v1",
   free_ols: "builtin-free-ols-v1",
 }
-const DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xls", ".parquet", ".dta"])
+const DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xls", ".parquet", ".pq", ".dta", ".sav", ".zsav"])
 
 type Code = "verification_invalid" | "verification_missing" | "verification_changed" | "verification_not_applicable" | "verification_running" | "verification_cancelled" | "verification_timeout" | "verification_output_invalid" | "verification_failed"
 export class VerificationError extends Error {
@@ -133,7 +134,7 @@ function tree(root: string, files: string[], mode?: number) {
   }
   walk(root, ""); need(same(found.sort(), [...expected].sort()))
 }
-function applicable(receipt: ManagedRunReceipt): receipt is ManagedRunReceipt & { version: 2 } { return receipt.version === 2 && receipt.spec.execution?.model.engine === "pyfixest.feols@0.60.0" && receipt.spec.execution.model.weights === null && receipt.spec.fixedEffects.length <= 2 && receipt.observations.fit.library === "pyfixest" }
+function applicable(receipt: ManagedRunReceipt): receipt is ManagedRunReceipt & { version: 2 } { return receipt.version === 2 && isSupportedFeolsEngine(receipt.spec.execution?.model.engine) && receipt.spec.execution.model.weights === null && receipt.spec.fixedEffects.length <= 2 && receipt.observations.fit.library === "pyfixest" }
 function sampleBinding(raw: Buffer, receipt: ManagedRunReceipt, preview: any) {
   const doc = fields(json(raw), "schema version source spec specDocument fit preparedProof sampleProof components columns")
   need(doc.schema === "killstata_verification_sample" && doc.version === 1, "verification_output_invalid")
@@ -379,13 +380,14 @@ export class VerificationService {
     need(digest(req.expectedResultSHA256) && object(req.spec) && Array.isArray(req.checks) && req.checks.length <= VERIFICATION_CHECKS.length
       && req.checks.every((item: any) => VERIFICATION_CHECKS.includes(item)) && new Set(req.checks).size === req.checks.length, "verification_invalid")
     const checks = VERIFICATION_CHECKS.filter(check => req.checks.includes(check))
+    const sourceDir = readWorkspaceSourceDir(this.w)
     const parseRel = (rel: unknown, allowedRoots: readonly string[]) => {
       need(typeof rel === "string" && rel.length > 0 && Buffer.byteLength(rel) <= 4096 && !/[\\\x00-\x1f\x7f:]/.test(rel), "verification_invalid")
       const parts = rel.split("/"); need(parts.length >= 2 && parts.every(p => p && p !== "." && p !== "..") && allowedRoots.includes(parts[0]!), "verification_invalid")
-      const baseRoot = parts[0] === "inputs" ? this.w.inputs : this.w.outputs, subRel = parts.slice(1).join("/")
+      const baseRoot = parts[0] === "inputs" ? this.w.inputs : parts[0] === "workdir" ? sourceDir! : this.w.outputs, subRel = parts.slice(1).join("/")
       return { baseRoot, subRel, absPath: path.join(baseRoot, subRel), ext: path.posix.extname(subRel).toLowerCase() }
     }
-    const dataRef = parseRel(req.dataPath, ["inputs", "outputs"]), resultRef = parseRel(req.resultPath, ["outputs"])
+    const dataRef = parseRel(req.dataPath, sourceDir ? ["inputs", "outputs", "workdir"] : ["inputs", "outputs"]), resultRef = parseRel(req.resultPath, ["outputs"])
     need(DATA_EXTS.has(dataRef.ext) && resultRef.ext === ".json", "verification_invalid")
     const nonEmptyStr = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0
     const nonEmptyStrArr = (v: unknown, minLen = 1): v is string[] => Array.isArray(v) && v.length >= minLen && v.every(nonEmptyStr)

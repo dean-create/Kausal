@@ -1,0 +1,86 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_a21_dta_xlsx_hetero_merge_ai",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 27617,
+    "nobs_tolerance": 0,
+    "clusters": 3589
+  },
+  "targets": [
+    {
+      "name": "Lnwords",
+      "metric": "coef",
+      "value": 0.014429774461014035,
+      "se": 0.043715248637834,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "NPRO",
+      "metric": "coef",
+      "value": 13.504487861972613,
+      "se": 5.183856477257784,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "sample_lineage": [
+    {
+      "step": "ai_dta_rows",
+      "nobs": 28766,
+      "tol": 0
+    },
+    {
+      "step": "screened_innovation_rows",
+      "nobs": 51828,
+      "tol": 0
+    },
+    {
+      "step": "inner_merged_rows",
+      "nobs": 28435,
+      "tol": 0
+    },
+    {
+      "step": "estimation_sample",
+      "nobs": 27617,
+      "tol": 0
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "merge_key_zero_padded",
+    "cluster_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "missing_zfill_drops_shenzhen_firms",
+      "label": "未对 .dta 整数股票代码补齐 6 位前导零导致深市企业合并丢失",
+      "metric": "coef",
+      "target_name": "Lnwords",
+      "naive_value": -0.036718046554973884,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "npro_case_scale_1000x",
+      "label": "混用 Npro(*1000) 替代 NPRO 导致系数缩小 1000 倍",
+      "metric": "coef",
+      "target_name": "NPRO",
+      "naive_value": 0.013504487407060534,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 7.105427357601002e-15,
+    "max_rel_diff": 1.0098340232256944e-14
+  }
+}

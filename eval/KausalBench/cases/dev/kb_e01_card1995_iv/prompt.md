@@ -1,0 +1,1 @@
+请复现 David Card (1995) 经典教育回报率研究（`card1995.csv`，N=3010）。以对数小时工资 `lwage` 为因变量，受教育年限 `educ` 为内生解释变量，四年制大学邻近度指示变量 `nearc4` 为排他性工具变量，控制外生协变量 `exper`, `expersq`, `black`, `smsa`, `south`, `smsa66`, `reg662`, `reg663`, `reg664`, `reg665`, `reg666`, `reg667`, `reg668`, `reg669`。请运行 2SLS 工具变量回归（HC1 异方差稳健且自由度修正 debiased 标准误），汇报 `educ` 的 2SLS 教育回报率系数、稳健标准误与第一阶段 F 统计量，并与 Card (1995) 原文基准对比。

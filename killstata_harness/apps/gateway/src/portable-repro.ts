@@ -9,7 +9,7 @@ import { paths } from "./config"
 import { readCompletedManagedRun } from "./managed-run"
 import { inventoryManagedCode, MAX_MANAGED_CODE_FILES, MAX_MANAGED_CODE_FILE_BYTES, MAX_MANAGED_CODE_TOTAL_BYTES } from "./managed-code"
 import { SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
-import type { WorkspacePaths } from "./workspaces"
+import { readWorkspaceSourceDir, type WorkspacePaths } from "./workspaces"
 
 const LIMIT = 300 * 1024 * 1024, META = 2 * 1024 * 1024, BLOB = 64 * 1024 * 1024
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
@@ -258,10 +258,19 @@ export function buildScriptPortableBundle(w: WorkspacePaths, deliveryId: string,
       inputEntries.push({ path: rel, sha256: item.sha256, size: item.size })
     }
     inputEntries.sort((a, b) => order(a.path, b.path))
+    const sourceDir = readWorkspaceSourceDir(w)
     for (const input of inputEntries) {
-      const value = read(path.join(w.inputs, input.path), remaining(input.path.startsWith(".ks-meta/") ? META : LIMIT))
-      need(value.sha256 === input.sha256 && value.bytes === input.size)
-      add("source/inputs/" + input.path, value.raw, "input")
+      if (input.path.startsWith("workdir/")) {
+        need(Boolean(sourceDir))
+        const subRel = input.path.slice("workdir/".length)
+        const value = read(path.join(sourceDir!, subRel), remaining(LIMIT))
+        need(value.sha256 === input.sha256 && value.bytes === input.size)
+        add("source/workdir/" + subRel, value.raw, "input")
+      } else {
+        const value = read(path.join(w.inputs, input.path), remaining(input.path.startsWith(".ks-meta/") ? META : LIMIT))
+        need(value.sha256 === input.sha256 && value.bytes === input.size)
+        add("source/inputs/" + input.path, value.raw, "input")
+      }
     }
 
     const inventory = inventoryManagedCode(engineRoot)

@@ -7,10 +7,11 @@
 1. **JSONL 长驻进程**：`PYTHONPATH=src python -m killstata_econometrics_engine`（`protocol.py` v2，`progress` + `result`/`error` 终态帧，v1 请求仍兼容；stdout 仅协议响应）。
 2. **受管与工具入口**：
    - `managed_preview` / `managed_execution` / `managed_arci` / `data_changes` / `materialized_frame` / `prefix_cache`（受管固定输入、变换预览、代码与行身份估计）
-   - `inspect_tool`（受管 `research_inspect` 只读动作：`files`/`profile`/`sample`/`merge_check`/`skill`）
-   - `tables` / `data_profile` / `source_snapshot`（格式嗅探、只读稳定副本、确定性数据画像）
-   - `ledger` / `dataprep` / `validation` / `save_result` / `result_schema` / `research_fit` / `sitecustomize`
-   - `report_export` / `report` / `regtable` / `regtable_office` / `ar_f_report`（9 份论文表图与 AR-F 报告）
+   - `inspect_tool`（受管与只读 `research_inspect` 全部 10 类动作：`files`/`profile`/`sample`/`merge_check`/`skill`/`collinearity`/`missing_audit`/`panel_coverage`/`sql`/`references`）
+   - `tables` / `data_profile` / `duckdb_layer` / `source_snapshot` / `reference_anchors` / `structured_preview`（多格式读取、DuckDB 大表外存与只读 SQL、稳定副本、确定性数据画像、参考文献锚点与安全预览）
+   - `ledger` / `dataprep` / `validation` / `save_result` / `result_schema` / `research_fit` / `credibility_checks` / `sitecustomize`
+   - `sdk_types` / `sdk_features` / `sdk_econometrics` / `did2s_contract` / `staggered_did`（高内聚双验证特征工程与计量估计 SDK，经 `research.py` 延迟导出）
+   - `report_export` / `report` / `report_presets` / `regtable` / `regtable_office` / `ar_f_report` / `stata_export`（9 份论文表图、顶刊体例预设、AR-F 报告与伴随 `.do` 静态脚本导出）
    - `verification_cli` / `verification_sample` / `verification`（独立复算核验）
    - `ar_f` / `ar_f_result` / `candidate_input` / `methods/ols.py`（实验性单工具同方差 AR-F 与候选方法入口）
 3. **公共 Python API**：`research.py` / `__init__.py`（详见 [RESEARCH_API.md](RESEARCH_API.md)）。

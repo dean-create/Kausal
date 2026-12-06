@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { toolFailureDetail } from "../src/components/Items"
+import { buildBlocks, toolCallDetails, toolFailureDetail } from "../src/components/Items"
 
 const WS = "/Users/alice/.killstata-harness/workspaces/9cf6b652-b381-47a9-9ad4-cc2e795f6b62"
 
@@ -50,5 +50,49 @@ describe("toolFailureDetail", () => {
     expect(detail).toBe("读取失败：输入目录/panel.csv 与 输出目录/a.json")
     expect(detail).not.toContain("/Users/")
     expect(detail).not.toContain("9cf6b652-b381-47a9-9ad4-cc2e795f6b62")
+  })
+})
+
+describe("toolCallDetails 与 buildBlocks 中间话术保留", () => {
+  test("成功 dynamicToolCall 提取 actionTag、脱敏参数与格式化返回，并截断超长输出", () => {
+    const ok = toolCallDetails({
+      id: "d1",
+      type: "dynamicToolCall",
+      tool: "research_inspect",
+      success: true,
+      arguments: { action: "files", path: `${WS}/inputs/did.xlsx` },
+      contentItems: [{ type: "inputText", text: JSON.stringify({ files: [`${WS}/inputs/did.xlsx`], count: 1 }) }],
+    })
+    expect(ok.actionTag).toBe("files")
+    expect(ok.argsText).toContain("输入目录/did.xlsx")
+    expect(ok.argsText).not.toContain("/Users/")
+    expect(ok.resultText).toContain("输入目录/did.xlsx")
+    expect(ok.errorText).toBeUndefined()
+
+    const huge = toolCallDetails({
+      id: "d2",
+      type: "dynamicToolCall",
+      tool: "research_inspect",
+      success: true,
+      contentItems: [{ type: "inputText", text: "x".repeat(9000) }],
+    })
+    expect(huge.resultText).toContain("内容较长，已截断")
+  })
+
+  test("buildBlocks 仅在同回合后续仍有另一条 agentMessage 时把前序话术并入 steps；弹卡/中断轮唯一话术保留可见", () => {
+    const turnOnlyOneMsg = buildBlocks([
+      { id: "u1", type: "userMessage", turnId: "t1", content: [{ type: "text", text: "问我几个问题" }] },
+      { id: "a1", type: "agentMessage", turnId: "t1", text: "我先快速看一下输入文件名。" },
+      { id: "tool1", type: "dynamicToolCall", turnId: "t1", tool: "research_inspect", success: true },
+    ])
+    expect(turnOnlyOneMsg.map((b) => b.kind)).toEqual(["item", "item", "steps"])
+
+    const turnWithFinalMsg = buildBlocks([
+      { id: "u1", type: "userMessage", turnId: "t2", content: [{ type: "text", text: "跑回归" }] },
+      { id: "a1", type: "agentMessage", turnId: "t2", text: "我先看一下数据。" },
+      { id: "tool1", type: "dynamicToolCall", turnId: "t2", tool: "research_inspect", success: true },
+      { id: "a2", type: "agentMessage", turnId: "t2", text: "这是最终分析结论。" },
+    ])
+    expect(turnWithFinalMsg.map((b) => b.kind)).toEqual(["item", "steps", "item"])
   })
 })

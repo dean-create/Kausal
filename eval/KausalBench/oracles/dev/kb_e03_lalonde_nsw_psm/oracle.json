@@ -1,0 +1,67 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_e03_lalonde_nsw_psm",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 445,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "treat",
+      "metric": "ate",
+      "value": 1619.0528649688708,
+      "se": 670.806601200366,
+      "rel_tol": 0.01,
+      "abs_tol": 20.0,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 30.0
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "experimental_diff_in_means",
+      "value": 1794.342404270271,
+      "abs_tol": 10.0,
+      "rel_tol": 0.01
+    }
+  ],
+  "published_benchmark": {
+    "citation": "LaLonde, R. J. (1986) AER 76(4); Dehejia, R. H. & Wahba, S. (1999) JASA 94(448).",
+    "table_ref": "Dehejia & Wahba (1999) Table 2 (NSW Experimental Sample, N=445)",
+    "reported_values": {
+      "exp_ate": 1794.34,
+      "se": 632.85,
+      "nobs": 445
+    },
+    "notes": "Doubly-robust AIPW ATE on the N=445 NSW Dehejia-Wahba experimental sample."
+  },
+  "confidence_set": null,
+  "required_diagnostics": [
+    "propensity_overlap_check",
+    "covariate_balance"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "unadjusted_diff_in_means",
+      "label": "未做协变量双重稳健 AIPW 调整而直接汇报原始均值差",
+      "metric": "ate",
+      "target_name": "treat",
+      "column_slot": null,
+      "naive_value": 1794.342404270271,
+      "match_abs_tol": 20.0,
+      "match_rel_tol": 0.02,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels_logit_ols_aipw_eif",
+    "impl_b": "scipy_bfgs_logit_numpy_qr_aipw_eif",
+    "max_abs_diff": 1.2337295629549772e-07,
+    "max_rel_diff": 7.620069669427982e-11
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_d11_munnell_panel_chain",
+  "task_kind": "evidence_chain",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 816,
+    "nobs_tolerance": 0,
+    "clusters": 48
+  },
+  "targets": [],
+  "columns": [
+    {
+      "slot_id": "col1_ols",
+      "label": "Pooled OLS (HC1)",
+      "sample": {
+        "nobs": 816,
+        "nobs_tolerance": 0,
+        "clusters": null
+      },
+      "targets": [
+        {
+          "name": "ln_pcap",
+          "metric": "coef",
+          "value": 0.1550070051665905,
+          "se": 0.01857350257392793,
+          "rel_tol": 0.01,
+          "abs_tol": 0.002,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.005
+        }
+      ]
+    },
+    {
+      "slot_id": "col2_re",
+      "label": "Random Effects (GLS)",
+      "sample": {
+        "nobs": 816,
+        "nobs_tolerance": 0,
+        "clusters": 48
+      },
+      "targets": [
+        {
+          "name": "ln_pcap",
+          "metric": "coef",
+          "value": 0.004438588467766122,
+          "se": 0.02341731698129941,
+          "rel_tol": 0.01,
+          "abs_tol": 0.002,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.005
+        }
+      ]
+    },
+    {
+      "slot_id": "col3_fe",
+      "label": "State FE (CRV1)",
+      "sample": {
+        "nobs": 816,
+        "nobs_tolerance": 0,
+        "clusters": 48
+      },
+      "targets": [
+        {
+          "name": "ln_pcap",
+          "metric": "coef",
+          "value": -0.026149653594686417,
+          "se": 0.06111476669942702,
+          "rel_tol": 0.01,
+          "abs_tol": 0.002,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.005
+        }
+      ]
+    },
+    {
+      "slot_id": "col4_twfe",
+      "label": "State + Year TWFE (CRV1)",
+      "sample": {
+        "nobs": 816,
+        "nobs_tolerance": 0,
+        "clusters": 48
+      },
+      "targets": [
+        {
+          "name": "ln_pcap",
+          "metric": "coef",
+          "value": -0.030176056579839745,
+          "se": 0.05824042197144803,
+          "rel_tol": 0.01,
+          "abs_tol": 0.002,
+          "se_rel_tol": 0.05,
+          "se_abs_tol": 0.005
+        }
+      ]
+    }
+  ],
+  "sample_lineage": [
+    {
+      "step": "balanced_panel_rows",
+      "nobs": 816,
+      "tol": 0
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "hausman_chi2",
+      "value": 9.525415634997536,
+      "abs_tol": 1.0,
+      "rel_tol": 0.05
+    }
+  ],
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "hausman_test",
+    "cluster_count"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "ols_positive_vs_fe_negative_public_capital",
+      "label": "混合 OLS 得出显著为正的公共资本弹性而忽略州固定效应导致符号反转",
+      "metric": "coef",
+      "target_name": "ln_pcap",
+      "column_slot": "col3_fe",
+      "naive_value": 0.1550070051665905,
+      "match_abs_tol": 0.002,
+      "match_rel_tol": 0.01,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.OLS + linearmodels.RandomEffects + pyfixest.feols",
+    "impl_b": "numpy_qr_hc1 + swamy_arora_fgls + pyhdfe_fwl_crv1",
+    "max_abs_diff": 4.796163466380676e-13,
+    "max_rel_diff": 3.1491921789151213e-11
+  }
+}

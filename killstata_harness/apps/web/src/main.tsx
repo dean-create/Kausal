@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react"
 import { createRoot } from "react-dom/client"
 import Welcome, { WELCOME_KEY } from "./Welcome"
+import "katex/dist/katex.min.css"
 import "./index.css"
 // 状态画廊（开发工具）：网址带 ?ks-gallery=1 才加载，界面里没有入口；单独分包，不进主包。
 const Gallery = lazy(() => import("./Gallery"))

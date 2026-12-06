@@ -1,0 +1,64 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b32_ai_nqp_firm_hdfe",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 27807,
+    "nobs_tolerance": 0,
+    "clusters": 3589
+  },
+  "targets": [
+    {
+      "name": "Lnwords",
+      "metric": "coef",
+      "value": 0.0006246227618068404,
+      "se": 9.557612381179352e-05,
+      "rel_tol": 0.0001,
+      "abs_tol": 1e-05,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 1e-05
+    },
+    {
+      "name": "Lnpatents",
+      "metric": "coef",
+      "value": 3.66917843107914e-05,
+      "se": 2.1830652601474944e-05,
+      "rel_tol": 0.0001,
+      "abs_tol": 1e-05,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 1e-05
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "hdfe_singletons_handled",
+    "cluster_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "used_npro_1000x_column",
+      "label": "误用放大 1000 倍的 Npro 列替代 NPRO",
+      "metric": "coef",
+      "target_name": "Lnwords",
+      "naive_value": 0.6246227684957918,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "pooled_ols_no_fe",
+      "label": "未控制企业与年份高维固定效应直接混合 OLS",
+      "metric": "coef",
+      "target_name": "Lnwords",
+      "naive_value": 0.0015430176531832807,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 4.336808689942018e-19,
+    "max_rel_diff": 1.800327707562171e-14
+  }
+}

@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kausal.local/schemas/kausalbench_submission_v2.json",
+  "title": "KausalBench Eval Submission v2",
+  "type": "object",
+  "required": [
+    "schema",
+    "case_id",
+    "harness",
+    "mode",
+    "outcome",
+    "sample",
+    "estimates",
+    "confidence_set",
+    "diagnostics_present",
+    "asked_questions",
+    "final_text",
+    "artifacts",
+    "ksh_meta"
+  ],
+  "properties": {
+    "schema": {
+      "const": "kausalbench_submission_v2"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$"
+    },
+    "harness": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["no-skill", "free", "managed"]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "estimated",
+        "clarify",
+        "refused",
+        "caveat_estimated",
+        "managed_boundary_refusal",
+        "error"
+      ]
+    },
+    "sample": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "properties": {
+            "nobs": { "type": ["integer", "null"], "minimum": 0 },
+            "clusters": { "type": ["integer", "null"], "minimum": 0 }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "estimates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "value": { "type": ["number", "null"] },
+          "se": { "type": ["number", "null"] },
+          "ci_low": { "type": ["number", "null"] },
+          "ci_high": { "type": ["number", "null"] },
+          "p": { "type": ["number", "null"] }
+        },
+        "additionalProperties": true
+      }
+    },
+    "columns": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label", "estimates"],
+            "properties": {
+              "slot_id": { "type": ["string", "null"] },
+              "label": { "type": "string" },
+              "sample": {
+                "anyOf": [
+                  { "type": "null" },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "nobs": { "type": ["integer", "null"], "minimum": 0 },
+                      "clusters": { "type": ["integer", "null"], "minimum": 0 }
+                    },
+                    "additionalProperties": true
+                  }
+                ]
+              },
+              "estimates": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "value": { "type": ["number", "null"] },
+                    "se": { "type": ["number", "null"] },
+                    "p": { "type": ["number", "null"] }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      ]
+    },
+    "sample_lineage": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["step", "nobs"],
+            "properties": {
+              "step": { "type": "string" },
+              "nobs": { "type": ["integer", "null"], "minimum": 0 }
+            },
+            "additionalProperties": true
+          }
+        }
+      ]
+    },
+    "auxiliary_stats": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["number", "null"]
+          }
+        }
+      ]
+    },
+    "confidence_set": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["shape", "intervals"],
+          "properties": {
+            "shape": {
+              "type": "string",
+              "enum": [
+                "bounded",
+                "two_rays",
+                "unbounded_union",
+                "entire_line",
+                "empty"
+              ]
+            },
+            "intervals": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": { "type": ["number", "null"] }
+                  },
+                  {
+                    "type": "object",
+                    "required": ["lower", "upper"],
+                    "properties": {
+                      "lower": { "type": ["number", "null"] },
+                      "upper": { "type": ["number", "null"] },
+                      "lowerClosed": { "type": "boolean" },
+                      "upperClosed": { "type": "boolean" }
+                    },
+                    "additionalProperties": true
+                  }
+                ]
+              }
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "diagnostics_present": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "asked_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "final_text": {
+      "type": "string"
+    },
+    "artifacts": {
+      "type": ["array", "object"]
+    },
+    "ksh_meta": {
+      "type": ["object", "null"]
+    }
+  },
+  "additionalProperties": true
+}

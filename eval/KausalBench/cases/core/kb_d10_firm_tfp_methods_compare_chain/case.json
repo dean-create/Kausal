@@ -1,0 +1,41 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_d10_firm_tfp_methods_compare_chain",
+  "legacy_id": null,
+  "module": "D",
+  "data_source": "real-data",
+  "split": "core",
+  "canary": false,
+  "title": "上市公司 TFP_OP / TFP_LP / TFP_OLS / TFP_FE 四种测算口径替换因变量 4 列证据链",
+  "methods": [
+    "feols",
+    "crv1",
+    "robustness_chain"
+  ],
+  "task_kind": "evidence_chain",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "上市公司-全要素生产率1999-2023年.xlsx",
+      "path": "data/上市公司-全要素生产率1999-2023年.xlsx",
+      "sha256": "d1432ae58926d21a22b5f5cf77d6ed8ba66437380c84bfbf76796a21def20219",
+      "read_spec": {
+        "sheet": "Sheet1",
+        "textColumns": [
+          "证券代码"
+        ]
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_d10_firm_tfp_methods_compare_chain/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 14
+  }
+}

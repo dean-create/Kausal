@@ -99,9 +99,19 @@ check("交付卡：带技能与提示词版本（12 位十六进制）", /技能
 // 阶段 2（严格受管模式）：上传 CSV → 带 execution 主规格卡 → research_run → 受管交付卡告警/重跑/版本
 // =========================================================================
 await canvas.getByRole("button", { name: "关闭面板" }).click()
-await page.getByRole("button", { name: "选择新研究模式" }).click()
-await page.getByRole("menuitem", { name: /严格受管/ }).click()
+await page.getByRole("button", { name: "新建研究", exact: true }).click()
 await page.getByText("今天研究什么？", { exact: true }).waitFor()
+// 前端已收敛为单一标准工作流，历史受管后端能力通过 API 创建受管线程并加载验证
+await page.evaluate(async () => {
+  const ws = (await (await fetch("/api/workspaces")).json())[0].id
+  await fetch(`/api/workspaces/${ws}/threads`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile: "managed" }),
+  })
+})
+await page.reload()
+await page.getByRole("button", { name: /未命名研究|新研究/ }).first().click()
 
 // 上传真实合成面板 CSV
 const csvRows = ["firm_id,year,y,x"]

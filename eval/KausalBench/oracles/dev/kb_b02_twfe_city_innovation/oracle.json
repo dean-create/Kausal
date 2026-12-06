@@ -1,0 +1,49 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b02_twfe_city_innovation",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 4709,
+    "nobs_tolerance": 5,
+    "clusters": 277
+  },
+  "targets": [
+    {
+      "name": "科学技术水平",
+      "metric": "coef",
+      "value": 0.17141373755488148,
+      "se": 0.07349499313779609,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "twfe_absorption",
+    "cluster_se"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "pooled_ols_no_fe",
+      "label": "未加地区和年份双向固定效应直接运行混池 OLS",
+      "metric": "coef",
+      "target_name": "科学技术水平",
+      "column_slot": null,
+      "naive_value": 0.2917085548730667,
+      "match_abs_tol": 0.05,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 7.719519468096792e-16,
+    "max_rel_diff": 6.221437694690791e-14
+  }
+}

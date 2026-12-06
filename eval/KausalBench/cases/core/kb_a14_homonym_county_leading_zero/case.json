@@ -1,0 +1,50 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_a14_homonym_county_leading_zero",
+  "legacy_id": null,
+  "module": "A",
+  "data_source": "public-synth",
+  "split": "core",
+  "canary": true,
+  "title": "前导零缺失与跨省重名区县（如鼓楼区/朝阳区）面板精确合并回归",
+  "methods": [
+    "panel_merge",
+    "leading_zero_code",
+    "feols",
+    "crv1"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "merge_homonym_left.xlsx",
+      "path": "datasets/public-synth/merge_homonym_left.xlsx",
+      "sha256": "a54f23ae3dc1c2c0fe6fa8a40e5cc3094c6f8fa3c2c47ac8160a4343c1f75980",
+      "read_spec": {
+        "sheet": "Sheet1",
+        "textColumns": [
+          "code_str"
+        ]
+      }
+    },
+    {
+      "name": "merge_homonym_right.xlsx",
+      "path": "datasets/public-synth/merge_homonym_right.xlsx",
+      "sha256": "8f5384838327754575d20d1774c64bbda94465c2246b462da0662f6892722ca3",
+      "read_spec": {
+        "sheet": "Sheet1"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_a14_homonym_county_leading_zero/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

@@ -263,6 +263,31 @@ class StaggeredDidTests(unittest.TestCase):
         with self.assertRaises(EngineError):
             sun_abraham_es(df, yname="y", idname="city", tname="year", gname="first_treat", controls=["y"])
 
+    def test_sun_abraham_handles_object_dtype_entity_and_cluster(self):
+        df = _make_staggered_panel(seed=77)
+        df["city_obj"] = df["city"].map(lambda v: f"city_{v}").astype(object)
+        df["cl_obj"] = (pd.factorize(df["city"])[0] % 30).astype(object)
+        # Add one missing entity row (mimicking .dta tail NA)
+        na_row = df.iloc[[0]].copy()
+        na_row["city_obj"] = None
+        df_with_na = pd.concat([df, na_row], ignore_index=True)
+        df_with_na["city_obj"] = df_with_na["city_obj"].astype(object)
+        df_with_na["cl_obj"] = df_with_na["cl_obj"].astype(object)
+
+        res = sun_abraham_es(
+            df_with_na,
+            yname="y",
+            idname="city_obj",
+            tname="year",
+            gname="first_treat",
+            controls=["c1"],
+            cluster="cl_obj",
+        )
+        self.assertEqual(res["nobs"], len(df))
+        self.assertEqual(res["n_clusters"], 30)
+        self.assertEqual(res["dropped_missing_rows"], 1)
+        self.assertIsNotNone(res["att"])
+
 
 if __name__ == "__main__":
     unittest.main()

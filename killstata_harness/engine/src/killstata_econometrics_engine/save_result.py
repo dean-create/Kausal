@@ -1,15 +1,18 @@
 """一次保存模型结果：系数、协方差、自由度、样本掩码、聚类数与库版本。
 
-支持 pyfixest、linearmodels（面板与 IV）、statsmodels。输出不含时间戳，使同一程序重跑得到逐字节相同的文件，
-这样复现检查才有意义。取不到的信息写 null 并说明原因，不猜测。"""
+支持 pyfixest、linearmodels（面板与 IV）、statsmodels、rdrobust 及通用结构化结果。输出不含时间戳，
+使同一程序重跑得到逐字节相同的文件，这样复现检查才有意义。取不到的信息写 null 并说明原因，不猜测。"""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 import csv
+from dataclasses import asdict, is_dataclass
 import importlib.metadata as md
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -17,8 +20,26 @@ from typing import Any
 from .errors import EngineError
 from .result_schema import DEFAULT_MAX_BYTES, _key, validate_result_record
 
-__all__ = ["save_result", "load_result"]
+__all__ = ["save_result", "save_structured_result", "load_result"]
 SCHEMA_VERSION = 2
+_VERSION_RE = re.compile(r"^(0|[1-9]\d*)(?:\.(0|[1-9]\d*))*$")
+_FORGED_CREDIBILITY_KEYS = frozenset({
+    "credibilityTier",
+    "credibilityLabel",
+    "credibilityDetails",
+    "verification",
+    "verificationSummary",
+    "oracleId",
+    "provenance_verified",
+})
+
+
+def _version_at_least(value: Any, minimum: tuple[int, ...]) -> bool:
+    if type(value) is not str or not _VERSION_RE.fullmatch(value):
+        return False
+    parts = tuple(int(p) for p in value.split("."))
+    length = max(len(parts), len(minimum))
+    return (parts + (0,) * (length - len(parts))) >= (minimum + (0,) * (length - len(minimum)))
 
 
 def _num(v: Any):
@@ -134,23 +155,47 @@ def _inference_metadata(model: Any, rec: dict) -> dict:
     inference = {"distribution": "unknown", "df": None, "ci_level": None,
                  "small_sample": None, "library_config": None}
     library = rec["library"]
-    if rec["library_version"] != {"pyfixest": "0.60.0", "linearmodels": "7.0", "statsmodels": "0.15.0"}.get(library):
+    if library == "rdrobust":
+        level = _num(getattr(model, "level", 95))
+        ci_level = float(level) / 100.0 if level is not None and 0.0 < float(level) < 100.0 else 0.95
+        inference["distribution"] = "normal"
+        inference["df"] = None
+        inference["ci_level"] = ci_level
+        inference["library_config"] = {
+            k: _metadata_value(getattr(model, k, None))
+            for k in ("kernel", "bwselect", "vce", "p", "q", "c")
+        }
+        return inference
+    min_ver = {"pyfixest": (0, 60, 0), "linearmodels": (7, 0), "statsmodels": (0, 15, 0)}.get(library)
+    if min_ver is None or not _version_at_least(rec["library_version"], min_ver):
         return inference
     flag = None; df = None
     if library == "pyfixest":
         from pyfixest.estimation.models.feols_ import Feols
-        if type(model) is not Feols or getattr(model, "_method", None) != "feols" or getattr(model, "_is_iv", None) is not False:
+        model_desc = getattr(model, "model", None)
+        opts = getattr(model, "options", None)
+        obs_w = getattr(model, "observation_weights", None)
+        vcov_obj = getattr(model, "variance_covariance", None)
+        vcov_spec = getattr(vcov_obj, "spec", None)
+        if type(model) is not Feols or getattr(model_desc, "method", None) != "feols" or getattr(model_desc, "is_iv", None) is not False:
             return inference
-        flag = True; df = _positive_df(getattr(model, "_df_t", None))
-        ssc = getattr(model, "_ssc_dict", None)
+        flag = True; df = _positive_df(getattr(vcov_obj, "df_t", None))
+        ssc_raw = getattr(opts, "ssc", None)
+        ssc = asdict(ssc_raw) if is_dataclass(ssc_raw) else ssc_raw
         inference["library_config"] = {"method": "feols", "is_iv": False,
-            "has_weights": bool(getattr(model, "_has_weights", False)),
-            "vcov_type": _metadata_value(getattr(model, "_vcov_type", None)),
-            "vcov_detail": _metadata_value(getattr(model, "_vcov_type_detail", None)),
+            "has_weights": bool(getattr(obs_w, "is_weighted", False)),
+            "vcov_type": _metadata_value(getattr(vcov_spec, "vcov_type", None)),
+            "vcov_detail": _metadata_value(getattr(vcov_spec, "vcov_type_detail", None)),
             "ssc": {k: _metadata_value(ssc.get(k)) if isinstance(ssc, dict) else None
                     for k in ("k_adj", "k_fixef", "G_adj", "G_df")}}
-        inference["small_sample"] = {k: _metadata_value(getattr(model, attr, None))
-                                     for k, attr in (("ssc", "_ssc"), ("df_k", "_df_k"), ("effective_G", "_G"))}
+        effective_g = getattr(vcov_obj, "G", None)
+        if isinstance(effective_g, tuple):
+            effective_g = list(effective_g)
+        inference["small_sample"] = {
+            "ssc": _metadata_value(getattr(vcov_obj, "ssc", None)),
+            "df_k": _metadata_value(getattr(vcov_obj, "df_k", None)),
+            "effective_G": _metadata_value(effective_g),
+        }
     elif library == "linearmodels":
         from linearmodels.panel.model import PanelOLS
         from linearmodels.panel.results import PanelEffectsResults
@@ -182,8 +227,8 @@ def _add_v2_fields(model: Any, rec: dict) -> None:
     rec["identity"] = {"run_id": None, "spec_id": None, "spec_revision": None, "inputs": [], "code_sha256": None}
     reason = "未建立受管行身份，旧索引/掩码不能认证源行。"
     count = rec["nobs"]
-    if rec["library"] == "pyfixest" and getattr(model, "_weights_type", None) == "fweights":
-        rows = _safe_count(getattr(model, "_N_rows", None))
+    if rec["library"] == "pyfixest" and getattr(getattr(model, "observation_weights", None), "weights_type", None) == "fweights":
+        rows = _safe_count(getattr(getattr(model, "sample_info", None), "n_rows", None))
         if rows != count:
             reason = f"频数权重nobs={count}与物理行数{rows if rows is not None else '未知'}不同，未建立行身份。"
             count = None
@@ -257,7 +302,7 @@ def _add_v2_fields(model: Any, rec: dict) -> None:
         declare("/clusters", "library_extracted", "当前库协方差不是聚类类型。")
     else:
         declare("/clusters", "unknown", clusters["note"] or "聚类原名/分组来源仍需独立核对。")
-        raw_cv = getattr(model, "_clustervar", None) if rec["library"] == "pyfixest" else None
+        raw_cv = getattr(getattr(getattr(model, "variance_covariance", None), "spec", None), "clustervar", None) if rec["library"] == "pyfixest" else None
         has_named_vars = rec["library"] == "pyfixest" and bool(
             ([raw_cv.strip()] if raw_cv.strip() else []) if isinstance(raw_cv, str) else list(raw_cv or [])
         )
@@ -289,46 +334,68 @@ def _add_v2_fields(model: Any, rec: dict) -> None:
     if "panel" in rec:
         declare("/panel/entities", "library_extracted" if rec["panel"]["entities"] is not None else "unknown",
                 None if rec["panel"]["entities"] is not None else "库内entity计数不是非负安全整数，不能取整猜测。")
+    if isinstance(rec.get("extra"), dict) and isinstance(rec["extra"].get("key_stats"), list):
+        declare("/extra/key_stats", "library_extracted", "模型对象提取的关键诊断与汇总统计量。")
     rec["evidence"] = evidence
 
 
 def _from_pyfixest(m: Any, data: Any, cluster: Any) -> dict:
     import pandas as pd
-    names = [str(n) for n in m._coefnames]
+    model_desc = getattr(m, "model", None)
+    vcov_obj = getattr(m, "variance_covariance", None)
+    vcov_spec = getattr(vcov_obj, "spec", None)
+    sample_info = getattr(m, "sample_info", None)
+    fitstat = getattr(m, "fitstat", None)
+    coeftable = getattr(m, "coeftable", None)
+    collin = getattr(m, "collinearity", None)
+    raw_names = getattr(collin, "coefnames", None)
+    names = [str(n) for n in (raw_names if raw_names is not None else m._coefnames)]
     ci = m.confint()
+    fe_tuple = getattr(model_desc, "fixed_effects", None)
+    fixed_effects = [str(t).strip() for t in fe_tuple if str(t).strip()] if fe_tuple is not None else []
+    nobs = int(sample_info.n_obs if sample_info is not None else m._N)
     rec = {
         "library": "pyfixest", "library_version": _version("pyfixest"), "model_class": type(m).__name__,
-        "spec": getattr(m, "_fml", None), "dependent": getattr(m, "_depvar", None),
-        "coefficients": {"names": names, "estimate": _list(m._beta_hat), "std_error": _list(m._se), "t": _list(m._tstat), "p": _list(m._pvalue),
-                         "ci_low": _list(ci.iloc[:, 0]), "ci_high": _list(ci.iloc[:, 1])},
-        "vcov": {"names": names, "matrix": _matrix(m._vcov), "type": str(getattr(m, "_vcov_type", None)), "detail": str(getattr(m, "_vcov_type_detail", None))},
-        "nobs": int(m._N), "df": {"t_dist": _num(getattr(m, "_df_t", None)), "k": int(getattr(m, "_k", len(names)))},
-        "fixed_effects": [t.strip() for t in str(getattr(m, "_fixef", "") or "").split("+") if t.strip()],
-        "r2": _num(getattr(m, "_r2", None)), "r2_within": _num(getattr(m, "_r2_within", None)),
+        "spec": getattr(model_desc, "model_name", None) or getattr(m, "_fml", None),
+        "dependent": getattr(model_desc, "depvar", None),
+        "coefficients": {
+            "names": names,
+            "estimate": _list(coeftable.estimate if coeftable is not None else m._beta_hat),
+            "std_error": _list(coeftable.se if coeftable is not None else m._se),
+            "t": _list(coeftable.tstat if coeftable is not None else m._tstat),
+            "p": _list(coeftable.pvalue if coeftable is not None else m._pvalue),
+            "ci_low": _list(ci.iloc[:, 0]),
+            "ci_high": _list(ci.iloc[:, 1]),
+        },
+        "vcov": {
+            "names": names,
+            "matrix": _matrix(vcov_obj.vcov if vcov_obj is not None else m._vcov),
+            "type": str(getattr(vcov_spec, "vcov_type", None)),
+            "detail": str(getattr(vcov_spec, "vcov_type_detail", None)),
+        },
+        "nobs": nobs,
+        "df": {"t_dist": _num(getattr(vcov_obj, "df_t", None)), "k": int(getattr(m, "_k", len(names)))},
+        "fixed_effects": fixed_effects,
+        "r2": _num(getattr(fitstat, "r2", None)),
+        "r2_within": _num(getattr(fitstat, "r2_within", None)),
     }
-    raw_cv = getattr(m, "_clustervar", None)
-    cv = ([raw_cv.strip()] if raw_cv.strip() else []) if isinstance(raw_cv, str) else list(raw_cv or [])
-    vcov_label = f"{getattr(m, '_vcov_type', '')} {getattr(m, '_vcov_type_detail', '')}".lower()
-    is_clustered = bool(getattr(m, "_is_clustered", False)) or bool(cv) or ("crv" in vcov_label) or ("cluster" in vcov_label)
+    raw_cv = getattr(vcov_spec, "clustervar", None)
+    cv = ([raw_cv.strip()] if raw_cv.strip() else []) if isinstance(raw_cv, str) else [str(c) for c in (raw_cv or ()) if str(c).strip()]
+    vcov_label = f"{getattr(vcov_spec, 'vcov_type', '')} {getattr(vcov_spec, 'vcov_type_detail', '')}".lower()
+    is_clustered = bool(cv) or ("crv" in vcov_label) or ("cluster" in vcov_label)
     if is_clustered:
         if cv:
-            cluster_df = getattr(m, "_cluster_df", None)
-            n_rows = getattr(m, "_N_rows", None)
-            actual = isinstance(cluster_df, pd.DataFrame) and len(cluster_df) == n_rows
-            if not actual and getattr(m, "_method", None) == "did2s":
-                fit_df = getattr(m, "_data", None)
-                if isinstance(fit_df, pd.DataFrame) and len(fit_df) == n_rows:
-                    cluster_df = fit_df
-                    actual = True
+            n_rows = getattr(sample_info, "n_rows", None)
+            fit_df = getattr(m, "_data", None)
+            actual = isinstance(fit_df, pd.DataFrame) and n_rows is not None and len(fit_df) == n_rows
             # _G可能是SSC的min有效组数；只从实际拟合样本的分组计算各维count。
-            counts = {str(c): (_n_unique(cluster_df[c]) or None) if actual and c in cluster_df.columns else None for c in cv}
+            counts = {str(c): (_n_unique(fit_df[c]) or None) if actual and c in fit_df.columns else None for c in cv}
             note = None if counts and all(n is not None for n in counts.values()) else "实际聚类分组信息未保留，部分组数未知。"
-            rec["clusters"] = {"variables": [str(c) for c in cv], "counts": counts, "note": note}
+            rec["clusters"] = {"variables": cv, "counts": counts, "note": note}
         else:
-            # 例如 pyfixest.did2s：_vcov_type='CRV1' 但库未保留 _clustervar/_cluster_df；
-            # 仅对 did2s 读取库在 _did2s_vcov 计算的标量整数 _G（实际非空聚类数），不用 feols 的 SSC 列表 _G。
-            g_val = getattr(m, "_G", None)
-            g_count = _safe_count(g_val) if getattr(m, "_method", None) == "did2s" and not isinstance(g_val, (list, tuple)) else None
+            raw_g = getattr(vcov_obj, "G", None)
+            g_val = raw_g[0] if isinstance(raw_g, (list, tuple)) and len(raw_g) == 1 else raw_g
+            g_count = _safe_count(g_val) if getattr(model_desc, "method", None) == "did2s" and not isinstance(g_val, (list, tuple)) else None
             if g_count is not None and 0 < g_count <= rec["nobs"]:
                 rec["clusters"] = {
                     "variables": ["(clusters)"],
@@ -343,7 +410,9 @@ def _from_pyfixest(m: Any, data: Any, cluster: Any) -> dict:
                 }
     else:
         rec["clusters"] = {"variables": [], "counts": {}, "note": "非聚类标准误"}
-    return rec, m._data.index
+    fit_df_out = getattr(m, "_data", None)
+    used_index = fit_df_out.index if isinstance(fit_df_out, pd.DataFrame) else None
+    return rec, used_index
 
 
 def _from_linearmodels(r: Any, data: Any, cluster: Any) -> dict:
@@ -351,10 +420,16 @@ def _from_linearmodels(r: Any, data: Any, cluster: Any) -> dict:
     cls = type(r).__name__
     names = [str(n) for n in r.params.index]
     ci = r.conf_int()
+    dep_raw = (
+        getattr(getattr(r.model, "dependent", None), "vars", None)
+        or getattr(getattr(r.model, "dependent", None), "cols", None)
+        or [None]
+    )
+    dep_name = str(dep_raw[0]) if len(dep_raw) > 0 and dep_raw[0] is not None else None
     rec = {
         "library": "linearmodels", "library_version": _version("linearmodels"), "model_class": cls,
         "spec": getattr(getattr(r.model, "formula", None), "__str__", lambda: None)() if getattr(r.model, "formula", None) else None,
-        "dependent": str(getattr(r.model.dependent, "vars", [None])[0]) if hasattr(r.model, "dependent") else None,
+        "dependent": dep_name,
         "coefficients": {"names": names, "estimate": _list(r.params.values), "std_error": _list(r.std_errors.values), "t": _list(r.tstats.values), "p": _list(r.pvalues.values),
                          "ci_low": _list(ci.iloc[:, 0]), "ci_high": _list(ci.iloc[:, 1])},
         "vcov": {"names": names, "matrix": _matrix(r.cov.values if hasattr(r.cov, "values") else r.cov), "type": str(r._cov_type), "detail": None},
@@ -483,7 +558,902 @@ def _from_statsmodels(r: Any, data: Any, cluster: Any) -> dict:
     return rec, r.model.data.row_labels
 
 
-def save_result(model: Any, path: str | os.PathLike[str], *, data: Any = None, cluster: Any = None, label: str | None = None, csv_table: bool = True) -> dict[str, Any]:
+def _from_rdrobust(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
+    coef_df = getattr(r, "coef", None)
+    se_df = getattr(r, "se", None)
+    z_df = getattr(r, "z", None)
+    pv_df = getattr(r, "pv", None)
+    ci_df = getattr(r, "ci", None)
+    n_pair = getattr(r, "N", None)
+    if any(v is None for v in (coef_df, se_df, z_df, pv_df, ci_df, n_pair)):
+        raise EngineError("UNSUPPORTED_RESULT", "rdrobust 结果对象缺少标准属性。", field="model")
+    names = [str(n) for n in coef_df.index]
+    est = _list(coef_df.iloc[:, 0])
+    se = _list(se_df.iloc[:, 0])
+    z_vals = _list(z_df.iloc[:, 0])
+    p_vals = _list(pv_df.iloc[:, 0])
+    ci_lo = _list(ci_df.iloc[:, 0])
+    ci_hi = _list(ci_df.iloc[:, 1])
+    k = len(names)
+    vcov_mat = [
+        [(se[i] ** 2 if i == j and se[i] is not None else None) for j in range(k)]
+        for i in range(k)
+    ]
+    nobs = sum(int(x) for x in n_pair)
+    n_clust = _safe_count(getattr(r, "n_clust", None))
+    if n_clust is not None and 0 < n_clust <= nobs:
+        clusters = {
+            "variables": ["(clusters)"],
+            "counts": {"(clusters)": n_clust},
+            "note": "聚类标准误；rdrobust 未保留聚类变量名，采用匿名维度。",
+        }
+    else:
+        clusters = {"variables": [], "counts": {}, "note": "非聚类标准误"}
+    rec = {
+        "library": "rdrobust",
+        "library_version": _version("rdrobust"),
+        "model_class": type(r).__name__,
+        "spec": getattr(r, "rdmodel", None),
+        "dependent": None,
+        "coefficients": {
+            "names": names,
+            "estimate": est,
+            "std_error": se,
+            "t": z_vals,
+            "p": p_vals,
+            "ci_low": ci_lo,
+            "ci_high": ci_hi,
+        },
+        "vcov": {
+            "names": names,
+            "matrix": vcov_mat,
+            "type": str(getattr(r, "vce", "NN")),
+            "detail": f"kernel={getattr(r, 'kernel', None)}, bwselect={getattr(r, 'bwselect', None)}",
+        },
+        "nobs": nobs,
+        "df": {
+            "cutoff": _num(getattr(r, "c", None)),
+            "poly_order": _safe_count(getattr(r, "p", None)),
+        },
+        "fixed_effects": [],
+        "clusters": clusters,
+        "r2": None,
+        "r2_within": None,
+    }
+    return rec, None
+
+
+def _from_arch(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
+    params = getattr(r, "params", None)
+    bse = getattr(r, "std_err", None)
+    tvalues = getattr(r, "tvalues", None)
+    pvalues = getattr(r, "pvalues", None)
+    conf_int = getattr(r, "conf_int", None)
+    cov = getattr(r, "param_cov", getattr(r, "cov", None))
+    nobs = getattr(r, "nobs", None)
+    if any(v is None for v in (params, bse, tvalues, pvalues, conf_int, cov, nobs)):
+        raise EngineError("UNSUPPORTED_RESULT", "arch 结果对象缺少标准属性。", field="model")
+    ci = conf_int()
+    names = [str(n) for n in getattr(params, "index", [f"x{i}" for i in range(len(params))])]
+    rec = {
+        "library": "arch",
+        "library_version": _version("arch"),
+        "model_class": type(r).__name__,
+        "spec": getattr(getattr(r, "model", None), "name", None),
+        "dependent": getattr(getattr(getattr(r, "model", None), "y", None), "name", None),
+        "coefficients": {
+            "names": names,
+            "estimate": _list(params),
+            "std_error": _list(bse),
+            "t": _list(tvalues),
+            "p": _list(pvalues),
+            "ci_low": _list(ci.iloc[:, 0] if hasattr(ci, "iloc") else ci[:, 0]),
+            "ci_high": _list(ci.iloc[:, 1] if hasattr(ci, "iloc") else ci[:, 1]),
+        },
+        "vcov": {
+            "names": names,
+            "matrix": _matrix(cov),
+            "type": str(getattr(r, "cov_type", "robust")),
+            "detail": None,
+        },
+        "nobs": int(nobs),
+        "df": {"k": len(names)},
+        "fixed_effects": [],
+        "clusters": {"variables": [], "counts": {}, "note": "非聚类标准误"},
+        "r2": _num(getattr(r, "rsquared", None)),
+        "r2_within": None,
+    }
+    return rec, None
+
+
+def _from_lifelines(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
+    params = getattr(r, "params_", None)
+    bse = getattr(r, "standard_errors_", None)
+    summary_df = getattr(r, "summary", None)
+    ci_df = getattr(r, "confidence_intervals_", None)
+    cov_df = getattr(r, "variance_matrix_", None)
+    if any(v is None for v in (params, bse, summary_df, ci_df, cov_df)):
+        raise EngineError("UNSUPPORTED_RESULT", "lifelines 结果对象缺少标准属性。", field="model")
+    names = [str(n) for n in params.index]
+    nobs = getattr(r, "_n_examples", None)
+    if nobs is None and getattr(r, "event_observed", None) is not None:
+        nobs = len(r.event_observed)
+    if nobs is None:
+        raise EngineError("UNSUPPORTED_RESULT", "lifelines 结果对象缺少观测数。", field="model")
+    z_col = summary_df["z"] if "z" in summary_df.columns else [None] * len(names)
+    p_col = summary_df["p"] if "p" in summary_df.columns else [None] * len(names)
+    rec = {
+        "library": "lifelines",
+        "library_version": _version("lifelines"),
+        "model_class": type(r).__name__,
+        "spec": getattr(r, "formula", None),
+        "dependent": getattr(r, "duration_col", None),
+        "coefficients": {
+            "names": names,
+            "estimate": _list(params),
+            "std_error": _list(bse),
+            "t": _list(z_col) if "z" in summary_df.columns else [None] * len(names),
+            "p": _list(p_col) if "p" in summary_df.columns else [None] * len(names),
+            "ci_low": _list(ci_df.iloc[:, 0]),
+            "ci_high": _list(ci_df.iloc[:, 1]),
+        },
+        "vcov": {
+            "names": names,
+            "matrix": _matrix(cov_df),
+            "type": "robust" if getattr(r, "robust", False) else "hessian",
+            "detail": None,
+        },
+        "nobs": int(nobs),
+        "df": {"k": len(names)},
+        "fixed_effects": [],
+        "clusters": {"variables": [], "counts": {}, "note": "非聚类标准误"},
+        "r2": None,
+        "r2_within": None,
+    }
+    return rec, None
+
+
+def _from_doubleml(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
+    coef = getattr(r, "coef", None)
+    se = getattr(r, "se", None)
+    t_stat = getattr(r, "t_stat", None)
+    pval = getattr(r, "pval", None)
+    confint = getattr(r, "confint", None)
+    n_obs = getattr(r, "n_obs", getattr(getattr(r, "_dml_data", None), "n_obs", None))
+    if any(v is None for v in (coef, se, t_stat, pval, confint, n_obs)):
+        raise EngineError("UNSUPPORTED_RESULT", "doubleml 结果对象缺少标准属性。", field="model")
+    ci = confint()
+    x_cols = getattr(getattr(r, "_dml_data", None), "d_cols", None)
+    est = _list(coef)
+    se_list = _list(se)
+    names = [str(c) for c in x_cols] if x_cols is not None and len(x_cols) == len(est) else [f"theta_{i}" for i in range(len(est))]
+    k = len(names)
+    vcov_mat = [[(se_list[i] ** 2 if i == j and se_list[i] is not None else None) for j in range(k)] for i in range(k)]
+    rec = {
+        "library": "doubleml",
+        "library_version": _version("doubleml"),
+        "model_class": type(r).__name__,
+        "spec": None,
+        "dependent": getattr(getattr(r, "_dml_data", None), "y_col", None),
+        "coefficients": {
+            "names": names,
+            "estimate": est,
+            "std_error": se_list,
+            "t": _list(t_stat),
+            "p": _list(pval),
+            "ci_low": _list(ci.iloc[:, 0] if hasattr(ci, "iloc") else ci[:, 0]),
+            "ci_high": _list(ci.iloc[:, 1] if hasattr(ci, "iloc") else ci[:, 1]),
+        },
+        "vcov": {"names": names, "matrix": vcov_mat, "type": "orthogonal_score", "detail": None},
+        "nobs": int(n_obs),
+        "df": {"k": k},
+        "fixed_effects": [],
+        "clusters": {"variables": [], "counts": {}, "note": "非聚类标准误"},
+        "r2": None,
+        "r2_within": None,
+    }
+    return rec, None
+
+
+def _from_spreg(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
+    betas = getattr(r, "betas", None)
+    std_err = getattr(r, "std_err", None)
+    z_stat = getattr(r, "z_stat", None)
+    vm = getattr(r, "vm", None)
+    n_obs = getattr(r, "n", None)
+    name_x = getattr(r, "name_x", None)
+    if any(v is None for v in (betas, std_err, z_stat, vm, n_obs, name_x)):
+        raise EngineError("UNSUPPORTED_RESULT", "spreg 结果对象缺少标准属性。", field="model")
+    est = _list(betas)
+    se_list = _list(std_err)
+    names = [str(n) for n in name_x][:len(est)]
+    t_vals = [_num(pair[0]) for pair in z_stat][:len(est)]
+    p_vals = [_num(pair[1]) for pair in z_stat][:len(est)]
+    ci_lo = [e - 1.96 * s if e is not None and s is not None else None for e, s in zip(est, se_list)]
+    ci_hi = [e + 1.96 * s if e is not None and s is not None else None for e, s in zip(est, se_list)]
+    rec = {
+        "library": "spreg",
+        "library_version": _version("spreg"),
+        "model_class": type(r).__name__,
+        "spec": None,
+        "dependent": getattr(r, "name_y", None),
+        "coefficients": {
+            "names": names,
+            "estimate": est,
+            "std_error": se_list,
+            "t": t_vals,
+            "p": p_vals,
+            "ci_low": ci_lo,
+            "ci_high": ci_hi,
+        },
+        "vcov": {"names": names, "matrix": _matrix(vm)[:len(est)], "type": "spatial", "detail": None},
+        "nobs": int(n_obs),
+        "df": {"k": len(names)},
+        "fixed_effects": [],
+        "clusters": {"variables": [], "counts": {}, "note": "非聚类标准误"},
+        "r2": _num(getattr(r, "pr2", getattr(r, "r2", None))),
+        "r2_within": None,
+    }
+    return rec, None
+
+
+def _extract_statspai_table(df: Any) -> tuple[list[str], list[Any], list[Any], list[Any], list[Any], list[Any], list[Any]] | None:
+    cols = set(getattr(df, "columns", ()))
+    if not cols or len(df) == 0:
+        return None
+    name_col = next((c for c in ("variable", "term", "parameter", "effect") if c in cols), None)
+    est_col = next((c for c in ("coefficient", "estimate", "coef") if c in cols), None)
+    if name_col is None or est_col is None:
+        return None
+    # sp.aggte(cs, type="simple").tidy() 同时输出 type="main"(ATT) 与 type="group_time"(att) 两条相同汇总行，去重保留 main
+    if "type" in cols and len(df) == 2:
+        try:
+            types = [str(v).strip().lower() for v in df["type"]]
+            terms = [str(v).strip() for v in df[name_col]]
+            ests_raw = _list(df[est_col])
+            se_c = next((c for c in ("se", "std_error", "stderr") if c in cols), None)
+            ses_raw = _list(df[se_c]) if se_c is not None else [None, None]
+            if (
+                types == ["main", "group_time"]
+                and terms[0].lower() == "att"
+                and terms[1].lower() == "att"
+                and ests_raw[0] is not None
+                and ests_raw[1] is not None
+                and abs(float(ests_raw[0]) - float(ests_raw[1])) <= 1e-12
+                and (
+                    (ses_raw[0] is None and ses_raw[1] is None)
+                    or (ses_raw[0] is not None and ses_raw[1] is not None and abs(float(ses_raw[0]) - float(ses_raw[1])) <= 1e-12)
+                )
+            ):
+                df = df.iloc[:1]
+        except Exception:
+            pass
+    raw_names = [str(n).strip() or f"term_{i}" for i, n in enumerate(df[name_col])]
+    seen: dict[str, int] = {}
+    names: list[str] = []
+    for n in raw_names:
+        cnt = seen.get(n, 0) + 1
+        seen[n] = cnt
+        names.append(n if cnt == 1 else f"{n}#{cnt}")
+    k = len(names)
+    est = _list(df[est_col])
+    se_col = next((c for c in ("se", "std_error", "stderr") if c in cols), None)
+    t_col = next((c for c in ("z", "t", "statistic", "t_stat", "z_stat") if c in cols), None)
+    p_col = next((c for c in ("pvalue", "p_value", "pval", "p") if c in cols), None)
+    lo_col = next((c for c in ("ci_lower", "conf_low", "ci_low", "lb") if c in cols), None)
+    hi_col = next((c for c in ("ci_upper", "conf_high", "ci_high", "ub") if c in cols), None)
+    se_list = _list(df[se_col]) if se_col is not None else [None] * k
+    t_vals = _list(df[t_col]) if t_col is not None else [None] * k
+    p_vals = _list(df[p_col]) if p_col is not None else [None] * k
+    ci_lo = _list(df[lo_col]) if lo_col is not None else [None] * k
+    ci_hi = _list(df[hi_col]) if hi_col is not None else [None] * k
+    return names, est, se_list, t_vals, p_vals, ci_lo, ci_hi
+
+
+def _extract_statspai_fallback_coefs(
+    r: Any,
+    to_dict_val: dict[str, Any] | None,
+) -> tuple[list[str], list[Any], list[Any], list[Any], list[Any], list[Any], list[Any]] | None:
+    glance_fn = getattr(r, "glance", None)
+    if callable(glance_fn):
+        try:
+            gdf = glance_fn()
+            extracted = _extract_statspai_table(gdf)
+            if extracted is not None and any(v is not None for v in extracted[1]):
+                return extracted
+        except Exception:
+            pass
+
+    src: dict[str, Any] = {}
+    if isinstance(r, dict):
+        src.update({k: v for k, v in r.items() if isinstance(k, str) and k not in _FORGED_CREDIBILITY_KEYS})
+    if isinstance(to_dict_val, dict):
+        for k, v in to_dict_val.items():
+            if isinstance(k, str) and k not in _FORGED_CREDIBILITY_KEYS and k not in src:
+                src[k] = v
+
+    def _get(key: str) -> Any:
+        if key in src:
+            return src[key]
+        return getattr(r, key, None)
+
+    def _finite(val: Any) -> float | None:
+        if isinstance(val, bool):
+            return None
+        return _num(val)
+
+    def _ci_pair(val: Any) -> tuple[float | None, float | None]:
+        if isinstance(val, (list, tuple)) and len(val) == 2:
+            lo, hi = _finite(val[0]), _finite(val[1])
+            if lo is not None and hi is not None:
+                return (lo, hi) if lo <= hi else (hi, lo)
+        return None, None
+
+    # 1. OsterBoundsResult / sensitivity bounds style
+    oster_keys = [k for k in ("beta_adjusted", "beta_long", "delta_star") if _finite(_get(k)) is not None]
+    if oster_keys:
+        names = list(oster_keys)
+        est = [_finite(_get(k)) for k in oster_keys]
+        k = len(names)
+        return names, est, [None] * k, [None] * k, [None] * k, [None] * k, [None] * k
+
+    # 2. RITestResult style (observed + p_value)
+    obs_val = _finite(_get("observed"))
+    if obs_val is not None:
+        pv = _finite(_get("p_value"))
+        if pv is None:
+            pv = _finite(_get("pvalue"))
+        return ["observed"], [obs_val], [None], [None], [pv], [None], [None]
+
+    # 3. Generic scalar estimate / att / ate / stat
+    for key in ("att", "ate", "estimate", "beta_hat", "beta", "stat", "statistic"):
+        val = _finite(_get(key))
+        if val is not None:
+            se_v = next((_finite(_get(sk)) for sk in ("se", "std_error", "se_cluster") if _finite(_get(sk)) is not None), None)
+            t_v = next((_finite(_get(tk)) for tk in ("t_stat", "t", "z", "statistic") if tk != key and _finite(_get(tk)) is not None), None)
+            p_v = next((_finite(_get(pk)) for pk in ("p_boot", "p_value", "pvalue", "p") if _finite(_get(pk)) is not None), None)
+            lo_v, hi_v = _ci_pair(_get("ci_boot"))
+            if lo_v is None:
+                lo_v, hi_v = _ci_pair(_get("ci"))
+            if lo_v is None:
+                lo_v, hi_v = _ci_pair(_get("identified_set"))
+            return [key], [val], [se_v], [t_v], [p_v], [lo_v], [hi_v]
+
+    # OaxacaResult 等分解结果：从 overall 字典提取总差异/可解释/不可解释项
+    overall = getattr(r, "overall", None)
+    if isinstance(overall, dict) and any(_num(overall.get(k)) is not None for k in ("gap", "explained", "unexplained")):
+        oax_names, oax_est, oax_se, oax_t, oax_p, oax_lo, oax_hi = [], [], [], [], [], [], []
+        for k in ("gap", "explained", "unexplained", "endowments", "coefficients", "interaction"):
+            v = _num(overall.get(k))
+            if v is None:
+                continue
+            se_v = _num(overall.get(f"{k}_se"))
+            oax_names.append(k)
+            oax_est.append(v)
+            oax_se.append(se_v)
+            oax_t.append(v / se_v if (se_v is not None and se_v > 0) else None)
+            oax_p.append(None)
+            oax_lo.append(v - 1.96 * se_v if (se_v is not None and se_v > 0) else None)
+            oax_hi.append(v + 1.96 * se_v if (se_v is not None and se_v > 0) else None)
+        if oax_names:
+            return oax_names, oax_est, oax_se, oax_t, oax_p, oax_lo, oax_hi
+
+    # CausalForest 等机器学习因果估计器：自动调用 .ate() 提取 ATE
+    ate_fn = getattr(r, "ate", None)
+    if callable(ate_fn):
+        try:
+            ate_res = ate_fn()
+            d = getattr(ate_res, "detail", None)
+            d_map = d if isinstance(d, dict) else {}
+            est_v = _num(d_map.get("estimate", getattr(ate_res, "estimate", None)))
+            if est_v is not None:
+                se_v = _num(getattr(ate_res, "se", d_map.get("se")))
+                p_v = _num(getattr(ate_res, "pvalue", d_map.get("pvalue")))
+                lo_v, hi_v = _ci_pair(getattr(ate_res, "ci", None))
+                if lo_v is None:
+                    lo_v = _num(d_map.get("ci_low"))
+                    hi_v = _num(d_map.get("ci_high"))
+                t_v = est_v / se_v if (se_v is not None and se_v > 0) else None
+                return ["ATE"], [est_v], [se_v], [t_v], [p_v], [lo_v], [hi_v]
+        except Exception:
+            pass
+
+    return None
+
+
+_STATSPAI_KEY_STATS_SPEC: tuple[tuple[tuple[str, ...], str, str], ...] = (
+    (("threshold", "gamma", "threshold_hat"), "门槛值", "float"),
+    (("linearity_p", "linearity_pvalue", "lr_p", "lr_pvalue", "boot_p", "f_pvalue", "threshold_p"), "线性/门槛检验 p", "pval"),
+    (("prop_mediated", "proportion_mediated", "mediated_share"), "中介占比", "float"),
+    (("first_stage_f", "kp_f", "f_stat"), "第一阶段 F", "float"),
+    (("ar1_p", "ar1_pvalue"), "AR(1) p", "pval"),
+    (("ar2_p", "ar2_pvalue"), "AR(2) p", "pval"),
+    (("hansen_j_p", "hansen_p", "sargan_p"), "Hansen/Sargan p", "pval"),
+    (("mills_lambda", "imr_lambda", "lambda_imr"), "逆米尔斯比 λ", "float"),
+    (("spatial_rho",), "空间滞后 ρ", "float"),
+    (("rho",), "相关系数 ρ", "float"),
+    (("lambda_", "spatial_lambda"), "空间误差 λ", "float"),
+    (("moran_i", "morans_i"), "Moran's I", "float"),
+    (("moran_p", "morans_p"), "Moran p", "pval"),
+    (("pseudo_r2", "prsquared"), "Pseudo R²", "float"),
+    (("n_treated",), "处理单元", "int"),
+    (("n_control", "n_donors"), "对照单元", "int"),
+    (("pre_rmspe", "rmspe_pre", "rmspe"), "前处理 RMSPE", "float"),
+    (("post_rmspe", "rmspe_post"), "后处理 RMSPE", "float"),
+    (("max_abs_diff", "max_smd"), "最大平衡差", "float"),
+    (("n_instruments",), "工具变量数", "int"),
+    (("n_units", "n_entities", "n_groups"), "个体数", "int"),
+    (("n_periods", "n_time"), "时期数", "int"),
+)
+
+
+def _format_key_stat(val: float, kind: str) -> str:
+    if kind == "int" and float(val).is_integer():
+        return str(int(val))
+    if kind == "pval":
+        if 0.0 <= val < 0.0001:
+            return "<0.0001"
+        return f"{val:.4f}"
+    return f"{val:.4g}"
+
+
+def _extract_statspai_key_stats(r: Any, info: dict[str, Any]) -> list[dict[str, str]]:
+    diag = getattr(r, "diagnostics", None)
+    diag_dict = diag if isinstance(diag, dict) else {}
+    out: list[dict[str, str]] = []
+    seen_labels: set[str] = set()
+    # 空间计量 SDM/SAR/SEM/SpatialPanelResult 的 spatial_param + spatial_param_value
+    sp_param = str(info.get("spatial_param") or getattr(r, "spatial_param", None) or "").strip().lower()
+    sp_val = _num(info.get("spatial_param_value", getattr(r, "spatial_param_value", None)))
+    if sp_val is not None and sp_param in ("rho", "lambda"):
+        sp_label = "空间滞后 ρ" if sp_param == "rho" else "空间误差 λ"
+        out.append({"label": sp_label, "value": _format_key_stat(sp_val, "float")})
+        seen_labels.add(sp_label)
+    for keys, label, kind in _STATSPAI_KEY_STATS_SPEC:
+        if len(out) >= 6:
+            break
+        if label in seen_labels:
+            continue
+        raw: Any = None
+        for k in keys:
+            if k in info and info[k] is not None:
+                raw = info[k]
+                break
+            if k in diag_dict and diag_dict[k] is not None:
+                raw = diag_dict[k]
+                break
+            attr_v = getattr(r, k, None)
+            if attr_v is not None:
+                raw = attr_v
+                break
+        if raw is None or isinstance(raw, bool):
+            continue
+        num = _num(raw)
+        if num is None:
+            continue
+        out.append({"label": label, "value": _format_key_stat(num, kind)})
+        seen_labels.add(label)
+    if len(out) < 6 and "对数似然" not in seen_labels:
+        ll_raw = diag_dict.get("Log-Likelihood", info.get("loglik", getattr(r, "log_likelihood", getattr(r, "llf", None))))
+        ll_num = _num(ll_raw) if not isinstance(ll_raw, bool) else None
+        if ll_num is not None:
+            out.append({"label": "对数似然", "value": _format_key_stat(ll_num, "float")})
+    return out
+
+
+def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
+    tidy_df = None
+    tidy_fn = getattr(r, "tidy", None)
+    if callable(tidy_fn):
+        try:
+            tidy_df = tidy_fn()
+        except Exception:
+            tidy_df = None
+
+    to_dict_val: dict[str, Any] | None = None
+    to_dict_fn = getattr(r, "to_dict", None)
+    if callable(to_dict_fn):
+        try:
+            raw_td = to_dict_fn()
+            if isinstance(raw_td, dict):
+                to_dict_val = raw_td
+        except Exception:
+            to_dict_val = None
+    elif isinstance(r, dict):
+        to_dict_val = dict(r)
+
+    detail_df = getattr(r, "detail", None)
+    detail_extracted = _extract_statspai_table(detail_df) if detail_df is not None else None
+    tidy_extracted = _extract_statspai_table(tidy_df) if tidy_df is not None else None
+
+    extracted = None
+    if detail_extracted is not None and (tidy_extracted is None or len(detail_extracted[0]) > len(tidy_extracted[0])):
+        extracted = detail_extracted
+    elif tidy_extracted is not None:
+        extracted = tidy_extracted
+    else:
+        extracted = _extract_statspai_fallback_coefs(r, to_dict_val)
+
+    if extracted is None or not extracted[0] or all(v is None for v in extracted[1]):
+        raise EngineError("UNSUPPORTED_RESULT", "statspai 结果对象缺少标准系数表。", field="model")
+
+    names, est, se_list, t_vals, p_vals, ci_lo, ci_hi = extracted
+    k = len(names)
+
+    vcov_mat: list[list[Any]] | None = None
+    for attr in ("cov_params", "vcov"):
+        cand = getattr(r, attr, None)
+        if cand is None:
+            continue
+        try:
+            mat_obj = cand() if callable(cand) else cand
+            if mat_obj is not None:
+                mat = _matrix(mat_obj)
+                if len(mat) == k and all(len(row) == k for row in mat):
+                    vcov_mat = mat
+                    break
+        except Exception:
+            continue
+    if vcov_mat is None:
+        vcov_mat = [[(se_list[i] ** 2 if i == j and se_list[i] is not None else None) for j in range(k)] for i in range(k)]
+
+    model_info = getattr(r, "model_info", None)
+    info = model_info if isinstance(model_info, dict) else {}
+    data_info = getattr(r, "data_info", None)
+    dinfo = data_info if isinstance(data_info, dict) else {}
+    nobs = _safe_count(getattr(r, "n_obs", None))
+    if nobs is None:
+        nobs = _safe_count(getattr(r, "nobs", None))
+    if nobs is None:
+        nobs = _safe_count(dinfo.get("nobs", info.get("n_obs", info.get("nobs"))))
+    if nobs is None:
+        nobs = _safe_count(getattr(r, "n_total_on_support", None))
+    if nobs is None:
+        n_tr = _safe_count(getattr(r, "n_treated", None))
+        n_co = _safe_count(getattr(r, "n_control", None))
+        if n_tr is not None and n_co is not None:
+            nobs = n_tr + n_co
+    if nobs is None and isinstance(to_dict_val, dict):
+        nobs = _safe_count(to_dict_val.get("n_obs", to_dict_val.get("nobs")))
+        if nobs is None:
+            td_inputs = to_dict_val.get("inputs")
+            if isinstance(td_inputs, dict):
+                nobs = _safe_count(td_inputs.get("n"))
+    if nobs is None:
+        sp_n = _safe_count(getattr(r, "N", None))
+        sp_t = _safe_count(getattr(r, "T", None))
+        if sp_n is not None and sp_t is not None and sp_n > 0 and sp_t > 0:
+            nobs = sp_n * sp_t
+    if nobs is None and data is not None and hasattr(data, "__len__"):
+        try:
+            nobs = _safe_count(len(data))
+        except Exception:
+            nobs = None
+
+    spec_raw = getattr(r, "method", None) or info.get("formula") or info.get("model_type") or type(r).__name__
+    spec = str(spec_raw).strip() if isinstance(spec_raw, str) and spec_raw.strip() else type(r).__name__
+    call_rec = getattr(r, "_statspai_call", None)
+    call_kwargs = getattr(call_rec, "kwargs", None)
+    call_args = getattr(call_rec, "args", None)
+    call_fn_raw = getattr(call_rec, "function", None)
+    call_fn = str(call_fn_raw).strip() if isinstance(call_fn_raw, str) and call_fn_raw.strip() else None
+    call_dep = None
+    if isinstance(call_kwargs, dict):
+        for kname in ("y", "yname", "outcome", "depvar"):
+            v = call_kwargs.get(kname)
+            if isinstance(v, str) and v.strip():
+                call_dep = v.strip()
+                break
+    if call_dep is None and call_fn and isinstance(call_args, (list, tuple)) and call_args:
+        try:
+            import inspect
+            import statspai as _sp
+
+            target_fn = getattr(_sp, call_fn, None)
+            if callable(target_fn):
+                bound = inspect.signature(target_fn).bind_partial(
+                    *call_args,
+                    **(call_kwargs if isinstance(call_kwargs, dict) else {}),
+                )
+                for kname in ("y", "yname", "outcome", "depvar"):
+                    v = bound.arguments.get(kname)
+                    if isinstance(v, str) and v.strip():
+                        call_dep = v.strip()
+                        break
+        except Exception:
+            pass
+    formula_raw = info.get("formula")
+    if not isinstance(formula_raw, str) and isinstance(call_args, (list, tuple)):
+        formula_raw = next((a for a in call_args if isinstance(a, str) and "~" in a), None)
+    formula_lhs = formula_raw.split("~", 1)[0].strip() if isinstance(formula_raw, str) and "~" in formula_raw else None
+    td_y = to_dict_val.get("y") or to_dict_val.get("outcome") if isinstance(to_dict_val, dict) else None
+    dep_raw = (
+        getattr(r, "dependent", None)
+        or getattr(r, "outcome", None)
+        or getattr(r, "dep_var", None)
+        or dinfo.get("dependent_var")
+        or call_dep
+        or info.get("dependent")
+        or info.get("y")
+        or td_y
+        or formula_lhs
+    )
+    dependent = str(dep_raw).strip() if isinstance(dep_raw, str) and dep_raw.strip() else None
+
+    vcov_type_raw = getattr(r, "se_type", None) or info.get("vcov_type") or info.get("vce") or info.get("robust")
+    vcov_type = str(vcov_type_raw).strip() if isinstance(vcov_type_raw, str) and vcov_type_raw.strip() else None
+
+    df_map: dict[str, Any] = {"k": k}
+    df_resid = _num(getattr(r, "df_resid", dinfo.get("df_resid", info.get("df_resid"))))
+    if df_resid is not None:
+        df_map["resid"] = df_resid
+
+    n_clust = _safe_count(info.get("n_clusters", getattr(r, "n_clusters", None)))
+    if n_clust is not None and n_clust > 0 and (nobs is None or n_clust <= nobs):
+        cvar = info.get("cluster") or info.get("clustervar")
+        cname = str(cvar).strip() if isinstance(cvar, str) and cvar.strip() else "(clusters)"
+        clusters = {"variables": [cname], "counts": {cname: n_clust}, "note": "聚类标准误（来自 statspai 模型元数据）。"}
+    else:
+        clusters = {"variables": [], "counts": {}, "note": "非聚类标准误"}
+
+    violations_list: list[Any] = []
+    viol_fn = getattr(r, "violations", None)
+    if callable(viol_fn):
+        try:
+            raw_v = viol_fn()
+            if isinstance(raw_v, (list, tuple)):
+                violations_list = [
+                    _sanitize_json_value(item, f"extra.statspai.violations[{i}]", strip_forged=True)
+                    for i, item in enumerate(list(raw_v)[:20])
+                ]
+        except Exception:
+            violations_list = []
+
+    estimand_str = str(getattr(r, "estimand")).strip() if isinstance(getattr(r, "estimand", None), str) and getattr(r, "estimand").strip() else None
+    raw_mc = info.get("estimator_label") or info.get("model_type")
+    if isinstance(raw_mc, str) and raw_mc.strip():
+        model_class = raw_mc.strip()
+    else:
+        model_class = type(r).__name__.lstrip("_") or type(r).__name__
+    key_stats = _extract_statspai_key_stats(r, info)
+    extra_block: dict[str, Any] = {
+        "statspai": {
+            "method": spec,
+            "function": call_fn,
+            "estimand": estimand_str,
+            "violations": violations_list,
+        }
+    }
+    if key_stats:
+        extra_block["key_stats"] = key_stats
+    inferred_fe: list[str] = []
+    eff_kind = str(getattr(r, "effects", None) or info.get("effects") or "").strip().lower()
+    if eff_kind and isinstance(call_kwargs, dict):
+        ent_col = call_kwargs.get("entity") or call_kwargs.get("id")
+        time_col = call_kwargs.get("time") or call_kwargs.get("t")
+        if eff_kind in ("fe", "entity", "individual", "twoways", "twoway") and isinstance(ent_col, str) and ent_col.strip():
+            inferred_fe.append(ent_col.strip())
+        if eff_kind in ("time", "twoways", "twoway") and isinstance(time_col, str) and time_col.strip():
+            inferred_fe.append(time_col.strip())
+    rec: dict[str, Any] = {
+        "library": "statspai",
+        "library_version": _version("StatsPAI") or _version("statspai"),
+        "model_class": model_class,
+        "spec": spec,
+        "dependent": dependent,
+        "coefficients": {
+            "names": names,
+            "estimate": est,
+            "std_error": se_list,
+            "t": t_vals,
+            "p": p_vals,
+            "ci_low": ci_lo,
+            "ci_high": ci_hi,
+        },
+        "vcov": {"names": names, "matrix": vcov_mat, "type": vcov_type, "detail": None},
+        "nobs": nobs,
+        "df": df_map,
+        "fixed_effects": inferred_fe,
+        "clusters": clusters,
+        "r2": _num(getattr(r, "r2", getattr(r, "rsquared", None))),
+        "r2_within": _num(getattr(r, "r2_within", None)),
+        **({"estimand": estimand_str} if estimand_str is not None else {}),
+        "extra": extra_block,
+    }
+    return rec, dinfo.get("sample_index")
+
+
+def _from_statspai_dataframe(df: Any, data: Any) -> tuple[dict, Any]:
+    cols = set(getattr(df, "columns", ()))
+    if not cols or len(df) == 0:
+        raise EngineError("UNSUPPORTED_RESULT", "空的 DataFrame 不能作为统计结果保存。", field="model")
+
+    extracted = _extract_statspai_table(df)
+    spec = "statspai_dataframe"
+    if extracted is None:
+        m_col = next((c for c in ("M", "m") if c in cols), None)
+        lo_col = next((c for c in ("lb", "ci_lower", "conf_low", "ci_low") if c in cols), None)
+        hi_col = next((c for c in ("ub", "ci_upper", "conf_high", "ci_high") if c in cols), None)
+        if m_col is None or lo_col is None or hi_col is None:
+            raise EngineError("UNSUPPORTED_RESULT", "普通 DataFrame 缺少合法的统计估计列（term/estimate 或 M/lb/ub）。", field="model")
+        ci_lo = _list(df[lo_col])
+        ci_hi = _list(df[hi_col])
+        if not ci_lo or any(lo is None or hi is None or lo > hi for lo, hi in zip(ci_lo, ci_hi)):
+            raise EngineError("UNSUPPORTED_RESULT", "边界表 DataFrame 缺少有限置信区间上下界。", field="model")
+        names = [f"{m_col}={m}" for m in df[m_col]]
+        est = [(lo + hi) / 2.0 for lo, hi in zip(ci_lo, ci_hi)]
+        k = len(names)
+        extracted = (names, est, [None] * k, [None] * k, [None] * k, ci_lo, ci_hi)
+        spec = "honest_did"
+
+    names, est, se_list, t_vals, p_vals, ci_lo, ci_hi = extracted
+    if not names or all(v is None for v in est):
+        raise EngineError("UNSUPPORTED_RESULT", "DataFrame 不包含有限数值估计指标。", field="model")
+    k = len(names)
+    vcov_mat = [[(se_list[i] ** 2 if i == j and se_list[i] is not None else None) for j in range(k)] for i in range(k)]
+    nobs = _safe_count(len(data)) if data is not None and hasattr(data, "__len__") else None
+    rec: dict[str, Any] = {
+        "library": "statspai",
+        "library_version": _version("StatsPAI") or _version("statspai"),
+        "model_class": "DataFrame",
+        "spec": spec,
+        "dependent": None,
+        "coefficients": {
+            "names": names,
+            "estimate": est,
+            "std_error": se_list,
+            "t": t_vals,
+            "p": p_vals,
+            "ci_low": ci_lo,
+            "ci_high": ci_hi,
+        },
+        "vcov": {"names": names, "matrix": vcov_mat, "type": None, "detail": None},
+        "nobs": nobs,
+        "df": {"k": k},
+        "fixed_effects": [],
+        "clusters": {"variables": [], "counts": {}, "note": "非聚类标准误"},
+        "r2": None,
+        "r2_within": None,
+        "extra": {
+            "statspai": {
+                "method": spec,
+                "function": None,
+                "estimand": None,
+                "violations": [],
+            }
+        },
+    }
+    return rec, None
+
+
+def _from_statspai_dict(raw: dict[str, Any], data: Any) -> tuple[dict, Any]:
+    if not raw:
+        raise EngineError("UNSUPPORTED_RESULT", "空字典不能作为统计结果保存。", field="model")
+    cleaned = {k: v for k, v in raw.items() if isinstance(k, str) and k not in _FORGED_CREDIBILITY_KEYS}
+
+    def _finite(val: Any) -> float | None:
+        if isinstance(val, bool):
+            return None
+        return _num(val)
+
+    has_wcb = _finite(cleaned.get("t_stat")) is not None and (
+        _finite(cleaned.get("p_boot")) is not None or _finite(cleaned.get("p_value")) is not None
+    )
+    est_key = next(
+        (k for k in ("beta_hat", "beta", "estimate", "att", "ate", "observed") if _finite(cleaned.get(k)) is not None),
+        None,
+    )
+    if not has_wcb and est_key is None:
+        raise EngineError("UNSUPPORTED_RESULT", "字典缺少合法的数值估计指标。", field="model")
+
+    if est_key is not None:
+        term_name = est_key
+        est_val = _finite(cleaned[est_key])
+    else:
+        term_name = "t_stat"
+        est_val = _finite(cleaned["t_stat"])
+
+    se_val = next((_finite(cleaned.get(k)) for k in ("se_cluster", "se", "std_error") if _finite(cleaned.get(k)) is not None), None)
+    t_val = _finite(cleaned.get("t_stat")) if _finite(cleaned.get("t_stat")) is not None else _finite(cleaned.get("t"))
+    p_val = next((_finite(cleaned.get(k)) for k in ("p_boot", "p_value", "pvalue", "p_cluster", "p") if _finite(cleaned.get(k)) is not None), None)
+
+    ci_lo_v: float | None = None
+    ci_hi_v: float | None = None
+    for ck in ("ci_boot", "ci", "identified_set"):
+        cv = cleaned.get(ck)
+        if isinstance(cv, (list, tuple)) and len(cv) == 2:
+            lo, hi = _finite(cv[0]), _finite(cv[1])
+            if lo is not None and hi is not None:
+                ci_lo_v, ci_hi_v = (lo, hi) if lo <= hi else (hi, lo)
+                break
+
+    nobs = _safe_count(cleaned.get("n_obs", cleaned.get("nobs")))
+    if nobs is None and isinstance(cleaned.get("inputs"), dict):
+        nobs = _safe_count(cleaned["inputs"].get("n"))
+    if nobs is None and data is not None and hasattr(data, "__len__"):
+        try:
+            nobs = _safe_count(len(data))
+        except Exception:
+            nobs = None
+
+    n_clust = _safe_count(cleaned.get("n_clusters"))
+    if n_clust is not None and n_clust > 0 and (nobs is None or n_clust <= nobs):
+        clusters = {"variables": ["(clusters)"], "counts": {"(clusters)": n_clust}, "note": "聚类标准误（来自 statspai 字典结果）。"}
+    else:
+        clusters = {"variables": [], "counts": {}, "note": "非聚类标准误"}
+
+    spec = "wild_cluster_bootstrap" if has_wcb else "statspai_dict"
+    dep_raw = cleaned.get("dependent") or cleaned.get("outcome") or cleaned.get("y")
+    dependent = str(dep_raw).strip() if isinstance(dep_raw, str) and dep_raw.strip() else None
+    vcov_mat = [[se_val ** 2 if se_val is not None else None]]
+    rec: dict[str, Any] = {
+        "library": "statspai",
+        "library_version": _version("StatsPAI") or _version("statspai"),
+        "model_class": "dict",
+        "spec": spec,
+        "dependent": dependent,
+        "coefficients": {
+            "names": [term_name],
+            "estimate": [est_val],
+            "std_error": [se_val],
+            "t": [t_val],
+            "p": [p_val],
+            "ci_low": [ci_lo_v],
+            "ci_high": [ci_hi_v],
+        },
+        "vcov": {"names": [term_name], "matrix": vcov_mat, "type": str(cleaned.get("weight_type")) if cleaned.get("weight_type") else None, "detail": None},
+        "nobs": nobs,
+        "df": {"k": 1},
+        "fixed_effects": [],
+        "clusters": clusters,
+        "r2": None,
+        "r2_within": None,
+        "extra": {
+            "statspai": {
+                "method": spec,
+                "function": None,
+                "estimand": None,
+                "violations": [],
+            }
+        },
+    }
+    return rec, None
+
+
+def _write_result_files(rec: dict[str, Any], path: str | os.PathLike[str], *, csv_table: bool) -> None:
+    validate_result_record(rec)
+    try:
+        raw = (json.dumps(rec, ensure_ascii=False, indent=2, allow_nan=False, sort_keys=True) + "\n").encode("utf-8")
+    except (TypeError, ValueError, UnicodeEncodeError, RecursionError) as error:
+        raise EngineError("INVALID_RESULT_FILE", "结果不能序列化为有限UTF-8 JSON。", field="json") from error
+    if len(raw) > DEFAULT_MAX_BYTES:
+        raise EngineError("INVALID_RESULT_FILE", "结果文件超过默认UTF-8字节上限。", field="path")
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".tmp")
+    tmp.write_bytes(raw)
+    os.replace(tmp, out)
+    if csv_table:
+        c = rec["coefficients"]
+        with open(out.with_suffix(".csv"), "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["term", "estimate", "std_error", "t", "p", "ci_low", "ci_high"])
+            for i, n in enumerate(c["names"]):
+                w.writerow([n] + [("" if c[k][i] is None else repr(c[k][i])) for k in ("estimate", "std_error", "t", "p", "ci_low", "ci_high")])
+
+
+def save_result(
+    model: Any,
+    path: str | os.PathLike[str],
+    *,
+    data: Any = None,
+    cluster: Any = None,
+    label: str | None = None,
+    csv_table: bool = True,
+    dependent: str | None = None,
+    estimand: str | None = None,
+    fixed_effects: Sequence[str] | None = None,
+) -> dict[str, Any]:
     """把一个已拟合的模型结果完整保存到 JSON（并可同时保存系数表 CSV），返回保存的记录。
 
     data：估计时使用的同一份 DataFrame（用于生成旧样本掩码，不认证源行）。
@@ -495,32 +1465,501 @@ def save_result(model: Any, path: str | os.PathLike[str], *, data: Any = None, c
         rec, used = _from_linearmodels(model, data, cluster)
     elif module.startswith("statsmodels"):
         rec, used = _from_statsmodels(model, data, cluster)
+    elif module.startswith("rdrobust"):
+        rec, used = _from_rdrobust(model, data, cluster)
+    elif module.startswith("arch"):
+        rec, used = _from_arch(model, data, cluster)
+    elif module.startswith("lifelines"):
+        rec, used = _from_lifelines(model, data, cluster)
+    elif module.startswith("doubleml"):
+        rec, used = _from_doubleml(model, data, cluster)
+    elif module.startswith("spreg"):
+        rec, used = _from_spreg(model, data, cluster)
+    elif module.startswith("statspai"):
+        rec, used = _from_statspai(model, data, cluster)
+    elif module.startswith("pandas") and type(model).__name__ == "DataFrame":
+        rec, used = _from_statspai_dataframe(model, data)
+    elif isinstance(model, dict):
+        rec, used = _from_statspai_dict(model, data)
     else:
-        raise EngineError("UNSUPPORTED_RESULT", f"不支持的结果对象：{module}.{type(model).__name__}。支持 pyfixest、linearmodels、statsmodels。", field="model")
-    flags, why = _mask(data, used) if used is not None else (None, "结果对象没有提供进入样本的行标识")
+        raise EngineError("UNSUPPORTED_RESULT", f"不支持的结果对象：{module}.{type(model).__name__}。支持 pyfixest、linearmodels、statsmodels、rdrobust、statspai（其余估计量请用 save_structured_result）。", field="model")
+    if rec.get("dependent") is None and isinstance(dependent, str) and dependent.strip():
+        rec["dependent"] = dependent.strip()
+    if rec.get("estimand") is None and isinstance(estimand, str) and estimand.strip():
+        est_clean = estimand.strip()
+        rec["estimand"] = est_clean
+        extra_sp = rec.get("extra", {}).get("statspai") if isinstance(rec.get("extra"), dict) else None
+        if isinstance(extra_sp, dict) and extra_sp.get("estimand") is None:
+            extra_sp["estimand"] = est_clean
+    fe_caller_declared = False
+    if not rec.get("fixed_effects") and fixed_effects is not None and not isinstance(fixed_effects, (str, bytes)):
+        clean_fe = list(dict.fromkeys(s.strip() for s in fixed_effects if isinstance(s, str) and s.strip()))
+        if clean_fe:
+            rec["fixed_effects"] = clean_fe
+            fe_caller_declared = True
+    default_why = "rdrobust 结果对象未保留入样行索引" if module.startswith("rdrobust") else "结果对象没有提供进入样本的行标识"
+    flags, why = _mask(data, used) if used is not None else (None, default_why)
     n_used = len(used) if used is not None else None
     rec["sample"] = {"nobs": rec["nobs"], "used_rows": n_used, "mask": flags, "mask_note": why,
                      "index": [_label(v) for v in used] if used is not None and flags is None else None}
-    rec["schema_version"] = SCHEMA_VERSION; rec["label"] = label
+    rec["schema_version"] = SCHEMA_VERSION
+    rec["label"] = label
     rec["environment"] = {"python": ".".join(map(str, sys.version_info[:3])), "numpy": _version("numpy"), "pandas": _version("pandas"), "scipy": _version("scipy")}
     _add_v2_fields(model, rec)
-    validate_result_record(rec)
+    if fe_caller_declared:
+        rec["evidence"]["/fixed_effects"] = {
+            "source": "caller_declared",
+            "reason": "调用方通过 save_result(..., fixed_effects=...) 声明的固定效应标签，不认证模型内部实际吸收。",
+        }
+    _write_result_files(rec, path, csv_table=csv_table)
+    return rec
+
+
+def _validate_path_arg(value: Any) -> str:
+    if isinstance(value, (bool, bytes, int, float)):
+        raise EngineError("INVALID_ARGUMENT", "path 必须是有效路径字符串或 Path。", field="path")
     try:
-        raw = (json.dumps(rec, ensure_ascii=False, indent=2, allow_nan=False, sort_keys=True) + "\n").encode("utf-8")
-    except (TypeError, ValueError, UnicodeEncodeError, RecursionError) as error:
-        raise EngineError("INVALID_RESULT_FILE", "结果不能序列化为有限UTF-8 JSON。", field="json") from error
-    if len(raw) > DEFAULT_MAX_BYTES:
-        raise EngineError("INVALID_RESULT_FILE", "结果文件超过默认UTF-8字节上限。", field="path")
-    out = Path(path); out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_name(out.name + ".tmp")
-    tmp.write_bytes(raw)
-    os.replace(tmp, out)
-    if csv_table:
-        c = rec["coefficients"]
-        with open(out.with_suffix(".csv"), "w", newline="", encoding="utf-8") as fh:
-            w = csv.writer(fh); w.writerow(["term", "estimate", "std_error", "t", "p", "ci_low", "ci_high"])
-            for i, n in enumerate(c["names"]):
-                w.writerow([n] + [("" if c[k][i] is None else repr(c[k][i])) for k in ("estimate", "std_error", "t", "p", "ci_low", "ci_high")])
+        raw = os.fspath(value)
+    except TypeError as error:
+        raise EngineError("INVALID_ARGUMENT", "path 必须是有效路径字符串或 Path。", field="path") from error
+    if not isinstance(raw, str) or not raw.strip() or "\x00" in raw:
+        raise EngineError("INVALID_ARGUMENT", "path 不能为空或包含空字符。", field="path")
+    return raw
+
+
+def _to_seq(value: Any, field: str) -> list[Any]:
+    if value is None or isinstance(value, (str, bytes, dict, bool, int, float)):
+        raise EngineError("INVALID_ARGUMENT", f"{field} 必须是数组或序列。", field=field)
+    if hasattr(value, "tolist"):
+        converted = value.tolist()
+        if not isinstance(converted, list):
+            raise EngineError("INVALID_ARGUMENT", f"{field} 必须是一维序列。", field=field)
+        return converted
+    if isinstance(value, Sequence):
+        return list(value)
+    raise EngineError("INVALID_ARGUMENT", f"{field} 必须是数组或序列。", field=field)
+
+
+def _real_float(value: Any, field: str) -> float:
+    if isinstance(value, bool):
+        raise EngineError("INVALID_RESULT_FILE", f"{field} 不能是布尔值。", field=field)
+    if hasattr(value, "item") and not isinstance(value, (str, bytes)):
+        value = value.item()
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise EngineError("INVALID_RESULT_FILE", f"{field} 必须是有限实数。", field=field)
+    num = float(value)
+    if not math.isfinite(num):
+        raise EngineError("INVALID_RESULT_FILE", f"{field} 不能为 NaN 或 Infinity。", field=field)
+    return num
+
+
+def _strict_int(value: Any, field: str) -> int:
+    if isinstance(value, bool):
+        raise EngineError("INVALID_RESULT_FILE", f"{field} 不能是布尔值。", field=field)
+    if hasattr(value, "item") and not isinstance(value, (str, bytes)):
+        value = value.item()
+    if type(value) is not int:
+        raise EngineError("INVALID_RESULT_FILE", f"{field} 必须是整数。", field=field)
+    if not 1 <= value <= 2**53 - 1:
+        raise EngineError("INVALID_RESULT_FILE", f"{field} 必须是正安全整数。", field=field)
+    return value
+
+
+def _strict_bool(value: Any, field: str) -> bool:
+    if hasattr(value, "item") and type(value).__name__ == "bool_":
+        value = value.item()
+    if type(value) is not bool:
+        raise EngineError("INVALID_RESULT_FILE", f"{field} 必须是布尔值。", field=field)
+    return value
+
+
+def _nonempty_text(value: Any, field: str, *, nullable: bool = False) -> str | None:
+    if value is None and nullable:
+        return None
+    if not isinstance(value, str) or not value.strip() or "\x00" in value:
+        raise EngineError("INVALID_ARGUMENT", f"{field} 必须是非空字符串。", field=field)
+    if any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in value):
+        raise EngineError("INVALID_ARGUMENT", f"{field} 不能包含控制字符。", field=field)
+    return value
+
+
+def _sanitize_json_value(value: Any, field: str, *, strip_forged: bool = False) -> Any:
+    if value is None or type(value) is bool or type(value) is str:
+        if isinstance(value, str) and "\x00" in value:
+            raise EngineError("INVALID_ARGUMENT", f"{field} 不能包含空字符。", field=field)
+        return value
+    if hasattr(value, "item") and not isinstance(value, (dict, list, tuple)):
+        value = value.item()
+        return _sanitize_json_value(value, field, strip_forged=False)
+    if hasattr(value, "tolist") and not isinstance(value, (dict, list, tuple)):
+        return _sanitize_json_value(value.tolist(), field, strip_forged=False)
+    if type(value) in (int, float):
+        if type(value) is float and not math.isfinite(value):
+            raise EngineError("INVALID_RESULT_FILE", f"{field} 不能包含 NaN 或 Infinity。", field=field)
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_json_value(item, f"{field}[{i}]") for i, item in enumerate(value)]
+    if isinstance(value, dict):
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            if not isinstance(k, str) or "\x00" in k:
+                raise EngineError("INVALID_ARGUMENT", f"{field} 键必须是有效字符串。", field=field)
+            if strip_forged and k in _FORGED_CREDIBILITY_KEYS:
+                continue
+            out[k] = _sanitize_json_value(v, f"{field}.{k}")
+        return out
+    raise EngineError("INVALID_ARGUMENT", f"{field} 包含不支持的非 JSON 类型：{type(value).__name__}。", field=field)
+
+
+def save_structured_result(
+    path: str | os.PathLike[str],
+    *,
+    terms: Sequence[str],
+    estimates: Sequence[float],
+    std_errors: Sequence[float | None] | None = None,
+    ci_lower: Sequence[float | None] | None = None,
+    ci_upper: Sequence[float | None] | None = None,
+    ci_low: Sequence[float | None] | None = None,
+    ci_high: Sequence[float | None] | None = None,
+    p_values: Sequence[float | None] | None = None,
+    t_stats: Sequence[float | None] | None = None,
+    nobs: int,
+    sample_mask: Any = None,
+    converged: bool = True,
+    library: str,
+    library_version: str | None = None,
+    method: str,
+    estimand: str | None = None,
+    dependent: str | None = None,
+    label: str | None = None,
+    spec: str | None = None,
+    model_class: str | None = None,
+    fixed_effects: Sequence[str] | None = None,
+    clusters: dict[str, Any] | None = None,
+    vcov_type: str | None = None,
+    vcov_matrix: Any = None,
+    df: dict[str, float | int | None] | None = None,
+    r2: float | None = None,
+    r2_within: float | None = None,
+    extra: dict[str, Any] | None = None,
+    csv_table: bool = True,
+) -> dict[str, Any]:
+    """通用结构化结果持久化接口（schema_version=2），执行严格 fail-closed 数值健全性校验。"""
+    _validate_path_arg(path)
+
+    raw_terms = _to_seq(terms, "terms")
+    if not raw_terms:
+        raise EngineError("INVALID_RESULT_FILE", "terms 不能为空。", field="terms")
+    clean_terms: list[str] = []
+    for i, item in enumerate(raw_terms):
+        t_name = _nonempty_text(item, f"terms[{i}]")
+        assert t_name is not None
+        clean_terms.append(t_name)
+    if len(set(clean_terms)) != len(clean_terms):
+        raise EngineError("INVALID_RESULT_FILE", "terms 不能重复。", field="terms")
+    k = len(clean_terms)
+
+    raw_est = _to_seq(estimates, "estimates")
+    if len(raw_est) != k:
+        raise EngineError("INVALID_RESULT_FILE", "estimates 长度必须与 terms 一致。", field="estimates")
+    clean_est = [_real_float(v, f"estimates[{i}]") for i, v in enumerate(raw_est)]
+
+    if ci_lower is not None and ci_low is not None:
+        raise EngineError("INVALID_ARGUMENT", "不能同时传入 ci_lower 与 ci_low。", field="ci_lower")
+    if ci_upper is not None and ci_high is not None:
+        raise EngineError("INVALID_ARGUMENT", "不能同时传入 ci_upper 与 ci_high。", field="ci_upper")
+    ci_lo_in = ci_lower if ci_lower is not None else ci_low
+    ci_hi_in = ci_upper if ci_upper is not None else ci_high
+    if (ci_lo_in is None) != (ci_hi_in is None):
+        raise EngineError("INVALID_ARGUMENT", "ci_lower 与 ci_upper 必须成对传入。", field="ci_lower")
+
+    if std_errors is not None:
+        raw_se = _to_seq(std_errors, "std_errors")
+        if len(raw_se) != k:
+            raise EngineError("INVALID_RESULT_FILE", "std_errors 长度必须与 terms 一致。", field="std_errors")
+        clean_se: list[float | None] = []
+        for i, v in enumerate(raw_se):
+            if v is None:
+                clean_se.append(None)
+            else:
+                se_f = _real_float(v, f"std_errors[{i}]")
+                if se_f <= 0.0:
+                    raise EngineError("INVALID_RESULT_FILE", f"std_errors[{i}] 必须严格大于 0。", field="std_errors")
+                clean_se.append(se_f)
+    else:
+        clean_se = [None] * k
+
+    if ci_lo_in is not None and ci_hi_in is not None:
+        raw_lo = _to_seq(ci_lo_in, "ci_lower")
+        raw_hi = _to_seq(ci_hi_in, "ci_upper")
+        if len(raw_lo) != k or len(raw_hi) != k:
+            raise EngineError("INVALID_RESULT_FILE", "置信区间长度必须与 terms 一致。", field="ci_lower")
+        clean_lo: list[float | None] = []
+        clean_hi: list[float | None] = []
+        for i, (lv, hv) in enumerate(zip(raw_lo, raw_hi)):
+            if lv is None and hv is None:
+                clean_lo.append(None)
+                clean_hi.append(None)
+            elif lv is None or hv is None:
+                raise EngineError("INVALID_RESULT_FILE", f"第 {i} 项置信区间上下界必须成对提供。", field="ci_lower")
+            else:
+                lo_f = _real_float(lv, f"ci_lower[{i}]")
+                hi_f = _real_float(hv, f"ci_upper[{i}]")
+                if not (lo_f <= clean_est[i] <= hi_f):
+                    raise EngineError("INVALID_RESULT_FILE", f"第 {i} 项置信区间 [{lo_f}, {hi_f}] 未包含点估计 {clean_est[i]}。", field="ci_lower")
+                clean_lo.append(lo_f)
+                clean_hi.append(hi_f)
+    else:
+        clean_lo = [None] * k
+        clean_hi = [None] * k
+
+    for i in range(k):
+        has_se = clean_se[i] is not None
+        has_ci = clean_lo[i] is not None and clean_hi[i] is not None
+        if not (has_se or has_ci):
+            raise EngineError("INVALID_RESULT_FILE", f"第 {i} 项必须至少提供有效的 std_error > 0 或置信区间。", field="std_errors")
+
+    if p_values is not None:
+        raw_p = _to_seq(p_values, "p_values")
+        if len(raw_p) != k:
+            raise EngineError("INVALID_RESULT_FILE", "p_values 长度必须与 terms 一致。", field="p_values")
+        clean_p: list[float | None] = []
+        for i, v in enumerate(raw_p):
+            if v is None:
+                clean_p.append(None)
+            else:
+                pv = _real_float(v, f"p_values[{i}]")
+                if not (0.0 <= pv <= 1.0):
+                    raise EngineError("INVALID_RESULT_FILE", f"p_values[{i}]={pv} 超出 [0, 1] 范围。", field="p_values")
+                clean_p.append(pv)
+    else:
+        clean_p = [None] * k
+
+    if t_stats is not None:
+        raw_t = _to_seq(t_stats, "t_stats")
+        if len(raw_t) != k:
+            raise EngineError("INVALID_RESULT_FILE", "t_stats 长度必须与 terms 一致。", field="t_stats")
+        clean_t = [None if v is None else _real_float(v, f"t_stats[{i}]") for i, v in enumerate(raw_t)]
+    else:
+        clean_t = [None] * k
+
+    clean_nobs = _strict_int(nobs, "nobs")
+    if sample_mask is not None:
+        raw_mask = _to_seq(sample_mask, "sample_mask")
+        clean_mask = [_strict_bool(v, f"sample_mask[{i}]") for i, v in enumerate(raw_mask)]
+        if len(clean_mask) < clean_nobs or sum(clean_mask) != clean_nobs:
+            raise EngineError(
+                "INVALID_RESULT_FILE",
+                f"sample_mask 有效行数({sum(clean_mask)})与 nobs({clean_nobs}) 不一致。",
+                field="sample_mask",
+            )
+        used_rows: int | None = clean_nobs
+        mask_note: str | None = None
+    else:
+        clean_mask = None
+        used_rows = None
+        mask_note = "调用方未传入 sample_mask。"
+
+    clean_converged = _strict_bool(converged, "converged")
+    if clean_converged is not True:
+        raise EngineError("INVALID_RESULT_FILE", "模型未收敛 (converged=False)，拒绝保存结果。", field="converged")
+
+    clean_library = _nonempty_text(library, "library")
+    if library_version is None or (isinstance(library_version, str) and not library_version.strip()):
+        clean_lib_ver = None
+    else:
+        clean_lib_ver = _nonempty_text(library_version, "library_version")
+    clean_method = _nonempty_text(method, "method")
+    clean_estimand = _nonempty_text(estimand, "estimand", nullable=True)
+    clean_dependent = _nonempty_text(dependent, "dependent", nullable=True)
+    clean_label = _nonempty_text(label, "label", nullable=True)
+    clean_spec = _nonempty_text(spec, "spec", nullable=True)
+    clean_model_class = _nonempty_text(model_class, "model_class", nullable=True)
+    clean_vcov_type = _nonempty_text(vcov_type, "vcov_type", nullable=True)
+
+    sanitized_extra: dict[str, Any] | None = None
+    if extra is not None:
+        if not isinstance(extra, dict):
+            raise EngineError("INVALID_ARGUMENT", "extra 必须是字典或 None。", field="extra")
+        sanitized_extra = _sanitize_json_value(extra, "extra", strip_forged=True)
+        if clean_dependent is None and isinstance(sanitized_extra.get("dependent"), str) and sanitized_extra["dependent"].strip():
+            clean_dependent = _nonempty_text(sanitized_extra["dependent"].strip(), "dependent")
+        if clean_label is None and isinstance(sanitized_extra.get("label"), str) and sanitized_extra["label"].strip():
+            clean_label = _nonempty_text(sanitized_extra["label"].strip(), "label")
+
+    if fixed_effects is not None:
+        raw_fe = _to_seq(fixed_effects, "fixed_effects")
+        clean_fe = [_nonempty_text(v, f"fixed_effects[{i}]") for i, v in enumerate(raw_fe)]
+        if len(set(clean_fe)) != len(clean_fe):
+            raise EngineError("INVALID_ARGUMENT", "fixed_effects 不能重复。", field="fixed_effects")
+    else:
+        clean_fe = []
+
+    if clusters is not None:
+        if not isinstance(clusters, dict):
+            raise EngineError("INVALID_ARGUMENT", "clusters 必须是字典。", field="clusters")
+        c_vars_raw = clusters.get("variables", [])
+        c_vars = [_nonempty_text(v, "clusters.variables") for v in _to_seq(c_vars_raw, "clusters.variables")]
+        if len(set(c_vars)) != len(c_vars):
+            raise EngineError("INVALID_ARGUMENT", "clusters.variables 不能重复。", field="clusters")
+        c_counts_raw = clusters.get("counts", {})
+        if not isinstance(c_counts_raw, dict):
+            raise EngineError("INVALID_ARGUMENT", "clusters.counts 必须是字典。", field="clusters")
+        c_counts: dict[str, int | None] = {}
+        for ck, cv in c_counts_raw.items():
+            ck_clean = _nonempty_text(ck, "clusters.counts")
+            assert ck_clean is not None
+            if ck_clean not in c_vars:
+                raise EngineError("INVALID_ARGUMENT", f"聚类计数 {ck_clean} 未在 variables 中声明。", field="clusters")
+            c_counts[ck_clean] = None if cv is None else _strict_int(cv, f"clusters.counts.{ck_clean}")
+        c_note = _nonempty_text(clusters.get("note"), "clusters.note", nullable=True)
+        clean_clusters = {"variables": c_vars, "counts": c_counts, "note": c_note}
+    else:
+        clean_clusters = {"variables": [], "counts": {}, "note": "非聚类标准误"}
+
+    if vcov_matrix is not None:
+        raw_vm = _to_seq(vcov_matrix, "vcov_matrix")
+        if len(raw_vm) != k:
+            raise EngineError("INVALID_RESULT_FILE", "vcov_matrix 行数必须与 terms 一致。", field="vcov_matrix")
+        clean_vm: list[list[float | None]] = []
+        for i, row in enumerate(raw_vm):
+            row_seq = _to_seq(row, f"vcov_matrix[{i}]")
+            if len(row_seq) != k:
+                raise EngineError("INVALID_RESULT_FILE", "vcov_matrix 必须是方阵。", field="vcov_matrix")
+            clean_vm.append([None if v is None else _real_float(v, f"vcov_matrix[{i}][{j}]") for j, v in enumerate(row_seq)])
+    else:
+        clean_vm = [
+            [(clean_se[i] ** 2 if i == j and clean_se[i] is not None else None) for j in range(k)]
+            for i in range(k)
+        ]
+
+    clean_df: dict[str, float | int | None] = {}
+    if df is not None:
+        if not isinstance(df, dict):
+            raise EngineError("INVALID_ARGUMENT", "df 必须是字典。", field="df")
+        for dk, dv in df.items():
+            dk_clean = _nonempty_text(dk, "df")
+            assert dk_clean is not None
+            if dv is None:
+                clean_df[dk_clean] = None
+            elif dk_clean == "k":
+                clean_df[dk_clean] = _strict_int(dv, "df.k")
+            else:
+                clean_df[dk_clean] = _real_float(dv, f"df.{dk_clean}")
+
+    clean_r2 = None if r2 is None else _real_float(r2, "r2")
+    clean_r2_within = None if r2_within is None else _real_float(r2_within, "r2_within")
+
+    rec: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "structured": True,
+        "library": clean_library,
+        "library_version": clean_lib_ver,
+        "model_class": clean_model_class or clean_method,
+        "method": clean_method,
+        "estimand": clean_estimand,
+        "converged": True,
+        "spec": clean_spec,
+        "dependent": clean_dependent,
+        "label": clean_label,
+        "coefficients": {
+            "names": clean_terms,
+            "estimate": clean_est,
+            "std_error": clean_se,
+            "t": clean_t,
+            "p": clean_p,
+            "ci_low": clean_lo,
+            "ci_high": clean_hi,
+        },
+        "vcov": {
+            "names": clean_terms,
+            "matrix": clean_vm,
+            "type": clean_vcov_type,
+            "detail": None,
+        },
+        "nobs": clean_nobs,
+        "df": clean_df,
+        "fixed_effects": clean_fe,
+        "clusters": clean_clusters,
+        "sample": {
+            "nobs": clean_nobs,
+            "used_rows": used_rows,
+            "mask": clean_mask,
+            "mask_note": mask_note,
+            "index": None,
+        },
+        "r2": clean_r2,
+        "r2_within": clean_r2_within,
+        "environment": {
+            "python": ".".join(map(str, sys.version_info[:3])),
+            "numpy": _version("numpy"),
+            "pandas": _version("pandas"),
+            "scipy": _version("scipy"),
+        },
+        "identity": {
+            "run_id": None,
+            "spec_id": None,
+            "spec_revision": None,
+            "inputs": [],
+            "code_sha256": None,
+        },
+        "analysis_sample": {
+            "count": clean_nobs,
+            "identity_columns": [],
+            "ordered_hash": None,
+            "set_hash": None,
+            "source_refs": [],
+            "derivation_refs": [],
+            "alignment": "unknown",
+            "reason": "独立结构化结果声明，未建立受管行身份。",
+        },
+        "inference": {
+            "distribution": "unknown",
+            "df": None,
+            "ci_level": 0.95 if any(x is not None for x in clean_lo) else None,
+            "small_sample": None,
+            "library_config": {
+                "method": clean_method,
+                "estimand": clean_estimand,
+                "structured": True,
+            },
+        },
+    }
+    if sanitized_extra is not None:
+        rec["extra"] = sanitized_extra
+
+    evidence: dict[str, dict[str, Any]] = {
+        "": {
+            "source": "caller_declared",
+            "reason": "经 save_structured_result 传入并完成数值健全性校验；不代表后端已独立核验。",
+        },
+        "/identity": {
+            "source": "unknown",
+            "reason": "未提供受管执行、规格、输入或代码绑定，忽略模型自填身份属性。",
+        },
+        "/analysis_sample": {
+            "source": "unknown",
+            "reason": "未建立受管行身份。",
+        },
+        "/inference": {
+            "source": "caller_declared",
+            "reason": "调用方传入的推断统计量；分布自由度未自动推导。",
+        },
+    }
+
+    def unknown_nulls(value: Any, pointer: str = "") -> None:
+        if value is None:
+            evidence[pointer] = {"source": "unknown", "reason": "调用方未提供该字段，不补造。"}
+        elif isinstance(value, dict):
+            for k_name, item in value.items():
+                unknown_nulls(item, _key(pointer, k_name))
+        elif isinstance(value, list):
+            for idx, item in enumerate(value):
+                unknown_nulls(item, _key(pointer, idx))
+
+    unknown_nulls(rec)
+    rec["evidence"] = evidence
+    _write_result_files(rec, path, csv_table=csv_table)
     return rec
 
 

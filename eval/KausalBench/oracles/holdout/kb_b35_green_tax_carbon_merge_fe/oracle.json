@@ -1,0 +1,64 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b35_green_tax_carbon_merge_fe",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 180,
+    "nobs_tolerance": 0,
+    "clusters": 30
+  },
+  "targets": [
+    {
+      "name": "ln_green_tax",
+      "metric": "coef",
+      "value": -0.004445784727436487,
+      "se": 0.006338386930617546,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    },
+    {
+      "name": "数字经济水平_熵值法",
+      "metric": "coef",
+      "value": -0.027347826641276718,
+      "se": 0.020897619717981025,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "hetero_merge_verified",
+    "cluster_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "raw_carbon_total_instead_of_intensity",
+      "label": "直接使用碳排放总量而非碳排放强度",
+      "metric": "coef",
+      "target_name": "ln_green_tax",
+      "naive_value": 244.8454037296165,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "pooled_ols_no_fe",
+      "label": "未控制省份与年份双向固定效应直接混合 OLS",
+      "metric": "coef",
+      "target_name": "ln_green_tax",
+      "naive_value": -0.012494514970746433,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 3.469446951953614e-18,
+    "max_rel_diff": 5.852926701346639e-16
+  }
+}

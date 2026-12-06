@@ -1,0 +1,9 @@
+{
+  "generated_at": "2026-11-30T17:38:18.260213+00:00",
+  "case_id": "kb_c02_did_post_mean_leakage",
+  "task_kind": "judgment",
+  "rationale": "In did.xlsx, treatment cohorts begin in 2012, 2013, and 2014. Averaging over 2005-2015 leaks post-treatment outcomes (2012-2015) into a purported pre-treatment baseline control.",
+  "inputs": [
+    "did.xlsx"
+  ]
+}

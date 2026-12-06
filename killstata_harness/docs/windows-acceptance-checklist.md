@@ -1,6 +1,6 @@
-# Kausal Windows 实机终验清单（0.2.0-beta.1）
+# Kausal Windows 实机终验清单（0.2.1）
 
-本清单用于规范 **Kausal `0.2.0-beta.1`** 在 **Windows 10/11 x64 实机** 上的最终开箱验收。受限于当前构建与自动化测试在 macOS arm64 宿主完成，本清单明确区分「已完成跨平台构建与模拟验证」与「必须在 Windows 实机逐项核验」两部分。
+本清单用于规范 **Kausal `0.2.1`** 在 **Windows 10/11 x64 实机** 上的最终开箱验收。受限于当前构建与自动化测试在 macOS arm64 宿主完成，本清单明确区分「已完成跨平台构建与模拟验证」与「必须在 Windows 实机逐项核验」两部分。
 
 ---
 
@@ -11,7 +11,7 @@
 - **原生可执行文件交叉编译**：使用 `bun build --compile --target=bun-windows-x64` 生成 `Kausal.exe`（PE32+ x86-64 Windows 控制台可执行文件，零凭据泄露；注：macOS 交叉编译不支持 `--windows-icon` 与 `--windows-title`，故默认使用通用控制台图标）。
 - **离线发行包结构与安全审计**：`Kausal-win-x64.zip` 中央目录与解压审计通过——零符号链接、零路径穿越、零禁用目录/文件（无测试数据、无评测库、无本机凭据文件与环境变量配置文件），`apps/web/dist/index.html`、`release-manifest.json` 与启动脚本不含内部开发残留。
 - **摘要校验文件**：生成并严格核对 `SHA256SUMS.txt`（覆盖 `Kausal.exe` 与 `Kausal-win-x64.zip`）。
-- **零预装 Python 离线资产预置**：包内预置免安装 Windows x64 Python 3.12（`runtime/python-3.12-win32-x64.zip`）、锁定 `engine/requirements.lock` 全部 14 个核心依赖解析出的 72 个 `win_amd64` / `none-any` 离线 `.whl` 轮子库（`runtime/wheelhouse/`）、`runtime/bun.exe`、`runtime/uv.exe` 与 `@openai/codex-win32-x64`（`codex.exe`）。
+- **零预装 Python 离线资产预置**：包内预置免安装 Windows x64 Python 3.12（`runtime/python-3.12-win32-x64.zip`）、锁定 `engine/requirements.lock` 全部 18 个核心依赖解析出的 77 个 `win_amd64` / `none-any` 离线 `.whl` 轮子库（`runtime/wheelhouse/`）、`runtime/bun.exe`、`runtime/uv.exe` 与 `@openai/codex-win32-x64`（`codex.exe`）。
 - **跨平台模拟单测**：TS 侧（`file-safety`、`env-win`、`codex-home-win`、`gate-win`、`launch-ready-file`、`circuit`、`local-files`、`runtime-identity`、`codex-client`、`launcher`、`hygiene`）与 Python 侧（`test_fs_safety.py`、`portable-repro.py`）的 `win32`/`nt` 路径、环境变量、CRT 引号转义、脱敏与只读逻辑模拟单测均已通过。
 
 ---
@@ -41,9 +41,9 @@
 - [ ] **2.1 断网环境便携双击启动（零预装 Python）**
   - **断开网络连接**（关闭 Wi-Fi / 拔掉网线），确认本机无全局 Python 与 Node.js（`where python`、`where node` 均无有效输出）。
   - 直接双击解压目录中的 `Kausal.exe`。
-  - **预期结果**：控制台输出中文准备进度（`检查发行物与环境…` → `准备独立Python…` → `安装科学计算依赖…` → `验证Python与引擎…` → `环境已就绪…`），约 10–20 秒内离线解压随包 Python 3.12 并通过 `uv.exe` 从 `runtime\wheelhouse` 安装全部 72 个轮子，生成 `%LOCALAPPDATA%\Kausal\runtime\environments\<envId>\venv\Scripts\python.exe`，期间**无外网请求、无 Winsock `10106` 崩溃**。
+  - **预期结果**：控制台输出中文准备进度（`检查发行物与环境…` → `准备独立Python…` → `安装科学计算依赖…` → `验证Python与引擎…` → `环境已就绪…`），约 10–20 秒内离线解压随包 Python 3.12 并通过 `uv.exe` 从 `runtime\wheelhouse` 安装全部 77 个轮子，生成 `%LOCALAPPDATA%\Kausal\runtime\environments\<envId>\venv\Scripts\python.exe`，期间**无外网请求、无 Winsock `10106` 崩溃**。
 - [ ] **2.2 就绪握手与默认浏览器自动访问 `127.0.0.1:3090`**
-  - **预期结果**：控制台打印 `Kausal 已启动，请打开：http://127.0.0.1:3090/?token=...`，随后 `Kausal.exe` 通过 `rundll32.exe` 自动打开 Windows 默认浏览器访问 `http://127.0.0.1:3090/`；一次性令牌正常兑换为 HttpOnly 会话 Cookie，页面标题显示 `Kausal`，版本为 `0.2.0-beta.1`，临时 `KAUSAL_READY_FILE` 已清理；刷新页面后界面仍保持可用。
+  - **预期结果**：控制台打印 `Kausal 已启动，请打开：http://127.0.0.1:3090/?token=...`，随后 `Kausal.exe` 通过 `rundll32.exe` 自动打开 Windows 默认浏览器访问 `http://127.0.0.1:3090/`；一次性令牌正常兑换为 HttpOnly 会话 Cookie，页面标题显示 `Kausal`，版本为 `0.2.1`，临时 `KAUSAL_READY_FILE` 已清理；刷新页面后界面仍保持可用。
 - [ ] **2.3 含中文与空格路径启动复核**
   - 在含中文与空格的解压路径（如 `C:\Users\<用户名>\实证 测试\Kausal`）重复运行 `Kausal.exe`，核验 `KAUSAL_APP_ROOT` 解析、Python 运行与网页加载均正常。
 - [ ] **2.4 可选 `--install` 安装模式与快捷方式**
@@ -69,7 +69,7 @@
 - [ ] **3.5 脱机重跑复现包（`package.zip`）**
   - 在画布「产物」页签下载 `package.zip`（复现包），解压至一个干净临时目录并运行：
     ```powershell
-    %LOCALAPPDATA%\Kausal\runtime\environments\<envId>\venv\Scripts\python.exe portable-repro.py
+    %LOCALAPPDATA%\Kausal\runtime\environments\<envId>\venv\Scripts\python.exe package.zip --output C:\repro\run1
     ```
   - **预期结果**：Windows Python 下 `portable-repro.py`（`WindowsPath`、`O_BINARY`、`;` 分隔 `PATH`、`TEMP`/`TMP`）无需主程序即可重跑，产出结果与 `sample_flow.json` 逐字节一致。
 - [ ] **3.6 资源管理器打开与 Windows 路径脱敏**

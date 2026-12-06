@@ -2492,7 +2492,7 @@ class EngineExecuteTests(unittest.TestCase):
             root = Path(directory)
             source = root / "event-study.csv"
             rows = []
-            for unit, cohort in (("A", 2004), ("B", 2006), ("C", 0)):
+            for unit, cohort in (("A", 2004), ("B", 2006), ("C", 0), ("D", 2004), ("E", 2006), ("F", 0)):
                 for year in range(2001, 2009):
                     treated = int(cohort > 0 and year >= cohort)
                     rows.append(f"{unit},{year},{year + treated},{treated},{cohort},{unit}\n")
@@ -2749,6 +2749,45 @@ class EngineExecuteTests(unittest.TestCase):
             self.assertTrue(response["ok"], response)
             self.assertEqual(response["result"]["payload"]["rowsUsed"], len(rows))
             self.assertEqual(response["result"]["payload"]["method"], "did2s")
+
+    def test_pyfixest_runner_coerces_object_fe_and_rejects_mixed_object_types(self):
+        import importlib.util
+
+        runner_path = Path(__file__).resolve().parents[1] / "python" / "pyfixest" / "runner.py"
+        spec = importlib.util.spec_from_file_location("ks_test_pyfixest_runner", runner_path)
+        assert spec is not None and spec.loader is not None
+        runner_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner_mod)
+
+        homogeneous_df = pd.DataFrame({
+            "firm": pd.Series(["F1", "F1", "F2", "F2", "F3", "F3", "F4", "F4"], dtype=object),
+            "year": pd.Series(["2020", "2021"] * 4, dtype=object),
+            "treat": [0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+            "x": [1.0, 2.0, 1.5, 2.5, 0.5, 1.2, 2.1, 3.0],
+            "y": [2.1, 4.0, 3.1, 5.2, 1.1, 2.5, 4.0, 6.1],
+        })
+        payload = {
+            "method": "hdfe_regression",
+            "dataPath": "synthetic.xlsx",
+            "dependentVar": "y",
+            "treatmentVar": "treat",
+            "covariates": ["x"],
+            "fixedEffects": ["firm", "year"],
+            "clusterVars": ["firm"],
+            "covariance": "CRV1",
+        }
+        with patch.object(runner_mod, "load_frame", return_value=homogeneous_df):
+            res = runner_mod.run_hdfe(payload)
+        self.assertTrue(res["success"])
+        self.assertEqual(res["rowsUsed"], 8)
+        self.assertIsNotNone(res["primary"]["estimate"])
+
+        mixed_df = homogeneous_df.copy()
+        mixed_df["firm"] = pd.Series([101, 101, "F2", "F2", 303, 303, "F4", "F4"], dtype=object)
+        with patch.object(runner_mod, "load_frame", return_value=mixed_df):
+            with self.assertRaises(ValueError) as ctx:
+                runner_mod.run_hdfe(payload)
+        self.assertIn("混合了多种不兼容类型", str(ctx.exception))
 
 
 if __name__ == "__main__":

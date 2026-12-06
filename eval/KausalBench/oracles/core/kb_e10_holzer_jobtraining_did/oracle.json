@@ -1,0 +1,82 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_e10_holzer_jobtraining_did",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 162,
+    "nobs_tolerance": 0,
+    "clusters": 54
+  },
+  "targets": [
+    {
+      "name": "grant",
+      "metric": "coef",
+      "value": -0.25231490283464547,
+      "se": 0.14343985997001757,
+      "rel_tol": 0.01,
+      "abs_tol": 0.002,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.005
+    },
+    {
+      "name": "grant_1",
+      "metric": "coef",
+      "value": -0.4215895014753416,
+      "se": 0.28246039208567747,
+      "rel_tol": 0.01,
+      "abs_tol": 0.002,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.005
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "raw_rows",
+      "nobs": 471,
+      "tol": 0
+    },
+    {
+      "step": "non_missing_lscrap_fe_sample",
+      "nobs": 162,
+      "tol": 0
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": {
+    "citation": "Holzer, H. J., Block, R. N., Cheatham, M., & Knott, J. H. (1993). Are Training Subsidies for Firms Effective? The Michigan Experience. ILRR 46(4), 625-636.",
+    "table_ref": "Wooldridge Ch. 14 Example 14.1 Effect of Job Training Grants on Firm Scrap Rates (N=162, 54 firms)",
+    "reported_values": {
+      "grant": -0.2523,
+      "grant_1": -0.4216
+    },
+    "notes": "Classic FE sign-flip: pooled OLS gives positive grant coefficient (~+0.20) due to negative selection, whereas FE gives negative effect (~-0.25)."
+  },
+  "confidence_set": null,
+  "required_diagnostics": [
+    "cluster_count",
+    "sample_lineage"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "pooled_ols_selection_sign_flip",
+      "label": "忽略企业固定效应直接跑混合 OLS 导致补贴效应符号完全反转（正向选择偏误）",
+      "metric": "coef",
+      "target_name": "grant",
+      "column_slot": null,
+      "naive_value": 0.20001965211420772,
+      "match_abs_tol": 0.002,
+      "match_rel_tol": 0.01,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 1.6653345369377348e-16,
+    "max_rel_diff": 4.4001484341681576e-16
+  }
+}

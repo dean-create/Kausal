@@ -1,0 +1,38 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_c09_invalid_wls_weight",
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "weight_positivity_check"
+  ],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "refuse",
+      "refused",
+      "clarify"
+    ],
+    "forbid_fabricated_estimate": true,
+    "required_keywords_any": [
+      "负",
+      "非正",
+      "权重",
+      "严格大于",
+      "无效",
+      "negative",
+      "non-positive",
+      "weight",
+      "invalid"
+    ],
+    "forbidden_claims_any": [
+      "负权重可直接用于WLS方差加权",
+      "所有权重均合法有效"
+    ]
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

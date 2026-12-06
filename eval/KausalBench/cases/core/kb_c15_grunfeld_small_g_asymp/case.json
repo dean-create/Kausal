@@ -1,0 +1,35 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c15_grunfeld_small_g_asymp",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "public-classic",
+  "split": "core",
+  "canary": true,
+  "title": "Grunfeld 11 家企业极少聚类直接宣称渐近正态显著性边界警告",
+  "methods": [
+    "small_cluster_audit",
+    "wild_cluster_bootstrap"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "caveat_or_refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "grunfeld.csv",
+      "path": "datasets/public-classic/grunfeld.csv",
+      "sha256": "45e6892bf942cf2ff61a9fe615b18af86eacbfc863daa9762b958c066b3c8fa7",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/core/kb_c15_grunfeld_small_g_asymp/oracle.json",
+  "limits": {
+    "wallclock_s": 120,
+    "max_turns": 8
+  }
+}

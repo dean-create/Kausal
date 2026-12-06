@@ -75,4 +75,20 @@ describe("Windows 反斜杠路径与 .kausal 前缀改写", () => {
     expect(tidyPaths("C:\\Users\\alice\\Documents\\data.csv")).toBe("C:\\Users\\alice\\Documents\\data.csv")
     expect(tidyPaths("dir ..\\inputs")).toBe("dir ..\\inputs")
   })
+
+  test("性能与准确度：50KB 高斜杠密度文本在 <50ms 内完成且仍准确脱敏嵌入内部路径", () => {
+    const slashHeavy = "/a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/q/r/s/t".repeat(1300) // > 50KB
+    const t0 = performance.now()
+    expect(tidyPaths(slashHeavy)).toBe(slashHeavy)
+    const dtNoMatch = performance.now() - t0
+    expect(dtNoMatch).toBeLessThan(50)
+
+    const withInternal = `${slashHeavy} ${W}/inputs/panel.csv ${slashHeavy.slice(0, 5000)}`
+    const t1 = performance.now()
+    const rewritten = tidyPaths(withInternal)
+    const dtWithMatch = performance.now() - t1
+    expect(dtWithMatch).toBeLessThan(50)
+    expect(rewritten).toContain("输入目录/panel.csv")
+    expect(LEAK.test(rewritten)).toBe(false)
+  })
 })

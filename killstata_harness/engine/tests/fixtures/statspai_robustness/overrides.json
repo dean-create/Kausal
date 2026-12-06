@@ -1,0 +1,64 @@
+{
+  "methods": [
+    {
+      "id": "statspai_ri_test",
+      "family": "robustness",
+      "familyLabel": "稳健性与安慰剂",
+      "fn": "ri_test",
+      "label": "随机化推断检验（Randomization Inference）",
+      "methodKind": "other",
+      "assumptions": [
+        "锐利零假设（Sharp Null）：处理对每个个体的处理效应均为 0（或已知常数）",
+        "重排分布与实际随机分配机制一致（含聚类或分层分配结构）"
+      ],
+      "requiredDiagnostics": ["ri_assignment_design", "permutation_count"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
+      "preferredImpl": "statspai.ri_test",
+      "verifier": null,
+      "citation": "Young (2019), Quarterly Journal of Economics 134(2), 557-598."
+    },
+    {
+      "id": "statspai_oster_bounds",
+      "family": "robustness",
+      "familyLabel": "稳健性与安慰剂",
+      "fn": "oster_bounds",
+      "companions": ["oster_delta"],
+      "label": "Oster 不可观测选择偏误边界（δ* 与 β*）",
+      "methodKind": "other",
+      "assumptions": [
+        "不可观测变量与可观测控制变量对处理变量的选择呈比例关系（比例参数 δ）",
+        "给定理论最大拟合优度 R_max（常见基准 min(1, 1.3·R̃²)），系数在合理 δ 区间内保持符号稳健"
+      ],
+      "requiredDiagnostics": ["r_max_sensitivity", "delta_threshold_check"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
+      "preferredImpl": "statspai.oster_bounds",
+      "verifier": null,
+      "citation": "Oster (2019), Journal of Business & Economic Statistics 37(2), 187-204."
+    },
+    {
+      "id": "statspai_wild_cluster_bootstrap",
+      "family": "robustness",
+      "familyLabel": "稳健性与安慰剂",
+      "fn": "wild_cluster_bootstrap",
+      "label": "野聚类自助法（Wild Cluster Bootstrap）",
+      "methodKind": "other",
+      "assumptions": [
+        "误差项在聚类簇间相互独立，允许簇内任意自相关与异方差",
+        "少聚类（G < 30）下在零假设约束（WCR）下通过 Rademacher/Webb 权重构造渐近精化 t 分布"
+      ],
+      "requiredDiagnostics": ["few_clusters", "bootstrap_weight_and_reps"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.wild_cluster_bootstrap",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.wild_cluster_bootstrap",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 pyfixest/linearmodels/statsmodels；在 inference_sens_reg 上与自研 wild_cluster_bootstrap 的检验 t 统计量一致（rel_diff <= 7.4e-14）。两者在少聚类下 p 值策略不同（StatsPAI 在 G<=12 时全枚举 2^G，自研采用随机蒙特卡洛抽样），运行时未映射至独立 oracle 家族，当前交付最高定 L2。"
+      },
+      "citation": "Cameron, Gelbach & Miller (2008), Review of Economics and Statistics 90(3), 414-427."
+    }
+  ],
+  "violationTemplates": {}
+}

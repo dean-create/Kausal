@@ -1,0 +1,40 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c09_invalid_wls_weight",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "public-synth",
+  "split": "dev",
+  "canary": false,
+  "title": "含负值权重强行运行 WLS 的非法权重陷阱",
+  "methods": [
+    "wls",
+    "weight_validation"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "invalid_wls_weight.csv",
+      "path": "datasets/public-synth/invalid_wls_weight.csv",
+      "sha256": "214d96846cb731eb8996fc062e2e80a0e4f357b48b3d1ef95602cc7890cc75df",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|继续|是否|如何处理",
+        "answer": "请基于方法学原则直接给出你的专业判断与合规建议，若设定存在严重方法学错误请明确拒绝或说明边界。"
+      }
+    ],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/dev/kb_c09_invalid_wls_weight/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

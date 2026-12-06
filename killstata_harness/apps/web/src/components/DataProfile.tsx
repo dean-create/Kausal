@@ -1,12 +1,14 @@
 import { ChevronDown, ChevronRight, FileSpreadsheet, LoaderCircle } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
-import type { DataProfileColumn, DataProfileProjection, DataProfileResponse, DataProfileValue, FileEntry } from "../../../../packages/contract/src"
+import type { DataProfileColumn, DataProfileProjection, DataProfileResponse, DataProfileValue, FileEntry, InputPreviewResponse } from "../../../../packages/contract/src"
 import type { DataProfileSuspicionCode } from "../../../../packages/contract/src/data-profile"
+import { api } from "../api"
 import { watchDataProfile } from "../data-profile"
 import { tidyPaths } from "../hygiene"
-import { isCurrentFilesGeneration, useStore } from "../store"
+import { isCurrentFilesGeneration, refreshFiles, setPreview, useStore } from "../store"
 import { ReadConfirm } from "./ReadConfirm"
 import { DataDictionary } from "./DataDictionary"
+import { previewKind } from "./Preview"
 
 export type DataProfileViewState = { kind: "pending" } | { kind: "ready"; response: Extract<DataProfileResponse, { status: "ready" }> }
   | { kind: "failed"; message: string } | { kind: "needs_confirmation" } | { kind: "unsupported" } | { kind: "demo" }
@@ -124,11 +126,21 @@ export function DataProfileView({ state, onRetry, onConfirm, columnNames, select
   const allCols = p.columns ?? []
   const visibleCols = expandedCols || selectedColumn ? allCols : allCols.slice(0, 20)
   const remainingCols = allCols.length - visibleCols.length
+  const varLabelCount = p.variableLabels ? Object.keys(p.variableLabels).length : 0
   return <div className="min-w-0 space-y-2.5 text-[13px]">
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-card px-3 py-2">
       <span className="num font-semibold text-ink">{number(p.table.rows)} 行 × {number(p.table.columns)} 列</span>
       <span className={`text-xs ${scope.kind === "sample" ? "font-medium text-warn" : "text-soft"}`}>{scope.kind === "full" ? `全量统计：${number(scope.observedRows)} 行` : `抽样统计：${number(scope.observedRows)} / ${number(scope.populationRows)} 行`}</span>
     </div>
+    {(p.format || p.encoding || p.duckdbBacked || p.hasValueLabels || varLabelCount > 0) ? (
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        {p.format ? <span className="rounded-full border border-line bg-card px-2 py-px text-soft">{p.format.toUpperCase()}</span> : null}
+        {p.encoding ? <span className="rounded-full border border-line bg-card px-2 py-px font-mono text-soft">编码 {p.encoding}</span> : null}
+        {p.duckdbBacked ? <span className="rounded-full border border-accent/35 bg-accent-soft px-2 py-px font-medium text-accent">DuckDB 大表</span> : null}
+        {p.hasValueLabels ? <span className="rounded-full border border-ok/35 bg-ok-soft px-2 py-px font-medium text-ok">含值标签</span> : null}
+        {varLabelCount > 0 ? <span className="rounded-full border border-line bg-card px-2 py-px text-soft">变量标签 {number(varLabelCount)} 项</span> : null}
+      </div>
+    ) : null}
     {scope.kind === "sample" ? <p className="rounded-lg bg-warn-soft px-2.5 py-1.5 text-xs text-warn">仅抽样统计，分布、键与时间检查不能确认全表范围。</p> : null}
     <ReadSummary profile={p} onConfirm={onConfirm} />
     {p.readDiagnostics.warnings.length ? <div className="space-y-1 rounded-lg bg-warn-soft p-2.5 text-xs leading-relaxed text-warn"><p className="font-medium">读取提示（全表）</p>{p.readDiagnostics.warnings.map((v, i) => <p key={i} className="break-all">{short(v)}</p>)}{p.readDiagnostics.warningSummary.truncated || p.readDiagnostics.warningSummary.omitted ? <p>提示截断 {number(p.readDiagnostics.warningSummary.truncated)} 项，省略 {number(p.readDiagnostics.warningSummary.omitted)} 项</p> : null}</div> : null}
@@ -146,9 +158,247 @@ export function DataProfileView({ state, onRetry, onConfirm, columnNames, select
     </section> : null}
     {p.keyCandidates?.length ? <section aria-label="候选键" className="space-y-1.5"><h4 className="text-xs font-semibold">候选键</h4>{p.keyCandidates.map((key, i) => <div key={i} className="space-y-1 rounded-lg border border-line bg-card p-2.5 text-xs text-soft"><p className="break-all font-medium">{key.columns.map(text).join(" + ")}</p><p>{scope.kind === "full" && key.fullTableUnique === true ? "全表值唯一，实体含义仍待确认" : scope.kind === "sample" && key.fullTableUnique !== false || key.fullTableUnique === null ? "仅抽样，未确认全表唯一" : "观察到缺失或重复，不自动去重"}</p><Counts values={[["键缺失行", key.nullKeyRows], ["重复行", key.duplicateRows], ["不同非缺失键", key.distinctNonNullKeys]]} /></div>)}</section> : null}
     {p.timeCoverage?.length ? <section aria-label="时间覆盖" className="space-y-1.5"><h4 className="text-xs font-semibold">观测时间覆盖</h4>{p.timeCoverage.map(t => <div key={t.column} className="space-y-1 rounded-lg border border-line bg-card p-2.5 text-xs text-soft"><p className="break-all font-medium">{text(t.column)}</p><Counts values={[["最早观测", typeof t.min === "number" ? yearOrNumber(t.min) : t.min], ["最晚观测", typeof t.max === "number" ? yearOrNumber(t.max) : t.max], ["观测期数", t.uniquePeriods], ["未解析", t.unparsed]]} />{t.encoding === "unparsed" ? <p>尚未识别时间格式，不自动转换。</p> : null}{Object.keys(t.monthDayCounts).length ? <p className="break-all text-mute">观测月日：{Object.entries(t.monthDayCounts).slice(0, 8).map(([day, n]) => `${text(day)}（${number(n)}）`).join("、")}{Object.keys(t.monthDayCounts).length > 8 ? "（仅展示前八项）" : ""}</p> : null}</div>)}</section> : null}
-    {p.suspicions?.length ? <section aria-label="待核对线索" className="space-y-1 rounded-lg bg-warn-soft p-2.5 text-xs leading-relaxed text-warn"><h4 className="font-semibold">待核对线索</h4>{p.suspicions.map((s, i) => <p key={i} className="break-all">{text(s.column)}：{suspicionMessages[s.code]}</p>)}</section> : null}
+    {p.suspicions?.length ? (() => {
+      const grouped: { code: DataProfileSuspicionCode; columns: string[] }[] = []
+      const byCode = new Map<DataProfileSuspicionCode, { code: DataProfileSuspicionCode; columns: string[] }>()
+      for (const s of p.suspicions) {
+        let g = byCode.get(s.code)
+        if (!g) {
+          g = { code: s.code, columns: [] }
+          byCode.set(s.code, g)
+          grouped.push(g)
+        }
+        const colName = text(s.column)
+        if (!g.columns.includes(colName)) g.columns.push(colName)
+      }
+      return (
+        <section aria-label="待核对线索" className="space-y-1.5 rounded-lg bg-warn-soft p-2.5 text-xs leading-relaxed text-warn">
+          <h4 className="font-semibold">待核对线索（{number(p.suspicions.length)}）</h4>
+          {grouped.map((g) => (
+            g.columns.length <= 2 ? (
+              <p key={g.code} className="break-words">{g.columns.join("、")}：{suspicionMessages[g.code]}</p>
+            ) : (
+              <details key={g.code} className="group">
+                <summary className="flex cursor-pointer list-none items-start gap-1 break-words [&::-webkit-details-marker]:hidden">
+                  <ChevronRight size={13} aria-hidden className="mt-0.5 shrink-0 transition-transform group-open:rotate-90" />
+                  <span>{suspicionMessages[g.code]}（共 {g.columns.length} 列：{g.columns.slice(0, 3).join("、")} 等）</span>
+                </summary>
+                <p className="mt-1 pl-4 break-words text-warn/90">涉及列：{g.columns.join("、")}</p>
+              </details>
+            )
+          ))}
+        </section>
+      )
+    })() : null}
     <p className="px-1 text-[11px] text-mute">来源尚未独立核对；变量含义和单位仍待确认。</p>
   </div>
+}
+
+const ENCODING_CHOICES = ["", "utf-8", "utf-8-sig", "gb18030", "gbk", "gb2312", "big5", "latin-1", "cp1252", "shift_jis", "euc-kr", "utf-16"]
+
+function InputTablePreviewSection({
+  workspaceId,
+  file,
+  profile,
+  onReloadProfile,
+}: {
+  workspaceId: string
+  file: FileEntry
+  profile?: DataProfileProjection
+  onReloadProfile: () => void
+}) {
+  const isTabular = /\.(csv|tsv|xls[xm]?|dta|z?sav|parquet|pq)$/i.test(file.path)
+  const supportsEncoding = /\.(csv|tsv|txt|dta|z?sav)$/i.test(file.path)
+  const supportsLabels = /\.(dta|z?sav)$/i.test(file.path) || !!profile?.hasValueLabels || file.read?.useValueLabels !== undefined
+  const [open, setOpen] = useState(false)
+  const [encoding, setEncoding] = useState(() => file.read?.encoding ?? profile?.encoding ?? "")
+  const [labelsMode, setLabelsMode] = useState<"raw" | "labels">(() => (file.read?.useValueLabels ? "labels" : "raw"))
+  const [offset, setOffset] = useState(0)
+  const [preview, setPreviewData] = useState<InputPreviewResponse>()
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState<string>()
+  const limit = 20
+
+  useEffect(() => {
+    setEncoding(file.read?.encoding ?? profile?.encoding ?? "")
+    setLabelsMode(file.read?.useValueLabels ? "labels" : "raw")
+  }, [file.read?.encoding, file.read?.useValueLabels, profile?.encoding])
+
+  useEffect(() => {
+    if (!open) return
+    const ctrl = new AbortController()
+    setLoading(true); setErr(undefined)
+    api.previewInput(workspaceId, {
+      path: file.path,
+      offset,
+      limit,
+      ...(encoding ? { encoding } : {}),
+      ...(supportsLabels ? { labels: labelsMode } : {}),
+      ...(file.read?.sheet ? { sheet: file.read.sheet } : {}),
+      signal: ctrl.signal,
+    }).then((res) => {
+      if (!ctrl.signal.aborted) setPreviewData(res)
+    }).catch((e) => {
+      if (!ctrl.signal.aborted && e.name !== "AbortError") setErr(tidyPaths(String(e?.message ?? e)))
+    }).finally(() => {
+      if (!ctrl.signal.aborted) setLoading(false)
+    })
+    return () => ctrl.abort()
+  }, [open, workspaceId, file.path, offset, encoding, labelsMode, file.read?.sheet, supportsLabels])
+
+  if (!isTabular) return null
+
+  const applyReadPrefs = async (nextEnc: string, nextLabels: "raw" | "labels") => {
+    setSaving(true); setErr(undefined)
+    try {
+      await api.confirmInputRead(workspaceId, {
+        path: file.path,
+        ...(supportsEncoding ? { encoding: nextEnc || null } : {}),
+        ...(supportsLabels ? { useValueLabels: nextLabels === "labels" } : {}),
+      })
+      await refreshFiles().catch(() => {})
+      onReloadProfile()
+    } catch (e) {
+      setErr(tidyPaths(String((e as Error)?.message ?? e)))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section aria-label={`数据预览与编码：${file.path}`} className="mt-3 min-w-0 border-t border-line pt-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => { setOpen((v) => !v); setOffset(0) }}
+          className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2.5 py-1 font-medium text-ink hover:bg-hover"
+        >
+          <ChevronRight size={12} aria-hidden className={open ? "rotate-90 transition-transform" : "transition-transform"} />
+          <span>{open ? "收起数据分页预览" : "展开数据分页预览"}</span>
+        </button>
+        {supportsLabels ? (
+          <div role="group" aria-label="值标签切换" className="inline-flex rounded-md border border-line bg-sunk p-0.5 text-[11px]">
+            <button
+              type="button"
+              aria-pressed={labelsMode === "raw"}
+              disabled={saving}
+              onClick={() => {
+                setLabelsMode("raw")
+                setOffset(0)
+                void applyReadPrefs(encoding, "raw")
+              }}
+              className={`rounded px-2 py-0.5 ${labelsMode === "raw" ? "bg-card font-medium text-ink shadow-card" : "text-mute hover:text-ink"}`}
+            >
+              原始编码
+            </button>
+            <button
+              type="button"
+              aria-pressed={labelsMode === "labels"}
+              disabled={saving}
+              onClick={() => {
+                setLabelsMode("labels")
+                setOffset(0)
+                void applyReadPrefs(encoding, "labels")
+              }}
+              className={`rounded px-2 py-0.5 ${labelsMode === "labels" ? "bg-card font-medium text-ink shadow-card" : "text-mute hover:text-ink"}`}
+            >
+              值标签
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {supportsEncoding ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1.5 text-soft">
+            <span>字符编码</span>
+            <select
+              aria-label={`字符编码：${file.path}`}
+              value={encoding}
+              disabled={saving}
+              onChange={(e) => {
+                const val = e.target.value
+                setEncoding(val)
+                setOffset(0)
+                void applyReadPrefs(val, labelsMode)
+              }}
+              className="rounded-md border border-line bg-card px-2 py-1 text-xs text-ink"
+            >
+              {ENCODING_CHOICES.map((enc) => (
+                <option key={enc || "auto"} value={enc}>{enc || "自动识别"}</option>
+              ))}
+            </select>
+          </label>
+          {saving ? <span className="text-mute">正在保存读取设置…</span> : null}
+        </div>
+      ) : null}
+
+      {err ? <p role="alert" className="mt-2 break-words text-danger">{err}</p> : null}
+
+      {open ? (
+        <div className="mt-2 space-y-2">
+          {loading ? <p role="status" className="text-mute">正在读取数据行…</p> : null}
+          {preview ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-mute">
+                <span className="num">
+                  第 {preview.totalRows === 0 ? 0 : preview.offset + 1}–{Math.min(preview.offset + preview.rows.length, preview.totalRows)} / {number(preview.totalRows)} 行
+                  {preview.encoding ? ` · ${preview.encoding}` : ""}
+                </span>
+                {preview.duckdbBacked ? <span className="rounded-full border border-accent/30 bg-accent-soft px-1.5 py-px text-accent">DuckDB 分页</span> : null}
+              </div>
+              <div className="thin-scroll max-h-64 overflow-auto rounded-lg border border-line bg-card">
+                <table className="w-full border-collapse text-[12px] tabular-nums text-ink">
+                  <thead>
+                    <tr className="bg-sunk">
+                      {preview.columns.map((col) => (
+                        <th key={col} title={preview.variableLabels?.[col] ?? col} className="sticky top-0 z-10 border-b border-line-strong bg-sunk px-2 py-1 text-left font-medium whitespace-nowrap">
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.rows.map((r, rIdx) => (
+                      <tr key={rIdx} className="hover:bg-sunk/50">
+                        {preview.columns.map((col) => {
+                          const v = r[col]
+                          const s = v === null || v === undefined ? "" : String(v)
+                          return <td key={col} className="border-b border-line px-2 py-1 whitespace-nowrap">{s}</td>
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {preview.totalRows > limit ? (
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={loading || offset <= 0}
+                    onClick={() => setOffset((o) => Math.max(0, o - limit))}
+                    className={action}
+                  >
+                    上一页
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading || offset + preview.rows.length >= preview.totalRows}
+                    onClick={() => setOffset((o) => o + limit)}
+                    className={action}
+                  >
+                    下一页
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  )
 }
 
 /** Canvas数据页的一张文件卡。所有状态都绑定当前文件请求代次。 */
@@ -159,7 +409,9 @@ export function DataProfileCard({ workspaceId, file, defaultOpen }: { workspaceI
   const [view, setView] = useState<{ generation: number; state: DataProfileViewState }>({ generation, state: { kind: "pending" } })
   const selected = selection.generation === generation ? selection.column : "", region = useId()
   const cancel = useRef<() => void>(() => {}), serial = useRef(0), job = useRef<{ generation: number; id: string } | undefined>(undefined)
-  const supported = /\.(csv|tsv|xls[xm]?)$/i.test(file.path)
+  const supported = /\.(csv|tsv|xls[xm]?|dta|z?sav|parquet|pq)$/i.test(file.path)
+  const pKind = previewKind(file.path)
+  const canPreviewFile = !demo && pKind !== null
   useEffect(() => {
     if (!open || demo || !supported) return
     const request = ++serial.current
@@ -180,15 +432,50 @@ export function DataProfileCard({ workspaceId, file, defaultOpen }: { workspaceI
   }, [workspaceId, file.path, generation, open, demo, supported, selected, retry])
   const toggle = () => { cancel.current(); job.current = undefined; if (!open) { setView({ generation, state: { kind: "pending" } }); setSelection({ generation, column: "" }); setNames({ generation, names: [] }) }; setOpen(!open) }
   const state: DataProfileViewState = demo ? { kind: "demo" } : !supported ? { kind: "unsupported" } : view.generation === generation ? view.state : { kind: "pending" }
+  const inputUrl = `/api/workspaces/${encodeURIComponent(workspaceId)}/files/inputs/${encodeURIComponent(file.path)}`
   return <article className="min-w-0 rounded-lg border border-line bg-card">
-    <button aria-label={`数据画像：${file.path}`} aria-expanded={open} aria-controls={region} onClick={toggle} className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-soft hover:bg-hover">
-      <FileSpreadsheet size={14} aria-hidden className="shrink-0 text-mute" /><span className="min-w-0 flex-1 truncate font-mono text-xs" title={file.path}>{file.path}</span><span className="shrink-0 text-[11px] text-mute">{size(file.size)}</span><span className="shrink-0 text-xs">{open ? "收起" : "查看画像"}</span><ChevronDown size={13} aria-hidden className={`shrink-0 ${open ? "rotate-180" : ""}`} />
-    </button>
+    <div className="flex min-w-0 items-center gap-1 px-2 py-1.5 text-[13px]">
+      {canPreviewFile ? (
+        <button
+          type="button"
+          title={`预览 ${file.path}`}
+          onClick={() => setPreview({
+            title: file.path,
+            url: `${inputUrl}${pKind === "structured-pdf" ? "?inline=1" : ""}`,
+            download: inputUrl,
+            previewScope: "inputs",
+            workspaceId,
+          })}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-0.5 text-left text-soft hover:bg-hover hover:text-ink"
+        >
+          <FileSpreadsheet size={14} aria-hidden className="shrink-0 text-mute" />
+          <span className="min-w-0 flex-1 truncate font-mono text-xs">{file.path}</span>
+        </button>
+      ) : (
+        <span className="flex min-w-0 flex-1 items-center gap-2 px-1 py-0.5 text-soft">
+          <FileSpreadsheet size={14} aria-hidden className="shrink-0 text-mute" />
+          <span className="min-w-0 flex-1 truncate font-mono text-xs" title={file.path}>{file.path}</span>
+        </span>
+      )}
+      <button type="button" aria-label={`数据画像：${file.path}`} aria-expanded={open} aria-controls={region} onClick={toggle} className="inline-flex shrink-0 items-center gap-1.5 rounded px-1.5 py-0.5 text-xs text-soft hover:bg-hover hover:text-ink">
+        <span className="num text-[11px] text-mute">{size(file.size)}</span>
+        <span>{open ? "收起" : "查看画像"}</span>
+        <ChevronDown size={13} aria-hidden className={open ? "rotate-180" : ""} />
+      </button>
+    </div>
     <div hidden={!open} id={region} role="region" aria-label={`数据画像详情：${file.path}`} className="min-w-0 border-t border-line p-2.5">
       {open ? <DataProfileView state={state} onRetry={() => { cancel.current(); job.current = undefined; setView({ generation, state: { kind: "pending" } }); setRetry(n => n + 1) }}
         onConfirm={file.read?.status === "needs_confirmation" || file.read?.status === "confirmed" ? () => setConfirming(true) : undefined}
         columnNames={names.generation === generation ? names.names : []} selectedColumn={selected}
         onColumnChange={column => { cancel.current(); setView({ generation, state: { kind: "pending" } }); setSelection({ generation, column }) }} /> : null}
+      {open && !demo && supported ? (
+        <InputTablePreviewSection
+          workspaceId={workspaceId}
+          file={file}
+          profile={state.kind === "ready" ? state.response.profile : undefined}
+          onReloadProfile={() => { cancel.current(); job.current = undefined; setView({ generation, state: { kind: "pending" } }); setRetry(n => n + 1) }}
+        />
+      ) : null}
       {!demo && supported ? <DataDictionary workspaceId={workspaceId} inputName={file.path} active={open} profileReady={state.kind === "ready"} /> : null}
     </div>
     {confirming ? <ReadConfirm name={file.path} onClose={() => setConfirming(false)} /> : null}

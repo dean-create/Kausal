@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, writeFileSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
-import type { ExecutionPlan } from "../../../packages/contract/src"
+import { isSupportedFeolsEngine, type ExecutionPlan } from "../../../packages/contract/src"
 import { finalizeFileMode, isSecureFileStat, SAFE_READ_OPEN_FLAGS, SAFE_WRITE_EXCL_NONBLOCK_FLAGS, safeFchmodSync } from "./lib/file-safety"
 import type { DataChangePreview, DataChangePreviewReceipt } from "./data-changes"
 import type { ManagedInputsPrepared } from "./managed-inputs"
@@ -134,7 +134,7 @@ function planShape(p: ExecutionPlan) {
     fields(p.model,"engine intercept alpha instrument missing")
     need(p.model.intercept === true && p.model.alpha === .05 && p.model.missing === "error" && typeof p.model.instrument === "string" && !!p.model.instrument.trim() && Buffer.byteLength(p.model.instrument)<=256 && !/[\x00-\x1f\x7f]/.test(p.model.instrument) && Buffer.from(p.model.instrument).toString("utf8")===p.model.instrument)
   } else {
-    fields(p.model, "engine intercept weights vcov ssc fixef_rm collin_tol"); need(p.model.engine === "pyfixest.feols@0.60.0"); fields(p.model.ssc, "k_adj k_fixef G_adj G_df")
+    fields(p.model, "engine intercept weights vcov ssc fixef_rm collin_tol"); need(isSupportedFeolsEngine(p.model.engine)); fields(p.model.ssc, "k_adj k_fixef G_adj G_df")
     if (p.model.weights !== null) fields(p.model.weights, "column type")
   }
 }

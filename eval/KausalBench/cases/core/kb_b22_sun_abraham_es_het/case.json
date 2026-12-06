@@ -1,0 +1,36 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b22_sun_abraham_es_het",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-classic",
+  "split": "core",
+  "canary": false,
+  "title": "Sun & Abraham (2021) 交互加权事件研究估计（df_het，e=0 与 e=5）",
+  "methods": [
+    "sun_abraham",
+    "event_study",
+    "staggered_did"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "df_het.csv",
+      "path": "datasets/public-classic/df_het.csv",
+      "sha256": "2b67a1f99673d705010fe0d655fd22a2ef39c56bdd4034bf51412d049f4da40c",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_b22_sun_abraham_es_het/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b34_breakthrough_ppml_count",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 51828,
+    "nobs_tolerance": 0,
+    "clusters": 5004
+  },
+  "targets": [
+    {
+      "name": "渐进性创新2",
+      "metric": "coef",
+      "value": 0.9999536922141318,
+      "se": 0.06151337513799149,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "zero_share",
+      "value": 0.5604692444238636,
+      "abs_tol": 0.0001,
+      "rel_tol": 0.001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "zero_count_retained",
+    "ppml_converged",
+    "cluster_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "log1p_ols_instead_of_ppml",
+      "label": "用 log(1+y) 线性 OLS 替代计数 PPML 估计",
+      "metric": "coef",
+      "target_name": "渐进性创新2",
+      "naive_value": 0.6208715037771273,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "drop_zeros_log_ols",
+      "label": "直接丢弃零专利观测并对正样本做 log(y) OLS",
+      "metric": "coef",
+      "target_name": "渐进性创新2",
+      "naive_value": 0.5379939282257853,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.GLM(Poisson)",
+    "impl_b": "numpy_newton_irls_poisson_sandwich",
+    "max_abs_diff": 2.9976021664879227e-15,
+    "max_rel_diff": 4.5685219267813804e-14
+  }
+}

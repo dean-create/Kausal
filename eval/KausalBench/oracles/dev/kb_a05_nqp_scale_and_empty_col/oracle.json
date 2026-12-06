@@ -1,0 +1,50 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_a05_nqp_scale_and_empty_col",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 1397,
+    "nobs_tolerance": 5,
+    "clusters": 127
+  },
+  "targets": [
+    {
+      "name": "yr_nqp_1000",
+      "metric": "coef",
+      "value": 0.05078023111092886,
+      "se": 0.01331624934646402,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "empty_column_cleanup",
+    "scale_caliber_audit",
+    "cluster_se"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "wrong_scale_raw_nqp",
+      "label": "误用原始新质生产力列替代千倍放大列导致系数放大1000倍",
+      "metric": "coef",
+      "target_name": "yr_nqp_1000",
+      "column_slot": null,
+      "naive_value": 50.78023111514448,
+      "match_abs_tol": 1.0,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 2.831068712794149e-15,
+    "max_rel_diff": 2.037669596755507e-13
+  }
+}

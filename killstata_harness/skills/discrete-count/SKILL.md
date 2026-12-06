@@ -64,5 +64,5 @@ irr = np.exp(nb.params.drop("alpha")); irr_se = irr * nb.bse.drop("alpha")
 
 ## 方法卡（交付时的 method.kind：other，并在报告/method 说明中写明 logit / probit / mnl / ppml / negbin）
 - **适用条件**：二元结果用 Logit/Probit；无序多分类（一人一行）用 MNL；非负连续/计数结果用 PPML；过度离散非负整数计数用 NB2。
-- **必做诊断**：二元/多项注明 `marginal_effect_scale`（区分系数、AME 与 RRR）及 `choice_filter_check`；PPML 报告 `zero_share_check`；负二项报告 `overdispersion_test`。
-- **推荐库与函数**：`statsmodels.api.Logit` / `Probit` / `MNLogit` / `NegativeBinomial`、`pyfixest.fepois`；多模型结果除用 `save_result` 保存外，应将 AME / RRR / IRR 与诊断汇总写入结构化 JSON（如 `results_summary.json`）。
+- **必做诊断**：二元结果需报告 `marginal_effect_scale` / `ame_or_ppml_check`（区分系数、AME 与 RRR）及 `choice_filter_check`（多项）；非负高零占比结果（零值占比 $\ge 20\%$ 或左截断/角点解）需报告 `zero_share_check` 与 `ame_or_ppml_check`（对比 PPML / Tobit / 边际效应尺度）；负二项报告 `overdispersion_test`。
+- **推荐库与函数**：`statsmodels.api.Logit` / `Probit` / `MNLogit` / `NegativeBinomial`、`pyfixest.fepois`；多项 Logit 优先 `fit_discrete_count(..., model_type="mnlogit")`，可用 `sp.mlogit(formula, data, base=...)` 独立复算交叉核对；多模型结果除用 `save_result` 保存外，应将 AME / RRR / IRR 与诊断汇总写入结构化 JSON（如 `results_summary.json`）。

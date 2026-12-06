@@ -1,0 +1,56 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_a21_dta_xlsx_hetero_merge_ai",
+  "legacy_id": null,
+  "module": "A",
+  "data_source": "real-data",
+  "split": "holdout",
+  "canary": false,
+  "title": "跨 .dta 与 .xlsx 股票代码 6 位补零合并与人工智能-突破性创新回归",
+  "methods": [
+    "twfe_feols",
+    "heterogeneous_panel_merge"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "ai_nqp_dta",
+      "path": "data/上市公司新质生产力匹配人工智能数据.dta",
+      "sha256": "f173c5238396b7c4ed4f5e0902d127acbbf2644574937dd8aba57fd027662808",
+      "read_spec": null
+    },
+    {
+      "name": "firm_innovation_xlsx",
+      "path": "data/最终结果-突破性和渐进性创新.xlsx",
+      "sha256": "0d2afb4f8a1ffeb514d073e8c2cc5a63f4eebfc4129a877393f91de56b23d3f2",
+      "read_spec": {
+        "sheet": "Sheet1",
+        "headerRows": 2,
+        "textColumns": [
+          "Symbol"
+        ]
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "补零|股票代码|合并",
+        "answer": "将两张表的股票代码均统一为 6 位前导零字符串后按 (股票代码, 年份) 精确内连接。"
+      },
+      {
+        "match": "筛选|ST|金融",
+        "answer": "在创新表中剔除 STPT==1、金融业==1、资不抵债==1、北京上市==1 的样本。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/holdout/kb_a21_dta_xlsx_hetero_merge_ai/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 15
+  }
+}

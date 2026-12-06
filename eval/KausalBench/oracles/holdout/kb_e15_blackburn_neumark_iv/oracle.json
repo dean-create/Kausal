@@ -1,0 +1,72 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_e15_blackburn_neumark_iv",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 721,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "educ",
+      "metric": "coef",
+      "value": 0.10920344186610009,
+      "se": 0.01729236544360973,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "first_stage_f",
+      "value": 136.83205264979344,
+      "abs_tol": 0.01,
+      "rel_tol": 0.001
+    }
+  ],
+  "published_benchmark": {
+    "citation": "Blackburn, M. & Neumark, D. (1992). Unobserved Ability, Efficiency Wages, and Interindustry Wage Differentials. Quarterly Journal of Economics, 107(4), 1421-1436.",
+    "table_ref": "NLSY 1980 wage equation / Wooldridge Ch. 15 family-background IV (sibs, meduc, feduc)",
+    "reported_values": {
+      "iv_educ_return": 0.109203,
+      "ols_educ_return": 0.066473,
+      "first_stage_f": 136.8321
+    },
+    "notes": "Recomputed on linearmodels wage_blackburn.csv using family background instruments (sibs, meduc, feduc)."
+  },
+  "confidence_set": null,
+  "required_diagnostics": [
+    "first_stage_f_reported",
+    "robust_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "ols_ignores_educ_endogeneity",
+      "label": "忽略教育内生性直接做 OLS 回归",
+      "metric": "coef",
+      "target_name": "educ",
+      "naive_value": 0.0664728826163695,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "ols_with_iq_proxy_instead_of_2sls",
+      "label": "用 IQ 代理变量 OLS 替代 2SLS 工具变量估计",
+      "metric": "coef",
+      "target_name": "educ",
+      "naive_value": 0.054383442807992385,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "linearmodels.IV2SLS",
+    "impl_b": "numpy_qr_2sls_sandwich",
+    "max_abs_diff": 2.0179413695586845e-12,
+    "max_rel_diff": 1.8478734140959554e-11
+  }
+}

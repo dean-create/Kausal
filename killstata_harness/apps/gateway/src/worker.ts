@@ -1,24 +1,35 @@
 // 每个工作区一个 app-server 进程。Gateway 只转发与投影，对话事实以 Codex 为准。
+import { execFile } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
-import { isDeepStrictEqual } from "node:util"
+import { isDeepStrictEqual, promisify } from "node:util"
 import { isPromise } from "node:util/types"
-import type { DataQualityGateSummary, Delivery, ExecutionBinding, GatewayEvent, GatewayEventBody, Interaction, InteractionQuestion, InteractionReply, MainSpec, ResearchStateRequest, ThreadProfile, ThreadSummary, TurnMode, VerificationReport } from "../../../packages/contract/src"
-import { closeSync, constants, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs"
+import type { CredibilityDetails, DataQualityGateSummary, Delivery, ExecutionBinding, ForkThreadResponse, GatewayEvent, GatewayEventBody, Interaction, InteractionQuestion, InteractionReply, MainSpec, McpConnectionState, McpToolSummary, NoticeMeta, ResearchStateRequest, ThreadProfile, ThreadSummary, TurnMentionRef, TurnMode, VerificationReport } from "../../../packages/contract/src"
+import { resolveProviderById } from "./settings"
+import { closeSync, constants, cpSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { scanResults, snapshotOutputs, type OutputSnapshot } from "./results"
+import { listResults, scanResults, snapshotOutputs, type OutputSnapshot } from "./results"
 import { model, paths } from "./config"
+import { buildCatalog } from "../../../packages/codex-client/src/catalog"
 import { CodexRpc } from "../../../packages/codex-client/src/rpc"
 import { parseCodexServerVersion } from "../../../packages/codex-client/src/identity"
-import { captureThreadInstructions, developerInstructions, materializeProductSkills, prepareCodexHome, PROBE_INSTRUCTIONS, readMaterializedSkills, reproEnv, selectProductSkills, type SkillSelectionMode } from "./codex-home"
-import { createDelivery, deliverToolSpec, freeDeliverToolSpec, snapshotFile } from "./delivery"
+import { captureThreadInstructions, developerInstructions, matchEnabledExtraSkills, materializeProductSkills, prepareCodexHome, PROBE_INSTRUCTIONS, readMaterializedSkills, recordSourceAiGenerated, refreshResearchConfigToml, renderConfig, reproEnv, sanitizedPythonEnv, selectDynamicHarnessSkills, selectProductSkills, type SkillSelectionMode } from "./codex-home"
+import { readGlobalTypography, renderTypographyGuidance } from "./typography"
+import { listSourceDirFiles } from "./local-files"
+import { listConfiguredMcpIds, type McpRuntimeStatus } from "./mcp-registry"
+import { isSkillEnabledForContext, listSkillsCatalog, SKILL_NAME_RE, upsertCustomSkill } from "./skills-registry"
+import { readReadyDataProfileSnapshots } from "./data-profile"
+import { readActiveMethodRecipesBestEffort } from "./method-packages"
+import { createDelivery, deliverToolSpec, freeDeliverToolSpec, inspectFreeSampleDrop, inspectFreeStatspai, precheckFreeDelivery, snapshotFile, writeDeliveryManifestAtomic, type SampleDropConfirmation, type StatspaiUnverifiedConfirmation } from "./delivery"
+import { safeRmSync } from "./lib/file-safety"
 import { dictionaryToolSpec } from "./data-dictionary-tool"
 import { inspectToolSpec, ResearchInspectError, type ResearchInspectToolHandler } from "./research-inspect"
-import { packagesToolSpec, type ResearchPackagesToolHandler } from "./research-packages"
+import { readConventionSnapshot, recordConventionSnapshot, renderConventions, resolveEffectiveConventionsStrict } from "./conventions"
+import { findBuiltinPackageHints, packagesToolSpec, type ResearchPackagesToolHandler } from "./research-packages"
 import { reportToolSpec, type ResearchReportToolHandler } from "./research-report-tool"
 import { ReportsError } from "./reports"
 import { appendOutcome } from "./outcomes"
 import { OBSERVATION_FEATURES, ObservationRecorder, type ObservationInput, type ObservationSource } from "./observations"
-import { formatStageContextGuidance, parseResearchStateRequest, ResearchStateError } from "./research-state"
+import { buildDynamicHarnessTurnInstructions, deriveWorkspaceWorkflowState, formatStageContextGuidance, parseResearchStateRequest, ResearchStateError } from "./research-state"
 import { parseReportedUsage } from "../../../packages/model-adapter/src/usage"
 import { CONFIRM_LABEL, collectEngineDecisions, confirmMainSpec, currentMainSpec, freeSpecToolSpec, parseMainSpec, readAnswers, readLedger, recordAnswer, reusableMainSpec, specCard, specToolSpec } from "./ledger"
 import { AnswerReceiptError, parseAnswerReply, saveAnswerDispatch, saveAnswerReceived, type AnswerDispatch, type AnswerSource } from "./answer-receipts"
@@ -28,8 +39,8 @@ import { decisionReferenceScope } from "./decision-reference-scope"
 import { descendants, errorSignature, killDescendantProcess, sampleProcesses, sampleProcessesAsync, TurnMonitor, type Trip } from "./circuit"
 import { redact } from "./redact"
 import { normalizePlan, savePlan } from "./plans"
-import { listUndelivered, markDelivered, recordIfUndelivered, trustOwnHook } from "./gate"
-import { createProbePaths, workspacePaths, type WorkspacePaths } from "./workspaces"
+import { markDelivered, recordIfUndelivered, trustOwnHook } from "./gate"
+import { createProbePaths, readWorkspaceSourceDir, workspacePaths, type WorkspacePaths } from "./workspaces"
 import { UsageStore } from "./usage"
 import { bindThreadInstructions, InstructionSnapshotError, readThreadInstructions, readWorkspaceInstructions, type ThreadInstructions, type ThreadInstructionInput } from "./instruction-snapshots"
 import { bindThreadProfile, isManagedThread, MANAGED_THREAD_CONFIG, readThreadProfile } from "./thread-profiles"
@@ -41,8 +52,55 @@ export type WorkerUpstreamSnapshot = { upstream: Upstream; binding: { provider: 
 import type { DataChangePreview, DataChangePreviewReceipt, DataQualityGateOptions } from "./data-changes"
 import { VerificationService, type RuntimeOracleMethod } from "./verifications"
 
+export function reconcileDeliveryProse(
+  text: string | undefined,
+  mainResult: { nobs?: number | null; terms?: Array<{ name: string; p?: number | null }> } | null,
+  allNobs: number[] = [],
+): string | null {
+  if (!text || !mainResult) return null
+  const issues: string[] = []
+  const validNobs = new Set<number>(allNobs.filter((n) => Number.isFinite(n) && n > 0))
+  if (typeof mainResult.nobs === "number" && Number.isFinite(mainResult.nobs) && mainResult.nobs > 0) {
+    validNobs.add(mainResult.nobs)
+  }
+  if (validNobs.size > 0) {
+    const nMatches = [...text.matchAll(/(?:样本量[为是：:\s]*|[Nn]\s*[=＝]\s*)(\d[\d,]*)/g)]
+    const cited = nMatches.map((m) => Number(m[1]!.replaceAll(",", ""))).filter((n) => Number.isFinite(n) && n >= 10)
+    if (cited.length > 0 && cited.every((n) => !validNobs.has(n))) {
+      issues.push(`正文提及样本量 ${cited[0]} 与冻结结果样本量（${[...validNobs].join("/")}）不一致`)
+    }
+  }
+  const terms = (mainResult.terms ?? []).filter((t) => !/^(?:intercept|const|_cons|\(intercept\))$/i.test(t.name))
+  const pVals = terms.map((t) => t.p).filter((p): p is number => typeof p === "number" && Number.isFinite(p))
+  if (pVals.length > 0 && pVals.every((p) => p >= 0.1)) {
+    const positiveSig = /(?:显著促进|显著提升|显著提高|显著降低|显著抑制|显著正向|显著负向|在\s*(?:1|5|10)%\s*(?:的)?水平上显著)/g
+    for (const m of text.matchAll(positiveSig)) {
+      const prefix = text.slice(Math.max(0, (m.index ?? 0) - 8), m.index ?? 0)
+      if (/(?:不|未|无|并非|未能|未见|没有|并未)\s*$/.test(prefix)) continue
+      issues.push("冻结主结果核心项 p 值均 >= 0.10，但正文存在统计显著性表述，请以结果表与冻结 JSON 为准")
+      break
+    }
+  }
+  return issues.length > 0 ? `结果自动核对提示：${issues.join("；")}。` : null
+}
+
 const AUTO_ORACLE_TIMEOUT_MS = 60_000
-const ORACLE_DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xls", ".parquet", ".dta"])
+const ORACLE_DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xls", ".parquet", ".pq", ".dta", ".sav", ".zsav"])
+
+export const learnToolSpec = {
+  name: "research_learn",
+  description: "提炼本次研究对话中的纠偏与可复用流程，向用户提交新技能草案并经明确确认后保存为全局自定义技能（默认不覆盖同名已有技能）。",
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["name", "description", "body"],
+    properties: {
+      name: { type: "string", description: "技能短名（字母/数字/连字符/下划线，1-63 字符，如 winsorize-panel）" },
+      description: { type: "string", description: "一句话说明何时触发及做什么" },
+      body: { type: "string", description: "SKILL.md 正文（Markdown），包含适用场景、执行步骤与核查边界" },
+    },
+  },
+}
 
 function extractMainResultSummary(w: WorkspacePaths, delivery: Delivery): Record<string, unknown> | undefined {
   const mainRel = delivery.ledger?.mainResult
@@ -105,31 +163,35 @@ function locateScriptInputDataPath(w: WorkspacePaths, delivery: Delivery): strin
   const candidates = (delivery.inputs ?? [])
     .map(i => i.path)
     .filter(p => typeof p === "string" && !p.startsWith(".ks-meta/") && ORACLE_DATA_EXTS.has(path.posix.extname(p).toLowerCase()))
+  const toDataPath = (candidate: string) => (candidate.startsWith("workdir/") ? candidate : `inputs/${candidate}`)
   if (candidates.length === 0) return null
-  if (candidates.length === 1) return `inputs/${candidates[0]!}`
+  if (candidates.length === 1) return toDataPath(candidates[0]!)
 
   const matchCandidate = (rawName: unknown, pool: string[] = candidates): string | null => {
     if (typeof rawName !== "string") return null
-    const norm = rawName.trim().replaceAll("\\", "/").replace(/^(?:\.\.\/inputs\/|inputs\/)/, "")
+    const norm = rawName.trim().replaceAll("\\", "/").replace(/^(?:\.\.\/(?:inputs|workdir)\/|(?:inputs|workdir)\/)/, "")
     if (!norm) return null
-    const exact = pool.filter(c => c === norm || path.posix.basename(c) === norm)
+    const exact = pool.filter(c => {
+      const stripped = c.replace(/^workdir\//, "")
+      return c === norm || stripped === norm || path.posix.basename(stripped) === norm
+    })
     return exact.length === 1 ? exact[0]! : null
   }
 
   const fromFlow = matchCandidate(delivery.ledger?.sampleFlow?.name)
-  if (fromFlow) return `inputs/${fromFlow}`
+  if (fromFlow) return toDataPath(fromFlow)
   const fromMergeLeft = matchCandidate(delivery.ledger?.dataChecks?.merges?.[0]?.left)
-  if (fromMergeLeft) return `inputs/${fromMergeLeft}`
+  if (fromMergeLeft) return toDataPath(fromMergeLeft)
 
   if (delivery.entrypoint) {
     try {
       const code = readFileSync(snapshotFile(w, delivery, delivery.entrypoint), "utf8").slice(0, 512 * 1024)
       const flowMatch = /SampleFlow\s*\([^,]+,\s*["']([^"']+)["']/.exec(code)
       const fromCodeFlow = flowMatch ? matchCandidate(flowMatch[1]) : null
-      if (fromCodeFlow) return `inputs/${fromCodeFlow}`
+      if (fromCodeFlow) return toDataPath(fromCodeFlow)
 
-      const mentioned = candidates.filter(name => code.includes(name))
-      if (mentioned.length === 1) return `inputs/${mentioned[0]!}`
+      const mentioned = candidates.filter(name => code.includes(name) || code.includes(name.replace(/^workdir\//, "")))
+      if (mentioned.length === 1) return toDataPath(mentioned[0]!)
 
       const pool = mentioned.length > 1 ? mentioned : candidates
       const primaryRefs = new Set<string>()
@@ -146,8 +208,8 @@ function locateScriptInputDataPath(w: WorkspacePaths, delivery: Delivery): strin
           primaryRefs.add(hit)
         }
       }
-      if (primaryRefs.size === 1) return `inputs/${[...primaryRefs][0]!}`
-      if (fallbackRefs.size === 1) return `inputs/${[...fallbackRefs][0]!}`
+      if (primaryRefs.size === 1) return toDataPath([...primaryRefs][0]!)
+      if (fallbackRefs.size === 1) return toDataPath([...fallbackRefs][0]!)
     } catch {}
   }
   return null
@@ -333,22 +395,49 @@ function buildScriptOracleTarget(w: WorkspacePaths, threadId: string, delivery: 
   return null
 }
 
-function writeDeliveryManifestAtomic(w: WorkspacePaths, delivery: Delivery) {
-  const dir = path.join(w.deliveries, delivery.id)
-  const manifestPath = path.join(dir, "manifest.json")
-  const indexPath = path.join(w.deliveries, `${delivery.id}.json`)
-  const payload = JSON.stringify(delivery, null, 2)
-  const tmpManifest = path.join(dir, `.manifest-${randomUUID()}.tmp`)
-  const tmpIndex = path.join(w.deliveries, `.${delivery.id}-${randomUUID()}.tmp`)
+const execFileAsync = promisify(execFile)
+
+async function runCredibilityPython(
+  w: WorkspacePaths,
+  subcommand: "assess-l2" | "assess-l3",
+  payload: Record<string, unknown>,
+  timeoutMs = 120_000,
+  options?: {
+    jobDir?: string
+    pydepsDir?: string
+    execInRepro?: (command: string[], cwd: string, timeoutMs: number, env: Record<string, string>) => Promise<ExecResult>
+  },
+): Promise<any> {
+  mkdirSync(w.repro, { recursive: true })
+  const ownsJobDir = !options?.jobDir
+  const jobDir = options?.jobDir ?? path.join(w.repro, `cred-${randomUUID()}`)
+  mkdirSync(jobDir, { recursive: true })
+  const reqPath = path.join(jobDir, "request.json")
+  const cmdArgs = ["-P", "-m", "killstata_econometrics_engine.credibility_checks", subcommand, "--request", reqPath]
   try {
-    writeFileSync(tmpManifest, payload, { mode: 0o600 })
-    renameSync(tmpManifest, manifestPath)
-    linkSync(manifestPath, tmpIndex)
-    renameSync(tmpIndex, indexPath)
-  } catch (err) {
-    try { if (existsSync(tmpManifest)) unlinkSync(tmpManifest) } catch {}
-    try { if (existsSync(tmpIndex)) unlinkSync(tmpIndex) } catch {}
-    throw err
+    writeFileSync(reqPath, JSON.stringify(payload), "utf8")
+    if (options?.execInRepro) {
+      const pydepsDir = options.pydepsDir && existsSync(options.pydepsDir) ? options.pydepsDir : undefined
+      const extraEnv = pydepsDir ? { PYTHONPATH: sanitizedPythonEnv(pydepsDir, jobDir).PYTHONPATH! } : {}
+      const r = await options.execInRepro([paths.python, ...cmdArgs], jobDir, timeoutMs, extraEnv)
+      if (r.exitCode !== 0 || r.timedOut) throw new Error(r.stderr || `exitCode=${r.exitCode}`)
+      return JSON.parse(r.stdout)
+    }
+    const pydepsDir = options?.pydepsDir && existsSync(options.pydepsDir) ? options.pydepsDir : undefined
+    const { stdout } = await execFileAsync(
+      paths.python,
+      cmdArgs,
+      {
+        cwd: jobDir,
+        env: sanitizedPythonEnv(pydepsDir, jobDir),
+        encoding: "utf8",
+        timeout: timeoutMs,
+        maxBuffer: 2 * 1024 * 1024,
+      },
+    )
+    return JSON.parse(stdout)
+  } finally {
+    if (ownsJobDir) safeRmSync(jobDir, { recursive: true, force: true })
   }
 }
 
@@ -455,12 +544,236 @@ export class WorkerInitializationError extends Error {
 }
 
 /** 方案模式的说明（Codex 协作模式 Plan 的开发者指令；模型目录里没有内置文本，由这里提供）。 */
+const SESSION_DYNAMIC_TOOLS = new Set([
+  "research_spec",
+  "research_run",
+  "research_deliver",
+  "research_dictionary",
+  "research_inspect",
+  "research_state",
+  "research_methods",
+  "research_report",
+  "research_packages",
+  "research_learn",
+])
+const MAX_SESSION_JSONL_BYTES = 32 * 1024 * 1024
+
+export type SessionTurnToolBuckets = { beforeMsg: any[][]; afterLastMsg: any[] }
+
+function parseExecCommandOutput(rawOut: string | undefined, hasOutput: boolean): { status: string; exitCode: number | null; durationMs?: number; aggregatedOutput: string } {
+  if (!hasOutput || rawOut === undefined) {
+    return { status: "interrupted", exitCode: null, aggregatedOutput: "" }
+  }
+  const wallMatch = /^Wall time:\s*([\d.]+)\s*seconds$/m.exec(rawOut)
+  const durationMs = wallMatch && Number.isFinite(Number(wallMatch[1])) ? Math.round(Number(wallMatch[1]) * 1000) : undefined
+  const exitMatch = /^Process exited with code (-?\d+)$/m.exec(rawOut)
+  const exitCode = exitMatch ? Number(exitMatch[1]) : 0
+  const marker = "\nOutput:\n"
+  const outIdx = rawOut.indexOf(marker)
+  const aggregatedOutput = outIdx >= 0 ? rawOut.slice(outIdx + marker.length) : rawOut
+  return {
+    status: exitCode === 0 ? "completed" : "failed",
+    exitCode,
+    ...(durationMs !== undefined ? { durationMs } : {}),
+    aggregatedOutput,
+  }
+}
+
+function inferDynamicToolSuccess(rawOut: string | undefined): boolean {
+  if (rawOut === undefined) return false
+  const trimmed = rawOut.trim()
+  if (!trimmed.startsWith("{")) return true
+  try {
+    const parsed = JSON.parse(trimmed) as Record<string, unknown>
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      if (parsed.success === false || parsed.ok === false || parsed.confirmed === false) {
+        if (typeof parsed.error === "string" && parsed.error.trim()) return false
+      }
+      if (typeof parsed.error === "string" && parsed.error.trim()) {
+        const keys = Object.keys(parsed)
+        if (keys.every((k) => k === "error" || k === "code" || k === "message" || k === "status")) return false
+      }
+    }
+  } catch { /* 非完整 JSON 按成功文本处理 */ }
+  return true
+}
+
+/** 从 Codex 会话 .jsonl 中按 turn_id 与助手消息锚点还原被 thread/read 省略的工具调用条目。 */
+export function parseSessionToolItemsByTurn(jsonlContent: string): Map<string, SessionTurnToolBuckets> {
+  const lines = jsonlContent.split("\n")
+  const parsedLines: any[] = []
+  const outputsByCallId = new Map<string, string>()
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    try {
+      const obj = JSON.parse(trimmed)
+      parsedLines.push(obj)
+      if (obj?.type === "response_item") {
+        const p = obj.payload
+        if ((p?.type === "function_call_output" || p?.type === "custom_tool_call_output") && typeof p.call_id === "string" && p.call_id) {
+          outputsByCallId.set(p.call_id, typeof p.output === "string" ? p.output : JSON.stringify(p.output ?? ""))
+        }
+      }
+    } catch { /* 跳过损坏行 */ }
+  }
+
+  type RawTurnAcc = { buckets: any[][]; assistantCount: number }
+  const accByTurn = new Map<string, RawTurnAcc>()
+  const getAcc = (tid: string): RawTurnAcc => {
+    let acc = accByTurn.get(tid)
+    if (!acc) { acc = { buckets: [[]], assistantCount: 0 }; accByTurn.set(tid, acc) }
+    return acc
+  }
+
+  let currentTurnId: string | undefined
+  for (const obj of parsedLines) {
+    if (obj?.type === "event_msg" && obj.payload?.type === "task_started" && typeof obj.payload.turn_id === "string") {
+      currentTurnId = obj.payload.turn_id
+      continue
+    }
+    if (obj?.type === "turn_context" && typeof obj.payload?.turn_id === "string") {
+      currentTurnId = obj.payload.turn_id
+      continue
+    }
+    if (obj?.type !== "response_item") continue
+    const p = obj.payload
+    if (!p || typeof p !== "object") continue
+    const tid: string | undefined = (typeof p.internal_chat_message_metadata_passthrough?.turn_id === "string" ? p.internal_chat_message_metadata_passthrough.turn_id : undefined) ?? currentTurnId
+    if (!tid) continue
+    const acc = getAcc(tid)
+
+    if (p.type === "message" && p.role === "assistant") {
+      const text = Array.isArray(p.content) ? p.content.map((c: any) => (typeof c?.text === "string" ? c.text : "")).join("").trim() : ""
+      if (text) {
+        acc.assistantCount++
+        acc.buckets.push([])
+      }
+      continue
+    }
+
+    if (p.type !== "function_call" && p.type !== "custom_tool_call") continue
+    const name = typeof p.name === "string" ? p.name : ""
+    if (!name || name === "request_user_input" || name === "update_plan" || name === "apply_patch") continue
+    const callId = typeof p.call_id === "string" && p.call_id ? p.call_id : (typeof p.id === "string" ? p.id : "")
+    if (!callId) continue
+    const rawArgs = p.arguments ?? p.input
+    let parsedArgs: unknown = rawArgs
+    if (typeof rawArgs === "string" && rawArgs.trim()) {
+      try { parsedArgs = JSON.parse(rawArgs) } catch { /* 保留原串 */ }
+    }
+    const hasOut = outputsByCallId.has(callId)
+    const rawOut = outputsByCallId.get(callId)
+    const targetBucket = acc.buckets[acc.buckets.length - 1]!
+
+    if (name === "exec_command" || name === "shell" || name === "shell_command") {
+      const argObj = parsedArgs && typeof parsedArgs === "object" && !Array.isArray(parsedArgs) ? (parsedArgs as Record<string, unknown>) : null
+      const cmd = typeof argObj?.cmd === "string"
+        ? argObj.cmd
+        : Array.isArray(argObj?.command)
+          ? argObj.command.map(String).join(" ")
+          : typeof argObj?.command === "string"
+            ? argObj.command
+            : (typeof rawArgs === "string" ? rawArgs : "")
+      const workdir = typeof argObj?.workdir === "string" ? argObj.workdir : undefined
+      const parsed = parseExecCommandOutput(rawOut, hasOut)
+      targetBucket.push({
+        id: callId,
+        type: "commandExecution",
+        command: cmd,
+        ...(workdir ? { cwd: workdir } : {}),
+        status: parsed.status,
+        exitCode: parsed.exitCode,
+        ...(parsed.durationMs !== undefined ? { durationMs: parsed.durationMs } : {}),
+        aggregatedOutput: parsed.aggregatedOutput,
+      })
+    } else if (SESSION_DYNAMIC_TOOLS.has(name)) {
+      const success = inferDynamicToolSuccess(rawOut)
+      targetBucket.push({
+        id: callId,
+        type: "dynamicToolCall",
+        tool: name,
+        arguments: parsedArgs,
+        success,
+        ...(hasOut && rawOut !== undefined ? { contentItems: [{ type: "inputText", text: rawOut }] } : {}),
+      })
+    } else if (name.startsWith("mcp__")) {
+      const parts = name.slice(5).split("__")
+      const server = parts[0] || "mcp"
+      const tool = parts.slice(1).join("__") || name
+      targetBucket.push({
+        id: callId,
+        type: "mcpToolCall",
+        server,
+        tool,
+        status: hasOut ? "completed" : "interrupted",
+        arguments: parsedArgs,
+        ...(hasOut && rawOut !== undefined ? { result: rawOut } : {}),
+      })
+    }
+  }
+
+  const out = new Map<string, SessionTurnToolBuckets>()
+  for (const [tid, acc] of accByTurn) {
+    const beforeMsg = acc.buckets.slice(0, acc.assistantCount)
+    const afterLastMsg = acc.buckets.slice(acc.assistantCount).flat()
+    if (beforeMsg.some((b) => b.length > 0) || afterLastMsg.length > 0) {
+      out.set(tid, { beforeMsg, afterLastMsg })
+    }
+  }
+  return out
+}
+
+function hydrateTurnItemsWithSessionTools(items: any[], buckets: SessionTurnToolBuckets): any[] {
+  const existingIds = new Set(items.map((it) => it?.id).filter((x): x is string => typeof x === "string"))
+  const filterNew = (list: any[]) => list.filter((it) => !existingIds.has(it.id))
+  const before = buckets.beforeMsg.map(filterNew)
+  const after = filterNew(buckets.afterLastMsg)
+  if (!before.some((b) => b.length > 0) && after.length === 0) return items
+
+  const out: any[] = []
+  let agentIdx = 0
+  let insertedTail = false
+  const flushRemaining = () => {
+    if (insertedTail) return
+    insertedTail = true
+    for (let i = agentIdx; i < before.length; i++) out.push(...before[i]!)
+    out.push(...after)
+  }
+
+  for (const it of items) {
+    if (it?.type === "agentMessage" && typeof it.text === "string" && it.text.trim()) {
+      if (agentIdx < before.length) out.push(...before[agentIdx]!)
+      agentIdx++
+      out.push(it)
+      continue
+    }
+    if (it?.type === "plan") {
+      flushRemaining()
+      out.push(it)
+      continue
+    }
+    out.push(it)
+  }
+  flushRemaining()
+  return out
+}
+
 export const PLAN_MODE_INSTRUCTIONS = `当前是“先出方案”模式。
 - 这一轮不要运行估计、不要写结果文件、不要调用 research_deliver。可以用只读命令查看数据（列名、行数、缺失、取值范围）。
 - 拿不准的设定（样本、变量、识别策略、标准误与聚类）用 request_user_input 问用户，不要替用户决定。
 - 最后把完整方案放在 <proposed_plan> 与 </proposed_plan> 之间，用 Markdown 分节：研究问题、数据与样本、识别策略、模型设定、稳健性检验、预期交付。方案之外只写一两句话。
-- 用户确认后会切换到执行模式再动手。`
-export const DEFAULT_MODE_INSTRUCTIONS = "当前是执行模式：按用户的要求和已确认的方案执行。"
+- 用户确认后会切换到执行模式再动手。
+- 请全程使用中文（包括思考过程/内部推理与方案正文；代码标识符与列名保持原样）。`
+export const DEFAULT_MODE_INSTRUCTIONS = "当前是执行模式：按用户的要求和已确认的方案执行。请全程使用中文（包括思考过程/内部推理与最终回复；代码标识符与列名保持原样）。"
+export const GRILL_ME_TURN_INSTRUCTIONS = `## /grill-me 交互式问题卡片访谈模式（最高优先级）
+- 本轮向用户提问时，**必须且只能调用 request_user_input 工具弹出交互式选项卡片**；**严禁**把问题或选项手写在普通回复正文里让用户打字回答。
+- **首卡极速响应**：若上下文中已有 DataProfile 列名摘要、或 WorkspaceFiles 显示 inputs 与 sourceFiles 均为空、或用户只是泛聊想法（如“和我聊聊天吧”），**必须零工具调用直接立即弹出第 1 张 request_user_input 卡片**；仅当存在未画像的数据文件时最多执行 **1 次** research_inspect(action="profile") 后立即出卡，严禁连续多次探查拖慢首卡。
+- 每次调用 request_user_input 聚焦 1 个当前最关键的未决研究决定，给出 2–4 个清晰中文选项，将推荐项排在第一位并在末尾标注“（推荐）”。
+- 收到用户在卡片上的选择后，若仍有未对齐的关键设计维度（研究问题与因变量、核心解释变量与处理定义、识别策略、样本筛选、固定效应与聚类标准误），请在同一轮内继续调用 request_user_input 弹出下一张问题卡片追问，不要中途用普通文字结束；全部关键分支对齐后再输出简洁的研究设计摘要。本轮只盘问对齐，不运行估计或交付。思考过程与问题选项均请使用中文。`
+export const QUESTION_CARD_REQUEST_RE = /(选项卡片?|问题卡片?|提问卡片?|卡片提问|用卡片问|给我.{0,6}选项|给.{0,4}选项|出几个选项|问我几个问题)/
+export const QUESTION_CARD_TURN_INSTRUCTIONS = `## 交互式问题卡片指令
+- 用户明确要求展示问题/选项卡片或给出可点选选项：请**立即直接调用 request_user_input 工具**弹出交互式问题与选项卡片（推荐项标注“（推荐）”），**严禁**仅把问题和选项写成普通 Markdown 正文列表。`
 /**
  * Codex 的提示是写给开发者的英文：给用户看之前改写成中文，开发期警告不推给用户。返回 null 表示不显示。
  * 只改写已知句式；未知内容原样保留并加前缀，不吞掉信息。
@@ -478,19 +791,182 @@ export function isUnsupportedImageError(message: string): boolean {
   )
 }
 
-export function humanizeNotice(message: string | undefined, final: boolean): string | null {
+function shortProviderLabel(providerId?: string): string | undefined {
+  if (!providerId) return undefined
+  const prov = resolveProviderById(providerId)
+  const raw = prov?.name ?? providerId
+  const paren = /[（(]([^）)]+)[）)]/.exec(raw)?.[1]?.trim()
+  return paren || raw
+}
+
+/** 剥离 Codex 包装前缀、本地回环适配层 URL、request_id 与裸 JSON 外壳。 */
+export function stripInternalAdapterNoise(raw: string): string {
+  let s = String(raw ?? "").trim()
+  s = s.replace(/^unexpected status\s+\d{3}(?:\s+[A-Za-z -]+)?:\s*/i, "")
+  s = s.replace(/,?\s*url:\s*https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+\/[^\s,)]+/gi, "").trim()
+  s = s.replace(/\s*for url \(https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+[^)]*\)/gi, "").trim()
+  s = s.replace(/https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+(?:\/[^\s,)]*)?/gi, "").trim()
+  const jsonStart = s.indexOf("{")
+  if (jsonStart >= 0) {
+    const candidate = s.slice(jsonStart)
+    try {
+      const parsed = JSON.parse(candidate) as Record<string, any>
+      const errObj = parsed && typeof parsed.error === "object" && parsed.error !== null ? parsed.error : parsed
+      const extracted = typeof errObj?.message === "string" && errObj.message.trim()
+        ? errObj.message.trim()
+        : typeof errObj?.code === "string" && errObj.code.trim()
+          ? errObj.code.trim()
+          : ""
+      if (extracted) s = extracted
+    } catch { /* 非完整 JSON 时保留清理后的文本 */ }
+  }
+  s = s.replace(/\s*\(request_id:\s*[^)]+\)/gi, "").trim()
+  return redact(s)
+}
+
+function sanitizeQuestionText(value: unknown, fallback = ""): string {
+  if (typeof value !== "string") return fallback
+  const cleaned = Buffer.from(value.replace(/\0/g, ""), "utf8").toString("utf8")
+  return cleaned
+}
+
+function sanitizeJsonValue(value: unknown, depth = 0): unknown {
+  if (depth > 16) return null
+  if (value === null || typeof value === "boolean") return value
+  if (typeof value === "string") return sanitizeQuestionText(value)
+  if (typeof value === "number") return Number.isFinite(value) ? value : null
+  if (Array.isArray(value)) return value.map((item) => sanitizeJsonValue(item, depth + 1))
+  if (typeof value === "object") {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v === undefined) continue
+      const cleanKey = sanitizeQuestionText(k)
+      if (cleanKey === "__proto__" || cleanKey === "constructor" || cleanKey === "prototype") continue
+      Object.defineProperty(out, cleanKey, { value: sanitizeJsonValue(v, depth + 1), enumerable: true, writable: true, configurable: true })
+    }
+    return out
+  }
+  return null
+}
+
+/** 归一化模型发来的 requestUserInput 问题列表，确保 100% 满足 answer-receipts 强校验，杜绝“能渲染却永不通过提交”的死锁。 */
+export function normalizeUserInputQuestions(rawQuestions: unknown): InteractionQuestion[] {
+  if (!Array.isArray(rawQuestions)) return []
+  const usedIds = new Set<string>()
+  const out: InteractionQuestion[] = []
+  for (const item of rawQuestions) {
+    if (out.length >= 64) break
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue
+    const q = item as Record<string, unknown>
+    const idx = out.length + 1
+    const rawId = sanitizeQuestionText(q.id)
+    let id = rawId.trim() ? rawId : `q${idx}`
+    if (usedIds.has(id)) {
+      let suffix = 2
+      while (usedIds.has(`${id}_${suffix}`)) suffix++
+      id = `${id}_${suffix}`
+    }
+    usedIds.add(id)
+    const rawHeader = sanitizeQuestionText(q.header)
+    const header = rawHeader.trim() ? rawHeader : `问题 ${idx}`
+    const rawQuestion = sanitizeQuestionText(q.question)
+    const question = rawQuestion.trim() ? rawQuestion : header
+    const rawOpts = Array.isArray(q.options) ? q.options : []
+    const options: { label: string; description: string }[] = []
+    for (const opt of rawOpts) {
+      if (!opt || typeof opt !== "object" || Array.isArray(opt)) continue
+      const o = opt as Record<string, unknown>
+      const rawLabel = sanitizeQuestionText(o.label)
+      if (!rawLabel.trim()) continue
+      const description = sanitizeQuestionText(o.description)
+      options.push({ label: rawLabel, description })
+    }
+    const isOther = options.length === 0 ? true : !!q.isOther
+    const card = q.card && typeof q.card === "object" && !Array.isArray(q.card)
+      ? (sanitizeJsonValue(q.card) as InteractionQuestion["card"])
+      : undefined
+    out.push({ id, header, question, isOther, options, ...(card ? { card } : {}) })
+  }
+  return out
+}
+
+export function classifyNotice(
+  message: string | undefined,
+  final: boolean,
+  binding?: { provider?: string; model?: string },
+): { message: string; meta: NoticeMeta } | null {
   const m = String(message ?? "").trim()
-  if (!m) return final ? "运行出错" : null
+  const providerId = binding?.provider
+  const providerName = shortProviderLabel(providerId)
+  const modelId = binding?.model
+  const baseMeta = {
+    ...(providerId ? { providerId } : {}),
+    ...(providerName ? { providerName } : {}),
+    ...(modelId ? { model: modelId } : {}),
+  }
+  if (!m) {
+    if (!final) return null
+    return { message: "运行出错", meta: { ...baseMeta, category: "general", title: "运行出错", retryable: true } }
+  }
   if (/^Under-development features enabled/i.test(m)) return null
   const re = /^Reconnecting\.{3}\s*(\d+)\/(\d+)/i.exec(m)
-  if (re) return `模型服务暂时没有响应，正在自动重试（${re[1]}/${re[2]}）`
-  if (/high demand|temporary errors|stream disconnected|error sending request|internal server error|status 5\d\d/i.test(m)) return "模型服务出错，自动重试后仍然失败。可以稍后点“重试”，或在模型设置里测试连接。"
-  if (/rate limit|429|too many requests/i.test(m)) return "模型服务限流，自动重试后仍然失败。请稍后再试。"
-  if (/context window|context length|maximum context/i.test(m)) return "对话超出了模型的上下文长度。可以新建研究，或让模型先压缩较早的内容。"
-  if (/unauthorized|401|invalid api key|authentication/i.test(m)) return "模型密钥无效或已过期（401），请在模型设置里更新。"
-  if (isUnsupportedImageError(m)) return "当前模型不支持图片理解（非多模态模型）。请切换到支持视觉的模型后点“重试”，或点消息下方的“换个设定重做”仅发送文字。"
-  if (/[\u4e00-\u9fff]/.test(m)) return m
-  return `模型服务报错：${m}`
+  if (re) {
+    const text = `模型服务暂时没有响应，正在自动重试（${re[1]}/${re[2]}）`
+    return { message: text, meta: { ...baseMeta, category: "upstream_server_error", title: text, retryable: false } }
+  }
+  if (/\b402\b|payment required|insufficient[_\s-]?(?:balance|quota)|billing|arrears|out of credits|余额不足|额度不足|欠费/i.test(m)) {
+    const title = providerName ? `${providerName} 账户余额不足` : "模型账户余额不足"
+    const detail = "当前模型服务额度已用尽，请切换其他可用模型，或前往模型设置更换密钥。"
+    return { message: `${title}。${detail}`, meta: { ...baseMeta, category: "insufficient_balance", title, detail, retryable: false } }
+  }
+  if (/\b401\b|\b403\b|unauthorized|invalid[_\s-]?api[_\s-]?key|authentication|forbidden|permission[_\s-]?denied/i.test(m)) {
+    const title = providerName ? `${providerName} 密钥无效或无权限` : "模型密钥无效或已过期（401）"
+    const detail = "请在模型设置里检查并更新密钥，或切换其他已配置的模型。"
+    return { message: "模型密钥无效或已过期（401），请在模型设置里更新。", meta: { ...baseMeta, category: "auth_failed", title, detail, retryable: false } }
+  }
+  if (/rate limit|\b429\b|too many requests/i.test(m)) {
+    const title = providerName ? `${providerName} 请求限流` : "模型服务限流"
+    const detail = "自动重试后仍然失败。请稍后点“重试”，或切换其他模型。"
+    return { message: "模型服务限流，自动重试后仍然失败。请稍后再试。", meta: { ...baseMeta, category: "rate_limited", title, detail, retryable: true } }
+  }
+  if (/context window|context length|maximum context/i.test(m)) {
+    const text = "对话超出了模型的上下文长度。可以新建研究，或让模型先压缩较早的内容。"
+    return { message: text, meta: { ...baseMeta, category: "context_overflow", title: "超出模型上下文长度", detail: "可以新建研究，或让模型先压缩较早的内容。", retryable: false } }
+  }
+  if (isUnsupportedImageError(m)) {
+    const text = "当前模型不支持图片理解（非多模态模型）。请切换到支持视觉的模型后点“重试”，或点消息下方的“换个设定重做”仅发送文字。"
+    return { message: text, meta: { ...baseMeta, category: "unsupported_image", title: "当前模型不支持图片输入", detail: "请切换到支持视觉的模型后点“重试”，或点消息下方的“换个设定重做”仅发送文字。", retryable: true } }
+  }
+  if (/\b404\b|model[_\s-]?not[_\s-]?found|does not exist|unknown model/i.test(m)) {
+    const title = modelId ? `模型 ${modelId} 不可用` : "当前模型不可用"
+    const detail = "模型服务未找到该模型，请切换其他模型或在模型设置中刷新模型列表。"
+    return { message: `${title}。${detail}`, meta: { ...baseMeta, category: "model_unavailable", title, detail, retryable: false } }
+  }
+  if (/模型服务返回\s*400\b|\bstatus\s+400\b|\b400\s+bad request\b|invalid[_\s-]?request[_\s-]?error/i.test(m)) {
+    const title = providerName ? `${providerName} 拒绝了本次请求参数（400）` : "模型服务拒绝了本次请求参数（400）"
+    const detail = "当前上下文消息或工具参数可能与该模型不兼容。可点“重试”、切换其他模型，或新建研究后再试。"
+    return { message: `${title}。${detail}`, meta: { ...baseMeta, category: "invalid_request", title, detail, retryable: true } }
+  }
+  if (/无法连接模型服务|upstream_unreachable|enotfound|econnrefused|enetunreach|ehostunreach|etimedout|socket hang up|tls|certificate|proxy|unable to connect|fetch failed/i.test(m)) {
+    const title = "无法连接模型服务（网络或代理异常）"
+    const detail = "本机数据与已有结果安全保留。请检查网络连接或代理设置，联网恢复后点“重试”或切换本地模型。"
+    return { message: `${title}。${detail}`, meta: { ...baseMeta, category: "network_unreachable", title, detail, retryable: true } }
+  }
+  if (/high demand|temporary errors|stream disconnected|error sending request|internal server error|status 5\d\d|\b50[0234]\b/i.test(m)) {
+    const title = providerName ? `${providerName} 服务暂时不可用` : "模型服务暂时不可用"
+    const detail = "自动重试后仍然失败。可以稍后点“重试”，或切换其他模型。"
+    return { message: "模型服务出错，自动重试后仍然失败。可以稍后点“重试”，或在模型设置里测试连接。", meta: { ...baseMeta, category: "upstream_server_error", title, detail, retryable: true } }
+  }
+  const cleaned = stripInternalAdapterNoise(m)
+  if (/[\u4e00-\u9fff]/.test(cleaned)) {
+    return { message: cleaned, meta: { ...baseMeta, category: "general", title: cleaned, retryable: final } }
+  }
+  const fallback = redact(`模型服务报错：${cleaned}`)
+  return { message: fallback, meta: { ...baseMeta, category: "general", title: fallback, retryable: final } }
+}
+
+export function humanizeNotice(message: string | undefined, final: boolean): string | null {
+  return classifyNotice(message, final)?.message ?? null
 }
 const collaborationMode = (mode: TurnMode, selectedModel = model.id, stageGuidance?: string | null) => ({ mode, settings: { model: selectedModel, reasoning_effort: null, developer_instructions: `${mode === "plan" ? PLAN_MODE_INSTRUCTIONS : DEFAULT_MODE_INSTRUCTIONS}${stageGuidance ? `\n\n${stageGuidance}` : ""}` } })
 const managedRunToolSpec = { name: "research_run", description: "执行已确认的完整主规格与处理计划。先用 research_spec 获得用户确认，只提交其 specId；Gateway 固定输入/代码。内置参考路径核对实际样本；completed 返回的 result/artifacts 可供 research_deliver 直接引用；codeRef候选返回experimental过程输出及同输入参考比较，内部用行未知，不授正式交付或独立资格。Plan 模式不能执行。",
@@ -523,6 +999,8 @@ export class WorkspaceWorker {
   private seq = 0; private buffer: GatewayEvent[] = []
   private listeners = new Set<(e: GatewayEvent) => void>()
   private pending = new Map<string, Pending>()
+  /** 仅当前进程内存态：用户在标准模式主动点击“本次研究不再询问”后的非联网命令自动放行集合（按 threadId 隔离，联网与受管绝不放行）。 */
+  private sessionAllowedOfflineCommands = new Set<string>()
   private rpcInstances = new WeakMap<CodexRpc, string>()
   private readonly observations: ObservationRecorder
   private observationGaps = new Set<string>()
@@ -545,7 +1023,7 @@ export class WorkspaceWorker {
       .finally(() => { this.winPsPending = undefined })
   }
   private async halt(threadId: string, turnId: string, trip: Trip) {
-    this.emit({ type: "notice", threadId, level: "error", message: trip.message })
+    this.emit({ type: "notice", threadId, level: "error", message: trip.message, meta: { category: "circuit_halted", title: "已触发安全上限并停止本轮", detail: trip.message, retryable: false } })
     this.emit({ type: "turn.halted", threadId, turnId, kind: trip.kind, message: trip.message })
     appendOutcome(this.paths, { at: Date.now(), kind: "turn_halted", threadId, turnId, haltKind: trip.kind, message: trip.message })
     // 熔断那一刻已经存在的后代进程：中断只让 Codex 停止回合，没停下来的命令（死循环、占内存的进程）由我们清掉。
@@ -585,6 +1063,7 @@ export class WorkspaceWorker {
   private verificationCommands = new Map<string, { rpc: CodexRpc; delta(params: any): void; changed(): void }>()
   private readingState = new Set<{ rpc: CodexRpc; rpcId: number | string; threadId: string; cancelled: boolean }>()
   private readingInspect = new Set<{ rpc: CodexRpc; rpcId: number | string; threadId: string; cancelled: boolean }>()
+  private methodsInspectedThreads = new Set<string>()
   private readingMethods = new Set<{ rpc: CodexRpc; rpcId: number | string; threadId: string; cancelled: boolean }>()
   private reportRequests = new Set<{ rpc: CodexRpc; rpcId: number | string; threadId: string; turnId: string; cancelled: boolean }>()
   private readonly managedRunTool?: ManagedRunToolHandler
@@ -594,6 +1073,8 @@ export class WorkspaceWorker {
   private pinnedUpstream?: WorkerUpstreamSnapshot
   private pendingSkillQuery?: string
   private activeSkillSelections = new Map<string, string[]>()
+  private lastQueries = new Map<string, string>()
+  lastThreadQuery(threadId: string) { return this.lastQueries.get(threadId) ?? null }
   private preparingSpecs = new Set<{ rpcId: number | string; threadId: string; cancelled: boolean }>()
   private managedTurnContexts = new Map<string, ManagedTurnContext>()
   private userNamedThreads = new Set<string>()
@@ -628,9 +1109,38 @@ export class WorkspaceWorker {
   private lastText = new Map<string, string>()
   /** 线程 → 本回合开始前的输出目录快照（只把本回合新写出的结果文件推给前端）。 */
   private turnStart = new Map<string, OutputSnapshot>()
+  /** 线程 → 本回合项目工作目录快照与命令时间窗（区分 AI 生成产出与用户中途拖入的原始数据）。 */
+  private sourceTurnTracking = new Map<string, { sourceDir: string; preFiles: Set<string>; cmdWindows: Array<{ start: number; end: number | null }> }>()
 
-  constructor(readonly id: string, private adapter: { url: string; token: string; modelId?: string; deniedRoots?: string[]; expectedCodexVersion?: string }, options: { purpose?: "probe"; skillSelection?: SkillSelectionMode; captureUpstream?: () => WorkerUpstreamSnapshot; dictionary?: DictionaryToolHandler; inspect?: ResearchInspectToolHandler; researchState?: ResearchStateToolHandler; methods?: ResearchMethodsToolHandler; report?: ResearchReportToolHandler; packages?: ResearchPackagesToolHandler; managedRun?: ManagedRunToolHandler; dataChanges?: DataChangePreviewToolHandler } = {}) {
+  private scanNewAiSourceFiles(threadId: string) {
+    if (this.probe) return
+    const track = this.sourceTurnTracking.get(threadId)
+    if (!track || track.cmdWindows.length === 0) return
+    try {
+      const now = Date.now()
+      const current = listSourceDirFiles(track.sourceDir, { extraDenied: [paths.harnessRoot] })
+      const added: string[] = []
+      for (const f of current) {
+        if (track.preFiles.has(f.path)) continue
+        const full = path.join(track.sourceDir, f.path)
+        try {
+          const st = lstatSync(full)
+          if (!st.isFile() || st.isSymbolicLink()) continue
+          const inWindow = track.cmdWindows.some((w) => st.mtimeMs >= w.start && st.mtimeMs <= (w.end ?? now + 200))
+          if (inWindow) {
+            added.push(f.path)
+            track.preFiles.add(f.path)
+          }
+        } catch {}
+      }
+      if (added.length) recordSourceAiGenerated(this.paths, added)
+    } catch {}
+  }
+
+  private learnTool: boolean
+  constructor(readonly id: string, private adapter: { url: string; token: string; modelId?: string; deniedRoots?: string[]; expectedCodexVersion?: string }, options: { purpose?: "probe"; skillSelection?: SkillSelectionMode; captureUpstream?: () => WorkerUpstreamSnapshot; dictionary?: DictionaryToolHandler; inspect?: ResearchInspectToolHandler; researchState?: ResearchStateToolHandler; methods?: ResearchMethodsToolHandler; report?: ResearchReportToolHandler; packages?: ResearchPackagesToolHandler; managedRun?: ManagedRunToolHandler; dataChanges?: DataChangePreviewToolHandler; learn?: boolean } = {}) {
     this.probe = options.purpose === "probe"
+    this.learnTool = !this.probe && Boolean(options.learn)
     this.skillSelection = this.probe ? "static" : options.skillSelection
     this.captureUpstream = this.probe ? undefined : options.captureUpstream
     this.dictionaryTool = this.probe ? undefined : options.dictionary
@@ -671,17 +1181,17 @@ export class WorkspaceWorker {
     this.observationRPC(p.rpc, { id: p.rpcId, method: p.method, params: { threadId: p.interaction.threadId, turnId: p.source.turnId } }, "interaction", phase, payload)
   }
   private observedToolResponse(rpc: CodexRpc, m: any, result: any) {
-    const tool = ["research_spec", "research_run", "research_deliver", "research_dictionary", "research_inspect", "research_state", "research_methods", "research_report", "research_packages"].includes(m.params?.tool) ? m.params.tool : "unknown"
+    const tool = ["research_spec", "research_run", "research_deliver", "research_dictionary", "research_inspect", "research_state", "research_methods", "research_report", "research_packages", "research_learn"].includes(m.params?.tool) ? m.params.tool : "unknown"
     const payload = { tool, success: typeof result?.success === "boolean" ? result.success : null }
     try { rpc.respond(m.id, result) } catch (e) { this.observationRPC(rpc, m, "gateway_tool", "terminal", { ...payload, dispatch: "failed" }); throw e }
     this.observationRPC(rpc, m, "gateway_tool", "terminal", { ...payload, dispatch: "returned" })
   }
-  private prepareObservationBinding(threadId: string, rpc: CodexRpc, modeInstructionsSHA256: string | null) {
+  private prepareObservationBinding(threadId: string, rpc: CodexRpc, modeInstructionsSHA256: string | null, conventionsSHA256?: string) {
     if (this.probe) return
     let receipt: ThreadInstructions | null = null, failed = false
     try { receipt = readThreadInstructions(this.paths, threadId) } catch { failed = true }
     if (this.observationBindings.size >= 10000) { this.observationOverflow = true; return }
-    this.observationBindings.set(threadId, { rpc, failed, payload: { productDigest: receipt?.productDigest ?? null, contextDigest: receipt?.contextDigest ?? null, baseInstructionsSHA256: receipt?.baseInstructionsSHA256 ?? null, developerInstructionsSHA256: receipt?.developerInstructionsSHA256 ?? null, conventionsSHA256: receipt?.conventionsSHA256 ?? null, modeInstructionsSHA256, instructionSource: receipt?.source ?? "unknown", serverVersion: rpc.serverVersion } })
+    this.observationBindings.set(threadId, { rpc, failed, payload: { productDigest: receipt?.productDigest ?? null, contextDigest: receipt?.contextDigest ?? null, baseInstructionsSHA256: receipt?.baseInstructionsSHA256 ?? null, developerInstructionsSHA256: receipt?.developerInstructionsSHA256 ?? null, conventionsSHA256: conventionsSHA256 ?? receipt?.conventionsSHA256 ?? null, modeInstructionsSHA256, instructionSource: receipt?.source ?? "unknown", serverVersion: rpc.serverVersion } })
   }
   private observationTurn(threadId: string, turnId: string, phase: "started" | "terminal", status?: string, rpc = this.rpc) {
     if (this.probe) return
@@ -699,6 +1209,10 @@ export class WorkspaceWorker {
   }
   /** 原HTTP owner map调用；只消费明确meta，绝不借当前turn、model或原错误正文。 */
   observeUpstream(phase: "observed" | "sent" | "terminal", meta: UpstreamRequestMeta, terminal?: UpstreamTerminal) {
+    if (phase === "terminal" && meta.threadId) {
+      if (terminal?.reason === "fetch_failed") this.lastFetchFailedThreads.add(meta.threadId)
+      else this.lastFetchFailedThreads.delete(meta.threadId)
+    }
     if (this.probe) return
     try {
       const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
@@ -778,7 +1292,7 @@ export class WorkspaceWorker {
     const rpc = new CodexRpc({ KILLSTATA_ADAPTER_TOKEN: this.adapter.token }, this.paths.codexHome, this.paths.outputs)
     this.startingRpc = rpc
     rpc.onNotification = (m) => this.onNotification(m, rpc)
-    rpc.onServerRequest = (m) => { if (this.rpc === rpc) void this.onServerRequest(m) }
+    rpc.onServerRequest = (m) => { if (this.rpc === rpc) void this.onServerRequest(m).catch(() => {}) }
     rpc.onExit = () => {
       if (this.startingRpc === rpc) this.startingRpc = undefined
       if (this.rpc === rpc) { this.rpc = undefined; this.cleanup() }
@@ -820,6 +1334,10 @@ export class WorkspaceWorker {
   /** threadId → turnId。startTurn 同步占位，防止同一线程的并发提交。 */
   private active = new Map<string, string>()
   private configDirty = false
+  private threadUpstreams = new Map<string, WorkerUpstreamSnapshot>()
+  private threadSwitchPending = new Set<string>()
+  private lastFetchFailedThreads = new Set<string>()
+  private networkHaltedTurns = new Set<string>()
   private pendingOps = new Set<Promise<unknown>>()
   private configRestart?: Promise<void>
   /** 只阻断被停止回合的受管批准，不代替Codex回合终态；每线程最多一个当前取消scope。 */
@@ -828,11 +1346,44 @@ export class WorkspaceWorker {
   private rememberEnded(turnId: string) { this.endedTurns.add(turnId); if (this.endedTurns.size > BUFFER) this.endedTurns.delete(this.endedTurns.values().next().value!) }
   activeTurns() { return [...this.active].map(([threadId, turnId]) => ({ threadId, turnId })) }
   hasActive() { return this.active.size > 0 }
-  activeUpstream(): Upstream | undefined { return this.pinnedUpstream?.upstream }
-  activeBinding(): { provider: string; model: string } | undefined { return this.pinnedUpstream?.binding }
-  /** 标记模型或接入配置已变更：只记录脏标记，在安全空闲点串行排空短时 RPC 后再重启以加载新配置。 */
+  isThreadWaiting(threadId: string) { return this.waiting(threadId) }
+  isThreadActivelyRunning(threadId: string) { return this.active.has(threadId) && !this.waiting(threadId) }
+  activeUpstream(threadId?: string | null): Upstream | undefined {
+    return (threadId ? this.threadUpstreams.get(threadId)?.upstream : undefined) ?? this.pinnedUpstream?.upstream
+  }
+  activeBinding(threadId?: string | null): { provider: string; model: string } | undefined {
+    return (threadId ? this.threadUpstreams.get(threadId)?.binding : undefined) ?? this.pinnedUpstream?.binding
+  }
+  private refreshThreadUpstream(threadId: string, snapshot?: WorkerUpstreamSnapshot): WorkerUpstreamSnapshot | undefined {
+    this.threadSwitchPending.delete(threadId)
+    const next = snapshot ?? this.captureUpstream?.()
+    if (!next) return undefined
+    this.threadUpstreams.set(threadId, next)
+    const otherActivelyRunning = [...this.active.keys()].some((id) => id !== threadId && !this.waiting(id))
+    if (!otherActivelyRunning) this.pinnedUpstream = next
+    return next
+  }
+  applyThreadSwitch(threadId: string, snapshot?: WorkerUpstreamSnapshot): WorkerUpstreamSnapshot | undefined {
+    if (this.isThreadActivelyRunning(threadId)) throw new TurnInProgressError()
+    const next = this.refreshThreadUpstream(threadId, snapshot)
+    if (next && existsSync(this.paths.codexHome)) {
+      try {
+        const modelId = next.binding.model || model.id
+        writeFileSync(
+          path.join(this.paths.codexHome, "model-catalog.json"),
+          JSON.stringify(buildCatalog([{ id: modelId, contextWindow: model.contextWindow, images: next.upstream.imageInput ?? model.images }])),
+        )
+      } catch { /* catalog 更新失败不阻断单线程切模。 */ }
+    }
+    if (this.rpc || this.starting) this.configDirty = true
+    return next
+  }
+  /** 标记模型或接入配置已变更：只记录脏标记，在安全空闲点串行排空短时 RPC 后再重启以加载新配置；等待交互的线程在回复时立即生效。 */
   markConfigChanged() {
     if (this.rpc || this.starting) this.configDirty = true
+    for (const tid of this.active.keys()) {
+      if (this.waiting(tid)) this.threadSwitchPending.add(tid)
+    }
   }
   private async trackOp<T>(fn: () => Promise<T>): Promise<T> {
     while (this.configRestart) await this.configRestart
@@ -872,6 +1423,11 @@ export class WorkspaceWorker {
   private cleanup() {
     this.configDirty = false
     this.pinnedUpstream = undefined
+    this.threadUpstreams.clear()
+    this.threadSwitchPending.clear()
+    this.lastFetchFailedThreads.clear()
+    this.networkHaltedTurns.clear()
+    this.sourceTurnTracking.clear()
     this.cancelAutoTitle()
     for (const command of this.verificationCommands.values()) command.changed()
     this.verificationCommands.clear()
@@ -910,6 +1466,11 @@ export class WorkspaceWorker {
     this.startSeq++
     this.starting = undefined
     this.pinnedUpstream = undefined
+    this.threadUpstreams.clear()
+    this.threadSwitchPending.clear()
+    this.lastFetchFailedThreads.clear()
+    this.networkHaltedTurns.clear()
+    this.sourceTurnTracking.clear()
     this.cancelAutoTitle()
     const r = this.rpc, sr = this.startingRpc
     if (sr) this.startingRpc = undefined
@@ -921,6 +1482,11 @@ export class WorkspaceWorker {
     this.startSeq++
     this.starting = undefined
     this.pinnedUpstream = undefined
+    this.threadUpstreams.clear()
+    this.threadSwitchPending.clear()
+    this.lastFetchFailedThreads.clear()
+    this.networkHaltedTurns.clear()
+    this.sourceTurnTracking.clear()
     this.cancelAutoTitle()
     const r = this.rpc, sr = this.startingRpc
     if (sr) this.startingRpc = undefined
@@ -943,10 +1509,14 @@ export class WorkspaceWorker {
   private threadParams(instructions?: Pick<ThreadInstructionInput, "baseInstructions" | "developerInstructions"> | null, profile: ThreadProfile = "free") {
     const common = { cwd: this.paths.outputs, permissions: "research", approvalPolicy: "on-request" }
     if (this.probe) return { ...common, baseInstructions: PROBE_INSTRUCTIONS, developerInstructions: developerInstructions(this.paths, { purpose: "probe" }) }
+    const managedMcpDisable: Record<string, boolean> = {}
+    if (profile === "managed") {
+      for (const id of listConfiguredMcpIds()) managedMcpDisable[`mcp_servers.${id}.enabled`] = false
+    }
     return {
       ...common,
       ...(instructions ? { baseInstructions: instructions.baseInstructions, developerInstructions: instructions.developerInstructions } : {}),
-      ...(profile === "managed" ? { config: { ...MANAGED_THREAD_CONFIG } } : {}),
+      ...(profile === "managed" ? { config: { ...MANAGED_THREAD_CONFIG, ...managedMcpDisable } } : {}),
     }
   }
   private threadInstructions(threadId: string): ThreadInstructions | null {
@@ -986,6 +1556,7 @@ export class WorkspaceWorker {
   async createThread(options: { profile?: ThreadProfile; query?: string } = {}) {
     const profile: ThreadProfile = this.probe ? "free" : options.profile ?? "free"
     if (profile !== "free" && profile !== "managed") throw new Error("无效的研究线程档位")
+    if (!this.probe) resolveEffectiveConventionsStrict(this.paths)
     const instructions = this.probe
       ? undefined
       : captureThreadInstructions(this.paths, {
@@ -1020,7 +1591,7 @@ export class WorkspaceWorker {
       const managedExec = this.supportsManagedExecution(profile, instructions)
       const specTool = managedExec && this.dataChanges ? specToolSpec : freeSpecToolSpec
       const deliverTool = managedExec && this.managedRunTool ? deliverToolSpec : freeDeliverToolSpec
-      const r = await rpc.request("thread/start", { ...this.threadParams(instructions, profile), historyMode: "legacy", dynamicTools: this.probe ? [] : [deliverTool, specTool, ...(this.dictionaryTool ? [dictionaryToolSpec] : []), ...(this.inspectTool ? [inspectToolSpec] : []), ...(managedExec && this.managedRunTool ? [managedRunToolSpec] : []), ...(!managedExec && this.packagesTool ? [packagesToolSpec] : []), ...(this.researchStateTool ? [researchStateToolSpec] : []), ...(this.methodsTool ? [researchMethodsToolSpec] : []), ...(this.reportTool ? [reportToolSpec] : [])] })
+      const r = await rpc.request("thread/start", { ...this.threadParams(instructions, profile), historyMode: "legacy", dynamicTools: this.probe ? [] : [deliverTool, specTool, ...(this.learnTool ? [learnToolSpec] : []), ...(this.dictionaryTool ? [dictionaryToolSpec] : []), ...(this.inspectTool ? [inspectToolSpec] : []), ...(managedExec && this.managedRunTool ? [managedRunToolSpec] : []), ...(!managedExec && this.packagesTool ? [packagesToolSpec] : []), ...(this.researchStateTool ? [researchStateToolSpec] : []), ...(this.methodsTool ? [researchMethodsToolSpec] : []), ...(this.reportTool ? [reportToolSpec] : [])] })
       if (instructions) bindThreadInstructions(this.paths, r.thread.id, instructions)
       if (!this.probe) bindThreadProfile(this.paths, r.thread.id, profile)
       this.loaded.add(r.thread.id)
@@ -1095,12 +1666,87 @@ export class WorkspaceWorker {
       return list
     })
   }
+  private threadConventionsHash = new Map<string, string>()
+  private threadTypographySig = new Map<string, string>()
+  private threadGrillOrCardActive = new Set<string>()
+  private turnMetaFile() { return path.join(this.paths.root, "turn-meta.json") }
+  private readTurnMetaMap(): Record<string, { skills?: string[]; mentions?: TurnMentionRef[]; conventionsText?: string; conventionsSHA256?: string }> {
+    try {
+      const f = this.turnMetaFile()
+      if (!existsSync(f)) return {}
+      const raw = JSON.parse(readFileSync(f, "utf8"))
+      return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}
+    } catch { return {} }
+  }
+  private saveTurnMeta(turnId: string, meta: { skills?: string[]; mentions?: TurnMentionRef[]; conventionsSHA256?: string }) {
+    if (!meta.skills?.length && !meta.mentions?.length && !meta.conventionsSHA256) return
+    const f = this.turnMetaFile()
+    const next = { ...this.readTurnMetaMap(), [turnId]: meta }
+    writeFileSync(f + ".tmp", JSON.stringify(next))
+    renameSync(f + ".tmp", f)
+  }
+  private enrichUserMessageItem(turnId: string | undefined, item: any): any {
+    if (!turnId || item?.type !== "userMessage") return item
+    const meta = this.readTurnMetaMap()[turnId]
+    if (!meta) return item
+    const content = Array.isArray(item.content) ? [...item.content] : []
+    const hasSkill = content.some((c: any) => c?.type === "skill")
+    const hasMention = content.some((c: any) => c?.type === "mention")
+    if (!hasSkill && meta.skills?.length) {
+      for (const name of meta.skills) {
+        content.push({ type: "skill", name, path: path.join(this.paths.codexHome, "skills", name, "SKILL.md") })
+      }
+    }
+    if (!hasMention && meta.mentions?.length) {
+      for (const m of meta.mentions) {
+        const prefix = m.scope === "source" ? "../workdir/" : "../inputs/"
+        content.push({ type: "mention", name: m.name, path: `${prefix}${m.path}` })
+      }
+    }
+    return { ...item, content }
+  }
+  private readSessionToolBuckets(threadDoc: any, threadId: string): Map<string, SessionTurnToolBuckets> | null {
+    if (this.probe || typeof threadDoc?.path !== "string") return null
+    const sessionPath = threadDoc.path
+    if (!sessionPath || /[\0\r\n]/.test(sessionPath) || !path.isAbsolute(sessionPath) || path.normalize(sessionPath) !== sessionPath) return null
+    const sessionsRoot = path.join(this.paths.codexHome, "sessions") + path.sep
+    if (!sessionPath.startsWith(sessionsRoot) || !path.basename(sessionPath).endsWith(`-${threadId}.jsonl`)) return null
+    try {
+      const st = lstatSync(sessionPath)
+      if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_SESSION_JSONL_BYTES) return null
+      return parseSessionToolItemsByTurn(readFileSync(sessionPath, "utf8"))
+    } catch {
+      return null
+    }
+  }
   async readThread(threadId: string) {
     return this.trackOp(async () => {
       await this.ensure()
       const rpc = this.rpc
       if (!rpc) throw researchStateError("state_changed")
-      return { turns: (await this.readThreadHistory(rpc, threadId)).turns ?? [] }
+      const threadDoc = await this.readThreadHistory(rpc, threadId)
+      const rawTurns = threadDoc.turns ?? []
+      const sessionTools = this.readSessionToolBuckets(threadDoc, threadId)
+      const telemetryByTurn = this.usage.readTurnTelemetry(threadId)
+      const turnMeta = this.readTurnMetaMap()
+      const hasMeta = Object.keys(turnMeta).length > 0
+      const hasTel = Object.keys(telemetryByTurn).length > 0
+      const hasTools = Boolean(sessionTools && sessionTools.size > 0)
+      if (!hasTel && !hasMeta && !hasTools) return { turns: rawTurns }
+      return {
+        turns: rawTurns.map((turn: any) => {
+          const tid = typeof turn?.id === "string" ? turn.id : undefined
+          const telemetry = tid ? telemetryByTurn[tid] : undefined
+          let items = tid && turnMeta[tid] && Array.isArray(turn.items)
+            ? turn.items.map((it: any) => this.enrichUserMessageItem(tid, it))
+            : turn.items
+          const buckets = tid ? sessionTools?.get(tid) : undefined
+          if (buckets && Array.isArray(items)) {
+            items = hydrateTurnItemsWithSessionTools(items, buckets)
+          }
+          return { ...turn, ...(items !== turn.items ? { items } : {}), ...(telemetry ? { telemetry } : {}) }
+        }),
+      }
     })
   }
   /** 固定版本使用legacy历史；只信任Core精确的首条用户消息前空状态。 */
@@ -1161,8 +1807,89 @@ export class WorkspaceWorker {
   private modesFile() { return path.join(this.paths.root, "thread-modes.json") }
   private modes(): Record<string, TurnMode> { try { return existsSync(this.modesFile()) ? JSON.parse(readFileSync(this.modesFile(), "utf8")) : {} } catch { return {} } }
   private setMode(threadId: string, mode: TurnMode) { const f = this.modesFile(); writeFileSync(f + ".tmp", JSON.stringify({ ...this.modes(), [threadId]: mode })); renameSync(f + ".tmp", f) }
+  /** 手动压缩指定线程上下文；运行中拒绝。 */
+  async compactThread(threadId: string) {
+    if (this.active.has(threadId)) throw new TurnInProgressError()
+    await this.ensure()
+    await this.load(threadId)
+    if (this.active.has(threadId)) throw new TurnInProgressError()
+    await this.rpc!.request("thread/compact/start", { threadId })
+    return { ok: true as const, threadId }
+  }
+  /** 查询 Codex 当前 MCP 服务器连接状态与工具清单（不启动未运行的 worker）。 */
+  async listMcpStatuses(detail?: "toolsAndAuthOnly" | null): Promise<Record<string, McpRuntimeStatus>> {
+    if (this.probe || !this.rpc) return {}
+    try {
+      const params = detail === "toolsAndAuthOnly" ? { detail: "toolsAndAuthOnly" } : {}
+      const res = await this.rpc.request("mcpServerStatus/list", params)
+      const out: Record<string, McpRuntimeStatus> = {}
+      const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res?.servers) ? res.servers : [])
+      for (const item of list) {
+        const id = typeof item?.name === "string" ? item.name : (typeof item?.id === "string" ? item.id : "")
+        if (!id) continue
+        const rt = item?.runtimeStatus
+        const rtState = typeof rt === "string"
+          ? rt
+          : (rt && typeof rt === "object" ? String(rt.state ?? rt.status ?? "") : "")
+        const rtError = rt && typeof rt === "object"
+          ? (typeof rt.error === "string" ? rt.error : (typeof rt.message === "string" ? rt.message : ""))
+          : ""
+        const toolsErr = typeof item?.toolsError === "string" ? item.toolsError.trim() : ""
+        const rawErr = toolsErr || rtError || (typeof item?.error === "string" ? item.error : "")
+        const rawStatus = String(rtState || item?.status || item?.authStatus || "").toLowerCase()
+        let status: McpConnectionState = "idle"
+        if (toolsErr) status = "failed"
+        else if (rawStatus === "connected" || rawStatus === "ready" || rawStatus === "authenticated" || rawStatus === "running") status = "connected"
+        else if (rawStatus === "connecting" || rawStatus === "starting" || rawStatus === "initializing") status = "connecting"
+        else if (rawStatus === "failed" || rawStatus === "error" || rawStatus === "disconnected") status = "failed"
+        else if (rawStatus === "disabled") status = "disabled"
+        else if (item?.tools && (Array.isArray(item.tools) ? item.tools.length > 0 : Object.keys(item.tools).length > 0)) status = "connected"
+        const rawTools = Array.isArray(item?.tools)
+          ? item.tools
+          : (item?.tools && typeof item.tools === "object" ? Object.values(item.tools) : [])
+        const tools: McpToolSummary[] = rawTools
+          .filter((t: any) => t && typeof t.name === "string")
+          .map((t: any) => ({
+            name: t.name,
+            ...(typeof t.title === "string" ? { title: t.title } : {}),
+            ...(typeof t.description === "string" ? { description: t.description } : {}),
+            ...(typeof t.annotations?.readOnlyHint === "boolean" ? { readOnly: t.annotations.readOnlyHint } : {}),
+            ...(typeof t.annotations?.destructiveHint === "boolean" ? { destructive: t.annotations.destructiveHint } : {}),
+          }))
+        out[id] = {
+          status,
+          ...(rawErr ? { statusError: redact(rawErr) } : {}),
+          tools,
+        }
+      }
+      return out
+    } catch {
+      return {}
+    }
+  }
+  /** 重写 config.toml 并在 RPC 运行时热重载 MCP 服务器配置，同时驱逐空闲的受管线程以防新增 MCP 绕过隔离。 */
+  async reloadMcpConfig(): Promise<void> {
+    if (this.probe) return
+    try {
+      writeFileSync(path.join(this.paths.codexHome, "config.toml"), renderConfig(this.paths, this.adapter.url))
+    } catch { /* config.toml 尚未初始化时忽略 */ }
+    if (this.rpc) {
+      try { await this.rpc.request("config/mcpServer/reload", {}) } catch { /* 容错：部分版本不支持热重载 */ }
+    }
+    for (const tid of [...this.loaded]) {
+      if (!this.active.has(tid) && readThreadProfile(this.paths, tid) === "managed") {
+        this.loaded.delete(tid)
+      }
+    }
+  }
   /** 协作模式在 Codex 里跨回合保持，所以只在模式变化时带上（默认模式的线程从不带，保持原有请求不变）。 */
-  async startTurn(threadId: string, text: string, mode: TurnMode = "default", images: string[] = []) {
+  async startTurn(
+    threadId: string,
+    text: string,
+    mode: TurnMode = "default",
+    images: string[] = [],
+    options?: { skills?: string[]; mentions?: TurnMentionRef[] },
+  ) {
     if (this.active.has(threadId)) throw new TurnInProgressError()
     await this.refreshConfigIfNeeded()
     if (this.active.has(threadId)) throw new TurnInProgressError()
@@ -1171,17 +1898,65 @@ export class WorkspaceWorker {
     const seededQuery = !this.probe && !this.rpc && this.skillSelection !== "static"
     if (seededQuery) this.pendingSkillQuery = text
     try {
+      this.lastQueries.set(threadId, text.slice(0, 500))
       try { await this.ensure() } finally { if (seededQuery && this.pendingSkillQuery === text) this.pendingSkillQuery = undefined }
+      if (!this.probe) {
+        const sourceDir = readWorkspaceSourceDir(this.paths)
+        if (sourceDir && existsSync(sourceDir)) {
+          try { refreshResearchConfigToml(this.paths, this.adapter.url) } catch {}
+          try {
+            const preFiles = new Set(listSourceDirFiles(sourceDir, { extraDenied: [paths.harnessRoot] }).map((f) => f.path))
+            this.sourceTurnTracking.set(threadId, { sourceDir, preFiles, cmdWindows: [] })
+          } catch {}
+        }
+      }
       await this.load(threadId)
-      if (!this.probe && this.skillSelection !== "static") {
+      const turnUpstream = (this.configDirty ? this.captureUpstream?.() : undefined) ?? this.threadUpstreams.get(threadId) ?? this.pinnedUpstream
+      if (turnUpstream) this.threadUpstreams.set(threadId, turnUpstream)
+      const threadProfile: ThreadProfile = this.probe ? "free" : readThreadProfile(this.paths, threadId)
+      const explicitSkills = !this.probe && Array.isArray(options?.skills)
+        ? [...new Set(options.skills.filter((s) => typeof s === "string" && SKILL_NAME_RE.test(s) && isSkillEnabledForContext(s, this.paths, threadProfile)))]
+        : []
+      const validMentions: Array<{ ref: TurnMentionRef; resolvedRelPath: string }> = []
+      if (!this.probe && Array.isArray(options?.mentions)) {
+        for (const m of options.mentions) {
+          if (!m || typeof m.name !== "string" || typeof m.path !== "string") continue
+          if (m.scope !== "inputs" && m.scope !== "source") continue
+          if (m.kind !== "file" && m.kind !== "dir") continue
+          const rel = m.path.replace(/\\/g, "/").replace(/^\/+/, "")
+          if (!rel || rel.includes("\0") || rel.split("/").some((seg) => !seg || seg === "." || seg === "..")) continue
+          const prefix = m.scope === "source" ? "../workdir/" : "../inputs/"
+          validMentions.push({ ref: { name: m.name, path: rel, kind: m.kind, scope: m.scope }, resolvedRelPath: `${prefix}${rel}` })
+        }
+      }
+      if (!this.probe && (this.skillSelection !== "static" || explicitSkills.length > 0)) {
         try {
-          const { selectedSkills } = selectProductSkills(this.paths, { query: text, skillSelection: this.skillSelection })
-          this.activeSkillSelections.set(threadId, selectedSkills)
+          const readyProfiles = readReadyDataProfileSnapshots(this.paths)
+          const hasRecipes = readActiveMethodRecipesBestEffort(this.paths).length > 0
+          const hasSpec = Boolean(currentMainSpec(this.paths, threadId)?.spec)
+          let selectedSkills: string[]
+          if (readyProfiles.length > 0 || hasRecipes || hasSpec) {
+            const { workflowStage } = deriveWorkspaceWorkflowState(this.paths, { threadId })
+            selectedSkills = selectDynamicHarnessSkills(this.paths, {
+              workflowStage,
+              profile: threadProfile,
+              dataProfiles: readyProfiles,
+              spec: currentMainSpec(this.paths, threadId)?.spec ?? null,
+              query: text,
+              skillSelection: this.skillSelection,
+            }).selectedSkills
+          } else {
+            const coreSkills = selectProductSkills(this.paths, { query: text, skillSelection: this.skillSelection, profile: threadProfile }).selectedSkills
+            const extraSkills = matchEnabledExtraSkills(this.paths, threadProfile, text)
+            selectedSkills = [...new Set([...coreSkills, ...extraSkills])]
+          }
+          const combined = [...new Set([...selectedSkills, ...explicitSkills])]
+          this.activeSkillSelections.set(threadId, combined)
           if (this.active.size > 1) {
             const union = [...new Set([...this.activeSkillSelections.values()].flat())]
-            materializeProductSkills(this.paths, { explicitNames: union })
+            materializeProductSkills(this.paths, { explicitNames: union, explicitSkillNames: explicitSkills, profile: threadProfile })
           } else {
-            materializeProductSkills(this.paths, { query: text, skillSelection: this.skillSelection })
+            materializeProductSkills(this.paths, { explicitNames: combined, explicitSkillNames: explicitSkills, profile: threadProfile })
           }
         } catch {
           // 非致命：若快照缺失或异常则保留当前技能目录，不阻断回合或触发重启。
@@ -1189,20 +1964,69 @@ export class WorkspaceWorker {
       }
       if (!this.probe) try { this.turnStart.set(threadId, snapshotOutputs(this.paths)) } catch { /* 快照失败只影响结果卡 */ }
       const prev = this.modes()[threadId] ?? "default"
-      const stageGuidance = !this.probe && (this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev)
-        ? formatStageContextGuidance(this.paths, threadId)
+      const turnConventions = this.probe ? "" : resolveEffectiveConventionsStrict(this.paths).trim()
+      const convHash = this.probe ? "" : recordConventionSnapshot(turnConventions)
+      const prevConvHash = this.threadConventionsHash.get(threadId)
+      const convChanged = prevConvHash !== undefined && prevConvHash !== convHash
+      const conventionsBlock = turnConventions ? renderConventions(turnConventions) : ""
+      const turnTypography = this.probe ? null : readGlobalTypography()
+      const typoSig = turnTypography ? JSON.stringify(turnTypography) : ""
+      const prevTypoSig = this.threadTypographySig.get(threadId)
+      const typoChanged = prevTypoSig !== undefined && prevTypoSig !== typoSig
+      const typographyBlock = renderTypographyGuidance(turnTypography)
+      const isGrillMeTurn = !this.probe && explicitSkills.includes("grill-me")
+      const asksQuestionCard = !this.probe && !isGrillMeTurn && QUESTION_CARD_REQUEST_RE.test(text)
+      const strippedSkillOnlyText = text.replace(/(?:^|[\s([{\u3000])\/[a-zA-Z0-9_-]+(?=$|[\s)\]}，。！？、；：,.;:!?\u3000])/g, " ").trim()
+      const bareSkillGuidance = !this.probe && explicitSkills.length > 0 && !strippedSkillOnlyText
+        ? (explicitSkills.includes("grill-me")
+          ? "\n\n[隐式指令] 用户本轮仅发送了 /grill-me 指令：请直接结合当前项目上下文，使用 request_user_input 卡片逐题向用户提问以对齐研究设计方案（本轮只提问，不运行估计）。"
+          : explicitSkills.includes("learn")
+            ? "\n\n[隐式指令] 用户本轮仅发送了 /learn 指令：请复盘本研究中的纠偏与有效做法，提炼为可复用技能草案供用户确认。"
+            : `\n\n[隐式指令] 用户本轮仅发送了 ${explicitSkills.map((s) => `/${s}`).join(" ")} 指令：请结合所选技能说明与当前项目上下文推进研究。`)
+        : ""
+      const interactiveCardBlock = (isGrillMeTurn
+        ? `\n\n${GRILL_ME_TURN_INSTRUCTIONS}`
+        : asksQuestionCard
+          ? `\n\n${QUESTION_CARD_TURN_INSTRUCTIONS}`
+          : "") + bareSkillGuidance
+      const hadInteractiveCard = this.threadGrillOrCardActive.has(threadId)
+      const interactiveCardChanged = Boolean(interactiveCardBlock) !== hadInteractiveCard
+      const needCollab = this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev || Boolean(conventionsBlock) || convChanged || Boolean(typographyBlock) || typoChanged || Boolean(interactiveCardBlock) || interactiveCardChanged
+      const baseStageGuidance = !this.probe && (this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev)
+        ? (buildDynamicHarnessTurnInstructions(this.paths, threadId, {
+            query: text,
+            ...(this.skillSelection ? { skillSelection: this.skillSelection } : {}),
+          }).instructions ?? formatStageContextGuidance(this.paths, threadId))
         : null
-      const rpc = this.rpc!, collaboration = this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev ? collaborationMode(mode, this.adapter.modelId ?? this.pinnedUpstream?.binding.model, stageGuidance) : undefined
+      const stageGuidance = [baseStageGuidance, conventionsBlock, typographyBlock, interactiveCardBlock].filter(Boolean).join("") || null
+      const rpc = this.rpc!, collaboration = needCollab ? collaborationMode(mode, this.adapter.modelId ?? turnUpstream?.binding.model ?? this.pinnedUpstream?.binding.model, stageGuidance) : undefined
       if ((this.managedRunTool || this.dataChanges || this.reportTool) && collaboration) {
         context = { rpc, turnId: null, mode, modeDeveloperInstructionsSHA256: createHash("sha256").update(collaboration.settings.developer_instructions).digest("hex") }
         this.managedTurnContexts.set(threadId, context)
       }
-      this.prepareObservationBinding(threadId, rpc, collaboration ? createHash("sha256").update(collaboration.settings.developer_instructions).digest("hex") : null)
+      this.prepareObservationBinding(threadId, rpc, collaboration ? createHash("sha256").update(collaboration.settings.developer_instructions).digest("hex") : null, convHash || undefined)
       const input: unknown[] = [
         { type: "text", text, text_elements: [] },
         ...images.map((url) => ({ type: "image", url })),
+        ...explicitSkills.map((name) => ({ type: "skill", name, path: path.join(this.paths.codexHome, "skills", name, "SKILL.md") })),
+        ...validMentions.map((m) => ({ type: "mention", name: m.ref.name, path: m.resolvedRelPath })),
       ]
       const r = await rpc.request("turn/start", { threadId, input, ...(collaboration ? { collaborationMode: collaboration } : {}) })
+      if (!this.probe) {
+        this.threadConventionsHash.set(threadId, convHash)
+        this.threadTypographySig.set(threadId, typoSig)
+        if (interactiveCardBlock) this.threadGrillOrCardActive.add(threadId)
+        else this.threadGrillOrCardActive.delete(threadId)
+      }
+      if (!this.probe && (explicitSkills.length > 0 || validMentions.length > 0 || turnConventions)) {
+        try {
+          this.saveTurnMeta(r.turn.id, {
+            ...(explicitSkills.length ? { skills: explicitSkills } : {}),
+            ...(validMentions.length ? { mentions: validMentions.map((m) => m.ref) } : {}),
+            ...(turnConventions ? { conventionsSHA256: convHash } : {}),
+          })
+        } catch { /* 元数据持久化失败不影响回合 */ }
+      }
       if (context && this.managedTurnContexts.get(threadId) === context && !this.endedTurns.has(r.turn.id)) {
         if (context.turnId !== null && context.turnId !== r.turn.id) throw new Error("回合上下文与原生回合不一致。")
         context.turnId = r.turn.id
@@ -1245,6 +2069,12 @@ export class WorkspaceWorker {
    * 不传开发者指令，新研究沿用原研究创建时的指令与约定。原研究运行中时拒绝。
    */
   async fork(threadId: string, lastTurnId?: string): Promise<string> {
+    return (await this.forkThread(threadId, lastTurnId !== undefined ? { lastTurnId } : {})).id
+  }
+  async forkThread(
+    threadId: string,
+    options: { lastTurnId?: string; beforeFirst?: boolean; beforeTurnId?: string; editPrompt?: string; images?: string[] } = {},
+  ): Promise<ForkThreadResponse> {
     return this.trackOp(async () => {
       if (this.active.has(threadId)) throw new ForkError("turn_in_progress", "这个研究正在运行，先停止或等它结束再分叉")
       const instructions = this.probe ? undefined : this.threadInstructions(threadId)
@@ -1252,28 +2082,95 @@ export class WorkspaceWorker {
       await this.ensure()
       const rpc = this.rpc
       if (!rpc) throw researchStateError("state_changed")
-      if (lastTurnId) {
-        const turns = (await this.readThreadHistory(rpc, threadId)).turns ?? []
-        if (!turns.some((t: any) => t.id === lastTurnId)) throw new ForkError("turn_not_found", "找不到要分叉的那一步")
+
+      let beforeFirst = options.beforeFirst === true
+      let effectiveLastTurnId = options.lastTurnId
+      let targetTurnForAttachments: any
+      const needTurns = Boolean(options.beforeTurnId || options.lastTurnId || beforeFirst)
+      const turns = needTurns ? ((await this.readThreadHistory(rpc, threadId)).turns ?? []) : []
+
+      if (options.beforeTurnId) {
+        const idx = turns.findIndex((t: any) => t.id === options.beforeTurnId)
+        if (idx === -1) throw new ForkError("turn_not_found", "找不到要分叉的那一步")
+        targetTurnForAttachments = turns[idx]
+        if (idx === 0) beforeFirst = true
+        else effectiveLastTurnId = turns[idx - 1].id
+      } else if (options.lastTurnId) {
+        const idx = turns.findIndex((t: any) => t.id === options.lastTurnId)
+        if (idx === -1) throw new ForkError("turn_not_found", "找不到要分叉的那一步")
+        targetTurnForAttachments = turns[idx + 1]
+      } else if (beforeFirst) {
+        targetTurnForAttachments = turns[0]
       }
-      const { developerInstructions: _ignored, ...params } = this.threadParams(instructions, profile)
-      const r = await rpc.request("thread/fork", { threadId, ...(lastTurnId ? { lastTurnId } : {}), ...params })
-      const id = r.thread.id as string
+
+      const extractTurnImages = (turnObj: any): string[] => {
+        if (!turnObj || !Array.isArray(turnObj.items)) return []
+        const urls: string[] = []
+        for (const item of turnObj.items) {
+          if (item?.type !== "userMessage" || !Array.isArray(item.content)) continue
+          for (const part of item.content) {
+            const rawUrl = typeof part?.url === "string"
+              ? part.url
+              : (typeof part?.image_url === "string" ? part.image_url : part?.image_url?.url)
+            if (typeof rawUrl === "string" && /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(rawUrl)) {
+              urls.push(rawUrl.replace(/^data:image\/jpg;base64,/i, "data:image/jpeg;base64,"))
+              if (urls.length >= 4) return urls
+            }
+          }
+        }
+        return urls
+      }
+      const effectiveImages = options.images !== undefined ? options.images : extractTurnImages(targetTurnForAttachments)
+
+      let id: string
+      if (beforeFirst) {
+        const managedExec = this.supportsManagedExecution(profile, instructions)
+        const specTool = managedExec && this.dataChanges ? specToolSpec : freeSpecToolSpec
+        const deliverTool = managedExec && this.managedRunTool ? deliverToolSpec : freeDeliverToolSpec
+        const dynamicTools = this.probe ? [] : [
+          deliverTool,
+          specTool,
+          ...(this.learnTool ? [learnToolSpec] : []),
+          ...(this.dictionaryTool ? [dictionaryToolSpec] : []),
+          ...(this.inspectTool ? [inspectToolSpec] : []),
+          ...(managedExec && this.managedRunTool ? [managedRunToolSpec] : []),
+          ...(!managedExec && this.packagesTool ? [packagesToolSpec] : []),
+          ...(this.researchStateTool ? [researchStateToolSpec] : []),
+          ...(this.methodsTool ? [researchMethodsToolSpec] : []),
+          ...(this.reportTool ? [reportToolSpec] : []),
+        ]
+        const r = await rpc.request("thread/start", { ...this.threadParams(instructions, profile), historyMode: "legacy", dynamicTools })
+        id = r.thread.id as string
+      } else {
+        const { developerInstructions: _ignored, ...params } = this.threadParams(instructions, profile)
+        const r = await rpc.request("thread/fork", { threadId, ...(effectiveLastTurnId ? { lastTurnId: effectiveLastTurnId } : {}), ...params })
+        id = r.thread.id as string
+      }
+
       this.userNamedThreads.add(id)
       if (instructions) bindThreadInstructions(this.paths, id, { productDigest: instructions.productDigest, contextDigest: instructions.contextDigest, conventionsText: instructions.conventionsText,
         baseInstructions: instructions.baseInstructions, developerInstructions: instructions.developerInstructions, parentThreadId: threadId })
       if (!this.probe) bindThreadProfile(this.paths, id, profile)
       this.loaded.add(id)
       this.usage.registerFreshThread(id)
-      // 分叉出的线程没有预览文字，直接命名为“原标题（分叉）”，列表里一眼能认出来。
+      // 分叉出的线程没有预览文字，直接命名为“原标题（分叉）”（首轮编辑用新提问，且不重复叠“（分叉）”）。
       try {
         const src = (await rpc.request("thread/read", { threadId, includeTurns: false })).thread
-        const title = String(src?.name || src?.preview || "研究").slice(0, 80)
+        const editedSeed = beforeFirst && typeof options.editPrompt === "string"
+          ? options.editPrompt.trim().replace(/^(?:\/[a-zA-Z0-9_-]+(?:\s+|$))+/, "").trim()
+          : ""
+        const rawBase = editedSeed || String(src?.name || src?.preview || "研究")
+        const title = rawBase.replace(/(?:（分叉）)+$/g, "").trim().slice(0, 80) || "研究"
         await rpc.request("thread/name/set", { threadId: id, name: `${title}（分叉）` })
       } catch { /* 命名失败不影响分叉 */ }
       const f = this.forksFile(); writeFileSync(f + ".tmp", JSON.stringify({ ...this.forks(), [id]: threadId })); renameSync(f + ".tmp", f)
       const m = this.modes()[threadId]; if (m) this.setMode(id, m)
-      return id
+      return {
+        id,
+        ...(options.editPrompt !== undefined ? { editPrompt: options.editPrompt } : {}),
+        ...(effectiveImages.length ? { images: effectiveImages } : {}),
+        ...(beforeFirst ? { truncatedBeforeTurn1: true } : {}),
+      }
     })
   }
   async renameThread(threadId: string, name: string) {
@@ -1339,6 +2236,23 @@ export class WorkspaceWorker {
       await rpc.request("thread/unarchive", { threadId })
     })
   }
+  async deleteThread(threadId: string) {
+    this.cancelAutoTitle(threadId)
+    return this.trackOp(async () => {
+      if (this.active.has(threadId) || [...this.pending.values()].some((p) => p.interaction.threadId === threadId)) {
+        throw new TurnInProgressError()
+      }
+      await this.ensure()
+      const rpc = this.rpc
+      if (!rpc) throw researchStateError("state_changed")
+      await rpc.request("thread/delete", { threadId })
+      this.loaded.delete(threadId)
+      this.activeSkillSelections.delete(threadId)
+      this.lastQueries.delete(threadId)
+      this.userNamedThreads.delete(threadId)
+      this.autoTitleAttempted.delete(threadId)
+    })
+  }
   async compact(threadId: string) {
     await this.refreshConfigIfNeeded()
     return this.trackOp(async () => {
@@ -1390,34 +2304,82 @@ export class WorkspaceWorker {
         this.usage.beginTurn(p.threadId, p.turn.id, this.monitor.timing(p.threadId)!)
         return this.waitingChanged(p.threadId)
       }
-      case "turn/completed":
+      case "turn/completed": {
         if (this.active.get(p.threadId) !== p.turn.id) return
+        const turnBinding = this.activeBinding(p.threadId)
+        const wasNetworkHalted = this.networkHaltedTurns.delete(p.turn.id)
+        this.lastFetchFailedThreads.delete(p.threadId)
         if (sourceRpc === this.rpc && this.managedCancellation.get(p.threadId) === p.turn.id && p.turn.status === "interrupted") this.observation({ threadId: p.threadId, turnId: p.turn.id, source: { kind: "turn", id: p.turn.id }, event: "cancel", phase: "terminal", payload: { status: "interrupted" } })
         this.observationTurn(p.threadId, p.turn.id, "terminal", p.turn.status, sourceRpc)
         this.rememberEnded(p.turn.id)
         if (this.managedTurnContexts.get(p.threadId)?.turnId === p.turn.id) this.managedTurnContexts.delete(p.threadId)
         if (this.managedCancellation.get(p.threadId) === p.turn.id) this.managedCancellation.delete(p.threadId)
         for (const request of this.reportRequests) if (request.rpc === sourceRpc && request.threadId === p.threadId && request.turnId === p.turn.id) { request.cancelled = true; this.reportRequests.delete(request) }
-        this.active.delete(p.threadId); this.activeSkillSelections.delete(p.threadId); const stats = this.monitor.end(p.threadId)
+        this.active.delete(p.threadId); this.activeSkillSelections.delete(p.threadId); this.threadUpstreams.delete(p.threadId); this.threadSwitchPending.delete(p.threadId)
+        if (this.active.size === 0 && this.captureUpstream) {
+          try { this.pinnedUpstream = this.captureUpstream() } catch {}
+        }
+        const stats = this.monitor.end(p.threadId)
         if (stats) this.usage.updateTiming(p.threadId, stats.timing)
         appendOutcome(this.paths, { at: Date.now(), kind: "turn_completed", threadId: p.threadId, turnId: p.turn.id, status: p.turn.status, ...(stats ? { commands: stats.commands, tokens: stats.tokens, tokenSource: "codex_context", activeSeconds: Math.round(stats.activeMs / 1000), waitingSeconds: Math.round((stats.timing.waitingMs ?? 0) / 1000) } : {}) })
         if (!this.probe) {
-          try { for (const result of scanResults(this.paths, p.threadId, p.turn.id, this.turnStart.get(p.threadId) ?? snapshotOutputs(this.paths))) this.emit({ type: "result.saved", result }) } catch { /* 同上 */ }
+          let turnScanned: ReturnType<typeof scanResults> = []
+          try {
+            turnScanned = scanResults(this.paths, p.threadId, p.turn.id, this.turnStart.get(p.threadId) ?? snapshotOutputs(this.paths))
+            for (const result of turnScanned) this.emit({ type: "result.saved", result })
+          } catch { /* 同上 */ }
           const ledgerSync = this.syncLedger(p.threadId, p.turn.id, sourceRpc)
           const trackedLedger = ledgerSync.then(() => undefined, () => undefined)
           this.pendingOps.add(trackedLedger)
           void trackedLedger.finally(() => { this.pendingOps.delete(trackedLedger) })
-          if (p.turn.status === "completed" && recordIfUndelivered(this.paths, p.threadId, p.turn.id, this.lastText.get(p.turn.id))) this.emit({ type: "delivery.missing", threadId: p.threadId, turnId: p.turn.id })
+          if (p.turn.status === "completed") {
+            const turnText = this.lastText.get(p.turn.id)
+            if (recordIfUndelivered(this.paths, p.threadId, p.turn.id, turnText)) this.emit({ type: "delivery.missing", threadId: p.threadId, turnId: p.turn.id })
+            try {
+              if (turnScanned.length > 0) {
+                const mainSum = turnScanned[0]!.summary
+                const threadNobs = listResults(this.paths)
+                  .filter((r) => r.threadId === p.threadId)
+                  .map((r) => r.summary.nobs)
+                  .filter((n): n is number => typeof n === "number")
+                const note = reconcileDeliveryProse(
+                  turnText,
+                  { nobs: mainSum.nobs, terms: mainSum.terms },
+                  [...turnScanned.map((r) => r.summary.nobs).filter((n): n is number => typeof n === "number"), ...threadNobs],
+                )
+                if (note) this.emit({ type: "notice", threadId: p.threadId, level: "warn", message: note })
+              }
+            } catch { /* 对账提示仅作轻量提醒，不阻断回合结束 */ }
+          }
+          if (readWorkspaceSourceDir(this.paths)) this.emit({ type: "files.changed" })
         }
         this.lastText.delete(p.turn.id)
-        this.emit({ type: "turn.completed", threadId: p.threadId, turnId: p.turn.id, status: p.turn.status, error: p.turn.error?.message ? humanizeNotice(p.turn.error.message, true) ?? undefined : undefined })
+        const classified = p.turn.error?.message
+          ? classifyNotice(p.turn.error.message, true, turnBinding)
+          : wasNetworkHalted
+            ? classifyNotice("无法连接模型服务", true, turnBinding)
+            : null
+        this.scanNewAiSourceFiles(p.threadId)
+        this.sourceTurnTracking.delete(p.threadId)
+        this.emit({
+          type: "turn.completed",
+          threadId: p.threadId,
+          turnId: p.turn.id,
+          status: wasNetworkHalted ? "failed" : p.turn.status,
+          error: classified?.message ?? undefined,
+          ...(classified?.meta ? { errorMeta: classified.meta } : {}),
+        })
         return
+      }
       case "item/started":
+        if (p.item?.type === "commandExecution" || p.item?.type === "fileChange") {
+          this.sourceTurnTracking.get(p.threadId)?.cmdWindows.push({ start: Date.now() - 100, end: null })
+        }
         if (p.item?.type === "commandExecution") {
           if (sourceRpc === this.rpc) this.observation({ threadId: p.threadId, turnId: p.turnId, source: { kind: "item", id: p.item.id }, event: "command", phase: "started", payload: {} }); else this.observationFailed(p.threadId, p.turnId)
           this.monitor.command(p.threadId)
         }
-        return this.emit({ type: "item.started", threadId: p.threadId, turnId: p.turnId, item: p.item })
+        return this.emit({ type: "item.started", threadId: p.threadId, turnId: p.turnId, item: this.enrichUserMessageItem(p.turnId, p.item) })
       case "turn/plan/updated": {
         const plan = normalizePlan({ threadId: p.threadId, turnId: p.turnId, explanation: p.explanation, plan: p.plan }); if (!plan) return
         savePlan(this.paths, plan); return this.emit({ type: "plan.updated", ...plan })
@@ -1449,13 +2411,21 @@ export class WorkspaceWorker {
           const bad = p.item.success === false
           this.monitor.outcome(p.threadId, !bad, bad ? `${p.item.tool}:${errorSignature(dynamicToolErrorText(p.item), null)}` : "")
         }
+        if (!this.probe && (p.item?.type === "commandExecution" || p.item?.type === "fileChange")) {
+          const track = this.sourceTurnTracking.get(p.threadId)
+          if (track) {
+            const openWin = [...track.cmdWindows].reverse().find((w) => w.end === null)
+            if (openWin) openWin.end = Date.now() + 200
+            this.scanNewAiSourceFiles(p.threadId)
+          }
+        }
         if (!this.probe && p.item?.type === "commandExecution") {
           const endedAt = Date.now(); const by = typeof p.item.id === "string" ? { itemId: p.item.id as string, startedAt: endedAt - Number(p.item.durationMs ?? 0), endedAt } : undefined
           void this.syncLedger(p.threadId, p.turnId)
           try { for (const result of scanResults(this.paths, p.threadId, p.turnId, this.turnStart.get(p.threadId) ?? snapshotOutputs(this.paths), by)) this.emit({ type: "result.saved", result }) }
           catch { /* 结果卡只是投影，扫描失败不影响回合 */ }
         }
-        return this.emit({ type: "item.completed", threadId: p.threadId, turnId: p.turnId, item: p.item })
+        return this.emit({ type: "item.completed", threadId: p.threadId, turnId: p.turnId, item: this.enrichUserMessageItem(p.turnId, p.item) })
       case "item/agentMessage/delta": return this.emit({ type: "item.delta", threadId: p.threadId, turnId: p.turnId, itemId: p.itemId, kind: "text", delta: p.delta })
       case "item/reasoning/textDelta":
       case "item/reasoning/summaryTextDelta": return this.emit({ type: "item.delta", threadId: p.threadId, turnId: p.turnId, itemId: p.itemId, kind: "reasoning", delta: p.delta })
@@ -1465,8 +2435,26 @@ export class WorkspaceWorker {
         this.monitor.tokens(p.threadId, p.tokenUsage?.total?.totalTokens, p.tokenUsage?.last?.totalTokens)
         this.usage.updateContext(p.threadId, p.turnId, p.tokenUsage)
         return this.emit({ type: "thread.usage", threadId: p.threadId, turnId: p.turnId, usage: p.tokenUsage })
-      case "error": { const message = humanizeNotice(p.error?.message, !p.willRetry); return message ? this.emit({ type: "notice", threadId: p.threadId, level: p.willRetry ? "warning" : "error", message, willRetry: p.willRetry }) : undefined }
-      case "warning": { const message = humanizeNotice(p.message, false); return message ? this.emit({ type: "notice", threadId: p.threadId, level: "warning", message }) : undefined }
+      case "error": {
+        const binding = this.activeBinding(p.threadId)
+        const rawErr = String(p.error?.message ?? "")
+        const retryMatch = /^Reconnecting\.{3}\s*(\d+)\/(\d+)/i.exec(rawErr.trim())
+        if (p.willRetry && retryMatch && Number(retryMatch[1]) >= 2 && p.threadId && this.lastFetchFailedThreads.has(p.threadId)) {
+          const activeTurn = this.active.get(p.threadId)
+          if (activeTurn && activeTurn !== "pending" && !this.networkHaltedTurns.has(activeTurn)) {
+            this.networkHaltedTurns.add(activeTurn)
+            void sourceRpc.call("turn/interrupt", { threadId: p.threadId, turnId: activeTurn }).catch(() => {})
+          }
+          const net = classifyNotice("无法连接模型服务", true, binding)!
+          return this.emit({ type: "notice", threadId: p.threadId, level: "error", message: net.message, willRetry: false, meta: net.meta })
+        }
+        const classified = classifyNotice(p.error?.message, !p.willRetry, binding)
+        return classified ? this.emit({ type: "notice", threadId: p.threadId, level: p.willRetry ? "warning" : "error", message: classified.message, willRetry: p.willRetry, meta: classified.meta }) : undefined
+      }
+      case "warning": {
+        const classified = classifyNotice(p.message, false, this.activeBinding(p.threadId))
+        return classified ? this.emit({ type: "notice", threadId: p.threadId, level: "warning", message: classified.message, meta: classified.meta }) : undefined
+      }
     }
   }
 
@@ -1480,7 +2468,7 @@ export class WorkspaceWorker {
     const source: AnswerSource = { rpcInstanceId, requestId: typeof m.id === "string" || typeof m.id === "number" ? m.id : null, method: nativeId(m.method), turnId: nativeId(p.turnId), itemId: nativeId(p.itemId), callId: nativeId(p.callId), tool: nativeId(p.tool) }
     const observed = this.active.get(interaction.threadId), actualTurn = observed && observed !== "pending" ? observed : null
     const isCurrent = () => this.rpc === rpc && (actualTurn === null || (source.turnId === null || source.turnId === actualTurn) && this.active.get(interaction.threadId) === actualTurn && this.managedCancellation.get(interaction.threadId) !== actualTurn) && (!options.isCurrent || options.isCurrent())
-    this.pending.set(interaction.id, { rpc, rpcId: m.id, source, nativeQuestions: Array.isArray(p.questions) ? structuredClone(p.questions) : null, interaction: structuredClone(interaction), method: m.method, ...options, isCurrent })
+    this.pending.set(interaction.id, { rpc, rpcId: m.id, source, nativeQuestions: Array.isArray(p.questions) ? (sanitizeJsonValue(p.questions) as unknown[]) : null, interaction: structuredClone(interaction), method: m.method, ...options, isCurrent })
     this.observationRPC(rpc, m, "interaction", "requested", { kind: interaction.kind })
     this.waitingChanged(interaction.threadId)
     this.emit({ type: "interaction.requested", interaction })
@@ -1494,6 +2482,7 @@ export class WorkspaceWorker {
         case "item/commandExecution/requestApproval": this.probeRefusal ??= "command_approval"; result = { decision: "decline" }; break
         case "item/fileChange/requestApproval": this.probeRefusal ??= "file_change_approval"; result = { decision: "decline" }; break
         case "item/permissions/requestApproval": this.probeRefusal ??= "permissions_approval"; result = { permissions: {}, scope: "turn" }; break
+        case "mcpServer/elicitation/request": this.probeRefusal ??= "permissions_approval"; result = { action: "decline", content: null }; break
         case "item/tool/call": this.probeRefusal ??= "dynamic_tool"; result = { contentItems: [{ type: "inputText", text: "自检不接受额外交互。" }], success: false }; break
         default: this.probeRefusal ??= m.method === "item/tool/requestUserInput" ? "question" : "unsupported_request"
       }
@@ -1501,7 +2490,11 @@ export class WorkspaceWorker {
         if (result) rpc.respond(m.id, result)
         else rpc.child.stdin!.write(JSON.stringify({ id: m.id, error: { code: -32601, message: "自检不接受额外交互。" } }) + "\n")
       } catch { /* 无法写回拒绝也不授予权限，仍关闭本私有进程。 */ }
-      finally { try { await this.stopAndWait() } catch { throw new WorkerInitializationError("initialization_failed") } }
+      try {
+        await this.stopAndWait()
+      } catch {
+        throw new WorkerInitializationError("initialization_failed")
+      }
       return
     }
     const p = m.params ?? {}; const id = randomUUID()
@@ -1516,6 +2509,11 @@ export class WorkspaceWorker {
             this.rpc?.respond(m.id, { decision: "decline" })
             return
           }
+          if (!p.networkApprovalContext && this.sessionAllowedOfflineCommands.has(p.threadId)) {
+            if (this.rpc) this.observationRPC(this.rpc, m, "interaction", "decision", { kind: "command", choice: "approve" })
+            this.rpc?.respond(m.id, { decision: "accept" })
+            return
+          }
         }
         return this.addInteraction(m, { ...base, kind: "command", command: p.command ?? "", cwd: p.cwd ?? undefined, reason: p.reason ?? undefined, network: !!p.networkApprovalContext })
       }
@@ -1523,12 +2521,32 @@ export class WorkspaceWorker {
         return this.addInteraction(m, { ...base, kind: "fileChange", reason: p.reason ?? undefined })
       case "item/permissions/requestApproval":
         return this.addInteraction(m, { ...base, kind: "permissions", reason: p.reason ?? undefined, detail: JSON.stringify(p.permissions ?? {}) })
+      case "mcpServer/elicitation/request": {
+        if (typeof p.threadId === "string") {
+          let managed = false
+          try { managed = isManagedThread(this.paths, p.threadId) } catch { managed = true }
+          if (managed) {
+            if (this.rpc) this.observationRPC(this.rpc, m, "interaction", "decision", { kind: "permissions", choice: "refuse" })
+            this.rpc?.respond(m.id, { action: "decline", content: null })
+            return
+          }
+        }
+        const serverName = typeof p.serverName === "string" ? p.serverName : "MCP"
+        const reason = typeof p.message === "string" && p.message.trim()
+          ? `${serverName}: ${p.message.trim()}`
+          : `MCP 服务器 ${serverName} 请求操作确认`
+        return this.addInteraction(m, { ...base, kind: "permissions", reason, detail: JSON.stringify({ mcpServer: serverName, mode: p.mode ?? "form", ...(p.requestedSchema ? { requestedSchema: p.requestedSchema } : {}) }) })
+      }
       case "item/tool/requestUserInput": {
-        const questions: InteractionQuestion[] = (p.questions ?? []).map((q: any) => ({ id: q.id, header: q.header, question: q.question, isOther: !!q.isOther, options: q.options ?? [], ...(q.card ? { card: q.card } : {}) }))
+        const questions = normalizeUserInputQuestions(p.questions)
+        if (questions.length === 0) {
+          this.rpc?.child.stdin!.write(JSON.stringify({ id: m.id, error: { code: -32602, message: "提问载荷缺少有效问题项，已拒绝。" } }) + "\n")
+          return
+        }
         return this.addInteraction(m, { ...base, kind: "question", questions })
       }
       case "item/tool/call":
-        if (this.rpc) this.observationRPC(this.rpc, m, "gateway_tool", "requested", { tool: ["research_spec", "research_run", "research_deliver", "research_dictionary", "research_inspect", "research_state", "research_methods", "research_report", "research_packages"].includes(p.tool) ? p.tool : "unknown" })
+        if (this.rpc) this.observationRPC(this.rpc, m, "gateway_tool", "requested", { tool: ["research_spec", "research_run", "research_deliver", "research_dictionary", "research_inspect", "research_state", "research_methods", "research_report", "research_packages", "research_learn"].includes(p.tool) ? p.tool : "unknown" })
         return this.onDynamicTool(m)
       default:
         // 未知请求明确拒绝，不默认批准。
@@ -1628,17 +2646,60 @@ export class WorkspaceWorker {
     }
   }
   /** 在 repro 权限档案下执行命令（输入只读、仅复现目录可写、无网络）。 */
-  private exec = async (command: string[], cwd: string, timeoutMs: number, env: Record<string, string> = {}, rpc = this.rpc) => {
+  private exec = async (command: string[], cwd: string, timeoutMs: number, env: Record<string, string> = {}, rpc = this.rpc, outputBytesCap = 200_000) => {
     if (!rpc) throw new Error("工作区进程未运行")
-    const r = await rpc.request("command/exec", { command, cwd, env: { ...reproEnv(), ...env }, permissionProfile: "repro", timeoutMs, outputBytesCap: 200_000 }, timeoutMs + 30_000).catch((e: Error) => ({ error: e.message }))
+    const r = await rpc.request("command/exec", { command, cwd, env: { ...reproEnv(), ...env }, permissionProfile: "repro", timeoutMs, outputBytesCap }, timeoutMs + 30_000).catch((e: Error) => ({ error: e.message }))
     if ("error" in r) return { exitCode: null, stdout: "", stderr: String(r.error), timedOut: /timeout/i.test(String(r.error)) }
     return { exitCode: r.exitCode as number, stdout: String(r.stdout ?? ""), stderr: String(r.stderr ?? ""), timedOut: false }
+  }
+  isRunning() { return !!this.rpc }
+  async execInRepro(command: string[], cwd: string, timeoutMs: number, env: Record<string, string> = {}, outputBytesCap = 2 * 1024 * 1024): Promise<ExecResult> {
+    return this.exec(command, cwd, timeoutMs, env, this.rpc, outputBytesCap)
   }
   /** 在沙箱（repro 档案：输入只读、无网络）里生成输入文件的读取说明。 */
   async profileInput(file: string) {
     await this.ensure(); mkdirSync(this.paths.repro, { recursive: true })
     const r = await this.exec([paths.python, "-m", "killstata_econometrics_engine.tables", "profile", file], this.paths.repro, 180_000)
     if (r.exitCode !== 0) throw new Error(r.timedOut ? "解析超时" : redact(r.stderr.slice(-400) || `退出码 ${r.exitCode}`))
+    return JSON.parse(r.stdout)
+  }
+  /** 在沙箱（repro 档案）里分页预览表格输入文件。 */
+  async previewInput(file: string, options: { encoding?: string; labels?: "raw" | "labels"; sheet?: string; offset?: number; limit?: number } = {}) {
+    await this.ensure(); mkdirSync(this.paths.repro, { recursive: true })
+    const cmd = [paths.python, "-m", "killstata_econometrics_engine.tables", "preview", file]
+    if (options.encoding) cmd.push("--encoding", options.encoding)
+    if (options.labels) cmd.push("--labels", options.labels)
+    if (options.sheet) cmd.push("--sheet", options.sheet)
+    if (options.offset !== undefined) cmd.push("--offset", String(options.offset))
+    if (options.limit !== undefined) cmd.push("--limit", String(options.limit))
+    const r = await this.exec(cmd, this.paths.repro, 180_000, {}, this.rpc, 512_000)
+    if (r.exitCode !== 0) {
+      let parsed: any = null
+      try { parsed = JSON.parse(r.stdout) } catch {}
+      const code = typeof parsed?.code === "string" ? parsed.code : "PREVIEW_FAILED"
+      const message = redact(typeof parsed?.error === "string" ? parsed.error : r.stderr.slice(-400) || `退出码 ${r.exitCode}`)
+      const err = new Error(message) as Error & { code?: string }
+      err.code = code
+      throw err
+    }
+    return JSON.parse(r.stdout)
+  }
+  /** 在沙箱（repro 档案）里提取 PDF/DOCX 参考文件语义锚点（只读不可信数据）。 */
+  async extractReferenceAnchors(target: string, options: { filename?: string; maxBytes?: number } = {}) {
+    await this.ensure(); mkdirSync(this.paths.repro, { recursive: true })
+    const cmd = [paths.python, "-m", "killstata_econometrics_engine.reference_anchors", "extract", "--target", target]
+    if (options.filename) cmd.push("--path", options.filename)
+    if (options.maxBytes !== undefined) cmd.push("--max-bytes", String(options.maxBytes))
+    const r = await this.exec(cmd, this.paths.repro, 120_000, {}, this.rpc, 512_000)
+    if (r.exitCode !== 0) {
+      let parsed: any = null
+      try { parsed = JSON.parse(r.stdout) } catch {}
+      const code = typeof parsed?.error === "string" ? parsed.error : "REFERENCE_EXTRACT_FAILED"
+      const message = redact(typeof parsed?.message === "string" ? parsed.message : r.stderr.slice(-400) || `退出码 ${r.exitCode}`)
+      const err = new Error(message) as Error & { code?: string }
+      err.code = code
+      throw err
+    }
     return JSON.parse(r.stdout)
   }
   /** 用户排版请求复用原repro执行通道，不开始模型回合。 */
@@ -1750,7 +2811,15 @@ except EngineError as error:
     try {
       const value = await handler(p.arguments, { threadId, turnId, mode: context!.mode, isCurrent },
         (command, cwd, env, timeout) => this.renderReport(command, cwd, env, timeout, { rpc, isCurrent }))
-      if (isCurrent()) respond(true, value)
+      const sanitizedValue = {
+        id: value.id,
+        deliveryId: value.deliveryId,
+        files: Array.isArray(value.files) ? value.files.map(({ url: _u, ...rest }) => rest) : [],
+        bundleReady: true,
+        notice: value.notice,
+        nextStep: "论文表图已展示在前端交付卡片中，严禁向用户输出 /api/ 内部路径或长 UUID，请立即输出简明中文研究解读收尾，不再调用额外工具。",
+      }
+      if (isCurrent()) respond(true, sanitizedValue)
     } catch (error) { if (isCurrent()) respond(false, failure(error)) }
   }
   private async onInspectTool(m: any) {
@@ -1776,6 +2845,9 @@ except EngineError as error:
         if (!isCurrent()) throw new ResearchInspectError("inspect_cancelled")
         return run
       })
+      if (p.arguments && typeof p.arguments === "object" && !Array.isArray(p.arguments) && (p.arguments as { action?: unknown }).action === "methods") {
+        this.methodsInspectedThreads.add(p.threadId)
+      }
       if (isCurrent()) respond(true, result)
     } catch (error) {
       if (isCurrent()) respond(false, failure(error))
@@ -1783,11 +2855,16 @@ except EngineError as error:
       this.readingInspect.delete(request)
     }
   }
-  /** 交付后自动触发独立跨库 Oracle 复算：超时 60s、异常全捕获，绝不破坏已发布交付。 */
+  /** 交付后自动触发独立跨库 Oracle (L1) / 专业库复现 (L2) / 手写估计量冒烟 (L3) 不可伪造分级。 */
   private async autoVerifyDelivery(threadId: string, delivery: Delivery, rpc: CodexRpc, isCurrent: () => boolean) {
     if (delivery.reproduction.status !== "reproduced" || delivery.ledger?.estimation !== true) return
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), AUTO_ORACLE_TIMEOUT_MS)
+    const persistTier = (patch: Partial<Delivery>) => {
+      const updated: Delivery = { ...delivery, ...patch }
+      writeDeliveryManifestAtomic(this.paths, updated)
+      Object.assign(delivery, patch)
+    }
     try {
       const checkScope = () => !controller.signal.aborted && isCurrent()
       const oracleExec = async (command: string[], cwd: string, env: Record<string, string>, timeoutMs: number, signal: AbortSignal, current: () => boolean): Promise<ExecResult> => {
@@ -1795,31 +2872,243 @@ except EngineError as error:
         return this.exec(command, cwd, Math.min(timeoutMs, AUTO_ORACLE_TIMEOUT_MS), env, rpc)
       }
       const service = new VerificationService(this.paths, oracleExec)
-      let record: { createdAt: number; report: VerificationReport } | null = null
       if (delivery.ledger.managed?.runId) {
         if (delivery.environment?.ar_f != null) return
         const mainFile = delivery.files.find(f => f.path === delivery.ledger?.mainResult)
         if (!mainFile?.sha256) return
-        record = await service.create(threadId, delivery.ledger.managed.runId, { expectedResultSHA256: mainFile.sha256, checks: [] }, { signal: controller.signal, isCurrent: checkScope })
-      } else if (delivery.provenance === "script_reproduced") {
-        const target = buildScriptOracleTarget(this.paths, threadId, delivery)
-        if (!target) return
-        record = await service.verifyOracle(threadId, { ...target, checks: [] }, { signal: controller.signal, isCurrent: checkScope })
-      }
-      if (record && isVerificationMatched(record.report)) {
-        const verificationSummary = {
-          oracleId: record.report.oracle.id,
-          status: "matched" as const,
-          checkedAt: record.createdAt,
-          note: "纯 NumPy/SciPy 独立复算一致",
+        const record = await service.create(threadId, delivery.ledger.managed.runId, { expectedResultSHA256: mainFile.sha256, checks: [] }, { signal: controller.signal, isCurrent: checkScope })
+        if (record && isVerificationMatched(record.report)) {
+          persistTier({
+            verification: "verified",
+            verificationSummary: {
+              oracleId: record.report.oracle.id,
+              status: "matched",
+              checkedAt: record.createdAt,
+              note: "纯 NumPy/SciPy 独立复算一致",
+            },
+            credibilityTier: "L1",
+            credibilityLabel: "跨实现核验级 · 独立 Oracle 复算一致",
+            credibilityDetails: {
+              oracleId: record.report.oracle.id,
+              library: "pyfixest",
+              checks: { oracleMatched: true, mathSanity: true },
+            },
+          })
         }
-        const updated: Delivery = { ...delivery, verification: "verified", verificationSummary }
-        writeDeliveryManifestAtomic(this.paths, updated)
-        delivery.verification = "verified"
-        delivery.verificationSummary = verificationSummary
+        return
+      }
+
+      if (delivery.provenance !== "script_reproduced") return
+
+      const spCap = delivery.statspai?.maxTier ?? 0
+      const target = spCap < 2 ? buildScriptOracleTarget(this.paths, threadId, delivery) : null
+      if (target) {
+        try {
+          const record = await service.verifyOracle(threadId, { ...target, checks: [] }, { signal: controller.signal, isCurrent: checkScope })
+          if (record && isVerificationMatched(record.report)) {
+            persistTier({
+              verification: "verified",
+              verificationSummary: {
+                oracleId: record.report.oracle.id,
+                status: "matched",
+                checkedAt: record.createdAt,
+                note: "纯 NumPy/SciPy 独立复算一致",
+              },
+              credibilityTier: "L1",
+              credibilityLabel: "跨实现核验级 · 独立 Oracle 复算一致",
+              credibilityDetails: {
+                oracleId: record.report.oracle.id,
+                ...(delivery.ledger?.method?.library ? { library: delivery.ledger.method.library } : {}),
+                checks: { oracleMatched: true, mathSanity: true },
+              },
+            })
+            return
+          }
+          const explicitMismatch = Boolean(
+            record?.report?.items?.some(i => i.status === "different")
+            || record?.report?.diagnostics?.some(d => d.status === "different"),
+          )
+          if (explicitMismatch) {
+            persistTier({
+              verification: "unverified",
+              verificationSummary: {
+                oracleId: record.report.oracle.id,
+                status: "mismatched",
+                checkedAt: record.createdAt,
+                note: "独立 Oracle 复算存在差异",
+              },
+            })
+            return
+          }
+        } catch {
+          // Oracle not applicable or unavailable for this script; fall through to L2/L3.
+        }
+      }
+
+      const mainRel = delivery.ledger.mainResult
+      if (!mainRel) return
+      let mainResultPath: string
+      try { mainResultPath = snapshotFile(this.paths, delivery, mainRel) } catch { return }
+      const flowEntry = delivery.files.find(f => path.basename(f.path) === "sample_flow.json")
+      let sampleFlowPath: string | undefined
+      if (flowEntry) {
+        try { sampleFlowPath = snapshotFile(this.paths, delivery, flowEntry.path) } catch { sampleFlowPath = undefined }
+      }
+      let mainDoc: any = null
+      try { mainDoc = JSON.parse(readFileSync(mainResultPath, "utf8")) } catch {}
+      const libVer = typeof mainDoc?.library_version === "string" && mainDoc.library_version.trim() ? mainDoc.library_version.trim() : undefined
+
+      if (delivery.ledger.method?.implementation === "handwritten" && delivery.entrypoint) {
+        let entrypointPath: string
+        try { entrypointPath = snapshotFile(this.paths, delivery, delivery.entrypoint) } catch { return }
+        const supportPaths: string[] = []
+        for (const f of delivery.files.filter(f => f.role === "code" && f.path !== delivery.entrypoint)) {
+          try { supportPaths.push(snapshotFile(this.paths, delivery, f.path)) } catch { return }
+        }
+        const validationPaths: { kind: string; path: string }[] = []
+        for (const v of (delivery.ledger.method.validation ?? []).filter(v => v.file)) {
+          try { validationPaths.push({ kind: v.kind, path: snapshotFile(this.paths, delivery, v.file) }) } catch {}
+        }
+        const l3Res = await runCredibilityPython(this.paths, "assess-l3", {
+          mainResultPath,
+          ...(sampleFlowPath ? { sampleFlowPath } : {}),
+          entrypointPath,
+          supportPaths,
+          validationPaths,
+        }, AUTO_ORACLE_TIMEOUT_MS)
+        if (!checkScope()) return
+        if (l3Res?.passed === true) {
+          persistTier({
+            credibilityTier: "L3",
+            credibilityLabel: "前沿手写代码 · 已通过重放与数值健全性自检 · 建议人工复核算法实现",
+            credibilityDetails: {
+              library: "handwritten",
+              ...(libVer ? { libraryVersion: libVer } : {}),
+              converged: true,
+              smokeCheckPassed: true,
+              mcStatus: "not_run",
+              checks: { mathSanity: true, converged: true, smokeCheck: true },
+            },
+          })
+        } else {
+          persistTier({
+            credibilityLabel: "手写估计量自检未通过",
+            credibilityDetails: {
+              library: "handwritten",
+              ...(libVer ? { libraryVersion: libVer } : {}),
+              converged: Boolean(l3Res?.converged),
+              smokeCheckPassed: Boolean(l3Res?.smokeCheckPassed),
+              checks: {
+                mathSanity: Boolean(l3Res?.sanityPassed),
+                converged: Boolean(l3Res?.converged),
+                smokeCheck: Boolean(l3Res?.smokeCheckPassed),
+              },
+            },
+          })
+        }
+        return
+      }
+
+      if (delivery.ledger.method?.implementation === "library" && delivery.entrypoint) {
+        try { snapshotFile(this.paths, delivery, delivery.entrypoint) } catch { return }
+        const supportRels = delivery.files.filter(f => f.role === "code" && f.path !== delivery.entrypoint).map(f => f.path)
+        const pydepsDir = this.paths.pydeps ?? path.join(this.paths.root, "pydeps")
+        const sourceDir = readWorkspaceSourceDir(this.paths)
+        const primaryRel = locateScriptInputDataPath(this.paths, delivery)
+        const primaryInputPath = primaryRel?.startsWith("inputs/")
+          ? path.join(this.paths.inputs, primaryRel.slice("inputs/".length))
+          : (primaryRel?.startsWith("workdir/") && sourceDir ? path.join(sourceDir, primaryRel.slice("workdir/".length)) : undefined)
+        const jobDir = path.join(this.paths.repro, `cred-${randomUUID()}`)
+        const stagedFilesDir = path.join(jobDir, "files")
+        mkdirSync(stagedFilesDir, { recursive: true })
+        const stageFile = (rel: string): string => {
+          const src = snapshotFile(this.paths, delivery, rel)
+          const dst = path.join(stagedFilesDir, rel)
+          mkdirSync(path.dirname(dst), { recursive: true })
+          cpSync(src, dst)
+          return dst
+        }
+        let l2Res: any
+        try {
+          const stagedMainResult = stageFile(mainRel)
+          const stagedSampleFlow = flowEntry ? stageFile(flowEntry.path) : undefined
+          const stagedEntrypoint = stageFile(delivery.entrypoint)
+          const stagedSupport = supportRels.map(stageFile)
+          const useRepro = Boolean(rpc && this.rpc === rpc)
+          l2Res = await runCredibilityPython(this.paths, "assess-l2", {
+            mainResultPath: stagedMainResult,
+            ...(stagedSampleFlow ? { sampleFlowPath: stagedSampleFlow } : {}),
+            entrypointPath: stagedEntrypoint,
+            supportPaths: stagedSupport,
+            inputsDir: this.paths.inputs,
+            ...(sourceDir ? { sourceDir } : {}),
+            outputsDir: stagedFilesDir,
+            workDir: jobDir,
+            ...(existsSync(pydepsDir) ? { pydepsDir } : {}),
+            ...(primaryInputPath && existsSync(primaryInputPath) ? { primaryInputPath } : {}),
+            ...(delivery.ledger.method.library ? { declaredLibrary: delivery.ledger.method.library } : {}),
+            ...(delivery.ledger.method.kind ? { declaredMethodKind: delivery.ledger.method.kind } : {}),
+          }, AUTO_ORACLE_TIMEOUT_MS, {
+            jobDir,
+            pydepsDir,
+            ...(useRepro ? { execInRepro: (cmd, cwd, timeoutMs, env) => this.exec(cmd, cwd, timeoutMs, env, rpc, 2 * 1024 * 1024) } : {}),
+          })
+        } finally {
+          safeRmSync(jobDir, { recursive: true, force: true })
+        }
+        if (!checkScope()) return
+        const lib = (typeof l2Res?.library === "string" && l2Res.library.trim() ? l2Res.library.trim() : delivery.ledger.method.library) || "library"
+        const ver = typeof l2Res?.libraryVersion === "string" && l2Res.libraryVersion.trim() ? l2Res.libraryVersion.trim() : libVer
+        if (l2Res?.sanityPassed === true && l2Res?.rowPermutationPassed === false) {
+          persistTier({
+            credibilityLabel: "行顺序敏感检查未通过 · 未授予 L2 可信度",
+            credibilityDetails: {
+              library: lib,
+              ...(ver ? { libraryVersion: ver } : {}),
+              rowPermutationPassed: false,
+              checks: { mathSanity: true, rowPermutation: false },
+            },
+          })
+          return
+        }
+        const allowTimeSeries = l2Res?.isTimeSeries === true && delivery.ledger.method.kind === "other"
+        if (l2Res?.sanityPassed === true && (l2Res?.rowPermutationPassed === true || allowTimeSeries)) {
+          const permFlag = typeof l2Res?.rowPermutationPassed === "boolean" ? l2Res.rowPermutationPassed : undefined
+          const details: CredibilityDetails = {
+            library: lib,
+            ...(ver ? { libraryVersion: ver } : {}),
+            ...(permFlag !== undefined ? { rowPermutationPassed: permFlag } : {}),
+            checks: {
+              mathSanity: true,
+              ...(permFlag !== undefined ? { rowPermutation: permFlag } : {}),
+            },
+          }
+          if (spCap === 3) {
+            persistTier({
+              credibilityTier: "L3",
+              credibilityLabel: "该方法暂无与 Stata/R 的对数记录，建议核对后再写进论文",
+              credibilityDetails: details,
+            })
+          } else {
+            persistTier({
+              credibilityTier: "L2",
+              credibilityLabel: ver ? `已重放一致 · 基于 ${lib}@${ver} 计算` : `已重放一致 · 基于 ${lib} 计算`,
+              credibilityDetails: details,
+            })
+          }
+        } else if (l2Res?.sanityPassed === true) {
+          persistTier({
+            credibilityLabel: l2Res?.isTimeSeries === true ? "非时序方法不可跳过行顺序重排 · 未授予 L2 可信度" : "未完成行顺序重排校验 · 未授予 L2 可信度",
+            credibilityDetails: {
+              library: lib,
+              ...(ver ? { libraryVersion: ver } : {}),
+              checks: { mathSanity: true },
+            },
+          })
+        }
       }
     } catch {
-      // 独立复算失败、超时或 fake exec 未返回合法协议时，静默保持 verification: "unverified"，绝不破坏已发布交付。
+      // 独立核验失败、超时或 fake exec 未返回合法协议时，静默保持既有状态，绝不破坏已发布交付。
     } finally {
       clearTimeout(timer)
     }
@@ -1872,6 +3161,18 @@ except EngineError as error:
     const check = handler.validateInstall(this.id, args.packages)
     if (!check.ok) {
       return respond(false, { ok: false, code: check.code, error: check.error })
+    }
+    if (!this.methodsInspectedThreads.has(p.threadId)) {
+      const builtinHints = findBuiltinPackageHints(check.canonicalNames)
+      if (builtinHints.length > 0) {
+        const hintText = builtinHints.map((h) => `${h.pkg} -> ${h.builtin}`).join("；")
+        return respond(false, {
+          ok: false,
+          code: "prefer_builtin_method",
+          error: `检测到请求的外部包与内置 statspai 重叠（${hintText}）。请先调用 research_inspect(action="methods", query=...) 查阅内置方法签名与示例；如确认仍需安装外部包，检索后再次调用 research_packages(action="install") 即可弹出审批卡。`,
+          hints: builtinHints,
+        })
+      }
     }
     const id = randomUUID()
     const abortController = new AbortController()
@@ -1931,6 +3232,119 @@ except EngineError as error:
       },
     })
   }
+  private onLearnTool(m: any) {
+    const rpc = this.rpc, p = m.params ?? {}
+    const respond = (success: boolean, body: unknown) => {
+      if (this.rpc === rpc && rpc) {
+        try {
+          this.observedToolResponse(rpc, m, { contentItems: [{ type: "inputText", text: JSON.stringify(body) }], success })
+        } catch {}
+      }
+    }
+    const isCurrent = () =>
+      !!rpc &&
+      this.rpc === rpc &&
+      typeof p.threadId === "string" &&
+      !!p.threadId &&
+      typeof p.turnId === "string" &&
+      !!p.turnId &&
+      p.turnId !== "pending" &&
+      this.active.get(p.threadId) === p.turnId &&
+      this.managedCancellation.get(p.threadId) !== p.turnId
+    if (this.probe || !this.learnTool || !isCurrent()) {
+      return respond(false, { ok: false, code: "learn_unavailable", error: "技能提炼工具当前不可用或请求已结束。" })
+    }
+    const args = p.arguments
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      return respond(false, { ok: false, code: "invalid_arguments", error: "参数必须是对象。" })
+    }
+    const name = typeof args.name === "string" ? args.name.trim() : ""
+    const description = typeof args.description === "string" ? args.description.trim() : ""
+    const body = typeof args.body === "string" ? args.body : ""
+    if (!SKILL_NAME_RE.test(name)) {
+      return respond(false, { ok: false, code: "invalid_name", error: "技能名称只能包含字母、数字、连字符和下划线（1-63 字符）。" })
+    }
+    if (!description) {
+      return respond(false, { ok: false, code: "invalid_description", error: "技能简介不能为空。" })
+    }
+    if (!body.trim()) {
+      return respond(false, { ok: false, code: "invalid_body", error: "技能正文不能为空。" })
+    }
+    if (Buffer.byteLength(body, "utf8") > 512 * 1024) {
+      return respond(false, { ok: false, code: "body_too_large", error: "技能正文超过 512KB 上限。" })
+    }
+    const existing = listSkillsCatalog(this.id, this.paths).skills.find((s) => s.name.toLowerCase() === name.toLowerCase())
+    if (existing) {
+      return respond(false, { ok: false, code: "skill_exists", error: `已存在同名技能：${existing.name}，请更换名称后再提交。` })
+    }
+    const trimmedBody = body.trim()
+    const preview = trimmedBody.length > 600 ? `${trimmedBody.slice(0, 600)}…` : trimmedBody
+    const id = randomUUID()
+    const interaction: Interaction = {
+      id,
+      threadId: p.threadId,
+      turnId: p.turnId,
+      kind: "question",
+      questions: [{
+        id: "approve_learn_skill",
+        header: "保存为技能",
+        question: "请选择该自定义技能的保存范围，保存后可通过 / 菜单或自动路由调用：",
+        isOther: false,
+        options: [
+          { label: "保存为全局技能", description: "写入全局自定义技能库，所有项目可用" },
+          { label: "仅保存到当前项目", description: "仅写入当前工作区技能库" },
+          { label: "不保存", description: "取消保存，不写入任何文件" },
+        ],
+        card: {
+          title: "提炼新技能草案",
+          rows: [
+            { label: "名称", value: name },
+            { label: "简介", value: description.slice(0, 200) },
+            { label: "正文预览", value: preview },
+          ],
+        },
+      }],
+    }
+    this.addInteraction(m, interaction, {
+      isCurrent,
+      finish: (answers) => {
+        const choice = (answers.approve_learn_skill?.[0] ?? "").trim()
+        const scope = choice === "保存为全局技能" ? "global" : choice === "仅保存到当前项目" ? "workspace" : null
+        if (rpc) this.observationRPC(rpc, m, "interaction", "decision", { kind: "learn", choice: scope ? `approve:${scope}` : "refuse" })
+        if (!scope) {
+          return {
+            contentItems: [{ type: "inputText", text: JSON.stringify({ ok: false, approved: false, reason: "user_rejected" }) }],
+            success: true,
+          }
+        }
+        try {
+          const dup = listSkillsCatalog(this.id, this.paths).skills.find((s) => s.name.toLowerCase() === name.toLowerCase())
+          if (dup) {
+            return {
+              contentItems: [{ type: "inputText", text: JSON.stringify({ ok: false, code: "skill_exists", error: `已存在同名技能：${dup.name}。` }) }],
+              success: false,
+            }
+          }
+          const saved = upsertCustomSkill({ name, description, body, scope }, this.paths)
+          return {
+            contentItems: [{
+              type: "inputText",
+              text: JSON.stringify({ ok: true, approved: true, skill: { name: saved.name, scope: saved.scope, description: saved.description } }),
+            }],
+            success: true,
+          }
+        } catch (err) {
+          return {
+            contentItems: [{
+              type: "inputText",
+              text: JSON.stringify({ ok: false, code: "save_failed", error: redact(err instanceof Error ? err.message : "保存技能失败。") }),
+            }],
+            success: false,
+          }
+        }
+      },
+    })
+  }
   private async onDynamicTool(m: any) {
     const rpc = this.rpc, p = m.params ?? {}
     const respond = (success: boolean, text: string) => { if (this.rpc === rpc && rpc) try { this.observedToolResponse(rpc, m, { contentItems: [{ type: "inputText", text }], success }) } catch { /* 原连接已关闭，不回复新进程。 */ } }
@@ -1940,6 +3354,7 @@ except EngineError as error:
     if (p.tool === "research_methods") return this.onMethodsTool(m)
     if (p.tool === "research_report") return this.onReportTool(m)
     if (p.tool === "research_packages") return this.onPackagesTool(m)
+    if (p.tool === "research_learn") return this.onLearnTool(m)
     if (p.tool === "research_run") return this.onManagedRun(m)
     if (p.tool === "research_spec") return this.onSpec(m)
     if (p.tool !== "research_deliver") return respond(false, `未知工具：${p.tool}`)
@@ -1948,48 +3363,191 @@ except EngineError as error:
       && this.active.get(p.threadId) === p.turnId && this.managedCancellation.get(p.threadId) !== p.turnId && context?.mode !== "plan"
       && (!this.managedRunTool || !!context && context.rpc === rpc && context.turnId === p.turnId && this.managedTurnContexts.get(p.threadId) === context)
     if (!isCurrent()) return respond(false, "交付请求已停止、失效或仍在方案模式。")
-    try {
-      await this.syncLedger(p.threadId, String(p.turnId)) // 交付前先把引擎写下的决定收进账本
-      if (!isCurrent()) throw new Error("交付请求已结束。")
-      const delivery: Delivery = await createDelivery(this.paths, p.threadId, p.arguments,
-        async (command, cwd, timeoutMs, env = {}) => { if (!isCurrent()) throw new Error("交付请求已结束。"); return this.exec(command, cwd, timeoutMs, env, rpc) }, isCurrent)
-      if (!isCurrent()) throw new Error("交付请求已结束。")
-      markDelivered(this.paths, String(p.turnId))
-      await this.autoVerifyDelivery(p.threadId, delivery, rpc, isCurrent)
-      appendOutcome(this.paths, { at: Date.now(), kind: "delivery_created", threadId: p.threadId, turnId: String(p.turnId), deliveryId: delivery.id, reproduction: delivery.reproduction.status,
-        badFiles: delivery.reproduction.files.filter((f) => f.result === "mismatch" || f.result === "missing").map((f) => `${f.result}:${f.path}`), failedChecks: (delivery.ledger?.checks ?? []).filter((c) => !c.ok).map((c) => c.name), estimation: delivery.ledger?.estimation === true })
-      this.emit({ type: "delivery.created", delivery })
-      const r = delivery.reproduction
-      const requestedFiles = Array.isArray(p.arguments?.files) ? [...new Set<string>(p.arguments.files.map(String))] : []
-      const deliveredPaths = new Set(delivery.files.map((f) => f.path))
-      const excludedFiles = delivery.ledger?.managed ? requestedFiles.filter((rel) => !deliveredPaths.has(rel)) : []
-      const mainResultSummary = extractMainResultSummary(this.paths, delivery)
-      const reproductionBundleUrl = r.status === "reproduced" && (delivery.ledger?.managed?.runId || delivery.provenance === "script_reproduced")
-        ? `/api/workspaces/${this.id}/deliveries/${delivery.id}/reproduction-bundle`
-        : undefined
-      const notes: string[] = []
-      if (r.status === "mismatch" || r.status === "failed") notes.push("复现没有通过，请修正入口脚本后重新交付；不要声称已复现。")
-      if (excludedFiles.length) notes.push("受管交付已仅冻结与私有运行回执一致的标准产物，其余过程文件已保留在 outputs/ 中、不参与受管重放。")
-      respond(true, JSON.stringify({
-        deliveryId: delivery.id,
-        files: delivery.files.map((f) => ({ path: f.path, role: f.role })),
-        ...(excludedFiles.length ? { excludedFiles } : {}),
-        verification: delivery.verification,
-        ...(delivery.verificationSummary ? { verificationSummary: delivery.verificationSummary } : {}),
-        ...(delivery.provenance ? { provenance: delivery.provenance } : {}),
-        ...(reproductionBundleUrl ? { reproductionBundleUrl } : {}),
-        ...(mainResultSummary ? { mainResultSummary } : {}),
-        reproduction: { status: r.status, reason: r.reason, files: r.files, stderrTail: r.stderrTail },
-        note: notes.length ? notes.join(" ") : undefined,
-      }))
-    } catch (e) {
-      const rawMsg = (e as Error).message
-      appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: rawMsg })
-      const freeHint = rawMsg.includes("受管来源存在未知或错配") && this.managedExecutionDenial(p.threadId, "run") !== null
-        ? " 当前为标准模式，提交估计结果正式交付必须同时提供 entrypoint（从 ../inputs/ 独立生成全部产物的 .py 脚本）、sample_flow.json、mainResult 与 method，后端将在干净目录 100% 逐字节重跑校验通过后发布；不接受不带 entrypoint 的裸估计 JSON。"
-        : ""
-      respond(false, "交付被拒绝：" + rawMsg + freeHint)
+    const finalizeDelivery = async (
+      sampleDropConfirmed?: SampleDropConfirmation,
+      statspaiUnverifiedConfirmed?: StatspaiUnverifiedConfirmation,
+    ): Promise<{ success: boolean; text: string }> => {
+      try {
+        await this.syncLedger(p.threadId, String(p.turnId)) // 交付前先把引擎写下的决定收进账本
+        if (!isCurrent()) throw new Error("交付请求已结束。")
+        const delivery: Delivery = await createDelivery(
+          this.paths,
+          p.threadId,
+          p.arguments,
+          async (command, cwd, timeoutMs, env = {}) => { if (!isCurrent()) throw new Error("交付请求已结束。"); return this.exec(command, cwd, timeoutMs, env, rpc) },
+          isCurrent,
+          {
+            ...(sampleDropConfirmed ? { sampleDropConfirmed } : {}),
+            ...(statspaiUnverifiedConfirmed ? { statspaiUnverifiedConfirmed } : {}),
+          },
+        )
+        if (!isCurrent()) throw new Error("交付请求已结束。")
+        markDelivered(this.paths, String(p.turnId))
+        await this.autoVerifyDelivery(p.threadId, delivery, rpc, isCurrent)
+        appendOutcome(this.paths, { at: Date.now(), kind: "delivery_created", threadId: p.threadId, turnId: String(p.turnId), deliveryId: delivery.id, reproduction: delivery.reproduction.status,
+          badFiles: delivery.reproduction.files.filter((f) => f.result === "mismatch" || f.result === "missing").map((f) => `${f.result}:${f.path}`), failedChecks: (delivery.ledger?.checks ?? []).filter((c) => !c.ok).map((c) => c.name), estimation: delivery.ledger?.estimation === true })
+        this.emit({ type: "delivery.created", delivery })
+        const r = delivery.reproduction
+        const requestedFiles = Array.isArray(p.arguments?.files) ? [...new Set<string>(p.arguments.files.map(String))] : []
+        const deliveredPaths = new Set(delivery.files.map((f) => f.path))
+        const excludedFiles = delivery.ledger?.managed ? requestedFiles.filter((rel) => !deliveredPaths.has(rel)) : []
+        const mainResultSummary = extractMainResultSummary(this.paths, delivery)
+        const reproductionBundleReady = r.status === "reproduced" && Boolean(delivery.ledger?.managed?.runId || delivery.provenance === "script_reproduced")
+        const notes: string[] = []
+        if (r.status === "mismatch" || r.status === "failed") notes.push("复现没有通过，请修正入口脚本后重新交付；不要声称已复现。")
+        if (r.status === "reproduced") notes.push("正式交付已重放通过并展示在前端交付卡片中（含复现包下载按钮），严禁在回复正文输出 /api/ 内部路径或长 UUID。如尚未生成标准三线表可再调用 1 次 research_report，随后立即输出简明中文解读收尾，不再运行额外校验命令。")
+        if (excludedFiles.length) notes.push("受管交付已仅冻结与私有运行回执一致的标准产物，其余过程文件已保留在 outputs/ 中、不参与受管重放。")
+        return {
+          success: true,
+          text: JSON.stringify({
+            deliveryId: delivery.id,
+            files: delivery.files.map((f) => ({ path: f.path, role: f.role })),
+            ...(excludedFiles.length ? { excludedFiles } : {}),
+            verification: delivery.verification,
+            ...(delivery.verificationSummary ? { verificationSummary: delivery.verificationSummary } : {}),
+            ...(delivery.credibilityTier ? { credibilityTier: delivery.credibilityTier } : {}),
+            ...(delivery.credibilityLabel ? { credibilityLabel: delivery.credibilityLabel } : {}),
+            ...(delivery.credibilityDetails ? { credibilityDetails: delivery.credibilityDetails } : {}),
+            ...(delivery.provenance ? { provenance: delivery.provenance } : {}),
+            ...(reproductionBundleReady ? { reproductionBundleReady: true } : {}),
+            ...(mainResultSummary ? { mainResultSummary } : {}),
+            reproduction: { status: r.status, reason: r.reason, files: r.files, stderrTail: r.stderrTail },
+            note: notes.length ? notes.join(" ") : undefined,
+          }),
+        }
+      } catch (e) {
+        const rawMsg = (e as Error).message
+        appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: rawMsg })
+        const freeHint = rawMsg.includes("受管来源存在未知或错配") && this.managedExecutionDenial(p.threadId, "run") !== null
+          ? " 当前为标准模式，提交估计结果正式交付必须同时提供 entrypoint（从 ../inputs/ 独立生成全部产物的 .py 脚本）、sample_flow.json、mainResult 与 method，后端将在干净目录 100% 逐字节重跑校验通过后发布；不接受不带 entrypoint 的裸估计 JSON。"
+          : ""
+        return { success: false, text: "交付被拒绝：" + rawMsg + freeHint }
+      }
     }
+
+    let isManaged = true
+    try { isManaged = isManagedThread(this.paths, p.threadId) } catch { isManaged = true }
+    let sampleDropConfirmed: SampleDropConfirmation | undefined
+    let statspaiUnverifiedConfirmed: StatspaiUnverifiedConfirmation | undefined
+    if (!this.probe && !isManaged && p.arguments?.entrypoint && p.arguments?.runId === undefined && !currentMainSpec(this.paths, p.threadId)?.executionBinding) {
+      await this.syncLedger(p.threadId, String(p.turnId))
+      if (!isCurrent()) return respond(false, "交付请求已结束。")
+      const requestedFiles = Array.isArray(p.arguments?.files) ? [...new Set<string>(p.arguments.files.map(String))] : []
+      const precheck = await precheckFreeDelivery(this.paths, p.threadId, p.arguments)
+      if (!isCurrent()) return respond(false, "交付请求已结束。")
+      if (precheck.ok) {
+        const questions: InteractionQuestion[] = []
+        let pendingDrop: { ackKey: string; proof: { flowSha256: string; finalRows: number } } | undefined
+        let pendingStatspai: { ackKey: string; proof: { scriptSha256: string } } | undefined
+
+        const drop = inspectFreeSampleDrop(this.paths, requestedFiles, precheck.mainResult ?? (typeof p.arguments?.mainResult === "string" ? p.arguments.mainResult : undefined))
+        const effectiveFinal = drop?.finalRows
+        const dropAckKey = drop ? `free-drop:${drop.flowSha256}:${effectiveFinal}` : ""
+        if (drop?.needsConfirm) {
+          const dropProof = { flowSha256: drop.flowSha256, finalRows: drop.finalRows }
+          if (this.isSampleLossAcknowledged(p.threadId, dropAckKey)) {
+            sampleDropConfirmed = dropProof
+          } else {
+            const pct = Math.round(drop.dropRatio * 10000) / 100
+            pendingDrop = { ackKey: dropAckKey, proof: dropProof }
+            questions.push({
+              id: "sample_drop_confirm",
+              header: "确认大比例删样",
+              question: `当前样本清洗/筛选后从 ${drop.startRows} 行降至 ${drop.finalRows} 行（流失 ${pct}%，超过 30% 阈值）。请确认是否接受该样本删减并继续正式交付？`,
+              isOther: false,
+              options: [
+                { label: "确认大比例删样并继续交付", description: "确认已知悉样本流失比例并放行交付" },
+                { label: "拒绝，取消该操作", description: "不同意大比例删样，拒绝本次交付" },
+              ],
+              card: {
+                title: "大比例删样确认",
+                rows: [
+                  { label: "原始样本行数", value: String(drop.startRows) },
+                  { label: "保留样本行数", value: String(drop.finalRows) },
+                  { label: "流失比例", value: `${pct}%` },
+                ],
+              },
+            })
+          }
+        }
+
+        if (precheck.plan) {
+          let spCheck: Awaited<ReturnType<typeof inspectFreeStatspai>> | undefined
+          try {
+            spCheck = await inspectFreeStatspai(this.paths, precheck.plan, precheck.mainResult ?? (typeof p.arguments?.mainResult === "string" ? p.arguments.mainResult : undefined))
+          } catch {
+            spCheck = undefined
+          }
+          if (!isCurrent()) return respond(false, "交付请求已结束。")
+          if (spCheck && spCheck.maxTier === 3) {
+            const spAckKey = `statspai-unverified:${spCheck.scriptSha256}`
+            const spProof = { scriptSha256: spCheck.scriptSha256 }
+            if (this.isSampleLossAcknowledged(p.threadId, spAckKey)) {
+              statspaiUnverifiedConfirmed = spProof
+            } else {
+              pendingStatspai = { ackKey: spAckKey, proof: spProof }
+              const fnList = spCheck.unverified.join("、") || "动态调用"
+              questions.push({
+                id: "statspai_unverified_confirm",
+                header: "确认使用暂无对数记录的方法",
+                question: `本次结果用到了暂无与 Stata/R 对数记录的方法：${fnList}。结果会标为需人工复核，是否继续交付？`,
+                isOther: false,
+                options: [
+                  { label: "确认并继续交付", description: "知悉该方法暂无 Stata/R 对数记录并放行交付" },
+                  { label: "取消交付", description: "拒绝使用暂无对数记录的方法，取消本次交付" },
+                ],
+              })
+            }
+          }
+        }
+
+        if (questions.length > 0) {
+          const abortController = new AbortController()
+          const interaction: Interaction = {
+            id: randomUUID(),
+            threadId: p.threadId,
+            turnId: p.turnId,
+            kind: "question",
+            questions,
+          }
+          this.addInteraction(m, interaction, {
+            isCurrent,
+            abortController,
+            finish: async (answers) => {
+              let nextDrop = sampleDropConfirmed
+              let nextSp = statspaiUnverifiedConfirmed
+              if (pendingDrop) {
+                const choice = (answers.sample_drop_confirm?.[0] ?? "").trim()
+                if (rpc) this.observationRPC(rpc, m, "interaction", "decision", { kind: "sample_drop_confirm", choice: choice === "确认大比例删样并继续交付" ? "approve" : "refuse" })
+                if (choice !== "确认大比例删样并继续交付") {
+                  appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: "用户拒绝了超过 30% 的大比例删样，未发布交付。" })
+                  return { contentItems: [{ type: "inputText", text: "交付被拒绝：用户未确认超过 30% 的大比例删样。" }], success: false }
+                }
+                nextDrop = pendingDrop.proof
+              }
+              if (pendingStatspai) {
+                const choice = (answers.statspai_unverified_confirm?.[0] ?? "").trim()
+                if (rpc) this.observationRPC(rpc, m, "interaction", "decision", { kind: "statspai_unverified_confirm", choice: choice === "确认并继续交付" ? "approve" : "refuse" })
+                if (choice !== "确认并继续交付") {
+                  appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: "用户拒绝使用暂无与 Stata/R 对数记录的方法，未发布交付。" })
+                  return { contentItems: [{ type: "inputText", text: "交付被拒绝：用户未确认使用暂无与 Stata/R 对数记录的方法。" }], success: false }
+                }
+                nextSp = pendingStatspai.proof
+              }
+              // 全部确认通过后再统一持久化确认状态，避免半同意时提前落盘
+              if (pendingDrop) this.markSampleLossAcknowledged(p.threadId, pendingDrop.ackKey)
+              if (pendingStatspai) this.markSampleLossAcknowledged(p.threadId, pendingStatspai.ackKey)
+              const res = await finalizeDelivery(nextDrop, nextSp)
+              return { contentItems: [{ type: "inputText", text: res.text }], success: res.success }
+            },
+          })
+          return
+        }
+      }
+    }
+
+    const res = await finalizeDelivery(sampleDropConfirmed, statspaiUnverifiedConfirmed)
+    respond(res.success, res.text)
   }
 
   /** 只执行 Gateway 注入的固定服务；参数、回合和取消均不从模型声明补权。 */
@@ -2035,6 +3593,54 @@ except EngineError as error:
       }
     }
     let spec; try { spec = parseMainSpec(p.arguments) } catch (e) { return respond(false, { error: "主规格卡无效：" + (e as Error).message }) }
+    const specCols = [...new Set([...spec.explanatory, ...spec.controls].map((c) => c.trim()).filter(Boolean))]
+    if (specCols.length >= 2 && existsSync(this.paths.inputs)) {
+      const tabularExts = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq"])
+      let tabularFiles: string[] = []
+      try {
+        tabularFiles = readdirSync(this.paths.inputs).filter((name) => !name.startsWith(".") && tabularExts.has(path.extname(name).toLowerCase()))
+      } catch {
+        tabularFiles = []
+      }
+      if (tabularFiles.length > 0) {
+        const sampleLower = spec.sample.toLowerCase()
+        const matchedInput = tabularFiles.find((name) => sampleLower.includes(name.toLowerCase()))
+        const args = matchedInput
+          ? ["spec-collinearity", "--input", path.join(this.paths.inputs, matchedInput), "--columns", JSON.stringify(specCols)]
+          : ["spec-collinearity", "--inputs-dir", this.paths.inputs, "--columns", JSON.stringify(specCols)]
+        try {
+          mkdirSync(this.paths.repro, { recursive: true })
+          const checkRun = await this.exec([paths.python, "-P", "-m", "killstata_econometrics_engine.inspect_tool", ...args], this.paths.repro, 15_000, {}, rpc)
+          if (!isCurrent()) return
+          if (checkRun.exitCode === 0 && checkRun.stdout.trim()) {
+            const colPayload = JSON.parse(checkRun.stdout) as {
+              collinear?: boolean
+              rank?: number
+              numCols?: number
+              dropCandidates?: string[]
+              dropSuggestion?: string
+              identities?: Array<{ lhs: string; equation: string }>
+            }
+            if (colPayload?.collinear === true) {
+              return respond(false, {
+                confirmed: false,
+                blocked: true,
+                code: "spec_collinear_blocked",
+                collinearity: {
+                  rank: colPayload.rank,
+                  numCols: colPayload.numCols,
+                  dropCandidates: colPayload.dropCandidates ?? [],
+                  identities: colPayload.identities ?? [],
+                },
+                error: `主规格被 SVD 多重共线性预检拦截（collinear / svd nullspace, rank=${colPayload.rank ?? "?"}/${colPayload.numCols ?? specCols.length}）：${colPayload.dropSuggestion || "存在完全共线性列，请剔除基准项后重新提交 research_spec。"}`,
+              })
+            }
+          }
+        } catch {
+          // 非共线预检异常不静默放大；若存在未就绪文件交由后续预览/估计处理
+        }
+      }
+    }
     let binding: ExecutionBinding | undefined, receipt: DataChangePreviewReceipt | undefined, previewContext: ManagedRunToolContext | undefined
     let mergePreview: ReturnType<typeof managedMergePreview>
     let referenceDigest: string | undefined
@@ -2112,7 +3718,7 @@ except EngineError as error:
           this.emit({ type: "decision.recorded", threadId: p.threadId, decision: d })
           const note = binding
             ? "用户已确认主规格卡。请直接将此 specId 传给 research_run 执行受管估计并调用 research_deliver 交付。"
-            : "用户已确认主规格卡。请编写单一可复现脚本（如 analysis.py）从 ../inputs/ 读取原始数据并按此规格完成估计，用 save_result 保存主结果 JSON 及 SampleFlow 生成 sample_flow.json，随后调用 research_deliver（必须提供 entrypoint、mainResult 与 method，由后端在干净目录逐字节重跑校验通过后发布正式交付）并调用 research_report 生成标准论文表图。要改设定须先重新提交主规格卡确认。"
+            : "用户已确认主规格卡。若使用不熟悉的 statspai 方法，先调用 research_inspect(action=\"methods\", query=...) 获取精确签名与示例（严禁用 inspect.getsource 翻大段源码）。请编写单一可复现脚本（如 analysis.py）从 ../inputs/ 读取原始数据并按此规格完成估计，用 save_result 保存主结果 JSON 及 SampleFlow 生成 sample_flow.json，随后调用 research_deliver（必须提供 entrypoint、mainResult 与 method，由后端在干净目录逐字节重跑校验通过后发布正式交付）并调用 research_report 生成标准论文表图。交付与出表完成后立即简明中文总结收尾，不再追加额外命令。要改设定须先重新提交主规格卡确认。"
           return result(true, { confirmed: true, specId: d.id, ...(mergePreview ? { mergePreview } : {}), note })
         } catch (error) { return result(false, { confirmed: false, error: redact((error as Error).message) }) }
       }
@@ -2131,7 +3737,12 @@ except EngineError as error:
         : (await this.readThread(threadId)).turns ?? []
       const texts: string[] = []
       for (const t of turns) for (const it of t.items ?? []) if (it.type === "userMessage") texts.push((it.content ?? []).map((c: any) => c.text ?? "").join(""))
-      for (const d of collectEngineDecisions(this.paths, threadId, turnId, [...texts, ...readAnswers(this.paths, threadId)], readThreadInstructions(this.paths, threadId)?.conventionsText ?? "")) this.emit({ type: "decision.recorded", threadId, decision: d })
+      const turnMeta = turnId ? this.readTurnMetaMap()[turnId] : undefined
+      const turnConventionsText = (turnMeta?.conventionsSHA256 ? readConventionSnapshot(turnMeta.conventionsSHA256) : "")
+        || turnMeta?.conventionsText
+        || readThreadInstructions(this.paths, threadId)?.conventionsText
+        || ""
+      for (const d of collectEngineDecisions(this.paths, threadId, turnId, [...texts, ...readAnswers(this.paths, threadId)], turnConventionsText)) this.emit({ type: "decision.recorded", threadId, decision: d })
       this.ledgerSig.set(threadId, sig)
     } catch { /* 账本收集失败不影响研究；交付前还会再收一次 */ }
   }
@@ -2150,6 +3761,7 @@ except EngineError as error:
     if (interaction.kind === "question") {
       const answer = parseAnswerReply(reply, interaction), saved = saveAnswerReceived(this.paths, interaction, p.source, answer.answers, p.nativeQuestions)
       this.observationPending(p, "received", { kind: "question" })
+      if (this.configDirty || this.threadSwitchPending.has(interaction.threadId)) this.refreshThreadUpstream(interaction.threadId)
       this.pending.delete(interactionId); this.waitingChanged(interaction.threadId)
       const gateway: AnswerDispatch["gateway"] = { status: "failed", result: null, confirmedSpecId: null }, write: AnswerDispatch["rpc"] = { status: "not_attempted", nativeAck: "unknown" }
       const current = () => this.rpc === p.rpc && (!p.isCurrent || p.isCurrent())
@@ -2186,8 +3798,19 @@ except EngineError as error:
             (err) => {
               if (this.pendingAsync.get(interactionId) === asyncEntry) this.pendingAsync.delete(interactionId)
               if (!current() || ac.signal.aborted) return
+              const errMsg = redact(err instanceof Error ? err.message : "处理失败")
               gateway.status = "failed"
-              gateway.result = { error: redact(err instanceof Error ? err.message : "处理失败") }
+              gateway.result = { error: errMsg }
+              try {
+                if (p.method === "item/tool/call") {
+                  this.observedToolResponse(p.rpc, { id: p.rpcId, method: p.method, params: { threadId: interaction.threadId, turnId: p.source.turnId, tool: p.source.tool } }, { contentItems: [{ type: "inputText", text: errMsg }], success: false })
+                } else {
+                  p.rpc.respond(p.rpcId, { contentItems: [{ type: "inputText", text: errMsg }], success: false })
+                }
+                write.status = "written"
+              } catch {
+                write.status = current() ? "failed" : "not_attempted"
+              }
               try { saveAnswerDispatch(this.paths, saved, gateway, write) } catch {}
               this.observationPending(p, "dispatch", { kind: "question", status: write.status })
             },
@@ -2224,9 +3847,15 @@ except EngineError as error:
       if (failure) throw failure
       return
     } else {
-      if (reply.kind !== "decision") throw new Error("该请求需要批准或拒绝")
+      if (reply.kind !== "decision" || typeof reply.approve !== "boolean") throw new Error("该请求需要批准或拒绝")
+      if (reply.scope !== undefined && reply.scope !== "once" && reply.scope !== "session") throw new Error("审批范围无效")
       this.observationPending(p, "decision", { kind: interaction.kind, choice: reply.approve ? "approve" : "refuse" })
-      if (interaction.kind === "permissions") result = { permissions: reply.approve ? JSON.parse(interaction.detail) : {}, scope: "turn" }
+      if (this.configDirty || this.threadSwitchPending.has(interaction.threadId)) this.refreshThreadUpstream(interaction.threadId)
+      if (reply.approve && reply.scope === "session" && interaction.kind === "command" && !interaction.network) {
+        this.sessionAllowedOfflineCommands.add(interaction.threadId)
+      }
+      if (p.method === "mcpServer/elicitation/request") result = { action: reply.approve ? "accept" : "decline", content: reply.approve ? { confirmed: true } : null }
+      else if (interaction.kind === "permissions") result = { permissions: reply.approve ? JSON.parse(interaction.detail) : {}, scope: "turn" }
       else result = { decision: reply.approve ? "accept" : "decline" }
     }
     this.pending.delete(interactionId)

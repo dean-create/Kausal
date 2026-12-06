@@ -630,6 +630,28 @@ def _observed_coef_map(observed: dict[str, Any]) -> dict[str, dict[str, Any]]:
     coefs = observed.get("coefficients")
     if isinstance(coefs, list):
         return {str(entry["term"]): entry for entry in coefs if isinstance(entry, dict) and "term" in entry}
+    if isinstance(coefs, dict):
+        names = coefs.get("names")
+        if isinstance(names, list):
+            est = coefs.get("estimate") or []
+            se = coefs.get("std_error") or []
+            t_vals = coefs.get("t") or []
+            p_vals = coefs.get("p") or []
+            lo_vals = coefs.get("ci_low") or []
+            hi_vals = coefs.get("ci_high") or []
+            out: dict[str, dict[str, Any]] = {}
+            for idx, name in enumerate(names):
+                key = str(name)
+                out[key] = {
+                    "term": key,
+                    "estimate": est[idx] if idx < len(est) else None,
+                    "stdError": se[idx] if idx < len(se) else None,
+                    "statistic": t_vals[idx] if idx < len(t_vals) else None,
+                    "pValue": p_vals[idx] if idx < len(p_vals) else None,
+                    "confLow": lo_vals[idx] if idx < len(lo_vals) else None,
+                    "confHigh": hi_vals[idx] if idx < len(hi_vals) else None,
+                }
+            return out
     return {}
 
 
@@ -836,13 +858,36 @@ def verify_did_static(
     dep = spec.get("dependentVar")
     group_var = spec.get("groupVar")
     post_var = spec.get("postVar")
-    cov_type = str(spec.get("covariance", observed.get("covariance", "HC1")))
+    is_v2 = isinstance(observed, dict) and observed.get("schema_version") == 2
+    if "covariance" in spec:
+        cov_type = str(spec["covariance"])
+    elif "covariance" in observed:
+        cov_type = str(observed["covariance"])
+    elif is_v2:
+        raw_vcov = str((observed.get("vcov") or {}).get("type") or "HC1").strip().lower()
+        if raw_vcov in ("iid", "unadjusted", "nonrobust"):
+            cov_type = "iid"
+        elif raw_vcov in ("hc2",):
+            cov_type = "HC2"
+        elif raw_vcov in ("hc3",):
+            cov_type = "HC3"
+        else:
+            cov_type = "HC1"
+    else:
+        cov_type = "HC1"
     if not all(type(v) is str and bool(v.strip()) for v in (dep, group_var, post_var)):
         _invalid("spec.did_static")
     covs = _str_list(spec, "covariates", "spec.did_static.covariates")
 
-    base_fit = _fit_did_static(frame, dep, group_var, post_var, covs, cov_type, policy)
-    report["items"].append(_item("physical_count", "identity", len(frame), observed.get("rowsUsed"), policy))
+    obs_rows = observed.get("nobs") if is_v2 else observed.get("rowsUsed")
+    role_cols = list(dict.fromkeys([dep, group_var, post_var, *covs]))
+    if len(frame) != obs_rows and type(obs_rows) is int and obs_rows > 0:
+        fit_frame = frame.dropna(subset=role_cols).reset_index(drop=True)
+    else:
+        fit_frame = frame
+
+    base_fit = _fit_did_static(fit_frame, dep, group_var, post_var, covs, cov_type, policy)
+    report["items"].append(_item("physical_count", "identity", len(fit_frame), obs_rows, policy))
     report["items"].append(_item("did_four_cells", "identity", 4, base_fit["n_cells"], policy))
     if not base_fit["cells_ok"]:
         report["diagnostics"].append(_diagnostic(
@@ -884,6 +929,8 @@ def verify_did_static(
     obs_map = _observed_coef_map(observed)
     for idx, term in enumerate(terms):
         obs_entry = obs_map.get(term)
+        if obs_entry is None and term == "Intercept":
+            obs_entry = obs_map.get("const")
         entry = obs_entry if isinstance(obs_entry, dict) else {}
         miss_reason = "observed_coefficient_missing" if obs_entry is None else None
         t_val = None if t_vals is None else float(t_vals[idx])
@@ -899,9 +946,9 @@ def verify_did_static(
 
     def _eval_invariant(check: str) -> dict[str, Any]:
         if check == "row_permutation":
-            private = _reverse_rows(frame)
+            private = _reverse_rows(fit_frame)
         elif check == "irrelevant_column":
-            private = _add_irrelevant_column(frame)
+            private = _add_irrelevant_column(fit_frame)
         else:
             return _item(check, "invariant", None, None, policy, status="not_applicable", reason="invariant_not_applicable_for_did_static")
         var = _fit_did_static(private, dep, group_var, post_var, covs, cov_type, policy)
@@ -1953,12 +2000,33 @@ def verify_iv_2sls(
         _invalid("spec.iv")
     covs = _str_list(spec, "covariates", "spec.iv.covariates")
     instrs = _str_list(spec, "instrumentVars", "spec.iv.instrumentVars", required=True, min_len=1)
-    cov_type = spec.get("covariance", observed.get("covariance", "robust"))
+    is_v2 = isinstance(observed, dict) and observed.get("schema_version") == 2
+    if "covariance" in spec:
+        cov_type = spec["covariance"]
+    elif "covariance" in observed:
+        cov_type = observed["covariance"]
+    elif is_v2:
+        raw_vcov = str((observed.get("vcov") or {}).get("type") or "robust").strip().lower()
+        if raw_vcov in ("unadjusted", "iid", "nonrobust"):
+            cov_type = "unadjusted"
+        elif raw_vcov in ("robust", "hc0", "hc1", "hc2", "hc3", "hetero"):
+            cov_type = "robust"
+        else:
+            cov_type = "robust"
+    else:
+        cov_type = "robust"
     if type(cov_type) is not str or cov_type not in ("robust", "unadjusted"):
         _invalid("spec.iv.covariance")
 
-    base = _fit_iv_2sls(frame, dep, treat, covs, instrs, cov_type, policy)
-    report["items"].append(_item("physical_count", "identity", base["n_obs"], observed.get("rowsUsed"), policy))
+    obs_rows = observed.get("nobs") if is_v2 else observed.get("rowsUsed")
+    role_cols = list(dict.fromkeys([dep, treat, *covs, *instrs]))
+    if len(frame) != obs_rows and type(obs_rows) is int and obs_rows > 0:
+        fit_frame = frame.dropna(subset=role_cols).reset_index(drop=True)
+    else:
+        fit_frame = frame
+
+    base = _fit_iv_2sls(fit_frame, dep, treat, covs, instrs, cov_type, policy)
+    report["items"].append(_item("physical_count", "identity", base["n_obs"], obs_rows, policy))
     report["diagnostics"].append(_diagnostic(
         run_id=source_meta["runId"], sample_set_hash=sample_proof["setHash"], name="iv_rank",
         statistic=float(base["rk_zx"]), df=float(base["k"]), p=None, applicable=True,
@@ -2036,6 +2104,8 @@ def verify_iv_2sls(
         obs_map = _observed_coef_map(observed)
         for idx, term in enumerate(terms):
             obs_entry = obs_map.get(term)
+            if obs_entry is None and term == "const":
+                obs_entry = obs_map.get("Intercept")
             entry = obs_entry if isinstance(obs_entry, dict) else {}
             miss_reason = "observed_coefficient_missing" if obs_entry is None else None
             stat_reason = miss_reason or ("insufficient_residual_df" if base["n_obs"] <= base["k"] else "statistic_unavailable")
@@ -2045,10 +2115,16 @@ def verify_iv_2sls(
             report["items"].append(_item(f"p:{term}", "inference", float(p_val[idx]), entry.get("pValue"), policy, reason=stat_reason if not math.isfinite(float(p_val[idx])) else miss_reason))
             report["items"].append(_item(f"ci_low:{term}", "inference", float(ci_low[idx]), entry.get("confLow"), policy, reason=miss_reason))
             report["items"].append(_item(f"ci_high:{term}", "inference", float(ci_high[idx]), entry.get("confHigh"), policy, reason=miss_reason))
-        report["items"].append(_item("first_stage_stat", "inference", fs_stat, observed.get("firstStageStatistic"), policy, reason=fs_reason))
-        report["items"].append(_item("first_stage_p", "inference", fs_p, observed.get("firstStagePValue"), policy, reason=fs_reason))
-        report["items"].append(_item("first_stage_partial_r2", "inference", partial_r2, observed.get("firstStagePartialRSquared"), policy))
-        report["items"].append(_item("first_stage_dist", "identity", fs_dist, observed.get("firstStageStatisticDistribution"), policy, reason=fs_reason))
+        if is_v2 and "firstStageStatistic" not in observed:
+            report["items"].append(_item("first_stage_stat", "inference", fs_stat, None, policy, status="not_applicable", comparable=False, reason="observed_first_stage_not_in_main_result"))
+            report["items"].append(_item("first_stage_p", "inference", fs_p, None, policy, status="not_applicable", comparable=False, reason="observed_first_stage_not_in_main_result"))
+            report["items"].append(_item("first_stage_partial_r2", "inference", partial_r2, None, policy, status="not_applicable", comparable=False, reason="observed_first_stage_not_in_main_result"))
+            report["items"].append(_item("first_stage_dist", "identity", fs_dist, None, policy, status="not_applicable", comparable=False, reason="observed_first_stage_not_in_main_result"))
+        else:
+            report["items"].append(_item("first_stage_stat", "inference", fs_stat, observed.get("firstStageStatistic"), policy, reason=fs_reason))
+            report["items"].append(_item("first_stage_p", "inference", fs_p, observed.get("firstStagePValue"), policy, reason=fs_reason))
+            report["items"].append(_item("first_stage_partial_r2", "inference", partial_r2, observed.get("firstStagePartialRSquared"), policy))
+            report["items"].append(_item("first_stage_dist", "identity", fs_dist, observed.get("firstStageStatisticDistribution"), policy, reason=fs_reason))
         durbin_ok = durbin_stat is not None and durbin_p is not None
         durbin_reason = None if durbin_ok else ("insufficient_residual_df" if base["n_obs"] <= max(base["m"], base["struct_k"]) else "statistic_unavailable")
         report["diagnostics"].append(_diagnostic(
@@ -2060,11 +2136,11 @@ def verify_iv_2sls(
     def _eval_invariant(check: str) -> dict[str, Any]:
         factor = None
         if check == "row_permutation":
-            private = _reverse_rows(frame)
+            private = _reverse_rows(fit_frame)
         elif check == "irrelevant_column":
-            private = _add_irrelevant_column(frame)
+            private = _add_irrelevant_column(fit_frame)
         elif check == "ols_scale":
-            private = _scale_column(frame, treat, _UNIT_SCALE)
+            private = _scale_column(fit_frame, treat, _UNIT_SCALE)
             if private is None:
                 return _item(check, "invariant", None, None, policy, status="not_applicable", reason="scale_not_finite_or_degenerate")
             factor = np.ones(len(beta), dtype=float)

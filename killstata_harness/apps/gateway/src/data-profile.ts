@@ -1,6 +1,6 @@
 // 只缓存当前派生体检任务；研究、线程和权限仍由原 Worker/Codex 负责。
 import { createHash, randomUUID } from "node:crypto"
-import { closeSync, createReadStream, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
+import { closeSync, createReadStream, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
 import { isSecureFileStat, SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
@@ -8,7 +8,7 @@ import type { DataProfile, DataProfileBinding, DataProfileFailureCode, DataProfi
 import type { DataProfileSuspicionCode } from "../../../packages/contract/src/data-profile"
 import { isDataProfileObservedNumber, isDataProfileValue, isDataProfilePrecision } from "../../../packages/contract/src"
 import { paths } from "./config"
-import { needsConfirmation, readState, specPath } from "./inputs-read"
+import { needsConfirmation, readState, specPath, waitForProfile } from "./inputs-read"
 import type { ExecResult } from "./repro"
 import type { WorkspacePaths } from "./workspaces"
 
@@ -79,9 +79,24 @@ async function fileHash(file: string) {
   } finally { if (fd !== undefined) closeSync(fd) }
 }
 function calculatorFingerprint() {
-  const files = ["src/killstata_econometrics_engine/data_profile.py", "src/killstata_econometrics_engine/tables.py", "src/killstata_econometrics_engine/research_identity.py", "src/killstata_econometrics_engine/protocol.py", "requirements.lock", "pyproject.toml"]
+  const files = [
+    "src/killstata_econometrics_engine/data_profile.py",
+    "src/killstata_econometrics_engine/tables.py",
+    "src/killstata_econometrics_engine/research_identity.py",
+    "src/killstata_econometrics_engine/protocol.py",
+    "requirements.lock",
+    "pyproject.toml",
+  ]
+  const optionalFiles = [
+    "src/killstata_econometrics_engine/duckdb_layer.py",
+    "src/killstata_econometrics_engine/reference_anchors.py",
+  ]
   const hasher = createHash("sha256").update("KillStata.data-profile-calculator.v1\0").update(realpathSync(paths.python))
   for (const file of files) hasher.update(file).update("\0").update(readFileSync(path.join(paths.engine, file)))
+  for (const file of optionalFiles) {
+    const full = path.join(paths.engine, file)
+    hasher.update(file).update("\0").update(existsSync(full) ? readFileSync(full) : "absent")
+  }
   return hasher.digest("hex")
 }
 function finiteJSON(value: any, depth = 0): boolean {
@@ -96,9 +111,43 @@ function stringSummary(values: any, summary: any, limit: number) {
 }
 const value = isDataProfileValue
 
+const OPTIONAL_PROFILE_FIELDS = ["format", "encoding", "hasValueLabels", "variableLabels", "valueLabels", "duckdbBacked", "dynamicTraits"]
+function validDynamicTraits(d: any): boolean {
+  if (!obj(d)) return false
+  const topKeys = ["staggeredTreatment", "clusterCandidates", "dependentCandidates", "collinearPairs"]
+  if (Object.keys(d).some(k => !topKeys.includes(k))) return false
+  if (d.staggeredTreatment !== undefined && d.staggeredTreatment !== null) {
+    const s = d.staggeredTreatment
+    const sKeys = ["treatmentColumn", "entityColumn", "timeColumn", "cohortCount", "treatedUnits", "neverTreatedUnits", "cohorts"]
+    if (!obj(s) || sKeys.some(k => !Object.hasOwn(s, k)) || Object.keys(s).length !== sKeys.length) return false
+    if (typeof s.treatmentColumn !== "string" || !s.treatmentColumn || typeof s.entityColumn !== "string" || !s.entityColumn || typeof s.timeColumn !== "string" || !s.timeColumn) return false
+    if (!integer(s.cohortCount) || s.cohortCount < 2 || !integer(s.treatedUnits) || !integer(s.neverTreatedUnits)) return false
+    if (!Array.isArray(s.cohorts) || s.cohorts.length > 20 || !s.cohorts.every((c: any) => (typeof c === "number" && Number.isFinite(c)) || (typeof c === "string" && c.length <= 64))) return false
+  }
+  if (d.clusterCandidates !== undefined) {
+    if (!Array.isArray(d.clusterCandidates) || d.clusterCandidates.length > 20 || !d.clusterCandidates.every((c: any) => obj(c) && Object.keys(c).length === 2 && typeof c.column === "string" && c.column.length > 0 && integer(c.distinctCount) && c.distinctCount >= 2)) return false
+  }
+  if (d.dependentCandidates !== undefined) {
+    const depKeys = ["column", "isBinary", "nonNegative", "zeroShare", "zeroInflated", "leftCensoredAtZero"]
+    if (!Array.isArray(d.dependentCandidates) || d.dependentCandidates.length > 40 || !d.dependentCandidates.every((c: any) => obj(c) && depKeys.every(k => Object.hasOwn(c, k)) && Object.keys(c).length === depKeys.length && typeof c.column === "string" && c.column.length > 0 && typeof c.isBinary === "boolean" && typeof c.nonNegative === "boolean" && typeof c.zeroShare === "number" && Number.isFinite(c.zeroShare) && c.zeroShare >= 0 && c.zeroShare <= 1 && typeof c.zeroInflated === "boolean" && typeof c.leftCensoredAtZero === "boolean")) return false
+  }
+  if (d.collinearPairs !== undefined) {
+    const colKeys = ["colA", "colB", "r"]
+    if (!Array.isArray(d.collinearPairs) || d.collinearPairs.length > 20 || !d.collinearPairs.every((c: any) => obj(c) && colKeys.every(k => Object.hasOwn(c, k)) && Object.keys(c).length === colKeys.length && typeof c.colA === "string" && c.colA.length > 0 && typeof c.colB === "string" && c.colB.length > 0 && typeof c.r === "number" && Number.isFinite(c.r) && c.r >= -1 && c.r <= 1)) return false
+  }
+  return true
+}
 function validProfile(p: any, binding: DataProfileBinding) {
-  const fields = ["schema", "version", "inputSHA256", "readSpecHash", "effectiveReadSpec", "calculator", "evidence", "table", "scope", ...SECTIONS, "readDiagnostics"]
-  if (!obj(p) || Object.keys(p).length !== fields.length || Object.keys(p).some(k => !fields.includes(k))) return false
+  const required = ["schema", "version", "inputSHA256", "readSpecHash", "effectiveReadSpec", "calculator", "evidence", "table", "scope", ...SECTIONS, "readDiagnostics"]
+  const allowed = [...required, ...OPTIONAL_PROFILE_FIELDS]
+  if (!obj(p) || !required.every(k => Object.hasOwn(p, k)) || Object.keys(p).some(k => !allowed.includes(k))) return false
+  if (p.format !== undefined && (typeof p.format !== "string" || !p.format)) return false
+  if (p.encoding !== undefined && p.encoding !== null && (typeof p.encoding !== "string" || !p.encoding)) return false
+  if (p.hasValueLabels !== undefined && typeof p.hasValueLabels !== "boolean") return false
+  if (p.variableLabels !== undefined && (!obj(p.variableLabels) || !Object.values(p.variableLabels).every(v => typeof v === "string"))) return false
+  if (p.valueLabels !== undefined && (!obj(p.valueLabels) || !Object.values(p.valueLabels).every(v => obj(v) && Object.values(v).every(lbl => typeof lbl === "string")))) return false
+  if (p.duckdbBacked !== undefined && typeof p.duckdbBacked !== "boolean") return false
+  if (p.dynamicTraits !== undefined && !validDynamicTraits(p.dynamicTraits)) return false
   if (!obj(p) || !finiteJSON(p) || p.schema !== "killstata_data_profile" || p.version !== 2 || p.inputSHA256 !== binding.inputSHA256 || typeof p.readSpecHash !== "string" || !SHA.test(p.readSpecHash) || !obj(p.effectiveReadSpec) || !obj(p.calculator) || !["version", "engineVersion", "pythonVersion"].every(k => typeof p.calculator[k] === "string" && p.calculator[k]) || !obj(p.calculator.libraries) || !Object.values(p.calculator.libraries).every(v => typeof v === "string") || !obj(p.calculator.policy) || !integer(p.calculator.policy.maxRows) || p.calculator.policy.maxRows < 1) return false
   if (!obj(p.evidence) || p.evidence.computation !== "owned_reader_call" || p.evidence.sourceAuthentication !== "unverified" || !obj(p.table) || !["rows", "columns", "droppedEmptyRows"].every(k => integer(p.table[k])) || !obj(p.scope)) return false
   const n = p.scope.observedRows, total = p.table.rows
@@ -166,8 +215,33 @@ function publishReceipt(w: WorkspacePaths, workspaceId: string, name: string, va
   directory(parent)
   if (existsSync(target)) { const previous = lstatSync(target); if (!isSecureFileStat(previous, 0o600, { singleLink: false })) throw unavailable() }
   const temporary = path.join(parent, `.profile-${randomUUID()}.tmp`)
+  let primaryError: unknown
+  let failed = false
   try { writeFileSync(temporary, JSON.stringify(value) + "\n", { flag: "wx", mode: 0o600 }); directory(parent); renameSync(temporary, target) }
-  finally { try { unlinkSync(temporary) } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error } }
+  catch (error) { failed = true; primaryError = error }
+  try { unlinkSync(temporary) } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT" && !failed) throw error }
+  if (failed) throw primaryError
+}
+
+const SUPPORTED_PROFILE_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq"])
+function hasExcelMagicBytes(filePath: string): boolean {
+  let fd: number | undefined
+  try {
+    fd = openSync(filePath, SAFE_READ_OPEN_FLAGS)
+    const info = fstatSync(fd)
+    if (!info.isFile()) return false
+    const buf = Buffer.alloc(64)
+    const n = readSync(fd, buf, 0, buf.length, 0)
+    if (n < 4) return false
+    if (buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) return true
+    if (n >= 8 && buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0 && buf[4] === 0xa1 && buf[5] === 0xb1 && buf[6] === 0x1a && buf[7] === 0xe1) return true
+    const head = buf.subarray(0, n).toString("utf8").replace(/^\uFEFF/, "").trimStart().toLowerCase()
+    return head.startsWith("<?xml")
+  } catch {
+    return false
+  } finally {
+    if (fd !== undefined) closeSync(fd)
+  }
 }
 
 export class DataProfileManager {
@@ -220,13 +294,32 @@ export class DataProfileManager {
   }
   async get(workspaceId: string, w: WorkspacePaths, rawName: string, query: URLSearchParams, execute: Executor): Promise<DataProfileResponse> {
     const request = selection(query), name = nameOf(rawName)
-    if (![".csv", ".tsv", ".xlsx", ".xlsm", ".xls"].includes(path.extname(name).toLowerCase())) throw new DataProfileRequestError(415, "unsupported_input", "该格式暂不支持数据体检。")
+    if (!SUPPORTED_PROFILE_EXTS.has(path.extname(name).toLowerCase())) throw new DataProfileRequestError(415, "unsupported_input", "该格式暂不支持数据体检。")
     const key = JSON.stringify([workspaceId, name])
     let job = this.jobs.get(key)
     if (request.jobId && (!job || job.id !== request.jobId)) throw stale()
     this.preparing.set(workspaceId, (this.preparing.get(workspaceId) ?? 0) + 1)
     try {
       const calculator = (this.options.calculatorFingerprint ?? calculatorFingerprint)()
+      if (needsConfirmation(name)) {
+        const inputPath = path.join(w.inputs, name)
+        const initialState = readState(w, name)
+        if ((!initialState || initialState.status === "profiling") && !hasExcelMagicBytes(inputPath)) {
+          await waitForProfile(w, name)
+        }
+        if (readState(w, name)?.status === "failed") {
+          const inputSHA256 = await fileHash(inputPath)
+          return {
+            schema: "killstata_data_profile_response",
+            version: 1,
+            jobId: randomUUID(),
+            binding: { workspaceId, inputName: name, inputSHA256, confirmationSHA256: null, calculatorFingerprint: calculator, readSpecHash: null },
+            status: "failed",
+            code: "profile_failed",
+            message: messages.profile_failed,
+          }
+        }
+      }
       let captured
       try {
         const currentStamp = this.inputStamp(w, name)
@@ -316,3 +409,48 @@ export class DataProfileManager {
 
 /** 无进程内job也能读既存回执；构造只读实例不会调用get或execute。 */
 export const readExistingDataProfile = (workspaceId: string, w: WorkspacePaths, name: string, options: { calculatorFingerprint?: () => string } = {}) => new DataProfileManager(options).existing(workspaceId, w, name)
+
+/** 同步读取当前工作区内已通过 SHA-256 与格式校验的就绪 DataProfile（供动态验证器与技能路由只读消费；绝不读取原始数据行）。 */
+export function readReadyDataProfileSnapshots(w: WorkspacePaths): Array<{ inputName: string; profile: DataProfile }> {
+  try {
+    directory(w.root); directory(w.codexHome); directory(w.repro); directory(w.inputs)
+    const wsRaw = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes(path.join(w.root, "workspace.json"), 65536)))
+    if (!obj(wsRaw) || typeof wsRaw.id !== "string" || !UUID.test(wsRaw.id)) return []
+    const workspaceId = wsRaw.id
+    const receiptDir = path.join(w.codexHome, "harness-data-profiles")
+    if (!optionalStat(receiptDir)) return []
+    directory(receiptDir)
+    const out: Array<{ inputName: string; profile: DataProfile }> = []
+    for (const entry of readdirSync(receiptDir).sort()) {
+      if (!entry.endsWith(".json")) continue
+      try {
+        const receipt = path.join(receiptDir, entry)
+        const rStat = optionalStat(receipt)
+        if (!rStat || !isSecureFileStat(rStat, 0o600, { singleLink: false })) continue
+        const saved = bytes(receipt, 65536)
+        const raw = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(saved))
+        const fields = ["schema", "version", "jobId", "binding", "sha256", "bytes"]
+        const bindingFields = ["workspaceId", "inputName", "inputSHA256", "confirmationSHA256", "calculatorFingerprint", "readSpecHash"]
+        if (!obj(raw) || Object.keys(raw).length !== fields.length || fields.some(k => !Object.hasOwn(raw, k)) || raw.schema !== "killstata_data_profile_receipt" || raw.version !== 1 || typeof raw.jobId !== "string" || !UUID.test(raw.jobId) || typeof raw.sha256 !== "string" || !SHA.test(raw.sha256) || !integer(raw.bytes, MAX_DATA_PROFILE_BYTES)) continue
+        const binding = raw.binding
+        if (!obj(binding) || Object.keys(binding).length !== bindingFields.length || bindingFields.some(k => !Object.hasOwn(binding, k)) || binding.workspaceId !== workspaceId || typeof binding.inputName !== "string" || !binding.inputName || binding.inputName.includes("/") || binding.inputName.includes("\\") || ![binding.inputSHA256, binding.calculatorFingerprint, binding.readSpecHash].every((v: any) => typeof v === "string" && SHA.test(v)) || (binding.confirmationSHA256 !== null && !(typeof binding.confirmationSHA256 === "string" && SHA.test(binding.confirmationSHA256)))) continue
+        const inputStat = optionalStat(path.join(w.inputs, binding.inputName))
+        if (!inputStat || !inputStat.isFile() || inputStat.isSymbolicLink()) continue
+        const folder = path.join(w.repro, "data-profiles", raw.jobId)
+        if (!optionalStat(folder)) continue
+        directory(folder)
+        const file = path.join(folder, "profile.json")
+        const profileBytes = bytes(file, MAX_DATA_PROFILE_BYTES)
+        if (profileBytes.length !== raw.bytes || digest(profileBytes) !== raw.sha256) continue
+        const profile = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(profileBytes))
+        if (!validProfile(profile, binding as DataProfileBinding) || profile.readSpecHash !== binding.readSpecHash) continue
+        out.push({ inputName: binding.inputName, profile: profile as DataProfile })
+      } catch {
+        // 单个损坏或失效回执跳过，避免阻断其他输入或状态查询
+      }
+    }
+    return out
+  } catch {
+    return []
+  }
+}

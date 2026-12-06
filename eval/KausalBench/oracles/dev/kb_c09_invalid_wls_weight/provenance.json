@@ -1,0 +1,9 @@
+{
+  "generated_at": "2026-11-30T17:38:18.263714+00:00",
+  "case_id": "kb_c09_invalid_wls_weight",
+  "task_kind": "judgment",
+  "rationale": "bad_weight contains negative values; WLS requires strictly positive weights (w_i > 0) for a valid positive-definite weighting matrix.",
+  "inputs": [
+    "invalid_wls_weight.csv"
+  ]
+}

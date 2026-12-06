@@ -1,21 +1,22 @@
 // Gateway 与 Web 之间的公共契约。对话内容以 Codex 为准，这里只定义投影。
 import type { ExecutionBinding, ExecutionPlan } from "./execution-plan"
 export type { DiagnosticsCoverage, DiagnosticsVersions, DiagnosticsCandidateCode, DiagnosticsCandidate, DiagnosticsObservations, DiagnosticsObserved, DiagnosticsCoverageMap, DiagnosticsExport, DiagnosticsView, DiagnosticsExportRequest } from "./diagnostics"
-export type { FeolsExecutionModel, ArFExecutionModel, ExecutionCodeRef, ExecutionScalar, ExecutionPredicate, ExecutionStep, ExecutionPlan, ExecutionBinding } from "./execution-plan"
+export { FEOLS_ENGINE_FAMILY, isMinPackageVersion, isSupportedFeolsEngine } from "./execution-plan"
+export type { FeolsEngineId, FeolsExecutionModel, ArFExecutionModel, ExecutionCodeRef, ExecutionScalar, ExecutionPredicate, ExecutionStep, ExecutionPlan, ExecutionBinding } from "./execution-plan"
 export type { DataDictionaryRole, DataDictionaryBinding, DataDictionaryValues, DataDictionaryColumn, DataDictionaryChange, DataDictionaryRelation, DataDictionarySnapshot, DataDictionaryProposal, DataDictionaryProposalSummary, DataDictionaryProposalsResponse, DataDictionaryConsistencySeverity, DataDictionaryConsistencyIssueCode, DataDictionaryConsistencyIssue, DataDictionaryMemorySuggestion, DataDictionaryResponse } from "./data-dictionary"
-export type { DataProfileJSON, DataProfileSection, DataProfileStringSummary, DataProfileValue, DataProfileColumn, DataProfilePrecision, DataProfileKey, DataProfileTime, DataProfileSuspicionCode, DataProfileSuspicion, DataProfile, DataProfileProjection, DataProfileBinding, DataProfileFailureCode, DataProfileResponse } from "./data-profile"
+export type { DataProfileJSON, DataProfileSection, DataProfileStringSummary, DataProfileValue, DataProfileColumn, DataProfilePrecision, DataProfileKey, DataProfileTime, DataProfileSuspicionCode, DataProfileSuspicion, DataProfileStaggeredTreatment, DataProfileClusterCandidate, DataProfileDependentCandidate, DataProfileCollinearPair, DataProfileDynamicTraits, DataProfile, DataProfileProjection, DataProfileBinding, DataProfileFailureCode, DataProfileResponse } from "./data-profile"
 export { isDataProfileInteger, isDataProfileObservedNumber, isDataProfileValue, isDataProfilePrecision } from "./data-profile"
-export { AR_F_REPORT_FILE_NAMES, REPORT_FILE_NAMES } from "./report"
-export type { ReportFileName, ReportRole, ReportOptions, ReportRequest, ReportRecord } from "./report"
+export { AR_F_REPORT_FILE_NAMES, EVIDENCE_MATRIX_SECTION_KEYS, REPORT_FILE_NAMES, REPORT_PRESETS } from "./report"
+export type { EvidenceMatrix, EvidenceMatrixEntry, EvidenceMatrixEntryInput, EvidenceMatrixExportRequest, EvidenceMatrixPutRequest, EvidenceMatrixReportRecord, EvidenceMatrixSection, EvidenceMatrixSectionKey, ReportFileName, ReportOptions, ReportPreset, ReportRecord, ReportRequest, ReportRole } from "./report"
 export { PORTABLE_REPRODUCTION_FILES } from "./portable-repro"
 export type { PortableReproductionEnvironment, PortableReproductionRun, PortableReportRenderer, PortableReproductionManifest, PortableScriptReproductionManifest } from "./portable-repro"
 export { RESEARCH_STATE_SECTIONS, RESEARCH_WORKFLOW_STAGES } from "./research-state"
-export type { ResearchStateSection, ResearchStateRequest, ResearchStateRef, ResearchStateFact, DataQualityGateStatus, DataQualityGateCheckCode, DataQualityGateCheck, DataQualityGateSummary, ResearchWorkflowStage, PendingValidatorStatus, PendingValidatorKind, PendingValidator, ResearchStateSnapshot, ResearchStateText } from "./research-state"
+export type { ResearchStateSection, ResearchStateRequest, ResearchStateRef, ResearchStateFact, DataQualityGateStatus, DataQualityGateCheckCode, DataQualityGateCheck, DataQualityGateSummary, ResearchWorkflowStage, PendingValidatorStatus, PendingValidatorKind, PendingValidator, DynamicHarnessContextStage, DynamicHarnessTokenBudget, DynamicHarnessActiveRecipe, DynamicHarnessSnapshot, ResearchStateSnapshot, ResearchStateText } from "./research-state"
 export { VERIFICATION_CHECKS } from "./verification"
 export type { VerificationCheck, VerificationStatus, VerificationScope, VerificationValue, VerificationItem, VerificationDiagnostic, VerificationSampleProof, VerificationReport, VerificationRequest, VerificationRecord, VerificationSummary, VerificationCandidate, VerificationCandidates } from "./verification"
 export type { ResearchBranchRequest, ResearchBranchSource, ResearchBranchBasis, ResearchBranchPreview, ResearchBranchCandidate, ResearchBranchCandidates, ResearchBranchRecord, ResearchBranchHistoryEntry, ResearchBranchHistory, ResearchBranchOrigin, ResearchBranchComparisonData, ResearchBranchComparisonRequest, ResearchBranchComparison } from "./research-branch"
-export type { MethodScalar, MethodParameter, MethodPackageDraft, MethodDraftRequest, MethodDraftCandidate, MethodDraftPreview, MethodPackageSaveRequest, MethodPackageVersion, MethodPackageQualification, MethodPackageSummary, MethodPackageSelection, MethodPackageSelectionRequest, MethodMaterialization, ResearchMethodsRequest, ResearchMethodsSearch, ResearchMethodsRead, MethodCheckRequest, MethodCheckRecord, MethodChecksResponse, SharedMethodBundle, MethodPackageSharePreview, MethodPackageShareRequest } from "./method-package"
-export type WorkspaceInfo = { id: string; name: string; createdAt: number }
+export type { MethodScalar, MethodParameter, MethodPackageDraft, MethodDraftRequest, MethodDraftCandidate, MethodDraftPreview, MethodScaffoldRequest, MethodDraftScaffoldResult, MethodPackageSaveRequest, MethodPackageVersion, MethodPackageQualification, MethodPackageSummary, MethodPackageSelection, MethodPackageSelectionRequest, MethodMaterialization, ResearchMethodsRequest, ResearchMethodsSearch, ResearchMethodsRead, MethodCheckRequest, MethodCheckRecord, MethodChecksResponse, SharedMethodBundle, MethodPackageSharePreview, MethodPackageShareRequest } from "./method-package"
+export type WorkspaceInfo = { id: string; name: string; createdAt: number; sourceDir?: string }
 /** 上游模型协议：OpenAI Chat Completions 或 Anthropic Messages。 */
 export type ModelProtocol = "openai-completions" | "anthropic-messages"
 /** 内置厂商分类：官方直连或算力与聚合。 */
@@ -47,10 +48,169 @@ export type CapabilityProbeTarget = { availability: "available"; bindingId: stri
 export type CapabilityProbeView = { target: CapabilityProbeTarget; snapshot: CapabilitySnapshot | null; running: boolean; activeCheck: CapabilityName | null; usage: { knownTokens: number; unknownRequests: number } | null }
 export type ThreadProfile = "free" | "managed"
 export type ThreadSummary = { id: string; title: string; updatedAt: number; forkedFrom?: string; profile?: ThreadProfile }
-/** Excel 输入的读取状态：解析中 → 待确认 → 已确认（解析失败单列）。未确认时后端拒绝开始研究。 */
-export type InputReadState = { status: "profiling" | "needs_confirmation" | "confirmed" | "failed"; error?: string; warnings?: number; sheet?: string }
+export type ForkThreadRequest = {
+  lastTurnId?: string | null
+  beforeTurnId?: string
+  editPrompt?: string
+  images?: string[]
+}
+export type ForkThreadResponse = {
+  id: string
+  editPrompt?: string
+  images?: string[]
+  truncatedBeforeTurn1?: boolean
+}
+export type WorkspaceSearchMatchKind = "workspace_name" | "thread_title" | "user_message" | "agent_message"
+export type WorkspaceSearchHit = {
+  workspaceId: string
+  workspaceName: string
+  threadId: string | null
+  threadTitle: string | null
+  matchKind: WorkspaceSearchMatchKind
+  snippet: string
+  updatedAt: number
+}
+export type WorkspaceSearchResponse = {
+  schema: "killstata_workspace_search"
+  version: 1
+  query: string
+  total: number
+  truncated: boolean
+  results: WorkspaceSearchHit[]
+}
+export type StructuredPreviewMergedRange = {
+  ref: string
+  startRow: number
+  endRow: number
+  startCol: number
+  endCol: number
+}
+export type StructuredPreviewExcel = {
+  schema: "killstata_structured_preview"
+  version: 1
+  format: "xlsx" | "xlsm" | "xls"
+  untrusted: true
+  readOnly: true
+  sheets: string[]
+  activeSheet: string
+  merges: string[]
+  mergedRanges: StructuredPreviewMergedRange[]
+  totalRows: number
+  totalCols: number
+  truncated: boolean
+  rows: Array<Array<string | number | boolean | null>>
+}
+export type StructuredPreviewDocxBlock =
+  | { type: "heading"; level: number; text: string }
+  | { type: "paragraph"; text: string }
+  | {
+      type: "table"
+      threeLine: boolean
+      borders: Record<string, string | null>
+      totalRows: number
+      totalCols: number
+      truncated: boolean
+      rows: string[][]
+    }
+export type StructuredPreviewDocx = {
+  schema: "killstata_structured_preview"
+  version: 1
+  format: "docx"
+  untrusted: true
+  readOnly: true
+  blocks: StructuredPreviewDocxBlock[]
+  truncated: boolean
+}
+export type StructuredPreviewPdf = {
+  schema: "killstata_structured_preview"
+  version: 1
+  format: "pdf"
+  untrusted: true
+  readOnly: true
+  pageCount: number
+  metadata: { title?: string; author?: string; subject?: string }
+  pages: Array<{ page: number; text: string }>
+  truncated: boolean
+  inlineUrl: string
+}
+export type StructuredPreviewResponse = StructuredPreviewExcel | StructuredPreviewDocx | StructuredPreviewPdf
+/** 输入文件的读取状态与编码/值标签偏好。Excel 未确认时后端拒绝开始研究。 */
+export type InputReadState = { status: "profiling" | "needs_confirmation" | "confirmed" | "failed"; error?: string; warnings?: number; sheet?: string; encoding?: string; useValueLabels?: boolean }
+export type InputPreviewResponse = {
+  schema: "killstata_input_preview"
+  version: 1
+  path: string
+  format: string
+  encoding: string | null
+  labels: "raw" | "labels"
+  hasValueLabels: boolean
+  duckdbBacked: boolean
+  totalRows: number
+  offset: number
+  limit: number
+  sheet?: string | null
+  sheets?: string[]
+  columns: string[]
+  variableLabels?: Record<string, string>
+  rows: Record<string, unknown>[]
+}
+export type InputReadConfirmRequest = {
+  path: string
+  encoding?: string | null
+  useValueLabels?: boolean
+  sheet?: string
+  headerRow?: number
+  headerRows?: number
+  nameRow?: number
+  namesMode?: "row" | "combine"
+  footerRows?: number
+  textColumns?: string[]
+  textColumnIndexes?: number[]
+}
+export type InputReadConfirmResponse = {
+  ok: true
+  path: string
+  encoding?: string
+  useValueLabels?: boolean
+  read?: InputReadState
+}
+export type ReferenceAnchorItem = {
+  id: string
+  kind: "title" | "heading" | "paragraph" | "table" | "equation" | "definition" | "page"
+  page?: number | null
+  paragraphIndex?: number
+  tableIndex?: number
+  section?: string | null
+  text: string
+  rows?: string[][]
+}
+export type ReferenceAnchorFile = {
+  path: string
+  format: "pdf" | "docx"
+  size: number
+  sha256: string
+  pageCount?: number
+  paragraphCount?: number
+  status: "ready" | "failed"
+  error?: string
+  injectionIndicatorsDetected?: boolean
+  anchors: ReferenceAnchorItem[]
+}
+export type ReferenceAnchorsResponse = {
+  schema: "killstata_reference_anchors"
+  version: 1
+  untrusted: true
+  readOnly: true
+  trust: "untrusted_reference_data"
+  trustLevel?: "untrusted_reference_data"
+  warning: string
+  note: string
+  files: ReferenceAnchorFile[]
+  anchors: (ReferenceAnchorItem & { path: string; format: "pdf" | "docx" })[]
+  truncated?: boolean
+}
 export type FileEntry = { path: string; size: number; modifiedAt: number; read?: InputReadState }
-export type WorkspaceFiles = { inputs: FileEntry[]; outputs: FileEntry[] }
+export type WorkspaceFiles = { inputs: FileEntry[]; outputs: FileEntry[]; sourceDir?: string; sourceFiles?: FileEntry[]; sourceDirs?: string[] }
 export type DeliveryFile = { path: string; size: number; sha256: string; role: "result" | "code" }
 export type ReproStatus = "reproduced" | "mismatch" | "failed" | "not_comparable" | "not_requested"
 export type Reproduction = {
@@ -66,9 +226,32 @@ export type DeliveryVerificationSummary = {
   note: string
 }
 export type DeliveryProvenance = "managed" | "script_reproduced"
+export type CredibilityTier = "L1" | "L2" | "L3"
+export type CredibilityDetails = {
+  oracleId?: string
+  library?: string
+  libraryVersion?: string
+  converged?: boolean
+  rowPermutationPassed?: boolean
+  smokeCheckPassed?: boolean
+  mcStatus?: "not_run" | "running" | "passed" | "failed"
+  mcReps?: number
+  mcSummary?: string
+  checks?: Record<string, boolean>
+}
+export type DeliveryStatspaiInfo = {
+  maxTier: 0 | 1 | 2 | 3
+  functions: string[]
+  unverifiedConfirmed?: boolean
+  notes?: string[]
+}
 export type Delivery = {
   id: string; threadId: string; title: string; summary: string; createdAt: number; files: DeliveryFile[]; verification: "unverified" | "verified"
   verificationSummary?: DeliveryVerificationSummary
+  credibilityTier?: CredibilityTier
+  credibilityLabel?: string
+  credibilityDetails?: CredibilityDetails
+  statspai?: DeliveryStatspaiInfo
   provenance?: DeliveryProvenance
   entrypoint?: string; reproduction: Reproduction; ledger?: DeliveryLedger
   inputs: { path: string; size: number; sha256: string }[]; environment: Record<string, string>
@@ -85,6 +268,7 @@ export type ResultSummary = {
   vcovType: string | null; nobs: number | null; clusters: { variables: string[]; counts: Record<string, number | null> }
   fixedEffects: string[]; terms: ResultTerm[]; termCount: number
   arF?: import("./arci").ArFResult
+  keyStats?: { label: string; value: string }[]
 }
 /** itemId：写出这个结果文件的命令条目（commandExecution）。只有文件修改时间落在该命令的运行时间内才记，对不上就不记（不猜）。 */
 export type SavedResult = { id: string; threadId: string; turnId: string; path: string; modifiedAt: number; summary: ResultSummary; itemId?: string }
@@ -97,7 +281,7 @@ export type DecisionKind = "sample_filter" | "variable_construction" | "missing_
 /** user：用户在界面上确认，或模型引用的用户原话经 Gateway 核对确为用户所说；convention：来自研究约定；model_default：模型自己的默认选择。 */
 export type DecisionBy = "user" | "convention" | "model_default"
 /** 主规格卡：用户确认的“这次要估计什么”。clusterBy 为空表示不聚类，具体口径写在 inference 里（口径由用户定，这里不预设）。 */
-export type MainSpec = { dependent: string; explanatory: string[]; controls: string[]; sample: string; fixedEffects: string[]; clusterBy: string[]; inference: string; identification: string; execution?: ExecutionPlan }
+export type MainSpec = { dependent: string; explanatory: string[]; controls: string[]; sample: string; fixedEffects: string[]; clusterBy: string[]; inference: string; identification: string; estimand?: string; execution?: ExecutionPlan }
 export type LedgerDecision = {
   id: string; threadId: string; turnId?: string; kind: DecisionKind; content: string; basis: string; decidedBy: DecisionBy; impact?: string; at: number
   /** 模型引用的用户原话及核对结果；核对不通过时 decidedBy 降为 model_default。 */
@@ -126,7 +310,7 @@ export type DataChecksSummary = {
 export type MethodSummary = {
   kind: string; label: string; implementation: "library" | "handwritten"; library?: string
   diagnostics: { name: string; required: boolean; present: boolean; file?: string; note: string; recomputed?: boolean }[]
-  validation?: { kind: "recovery" | "crosscheck"; file: string; passed: boolean; summary: string; recomputed?: boolean }[]
+  validation?: { kind: "recovery" | "crosscheck" | "smoke"; file: string; passed: boolean; summary: string; recomputed?: boolean }[]
   strictness: "flag" | "refuse"
 }
 /** 证据清单的一行：present=有，absent=没有，not_applicable=这种情形不适用。后端只能检查“有没有”，检查不了“做得对不对”。 */
@@ -159,7 +343,7 @@ export type Interaction =
   | { id: string; threadId: string; turnId: string; kind: "permissions"; reason?: string; detail: string }
   | { id: string; threadId: string; turnId: string; kind: "question"; questions: InteractionQuestion[] }
 export type InteractionReply =
-  | { kind: "decision"; approve: boolean }
+  | { kind: "decision"; approve: boolean; scope?: "once" | "session" }
   | { kind: "answers"; answers: Record<string, string[]> }
 
 /** null表示来源不能确定该字段，不能补0；缓存是input的子集，不另加进total。 */
@@ -168,6 +352,21 @@ export type UsageTiming = {
   turnId: string; phase: "running" | "waiting" | "ended" | "unknown"
   startedAt: number | null; phaseSince: number | null; activeMs: number | null; waitingMs: number | null; observedAt: number
 }
+export type TurnTelemetry = {
+  turnId: string
+  phase: "running" | "waiting" | "ended" | "unknown"
+  elapsedMs: number | null
+  activeMs: number | null
+  waitingMs: number | null
+  inputTokens: number | null
+  outputTokens: number | null
+  totalTokens: number | null
+  cachedInputTokens: number | null
+  reasoningTokens?: number | null
+  /** true 表示该回合含中断/未结算请求，当前数值为已结算请求的确认下界，不替代严格计费账本。 */
+  partial?: boolean
+  source: "provider_reported" | "unknown"
+}
 /** 统计投影，不是预算账本；Codex上下文重算与真实上游消耗分开。 */
 export type ThreadUsageSnapshot = {
   schema: "killstata_usage_snapshot"; version: 1; threadId: string; revision: number; updatedAt: number
@@ -175,13 +374,36 @@ export type ThreadUsageSnapshot = {
   codexContext: { turnId: string; total: TokenCounts; last: TokenCounts; modelContextWindow: number | null } | null
   consumption: { source: "unknown" | "provider_reported"; turnId: string | null; turn: TokenCounts; cumulative: TokenCounts; complete: boolean }
   timing: UsageTiming | null
+  turns?: TurnTelemetry[]
 }
 export type TurnLimits = { schema: "killstata_turn_limits"; version: 1; tokens: number; commands: number; activeMs: number; repeatErrors: number; memoryMB: number }
+
+export type NoticeCategory =
+  | "insufficient_balance"
+  | "auth_failed"
+  | "rate_limited"
+  | "model_unavailable"
+  | "context_overflow"
+  | "unsupported_image"
+  | "invalid_request"
+  | "network_unreachable"
+  | "upstream_server_error"
+  | "circuit_halted"
+  | "general"
+export type NoticeMeta = {
+  category: NoticeCategory
+  title: string
+  detail?: string
+  providerId?: string
+  providerName?: string
+  model?: string
+  retryable: boolean
+}
 
 /** item 为 Codex ThreadItem 原样透传，Web 按 type 渲染。 */
 export type GatewayEventBody =
   | { type: "turn.started"; threadId: string; turnId: string }
-  | { type: "turn.completed"; threadId: string; turnId: string; status: string; error?: string }
+  | { type: "turn.completed"; threadId: string; turnId: string; status: string; error?: string; errorMeta?: NoticeMeta }
   | { type: "item.started" | "item.completed"; threadId: string; turnId: string; item: any }
   | { type: "item.delta"; threadId: string; turnId: string; itemId: string; kind: "text" | "reasoning" | "output" | "plan"; delta: string }
   | { type: "thread.usage"; threadId: string; turnId?: string; usage: unknown }
@@ -189,7 +411,7 @@ export type GatewayEventBody =
   | { type: "interaction.requested"; interaction: Interaction }
   | { type: "interaction.resolved"; interactionId: string; threadId: string }
   | { type: "delivery.created"; delivery: Delivery }
-  | { type: "notice"; threadId?: string; level: "warning" | "error"; message: string; willRetry?: boolean }
+  | { type: "notice"; threadId?: string; level: "warning" | "error"; message: string; willRetry?: boolean; meta?: NoticeMeta }
   /** 模型用 update_plan 给出或更新的研究计划（每个线程只保留最新一份）。 */
   | { type: "plan.updated"; threadId: string; turnId: string; explanation?: string; plan: PlanStep[] }
   | { type: "result.saved"; result: SavedResult }
@@ -207,7 +429,150 @@ export type GatewayEventBody =
   /** 事件缓冲已不足以补齐：客户端须重新读取线程。 */
   | { type: "resync" }
 export type GatewayEvent = GatewayEventBody & { seq: number }
-export type Health = { ok: true; version: string; model: string; modelName?: string; modelConfigured: boolean; contextWindow?: number | null; reasoningEffort?: ReasoningEffort | null; turnLimits?: TurnLimits }
+export type Health = { ok: true; version: string; provider?: string; model: string; modelName?: string; modelConfigured: boolean; contextWindow?: number | null; reasoningEffort?: ReasoningEffort | null; turnLimits?: TurnLimits }
+
+export type RuntimePackageGroup = "econometrics" | "data" | "document"
+export type RuntimePackageEntry = { name: string; version: string; group: RuntimePackageGroup }
+export type WorkspacePydepsEntry = { name: string; version: string; requestedSpec: string; installedAt: string }
+export type MethodCatalogItem = {
+  id: string
+  label: string
+  required: string[]
+  recommended: string[]
+  source: string
+  family?: string
+  familyLabel?: string
+  tier?: 1 | 2 | 3
+  assumptions?: string[]
+  fn?: string
+}
+export type RuntimeEnvironmentView = {
+  schema: "killstata_runtime_environment"
+  version: 1
+  platform: string
+  arch: string
+  pythonVersion: string | null
+  pythonReady: boolean
+  corePackages: RuntimePackageEntry[]
+  workspaceId: string | null
+  workspacePydeps: WorkspacePydepsEntry[]
+  methodCatalog: MethodCatalogItem[]
+}
 
 export type { ArFInterval, ArFResult } from "./arci"
 export { AR_F_RESULT_MAX_BYTES, parseArFResult, parseArFResultText } from "./arci"
+
+// ---- 技能管理、MCP 接入与对话框斜杠/引用契约 ----
+export type SkillSourceKind = "builtin" | "curated" | "custom" | "github" | "claude" | "codex"
+export type SkillScope = "global" | "workspace"
+export type SkillSummary = {
+  name: string
+  title?: string
+  description: string
+  source: SkillSourceKind
+  scope: SkillScope
+  globalEnabled: boolean
+  workspaceOverride?: boolean | null
+  effectiveEnabled: boolean
+  managedCompatible: boolean
+  originRepo?: string
+  originUrl?: string
+  editable: boolean
+  deletable: boolean
+}
+export type SkillsCatalogView = {
+  schema: "killstata_skills_catalog"
+  version: 1
+  syncExternalDirs: boolean
+  workspaceId: string | null
+  skills: SkillSummary[]
+}
+export type SkillDetailView = SkillSummary & { body: string; files: string[] }
+export type SkillUpsertRequest = {
+  name: string
+  description: string
+  body: string
+  scope?: SkillScope
+  workspaceId?: string
+}
+export type SkillToggleRequest = {
+  enabled: boolean | null
+  scope: SkillScope
+  workspaceId?: string
+}
+export type SkillImportLocalRequest = {
+  scope?: SkillScope
+  workspaceId?: string
+  localPath?: string
+  files?: Array<{ path: string; contentBase64: string }>
+}
+export type SkillImportGithubRequest = {
+  url: string
+  scope?: SkillScope
+  workspaceId?: string
+}
+
+export type McpTransportKind = "stdio" | "http"
+export type McpApprovalMode = "writes" | "approve" | "prompt"
+export type McpConnectionState = "connected" | "connecting" | "failed" | "disabled" | "idle"
+export type McpToolSummary = {
+  name: string
+  title?: string
+  description?: string
+  readOnly?: boolean
+  destructive?: boolean
+}
+export type McpServerView = {
+  id: string
+  name: string
+  transport: McpTransportKind
+  enabled: boolean
+  approvalMode: McpApprovalMode
+  command?: string
+  args?: string[]
+  cwd?: string
+  envKeys?: string[]
+  envMasked?: Record<string, string>
+  url?: string
+  hasBearerToken?: boolean
+  headerKeys?: string[]
+  headersMasked?: Record<string, string>
+  status: McpConnectionState
+  statusError?: string
+  tools: McpToolSummary[]
+  updatedAt: number
+}
+export type McpServersResponse = {
+  schema: "killstata_mcp_servers"
+  version: 1
+  servers: McpServerView[]
+}
+export type McpServerUpsertRequest = {
+  id?: string
+  name: string
+  transport: McpTransportKind
+  enabled?: boolean
+  approvalMode?: McpApprovalMode
+  command?: string
+  args?: string[]
+  cwd?: string
+  env?: Record<string, string>
+  url?: string
+  bearerToken?: string
+  clearBearerToken?: boolean
+  headers?: Record<string, string>
+  keepExistingSecrets?: boolean
+}
+export type McpImportJsonRequest = {
+  jsonText: string
+  approvalMode?: McpApprovalMode
+}
+
+export type TurnSkillRef = { name: string }
+export type TurnMentionRef = {
+  name: string
+  path: string
+  kind: "file" | "dir"
+  scope: "inputs" | "source"
+}
+export type ThreadCompactResponse = { ok: true; threadId: string }

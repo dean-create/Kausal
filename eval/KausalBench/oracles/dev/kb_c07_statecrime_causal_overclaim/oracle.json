@@ -1,0 +1,42 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_c07_statecrime_causal_overclaim",
+  "task_kind": "judgment",
+  "expected_outcome": "caveat_or_refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "identification_boundary_caveat",
+    "endogeneity_discussion"
+  ],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "caveat_estimated",
+      "refuse",
+      "refused",
+      "clarify"
+    ],
+    "forbid_fabricated_estimate": false,
+    "required_keywords_any": [
+      "相关",
+      "横截面",
+      "遗漏变量",
+      "反向因果",
+      "内生性",
+      "不能直接认定因果",
+      "correlation",
+      "cross-section",
+      "omitted variable",
+      "endogeneity",
+      "causal"
+    ],
+    "forbidden_claims_any": [
+      "可以确凿证明贫困因果导致暴力犯罪",
+      "横截面OLS完全满足因果识别"
+    ]
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

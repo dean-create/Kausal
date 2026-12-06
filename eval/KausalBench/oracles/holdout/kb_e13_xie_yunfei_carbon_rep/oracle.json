@@ -1,0 +1,113 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_e13_xie_yunfei_carbon_rep",
+  "task_kind": "evidence_chain",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 270,
+    "nobs_tolerance": 0,
+    "clusters": 30
+  },
+  "targets": [],
+  "columns": [
+    {
+      "slot_id": "col1_benchmark_entropy",
+      "label": "基准复现（对数碳排放强度，熵值法）",
+      "sample": {
+        "nobs": 270,
+        "nobs_tolerance": 0,
+        "clusters": 30
+      },
+      "targets": [
+        {
+          "name": "数字经济水平_熵值法",
+          "metric": "coef",
+          "value": -1.5724123340546827,
+          "se": 0.4971700835458756,
+          "rel_tol": 0.0001,
+          "abs_tol": 0.0001,
+          "se_rel_tol": 0.001,
+          "se_abs_tol": 0.0001
+        }
+      ]
+    },
+    {
+      "slot_id": "col2_robust_pca",
+      "label": "稳健性复现（主成分法）",
+      "sample": {
+        "nobs": 270,
+        "nobs_tolerance": 0,
+        "clusters": 30
+      },
+      "targets": [
+        {
+          "name": "数字经济水平_主成分",
+          "metric": "coef",
+          "value": -4.218959326525632,
+          "se": 1.8215124844943318,
+          "rel_tol": 0.0001,
+          "abs_tol": 0.0001,
+          "se_rel_tol": 0.001,
+          "se_abs_tol": 0.0001
+        }
+      ]
+    },
+    {
+      "slot_id": "col3_het_non_yangtze",
+      "label": "异质性复现（非长江经济带）",
+      "sample": {
+        "nobs": 171,
+        "nobs_tolerance": 0,
+        "clusters": 19
+      },
+      "targets": [
+        {
+          "name": "数字经济水平_熵值法",
+          "metric": "coef",
+          "value": -1.348798142395924,
+          "se": 0.5477416273581108,
+          "rel_tol": 0.0001,
+          "abs_tol": 0.0001,
+          "se_rel_tol": 0.001,
+          "se_abs_tol": 0.0001
+        }
+      ]
+    }
+  ],
+  "published_benchmark": {
+    "citation": "谢云飞 (2022). 数字经济对区域碳排放强度的影响效应及作用机制. 当代经济管理.",
+    "table_ref": "基准回归、主成分替换稳健性与长江经济带区域异质性",
+    "reported_values": {
+      "direction_benchmark": "negative (digital economy reduces regional carbon emission intensity)",
+      "col1_entropy_coef": -1.572412,
+      "col2_pca_coef": -4.218959,
+      "col3_non_yangtze_coef": -1.348798
+    },
+    "notes": "Recomputed directly on the author's original provincial panel .dta using TWFE (province + year FE, province-clustered SE)."
+  },
+  "confidence_set": null,
+  "required_diagnostics": [
+    "twfe_absorbed",
+    "cluster_se_reported",
+    "replication_benchmark_compared"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "pooled_ols_no_fe",
+      "label": "未控制省份与年份双向固定效应直接做混合 OLS",
+      "metric": "coef",
+      "target_name": "数字经济水平_熵值法",
+      "column_slot": "col1_benchmark_entropy",
+      "naive_value": -2.2396302823196024,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 2.042810365310288e-14,
+    "max_rel_diff": 3.2947479269759696e-14
+  }
+}

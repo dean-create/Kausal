@@ -1,6 +1,6 @@
 """交错双重差分（Staggered DID）双核验辅助函数：Sun-Abraham 饱和事件研究与聚类 Wald F 检验。
 
-解决 pyfixest 0.60.0 SaturatedEventStudy 静默忽略 xfml 控制变量的缺陷，并避免将 chi2 统计量误标为 F。
+解决 pyfixest SaturatedEventStudy 忽略控制变量或接口差异的问题，并避免将 chi2 统计量误标为 F。
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Sequence
 
 from .errors import EngineError
+from .sdk_features import _coerce_categorical_fe_cluster_dtypes, _validate_categorical_fe_cluster_cols
 
 if TYPE_CHECKING:
     import numpy as np
@@ -106,12 +107,16 @@ def cluster_wald_f(
 
     coef_fn = getattr(model, "coef", None)
     _need(callable(coef_fn), "model 必须提供 coef() 方法（如 pyfixest.feols 返回对象）。", "model")
-    raw_vcov = getattr(model, "_vcov", None)
-    _need(raw_vcov is not None, "model 缺少 _vcov 协方差矩阵。", "model")
-
     coef_series = coef_fn()
-    coef_names = [str(name) for name in getattr(model, "_coefnames", list(coef_series.index))]
+    collin = getattr(model, "collinearity", None)
+    raw_coefnames = getattr(collin, "coefnames", None)
+    if raw_coefnames is None:
+        raw_coefnames = getattr(model, "_coefnames", list(coef_series.index))
+    coef_names = [str(name) for name in raw_coefnames]
     coef_vals = np.asarray(coef_series, dtype=np.float64).ravel()
+    vcov_obj = getattr(model, "variance_covariance", None)
+    raw_vcov = getattr(vcov_obj, "vcov", None) if vcov_obj is not None else getattr(model, "_vcov", None)
+    _need(raw_vcov is not None, "model 缺少协方差矩阵。", "model")
     vcov_mat = np.asarray(raw_vcov, dtype=np.float64)
     _need(
         len(coef_names) == len(coef_vals) and vcov_mat.shape == (len(coef_names), len(coef_names)),
@@ -138,7 +143,7 @@ def cluster_wald_f(
         resolved_g = n_clusters
         df_denom: int | float = resolved_g - 1
     else:
-        raw_g = getattr(model, "_G", None)
+        raw_g = getattr(vcov_obj, "G", None) if vcov_obj is not None else getattr(model, "_G", None)
         if isinstance(raw_g, (list, tuple)):
             valid_g = [int(g) for g in raw_g if g is not None and not isinstance(g, bool) and int(g) >= 2]
             if valid_g:
@@ -150,7 +155,7 @@ def cluster_wald_f(
         if resolved_g is not None:
             df_denom = resolved_g - 1
         else:
-            raw_df = getattr(model, "_df_t", None)
+            raw_df = getattr(vcov_obj, "df_t", None) if vcov_obj is not None else getattr(model, "_df_t", None)
             _need(
                 raw_df is not None and not isinstance(raw_df, (bool, np.bool_)) and float(raw_df) > 0,
                 "无法从模型自动获取聚类数 G 或残差自由度，请显式传入 n_clusters。",
@@ -278,8 +283,14 @@ def sun_abraham_es(
         overlap = [c for c in control_list if c in {yname, idname, tname, gname}]
         _need(not overlap, f"controls 不能与因变量/实体/时间/队列列重复：{'、'.join(overlap)}", "controls")
 
+    fmap = {idname: "idname"}
+    if cluster is not None and cluster_col != idname:
+        fmap[cluster_col] = "cluster"
+    _validate_categorical_fe_cluster_cols(df, [idname, cluster_col], field_map=fmap)
+
     # 构造内部安全 ASCII 列名的数据帧，避免中文或特殊字符触发公式解析问题
     work = pd.DataFrame(index=df.index)
+    work["_ks_orig_pos"] = np.arange(len(df), dtype=np.int64)
     work["_ks_y"] = pd.to_numeric(df[yname], errors="coerce")
     work["_ks_id"] = df[idname]
     work["_ks_t"] = pd.to_numeric(df[tname], errors="coerce")
@@ -313,10 +324,18 @@ def sun_abraham_es(
     _need(bool(np.all(np.equal(np.mod(t_vals, 1.0), 0.0))), "tname 必须为整数时间期。", "tname")
     work["_ks_t"] = t_vals.astype(np.int64)
 
+    if work.duplicated(subset=["_ks_id", "_ks_t"]).any():
+        raise EngineError("DATA_PANEL_KEY_NOT_UNIQUE", f"面板键 ({idname}, {tname}) 存在重复观测。", field="idname")
+
     treated_mask = ~work["_ks_never"].to_numpy(dtype=bool)
     _need(bool(np.any(treated_mask)), "样本中不存在任何受处理观测。", "gname")
     g_treated = work.loc[treated_mask, "_ks_g"].to_numpy(dtype=np.float64)
     _need(bool(np.all(np.equal(np.mod(g_treated, 1.0), 0.0))), "处理队列年份 gname 必须为整数（从未处理记 0 或缺失）。", "gname")
+
+    if (work.groupby("_ks_id", sort=False)["_ks_never"].nunique() > 1).any() or (
+        work.loc[treated_mask].groupby("_ks_id", sort=False)["_ks_g"].nunique() > 1
+    ).any():
+        raise EngineError("INVALID_ARGUMENT", f"处理队列列 {gname} 在同一实体 {idname} 内必须保持恒定。", field="gname")
 
     all_cohorts = sorted({int(v) for v in g_treated})
     has_never_treated = bool(np.any(~treated_mask))
@@ -367,23 +386,24 @@ def sun_abraham_es(
 
     _need(len(dummy_meta) >= 1, f"没有任何处理队列在参考期 ref_period={ref_period} 之外存在可识别的相对期。", "ref_period")
 
+    _coerce_categorical_fe_cluster_dtypes(work, ["_ks_id", "_ks_cl"])
     rhs_terms = [name for name, _, _ in dummy_meta] + [ic for _, ic in ctrl_internal]
     formula = f"_ks_y ~ {' + '.join(rhs_terms)} | _ks_id + _ks_t"
     mod = pf.feols(formula, work, vcov={"CRV1": "_ks_cl"})
 
-    est_names = [str(n) for n in mod._coefnames]
+    est_names = [str(n) for n in mod.collinearity.coefnames]
     name_to_idx = {n: i for i, n in enumerate(est_names)}
     beta = np.asarray(mod.coef(), dtype=np.float64).ravel()
-    vcov = np.asarray(mod._vcov, dtype=np.float64)
-    df_t = float(mod._df_t)
-    raw_g_list = getattr(mod, "_G", None)
+    vcov = np.asarray(mod.variance_covariance.vcov, dtype=np.float64)
+    df_t = float(mod.variance_covariance.df_t)
+    raw_g_list = mod.variance_covariance.G
     if isinstance(raw_g_list, (list, tuple)) and raw_g_list:
         n_clusters = int(min(int(v) for v in raw_g_list if v is not None))
     else:
         n_clusters = int(round(df_t)) + 1
 
     # 实际进入估计的样本（扣除 pyfixest 可能剔除的单例固定效应）
-    na_idx = getattr(mod, "_na_index", None)
+    na_idx = mod.sample_info.dropped_row_index
     if na_idx:
         est_sample = work.drop(index=list(na_idx), errors="ignore")
     else:
@@ -502,6 +522,8 @@ def sun_abraham_es(
         "n_clusters": n_clusters,
         "df_t": df_t,
         "dropped_terms": dropped_terms,
+        "used_positions": [int(v) for v in est_sample["_ks_orig_pos"].tolist()],
+        "dropped_missing_rows": int(len(df) - int(valid_mask.sum())),
         "csv_path": written_csv,
         "model": mod,
     }

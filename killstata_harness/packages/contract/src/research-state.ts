@@ -36,6 +36,46 @@ export type PendingValidator = {
   label: string
   status: PendingValidatorStatus
   detail: string
+  trigger?: string
+  severity?: "info" | "warning" | "blocker"
+}
+export type DynamicHarnessContextStage = "exploration_cleaning" | "modeling_diagnostics" | "writing_tabulation"
+export type DynamicHarnessTokenBudget = {
+  targetMinTokens: number
+  targetMaxTokens: number
+  estimatedContextTokens: number
+  prunedBytes: number
+  totalPromptChars: number
+  withinHealthyWindow: boolean
+  cumulativeTokens?: number | null
+}
+export type DynamicHarnessActiveRecipe = {
+  packageId: string
+  contentHash: string
+  name: string
+  tags: string[]
+  parameterOverrides?: Record<string, string | number | boolean>
+  grantsExecution: false
+}
+export type DynamicHarnessSnapshot = {
+  schema: "killstata_dynamic_harness"
+  version: 1
+  workspaceId: string
+  threadId: string | null
+  workflowStage: ResearchWorkflowStage
+  contextStage: DynamicHarnessContextStage
+  profile: "free" | "managed"
+  shellAllowed: boolean
+  grantsExecution: false
+  skills: string[]
+  basis: string[]
+  rationale: string
+  prunedSections: string[]
+  injectedSections: string[]
+  tokenBudget: DynamicHarnessTokenBudget
+  pendingValidators: PendingValidator[]
+  activeRecipes: DynamicHarnessActiveRecipe[]
+  triggeredSignals: string[]
 }
 export type ResearchStateSnapshot = {
   schema: "killstata_research_state"; version: 1; workspaceId: string; threadId: string; observedTurnId: string | null

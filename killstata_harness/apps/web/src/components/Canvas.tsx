@@ -1,12 +1,15 @@
-import { CircleHelp, Download, Eye, FileSpreadsheet, FileText, FolderOpen, Image as ImageIcon, Maximize2, Minimize2, PackageOpen, ShieldAlert, UserCheck, X } from "lucide-react"
+import { AtSign, ChevronDown, ChevronRight, CircleHelp, Download, Eye, FileSpreadsheet, FileText, Folder, FolderOpen, Image as ImageIcon, Maximize2, Minimize2, PackageOpen, ShieldAlert, Table2, UserCheck, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import type { Delivery, FileEntry, LedgerDecision } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
 import { tidyPaths } from "../hygiene"
 import { tr, useLang } from "../prefs"
-import { setCanvasTab, setPreview, useStore, type CanvasTab, type PreviewTarget } from "../store"
-import { CrossCheckBadge, deliveryReproBadge, REPRO } from "./Items"
+import { insertFileMention, setCanvasTab, setPreview, stageSourceFile, useStore, type CanvasTab, type PreviewTarget } from "../store"
+import { DynamicHarnessCard } from "./DynamicHarnessCard"
+import { EvidenceMatrixPanel } from "./EvidenceMatrixPanel"
+import { CredibilityBadge, CrossCheckBadge, deliveryReproBadge, L3MonteCarloControl, REPRO } from "./Items"
 import { Preview, previewKind } from "./Preview"
+import { ReferenceAnchorsPanel } from "./ReferenceAnchorsPanel"
 import { ResultsCompare } from "./Results"
 import { DataProfileCard } from "./DataProfile"
 import { ReportExport } from "./ReportExport"
@@ -28,6 +31,72 @@ export function isInternalProtocolFile(relPath: string): boolean {
   return false
 }
 
+export type FileTreeFolderNode = {
+  kind: "folder"
+  name: string
+  path: string
+  children: FileTreeNode[]
+  fileCount: number
+}
+export type FileTreeFileNode = {
+  kind: "file"
+  name: string
+  path: string
+  file: FileEntry
+}
+export type FileTreeNode = FileTreeFolderNode | FileTreeFileNode
+
+/** 将工作目录相对路径列表组装为按文件夹分组、文件夹优先的可折叠目录树。 */
+export function buildFileTree(files: readonly FileEntry[]): FileTreeNode[] {
+  type MutableFolder = {
+    name: string
+    path: string
+    folders: Map<string, MutableFolder>
+    files: FileTreeFileNode[]
+  }
+  const root: MutableFolder = { name: "", path: "", folders: new Map(), files: [] }
+  for (const file of files) {
+    const normalized = file.path.replaceAll("\\", "/").replace(/^\/+/, "").replace(/\/+/g, "/")
+    if (!normalized) continue
+    const segments = normalized.split("/").filter(Boolean)
+    if (segments.length === 0) continue
+    let current = root
+    for (let i = 0; i < segments.length - 1; i++) {
+      const seg = segments[i]!
+      const nextPath = current.path ? `${current.path}/${seg}` : seg
+      let child = current.folders.get(seg)
+      if (!child) {
+        child = { name: seg, path: nextPath, folders: new Map(), files: [] }
+        current.folders.set(seg, child)
+      }
+      current = child
+    }
+    const fileName = segments[segments.length - 1]!
+    current.files.push({ kind: "file", name: fileName, path: file.path, file })
+  }
+
+  const finalize = (folder: MutableFolder): { nodes: FileTreeNode[]; count: number } => {
+    const folderNodes: FileTreeFolderNode[] = []
+    let count = folder.files.length
+    const sortedFolders = [...folder.folders.values()].sort((a, b) => a.name.localeCompare(b.name))
+    for (const sub of sortedFolders) {
+      const built = finalize(sub)
+      count += built.count
+      folderNodes.push({
+        kind: "folder",
+        name: sub.name,
+        path: sub.path,
+        children: built.nodes,
+        fileCount: built.count,
+      })
+    }
+    const sortedFiles = [...folder.files].sort((a, b) => a.name.localeCompare(b.name))
+    return { nodes: [...folderNodes, ...sortedFiles], count }
+  }
+
+  return finalize(root).nodes
+}
+
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`)
 
 function formatShortTime(ts?: number): string | null {
@@ -40,7 +109,7 @@ function formatShortTime(ts?: number): string | null {
 
 function Row({ path, bytes, modifiedAt, onOpen, href }: { path: string; bytes: number; modifiedAt?: number; onOpen?: () => void; href?: string }) {
   const canPreview = !!onOpen && previewKind(path) !== null
-  const Icon = previewKind(path) === "image" ? ImageIcon : /\.(csv|tsv|xlsx?|dta|parquet)$/i.test(path) ? FileSpreadsheet : FileText
+  const Icon = previewKind(path) === "image" ? ImageIcon : /\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq)$/i.test(path) ? FileSpreadsheet : FileText
   const mtime = formatShortTime(modifiedAt)
   return (
     <div className="group flex items-center gap-1 rounded-md px-2 py-1.5 text-[13px] hover:bg-hover">
@@ -67,6 +136,7 @@ function LedgerRow({ d }: { d: LedgerDecision }) {
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
         <span className="rounded bg-hover px-1.5 py-px font-medium text-soft">{KIND_LABEL[d.kind]}</span>
         <span className={`inline-flex items-center gap-1 rounded px-1.5 py-px font-medium ${model ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok"}`}>{model ? <ShieldAlert size={11} /> : <UserCheck size={11} />}{BY_LABEL[d.decidedBy]}</span>
+        {d.spec?.estimand ? <span className="rounded-full border border-accent/30 bg-accent-soft px-2 py-px font-mono text-[10.5px] font-medium text-accent">目标估计量：{tidyPaths(d.spec.estimand)}</span> : null}
         {d.claimed && !d.claimed.verified ? <span className="text-mute">模型称用户说过，但对不上原话</span> : null}
       </div>
       <p className="mt-1 font-medium break-words">{tidyPaths(d.content)}</p>
@@ -121,32 +191,64 @@ export function DeliveryPanelCard({ ws, d, staticView }: { ws: string; d: Delive
       {d.summary ? <p className="leading-relaxed text-soft">{tidyPaths(d.summary)}</p> : null}
       <div className="-mx-1">{results.map(row)}</div>
       {code.length ? <><p className="px-1 text-[11px] font-medium text-mute">复现程序</p><div className="-mx-1">{code.map(row)}</div></> : null}
-      <div className="space-y-1 rounded-lg border border-line bg-card p-2 text-soft">
-        <p className="font-medium text-ink">复现校验 · {r.label}（结论未经独立核验）</p>
-        <p className="break-words">{tidyPaths(d.reproduction.reason)}</p>
-        {d.reproduction.files.map((f) => <p key={f.path} className="font-mono">{f.path}：{{ match: "一致", mismatch: "不一致", missing: "缺失", unchecked: "未比较" }[f.result]}</p>)}
-        {d.reproduction.stderrTail ? <pre tabIndex={0} aria-label="复现错误输出" className="max-h-32 overflow-auto font-mono whitespace-pre-wrap">{tidyPaths(d.reproduction.stderrTail)}</pre> : null}
-        <p className="text-mute">{tidyPaths(d.reproduction.note)}</p>
-      </div>
-      {!staticView && showOuterFold && !reportEmpty && canRepro ? <ReproductionDownload workspaceId={ws} delivery={d} /> : null}
-      {!staticView && !reportEmpty ? (
-        <a href={api.bundleUrl(ws, d.id)} download className="flex items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-medium hover:bg-hover">
-          <PackageOpen size={13} />下载原始交付文件包
-        </a>
-      ) : null}
-      {!staticView ? <RevealDirButton workspaceId={ws} target="deliveries" deliveryId={d.id} fullWidth /> : null}
-      {d.environment?.harnessVersion ? <p className="px-1 text-[11px] text-mute" title="技能、系统提示词和方法诊断表的内容哈希">技能与提示词版本 {d.environment.harnessVersion}</p> : null}
+      <details className="rounded-lg border border-line bg-card px-2.5 py-1.5 text-soft">
+        <summary className="cursor-pointer font-medium text-ink">复现校验与原始文件包 · {r.label}</summary>
+        <div className="mt-2 space-y-1.5 pb-0.5">
+          {d.credibilityDetails ? (
+            <p className="text-[11.5px] leading-relaxed text-soft">
+              {[
+                d.credibilityDetails.library
+                  ? `计算引擎：${d.credibilityDetails.library}${d.credibilityDetails.libraryVersion ? `@${d.credibilityDetails.libraryVersion}` : ""}`
+                  : null,
+                d.credibilityDetails.rowPermutationPassed === true
+                  ? "行顺序打乱不变性核验：已通过"
+                  : d.credibilityDetails.rowPermutationPassed === false
+                    ? "行顺序打乱不变性核验：未通过"
+                    : null,
+              ].filter(Boolean).join(" · ") || (d.credibilityLabel ? tidyPaths(d.credibilityLabel) : "")}
+            </p>
+          ) : null}
+          <p className="break-words">{tidyPaths(d.reproduction.reason)}</p>
+          {d.reproduction.files.length ? (
+            <div className="space-y-0.5 border-t border-line/70 pt-1.5">
+              {d.reproduction.files.map((f) => (
+                <p key={f.path} className="font-mono text-[11.5px]">
+                  {f.path}：{{ match: "一致", mismatch: "不一致", missing: "缺失", unchecked: "未比较" }[f.result]}
+                </p>
+              ))}
+            </div>
+          ) : null}
+          {d.reproduction.stderrTail ? <pre tabIndex={0} aria-label="复现错误输出" className="max-h-32 overflow-auto font-mono whitespace-pre-wrap">{tidyPaths(d.reproduction.stderrTail)}</pre> : null}
+          {d.reproduction.note ? <p className="text-mute">{tidyPaths(d.reproduction.note)}</p> : null}
+          {!staticView && showOuterFold && !reportEmpty && canRepro ? <ReproductionDownload workspaceId={ws} delivery={d} /> : null}
+          {!staticView && !reportEmpty ? (
+            <a href={api.bundleUrl(ws, d.id)} download className="flex items-center justify-center gap-1.5 rounded-lg border border-line bg-sunk/60 px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-hover">
+              <PackageOpen size={13} />下载原始交付文件包
+            </a>
+          ) : null}
+          {!staticView ? <RevealDirButton workspaceId={ws} target="deliveries" deliveryId={d.id} fullWidth /> : null}
+        </div>
+      </details>
     </div>
   )
+  const flow = d.ledger?.sampleFlow
+  const dropFraction = flow && flow.startRows > 0 ? (flow.startRows - flow.finalRows) / flow.startRows : 0
   return (
     <article className="rounded-xl border border-line bg-card p-3.5 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="min-w-0 flex-1 text-[13.5px] leading-snug font-semibold">{d.title}</h3>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${r.cls}`}>{r.label}</span>
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+          <span className={`shrink-0 rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-medium ${r.cls}`}>{r.label}</span>
           <CrossCheckBadge delivery={d} />
+          <CredibilityBadge delivery={d} />
         </div>
       </div>
+      {flow && dropFraction > 0.3 ? (
+        <p className="mt-1.5 inline-flex items-center rounded-full border border-warn/35 bg-warn-soft/60 px-2 py-px text-[11px] font-medium text-warn">
+          样本删减 {(dropFraction * 100).toFixed(1)}%（{flow.startRows} → {flow.finalRows} 行）
+        </p>
+      ) : null}
+      <L3MonteCarloControl delivery={d} staticView={staticView} />
       {alerts.length ? (
         <div role="note" className="mt-2 space-y-0.5 rounded-lg border border-warn/40 bg-warn-soft/70 px-2.5 py-2 text-xs text-warn">
           {alerts.map((msg, i) => <p key={i} className="flex items-start gap-1.5"><ShieldAlert size={13} className="mt-0.5 shrink-0" /><span>{msg}</span></p>)}
@@ -205,24 +307,33 @@ function FoldSection({ title, defaultOpen, children }: { title: string; defaultO
   )
 }
 
-const REVEAL_LABEL = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? "在访达中打开" : "打开文件夹"
+const REVEAL_LABEL = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
+  ? "在访达中打开"
+  : typeof navigator !== "undefined" && /Win/i.test(navigator.platform || navigator.userAgent)
+    ? "在资源管理器中打开"
+    : "打开文件夹"
 
-function RevealDirButton({ workspaceId, target, deliveryId, fullWidth }: { workspaceId?: string; target: "inputs" | "outputs" | "deliveries"; deliveryId?: string; fullWidth?: boolean }) {
+function RevealDirButton({ workspaceId, target, deliveryId, fullWidth }: { workspaceId?: string; target: "inputs" | "outputs" | "deliveries" | "source"; deliveryId?: string; fullWidth?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState("")
   const mounted = useRef(true)
-  useEffect(() => {
-    mounted.current = true
+  const scopeKey = `${workspaceId ?? ""}:${target}:${deliveryId ?? ""}`
+  const [prevScope, setPrevScope] = useState(scopeKey)
+  if (prevScope !== scopeKey) {
+    setPrevScope(scopeKey)
     setBusy(false)
     setErr("")
+  }
+  useEffect(() => {
+    mounted.current = true
     return () => { mounted.current = false }
-  }, [workspaceId, target, deliveryId])
+  }, [])
   if (!workspaceId || isDemoReadOnly()) return null
   const onClick = async () => {
     if (busy) return
     setBusy(true); setErr("")
     try { await api.revealWorkspaceDir(workspaceId, { target, ...(deliveryId ? { deliveryId } : {}) }) }
-    catch (e) { if (mounted.current) setErr(e instanceof Error ? e.message : "打开目录失败") }
+    catch (e) { if (mounted.current) setErr(tidyPaths(e instanceof Error ? e.message : "打开目录失败")) }
     finally { if (mounted.current) setBusy(false) }
   }
   return (
@@ -236,22 +347,150 @@ function RevealDirButton({ workspaceId, target, deliveryId, fullWidth }: { works
   )
 }
 
+function SourceFileTree({
+  nodes,
+  depth = 0,
+  workspaceId,
+  inputs,
+  collapsedDirs,
+  forceExpand,
+  stagingPath,
+  onToggleDir,
+  onStage,
+}: {
+  nodes: FileTreeNode[]
+  depth?: number
+  workspaceId: string
+  inputs: FileEntry[]
+  collapsedDirs: Record<string, boolean>
+  forceExpand: boolean
+  stagingPath: string | null
+  onToggleDir: (dirPath: string) => void
+  onStage: (relPath: string) => void
+}) {
+  return (
+    <>
+      {nodes.map((node) => {
+        if (node.kind === "folder") {
+          const expanded = forceExpand || !collapsedDirs[node.path]
+          return (
+            <div key={`dir:${node.path}`}>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => onToggleDir(node.path)}
+                style={{ paddingLeft: `${8 + depth * 14}px` }}
+                className="flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-[12.5px] text-soft hover:bg-hover hover:text-ink"
+              >
+                {expanded ? <ChevronDown size={13} aria-hidden className="shrink-0 text-mute" /> : <ChevronRight size={13} aria-hidden className="shrink-0 text-mute" />}
+                <Folder size={13} aria-hidden className="shrink-0 text-mute" />
+                <span className="min-w-0 flex-1 truncate font-medium">{node.name}</span>
+                <span className="num tabular-nums shrink-0 text-[11px] text-mute">{node.fileCount}</span>
+              </button>
+              {expanded ? (
+                <SourceFileTree
+                  nodes={node.children}
+                  depth={depth + 1}
+                  workspaceId={workspaceId}
+                  inputs={inputs}
+                  collapsedDirs={collapsedDirs}
+                  forceExpand={forceExpand}
+                  stagingPath={stagingPath}
+                  onToggleDir={onToggleDir}
+                  onStage={onStage}
+                />
+              ) : null}
+            </div>
+          )
+        }
+        const f = node.file
+        const baseName = f.path.split("/").pop() ?? f.path
+        const alreadyStaged = inputs.some((inp) => inp.path === baseName)
+        return (
+          <div
+            key={`file:${f.path}`}
+            style={{ paddingLeft: `${8 + depth * 14}px` }}
+            className="group flex items-center gap-1 rounded-md py-1.5 pr-1.5 text-[13px] hover:bg-hover"
+          >
+            <button
+              type="button"
+              onClick={() => setPreview({ title: f.path, url: api.sourceFileUrl(workspaceId, f.path, true), download: api.sourceFileUrl(workspaceId, f.path), previewScope: "source", workspaceId })}
+              title={`预览 ${f.path}`}
+              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+            >
+              {/\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq)$/i.test(f.path) ? <FileSpreadsheet size={14} className="shrink-0 text-mute" /> : <FileText size={14} className="shrink-0 text-mute" />}
+              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]" title={f.path}>{node.name}</span>
+              <span className="num tabular-nums shrink-0 text-xs text-mute">{size(f.size)}</span>
+              <Eye size={13} aria-hidden className="shrink-0 text-soft opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
+            </button>
+            <button
+              type="button"
+              aria-label={`引用 ${f.path}`}
+              title="引用到输入框"
+              onClick={() => insertFileMention(f.path)}
+              className="grid size-6 shrink-0 place-items-center rounded text-soft opacity-0 transition-opacity hover:bg-card hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100"
+            >
+              <AtSign size={12} aria-hidden />
+            </button>
+            {!alreadyStaged ? (
+              <button
+                type="button"
+                disabled={stagingPath !== null}
+                onClick={() => onStage(f.path)}
+                title="载入到受管输入目录"
+                className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-soft opacity-0 transition-opacity hover:bg-card hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100 disabled:opacity-40"
+              >
+                {stagingPath === f.path ? "载入中…" : "载入"}
+              </button>
+            ) : null}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
 /** 画布：4 个极简两字主标签（数据 / 结果 / 产物 / 审计），零跨页签跳来跳去，面向研究者的产物与内部记录文件分层呈现。 */
 export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => void; expanded?: boolean; onToggleExpand?: () => void }) {
   const lang = useLang()
   const ws = useStore((s) => s.workspaceId); const threadId = useStore((s) => s.threadId); const tab = useStore((s) => s.canvasTab)
   const deliveries = useStore((s) => s.deliveries); const outputs = useStore((s) => s.files.outputs); const inputs = useStore((s) => s.files.inputs)
+  const sourceDir = useStore((s) => s.files.sourceDir); const sourceFiles = useStore((s) => s.files.sourceFiles) ?? []
   const results = useStore((s) => s.results); const decisions = useStore((s) => (s.threadId ? s.decisions[s.threadId] : undefined)) ?? []; const ledger = useStore((s) => (s.threadId ? s.ledger[s.threadId] : undefined)) ?? []
   const gate = useStore((s) => s.dataQualityGate); const pendingValidators = useStore((s) => s.pendingValidators) ?? []
   const view: PreviewTarget | undefined = useStore((s) => s.preview)
   const [outputFilter, setOutputFilter] = useState("")
+  const [sourceFilter, setSourceFilter] = useState("")
+  const [collapsedDirs, setCollapsedDirs] = useState<Record<string, boolean>>({})
+  const [stagingPath, setStagingPath] = useState<string | null>(null)
+  const [stageError, setStageError] = useState("")
   const [onlyModelDefault, setOnlyModelDefault] = useState(false)
-  useEffect(() => { setOutputFilter("") }, [ws])
-  useEffect(() => { setOnlyModelDefault(false) }, [threadId])
+  const [matrixOpen, setMatrixOpen] = useState(false)
+  const [prevWs, setPrevWs] = useState(ws)
+  const [prevThreadId, setPrevThreadId] = useState(threadId)
+  if (prevWs !== ws) {
+    setPrevWs(ws)
+    setOutputFilter("")
+    setSourceFilter("")
+    setCollapsedDirs({})
+    setStagingPath(null)
+    setStageError("")
+    setMatrixOpen(false)
+  }
+  if (prevThreadId !== threadId) {
+    setPrevThreadId(threadId)
+    setOnlyModelDefault(false)
+  }
+
+  const trimmedSourceFilter = sourceFilter.trim().toLowerCase()
+  const filteredSourceFiles = trimmedSourceFilter
+    ? sourceFiles.filter((f) => f.path.toLowerCase().includes(trimmedSourceFilter))
+    : sourceFiles
+  const sourceTree = buildFileTree(filteredSourceFiles)
 
   const mine = deliveries.filter((d) => d.threadId === threadId)
   const myResults = results.filter((r) => r.threadId === threadId).length
-  if (view) return <Preview title={view.title} url={view.url} downloadUrl={view.download} resources={view.resources} imageWidth={view.imageWidth} expanded={expanded} onToggleExpand={onToggleExpand} onBack={() => setPreview(undefined)} onClose={onClose} />
+  if (view) return <Preview title={view.title} url={view.url} downloadUrl={view.download} resources={view.resources} imageWidth={view.imageWidth} previewScope={view.previewScope} workspaceId={view.workspaceId ?? ws} expanded={expanded} onToggleExpand={onToggleExpand} onBack={() => setPreview(undefined)} onClose={onClose} />
   const sortedOutputs: FileEntry[] = [...outputs].sort((a, b) => b.modifiedAt - a.modifiedAt)
   const researcherOutputs = sortedOutputs.filter((f) => !isInternalProtocolFile(f.path))
   const internalOutputs = sortedOutputs.filter((f) => isInternalProtocolFile(f.path))
@@ -269,7 +508,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
   const visibleLedger = onlyModelDefault ? ledger.filter((d) => d.decidedBy === "model_default") : ledger
 
   const groups: { id: CanvasTab; label: string; count: number; members: CanvasTab[]; dot?: "danger" | "warn" | null }[] = [
-    { id: "data", label: tr(lang, "数据", "Data"), count: inputs.length, members: ["data"] },
+    { id: "data", label: tr(lang, "数据", "Data"), count: inputs.length + sourceFiles.length, members: ["data"] },
     { id: "results", label: tr(lang, "结果", "Results"), count: myResults, members: ["results", "verification", "branches", "methods"] },
     { id: "delivery", label: tr(lang, "产物", "Outputs"), count: mine.length + researcherOutputs.length, members: ["delivery", "files"] },
     { id: "decisions", label: tr(lang, "审计", "Audit"), count: ledger.length + decisions.length, members: ["decisions", "state"], dot: auditAlert },
@@ -280,10 +519,10 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line pr-1.5 pl-2">
         <div role="tablist" aria-label={tr(lang, "画布", "Canvas")} className="grid min-w-0 flex-1 grid-cols-4 gap-1">
           {groups.map((g) => {
-            const selected = activeGroup === g.id
+            const selected = !matrixOpen && activeGroup === g.id
             const dotLabel = g.dot === "danger" ? "存在阻断或未通过核验" : g.dot === "warn" ? "存在待关注核验" : undefined
             return (
-              <button key={g.id} role="tab" aria-selected={selected} onClick={() => setCanvasTab(g.id)}
+              <button key={g.id} role="tab" aria-selected={selected} onClick={() => { setMatrixOpen(false); setCanvasTab(g.id) }}
                 className={`inline-flex items-center justify-center truncate rounded-md px-1.5 py-1 text-center text-[12.5px] whitespace-nowrap ${selected ? "bg-card font-medium text-ink shadow-card" : "text-soft hover:bg-hover hover:text-ink"}`}>
                 <span className="truncate">{g.label}</span>
                 {g.count ? <span className="num ml-1 text-[11px] text-mute">{g.count}</span> : null}
@@ -292,6 +531,18 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
             )
           })}
         </div>
+        {ws && !isDemoReadOnly() ? (
+          <button
+            type="button"
+            aria-pressed={matrixOpen}
+            onClick={() => setMatrixOpen((v) => !v)}
+            title={tr(lang, "论文三线表", "Regression tables")}
+            className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 text-[11.5px] font-medium whitespace-nowrap transition-colors ${matrixOpen ? "border-accent/40 bg-accent-soft text-accent" : "border-line bg-card text-soft hover:bg-hover hover:text-ink"}`}
+          >
+            <Table2 size={12} aria-hidden />
+            <span>{tr(lang, "论文三线表", "Tables")}</span>
+          </button>
+        ) : null}
         {onToggleExpand ? (
           <button type="button" aria-label={expanded ? tr(lang, "退出全屏", "Exit fullscreen") : tr(lang, "全屏查看", "Expand canvas")} aria-pressed={!!expanded} title={expanded ? tr(lang, "还原画布宽度", "Restore canvas width") : tr(lang, "全屏查看画布", "Expand canvas")} onClick={onToggleExpand}
             className="hidden size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink lg:grid">
@@ -301,7 +552,9 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
         <button aria-label={tr(lang, "关闭面板", "Close panel")} onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><X size={16} /></button>
       </div>
       <div className="thin-scroll flex-1 space-y-2.5 overflow-y-auto p-3">
-        {activeGroup === "results" ? (
+        {matrixOpen && ws ? (
+          <EvidenceMatrixPanel workspaceId={ws} deliveries={deliveries} />
+        ) : activeGroup === "results" ? (
           <ResultsCompare />
         ) : activeGroup === "delivery" ? (
           <>
@@ -334,7 +587,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
                 ) : null}
                 <div className="rounded-xl border border-line bg-card p-1.5 shadow-card">
                   {visibleOutputs.length ? visibleOutputs.map((f) => (
-                    <Row key={f.path} path={f.path} bytes={f.size} modifiedAt={f.modifiedAt} href={api.outputUrl(ws!, f.path)} onOpen={() => setPreview({ title: f.path, url: api.outputUrl(ws!, f.path, true), download: api.outputUrl(ws!, f.path) })} />
+                    <Row key={f.path} path={f.path} bytes={f.size} modifiedAt={f.modifiedAt} href={api.outputUrl(ws!, f.path)} onOpen={() => setPreview({ title: f.path, url: api.outputUrl(ws!, f.path, true), download: api.outputUrl(ws!, f.path), previewScope: "files", workspaceId: ws! })} />
                   )) : <p className="px-2 py-2 text-xs text-mute">没有匹配的文件。</p>}
                 </div>
               </div>
@@ -355,7 +608,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
                 <FoldSection title={`内部记录文件（${internalOutputs.length}）`}>
                   <div className="-mx-1">
                     {internalOutputs.map((f) => (
-                      <Row key={f.path} path={f.path} bytes={f.size} modifiedAt={f.modifiedAt} href={api.outputUrl(ws!, f.path)} onOpen={() => setPreview({ title: f.path, url: api.outputUrl(ws!, f.path, true), download: api.outputUrl(ws!, f.path) })} />
+                      <Row key={f.path} path={f.path} bytes={f.size} modifiedAt={f.modifiedAt} href={api.outputUrl(ws!, f.path)} onOpen={() => setPreview({ title: f.path, url: api.outputUrl(ws!, f.path, true), download: api.outputUrl(ws!, f.path), previewScope: "files", workspaceId: ws! })} />
                     ))}
                   </div>
                 </FoldSection>
@@ -365,17 +618,74 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
         ) : activeGroup === "data" ? (
           <>
             <DataQualityGateAlert />
-            {ws && !isDemoReadOnly() ? (
+            {sourceDir && ws && !isDemoReadOnly() ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <span className="text-[11px] font-medium text-mute">项目工作目录（只读）</span>
+                  <RevealDirButton key={`${ws}:source`} workspaceId={ws} target="source" />
+                </div>
+                <p className="truncate px-0.5 font-mono text-[11px] text-mute" title={sourceDir}>{sourceDir}</p>
+                {sourceFiles.length > 12 ? (
+                  <input
+                    type="search"
+                    aria-label="筛选工作目录文件"
+                    placeholder="按文件名筛选…"
+                    value={sourceFilter}
+                    onChange={(e) => setSourceFilter(e.target.value)}
+                    className="w-full rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs text-ink outline-none focus:border-accent"
+                  />
+                ) : null}
+                {stageError ? <p role="alert" className="px-0.5 text-xs text-danger">{stageError}</p> : null}
+                {sourceFiles.length ? (
+                  <div className="rounded-xl border border-line bg-card p-1.5 shadow-card">
+                    {sourceTree.length ? (
+                      <SourceFileTree
+                        nodes={sourceTree}
+                        workspaceId={ws}
+                        inputs={inputs}
+                        collapsedDirs={collapsedDirs}
+                        forceExpand={trimmedSourceFilter.length > 0}
+                        stagingPath={stagingPath}
+                        onToggleDir={(dirPath) => setCollapsedDirs((prev) => ({ ...prev, [dirPath]: !prev[dirPath] }))}
+                        onStage={(relPath) => {
+                          setStagingPath(relPath); setStageError("")
+                          void stageSourceFile(relPath)
+                            .catch((e) => setStageError(tidyPaths(e instanceof Error ? e.message : "载入失败")))
+                            .finally(() => setStagingPath(null))
+                        }}
+                      />
+                    ) : <p className="px-2 py-2 text-xs text-mute">没有匹配的文件。</p>}
+                  </div>
+                ) : empty("工作目录中暂无支持的数据或参考文件。")}
+              </div>
+            ) : null}
+            {ws && !isDemoReadOnly() && (!sourceDir || inputs.length > 0) ? (
               <div className="flex items-center justify-between gap-2 px-0.5">
-                <span className="text-[11px] font-medium text-mute">工作区原始数据（只读）</span>
+                <span className="text-[11px] font-medium text-mute">{sourceDir ? "已载入输入（只读）" : "工作区原始数据（只读）"}</span>
                 <RevealDirButton key={`${ws}:inputs`} workspaceId={ws} target="inputs" />
               </div>
             ) : null}
-            {inputs.length ? <div className="space-y-2">{inputs.map((f) => <DataProfileCard key={`${ws}:${f.path}`} workspaceId={ws!} file={f} defaultOpen={inputs.length === 1} />)}</div> : empty("还没有数据。把文件拖进窗口，或点输入框 + 添加。")}
+            {inputs.length ? <div className="space-y-2">{inputs.map((f) => <DataProfileCard key={`${ws}:${f.path}`} workspaceId={ws!} file={f} defaultOpen={inputs.length === 1} />)}</div> : !sourceDir ? empty("还没有数据。把文件拖进窗口，或点输入框 + 添加。") : null}
+            {ws && !isDemoReadOnly() && inputs.length > 0 ? <ReferenceAnchorsPanel workspaceId={ws} inputs={inputs} /> : null}
           </>
         ) : (
           <>
+            <DynamicHarnessCard workspaceId={ws} threadId={threadId} deliveries={deliveries} />
             <WorkflowAuditCard />
+            {(() => {
+              const spNotes = [...new Set(mine.flatMap((d) => d.statspai?.notes ?? []))]
+              if (!spNotes.length) return null
+              return (
+                <section aria-label="计量诊断提示" className="space-y-1.5 rounded-xl border border-warn/35 bg-warn-soft/50 px-3 py-2.5 text-xs text-warn">
+                  {spNotes.map((note, idx) => (
+                    <p key={idx} className="flex items-start gap-1.5 leading-relaxed">
+                      <ShieldAlert size={13} aria-hidden className="mt-0.5 shrink-0" />
+                      <span>{note}</span>
+                    </p>
+                  ))}
+                </section>
+              )
+            })()}
             {ledger.length || decisions.length ? (
               <ol className="space-y-2">
                 {ledger.length ? (

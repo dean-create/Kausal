@@ -176,6 +176,50 @@ class OfficeTableTests(unittest.TestCase):
             with self.subTest(format=format), self.assertRaises(EngineError):
                 self.render(table_fixture(), format)
 
+    def test_three_line_borders_single_stat_row_preserves_top_and_bottom(self):
+        from docx import Document
+        from docx.oxml.ns import qn
+
+        regtable_office = importlib.import_module("killstata_econometrics_engine.regtable_office")
+        doc = Document()
+        tbl = doc.add_table(rows=3, cols=2)
+        regtable_office._apply_three_line_borders(tbl, stat_start_row=2)
+        tc_borders = tbl.rows[2].cells[0]._tc.tcPr.find(qn("w:tcBorders"))
+        self.assertIsNotNone(tc_borders)
+        top = tc_borders.find(qn("w:top"))
+        bottom = tc_borders.find(qn("w:bottom"))
+        self.assertIsNotNone(top)
+        self.assertIsNotNone(bottom)
+        self.assertEqual((top.get(qn("w:val")), top.get(qn("w:sz"))), ("single", "6"))
+        self.assertEqual((bottom.get(qn("w:val")), bottom.get(qn("w:sz"))), ("single", "12"))
+
+    def test_xlsx_renders_sections_matching_docx(self):
+        from openpyxl import load_workbook
+
+        table = table_fixture()
+        table["sections"] = [
+            {"key": "sec1", "title": "Panel A: Main", "modelIds": ["m1"]},
+            {"key": "sec2", "title": "Panel B: Robust", "modelIds": ["m2"]},
+        ]
+        raw = self.render(table, "xlsx")
+        wb = load_workbook(io.BytesIO(raw))
+        ws = wb["Regression"]
+        rows = [[cell.value for cell in r] for r in ws.iter_rows()]
+        flat_first_col = [r[0] for r in rows if r and r[0] is not None]
+        self.assertIn("Panel A: Main", flat_first_col)
+        self.assertIn("Panel B: Robust", flat_first_col)
+        # Panel A / B header rows only include their respective model columns
+        idx_a = next(i for i, r in enumerate(rows) if r and r[0] == "Panel A: Main")
+        hdr_a = [c for c in rows[idx_a + 1] if c is not None]
+        self.assertEqual(len(hdr_a), 2)
+        self.assertEqual(hdr_a[0], "Term")
+        self.assertIn("m1", hdr_a[1])
+        idx_b = next(i for i, r in enumerate(rows) if r and r[0] == "Panel B: Robust")
+        hdr_b = [c for c in rows[idx_b + 1] if c is not None]
+        self.assertEqual(len(hdr_b), 2)
+        self.assertEqual(hdr_b[0], "Term")
+        self.assertIn("m2", hdr_b[1])
+
 
 if __name__ == "__main__":
     unittest.main()

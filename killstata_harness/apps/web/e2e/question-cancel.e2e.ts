@@ -35,12 +35,13 @@ await cancelBtn.evaluate((el) => { (el as HTMLButtonElement).click() })
 releaseRoute()
 const askInterruptRes = await askInterruptResPromise
 await page.unroute("**/interrupt")
-await page.getByText("是否需要重新筛选样本").waitFor({ state: "detached", timeout: 15000 })
+await submitBtn.waitFor({ state: "detached", timeout: 15000 })
 await idle(page)
 const stoppedAfterAsk = await page.locator("[role=log]").getByText("已停止", { exact: true }).count()
+const declinedAfterAsk = await page.locator("[role=log]").getByText("已取消提问").count()
 const placeholderAfterAsk = (await box.getAttribute("placeholder")) ?? ""
 check("取消期间按钮禁用防双击，且仅发出 1 次 /interrupt 返回 200", disabledDuringCancel && interruptHits === 1 && askInterruptRes.status() === 200)
-check("取消普通提问卡移除卡片、标出已停止、无报错并释放输入框", stoppedAfterAsk === 1 && !placeholderAfterAsk.includes("先处理") && await page.locator("[role=alert]").count() === 0)
+check("取消普通提问卡移除待答卡片、在对话流打印已取消卡片、标出已停止并释放输入框", stoppedAfterAsk === 1 && declinedAfterAsk === 1 && !placeholderAfterAsk.includes("先处理") && await page.locator("[role=alert]").count() === 0)
 
 script.push(say("取消后继续"))
 await send(page, "换个问题")

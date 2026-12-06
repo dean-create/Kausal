@@ -1,0 +1,112 @@
+{
+  "methods": [
+    {
+      "id": "statspai_heckman",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "heckman",
+      "label": "Heckman 样本选择模型（两步法 / MLE）",
+      "methodKind": "other",
+      "assumptions": [
+        "选择方程与结果方程的误差项服从二元联合正态分布",
+        "存在有效排他性约束变量（影响进入样本概率但不直接进入结果方程），否则仅靠函数形式识别",
+        "所有样本（含结果缺失个体）均可观测到选择指示变量与选择方程协变量"
+      ],
+      "requiredDiagnostics": ["exclusion_restriction_strength", "imr_significance"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "statspai.heckman",
+      "verifier": null,
+      "citation": "Heckman (1979), Econometrica 47(1), 153-161."
+    },
+    {
+      "id": "statspai_tobit",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "tobit",
+      "label": "Tobit 删失回归（左/右/双侧删失 MLE）",
+      "methodKind": "other",
+      "assumptions": [
+        "潜变量误差项严格服从同方差正态分布（异方差或非正态会导致 MLE 不一致）",
+        "删失阈值已知且观测值在阈值处截断堆积（角点解或数据删失），区别于样本选择缺失"
+      ],
+      "requiredDiagnostics": ["censoring_share_check", "latent_vs_observed_scale"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "statspai.tobit",
+      "verifier": null,
+      "citation": "Tobin (1958), Econometrica 26(1), 24-36."
+    },
+    {
+      "id": "statspai_ologit",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "ologit",
+      "label": "有序 Logit 回归（比例优势模型）",
+      "methodKind": "other",
+      "assumptions": [
+        "因变量为至少 3 个具有自然顺序的离散类别",
+        "比例优势（平行回归）假设：协变量对各类别累积对数几率的影响系数相同，仅截点不同",
+        "截点满足严格单调递增且潜变量误差服从标准 Logistic 分布"
+      ],
+      "requiredDiagnostics": ["threshold_ordering_check", "proportional_odds_awareness"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count(model_type='ordered_logit')",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 statsmodels/pyfixest/linearmodels；在 45_ologit 上与自研 fit_discrete_count(model_type='ordered_logit')（基于 statsmodels OrderedModel）的斜率（rel_diff 3.0e-8）、SE（9.6e-9）及换算后截点（<=5.8e-8）均一致。运行时尚未接入独立 ordered_logit oracle 家族，当前交付最高定 L2。"
+      },
+      "citation": "McKelvey & Zavoina (1975), Journal of Mathematical Sociology 4(1), 103-120."
+    },
+    {
+      "id": "statspai_mlogit",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "mlogit",
+      "label": "多项 Logit 回归（无序多分类 MNL）",
+      "methodKind": "other",
+      "assumptions": [
+        "因变量为无序离散多分类，数据为一人一行（若原始为长表须先按选中方案筛选）",
+        "无关方案独立性（IIA）：任意两类别的相对几率比不受其余备选类别增减影响",
+        "基准类别设定清晰，各类别样本量充足且无完全分离"
+      ],
+      "requiredDiagnostics": ["choice_filter_check", "marginal_effect_scale"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count",
+      "verifier": {
+        "impl": "killstata_econometrics_engine.sdk_econometrics.fit_discrete_count(model_type='mnlogit')",
+        "independent": true,
+        "note": "StatsPAI 原生 NumPy/SciPy 实现不依赖 statsmodels/pyfixest/linearmodels；在 44_mlogit 上与自研 fit_discrete_count(model_type='mnlogit')（基于 statsmodels MNLogit）全部 6 个系数（rel_diff <= 1.3e-15）与 SE（<= 1.7e-16）一致。运行时尚未接入独立 mnlogit oracle 家族，当前交付最高定 L2。"
+      },
+      "citation": "McFadden (1974), Frontiers in Econometrics, 105-142."
+    },
+    {
+      "id": "statspai_ivprobit",
+      "family": "limited_dep",
+      "familyLabel": "样本选择与受限因变量",
+      "fn": "ivprobit",
+      "label": "工具变量 Probit（MLE / Newey 两步法）",
+      "methodKind": "other",
+      "assumptions": [
+        "因变量为二元 0/1，内生解释变量为连续变量且一阶段约简式误差与结构潜变量误差联合正态",
+        "工具变量满足相关性（一阶段足够强）与排他性约束（仅通过内生变量影响潜变量结果）",
+        "MLE 归一化 Var(u)=1，Newey 两步法归一化 Var(u|v)=1，两者系数存在 1/sqrt(1-rho^2) 尺度差"
+      ],
+      "requiredDiagnostics": ["first_stage_f", "exogeneity_wald_test", "marginal_effect_scale"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
+      "preferredImpl": "statspai.ivprobit",
+      "verifier": null,
+      "citation": "Newey (1987), Journal of Econometrics 36(3), 231-250; Rivers & Vuong (1988), Journal of Econometrics 39(3), 347-366."
+    }
+  ],
+  "violationTemplates": {
+    "heckman_no_selection": "逆 Mills 比（IMR）项不显著，未检出明显样本选择偏误，建议同时报告观测子样本 OLS 作为稳健对照。",
+    "heckman_rho_boundary": "Heckman 误差相关系数 rho 触及 ±1 边界，估计可能不稳定或缺少有效排他性约束，建议改用两步法或核查选择方程。",
+    "extreme_censoring": "删失观测占比过高，Tobit 参数对正态与同方差假设高度敏感，建议核查删失机制并补充稳健性检验。",
+    "separation": "离散选择模型存在完全或准完全分离，极大似然系数与标准误可能发散，建议检查稀疏类别或合并分组。"
+  }
+}

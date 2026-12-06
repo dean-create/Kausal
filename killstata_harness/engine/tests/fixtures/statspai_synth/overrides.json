@@ -1,0 +1,64 @@
+{
+  "methods": [
+    {
+      "id": "statspai_sdid",
+      "family": "synth",
+      "familyLabel": "合成控制",
+      "fn": "sdid",
+      "label": "合成双重差分（SDID）",
+      "methodKind": "synth",
+      "assumptions": [
+        "平衡面板且存在充足的从未处理对照个体与处理前时期",
+        "经个体权重与时间权重双重加权后，处理组与合成对照在处理前趋势匹配且外推结构稳定",
+        "无预期效应与跨个体处理溢出（SUTVA）"
+      ],
+      "requiredDiagnostics": ["pre_fit", "placebo_inference"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_synth.py",
+      "preferredImpl": "statspai.sdid",
+      "verifier": null,
+      "citation": "Arkhangelsky, Athey, Hirshberg, Imbens & Wager (2021), American Economic Review 111(12), 4088-4118."
+    },
+    {
+      "id": "statspai_gsynth",
+      "family": "synth",
+      "familyLabel": "合成控制",
+      "fn": "gsynth",
+      "label": "广义合成控制（交互固定效应 / gsynth）",
+      "methodKind": "synth",
+      "assumptions": [
+        "未处理潜在结果服从低维交互固定效应因子模型（单位与时间固定效应加潜在因子载荷）",
+        "处理前时期数与对照个体数足以通过交叉验证稳定识别因子数 r 与因子载荷",
+        "误差项与处理分配在给定潜在因子与协变量条件下条件独立"
+      ],
+      "requiredDiagnostics": ["pre_fit", "factor_selection"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_synth.py",
+      "preferredImpl": "statspai.gsynth",
+      "verifier": null,
+      "citation": "Xu (2017), Political Analysis 25(1), 57-76."
+    },
+    {
+      "id": "statspai_synth",
+      "family": "synth",
+      "familyLabel": "合成控制",
+      "fn": "synth",
+      "label": "经典合成控制法（ADH SCM）",
+      "methodKind": "synth",
+      "assumptions": [
+        "处理个体处理前结果与预测特征位于对照池凸包内（非负权重且和为 1，无外推）",
+        "对照池个体不受政策干预溢出影响，且处理前无显著预期效应",
+        "处理前拟合期足够长，以降低过拟合噪声导致的反事实偏误"
+      ],
+      "requiredDiagnostics": ["pre_fit", "placebo_inference", "donor_weights"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_synth.py",
+      "preferredImpl": "statspai.synth",
+      "verifier": null,
+      "citation": "Abadie, Diamond & Hainmueller (2010), Journal of the American Statistical Association 105(490), 493-505."
+    }
+  ],
+  "violationTemplates": {
+    "synth_prefit": "合成控制处理前拟合均方根误差偏大，反事实构造质量不足，建议核查对照池或改用 SDID / 广义合成控制。"
+  }
+}

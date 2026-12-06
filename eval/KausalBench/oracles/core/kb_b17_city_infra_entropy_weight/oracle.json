@@ -1,0 +1,98 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b17_city_infra_entropy_weight",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 4528,
+    "nobs_tolerance": 0,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "w_cable",
+      "metric": "weight",
+      "value": 0.3525601805568762,
+      "se": null,
+      "rel_tol": 0.01,
+      "abs_tol": 0.002,
+      "se_rel_tol": null,
+      "se_abs_tol": null
+    },
+    {
+      "name": "w_port",
+      "metric": "weight",
+      "value": 0.3198520815304477,
+      "se": null,
+      "rel_tol": 0.01,
+      "abs_tol": 0.002,
+      "se_rel_tol": null,
+      "se_abs_tol": null
+    },
+    {
+      "name": "w_telecom",
+      "metric": "weight",
+      "value": 0.20307419258833723,
+      "se": null,
+      "rel_tol": 0.01,
+      "abs_tol": 0.002,
+      "se_rel_tol": null,
+      "se_abs_tol": null
+    },
+    {
+      "name": "w_internet",
+      "metric": "weight",
+      "value": 0.12451354532433885,
+      "se": null,
+      "rel_tol": 0.01,
+      "abs_tol": 0.002,
+      "se_rel_tol": null,
+      "se_abs_tol": null
+    },
+    {
+      "name": "mean_score",
+      "metric": "mean",
+      "value": 0.019659066631863592,
+      "se": null,
+      "rel_tol": 0.01,
+      "abs_tol": 0.002,
+      "se_rel_tol": null,
+      "se_abs_tol": null
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "complete_4ind_rows",
+      "nobs": 4528,
+      "tol": 0
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "weights_sum_to_1"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "equal_weights_instead_of_entropy",
+      "label": "直接使用等权 0.25 替代熵权法信息熵权重",
+      "metric": "weight",
+      "target_name": "w_cable",
+      "column_slot": null,
+      "naive_value": 0.25,
+      "match_abs_tol": 0.002,
+      "match_rel_tol": 0.01,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "numpy_vectorized_entropy_weight",
+    "impl_b": "python_scalar_entropy_weight",
+    "max_abs_diff": 0.0,
+    "max_rel_diff": 0.0
+  }
+}

@@ -513,6 +513,138 @@ def run_collinearity(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def check_spec_collinearity(input_path: str | Path, columns: list[str]) -> dict[str, Any]:
+    """Deterministically check SVD rank / exact nullspace on candidate spec columns (no raw rows)."""
+    cols_req = list(dict.fromkeys(str(c).strip() for c in columns if isinstance(c, str) and c.strip()))
+    if len(cols_req) < 2:
+        return {"ok": True, "collinear": False, "skipped": True, "rank": len(cols_req), "numCols": len(cols_req)}
+    df, _, _ = _read_confirmed_table(str(input_path))
+    present_cols = [c for c in cols_req if c in df.columns]
+    num_cols = [
+        c for c in present_cols
+        if not pd.api.types.is_bool_dtype(df[c]) and pd.api.types.is_numeric_dtype(df[c])
+    ]
+    if len(num_cols) < 2:
+        return {"ok": True, "collinear": False, "skipped": True, "rank": len(num_cols), "numCols": len(num_cols)}
+
+    arr_all = df[num_cols].to_numpy(dtype=np.float64)
+    valid_mask = np.all(np.isfinite(arr_all), axis=1)
+    x_mat = arr_all[valid_mask]
+    complete_rows = int(x_mat.shape[0])
+    p = len(num_cols)
+    if complete_rows <= p:
+        return {"ok": True, "collinear": False, "skipped": True, "rank": complete_rows, "numCols": p}
+
+    x_centered = x_mat - np.mean(x_mat, axis=0, keepdims=True)
+    norms = np.linalg.norm(x_centered, axis=0)
+    raw_norms = np.linalg.norm(x_mat, axis=0)
+    zero_var_cols = [num_cols[i] for i in range(p) if norms[i] <= 1e-12 * max(float(raw_norms[i]), 1.0)]
+
+    cen_rank, cen_cond, s_cen, vt_cen = _svd_summary(x_centered, compute_uv=True)
+    exact_collinear_cols: list[str] = []
+    for j in range(p):
+        col = num_cols[j]
+        if col in zero_var_cols:
+            continue
+        y_c = x_centered[:, j]
+        x_other = x_centered[:, [k for k in range(p) if k != j]]
+        coef, *_ = np.linalg.lstsq(x_other, y_c, rcond=1e-12)
+        resid = y_c - x_other @ coef
+        ss_tot = float(np.dot(y_c, y_c))
+        one_minus_r2 = (float(np.dot(resid, resid)) / ss_tot) if ss_tot > 0.0 else 0.0
+        if one_minus_r2 <= 1e-10:
+            exact_collinear_cols.append(col)
+
+    identities: list[dict[str, Any]] = []
+    if len(s_cen) > 0:
+        tol_cen = 1e-10 * float(s_cen[0]) if s_cen[0] > 0.0 else 0.0
+        null_vecs = [vt_cen[idx] for idx in range(p) if idx >= len(s_cen) or s_cen[idx] <= tol_cen]
+        if null_vecs:
+            rref, pivots = _rref_rows(np.vstack(null_vecs), tol=1e-9)
+            for row_vec, pivot_idx in zip(rref, pivots):
+                lhs_col = num_cols[pivot_idx]
+                terms: list[dict[str, Any]] = []
+                rhs_vals = np.zeros(complete_rows, dtype=np.float64)
+                for k in range(p):
+                    if k == pivot_idx:
+                        continue
+                    coef_val = -float(row_vec[k])
+                    if abs(coef_val) <= 1e-9:
+                        continue
+                    clean_coef = float(round(coef_val)) if abs(coef_val - round(coef_val)) <= 1e-7 else round(coef_val, 8)
+                    terms.append({"column": num_cols[k], "coefficient": clean_coef})
+                    rhs_vals += clean_coef * x_mat[:, k]
+                lhs_vals = x_mat[:, pivot_idx]
+                scale = max(1.0, float(np.max(np.abs(lhs_vals))))
+                diff = lhs_vals - rhs_vals
+                intercept = float(np.mean(diff))
+                if abs(intercept) <= 1e-10 * scale:
+                    intercept = 0.0
+                    max_abs_err = float(np.max(np.abs(diff)))
+                else:
+                    intercept = float(round(intercept)) if abs(intercept - round(intercept)) <= 1e-7 else round(intercept, 8)
+                    max_abs_err = float(np.max(np.abs(diff - intercept)))
+                if max_abs_err > 1e-8 * scale:
+                    continue
+                pieces: list[str] = []
+                for idx_t, term in enumerate(terms):
+                    c_val = term["coefficient"]
+                    prefix = "-" if idx_t == 0 and c_val < 0 else ("" if idx_t == 0 else (" - " if c_val < 0 else " + "))
+                    pieces.append(f"{prefix}{_format_coeff(abs(c_val))} * {term['column']}")
+                if intercept != 0.0 or not pieces:
+                    if not pieces:
+                        pieces.append(_format_coeff(intercept))
+                    else:
+                        pieces.append(f"{' - ' if intercept < 0 else ' + '}{_format_coeff(abs(intercept))}")
+                identities.append({"lhs": lhs_col, "terms": terms, "intercept": intercept, "equation": f"{lhs_col} = {''.join(pieces)}"})
+
+    is_collinear = bool(cen_rank < p or identities or exact_collinear_cols or zero_var_cols)
+    drop_candidates = list(dict.fromkeys([*(item["lhs"] for item in identities), *exact_collinear_cols, *zero_var_cols]))
+    drop_suggestion = ""
+    if is_collinear:
+        if identities:
+            drop_suggestion = f"建议剔除基准/冗余列（{', '.join(drop_candidates)}），恒等式：{identities[0]['equation']}。"
+        elif drop_candidates:
+            drop_suggestion = f"建议剔除基准/零方差列（{', '.join(drop_candidates)}）。"
+    return {
+        "ok": True,
+        "collinear": is_collinear,
+        "skipped": False,
+        "inputName": Path(input_path).name,
+        "rank": int(cen_rank),
+        "numCols": int(p),
+        "conditionNumber": cen_cond,
+        "exactCollinearCols": exact_collinear_cols,
+        "zeroVarCols": zero_var_cols,
+        "identities": identities,
+        "dropCandidates": drop_candidates,
+        "dropSuggestion": drop_suggestion,
+    }
+
+
+def run_spec_collinearity(args: argparse.Namespace) -> dict[str, Any]:
+    cols = _parse_col_list(args.columns, "columns", MIN_COLLINEARITY_COLS, MAX_COLLINEARITY_COLS)
+    if args.input:
+        return check_spec_collinearity(args.input, cols)
+    inputs_dir = Path(args.inputs_dir)
+    if not inputs_dir.is_dir():
+        return {"ok": True, "collinear": False, "skipped": True}
+    tabular_exts = {".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq"}
+    candidates = sorted(
+        p for p in inputs_dir.iterdir()
+        if p.is_file() and not p.is_symlink() and not p.name.startswith(".") and p.suffix.lower() in tabular_exts
+    )
+    for cand in candidates:
+        try:
+            df, _, _ = _read_confirmed_table(str(cand))
+        except Exception:
+            continue
+        matched = [c for c in cols if c in df.columns]
+        if len(matched) == len(cols):
+            return check_spec_collinearity(cand, cols)
+    return {"ok": True, "collinear": False, "skipped": True}
+
+
 def _auto_detect_id_columns(columns: list[str]) -> list[str]:
     matched: list[str] = []
     for col in columns:
@@ -815,6 +947,27 @@ def run_panel_coverage(args: argparse.Namespace) -> dict[str, Any]:
     return result
 
 
+def run_sql(args: argparse.Namespace) -> dict[str, Any]:
+    from .duckdb_layer import query_readonly_table
+    return query_readonly_table(args.input, args.sql, limit=args.limit)
+
+
+def run_references(args: argparse.Namespace) -> dict[str, Any]:
+    from .reference_anchors import extract_reference_anchors
+    res = extract_reference_anchors(args.target, filename=args.path, max_bytes=26 * 1024)
+    return {
+        "schema": "killstata_inspect_references",
+        "version": 1,
+        "untrusted": True,
+        "readOnly": True,
+        "trust": "untrusted_reference_data",
+        "warning": res["warning"],
+        "files": res["files"],
+        "anchors": res["anchors"],
+        **({"truncated": True} if res.get("truncated") else {}),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="killstata_econometrics_engine.inspect_tool")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -835,6 +988,11 @@ def main(argv: list[str] | None = None) -> int:
     p_coll.add_argument("--input", required=True)
     p_coll.add_argument("--columns", required=True)
 
+    p_spec_coll = sub.add_parser("spec-collinearity")
+    p_spec_coll.add_argument("--input", default=None)
+    p_spec_coll.add_argument("--inputs-dir", default=None)
+    p_spec_coll.add_argument("--columns", required=True)
+
     p_miss = sub.add_parser("missing-audit")
     p_miss.add_argument("--input", required=True)
     p_miss.add_argument("--columns", default=None)
@@ -847,13 +1005,25 @@ def main(argv: list[str] | None = None) -> int:
     p_panel.add_argument("--group-column", default=None)
     p_panel.add_argument("--treatment-column", default=None)
 
+    p_sql = sub.add_parser("sql")
+    p_sql.add_argument("--input", required=True)
+    p_sql.add_argument("--sql", required=True)
+    p_sql.add_argument("--limit", type=int, default=50)
+
+    p_ref = sub.add_parser("references")
+    p_ref.add_argument("--target", required=True)
+    p_ref.add_argument("--path", default=None)
+
     args = parser.parse_args(argv)
     dispatch = {
         "sample": run_sample,
         "merge-check": run_merge_check,
         "collinearity": run_collinearity,
+        "spec-collinearity": run_spec_collinearity,
         "missing-audit": run_missing_audit,
         "panel-coverage": run_panel_coverage,
+        "sql": run_sql,
+        "references": run_references,
     }
     try:
         payload = dispatch[args.cmd](args)

@@ -42,7 +42,16 @@ class ResearchAPITests(unittest.TestCase):
     def test_public_import_keeps_scientific_dependencies_lazy(self):
         result = subprocess.run([
             sys.executable, "-c",
-            "import sys; from killstata_econometrics_engine import describe_method, execute_method; "
+            "import sys; "
+            "from killstata_econometrics_engine import ("
+            "describe_method, execute_method, EconometricResult, check_result_sanity, "
+            "lag, lead, diff, pct_change, within_demean, standardize, winsorize, "
+            "interact, industry_year_fe, bin_quantiles, rolling_stat, "
+            "fit_ols, fit_fe, fit_iv_2sls, fit_did_twfe, fit_staggered_did, "
+            "fit_rdd, fit_psm_aipw, fit_discrete_count, fit_panel, cluster_wald_f, dual_verify"
+            "); "
+            "from killstata_econometrics_engine import research; "
+            "assert research.fit_ols is fit_ols and research.lag is lag; "
             "assert 'numpy' not in sys.modules; assert 'pandas' not in sys.modules",
         ], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

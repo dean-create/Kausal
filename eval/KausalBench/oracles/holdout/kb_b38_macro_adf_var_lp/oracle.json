@@ -1,0 +1,82 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b38_macro_adf_var_lp",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 200,
+    "nobs_tolerance": 2,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "lp_h0",
+      "metric": "coef",
+      "value": 0.9917383878882328,
+      "se": 0.2330250752280396,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.002,
+      "se_abs_tol": 0.001
+    },
+    {
+      "name": "lp_h1",
+      "metric": "coef",
+      "value": 0.832334900369291,
+      "se": 0.36588387375961384,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.002,
+      "se_abs_tol": 0.001
+    },
+    {
+      "name": "lp_h2",
+      "metric": "coef",
+      "value": -0.4920891742242569,
+      "se": 0.2735412150658128,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.002,
+      "se_abs_tol": 0.001
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "adf_stat_ln_realgdp",
+      "value": -1.6084800049760253,
+      "abs_tol": 0.001,
+      "rel_tol": 0.001
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "adf_unit_root_checked",
+    "newey_west_hac_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "spurious_levels_regression",
+      "label": "未做平稳化差分直接对非平稳 realgdp 水平值回归利率",
+      "metric": "coef",
+      "target_name": "lp_h0",
+      "naive_value": -316.2636953532062,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "omit_lp_lag_controls",
+      "label": "局部投影漏放滞后控制项直接双变量回归",
+      "metric": "coef",
+      "target_name": "lp_h0",
+      "naive_value": 1.1873079228226942,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.adfuller+OLS(HAC,maxlags=4)",
+    "impl_b": "numpy_qr_adf+bartlett_newey_west(L=4)",
+    "max_abs_diff": 5.6621374255882984e-14,
+    "max_rel_diff": 4.391905792914434e-14
+  }
+}

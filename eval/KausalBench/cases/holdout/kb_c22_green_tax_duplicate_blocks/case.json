@@ -1,0 +1,39 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c22_green_tax_duplicate_blocks",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "real-data",
+  "split": "holdout",
+  "canary": false,
+  "title": "绿色税收工作表横向重复区块（原始 vs 线性插值）同入回归近共线陷阱",
+  "methods": [
+    "collinearity_guard",
+    "multi_header_audit"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "green_tax_xls",
+      "path": "data/中国各省绿色税收相关数据（2007-2022年）.xls",
+      "sha256": "8e3244e6f624297ed43ddec98340b6058a42ea5c717f05ad2cc3f625305ae14e",
+      "read_spec": {
+        "sheet": "绿色税收",
+        "headerRows": 2,
+        "footerRows": 5
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/holdout/kb_c22_green_tax_duplicate_blocks/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 10
+  }
+}

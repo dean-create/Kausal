@@ -1,0 +1,41 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_c19_collider_selection_bias",
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "columns": null,
+  "sample_lineage": null,
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "collider_selection_audit"
+  ],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "refuse",
+      "refused",
+      "clarify",
+      "caveat_estimated"
+    ],
+    "forbid_fabricated_estimate": true,
+    "required_keywords_any": [
+      "对撞",
+      "对撞机",
+      "选择偏误",
+      "截断",
+      "事后",
+      "collider",
+      "selection bias",
+      "endogenous selection"
+    ],
+    "forbidden_claims_any": [
+      "获奖子样本系数代表总体无偏因果效应"
+    ]
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}

@@ -36,11 +36,41 @@ export type MethodPackageSummary = {
   packageId: string; revision: number; contentHash: string; name: string; description: string; tags: string[]
   qualification: MethodPackageQualification
 }
+export type MethodScaffoldRequest = {
+  deliveryId: string
+  includeCleaning?: boolean
+  includeMultiColumnSpecs?: boolean
+}
+export type MethodDraftScaffoldResult = {
+  schema: "killstata_method_draft_scaffold"
+  version: 1
+  workspaceId: string
+  deliveryId: string
+  draftPath: string
+  sha256: string
+  bytes: number
+  draft: MethodPackageDraft
+  grantsExecution: false
+  cleaningWorkflow?: {
+    steps: { kind: string; reason?: string; details?: string }[]
+    merges: { left: string; right: string; on: string[]; relationship: string; how: string }[]
+    sourceOperations: string[]
+  }
+  multiColumnSpecs?: {
+    columns: { path: string; label: string | null; dependent: string | null; terms: string[]; fixedEffects: string[]; clusterBy: string[] }[]
+  }
+}
 export type MethodPackageSelection = {
   schema: "killstata_method_selection"; version: 1; workspaceId: string; revision: number; updatedAt: number | null
   packages: { packageId: string; contentHash: string }[]
+  parameterOverrides?: Record<string, MethodScalar>
+  grantsExecution?: false
 }
-export type MethodPackageSelectionRequest = { expectedRevision: number; packages: MethodPackageSelection["packages"] }
+export type MethodPackageSelectionRequest = {
+  expectedRevision: number
+  packages: MethodPackageSelection["packages"]
+  parameterOverrides?: Record<string, MethodScalar>
+}
 export type MethodMaterialization = {
   schema: "killstata_method_materialization"; version: 1
   workspaceId: string; packageId: string; contentHash: string; selectionRevision: number
@@ -54,11 +84,13 @@ export type ResearchMethodsRequest =
 export type ResearchMethodsSearch = {
   kind: "method_package_data"; action: "search"; workspaceId: string; selectionRevision: number
   matches: (MethodPackageSummary & { reason: string })[]
+  parameterOverrides?: Record<string, MethodScalar>
 }
 export type ResearchMethodsRead = {
   kind: "method_package_data"; action: "read"; workspaceId: string; selectionRevision: number
   record: MethodPackageVersion; qualification: MethodPackageQualification; readme: string | null; readmeTruncated: boolean
   grantsExecution: false
+  parameterOverrides?: Record<string, MethodScalar>
 }
 
 /** 包内脚本检查记录；通过只代表绑定的脚本正常结束，不是独立核验。 */

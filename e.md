@@ -1,10 +1,43 @@
 # 计量经济学实证研究方法大全 · 接入与验收状态
 
-> **2026-11-22 范围说明**：现役引擎代码均位于 [killstata_harness/engine/](killstata_harness/engine/README.md)（30 项静态 Python Registry 与实验 AR-F/受管执行链，当前唯一现役产品）。下文 2026-07 / 2026-09 旧 Core 章节（`ECONOMETRICS_ADMISSIONS`、`Drive` 等）所指的根 `packages/` 已移入 `trash/` 并由 Git 历史归档，仅作方法演进参考；不要把旧 Core 的 allowlist 现状直接套用于 Harness。
+> **2026-12-04 Top 40 黄金方法与全管道矩阵**：在 9 项自研双验证 SDK + 27 项既有 StatsPAI 准入方法基础上，新增准入 4 席高频方法（三重差分 `statspai.ddd`、诚实因果森林 `statspai.causal_forest`、份额移动工具变量 `statspai.bartik`、Oaxaca–Blinder 分解 `statspai.oaxaca`，真实外部论文基准复测前标为**实验实现**），合计 **40 项黄金方法**，由 `killstata_harness/engine/tests/test_top40_pipeline_matrix.py` 离线全管道回归守卫（拟合 → `save_result` → `regtable` 三线表 `.docx`/`.tex`/`.md` 导出）。
+
+> **2026-11-22 范围说明**：现役引擎代码均位于 [killstata_harness/engine/](killstata_harness/engine/README.md)（30 项静态 Python Registry 与实验 AR-F/受管执行链，当前唯一现役产品；基础运行库 `pyfixest` 已随 M1 升级兼容 `0.70.0`）。下文 2026-07 / 2026-09 旧 Core 章节（`ECONOMETRICS_ADMISSIONS`、`Drive` 等）所指的根 `packages/` 已移入 `trash/` 并由 Git 历史归档，仅作方法演进参考；不要把旧 Core 的 allowlist 现状直接套用于 Harness。
+
+## 高内聚双验证计量与特征工程 Python SDK（2026-12，R1 / F3）
+
+位置：`killstata_harness/engine/src/killstata_econometrics_engine/{sdk_types,sdk_features,sdk_econometrics}.py`，经 `research.py` 与 `__init__.py` 延迟导出（保持 `numpy`/`pandas` 延迟导入；受管模式 `profile: managed` 仍保持禁用自由 Python 执行边界）。
+
+### 1. 特征工程 SDK（`sdk_features.py`，11 项算子，Copy-on-Write、行序/索引守恒，支持 `SampleFlow` 自动记账）
+
+| 算子 | 功能说明 | 状态 |
+|---|---|---|
+| `lag` / `lead` / `diff` / `pct_change` | 面板滞后、前置、差分与百分比变化（支持 `(by, time)` 唯一键校验与 `gap_aware=True` 缺失期识别，`pct_change` 支持 `zero_division="raise"\|"nan"`） | 已入单测（`test_sdk_features.py`） |
+| `within_demean` | 组内去均值中心化（支持 `drop_na_groups=True` + `flow.keep`） | 已入单测（`test_sdk_features.py`） |
+| `standardize` | Z-score / Min-Max / Robust(IQR) 标准化（零尺度守卫） | 已入单测（`test_sdk_features.py`） |
+| `winsorize` | 分组或全样本双端分位缩尾（与 `managed_data.py` 口径一致） | 已入单测（`test_sdk_features.py`） |
+| `interact` / `industry_year_fe` | 交互项构造（可选组内居中）与行业-年份组合固定效应列 | 已入单测（`test_sdk_features.py`） |
+| `bin_quantiles` / `rolling_stat` | 分组等频分位分箱与按时间排序并映射回原行序的滚动统计 | 已入单测（`test_sdk_features.py`） |
+
+### 2. 双验证计量 SDK（`sdk_econometrics.py` + `sdk_types.py`，11 项估计/检验算子 + `dual_verify` + `check_result_sanity`）
+
+| 算子 | 包装后端 / 估计量 | 交叉验证口径（`dual_verify` / `.cross_check()` `< 1e-6`，fail-closed） | 生产/实验标记 |
+|---|---|---|---|
+| `fit_ols` | `statsmodels.OLS`/`WLS` 与 `pyfixest.feols`（OLS / WLS / HC1-3 / CRV1） | `verification_oracles._fit_free_ols` + 独立纯 NumPy `numpy_wls_sandwich`（含加权/HC2/HC3/CRV1） | 已对齐 `verification_oracles.py`（`test_sdk_econometrics.py`） |
+| `fit_fe` | `pyfixest.feols` / `linearmodels.PanelOLS`（含单例剔除与权重） | `verification_oracles._fit_free_ols`（1–2 FE 无权）+ 独立稀疏带权 FWL `numpy_wls_sandwich` | 已对齐 `verification_oracles.py`（`test_sdk_econometrics.py`） |
+| `fit_iv_2sls` | `linearmodels.IV2SLS`（无 FE）/ `pyfixest.feols`（高维 FE + 可选 `ar_f`） | `verification_oracles._fit_iv_2sls`（单内生无 FE）+ 独立 `numpy_fwl_2sls`（FE/聚类/多内生） | 已对齐 `verification_oracles.py`（`test_sdk_econometrics.py`） |
+| `fit_did_twfe` | `pyfixest.feols`（2x2 DID 与多期 TWFE；交错处理自动附警告） | `verification_oracles._fit_did_static` / `_fit_free_ols` / `numpy_wls_sandwich`（全系数与 SE 复算） | 已对齐 `verification_oracles.py`（`test_sdk_econometrics.py`） |
+| `fit_staggered_did` | `did2s`（Gardner 两阶段） / `sun_abraham`（事件研究） | `did2s` 对接 `_estimate_did2s` 与 `numpy_gardner_2stage`；`sun_abraham` 对接独立纯 NumPy/SciPy `numpy_qr_fwl_sa` | `did2s` 已对齐生产；`sun_abraham` 标为**实验实现**（缺真实数据独立复测） |
+| `fit_rdd` | `rdrobust`（Sharp / Fuzzy + 带宽敏感性 + 密度平衡检验） | Sharp 对称线性对接 `_rdd_local_linear` + `numpy_local_poly_rdd`；通用 Sharp/Fuzzy（含协变量与偏差校正）对接 `numpy_local_poly_rdd` | Sharp 已对齐；`rdd_fuzzy` 标为**实验实现**（仅合成数据验证） |
+| `fit_psm_aipw` | `nn_matching`（ATT）/ `ipw` / `ra` / `aipw`（ATE/ATT + 重叠/平衡诊断） | `nn_matching` 对接 `_fit_psm_matching`；`ipw`/`aipw` 对接 `scipy_lbfgsb_mle_check`；`ra` 对接 `numpy_ols_ra_check` | `nn_matching` 已对齐；`ipw`/`ra`/`aipw` 标为**实验实现**（待外部基准验收） |
+| `fit_discrete_count` | `logit` / `probit` / `poisson` / `ppml` / `nb2` / `mnlogit` / `ordered_logit` | 无 FE 模型与 `nb2`/`mnlogit`/`ordered_logit` 对接 `scipy_lbfgsb_mle_check`；`poisson`/`ppml`+FE 对接 `scipy_fwl_irls_poisson`（`ordered_logit` 限 `nonrobust`） | `ordered_logit` 标为**实验实现**（待独立大样本多维扩展核验） |
+| `fit_panel` | `linearmodels` `fe` / `re` / `fd`（一阶差分） + Hausman 检验 | `fe` 对接 `_fit_free_ols`；`re` 对接纯 NumPy Swamy-Arora GLS `numpy_swamy_arora_re`；`fd` 对接 `numpy_first_difference_ols` | `fd`（`FirstDifferenceOLS`）与 Hausman 辅助检验标为**实验实现**（仅合成面板验证） |
+| `wild_cluster_bootstrap` | 纯 NumPy 离线 Cameron–Gelbach–Miller (2008) WCR-t / WCU-t（`rademacher` / `webb` / `mammen` 权重 + 单向/双向 FE 去均值） | 独立纯 NumPy 构造（见下文 `2026-12-01 M4 R5` 登记与 `test_m4_dynamic_harness.py`） | **实验/离线辅助推断实现**（服务 $G < 30$ 少聚类诊断；待独立真实论文与 `fwildclusterboot`/`boottest` 权威值对标） |
+| `cluster_wald_f` / `dual_verify` / `check_result_sanity` | 聚类联合 Wald-F 检验、fail-closed `< 1e-6` 复算与数值健全性门禁 | 复用 `staggered_did._wald_from_parts` 与 `verification_oracles.py`；未通过独立数值复算或未收敛一律 `verified=False` | 通用门禁算子（`test_sdk_econometrics.py`）；`EconometricResult.save()` 按来源自动路由 `save_result` 或 `save_structured_result` |
 
 ## 交错 DID 事件研究与聚类联合 Wald 辅助核心（2026-11-30）
 
-`killstata_harness/engine/src/killstata_econometrics_engine/staggered_did.py`（经 `killstata_econometrics_engine.research` 导出）在保持 `pyfixest==0.60.0` 冻结契约的前提下提供两项经合成数据与真实 `data/did.xlsx` 核验的辅助能力（不新增静态 Registry 条目，供标准模式 Python 配方与 `did` 技能调用）：
+`killstata_harness/engine/src/killstata_econometrics_engine/staggered_did.py`（经 `killstata_econometrics_engine.research` 导出，最初于 `pyfixest==0.60.0` 冻结时期引入并已随 M1 兼容 `pyfixest>=0.70.0`）提供两项经合成数据与真实 `data/did.xlsx` 核验的辅助能力（不新增静态 Registry 条目，供标准模式 Python 配方与 `did` 技能调用）：
 
 - `sun_abraham_es(...)`：队列×相对期饱和交互加权（Sun & Abraham, 2021）估计器，补齐 `pyfixest==0.60.0` `SaturatedEventStudy` 静默丢弃 `xfml` 控制项的缺陷，支持时变控制变量、双向固定效应、聚类稳健标准误与队列份额加权聚合 ATT / 动态事件期路径。
 - `cluster_wald_f(...)`：对任意指定系数子集执行聚类稳健联合 Wald 检验（如事前平行趋势联合显著性），同步显式汇报小样本 $F(q, G-1)$ 与大样本 $\chi^2(q)$ 统计量及对应 p 值。
@@ -88,7 +121,7 @@ workspace.output_dir.mkdir(parents=True, exist_ok=True)  # 创建目录是脚本
 > 必须用`econometrics_execute(methodID, arguments)`执行。方法引用只进入当前对话的动态后缀，不改变
 > 稳定工具与系统提示词缓存。新增方法只需在Registry登记并通过真实数据验收，TypeScript无需新增方法级wrapper。
 >
-> 当前 Python Registry 登记 30 项能力：29 项核心方法/诊断与 `heterogeneity_runner` 扩展能力；模型是否可发现仍由 TypeScript 准入清单控制。
+> 当前 Python Registry 登记 30 项能力：29 项核心方法/诊断与 `heterogeneity_runner` 扩展能力；下文 `2026-07` 四态表格仅记录已下线旧 Core 的静态 Registry 历史准入视角，现役标准模式（`free`）与 R1 SDK（如 `fit_panel(..., model_type="fd")`、`fit_discrete_count(..., model_type="ordered_logit")`、`wild_cluster_bootstrap` 及经 `save_structured_result` 接入的扩展第三方库/手写估计量）不再受旧 Core allowlist 限制，其生产/实验状态以文首 SDK 表与下文 `2026-12` M2–M4 登记为准。
 
 ---
 
@@ -313,6 +346,21 @@ DID2S 执行边界补充：相对时期由 `treatmentVar` 在 `entityVar × time
 - **方法包校验器映射（`apps/gateway/src/method-package-checks.ts` `RUNTIME_ORACLE_VALIDATOR_REFS`）**：登记 `did-static@1`、`did2s-gmm@1`、`iv-2sls@1`、`iv-test@1`、`rdd-sharp@1`、`psm-matching@1` 与 `ols-free@1`（保持既有 `ar-f-synthetic@1` 独立，不混用）。
 - **方法包草稿脚手架（M4 `scaffoldMethodDraft`）**：从已复现受管运行（`analysis.py` + `sample_flow.json` + `main_result.json`）确定性生成只读 `killstata_method_draft`（`POST /api/workspaces/:id/method-packages/scaffold`，`grantsExecution: false`），不授予任何执行或准入权限。
 
+### 2026-12-01 多格式数据层与 DuckDB 大表特征探测（M2 / R2 & R5）
+
+- **原生多格式读取与标签提取（`tables.py`、`data_profile.py`）**：基于 `pyreadstat` / `pyarrow` 免装 Stata 原生读取 `.dta`（Stata 5–18；`<118` 自动检测 `utf-8 -> gb18030 -> gbk -> big5 -> latin-1` 且零 `\ufffd`）、`.sav`/`.zsav`（`$FL2`/`$FL3` 魔数校验）与 `.parquet`（`PAR1` 魔数校验），提取 `variableLabels` 与 `valueLabels`（支持 `raw` vs `labels` 视图，保留未映射代码）。
+- **DuckDB 外存大表与特征信号（`duckdb_layer.py`）**：针对 `num_rows >= 50_000` 或 `file_size >= 20 MiB` 大表及 `.parquet` 提供 O(1) 元数据探测、流式 Parquet 缓存、`512MB` 内存有界全表精确 SQL 体检（`duckdbBacked: true`）、有序分页与受双层只读 `SELECT`/`WITH` + `enable_external_access = false; lock_configuration = true` 保护的 `query_readonly_table` 查询；与 `data_profile.py` 同口径产出 `dynamicTraits`（交错处理、`G < 30` 少聚类、二元/受限/高零占比非负因变量、高共线/SVD 零空间），驱动 R5 Dynamic Harness 自动挂载必做验证门禁。
+
+### 2026-12-01 标准模式通用结果接入、Oracle v2 对齐与 L1/L2/L3 可信度定级（M3 / R3）
+
+- **通用持久化与 8 类库提取器（`save_result.py`、`result_schema.py`）**：`save_result` 现支持 `pyfixest`、`linearmodels`（修复 `IV2SLS` 因变量名提取）、`statsmodels`（含 `RLMResults`、`MNLogitResults`）、`rdrobust`（`_from_rdrobust`，提取 `Conventional`/`Bias-Corrected`/`Robust` 与 `dependent: None`）以及可选第三方库提取器 `_from_arch`、`_from_lifelines`、`_from_doubleml`、`_from_spreg`；新增 `save_structured_result(...)` 开放任意成熟专业库与前沿手写估计量接入 `schema_version=2`、9 格式表图与 `package.zip`（严格校验证明有限数值、`std_errors > 0` 或包含点估计的成对 `ci_lower`/`ci_upper`、`p_values ∈ [0, 1]`、`nobs` 与 `sample_mask` 一致、`converged is True`，并剥离 `credibilityTier`/`credibilityLabel`/`credibilityDetails`/`verification`/`verificationSummary`/`oracleId`/`provenance_verified` 等伪造键）。
+- **Oracle v2 与物理可信度三级定级（`verification_oracles.py`、`validation.py`、`credibility_checks.py`）**：
+  - **L1 · 跨实现核验级（`verified`）**：`verification_oracles.py` 保持零目标实现库导入，为 `did_static`、`did2s`、`iv_2sls`/`iv_test`、`rdd_sharp`、`psm_matching`、`free_ols` 6 类运行时方法族提供独立 NumPy/SciPy/statsmodels 交叉复算（`< 1e-6` / 各自 policy 容差，已对齐 `schema_version == 2`）；**不改变**受管模式准入清单与 6 家族 Oracle 范围。
+  - **L2 · 专业库复现级（`library_reproduced`）**：调用成熟第三方专业库（如 `doubleml`/`econml`/`arch`/`spreg`/`lifelines`/`csdid` 等）时，经 `credibility_checks.py` `audit-script`（AST 禁止全局 `warnings.filterwarnings("ignore")` 与硬编码字面量结果，并按运行时 100% 干净目录重放兜底）与 `assess-l2` 通用数值健全性门禁 + **非时序模型行顺序打乱重排不变性抽检**（`arch`/`garch`/`arima`/`var` 等时序模型免重排并标 `isTimeSeries: true`），后端自动标注 `已重放一致 · 基于 <库名@版本> 计算`。
+  - **L3 · 前沿手写估计量级（`custom_estimator`）**：取消强制 50–200 次重型 MC 硬阻塞，保留 `validation.recovery_check(..., reps >= 50)` 同时新增 1 样本 `smoke_check`；经 `credibility_checks.py` `audit-script` + `assess-l3`（轻量合成真值 `smoke_check` + `converged == True` + 通用健全性门禁）即可正式交付并由后端强制标注 `前沿手写代码 · 已通过重放与数值健全性自检 · 建议人工复核算法实现`，同时提供 `run-l3-mc`（50–500 次并行 bootstrap）对接按需触发完整蒙特卡洛端点。
+
+> 补充说明：R1–R5 在当前版本仍处于全栈升级收尾与实测验收期，其中 `sdk_econometrics.py` 中已对齐生产基准的子算子见文首表，而 `sun_abraham`、`rdd_fuzzy`、`ipw`/`ra`/`aipw`、`ordered_logit`、`panel_fd` 与 `wild_cluster_bootstrap` 在补齐独立真实论文与跨软件权威值基准前均保持**实验实现**标记，不越权宣称生产可用。
+
 ---
 
 ## 关键判定原则（为何"能跑"≠"生产可用"）
@@ -342,6 +390,35 @@ DID2S 执行边界补充：相对时期由 `treatmentVar` 在 `entityVar × time
 | `rdd_fuzzy`        | 旧证据误引 sharp-only 的 `rd_senate` 已纠正；MIT Angrist–Lavy `final4.dta` 上已完成 CR1 聚类、第一阶段和真实 AgentLoop（B 级）；后续可补 A 级文献值对标 | 准入证据已更新 |
 | `iv_test`          | 旧后端 `IV_2SLS_IV_setting_test` **没有 return 语句**，只 print，`test_results` 永远为空；测"排除限制"的做法也不是 Sargan/Hansen J                            | **重写后准入** |
 | `psm_dr_ipw_ra`    | 把 `sqrt(IPW)` 当 WLS 权重传（statsmodels 的 weights 语义是 ∝1/σ²，不该开方），NSW 上 ATE=1652.41 与 sqrt 权重 WLS 逐位相同；教科书 `teffects ipwra`=1617.18，差 35.2；且功能被已准入的 AIPW（1619.05）覆盖 | **不准入** |
+
+### 2026-12-01 M4 R5 离线野聚类自助法（`wild_cluster_bootstrap`）登记
+
+- **方法标识**：`wild_cluster_bootstrap`（`killstata_harness/engine/src/killstata_econometrics_engine/sdk_econometrics.py`，经 `research.py` 与 `__init__.py` 延迟导出，保持零科学计算库顶层导入）。
+- **实现机制**：纯 NumPy 离线 Cameron–Gelbach–Miller (2008) 限制性/非限制性野聚类自助法（WCR-t / WCU-t），支持 Rademacher / Webb 6 点 / Mammen 权重与单向/双向固定效应交替投影去均值，输出 `boot_p_value`、`t_stat`、`se`、`ci_low`、`ci_high` 与 `n_clusters`。
+- **验证与准入边界**：已覆盖少聚类（$G = 12 < 30$）、固定效应、种子复现性、拒绝域区分与单聚类/缺列异常拒收的合成数据回归测试（`engine/tests/test_m4_dynamic_harness.py`）；尚待独立真实论文数据集与 R `fwildclusterboot`/`boottest` 跨库权威值对标前标记为 **实验/离线辅助推断实现**（服务于 `wild_cluster_bootstrap_if_few_clusters` 动态诊断）。
+
+### 2026-12-03 StatsPAI 现代交错 DID 家族（阶段 A，`statspai==1.47.0`）
+
+- **准入边界**：通过 `config/statspai-catalog-overrides.json` + `scripts/build-statspai-catalog.py` 生成自有方法目录 `config/statspai-catalog.json`，仅在标准模式（`free` / `script_reproduced`）下开放，结果经 `save_result._from_statspai` 落盘并接受 `statspai-calls` AST 三档门禁、干净目录逐字节重放与 `autoVerifyDelivery` 封顶定级（当前运行时未新增 Sun–Abraham/BJS oracle 家族，交付最高定 L2）。
+- **5 个已准入方法（均已复现上游 StatsPAI `v1.47.0` / commit `ffe3e8a6` 提交的 R 金标准，`engine/tests/test_statspai_admission_did.py`）**：
+  - `callaway_santanna`（伴随 `aggte`）：`tier 1`，对照 R `did::att_gt` + `did::aggte`（`rel_tol <= 1e-6`，实测 ~`1e-15`）；无自研同估计量配对（`verifier: null`）。
+  - `sun_abraham`：`tier 1`（实验实现，待真实数据验收），对照 R `fixest::feols(... | sunab(g, t))`（`rel_tol <= 1e-6`）；且与自研 `staggered_did.sun_abraham_es` 独立实现数值一致（ATT/SE `rel_diff = 8.1e-12`，`test_statspai_did_pairs.py`）。
+  - `did_imputation`（BJS 插补法）：`tier 1`（实验实现，待真实数据验收），对照 R `didimputation::did_imputation`（`rel_tol <= 1e-3`）；点估计与自研 Gardner `did2s` 独立一致（`rel_diff = 1.0e-9`，SE 理论口径不同）。
+  - `bacon_decomposition`：`tier 1`（实验实现，待真实数据验收），对照 R `bacondecomp::bacon`（`rel_tol <= 1e-3`）。
+  - `honest_did`（FLCI 平行趋势敏感性边界）：`tier 1`（实验实现，待真实数据验收），对照 R `HonestDiD::createSensitivityResults`（`rel_tol <= 1e-4`）。
+
+### 2026-12-03 StatsPAI 阶段 B 8 大家族（22 项新准入，总计 9 家族 27 项，`statspai==1.47.0`）
+
+> 以下 22 项均在锁定环境离线复现上游 R/Stata/DoubleML 金标准并通过回归测试（`admitted: true`，`tier 1`）；在独立真实论文数据集验收前均标为**实验实现**，仅在标准模式（`free` / `script_reproduced`）开放。
+
+- **稳健性与安慰剂（`robustness`，`test_statspai_admission_robustness.py`）**：`ri_test`（R `ri2` / Stata `ritest`，观测统计量 `<=2.81e-16`、p 值 `0.0`）、`oster_bounds`（伴随 `oster_delta`，Stata `psacalc` / R `robomit`，`<=1.48e-14`）、`wild_cluster_bootstrap`（R `fwildclusterboot` / Stata `boottest`，`t_stat <=1.55e-14`，与自研 `sdk_econometrics.wild_cluster_bootstrap` 独立配对 `<=7.38e-14`）。
+- **机制与异质性（`mechanism`，`test_statspai_admission_mechanism.py`）**：`mediate`（伴随 `mediation`，R `mediation::mediate` / Stata `paramed`，`<=7.39e-15`）、`qreg`（R `quantreg::rq` / Stata `qreg`，系数 `<=1.24e-15`）、`threshold`（Stata 18 `threshold` / `nl` Hansen kink，`gamma=0.0`，SSR `<=1.75e-16`）。
+- **样本选择与受限因变量（`limited_dep`，`test_statspai_admission_limited_dep.py`）**：`tobit`（R `censReg`，`<=1.13e-13`）、`heckman`（R `sampleSelection::heckit`，`<=7.60e-11`）、`mlogit`（R `nnet::multinom`，`<=2.64e-7`，与自研 `fit_discrete_count(mnlogit)` 独立配对 `<=1.32e-15`）、`ologit`（R `MASS::polr`，`<=1.50e-7`，与自研 `fit_discrete_count(ordered_logit)` 独立配对 `<=5.78e-8`）、`ivprobit`（Stata 18 `ivprobit` 6 组 MLE/twostep，`<=3.61e-8`）。
+- **动态面板（`dynamic_panel`，`test_statspai_admission_dynamic_panel.py`）**：`xtabond`（R `plm::pgmm` / Stata `xtabond` 一步差分 GMM，`<=1.28e-15`）。
+- **合成控制（`synth`，`test_statspai_admission_synth.py`）**：`sdid`（R `synthdid`，`7.80e-16`）、`gsynth`（R `gsynth`，`7.55e-14`）、`synth`（R `Synth` 唯一凸包，`4.14e-10`）。
+- **匹配增强（`matching`，`test_statspai_admission_matching.py`）**：`ebalance`（R `ebal`，`3.24e-7`）、`psmatch2`（Stata 18 `psmatch2` NN/Radius/Kernel，`<=9.10e-10`）。
+- **空间计量（`spatial`，`test_statspai_admission_spatial.py`）**：`sdm`（R `spatialreg::lagsarlm(Durbin=TRUE)`，`<=4.12e-8`）、`sar_gmm`（R `spatialreg::stsls`，`<=1.23e-14`）、`sem_gmm`（R `spatialreg::GMerrorsar` 点估计，`<=4.61e-8`）。
+- **双重机器学习（`dml`，`test_statspai_admission_dml.py`）**：`dml`（Stata 18 + R `DoubleML` PLR/PLIV/IRM/IIVM，`<=1.09e-10`）、`dml_panel`（R `fixest::demean` + `DoubleML` + `ddml_plm`，`<=1.41e-15`）。
 
 ---
 

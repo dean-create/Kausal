@@ -1,0 +1,69 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b20_city_entrepreneur_fe",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 5915,
+    "nobs_tolerance": 5,
+    "clusters": 296
+  },
+  "targets": [
+    {
+      "name": "ln_ent",
+      "metric": "coef",
+      "value": 0.1871772830209859,
+      "se": 0.03436671825572204,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.003
+    },
+    {
+      "name": "ln_pop",
+      "metric": "coef",
+      "value": 0.74326162495866,
+      "se": 0.11229733885161795,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.003
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "estimation_sample",
+      "nobs": 5915,
+      "tol": 5
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "cluster_count",
+    "sample_lineage"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "pooled_ols_entrepreneur",
+      "label": "未控制城市与年份固定效应的混合 OLS 严重高估创业活跃度系数",
+      "metric": "coef",
+      "target_name": "ln_ent",
+      "column_slot": null,
+      "naive_value": 2.292841969740671,
+      "match_abs_tol": 0.001,
+      "match_rel_tol": 0.01,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 1.2212453270876722e-15,
+    "max_rel_diff": 1.6430894399473342e-15
+  }
+}

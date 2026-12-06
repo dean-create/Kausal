@@ -245,10 +245,15 @@ export class MethodPackageCheckService {
             dependencyUnavailable = measured.environment.dependencies.some(item => item.actual !== item.declared); need(!dependencyUnavailable, "method_check_unavailable")
           }
           output = await run("run")
-        } finally {
-          try { await handle.close() } catch { this.cleanupFailed = true; throw new MethodCheckError("method_check_cleanup_unconfirmed") }
-          handle.assertNoModelRequests()
+        } catch (error) {
+          let cleanupFailed = false
+          try { await handle.close() } catch { this.cleanupFailed = true; cleanupFailed = true }
+          try { handle.assertNoModelRequests() } catch {}
+          if (cleanupFailed && !(error instanceof MethodCheckError)) throw new MethodCheckError("method_check_cleanup_unconfirmed")
+          throw error
         }
+        try { await handle.close() } catch { this.cleanupFailed = true; throw new MethodCheckError("method_check_cleanup_unconfirmed") }
+        handle.assertNoModelRequests()
         check(); recheckStage()
         const result = stable(path.join(w.repro, "candidate.result.json"), 8192), pin = fields(json(output), "path sha256 bytes")
         need(pin.path === "candidate.result.json" && pin.sha256 === result.sha256 && pin.bytes === result.bytes)

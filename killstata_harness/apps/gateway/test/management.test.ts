@@ -51,6 +51,47 @@ describe("工作区", () => {
     expect((await call("GET", `/api/workspaces/${ws}/files`)).status).toBe(404)
     expect((await call("DELETE", "/api/workspaces/not-a-uuid")).status).toBe(404)
   }, 90000)
+
+  test("删除（系统回收站模式）：移入系统回收站友好目录、剥离 workdir 软链保护原文件夹且不泄露绝对路径", async () => {
+    const fakeSysTrash = mkdtempSync(path.join(tmpdir(), "ks-sys-trash-"))
+    const boundDir = mkdtempSync(path.join(tmpdir(), "ks-bound-src-"))
+    writeFileSync(path.join(boundDir, "origin.csv"), "id,y\n1,2\n")
+    const prevEnv = process.env.KAUSAL_SYSTEM_TRASH_DIR
+    process.env.KAUSAL_SYSTEM_TRASH_DIR = fakeSysTrash
+    try {
+      const ws = (await call("POST", "/api/workspaces", { name: "实证项目A" })).json().id
+      writeFileSync(path.join(data, "workspaces", ws, "outputs", "result.txt"), "用户产物")
+      mkdirSync(path.join(data, "workspaces", ws, "codex-home"), { recursive: true })
+      writeFileSync(path.join(data, "workspaces", ws, "codex-home", "logs.sqlite"), "internal")
+      symlinkSync(boundDir, path.join(data, "workspaces", ws, "workdir"))
+      const r = await call("DELETE", `/api/workspaces/${ws}`)
+      expect(r.status).toBe(200)
+      expect(r.json().movedTo).toBe("system_trash")
+      expect(existsSync(path.join(data, "workspaces", ws))).toBe(false)
+      const entries = readdirSync(fakeSysTrash)
+      expect(entries.some((n) => n.startsWith("Kausal-实证项目A-"))).toBe(true)
+      const movedDir = path.join(fakeSysTrash, entries[0]!)
+      expect(existsSync(path.join(movedDir, "workdir"))).toBe(false)
+      expect(existsSync(path.join(movedDir, "codex-home"))).toBe(false)
+      expect(readFileSync(path.join(movedDir, "outputs", "result.txt"), "utf8")).toBe("用户产物")
+      expect(readFileSync(path.join(boundDir, "origin.csv"), "utf8")).toBe("id,y\n1,2\n")
+
+      // 关联本地文件夹的项目（含 source-dir.json）移除时不往系统回收站倒垃圾，且原文件夹完好
+      const wsLinked = (await call("POST", "/api/workspaces", { name: "本地文件夹项目" })).json().id
+      writeFileSync(path.join(data, "workspaces", wsLinked, "source-dir.json"), JSON.stringify({ path: boundDir }))
+      symlinkSync(boundDir, path.join(data, "workspaces", wsLinked, "workdir"))
+      const r2 = await call("DELETE", `/api/workspaces/${wsLinked}`)
+      expect(r2.status).toBe(200)
+      expect(r2.json().movedTo).toStartWith("trash/")
+      expect(readdirSync(fakeSysTrash).some((n) => n.includes("本地文件夹项目"))).toBe(false)
+      expect(readFileSync(path.join(boundDir, "origin.csv"), "utf8")).toBe("id,y\n1,2\n")
+    } finally {
+      if (prevEnv === undefined) delete process.env.KAUSAL_SYSTEM_TRASH_DIR
+      else process.env.KAUSAL_SYSTEM_TRASH_DIR = prevEnv
+      rmSync(fakeSysTrash, { recursive: true, force: true })
+      rmSync(boundDir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe("研究记录（Codex 自带接口）", () => {

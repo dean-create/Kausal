@@ -208,13 +208,13 @@ describe("Tier 4: Real-World End-User Acceptance Scenarios", () => {
       })
       expect(logoRendered).toBe(true)
 
-      // 4) Open Settings -> General tab -> verify version 0.2.0-beta.1
+      // 4) Open Settings -> General tab -> verify version 0.2.1
       await page.getByRole("button", { name: "模型设置" }).click()
       const dlg = page.getByRole("dialog")
       await dlg.waitFor()
       await dlg.getByRole("button", { name: /^通用/ }).click()
       const generalText = await dlg.innerText()
-      expect(generalText).toContain("0.2.0-beta.1")
+      expect(generalText).toContain("0.2.1")
       expect(generalText).not.toContain("0.0.0-local")
       expect(generalText).not.toContain("KillStata")
 
@@ -260,7 +260,7 @@ describe("Tier 4: Real-World End-User Acceptance Scenarios", () => {
       const health = await gw.getHealth()
       expect(health.status).toBe(200)
       expect(health.data?.modelConfigured).toBe(true)
-      expect(health.data?.version).toBe("0.2.0-beta.1")
+      expect(health.data?.version).toBe("0.2.1")
 
       // Zero console or page errors
       expect(session.consoleErrors).toEqual([])

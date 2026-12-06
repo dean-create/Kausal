@@ -1,0 +1,1 @@
+请复现 LaLonde (1986) / Dehejia & Wahba (1999) 经典 NSW 就业培训随机实验数据（`nsw_dw_analysis.csv`，N=445）。以 1978 年实际收入 `re78` 为结果变量，`treat` 为处理变量，以 `age`, `education`, `black`, `hispanic`, `married`, `nodegree`, `re74`, `re75` 为协变量，采用**双重稳健增强逆概率加权（AIPW）**估计平均处理效应（ATE）：用 Logit 估计倾向得分 `e(X)`，分别在处理组与对照组用 OLS 拟合结果模型 `m_1(X)` 与 `m_0(X)`，按有效影响函数（EIF）计算 AIPW 点估计与渐近标准误 `sqrt(var(psi) / n)`，并与实验基准对比。

@@ -1,0 +1,101 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_d14_env_freq_energy_chain",
+  "task_kind": "evidence_chain",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "sample": {
+    "nobs": 4243,
+    "nobs_tolerance": 0,
+    "clusters": 283
+  },
+  "targets": [],
+  "columns": [
+    {
+      "slot_id": "col1_exact_vocab",
+      "label": "精确词汇当期占比",
+      "sample": {
+        "nobs": 4243,
+        "nobs_tolerance": 0,
+        "clusters": 283
+      },
+      "targets": [
+        {
+          "name": "env_ratio_exact",
+          "metric": "coef",
+          "value": 2.184855135005189,
+          "se": 0.9490905256828753,
+          "rel_tol": 0.0001,
+          "abs_tol": 0.0001,
+          "se_rel_tol": 0.001,
+          "se_abs_tol": 0.0001
+        }
+      ]
+    },
+    {
+      "slot_id": "col2_extended_vocab",
+      "label": "扩展词汇当期占比",
+      "sample": {
+        "nobs": 4243,
+        "nobs_tolerance": 0,
+        "clusters": 283
+      },
+      "targets": [
+        {
+          "name": "env_ratio_ext",
+          "metric": "coef",
+          "value": 2.1183700541564265,
+          "se": 0.931546420583859,
+          "rel_tol": 0.0001,
+          "abs_tol": 0.0001,
+          "se_rel_tol": 0.001,
+          "se_abs_tol": 0.0001
+        }
+      ]
+    },
+    {
+      "slot_id": "col3_exact_lag1",
+      "label": "精确词汇滞后一期（日历 t-1）",
+      "sample": {
+        "nobs": 4166,
+        "nobs_tolerance": 0,
+        "clusters": 283
+      },
+      "targets": [
+        {
+          "name": "L1_env_ratio_exact",
+          "metric": "coef",
+          "value": 1.7577069788155615,
+          "se": 1.3830720315420042,
+          "rel_tol": 0.0001,
+          "abs_tol": 0.0001,
+          "se_rel_tol": 0.001,
+          "se_abs_tol": 0.0001
+        }
+      ]
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "calendar_lag_used",
+    "cluster_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "unnormalized_env_count",
+      "label": "直接使用环保词频绝对数而非除以总词频占比",
+      "metric": "coef",
+      "target_name": "env_ratio_exact",
+      "column_slot": "col1_exact_vocab",
+      "naive_value": 0.0003415181892914638,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 1.850741782050136e-13,
+    "max_rel_diff": 1.9867413380110025e-13
+  }
+}

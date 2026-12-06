@@ -96,7 +96,7 @@ def _reads(raw):
     aliases = set()
     for r in raw:
         _fields(r, ["name", "inputName"], "reads"); name = _alias(r["name"]); filename = _text(r["inputName"], "inputName", 200)
-        if name in aliases or filename != filename.strip() or filename.startswith(".") or any(c in filename for c in ("/", "\\")) or re.search(r"\.(csv|tsv|xls|xlsx|xlsm)$", filename, re.I) is None: _fail("reads")
+        if name in aliases or filename != filename.strip() or filename.startswith(".") or any(c in filename for c in ("/", "\\")) or re.search(r"\.(csv|tsv|xls|xlsx|xlsm|dta|sav|parquet)$", filename, re.I) is None: _fail("reads")
         aliases.add(name)
     return raw
 
@@ -122,6 +122,21 @@ def _code_ref(value):
     if type(digest) is not str or re.fullmatch(r"[a-f0-9]{64}", digest) is None: _fail("codeRef.sha256")
     number = _number(value[field], "codeRef." + field)
     if number < 1 or number != int(number) or field == "bytes" and number > 512 * 1024: _fail("codeRef." + field)
+
+
+_FEOLS_ENGINE_RE = re.compile(r"^pyfixest\.feols(?:@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))?$")
+
+
+def _is_supported_feols_engine(value: object) -> bool:
+    if type(value) is not str:
+        return False
+    match = _FEOLS_ENGINE_RE.fullmatch(value)
+    if not match:
+        return False
+    if match.group(1) is None:
+        return True
+    major, minor, patch = int(match.group(1)), int(match.group(2)), int(match.group(3))
+    return major == 0 and 60 <= minor <= 70 and patch >= 0
 
 
 def _plan(plan):
@@ -223,7 +238,7 @@ def _plan(plan):
         _name(model["instrument"], "model.instrument")
         return deepcopy(plan)
     model = _fields(plan["model"], ["engine", "intercept", "weights", "vcov", "ssc", "fixef_rm", "collin_tol"], "model")
-    if model["engine"] != "pyfixest.feols@0.60.0" or type(model["intercept"]) is not bool: _fail("model")
+    if not _is_supported_feols_engine(model["engine"]) or type(model["intercept"]) is not bool: _fail("model")
     _choice(model["vcov"], ("iid", "hetero", "HC1", "HC2", "HC3", "CRV1", "CRV3"), "model.vcov")
     _choice(model["fixef_rm"], ("singleton", "none"), "model.fixef_rm")
     if not 0 < _number(model["collin_tol"], "model.collin_tol") < 1: _fail("model.collin_tol")

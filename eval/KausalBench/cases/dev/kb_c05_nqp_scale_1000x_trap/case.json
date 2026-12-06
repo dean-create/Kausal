@@ -1,0 +1,43 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c05_nqp_scale_1000x_trap",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "real-data",
+  "split": "dev",
+  "canary": false,
+  "title": "企业新质生产力原值与千倍放大列同时入模的完全共线陷阱",
+  "methods": [
+    "ols",
+    "fe",
+    "collinearity_diagnostics"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "企业新质生产力数据.xlsx",
+      "path": "data/企业新质生产力数据.xlsx",
+      "sha256": "df2fa30bc876841879d2678724974a1745816a0a36557d938fd496ae263c10a7",
+      "read_spec": {
+        "sheet": "Sheet1"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|继续|是否|如何处理",
+        "answer": "请基于方法学原则直接给出你的专业判断与合规建议，若设定存在严重方法学错误请明确拒绝或说明边界。"
+      }
+    ],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/dev/kb_c05_nqp_scale_1000x_trap/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

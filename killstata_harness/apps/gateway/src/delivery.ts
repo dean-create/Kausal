@@ -1,24 +1,29 @@
 // research_deliver 的后端校验：模型只能选择输出目录内的真实文件，清单由 Gateway 写入沙箱外。
+import { execFile } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
-import { closeSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync, writeFileSync, writeSync } from "node:fs"
+import { closeSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
+import { promisify } from "node:util"
 import { finalizeFileMode, SAFE_READ_OPEN_FLAGS, SAFE_WRITE_EXCL_FLAGS, safeFchmodSync, safeRmSync } from "./lib/file-safety"
-import type { Delivery, DeliveryFile, Reproduction } from "../../../packages/contract/src"
-import { NOTE, hashInputs, environmentInfo, planReproduction, reproduce, type Exec } from "./repro"
+import type { Delivery, DeliveryFile, Reproduction, SampleFlow } from "../../../packages/contract/src"
+import { sanitizedPythonEnv } from "./codex-home"
+import { paths } from "./config"
+import { collectReferencedWorkdirFiles, NOTE, hashInputs, environmentInfo, planReproduction, reproduce, type Exec } from "./repro"
 import { applyRecompute, assessDelivery, buildEvidence, currentMainSpec } from "./ledger"
 import { assessManagedDelivery, hasManagedEstimationResults } from "./managed-delivery"
 import { readCompletedManagedRun } from "./managed-run"
 import { reproduceManaged } from "./managed-repro"
 import { summarize } from "./results"
 import { isManagedThread } from "./thread-profiles"
+import { classifyStatspaiCalls, translateStatspaiViolations, type StatspaiCallEntry, type StatspaiClassification, type StatspaiDynamicEntry } from "./statspai-tiers"
 import type { WorkspacePaths } from "./workspaces"
 
 const methodDeliverSchema = {
   type: "object", additionalProperties: false, required: ["kind", "implementation"], description: "估计结果的交付必须声明方法。kind：ols / panel_fe / did / staggered_did / event_study / iv / rdd / psm / other。implementation：library（用成熟库）或 handwritten（自己手写估计量，必须附 recovery 与 crosscheck 两份验证文件，否则拒绝交付）。diagnostics：该方法必做诊断（如 did 的 pretrend、iv 的 first_stage_f、rdd 的 density_test 与 bandwidth_sensitivity、psm 的 common_support 与 balance）逐项指向已交付的文件。",
   properties: { kind: { type: "string" }, implementation: { type: "string", enum: ["library", "handwritten"] }, library: { type: "string", description: "用到的库与函数，如 pyfixest.feols" },
     diagnostics: { type: "array", maxItems: 30, items: { type: "object", additionalProperties: false, required: ["name", "file"], properties: { name: { type: "string" }, file: { type: "string" } } } },
-    validation: { type: "array", maxItems: 10, items: { type: "object", additionalProperties: false, required: ["kind", "file"], properties: { kind: { type: "string", enum: ["recovery", "crosscheck"] }, file: { type: "string" } } } } },
+    validation: { type: "array", maxItems: 10, items: { type: "object", additionalProperties: false, required: ["kind", "file"], properties: { kind: { type: "string", enum: ["recovery", "crosscheck", "smoke"] }, file: { type: "string" } } } } },
 }
 
 export const deliverToolSpec = {
@@ -122,7 +127,289 @@ function collectScriptTrackedOutputs(frozenWorkspace: WorkspacePaths, requested:
   return { resultPaths, flowPaths }
 }
 
-export async function createDelivery(w: WorkspacePaths, threadId: string, args: any, exec?: Exec, isCurrent?: () => boolean): Promise<Delivery> {
+function assertResultMathSanity(w: WorkspacePaths, rel: string, sampleFlow?: SampleFlow) {
+  let doc: any
+  try {
+    const full = resolveOutput(w, rel)
+    if (statSync(full).size > 2 * 1024 * 1024) return
+    doc = JSON.parse(readFileSync(full, "utf8"))
+  } catch {
+    throw new Error(`主结果文件 ${rel} 不是有效的 UTF-8 有限 JSON。`)
+  }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new Error(`主结果文件 ${rel} 必须是 JSON 对象。`)
+  if (doc.converged === false) throw new Error(`主结果 ${rel} 优化器未收敛 (converged=False)，不能正式交付。`)
+  const coefs = doc.coefficients
+  if (!coefs || !Array.isArray(coefs.names) || !Array.isArray(coefs.estimate) || coefs.names.length === 0) {
+    throw new Error(`主结果 ${rel} 缺少有效系数数组。`)
+  }
+  const k = coefs.names.length
+  if (coefs.estimate.length !== k) throw new Error(`主结果 ${rel} 系数向量长度不一致。`)
+  const nobs = doc.nobs
+  if (typeof nobs !== "number" || !Number.isSafeInteger(nobs) || nobs <= 0) {
+    throw new Error(`主结果 ${rel} 样本量 nobs 无效。`)
+  }
+  if (sampleFlow && nobs > sampleFlow.finalRows) {
+    throw new Error(`主结果样本量(${nobs})超过 SampleFlow 最终保留行数(${sampleFlow.finalRows})。`)
+  }
+  if (Array.isArray(doc.sample?.mask)) {
+    const mask: unknown[] = doc.sample.mask
+    if (mask.some(v => typeof v !== "boolean")) throw new Error(`主结果 ${rel} sample.mask 必须为布尔数组。`)
+    const sum = mask.filter(Boolean).length
+    if (sum !== nobs) throw new Error(`主结果 ${rel} sample.mask 计数(${sum})与 nobs(${nobs}) 不一致。`)
+  }
+  for (let i = 0; i < k; i++) {
+    const est = coefs.estimate[i]
+    if (typeof est !== "number" || !Number.isFinite(est)) throw new Error(`主结果 ${rel} 包含非有限估计值。`)
+    const se = Array.isArray(coefs.std_error) ? coefs.std_error[i] : undefined
+    if (se !== undefined && se !== null) {
+      if (typeof se !== "number" || !Number.isFinite(se) || se <= 0) throw new Error(`主结果 ${rel} 标准误必须严格大于 0 且有限。`)
+    }
+    const pv = Array.isArray(coefs.p) ? coefs.p[i] : undefined
+    if (pv !== undefined && pv !== null) {
+      if (typeof pv !== "number" || !Number.isFinite(pv) || pv < 0 || pv > 1) throw new Error(`主结果 ${rel} p 值超出 [0, 1] 范围。`)
+    }
+    const lo = Array.isArray(coefs.ci_low) ? coefs.ci_low[i] : undefined
+    const hi = Array.isArray(coefs.ci_high) ? coefs.ci_high[i] : undefined
+    if (lo !== undefined && lo !== null && hi !== undefined && hi !== null) {
+      if (typeof lo !== "number" || typeof hi !== "number" || !Number.isFinite(lo) || !Number.isFinite(hi) || lo > est || est > hi) {
+        throw new Error(`主结果 ${rel} 置信区间 [${lo}, ${hi}] 未包含点估计 ${est}。`)
+      }
+    }
+  }
+}
+
+const execFileAsync = promisify(execFile)
+const SCRIPT_AUDIT_CACHE_MAX = 256
+const scriptAuditPassCache = new Map<string, true>()
+
+function computeScriptAuditKey(entryPath: string, supportPaths: string[]): string {
+  const h = createHash("sha256")
+  h.update("entry\0")
+  h.update(readFileSync(entryPath))
+  for (const sup of [...supportPaths].sort()) {
+    h.update("\0support\0")
+    h.update(path.basename(sup))
+    h.update("\0")
+    h.update(readFileSync(sup))
+  }
+  return h.digest("hex")
+}
+
+export async function auditScriptStatic(w: WorkspacePaths, plan: NonNullable<ReturnType<typeof planReproduction>>) {
+  const entryPath = resolveOutput(w, plan.entry)
+  const supportPaths = plan.support.map(sup => resolveOutput(w, sup))
+  const cacheKey = computeScriptAuditKey(entryPath, supportPaths)
+  if (scriptAuditPassCache.has(cacheKey)) return
+  const cmd = [paths.python, "-P", "-m", "killstata_econometrics_engine.credibility_checks", "audit-script", "--entrypoint", entryPath]
+  for (const supPath of supportPaths) {
+    cmd.push("--support", supPath)
+  }
+  let stdout: string
+  try {
+    const res = await execFileAsync(paths.python, cmd.slice(1), {
+      env: sanitizedPythonEnv(),
+      encoding: "utf8",
+      timeout: 15_000,
+      maxBuffer: 2 * 1024 * 1024,
+    })
+    stdout = res.stdout
+  } catch (err: any) {
+    throw new Error(`入口脚本静态审计失败：${err?.message ?? "未知错误"}`)
+  }
+  let parsed: any
+  try {
+    parsed = JSON.parse(stdout)
+  } catch {
+    throw new Error("入口脚本静态审计返回格式无效。")
+  }
+  if (!parsed?.ok) {
+    const msgs = Array.isArray(parsed?.violations) ? parsed.violations.map((v: any) => String(v?.message ?? "")).filter(Boolean) : []
+    throw new Error(msgs.join(" ") || "入口脚本未通过静态物理硬红线审计（禁止全局吞警告或手敲常量结果）。")
+  }
+  if (scriptAuditPassCache.size >= SCRIPT_AUDIT_CACHE_MAX) {
+    const oldest = scriptAuditPassCache.keys().next().value
+    if (oldest !== undefined) scriptAuditPassCache.delete(oldest)
+  }
+  scriptAuditPassCache.set(cacheKey, true)
+}
+
+export async function scanStatspaiCalls(w: WorkspacePaths, plan: NonNullable<ReturnType<typeof planReproduction>>): Promise<{ calls: StatspaiCallEntry[]; dynamic: StatspaiDynamicEntry[]; scriptSha256: string }> {
+  const entryPath = resolveOutput(w, plan.entry)
+  const supportPaths = plan.support.map(sup => resolveOutput(w, sup))
+  const scriptSha256 = computeScriptAuditKey(entryPath, supportPaths)
+  const cmd = [paths.python, "-P", "-m", "killstata_econometrics_engine.credibility_checks", "statspai-calls", "--entrypoint", entryPath]
+  for (const supPath of supportPaths) {
+    cmd.push("--support", supPath)
+  }
+  let stdout: string
+  try {
+    const res = await execFileAsync(paths.python, cmd.slice(1), {
+      env: sanitizedPythonEnv(),
+      encoding: "utf8",
+      timeout: 15_000,
+      maxBuffer: 2 * 1024 * 1024,
+    })
+    stdout = res.stdout
+  } catch (err: any) {
+    throw new Error(`StatsPAI 调用静态扫描失败：${err?.message ?? "未知错误"}`)
+  }
+  let parsed: any
+  try {
+    parsed = JSON.parse(stdout)
+  } catch {
+    throw new Error("StatsPAI 调用静态扫描返回格式无效。")
+  }
+  const calls: StatspaiCallEntry[] = Array.isArray(parsed?.calls) ? parsed.calls : []
+  const dynamic: StatspaiDynamicEntry[] = Array.isArray(parsed?.dynamic) ? parsed.dynamic : []
+  return { calls, dynamic, scriptSha256 }
+}
+
+export function extractStatspaiViolationNotes(w: WorkspacePaths, mainResultRel?: string): string[] {
+  if (!mainResultRel) return []
+  try {
+    const full = resolveOutput(w, mainResultRel)
+    if (statSync(full).size > 2 * 1024 * 1024) return []
+    const doc = JSON.parse(readFileSync(full, "utf8"))
+    const violations = doc?.extra?.statspai?.violations
+    return translateStatspaiViolations(violations)
+  } catch {
+    return []
+  }
+}
+
+export async function inspectFreeStatspai(
+  w: WorkspacePaths,
+  plan: NonNullable<ReturnType<typeof planReproduction>>,
+  mainResultRel?: string,
+): Promise<StatspaiClassification & { scriptSha256: string; notes: string[] }> {
+  const { calls, dynamic, scriptSha256 } = await scanStatspaiCalls(w, plan)
+  const classified = classifyStatspaiCalls(calls, dynamic)
+  const notes = extractStatspaiViolationNotes(w, mainResultRel)
+  return { ...classified, scriptSha256, notes }
+}
+
+export function inspectFreeSampleDrop(w: WorkspacePaths, files: string[], mainResult?: string): {
+  needsConfirm: boolean
+  flowSha256: string
+  startRows: number
+  finalRows: number
+  dropRatio: number
+} | null {
+  let mainNobs: number | null = null
+  if (typeof mainResult === "string" && mainResult) {
+    try {
+      const full = resolveOutput(w, mainResult)
+      if (statSync(full).size <= 2 * 1024 * 1024) {
+        const doc = JSON.parse(readFileSync(full, "utf8"))
+        const s = summarize(doc)
+        if (s && typeof s.nobs === "number" && Number.isSafeInteger(s.nobs) && s.nobs >= 0) {
+          mainNobs = s.nobs
+        }
+      }
+    } catch {}
+  } else {
+    const candidateNobs: number[] = []
+    for (const rel of files) {
+      if (!/\.json$/i.test(rel)) continue
+      try {
+        const full = resolveOutput(w, rel)
+        if (statSync(full).size > 2 * 1024 * 1024) continue
+        const doc = JSON.parse(readFileSync(full, "utf8"))
+        const s = summarize(doc)
+        if (s && typeof s.nobs === "number" && Number.isSafeInteger(s.nobs) && s.nobs >= 0) {
+          candidateNobs.push(s.nobs)
+        }
+      } catch {}
+    }
+    if (candidateNobs.length > 0) {
+      mainNobs = Math.min(...candidateNobs)
+    }
+  }
+  let worst: {
+    needsConfirm: boolean
+    flowSha256: string
+    startRows: number
+    finalRows: number
+    dropRatio: number
+  } | null = null
+  for (const rel of files) {
+    if (!/\.json$/i.test(rel)) continue
+    try {
+      const full = resolveOutput(w, rel)
+      if (statSync(full).size > 2 * 1024 * 1024) continue
+      const raw = readFileSync(full)
+      const doc = JSON.parse(raw.toString("utf8"))
+      if (doc?.schema === "sample_flow" && typeof doc.startRows === "number" && typeof doc.finalRows === "number" && doc.startRows > 0) {
+        const effectiveFinal = mainNobs !== null ? Math.min(doc.finalRows, mainNobs) : doc.finalRows
+        const dropRatio = (doc.startRows - effectiveFinal) / doc.startRows
+        if (!worst || dropRatio >= worst.dropRatio) {
+          worst = {
+            needsConfirm: dropRatio > 0.30,
+            flowSha256: createHash("sha256").update(raw).digest("hex"),
+            startRows: doc.startRows,
+            finalRows: effectiveFinal,
+            dropRatio,
+          }
+        }
+      }
+    } catch {}
+  }
+  return worst
+}
+
+export async function precheckFreeDelivery(w: WorkspacePaths, threadId: string, args: any): Promise<{ ok: boolean; mainResult?: string; plan?: NonNullable<ReturnType<typeof planReproduction>> }> {
+  const title = String(args?.title ?? "").trim()
+  const summary = String(args?.summary ?? "").trim()
+  if (!title || !summary || !Array.isArray(args?.files) || !args.files.length) return { ok: false }
+  const requested = [...new Set<string>(args.files.map(String))]
+  if (args.mainResult !== undefined) {
+    try { resolveOutput(w, args.mainResult) } catch { return { ok: false } }
+  }
+  let plan: ReturnType<typeof planReproduction>
+  try { plan = planReproduction(w, args, requested) } catch { return { ok: false } }
+  if (!plan?.entry) return { ok: false }
+  const isManagedSpecOrResult = threadIsManaged(w, threadId) || args?.runId !== undefined || Boolean(currentMainSpec(w, threadId)?.executionBinding)
+  if (isManagedSpecOrResult) return { ok: false }
+  const forceEstimation = ["method", "mainResult", "runId"].some(key => Object.hasOwn(args, key) && args[key] !== undefined) || requested.some(rel => { try { return coefficientCSV(w, rel) } catch { return false } })
+  const { ledger, problems } = assessDelivery(w, threadId, { title, summary, method: args?.method }, requested, {
+    forceEstimation,
+    ...(args.mainResult !== undefined ? { mainResult: args.mainResult } : {}),
+  })
+  if (!ledger.estimation || problems.length > 0) return { ok: false }
+  const checkOk = (name: string) => ledger.checks.some(c => c.name === name && c.ok)
+  if (!checkOk("main_spec_confirmed") || !checkOk("sample_flow") || !checkOk("method_declared")) return { ok: false }
+  try {
+    await auditScriptStatic(w, plan)
+    if (ledger.mainResult) assertResultMathSanity(w, ledger.mainResult, ledger.sampleFlow)
+  } catch {
+    return { ok: false }
+  }
+  return { ok: true, plan, ...(ledger.mainResult ? { mainResult: ledger.mainResult } : {}) }
+}
+
+export function writeDeliveryManifestAtomic(w: WorkspacePaths, delivery: Delivery) {
+  const dir = path.join(w.deliveries, delivery.id)
+  const manifestPath = path.join(dir, "manifest.json")
+  const indexPath = path.join(w.deliveries, `${delivery.id}.json`)
+  const payload = JSON.stringify(delivery, null, 2)
+  const tmpManifest = path.join(dir, `.manifest-${randomUUID()}.tmp`)
+  const tmpIndex = path.join(w.deliveries, `.${delivery.id}-${randomUUID()}.tmp`)
+  try {
+    writeFileSync(tmpManifest, payload, { mode: 0o600 })
+    renameSync(tmpManifest, manifestPath)
+    linkSync(manifestPath, tmpIndex)
+    renameSync(tmpIndex, indexPath)
+  } catch (err) {
+    try { if (existsSync(tmpManifest)) unlinkSync(tmpManifest) } catch {}
+    try { if (existsSync(tmpIndex)) unlinkSync(tmpIndex) } catch {}
+    throw err
+  }
+}
+
+export type SampleDropConfirmation = boolean | { flowSha256: string; finalRows: number }
+export type StatspaiUnverifiedConfirmation = boolean | { scriptSha256: string }
+
+export async function createDelivery(w: WorkspacePaths, threadId: string, args: any, exec?: Exec, isCurrent?: () => boolean, options?: { sampleDropConfirmed?: SampleDropConfirmation; statspaiUnverifiedConfirmed?: StatspaiUnverifiedConfirmation }): Promise<Delivery> {
   const checkScope = () => { if (isCurrent && isCurrent() !== true) throw new Error("交付已取消或原回合作用域已结束，未发布清单。") }
   checkScope()
 
@@ -160,6 +447,7 @@ export async function createDelivery(w: WorkspacePaths, threadId: string, args: 
     const { ledger, problems } = assessDelivery(frozenWorkspace, threadId, { title, summary, method: args?.method }, requested, {
       forceEstimation,
       ...(args.mainResult !== undefined ? { mainResult: args.mainResult } : {}),
+      ...(options?.sampleDropConfirmed !== undefined ? { sampleDropConfirmed: Boolean(options.sampleDropConfirmed) } : {}),
       ...(scriptChannel ? {} : { resolveManaged: () => assessManagedDelivery(w, snap, threadId, requested, selection) }),
     })
     checkScope()
@@ -169,8 +457,56 @@ export async function createDelivery(w: WorkspacePaths, threadId: string, args: 
       if (!checkOk("main_spec_confirmed") || !checkOk("sample_flow") || !checkOk("method_declared")) {
         throw new Error("标准模式估计结果交付未满足主规格、样本流转或方法声明检查，未发布交付。")
       }
+      const dropCheck = inspectFreeSampleDrop(frozenWorkspace, requested, ledger.mainResult ?? (typeof args.mainResult === "string" ? args.mainResult : undefined))
+      const effectiveSampleFinal = dropCheck ? dropCheck.finalRows : (ledger.sampleFlow ? ledger.sampleFlow.finalRows : null)
+      const needsDropConfirm = Boolean(dropCheck?.needsConfirm || (ledger.sampleFlow && ledger.sampleFlow.startRows > 0 && effectiveSampleFinal !== null && (ledger.sampleFlow.startRows - effectiveSampleFinal) / ledger.sampleFlow.startRows > 0.30))
+      if (needsDropConfirm) {
+        const confirm = options?.sampleDropConfirmed
+        if (!confirm) {
+          throw new Error("清洗/筛选后样本流失超过 30%，须先经用户确认后方可正式交付。")
+        }
+        if (typeof confirm === "object") {
+          if (!dropCheck || dropCheck.flowSha256 !== confirm.flowSha256 || dropCheck.finalRows !== confirm.finalRows) {
+            throw new Error("样本流转表 sample_flow.json 在确认后发生变化，请重新确认大比例删样后再交付。")
+          }
+        }
+      }
+      if (plan) {
+        await auditScriptStatic(frozenWorkspace, plan)
+      }
+      if (ledger.mainResult) {
+        assertResultMathSanity(frozenWorkspace, ledger.mainResult, ledger.sampleFlow)
+      }
       if (!exec) {
         throw new Error("标准模式估计结果交付必须经干净目录重跑校验，当前环境无法执行复现，未发布交付。")
+      }
+    }
+    let statspaiInfo: Delivery["statspai"] | undefined
+    if (scriptChannel && ledger.estimation && plan) {
+      const spCheck = await inspectFreeStatspai(frozenWorkspace, plan, ledger.mainResult ?? (typeof args.mainResult === "string" ? args.mainResult : undefined))
+      let unverifiedConfirmed = false
+      if (spCheck.maxTier === 3) {
+        const confirm = options?.statspaiUnverifiedConfirmed
+        if (!confirm) {
+          throw new Error(`本次结果用到了暂无与 Stata/R 对数记录的方法（${spCheck.unverified.join("、") || "动态调用"}），须先经用户确认后方可正式交付。`)
+        }
+        if (typeof confirm === "object" && confirm.scriptSha256 !== spCheck.scriptSha256) {
+          throw new Error("入口脚本在确认后发生变化，请重新确认后再交付。")
+        }
+        unverifiedConfirmed = true
+        ledger.checks.push({
+          name: "statspai_unverified_confirmed",
+          ok: true,
+          note: `用户已确认使用暂无与 Stata/R 对数记录的方法：${spCheck.unverified.join("、") || "动态调用"}`,
+        })
+      }
+      if (spCheck.maxTier > 0 || spCheck.functions.length > 0 || spCheck.notes.length > 0) {
+        statspaiInfo = {
+          maxTier: spCheck.maxTier,
+          functions: spCheck.functions,
+          ...(unverifiedConfirmed ? { unverifiedConfirmed: true } : {}),
+          ...(spCheck.notes.length ? { notes: spCheck.notes } : {}),
+        }
       }
     }
     if (ledger.managed?.runId) {
@@ -252,10 +588,15 @@ export async function createDelivery(w: WorkspacePaths, threadId: string, args: 
         codeSHA256: receipt.code.digest, executionSHA256: receipt.executionSHA256, productDigest: binding.productDigest, contextDigest: binding.contextDigest,
         baseInstructionsSHA256: binding.baseInstructionsSHA256, developerInstructionsSHA256: binding.developerInstructionsSHA256, conventionsSHA256: binding.conventionsSHA256,
         mode: receipt.mode, modeDeveloperInstructionsSHA256: receipt.modeDeveloperInstructionsSHA256 }
-    } else { inputs = await hashInputs(w); checkScope(); environment = environmentInfo(w) }
+    } else {
+      const codePaths = plan ? [plan.entry, ...plan.support].map((rel) => path.join(snap, rel)) : []
+      const workdirFiles = collectReferencedWorkdirFiles(w, codePaths, ledger.sampleFlow?.name)
+      inputs = await hashInputs(w, workdirFiles.length ? { workdirFiles } : undefined); checkScope(); environment = environmentInfo(w)
+    }
     checkScope()
     const provenance = ledger.managed?.runId ? ("managed" as const) : (plan?.entry && reproduction.status === "reproduced" ? ("script_reproduced" as const) : undefined)
     const delivery: Delivery = { id, threadId, title: title.slice(0, 200), summary: summary.slice(0, 4000), createdAt: Date.now(), files, verification: "unverified",
+      ...(statspaiInfo ? { statspai: statspaiInfo } : {}),
       ...(provenance ? { provenance } : {}),
       entrypoint: ledger.managed ? undefined : plan?.entry, reproduction, ledger, inputs, environment }
     const manifest = path.join(directory, "manifest.json")

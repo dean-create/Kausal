@@ -22,6 +22,7 @@ logs/
 results
 .test-logs/
 .tmp-e2e-logs/
+.ks-cache/
 **/__pycache__/
 *.py[cod]
 .pytest_cache
@@ -46,6 +47,9 @@ business.md
 eval/datasets/private-real/
 eval/results/
 eval/.cache/
+eval/KausalBench/datasets/private-real/
+eval/KausalBench/results/
+eval/KausalBench/.cache/
 
 # 内部竞品对标、演示录屏草稿与外部通用设计技能（不入库）
 competitor_analysis/
@@ -58,3 +62,7 @@ demo/
 .agents/skills/slides/
 .agents/skills/ui-styling/
 .agents/skills/ui-ux-pro-max/
+.agents/skills/impeccable/
+.agents/skills/taste-skill/
+
+think.md

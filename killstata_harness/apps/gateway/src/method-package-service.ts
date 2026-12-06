@@ -27,7 +27,7 @@ export class MethodPackageService {
         return { score, value: { packageId: record.packageId, revision: record.revision, contentHash: record.contentHash, name: p.name, description: p.description, tags: p.tags,
           qualification: methodQualification(record.packageId, record.contentHash), reason: matchedTags.length ? "匹配方法标签：" + matchedTags.join("、") : score ? "匹配名称、说明或输入要求。" : "当前工作区已启用的本地方法。" } }
       }).filter(v => !tokens.length && !tags.length || v.score > 0).sort((a, b) => b.score - a.score || a.value.name.localeCompare(b.value.name) || a.value.packageId.localeCompare(b.value.packageId)).slice(0, 3).map(v => v.value)
-      current(); return { kind: "method_package_data", action: "search", workspaceId: path.basename(this.w.root), selectionRevision: selected.revision, matches } satisfies ResearchMethodsSearch
+      current(); return { kind: "method_package_data", action: "search", workspaceId: path.basename(this.w.root), selectionRevision: selected.revision, matches, ...(selected.parameterOverrides ? { parameterOverrides: { ...selected.parameterOverrides } } : {}) } satisfies ResearchMethodsSearch
     }
     need((r.action === "read" || r.action === "materialize") && keys === "action contentHash packageId selectionRevision" && uuid(r.packageId) && digest(r.contentHash) && Number.isSafeInteger(r.selectionRevision) && r.selectionRevision >= 0)
     need(r.selectionRevision === selected.revision, "method_changed")
@@ -39,6 +39,6 @@ export class MethodPackageService {
     const record = readMethodVersion(r.packageId, r.contentHash), asset = record.draft.files.find(f => f.path === "README.md")
     const readme = asset ? readMethodAsset(r.packageId, r.contentHash, asset.path) : null
     current(); return { kind: "method_package_data", action: "read", workspaceId: path.basename(this.w.root), selectionRevision: selected.revision, record,
-      qualification: methodQualification(record.packageId, record.contentHash), readme: readme?.slice(0, 16000) ?? null, readmeTruncated: readme !== null && readme.length > 16000, grantsExecution: false } satisfies ResearchMethodsRead
+      qualification: methodQualification(record.packageId, record.contentHash), readme: readme?.slice(0, 16000) ?? null, readmeTruncated: readme !== null && readme.length > 16000, grantsExecution: false, ...(selected.parameterOverrides ? { parameterOverrides: { ...selected.parameterOverrides } } : {}) } satisfies ResearchMethodsRead
   }
 }

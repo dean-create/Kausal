@@ -290,7 +290,7 @@ export function DataDictionary({ workspaceId, inputName, active, profileReady, i
           </div>
         ) : null}
         <div ref={editorSectionRef} className="min-w-0 space-y-3">
-          <p className="text-mute">说明版本 {loaded.response.dictionary.revision} · {loaded.response.dictionary.source === "user" ? "已保存用户说明" : "所有语义仍未知"}</p>
+          <p className="text-mute">说明版本 {loaded.response.dictionary.revision} · {loaded.response.dictionary.source === "user" ? "已保存用户说明" : /\.(?:dta|sav|zsav)$/i.test(inputName) && loaded.response.dictionary.columns.some(c => c.meaning?.trim()) ? "所有语义仍未知（已从内置变量标签预填，待保存确认）" : "所有语义仍未知"}</p>
           <label className="block min-w-0 space-y-1">选择变量<select aria-label="选择变量" className={field} value={column} onChange={e => setColumn(e.target.value)}>{loaded.response.binding.columns.map(name => <option key={name} value={name}>{optionLabel(name)}</option>)}</select></label>
           {selectedIssues.length > 0 ? (
             <div role="status" className="space-y-1 rounded-md bg-sunk p-2 text-xs">
@@ -326,7 +326,7 @@ export function DataDictionary({ workspaceId, inputName, active, profileReady, i
             </div>)}
             {!editor ? <button type="button" disabled={stale || saving || currentRelations.length >= 12} className={action} onClick={() => beginRelation()}>添加关系</button> : <fieldset disabled={stale || saving} className="min-w-0 space-y-2">
               <legend className="font-medium">{editor.index === undefined ? "添加关系" : "重新核对关系"}</legend>
-              <label className="block min-w-0 space-y-1">另一张表<select aria-label="另一张表" className={field} value={otherName} onChange={e => { setOther(undefined); setEditor({ pairs: [{ left: "", right: "" }], otherName: e.target.value, meaning: "unknown", note: "", index: editor.index }) }}><option value="">请选择</option>{inputs.filter(f => f.path !== inputName && /\.(csv|tsv|xls[xm]?)$/i.test(f.path)).map(f => <option key={f.path} value={f.path}>{f.path}</option>)}</select></label>
+              <label className="block min-w-0 space-y-1">另一张表<select aria-label="另一张表" className={field} value={otherName} onChange={e => { setOther(undefined); setEditor({ pairs: [{ left: "", right: "" }], otherName: e.target.value, meaning: "unknown", note: "", index: editor.index }) }}><option value="">请选择</option>{inputs.filter(f => f.path !== inputName && /\.(csv|tsv|xls[xm]?|dta|z?sav|parquet|pq)$/i.test(f.path)).map(f => <option key={f.path} value={f.path}>{f.path}</option>)}</select></label>
               {otherName && !otherCurrent ? <p role="status">{otherError ? tidyPaths(otherError) : "正在读取另一表的当前列与版本…"}</p> : null}
               {historicalMismatch ? <p role="status" className="text-warn">另一表版本已变化，旧关系含义未自动沿用。请重新核对列和观测单位。</p> : null}
               {otherCurrent ? <>

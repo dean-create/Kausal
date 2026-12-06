@@ -216,6 +216,21 @@ test("stale save/selection and malformed selectors fail without changing old rec
   expect(commands).toBe(0); expect(models).toBe(0)
 })
 
+test("DELETE /api/method-packages/items/:packageId 安全删除已保存模板并拒绝非法或不存在 ID", async () => {
+  const f = fixture(), record = await save(f)
+  await rejected("GET", `${global}/items/${record.packageId}`, undefined, 405)
+  await rejected("DELETE", `${global}/items/not-a-uuid`, undefined, 400, "method_invalid")
+  await rejected("DELETE", `${global}/items/${randomUUID()}`, undefined, 404, "method_missing")
+
+  const del = await send("DELETE", `${global}/items/${record.packageId}`)
+  expect(del.status).toBe(200)
+  expect(await del.json()).toEqual({ ok: true, packageId: record.packageId })
+  expect(existsSync(path.join(data, "method-packages", record.packageId))).toBe(false)
+
+  await rejected("DELETE", `${global}/items/${record.packageId}`, undefined, 404, "method_missing")
+  expect(commands).toBe(0); expect(models).toBe(0)
+})
+
 test("显式预览与下载同一方法资源，错误SHA/请求/身份和改源均拒绝", async () => {
   const f = fixture(), record = await save(f), route = `${f.route}/${record.packageId}/versions/${record.contentHash}/share`
   writeFileSync(path.join(f.w.inputs, "private.csv"), "PRIVATE_INPUT_CANARY")

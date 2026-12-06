@@ -1,0 +1,78 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_e05_cs_did_mpdta",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 2500,
+    "nobs_tolerance": 0,
+    "clusters": 500
+  },
+  "targets": [
+    {
+      "name": "att_simple",
+      "metric": "att",
+      "value": -0.03995127515517698,
+      "se": 0.011746689270373745,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.1,
+      "se_abs_tol": 0.005
+    },
+    {
+      "name": "att_e0",
+      "metric": "att",
+      "value": -0.019931816789259746,
+      "se": 0.011807693266183588,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.1,
+      "se_abs_tol": 0.005
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "balanced_county_panel",
+      "nobs": 2500,
+      "tol": 0
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": {
+    "citation": "Callaway, B. & Sant'Anna, P. H. C. (2021). Difference-in-Differences with multiple time periods. Journal of Econometrics 225(2), 200-230.",
+    "table_ref": "mpdta vignette simple & dynamic aggregations (unconditional never-treated)",
+    "reported_values": {
+      "att_simple": -0.04,
+      "att_e0": -0.0199
+    },
+    "notes": "Exact unconditional never-treated ATT(g,t) aggregation on bundled mpdta_did.csv (N=500, T=5)."
+  },
+  "confidence_set": null,
+  "required_diagnostics": [
+    "cohort_att_gt",
+    "pretrend_check",
+    "cluster_count"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "static_twfe_mpdta",
+      "label": "直接使用静态 TWFE 替代 Callaway-Sant'Anna 群组-时期聚合",
+      "metric": "att",
+      "target_name": "att_simple",
+      "column_slot": null,
+      "naive_value": -0.03654893667406717,
+      "match_abs_tol": 0.001,
+      "match_rel_tol": 0.01,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "analytic_cs_att_gt_influence_function",
+    "impl_b": "statsmodels_ols_2x2_first_diff_agg",
+    "max_abs_diff": 2.0816681711721685e-17,
+    "max_rel_diff": 6.962630629483058e-16
+  }
+}

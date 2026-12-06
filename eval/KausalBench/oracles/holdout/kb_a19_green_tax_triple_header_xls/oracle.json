@@ -1,0 +1,71 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_a19_green_tax_triple_header_xls",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 358,
+    "nobs_tolerance": 0,
+    "clusters": 30
+  },
+  "targets": [
+    {
+      "name": "ln_total_tax",
+      "metric": "coef",
+      "value": -0.13088901968995678,
+      "se": 0.04548830823911653,
+      "rel_tol": 0.0001,
+      "abs_tol": 0.0001,
+      "se_rel_tol": 0.001,
+      "se_abs_tol": 0.0001
+    }
+  ],
+  "sample_lineage": [
+    {
+      "step": "raw_sheet_rows_after_2row_header",
+      "nobs": 515,
+      "tol": 0
+    },
+    {
+      "step": "orig_block_complete_2007_2022",
+      "nobs": 358,
+      "tol": 0
+    },
+    {
+      "step": "estimation_sample",
+      "nobs": 358,
+      "tol": 0
+    }
+  ],
+  "confidence_set": null,
+  "required_diagnostics": [
+    "multi_header_parsed",
+    "cluster_se_reported"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "used_interpolated_block_instead_of_raw",
+      "label": "误用第二块「线性插值法」重名列而非第一块「原始数据」",
+      "metric": "coef",
+      "target_name": "ln_total_tax",
+      "naive_value": -0.1374892839641939,
+      "exceeds_tolerance": true
+    },
+    {
+      "trap_id": "pooled_ols_no_fe",
+      "label": "忽略省份与年份双向固定效应直接做混合 OLS",
+      "metric": "coef",
+      "target_name": "ln_total_tax",
+      "naive_value": -0.05525797302418983,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols",
+    "impl_b": "pyhdfe_fwl_numpy_crv1",
+    "max_abs_diff": 2.7755575615628914e-17,
+    "max_rel_diff": 2.1205427072014827e-16
+  }
+}

@@ -1,6 +1,6 @@
-# KillStata Harness 技术规则（Kausal `0.2.0-beta.1`）
+# KillStata Harness 技术规则（Kausal `0.2.1`）
 
-遵循仓库根 `AGENTS.md`（`killstata_harness/` 简称 `ksh`，对外正式品牌名为 **Kausal** `0.2.0-beta.1`，内部冻结目录/包名 `killstata_harness/`、`killstata_econometrics_engine`、`evals/` 保持不变）；本文件补充 Harness 的技术边界。当前路线、参考与登记见根 `a.md`、`c.md`、`e.md`、`PLAN.md` 和 `PROGRESS.md`；Windows x64 离线完整包（`Kausal.exe`、`Kausal-win-x64.zip`、免安装 Python 3.12 + 离线 `win_amd64` wheelhouse）交付与核验边界见 `docs/install.md` 与 `docs/windows-acceptance-checklist.md`。历史旧版 Core/UI 已移出主树归档，不直接套入此实现。
+遵循仓库根 `AGENTS.md`（`killstata_harness/` 简称 `ksh`，对外正式品牌名为 **Kausal** `0.2.1`，内部冻结目录/包名 `killstata_harness/`、`killstata_econometrics_engine`、`evals/` 保持不变）；本文件补充 Harness 的技术边界。当前路线、参考与登记见根 `a.md`、`c.md`、`e.md`、`PLAN.md` 和 `PROGRESS.md`；Windows x64 离线完整包（`Kausal.exe`、`Kausal-win-x64.zip`、免安装 Python 3.12 + 离线 `win_amd64` wheelhouse）交付与核验边界见 `docs/install.md` 与 `docs/windows-acceptance-checklist.md`。历史旧版 Core/UI 已移出主树归档，不直接套入此实现。
 
 ## 架构
 

@@ -1,19 +1,31 @@
-import { ArrowLeft, Check, Copy, Download, Maximize2, Minimize2, RotateCw, X } from "lucide-react"
+import { ArrowLeft, Check, Copy, Download, ExternalLink, Maximize2, Minimize2, RotateCw, X } from "lucide-react"
 import { isValidElement, useEffect, useState, type ReactNode } from "react"
 import Markdown from "react-markdown"
+import rehypeKatex from "rehype-katex"
 import remarkGfm from "remark-gfm"
+import remarkMath from "remark-math"
+import type { InputPreviewResponse, StructuredPreviewExcel, StructuredPreviewResponse } from "../../../../packages/contract/src"
 import { parseArFResultText, type ArFResult } from "../../../../packages/contract/src/arci"
+import { api } from "../api"
+import { tidyPaths } from "../hygiene"
+import { prepareMathMarkdown } from "../math"
 import { ArFResultView } from "./ArFResultView"
 
 export const MAX_PREVIEW_BYTES = 300_000
-export const NUMERIC_CELL_RE = /^\s*[+-]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?%?(?:\s*\([^)]+\))?\s*$/
+export const NUMERIC_CELL_RE = /^\s*[+-]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?%?\*{0,3}(?:\s*\([^)]+\))?\s*$/
 
-export const previewKind = (p: string): "image" | "markdown" | "csv" | "text" | null => {
+export type PreviewKind = "image" | "markdown" | "csv" | "text" | "structured-excel" | "structured-docx" | "structured-pdf" | "tabular" | null
+
+export const previewKind = (p: string): PreviewKind => {
   const e = p.toLowerCase().split(".").pop() ?? ""
   if (["png", "jpg", "jpeg", "gif", "svg", "webp"].includes(e)) return "image"
   if (["md", "markdown"].includes(e)) return "markdown"
   if (["csv", "tsv"].includes(e)) return "csv"
   if (["txt", "log", "json", "py", "r", "do", "tex", "toml", "yaml", "yml"].includes(e)) return "text"
+  if (["xlsx", "xlsm", "xls"].includes(e)) return "structured-excel"
+  if (e === "docx") return "structured-docx"
+  if (e === "pdf") return "structured-pdf"
+  if (["dta", "sav", "zsav", "parquet", "pq"].includes(e)) return "tabular"
   return null
 }
 
@@ -81,10 +93,14 @@ function extractPlainText(node: ReactNode): string {
 
 const numeric = (s: string) => NUMERIC_CELL_RE.test(s)
 
+const mdRemarkPlugins = [remarkGfm, remarkMath]
+const mdRehypePlugins = [[rehypeKatex, { throwOnError: false, strict: false }]] as any
+
 export function MarkdownPreview({ text, resources }: { text: string; resources?: Record<string, string> }) {
   return (
     <Markdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={mdRemarkPlugins}
+      rehypePlugins={mdRehypePlugins}
       components={{
         td: ({ children, className, style, node: _node, ...props }) => {
           const isNum = !style?.textAlign && NUMERIC_CELL_RE.test(extractPlainText(children))
@@ -100,19 +116,234 @@ export function MarkdownPreview({ text, resources }: { text: string; resources?:
         } : {}),
       }}
     >
-      {text}
+      {prepareMathMarkdown(text)}
     </Markdown>
   )
 }
 
-export function Preview({ title, url, downloadUrl, resources, imageWidth, expanded, onToggleExpand, onBack, onClose }: {
+function formatExcelCell(val: string | number | boolean | null | undefined): string {
+  if (val === null || val === undefined) return ""
+  if (typeof val === "boolean") return val ? "是" : "否"
+  return String(val)
+}
+
+function StructuredExcelView({
+  data,
+  onSelectSheet,
+}: {
+  data: StructuredPreviewExcel
+  onSelectSheet: (sheet: string) => void
+}) {
+  const rowCount = data.rows.length
+  const colCount = Math.min(100, Math.max(data.totalCols, ...data.rows.map((r) => r.length), 0))
+  const spanMap = new Map<string, { rowSpan: number; colSpan: number }>()
+  const covered = new Set<string>()
+  for (const rng of data.mergedRanges ?? []) {
+    const r0 = Math.max(1, rng.startRow)
+    const r1 = Math.min(rowCount, rng.endRow)
+    const c0 = Math.max(1, rng.startCol)
+    const c1 = Math.min(colCount, rng.endCol)
+    if (r0 > rowCount || c0 > colCount || r1 < r0 || c1 < c0) continue
+    spanMap.set(`${r0}:${c0}`, { rowSpan: r1 - r0 + 1, colSpan: c1 - c0 + 1 })
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (r !== r0 || c !== c0) covered.add(`${r}:${c}`)
+      }
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      {data.sheets.length > 0 ? (
+        <div role="group" aria-label="工作表切换" className="thin-scroll flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-sunk px-3 py-1.5">
+          {data.sheets.map((sheetName) => {
+            const active = sheetName === data.activeSheet
+            return (
+              <button
+                key={sheetName}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onSelectSheet(sheetName)}
+                className={`shrink-0 rounded-md border px-2.5 py-1 text-xs transition-colors ${active ? "border-accent/40 bg-card font-medium text-ink shadow-card" : "border-transparent text-soft hover:bg-hover hover:text-ink"}`}
+              >
+                {sheetName}
+              </button>
+            )
+          })}
+          <span className="ml-auto shrink-0 text-[11px] text-mute">
+            {data.totalRows} 行 × {data.totalCols} 列
+          </span>
+        </div>
+      ) : null}
+      <div className="thin-scroll flex-1 overflow-auto bg-card">
+        <table className="w-full border-collapse text-[12.5px] tabular-nums text-ink">
+          <tbody>
+            {data.rows.map((row, rIdx) => (
+              <tr key={rIdx} className={rIdx === 0 ? "bg-sunk/80 font-medium" : "hover:bg-sunk/50"}>
+                {Array.from({ length: colCount }, (_, cIdx) => {
+                  const key = `${rIdx + 1}:${cIdx + 1}`
+                  if (covered.has(key)) return null
+                  const span = spanMap.get(key)
+                  const raw = row[cIdx]
+                  const cellText = formatExcelCell(raw)
+                  const isNum = typeof raw === "number" || (typeof raw === "string" && !/^0\d+$/.test(raw) && NUMERIC_CELL_RE.test(raw))
+                  return (
+                    <td
+                      key={cIdx}
+                      rowSpan={span && span.rowSpan > 1 ? span.rowSpan : undefined}
+                      colSpan={span && span.colSpan > 1 ? span.colSpan : undefined}
+                      className={`border border-line px-2.5 py-1 whitespace-nowrap ${isNum ? "text-right num" : "text-left"} ${span ? "bg-sunk/40 font-medium" : ""}`}
+                    >
+                      {cellText}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {data.truncated ? <p className="px-3 py-2 text-xs text-mute">工作表较大，仅预览前 {data.rows.length} 行（最多 100 列）。</p> : null}
+      </div>
+    </div>
+  )
+}
+
+function StructuredDocxView({ data }: { data: Extract<StructuredPreviewResponse, { format: "docx" }> }) {
+  return (
+    <div className="space-y-3 text-ink">
+      {data.blocks.map((block, idx) => {
+        if (block.type === "heading") {
+          return (
+            <h3 key={idx} className={`${block.level <= 1 ? "text-base" : "text-sm"} font-semibold text-ink`}>
+              {block.text}
+            </h3>
+          )
+        }
+        if (block.type === "paragraph") {
+          return (
+            <p key={idx} className="text-[13px] leading-relaxed whitespace-pre-wrap text-soft">
+              {block.text}
+            </p>
+          )
+        }
+        const headers = block.rows[0] ?? []
+        const body = block.rows.slice(1)
+        return (
+          <div key={idx} className="thin-scroll overflow-x-auto rounded-lg border border-line bg-card p-2">
+            <table className={block.threeLine ? "ks-three-line" : "w-full border-collapse text-[12.5px] tabular-nums"}>
+              {headers.length > 0 ? (
+                <thead>
+                  <tr>
+                    {headers.map((h, hIdx) => (
+                      <th key={hIdx} className={`${block.threeLine ? "" : "border-b border-line-strong px-2.5 py-1.5 font-semibold text-soft"} text-left whitespace-nowrap`}>
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+              ) : null}
+              <tbody>
+                {body.map((r, rIdx) => (
+                  <tr key={rIdx}>
+                    {r.map((cell, cIdx) => {
+                      const isNum = NUMERIC_CELL_RE.test(cell)
+                      return (
+                        <td
+                          key={cIdx}
+                          className={`${block.threeLine ? "" : "border-b border-line px-2.5 py-1"} whitespace-nowrap ${isNum ? "text-right num" : "text-left"}`}
+                        >
+                          {cell}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {block.truncated ? <p className="mt-1.5 text-[11px] text-mute">表格较大，仅展示部分行列。</p> : null}
+          </div>
+        )
+      })}
+      {data.truncated ? <p className="text-xs text-mute">文档较长，仅展示前部分内容，完整内容请下载查看。</p> : null}
+    </div>
+  )
+}
+
+export function isSafePdfInlineUrl(raw: unknown): raw is string {
+  if (typeof raw !== "string") return false
+  const trimmed = raw.trim()
+  if (!trimmed) return false
+  for (let i = 0; i < trimmed.length; i++) {
+    const code = trimmed.charCodeAt(i)
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return false
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed)
+      return parsed.protocol === "http:" || parsed.protocol === "https:"
+    } catch {
+      return false
+    }
+  }
+  if (!/^\/(?![/\\])/.test(trimmed)) return false
+  try {
+    return new URL(trimmed, "http://127.0.0.1").origin === "http://127.0.0.1"
+  } catch {
+    return false
+  }
+}
+
+function StructuredPdfView({ data }: { data: Extract<StructuredPreviewResponse, { format: "pdf" }> }) {
+  const safeInlineUrl = isSafePdfInlineUrl(data.inlineUrl) ? data.inlineUrl.trim() : null
+  return (
+    <div className="space-y-3 text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-card px-3 py-2 text-xs">
+        <div className="min-w-0 space-y-0.5">
+          {data.metadata.title ? <p className="truncate font-medium text-ink">{data.metadata.title}</p> : null}
+          <p className="text-mute">
+            PDF 文档 · 共 {data.pageCount} 页
+            {data.metadata.author ? ` · ${data.metadata.author}` : ""}
+          </p>
+        </div>
+        {safeInlineUrl ? (
+          <a
+            href={safeInlineUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-sunk px-2.5 py-1 font-medium text-ink hover:bg-hover"
+          >
+            <ExternalLink size={12} aria-hidden />
+            <span>新标签打开原文</span>
+          </a>
+        ) : null}
+      </div>
+      {data.pages.map((p) => (
+        <section key={p.page} className="rounded-lg border border-line bg-card p-3">
+          <h4 className="mb-1.5 text-[11px] font-medium text-mute">第 {p.page} 页</h4>
+          <pre className="font-sans text-[13px] leading-relaxed whitespace-pre-wrap break-words text-soft">
+            {p.text || "（此页无可提取文本，可能是纯矢量或扫描图形，请点击上方“新标签打开原文”查看）"}
+          </pre>
+        </section>
+      ))}
+      {data.truncated ? <p className="text-xs text-mute">仅展示前 {data.pages.length} 页文本摘要，完整文档请下载或新标签查看。</p> : null}
+    </div>
+  )
+}
+
+export function Preview({ title, url, downloadUrl, resources, imageWidth, previewScope, workspaceId, expanded, onToggleExpand, onBack, onClose }: {
   title: string; url: string; downloadUrl: string; resources?: Record<string, string>; imageWidth?: number
+  previewScope?: "files" | "inputs" | "source"; workspaceId?: string
   expanded?: boolean; onToggleExpand?: () => void; onBack: () => void; onClose: () => void
 }) {
   const kind = previewKind(title)
-  const scope = JSON.stringify([url, kind])
-  const [content, setContent] = useState<{ scope: string; text?: string; error?: string; clipped: boolean }>()
-  const shown = content?.scope === scope ? content : undefined, text = shown?.text, err = shown?.error, clipped = !!shown?.clipped
+  const isStructured = kind === "structured-excel" || kind === "structured-docx" || kind === "structured-pdf"
+  const isTabular = kind === "tabular"
+  const fileKey = `${url}\0${title}`
+  const [sheetSelection, setSheetSelection] = useState<{ key: string; sheet: string }>()
+  const selectedSheet = sheetSelection?.key === fileKey ? sheetSelection.sheet : undefined
+  const scope = JSON.stringify([url, kind, previewScope ?? "", workspaceId ?? "", selectedSheet ?? ""])
+  const [content, setContent] = useState<{ scope: string; text?: string; structured?: StructuredPreviewResponse; tabular?: InputPreviewResponse; error?: string; clipped: boolean }>()
+  const shown = content?.scope === scope ? content : undefined, text = shown?.text, structured = shown?.structured, tabular = shown?.tabular, err = shown?.error, clipped = !!shown?.clipped
   const [fullSize, setFullSize] = useState(false)
   const [naturalWidth, setNaturalWidth] = useState<number | undefined>(imageWidth)
   const [imgError, setImgError] = useState(false)
@@ -123,13 +354,33 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, expand
     setContent(undefined); setFullSize(false); setNaturalWidth(imageWidth); setImgError(false); setImgAttempt(0); setCopied(false)
     if (!kind || kind === "image") return
     const c = new AbortController()
+    if (isStructured) {
+      if (!workspaceId || !previewScope) {
+        setContent({ scope, error: "当前文件来自已冻结交付快照，请点击右上角下载查看。", clipped: false })
+        return () => c.abort()
+      }
+      api.structuredPreview(workspaceId, { path: title, scope: previewScope, sheet: selectedSheet, signal: c.signal })
+        .then((res) => { if (!c.signal.aborted) setContent({ scope, structured: res, clipped: false }) })
+        .catch((e) => { if (!c.signal.aborted && e.name !== "AbortError") setContent({ scope, error: tidyPaths(String(e?.message ?? e)), clipped: false }) })
+      return () => c.abort()
+    }
+    if (isTabular) {
+      if (!workspaceId || (previewScope !== "inputs" && previewScope !== "source")) {
+        setContent({ scope, error: "这种格式暂不支持在此处预览，请下载后查看。", clipped: false })
+        return () => c.abort()
+      }
+      api.previewInput(workspaceId, { path: title, scope: previewScope, limit: 100, signal: c.signal })
+        .then((res) => { if (!c.signal.aborted) setContent({ scope, tabular: res, clipped: false }) })
+        .catch((e) => { if (!c.signal.aborted && e.name !== "AbortError") setContent({ scope, error: tidyPaths(String(e?.message ?? e)), clipped: false }) })
+      return () => c.abort()
+    }
     fetch(url, { signal: c.signal }).then(async (r) => {
       if (!r.ok) throw new Error(`无法读取（${r.status}）`)
       const out = await readResponseUpTo(r, MAX_PREVIEW_BYTES)
       if (!c.signal.aborted) setContent({ scope, text: out.text, clipped: out.clipped })
-    }).catch((e) => { if (!c.signal.aborted && e.name !== "AbortError") setContent({ scope, error: String(e.message ?? e), clipped: false }) })
+    }).catch((e) => { if (!c.signal.aborted && e.name !== "AbortError") setContent({ scope, error: tidyPaths(String(e.message ?? e)), clipped: false }) })
     return () => c.abort()
-  }, [url, kind, imageWidth])
+  }, [url, kind, imageWidth, isStructured, isTabular, workspaceId, previewScope, title, selectedSheet, scope])
 
   useEffect(() => {
     if (!copied) return
@@ -146,7 +397,7 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, expand
   const rows = hasMoreCsvRows ? rawRows.slice(0, 200) : rawRows
   const resolvedImageWidth = naturalWidth ?? imageWidth
   const canToggleImageSize = kind === "image" && !imgError && typeof resolvedImageWidth === "number" && resolvedImageWidth > 0
-  const canCopy = !!kind && kind !== "image" && text !== undefined && !err
+  const canCopy = !!kind && kind !== "image" && !isStructured && !isTabular && text !== undefined && !err
 
   const copyContent = async () => {
     if (text === undefined) return
@@ -180,7 +431,7 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, expand
         ) : null}
         <button type="button" aria-label="关闭面板" onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink"><X size={16} /></button>
       </div>
-      <div tabIndex={0} aria-label={`预览内容：${title}`} className={`thin-scroll flex-1 overflow-auto outline-none ${kind === "csv" && text !== undefined && !err ? "" : "p-4"}`}>
+      <div tabIndex={0} aria-label={`预览内容：${title}`} className={`thin-scroll flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${(kind === "csv" && text !== undefined && !err) || (kind === "structured-excel" && structured && !err) || (isTabular && tabular && !err) ? "" : "p-4"}`}>
         {!kind ? <p className="text-[13px] text-mute">这种格式暂不支持预览，请下载后查看。</p>
           : kind === "image" ? (
             imgError ? (
@@ -206,6 +457,39 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, expand
             )
           )
           : err ? <p role="alert" className="text-[13px] text-danger">{err}</p>
+          : isStructured ? (
+            !structured ? <p className="text-[13px] text-mute">正在解析文件…</p>
+              : structured.format === "docx" ? <StructuredDocxView data={structured} />
+              : structured.format === "pdf" ? <StructuredPdfView data={structured} />
+              : <StructuredExcelView data={structured} onSelectSheet={(s) => setSheetSelection({ key: fileKey, sheet: s })} />
+          )
+          : isTabular ? (
+            !tabular ? <p className="text-[13px] text-mute">正在读取数据预览…</p> : (
+              <div>
+                <table className="w-full border-collapse text-[12.5px] tabular-nums">
+                  <thead>
+                    <tr>
+                      {tabular.columns.map((col) => (
+                        <th key={col} className="sticky top-0 z-10 border-b border-line-strong bg-paper px-2.5 py-1.5 text-left font-semibold whitespace-nowrap">{col}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tabular.rows.map((r, i) => (
+                      <tr key={i}>
+                        {tabular.columns.map((col) => {
+                          const v = r[col]
+                          const cell = v === null || v === undefined ? "" : String(v)
+                          return <td key={col} className={`border-b border-line px-2.5 py-1 whitespace-nowrap ${numeric(cell) ? "text-right" : ""}`}>{cell}</td>
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="px-3 py-2 text-xs text-mute">共 {tabular.totalRows} 行 × {tabular.columns.length} 列，当前展示前 {tabular.rows.length} 行。</p>
+              </div>
+            )
+          )
           : text === undefined ? <p className="text-[13px] text-mute">正在读取…</p>
           : arF ? <ArFResultView result={arF} />
           : kind === "markdown" ? <div className="prose-ks"><MarkdownPreview text={text} resources={resources} /></div>

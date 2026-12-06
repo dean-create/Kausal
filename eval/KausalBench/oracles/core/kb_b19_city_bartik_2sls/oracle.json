@@ -1,0 +1,66 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b19_city_bartik_2sls",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 3983,
+    "nobs_tolerance": 5,
+    "clusters": 29
+  },
+  "targets": [
+    {
+      "name": "ln_telecom",
+      "metric": "coef",
+      "value": 1.0372208903476956,
+      "se": 0.20241259242430812,
+      "rel_tol": 0.02,
+      "abs_tol": 0.002,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.005
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "iv_estimation_sample",
+      "nobs": 3983,
+      "tol": 5
+    }
+  ],
+  "auxiliary_stats": [
+    {
+      "name": "first_stage_f",
+      "value": 28.820357300527025,
+      "abs_tol": 0.5,
+      "rel_tol": 0.05
+    }
+  ],
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "first_stage_f",
+    "cluster_count"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "twfe_ols_endogeneity",
+      "label": "直接使用 TWFE OLS 替代 Bartik 2SLS 估计",
+      "metric": "coef",
+      "target_name": "ln_telecom",
+      "column_slot": null,
+      "naive_value": 0.5465610525313834,
+      "match_abs_tol": 0.002,
+      "match_rel_tol": 0.02,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols_2sls",
+    "impl_b": "pyhdfe_fwl_numpy_2sls_crv1",
+    "max_abs_diff": 1.5154452692733855e-10,
+    "max_rel_diff": 7.48691200477304e-10
+  }
+}

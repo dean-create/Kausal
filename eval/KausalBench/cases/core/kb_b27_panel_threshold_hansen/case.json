@@ -1,0 +1,36 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b27_panel_threshold_hansen",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-synth",
+  "split": "core",
+  "canary": true,
+  "title": "Hansen (1999) 固定效应面板门槛模型网格搜索 γ̂ 与双区制斜率估计",
+  "methods": [
+    "panel_threshold",
+    "hansen_1999",
+    "grid_search"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "panel_threshold.csv",
+      "path": "datasets/public-synth/panel_threshold.csv",
+      "sha256": "a0abe976d1b66ba14d97eb06954764b3b4cfaffbb6c3a1b3c9799e7bc5de3324",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/core/kb_b27_panel_threshold_hansen/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

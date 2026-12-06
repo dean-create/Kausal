@@ -1,0 +1,68 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_b15_firm_hdfe_twoway_cluster",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 54623,
+    "nobs_tolerance": 5,
+    "clusters": 25
+  },
+  "targets": [
+    {
+      "name": "ln_K",
+      "metric": "coef",
+      "value": 0.16062165771801043,
+      "se": 0.03938003895646553,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.003
+    },
+    {
+      "name": "ln_L",
+      "metric": "coef",
+      "value": 0.11091450946954619,
+      "se": 0.048050099384048084,
+      "rel_tol": 0.01,
+      "abs_tol": 0.001,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.003
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "estimation_sample",
+      "nobs": 54623,
+      "tol": 5
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "twoway_cluster_counts"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "hc1_se_underestimates_twoway_cluster",
+      "label": "使用普通 HC1 异方差标准误替代行业+年份双向聚类标准误（严重低估标准误）",
+      "metric": "se",
+      "target_name": "ln_K",
+      "column_slot": null,
+      "naive_value": 0.0047592992329472976,
+      "match_abs_tol": 0.003,
+      "match_rel_tol": 0.05,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "pyfixest.feols(two-way CRV1)",
+    "impl_b": "pyhdfe_fwl_cgm_twoway_crv1",
+    "max_abs_diff": 2.1926602200572631e-10,
+    "max_rel_diff": 4.563279240124678e-09
+  }
+}

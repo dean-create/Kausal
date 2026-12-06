@@ -35,7 +35,8 @@ open("diagnostics.json", "w", encoding="utf-8").write(json.dumps({"diagnostics":
 ## 方法卡（交付时的 method.kind：ols / panel_fe）
 - **适用条件**：核心解释变量在个体内或时间上有变化；要控制不随时间变的个体差异或共同的时间冲击时用固定效应。
 - **识别假设**：在控制了固定效应和协变量之后，解释变量与误差项不相关（严格外生）。通常只能说“条件相关”，不能直接当因果。
-- **必做诊断**：无强制项。建议在交付里说明：`cluster_level_matches_assignment`（聚类层级与处理分配层级一致）、`wild_cluster_bootstrap_if_few_clusters`（聚类数约 5–30 时用野聚类自助法）。
-- **推荐库与函数**：`pyfixest.feols("y ~ x | 个体 + 年份", data, vcov={"CRV1": "个体"})`；`linearmodels.panel.PanelOLS` / `RandomEffects`。**野聚类自助法当前环境不可用**：pyfixest 的 `wildboottest()` 需要未安装的 `wildboottest` 包（调用会报错）。聚类数很少时先告诉用户，不要声称做了自助法。
+- **必做诊断**：当面板聚类簇数 $G < 30$ 时，动态验证器将强制要求 `wild_cluster_bootstrap_if_few_clusters`；同时建议说明 `cluster_level_matches_assignment`（聚类层级与处理分配层级一致）。
+- **推荐库与函数**：`pyfixest.feols("y ~ x | 个体 + 年份", data, vcov={"CRV1": "个体"})`；`linearmodels.panel.PanelOLS` / `RandomEffects`；**离线野聚类自助法（纯 NumPy WCR-t / WCU-t）**：`from killstata_econometrics_engine.research import wild_cluster_bootstrap`，可直接调用 `wild_cluster_bootstrap(df, y="y", x=["x", ...], cluster="聚类列", test_var="x", fixed_effects=["个体", "年份"], weights_type="rademacher", impose_null=True, n_boot=999, seed=42)` 并将结果保存为 JSON 作为 `wild_cluster_bootstrap_if_few_clusters` 诊断依据（不依赖外部 `wildboottest` 包）。
 - **参考结果**：没有标准数据集上的发表值；pyfixest 与 linearmodels 在同一合成数据上系数一致，见 `engine/tests/test_harness_baseline.py`。
 - **出处**：Cameron–Gelbach–Miller 2008（REStat 90(3)）；Roodman–MacKinnon–Nielsen–Webb 2019（Stata Journal 19(1)）。
+- **StatsPAI 已准入扩展**：含滞后因变量的大 N 短 T 动态面板用 `sp.xtabond(data, y, x, id=..., time=..., lags=1, method="difference")`（必报 AR(2)、Hansen/Sargan 过度识别与工具数，结果直接传 `save_result(res, "main_result.json", data=df)` 落盘）；高维时变协变量面板因果估计可用 `sp.dml_panel(...)` 按个体聚类交叉拟合，详见 `research_inspect methods`。

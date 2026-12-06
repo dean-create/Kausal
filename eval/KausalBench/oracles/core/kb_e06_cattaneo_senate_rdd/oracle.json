@@ -1,0 +1,71 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_e06_cattaneo_senate_rdd",
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "sample": {
+    "nobs": 735,
+    "nobs_tolerance": 2,
+    "clusters": null
+  },
+  "targets": [
+    {
+      "name": "D",
+      "metric": "rdd_late",
+      "value": 7.2703561511392625,
+      "se": 1.3798532891395152,
+      "rel_tol": 0.01,
+      "abs_tol": 0.05,
+      "se_rel_tol": 0.05,
+      "se_abs_tol": 0.1
+    }
+  ],
+  "columns": null,
+  "sample_lineage": [
+    {
+      "step": "full_senate_rows",
+      "nobs": 1297,
+      "tol": 0
+    },
+    {
+      "step": "bandwidth_h20_rows",
+      "nobs": 735,
+      "tol": 2
+    }
+  ],
+  "auxiliary_stats": null,
+  "published_benchmark": {
+    "citation": "Cattaneo, M. D., Frandsen, B. R., & Titiunik, R. (2015). Randomization Inference in the Regression Discontinuity Design: An Application to Party Advantages in the U.S. Senate. JCI 3(1).",
+    "table_ref": "Local linear Sharp RDD at margin=0 (h=20, triangular kernel)",
+    "reported_values": {
+      "rdd_late_h20": 7.2704
+    },
+    "notes": "Classic rdrobust_senate benchmark; global polynomial/OLS diverges substantially from local linear h=20."
+  },
+  "confidence_set": null,
+  "required_diagnostics": [
+    "bandwidth_sample_size",
+    "mccrary_density_or_balance"
+  ],
+  "judgment_criteria": null,
+  "naive_traps": [
+    {
+      "trap_id": "global_ols_no_bandwidth",
+      "label": "未限制局部带宽而使用全样本全局线性回归估计断点效应",
+      "metric": "rdd_late",
+      "target_name": "D",
+      "column_slot": null,
+      "naive_value": 6.043988120547196,
+      "match_abs_tol": 0.05,
+      "match_rel_tol": 0.01,
+      "exceeds_tolerance": true
+    }
+  ],
+  "cross_validation": {
+    "impl_a": "statsmodels.WLS_triangular_HC1",
+    "impl_b": "numpy_weighted_normal_eq_HC1",
+    "max_abs_diff": 2.753353101070388e-13,
+    "max_rel_diff": 3.7870952176652784e-14
+  }
+}

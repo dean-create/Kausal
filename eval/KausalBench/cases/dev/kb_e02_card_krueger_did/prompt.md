@@ -1,0 +1,1 @@
+请复现 Card & Krueger (1994, AER) 最低工资与快餐业就业的经典 2×2 双重差分（DID）研究（`card_krueger_public_long.csv`）。以全职等效就业人数 `fte` 为因变量，构造处理组虚拟变量 `treated`（1=新泽西, 0=宾夕法尼亚）、政策后时期 `t`（1=调薪后, 0=调薪前）以及交互项 `did = treated * t`，运行 2×2 DID 回归 `fte ~ treated + t + did`，按门店 `store` 聚类计算 CRV1 稳健标准误，汇报 `did` 的估计系数、门店聚类标准误及有效样本量与门店数。

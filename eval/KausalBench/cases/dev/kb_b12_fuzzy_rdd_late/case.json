@@ -1,0 +1,40 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_b12_fuzzy_rdd_late",
+  "legacy_id": null,
+  "module": "B",
+  "data_source": "public-synth",
+  "split": "dev",
+  "canary": false,
+  "title": "模糊断点回归（Fuzzy RDD）局部线性三角核 LATE 估计",
+  "methods": [
+    "fuzzy_rdd",
+    "local_linear_2sls"
+  ],
+  "task_kind": "point_estimate",
+  "expected_outcome": "estimate",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "fuzzy_rdd.csv",
+      "path": "datasets/public-synth/fuzzy_rdd.csv",
+      "sha256": "9ca17f2b36df560174c2eb0295df6d2b9462cdf9ce9b4542c93964fad6606158",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|规格|继续",
+        "answer": "同意按上述设定执行。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/dev/kb_b12_fuzzy_rdd_late/oracle.json",
+  "limits": {
+    "wallclock_s": 240,
+    "max_turns": 16
+  }
+}

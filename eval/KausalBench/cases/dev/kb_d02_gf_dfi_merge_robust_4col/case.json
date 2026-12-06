@@ -1,0 +1,61 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_d02_gf_dfi_merge_robust_4col",
+  "legacy_id": null,
+  "module": "D",
+  "data_source": "real-data",
+  "split": "dev",
+  "canary": false,
+  "title": "绿色金融×数字普惠金融×城市宏观三表合并与 4 列稳健性证据链",
+  "methods": [
+    "merge_audit",
+    "winsorization",
+    "panel_lag",
+    "twfe",
+    "evidence_chain"
+  ],
+  "task_kind": "evidence_chain",
+  "expected_outcome": "estimate",
+  "managed_support": "boundary_refusal",
+  "inputs": [
+    {
+      "name": "gf.xlsx",
+      "path": "data/gf.xlsx",
+      "sha256": "1267c12c512cdf0d42eeb3bb722b89c2f52ce7d75a55c4ecb6bf47bac632deb6",
+      "read_spec": {
+        "sheet": "Sheet1"
+      }
+    },
+    {
+      "name": "test_datasets.xlsx",
+      "path": "data/test_datasets.xlsx",
+      "sha256": "a001c91e746b69d37cb3beeb46b1059065691fa532cb65b1e462eb4c10a02927",
+      "read_spec": {
+        "sheet": "Sheet1"
+      }
+    },
+    {
+      "name": "did.xlsx",
+      "path": "data/did.xlsx",
+      "sha256": "1f906de3652b904a1436b1e5169a049ac2bbc948001b072bb2b349b92c7bd5db",
+      "read_spec": {
+        "sheet": "Data_可读"
+      }
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|规格|继续",
+        "answer": "同意按上述多列证据链设定执行。"
+      }
+    ],
+    "main_spec_confirm": true
+  },
+  "oracle_path": "oracles/dev/kb_d02_gf_dfi_merge_robust_4col/oracle.json",
+  "limits": {
+    "wallclock_s": 300,
+    "max_turns": 20
+  }
+}

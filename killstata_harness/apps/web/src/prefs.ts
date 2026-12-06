@@ -1,12 +1,19 @@
 // 界面偏好（只存在这台浏览器里，不进 Gateway）：语言、外观、会话字号、工作步骤展示、快捷键、繁忙时发送行为、设置页上次停留页、各模型对话参数记忆。
 import { useSyncExternalStore } from "react"
-import type { ReasoningEffort } from "../../../packages/contract/src"
+import type { ReasoningEffort, ReportPreset } from "../../../packages/contract/src"
 
 export type Theme = "light" | "dark" | "system"
 export type Language = "zh" | "en"
 export type Steps = "compact" | "standard" | "detailed"
 export type BusySend = "queue" | "steer"
-export type SettingsTab = "general" | "model"
+export type SettingsTab = "general" | "model" | "conventions" | "typography" | "skills" | "mcp" | "projects" | "runtime"
+export type JournalUncertainty = "se" | "t" | "ci"
+export type JournalPrefs = {
+  preset: ReportPreset
+  uncertainty: JournalUncertainty
+  precision: number
+  stars: boolean
+}
 export type ShortcutAction = "toggleSidebar" | "searchThreads" | "toggleCanvas" | "newResearch" | "openSettings"
 export type Shortcuts = Record<ShortcutAction, string>
 export type ModelPref = { reasoningEffort?: ReasoningEffort | null; contextWindowLimit?: number }
@@ -20,6 +27,7 @@ export type Prefs = {
   shortcuts: Shortcuts
   settingsTab: SettingsTab
   modelPrefs: Record<string, ModelPref>
+  journal: JournalPrefs
 }
 
 export const FONT_MIN = 12, FONT_MAX = 20
@@ -31,6 +39,12 @@ export const DEFAULT_SHORTCUTS: Shortcuts = {
   newResearch: "Mod+Shift+K",
   openSettings: "Mod+,",
 }
+export const DEFAULT_JOURNAL: JournalPrefs = {
+  preset: "default",
+  uncertainty: "se",
+  precision: 3,
+  stars: true,
+}
 export const DEFAULTS: Prefs = {
   theme: "system",
   language: "zh",
@@ -40,6 +54,7 @@ export const DEFAULTS: Prefs = {
   shortcuts: { ...DEFAULT_SHORTCUTS },
   settingsTab: "model",
   modelPrefs: {},
+  journal: { ...DEFAULT_JOURNAL },
 }
 const KEY = "ks.prefs"
 
@@ -184,14 +199,31 @@ function parseModelPrefs(raw: unknown): Record<string, ModelPref> {
   return out
 }
 
+const VALID_JOURNAL_PRESETS = new Set<ReportPreset>(["default", "ej_zh", "glsj_zh", "aer", "qje", "jpe"])
+const VALID_SETTINGS_TABS = new Set<SettingsTab>(["general", "model", "conventions", "typography", "skills", "mcp", "projects", "runtime"])
+
+function parseJournal(raw: unknown): JournalPrefs {
+  const o = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {}
+  const preset = typeof o.preset === "string" && VALID_JOURNAL_PRESETS.has(o.preset as ReportPreset)
+    ? (o.preset as ReportPreset)
+    : DEFAULT_JOURNAL.preset
+  const uncertainty: JournalUncertainty = o.uncertainty === "se" || o.uncertainty === "t" || o.uncertainty === "ci"
+    ? o.uncertainty
+    : DEFAULT_JOURNAL.uncertainty
+  const rawPrec = typeof o.precision === "number" && Number.isFinite(o.precision) ? Math.round(o.precision) : DEFAULT_JOURNAL.precision
+  const precision = Math.min(6, Math.max(2, rawPrec))
+  const stars = typeof o.stars === "boolean" ? o.stars : DEFAULT_JOURNAL.stars
+  return { preset, uncertainty, precision, stars }
+}
+
 /** 读出来的内容不可信（可能被手改、可能是旧版本）：逐项校验，不合法的用默认值（旧 `"providers"` 标签自动迁移到 `"model"`）。 */
 export function parsePrefs(raw: unknown): Prefs {
   const o = raw && typeof raw === "object" ? raw as Record<string, unknown> : {}
   const size = typeof o.fontSize === "number" && Number.isFinite(o.fontSize) ? Math.round(o.fontSize) : DEFAULTS.fontSize
-  const settingsTab: SettingsTab = o.settingsTab === "general"
-    ? "general"
-    : o.settingsTab === "model" || o.settingsTab === "providers"
-      ? "model"
+  const settingsTab: SettingsTab = o.settingsTab === "providers"
+    ? "model"
+    : typeof o.settingsTab === "string" && VALID_SETTINGS_TABS.has(o.settingsTab as SettingsTab)
+      ? (o.settingsTab as SettingsTab)
       : DEFAULTS.settingsTab
   return {
     theme: o.theme === "light" || o.theme === "dark" || o.theme === "system" ? o.theme : DEFAULTS.theme,
@@ -202,6 +234,7 @@ export function parsePrefs(raw: unknown): Prefs {
     shortcuts: parseShortcuts(o.shortcuts),
     settingsTab,
     modelPrefs: parseModelPrefs(o.modelPrefs),
+    journal: parseJournal(o.journal),
   }
 }
 
@@ -213,8 +246,10 @@ const listeners = new Set<() => void>()
 
 /** 把偏好落到页面上：外观写在 <html data-theme>（跟随系统就不写），语言写在 <html lang>，字号写成 CSS 变量。 */
 export function applyPrefs(p: Prefs = prefs) {
+  if (typeof document === "undefined") return
   const root = document.documentElement
   if (p.theme === "system") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", p.theme)
+  if (p.journal.preset === "default") root.removeAttribute("data-journal-preset"); else root.setAttribute("data-journal-preset", p.journal.preset)
   root.lang = p.language === "en" ? "en" : "zh-CN"
   root.style.setProperty("--ks-content-size", `${p.fontSize}px`)
 }
@@ -224,6 +259,7 @@ export function setPrefs(patch: Partial<Prefs>) {
     ...patch,
     shortcuts: patch.shortcuts ? { ...prefs.shortcuts, ...patch.shortcuts } : prefs.shortcuts,
     modelPrefs: patch.modelPrefs ?? prefs.modelPrefs,
+    journal: patch.journal ? { ...prefs.journal, ...patch.journal } : prefs.journal,
   })
   try { localStorage.setItem(KEY, JSON.stringify(prefs)) } catch { /* 无痕模式下只在本次有效 */ }
   applyPrefs(); listeners.forEach((l) => l())

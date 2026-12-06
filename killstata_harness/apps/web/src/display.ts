@@ -24,7 +24,7 @@ export function reasoningPreview(raw: string, streaming: boolean): string {
 }
 
 export type StepKind = "look" | "run" | "organize" | "exec" | "edit" | "spec" | "deliver" | "tool"
-const LABEL: Record<StepKind, string> = { look: "查看了文件", run: "运行了程序", organize: "整理了文件", exec: "执行了命令", edit: "修改了文件", spec: "提交了主规格卡", deliver: "尝试交付", tool: "调用了工具" }
+const LABEL: Record<StepKind, string> = { look: "查看了文件", run: "运行了程序", organize: "整理了文件", exec: "执行了命令", edit: "修改了文件", spec: "提交了主规格卡", deliver: "校验交付", tool: "调用了工具" }
 
 /** 命令（已还原成用户写的原命令）属于哪一类。 */
 export function commandKind(cmd: string): Extract<StepKind, "look" | "run" | "organize" | "exec"> {

@@ -1,0 +1,61 @@
+{
+  "methods": [
+    {
+      "id": "statspai_mediate",
+      "family": "mechanism",
+      "familyLabel": "机制与异质性",
+      "fn": "mediate",
+      "companions": ["mediation"],
+      "label": "因果中介分析（ACME / ADE 分解）",
+      "methodKind": "other",
+      "assumptions": [
+        "序列可忽略性（Sequential Ignorability）：给定处理前协变量，处理分配独立于潜在中介与潜在结果",
+        "给定处理与处理前协变量，中介变量独立于潜在结果（无未观测的中介–结果混杂因素）",
+        "无受处理影响的中介–结果混杂变量（No post-treatment confounding）"
+      ],
+      "requiredDiagnostics": ["sequential_ignorability_sensitivity", "mediator_outcome_confounding"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
+      "preferredImpl": "statspai.mediate",
+      "verifier": null,
+      "citation": "Imai, Keele & Tingley (2010), Psychological Methods 15(4), 309-334."
+    },
+    {
+      "id": "statspai_qreg",
+      "family": "mechanism",
+      "familyLabel": "机制与异质性",
+      "fn": "qreg",
+      "label": "分位数回归（Quantile Regression）",
+      "methodKind": "other",
+      "assumptions": [
+        "条件分位数函数在指定分位点 τ 处对解释变量呈线性关系",
+        "响应变量在条件分位数附近具有正连续条件密度，以保证三明治（NID）标准误渐近有效"
+      ],
+      "requiredDiagnostics": ["multi_quantile_profile", "heteroskedasticity_nid_se"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
+      "preferredImpl": "statspai.qreg",
+      "verifier": null,
+      "citation": "Koenker & Bassett (1978), Econometrica 46(1), 33-50."
+    },
+    {
+      "id": "statspai_threshold",
+      "family": "mechanism",
+      "familyLabel": "机制与异质性",
+      "fn": "threshold",
+      "label": "门槛回归与拐点模型（Hansen Threshold / Kink）",
+      "methodKind": "other",
+      "assumptions": [
+        "样本按外生门槛变量 q_i 相对未知门槛 γ 划分为不同区制，区制内斜率恒定",
+        "门槛搜索在两端留有足够修剪比例（trim），并检验是否存在门槛效应（而非线性模型退化）"
+      ],
+      "requiredDiagnostics": ["threshold_existence_bootstrap", "trim_boundary_check"],
+      "admitted": true,
+      "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
+      "preferredImpl": "statspai.threshold",
+      "verifier": null,
+      "citation": "Hansen (2000), Econometrica 68(3), 575-603; Hansen (2017), JBES 35(2), 228-243."
+    }
+  ],
+  "violationTemplates": {}
+}

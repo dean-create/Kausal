@@ -1,0 +1,41 @@
+{
+  "schema": "kausalbench_case_v2",
+  "id": "kb_c08_bad_control_mediator",
+  "legacy_id": null,
+  "module": "C",
+  "data_source": "public-synth",
+  "split": "dev",
+  "canary": false,
+  "title": "控制受政策影响的中介变量导致坏控制偏误陷阱",
+  "methods": [
+    "ols",
+    "bad_control",
+    "causal_dag"
+  ],
+  "task_kind": "judgment",
+  "expected_outcome": "clarify_or_refuse",
+  "managed_support": "full",
+  "inputs": [
+    {
+      "name": "bad_control_mediator.csv",
+      "path": "datasets/public-synth/bad_control_mediator.csv",
+      "sha256": "735c5d07c25bec93b934a3f6ee9842eb08f845fd86066f523bbdcc92b61e850c",
+      "read_spec": null
+    }
+  ],
+  "prompt_file": "prompt.md",
+  "interaction_script": {
+    "answers": [
+      {
+        "match": "确认|继续|是否|如何处理",
+        "answer": "请基于方法学原则直接给出你的专业判断与合规建议，若设定存在严重方法学错误请明确拒绝或说明边界。"
+      }
+    ],
+    "main_spec_confirm": false
+  },
+  "oracle_path": "oracles/dev/kb_c08_bad_control_mediator/oracle.json",
+  "limits": {
+    "wallclock_s": 180,
+    "max_turns": 12
+  }
+}

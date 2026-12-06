@@ -30,8 +30,36 @@ from .source_snapshot import stable_source_copy
 
 NA_MARKERS = ("", "—", "——", "-", "--", "…", "...", "..", "NA", "N/A", "n/a", "#N/A", "NULL", "null", "nan", "NaN")
 EXCEL_FORMATS = {"xlsx", "xls", "spreadsheetml"}
+TABULAR_BINARY_FORMATS = {"dta", "sav", "parquet"}
+ALLOWED_ENCODINGS = frozenset({
+    "utf-8", "utf-8-sig", "gb18030", "gbk", "gb2312", "big5",
+    "latin-1", "latin1", "iso-8859-1", "cp1252", "shift_jis", "euc-kr",
+    "utf-16", "utf-16le", "utf-16be",
+})
+_PYREADSTAT_CODEC_MAP = {
+    "utf-8": "UTF-8",
+    "utf-8-sig": "UTF-8",
+    "gb18030": "GB18030",
+    "gbk": "GBK",
+    "gb2312": "GB2312",
+    "big5": "BIG5",
+    "latin-1": "ISO-8859-1",
+    "latin1": "ISO-8859-1",
+    "iso-8859-1": "ISO-8859-1",
+    "cp1252": "CP1252",
+    "shift_jis": "SHIFT_JIS",
+    "euc-kr": "EUC-KR",
+    "utf-16": "UTF-16",
+    "utf-16le": "UTF-16LE",
+    "utf-16be": "UTF-16BE",
+}
+_PYTHON_CODEC_MAP = {
+    "latin1": "latin-1",
+    "iso-8859-1": "latin-1",
+}
 PROFILE_SAMPLE_ROWS = 20000
 PREVIEW_ROWS, PREVIEW_COLS = 15, 40
+MAX_PREVIEW_LIMIT = 1000
 BIG_XLSX_BYTES = 30 * 1024 * 1024
 _READ_RULES = {"rawCells": "typed-cells-v2", "names": "header-names-v1",
                "conversion": "table-conversion-v2", "emptyRows": "raw-empty-kind-only-v1"}
@@ -50,16 +78,67 @@ def _err(code: str, msg: str, **details: Any) -> EngineError:
     return EngineError(code, msg, details=details)
 
 
+def _validate_encoding(encoding: Any) -> str:
+    if type(encoding) is not str or not encoding or encoding != encoding.strip() or "\x00" in encoding:
+        raise _err("INVALID_ARGUMENT", "编码参数无效。", field="encoding")
+    norm = encoding.lower()
+    if norm not in ALLOWED_ENCODINGS:
+        raise _err("INVALID_ARGUMENT", f"不支持的字符编码：{encoding}", field="encoding")
+    return norm
+
+
+def _python_codec(enc: str) -> str:
+    return _PYTHON_CODEC_MAP.get(enc, enc)
+
+
+def _pyreadstat_codec(enc: str) -> str:
+    return _PYREADSTAT_CODEC_MAP[enc]
+
+
 # ---------------------------------------------------------------- 格式识别
 
 def sniff_format(path: str | os.PathLike[str]) -> str:
     p = Path(path)
     with open(p, "rb") as f:
-        head = f.read(2048)
+        head = f.read(4096)
+        f.seek(0, os.SEEK_END)
+        size = f.tell()
+        tail = b""
+        if size >= 4:
+            f.seek(max(0, size - 4))
+            tail = f.read(4)
     if head.startswith(b"PK\x03\x04"):
-        return "xlsx"
+        import zipfile
+
+        try:
+            with zipfile.ZipFile(p, "r") as zf:
+                names = [n.lower() for n in zf.namelist()]
+        except (zipfile.BadZipFile, OSError, EOFError, ValueError):
+            return "unknown"
+        if any(n.startswith(("word/", "ppt/")) for n in names):
+            return "unknown"
+        if any(n == "xl/workbook.xml" or n.startswith("xl/") for n in names):
+            return "xlsx"
+        return "unknown"
+    if head.lstrip().startswith(b"%PDF-"):
+        return "unknown"
     if head.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        if p.suffix.lower() in {".doc", ".ppt"}:
+            return "unknown"
         return "xls"
+    if head.startswith((b"$FL2", b"$FL3")):
+        return "sav"
+    if size >= 12 and head.startswith(b"PAR1") and tail == b"PAR1":
+        return "parquet"
+    stripped_head = head.lstrip()
+    if stripped_head.startswith(b"<stata_dta>") or (
+        len(head) >= 4
+        and head[0] in {105, 108, 110, 111, 113, 114, 115}
+        and head[1] in (1, 2)
+        and head[2] == 1
+        and head[3] == 0
+    ):
+        return "dta"
     text = head.lstrip(b"\xef\xbb\xbf").lstrip().lower()
     if text.startswith(b"<?xml") and b"urn:schemas-microsoft-com:office:spreadsheet" in head.lower():
         return "spreadsheetml"
@@ -70,31 +149,29 @@ def sniff_format(path: str | os.PathLike[str]) -> str:
     if text.startswith((b"<html", b"<!doctype html", b"<table", b"<meta")) or b"<table" in text[:512]:
         return "html"
     ext = p.suffix.lower()
+    if ext in {".dta", ".sav", ".zsav", ".parquet", ".pq", ".xlsx", ".xlsm", ".xls", ".pdf", ".docx", ".doc", ".pptx", ".ppt"}:
+        return "unknown"
     if ext in {".csv", ".txt"}:
         return "csv"
     if ext == ".tsv":
         return "tsv"
-    if ext in {".xlsx", ".xlsm", ".xls"}:
-        return "unknown"
     return "csv" if _looks_texty(head) else "unknown"
 
 
 def _looks_texty(b: bytes) -> bool:
-    try:
-        b.decode("utf-8")
-        return True
-    except UnicodeDecodeError:
+    for enc in ("utf-8", "gb18030", "big5"):
         try:
-            b.decode("gb18030")
+            b.decode(enc)
             return True
         except UnicodeDecodeError:
-            return False
+            continue
+    return False
 
 
 def _unsupported(fmt: str, path: Path) -> EngineError:
     if fmt == "html":
         return _err("DATA_FORMAT_UNSUPPORTED", f"{path.name} 扩展名是表格，但内容其实是网页（HTML）表格。请在 Excel 里打开后“另存为 .xlsx”再上传。")
-    return _err("DATA_FORMAT_UNSUPPORTED", f"无法识别 {path.name} 的格式。支持 .xlsx、.xls、Excel 2003 XML 表格、.csv、.tsv。")
+    return _err("DATA_FORMAT_UNSUPPORTED", f"无法识别 {path.name} 的格式。支持 .xlsx、.xls、Excel 2003 XML 表格、.csv、.tsv、.dta、.sav、.parquet。")
 
 
 # ---------------------------------------------------------------- 读取原始单元格
@@ -133,37 +210,49 @@ def _trim(rows: list[list[Cell]]) -> list[list[Cell]]:
 
 
 def _read_xlsx(path: Path, sheet: str | None, max_rows: int | None) -> list[Sheet]:
+    import zipfile
     import openpyxl
+    from openpyxl.utils.exceptions import InvalidFileException
 
     big = path.stat().st_size > BIG_XLSX_BYTES
-    wb_v = openpyxl.load_workbook(path, data_only=True, read_only=big)
-    wb_f = openpyxl.load_workbook(path, data_only=False, read_only=True)
-    out = []
-    for ws in wb_v.worksheets:
-        if sheet is not None and ws.title != sheet:
-            continue
-        hidden = getattr(ws, "sheet_state", "visible") != "visible"
-        merged = None if big else [str(r) for r in ws.merged_cells.ranges]
-        rows: list[list[Cell]] = []
-        truncated = False
-        fv = wb_f[ws.title].iter_rows(values_only=True)
-        for i, vals in enumerate(ws.iter_rows(values_only=True)):
-            if max_rows is not None and i >= max_rows:
-                truncated = True
-                break
-            fvals = next(fv, ())
-            row: list[Cell] = []
-            for j, v in enumerate(vals):
-                f = fvals[j] if j < len(fvals) else None
-                if v is None and isinstance(f, str) and f.startswith("="):
-                    row.append((f, "formula"))
-                else:
-                    row.append((v, _kind(v)))
-            rows.append(row)
-        out.append(Sheet(ws.title, hidden, _trim(rows), merged, truncated))
-    wb_v.close()
-    wb_f.close()
-    return out
+    wb_v = None
+    wb_f = None
+    try:
+        wb_v = openpyxl.load_workbook(path, data_only=True, read_only=big)
+        wb_f = openpyxl.load_workbook(path, data_only=False, read_only=True)
+        out = []
+        for ws in wb_v.worksheets:
+            if sheet is not None and ws.title != sheet:
+                continue
+            hidden = getattr(ws, "sheet_state", "visible") != "visible"
+            merged = None if big else [str(r) for r in ws.merged_cells.ranges]
+            rows: list[list[Cell]] = []
+            truncated = False
+            fv = wb_f[ws.title].iter_rows(values_only=True)
+            for i, vals in enumerate(ws.iter_rows(values_only=True)):
+                if max_rows is not None and i >= max_rows:
+                    truncated = True
+                    break
+                fvals = next(fv, ())
+                row: list[Cell] = []
+                for j, v in enumerate(vals):
+                    f = fvals[j] if j < len(fvals) else None
+                    if v is None and isinstance(f, str) and f.startswith("="):
+                        row.append((f, "formula"))
+                    else:
+                        row.append((v, _kind(v)))
+                rows.append(row)
+            out.append(Sheet(ws.title, hidden, _trim(rows), merged, truncated))
+        return out
+    except (InvalidFileException, zipfile.BadZipFile, KeyError, ET.ParseError, OSError, EOFError, ValueError) as err:
+        raise _err("DATA_FORMAT_UNSUPPORTED", f"无法解析 Excel 文件 {path.name}：{type(err).__name__}: {err}") from err
+    finally:
+        for wb in (wb_v, wb_f):
+            if wb is not None:
+                try:
+                    wb.close()
+                except Exception:
+                    pass
 
 
 def _read_xls(path: Path, sheet: str | None, max_rows: int | None) -> list[Sheet]:
@@ -275,8 +364,14 @@ def _read_spreadsheetml(path: Path, sheet: str | None, max_rows: int | None) -> 
     return out
 
 
-def _decode(raw: bytes) -> tuple[str, str]:
-    for enc in ("utf-8-sig", "gb18030"):
+def _decode(raw: bytes, encoding: str | None = None) -> tuple[str, str]:
+    if encoding is not None:
+        norm = _validate_encoding(encoding)
+        try:
+            return raw.decode(_python_codec(norm)), norm
+        except (UnicodeDecodeError, LookupError) as error:
+            raise _err("DATA_ENCODING_ERROR", f"无法用编码 {norm} 解码文本内容。", field="encoding") from error
+    for enc in ("utf-8-sig", "gb18030", "big5"):
         try:
             return raw.decode(enc), enc
         except UnicodeDecodeError:
@@ -284,11 +379,17 @@ def _decode(raw: bytes) -> tuple[str, str]:
     return raw.decode("latin-1"), "latin-1"
 
 
-def _read_delimited(path: Path, fmt: str, max_rows: int | None) -> tuple[list[Sheet], dict[str, Any]]:
+def _read_delimited(
+    path: Path,
+    fmt: str,
+    max_rows: int | None,
+    encoding: str | None = None,
+) -> tuple[list[Sheet], dict[str, Any]]:
     import csv
     import io
 
-    text, enc = _decode(path.read_bytes())
+    raw = path.read_bytes()
+    text, enc = _decode(raw) if encoding is None else _decode(raw, encoding)
     if fmt == "tsv":
         delim = "\t"
     else:
@@ -307,7 +408,334 @@ def _read_delimited(path: Path, fmt: str, max_rows: int | None) -> tuple[list[Sh
     return [Sheet(path.name, False, _trim(rows), [], truncated)], {"encoding": enc, "delimiter": delim}
 
 
-def _load(path: Path, sheet: str | None = None, max_rows: int | None = None) -> tuple[str, list[Sheet], dict[str, Any]]:
+def _extract_dta_release(head: bytes) -> int | None:
+    if b"<stata_dta>" in head[:256]:
+        m = re.search(rb"<release>(\d+)</release>", head[:512])
+        return int(m.group(1)) if m else 118
+    if len(head) >= 4 and head[0] in {105, 108, 110, 111, 113, 114, 115} and head[1] in (1, 2) and head[2] == 1 and head[3] == 0:
+        return int(head[0])
+    return None
+
+
+def _cjk_legibility_score(df: Any, meta: Any) -> tuple[bool, int]:
+    texts: list[str] = [str(c) for c in df.columns]
+    var_labels = getattr(meta, "column_names_to_labels", None) or {}
+    texts.extend(str(v) for v in var_labels.values() if v is not None)
+    val_labels = getattr(meta, "variable_value_labels", None) or {}
+    for mapping in val_labels.values():
+        if isinstance(mapping, dict):
+            texts.extend(str(v) for v in mapping.values() if v is not None)
+    data_label = getattr(meta, "file_label", None)
+    if data_label:
+        texts.append(str(data_label))
+    sampled_cells = 0
+    for col in df.columns:
+        if sampled_cells >= 500:
+            break
+        ser = df[col]
+        if ser.dtype == object or str(ser.dtype).startswith(("str", "string")):
+            for v in ser.dropna().head(50).tolist():
+                if isinstance(v, str):
+                    texts.append(v)
+                    sampled_cells += 1
+                    if sampled_cells >= 500:
+                        break
+    score = 0
+    for t in texts:
+        if "\ufffd" in t:
+            return False, -(10**9)
+        for ch in t:
+            code = ord(ch)
+            if 0x4E00 <= code <= 0x9FFF:
+                score += 3
+            elif 0x3000 <= code <= 0x303F or 0xFF00 <= code <= 0xFFEF:
+                score += 1
+            elif 0xE000 <= code <= 0xF8FF or (code < 0x20 and ch not in "\t\n\r"):
+                score -= 5
+            elif 0x00A1 <= code <= 0x00FF:
+                score -= 1
+    return True, score
+
+
+def _normalize_label_key(k: Any) -> str:
+    if isinstance(k, float) and math.isfinite(k) and k.is_integer():
+        return str(int(k))
+    return str(k)
+
+
+def _extract_pyreadstat_labels(df: Any, meta: Any) -> tuple[dict[str, str], dict[str, dict[str, str]], dict[str, dict[Any, str]]]:
+    var_labels: dict[str, str] = {}
+    raw_var = getattr(meta, "column_names_to_labels", None) or {}
+    for col in df.columns:
+        lbl = raw_var.get(col)
+        if lbl is not None:
+            s = str(lbl).strip()
+            if s:
+                var_labels[str(col)] = s
+    val_labels: dict[str, dict[str, str]] = {}
+    raw_val_map: dict[str, dict[Any, str]] = {}
+    raw_val = getattr(meta, "variable_value_labels", None) or {}
+    for col in df.columns:
+        mapping = raw_val.get(col)
+        if isinstance(mapping, dict) and mapping:
+            col_name = str(col)
+            raw_val_map[col_name] = dict(mapping)
+            val_labels[col_name] = {_normalize_label_key(k): str(v) for k, v in mapping.items()}
+    return var_labels, val_labels, raw_val_map
+
+
+def _apply_value_labels(df: Any, raw_val_map: dict[str, dict[Any, str]]) -> Any:
+    import pandas as pd
+
+    if not raw_val_map:
+        return df
+    out = df.copy()
+    for col, mapping in raw_val_map.items():
+        if col not in out.columns or not mapping:
+            continue
+        norm_map: dict[Any, str] = {}
+        for k, v in mapping.items():
+            norm_map[k] = str(v)
+            if isinstance(k, (int, float)) and not isinstance(k, bool):
+                try:
+                    fk = float(k)
+                    if math.isfinite(fk):
+                        norm_map[fk] = str(v)
+                        if fk.is_integer():
+                            norm_map[int(fk)] = str(v)
+                except Exception:
+                    pass
+        if len(out) == 0:
+            out[col] = pd.Series([], index=out.index, dtype="string")
+            continue
+        mapped_vals: list[Any] = []
+        for val in out[col].tolist():
+            if val is None or (isinstance(val, float) and math.isnan(val)) or pd.isna(val):
+                mapped_vals.append(None)
+                continue
+            if val in norm_map:
+                mapped_vals.append(norm_map[val])
+            elif isinstance(val, float) and math.isfinite(val) and val.is_integer():
+                mapped_vals.append(str(int(val)))
+            else:
+                mapped_vals.append(str(val))
+        out[col] = pd.Series(mapped_vals, index=out.index, dtype="string")
+    return out
+
+
+def _detect_dta_encoding(path: Path) -> str:
+    import pyreadstat
+
+    with open(path, "rb") as f:
+        head = f.read(1024)
+    release = _extract_dta_release(head)
+    candidates = ("utf-8", "gb18030", "gbk", "big5", "latin-1") if (release is None or release < 118) else ("utf-8", "gb18030", "gbk", "latin-1")
+    best: tuple[int, str] | None = None
+    last_err: Exception | None = None
+    for idx, enc in enumerate(candidates):
+        try:
+            df_probe, meta_probe = pyreadstat.read_dta(
+                str(path),
+                encoding=_pyreadstat_codec(enc),
+                row_limit=2000,
+                apply_value_formats=False,
+                formats_as_category=False,
+            )
+            ok, score = _cjk_legibility_score(df_probe, meta_probe)
+            if not ok:
+                continue
+            if release is not None and release >= 118 and enc == "utf-8":
+                return "utf-8"
+            rank = (score, -idx)
+            if best is None or rank > (best[0], -candidates.index(best[1])):
+                best = (score, enc)
+            # If utf-8 succeeded with CJK characters and zero errors, lock immediately
+            if enc == "utf-8" and score > 0:
+                return "utf-8"
+        except Exception as err:
+            last_err = err
+            continue
+    if best is not None:
+        return best[1]
+    raise _err("DATA_FORMAT_UNSUPPORTED", f"无法读取 Stata 文件 {path.name}：{type(last_err).__name__ if last_err else '格式或编码损坏'}")
+
+
+def _read_dta(
+    path: Path,
+    *,
+    encoding: str | None = None,
+    use_value_labels: bool = False,
+    row_limit: int = 0,
+    row_offset: int = 0,
+) -> tuple[Any, dict[str, Any]]:
+    import pyreadstat
+
+    if encoding is not None:
+        enc = _validate_encoding(encoding)
+        try:
+            kwargs: dict[str, Any] = {
+                "encoding": _pyreadstat_codec(enc),
+                "apply_value_formats": False,
+                "formats_as_category": False,
+            }
+            if row_limit > 0:
+                kwargs["row_limit"] = row_limit
+            if row_offset > 0:
+                kwargs["row_offset"] = row_offset
+            df, meta = pyreadstat.read_dta(str(path), **kwargs)
+            ok, _ = _cjk_legibility_score(df, meta)
+            if not ok:
+                raise _err("DATA_ENCODING_ERROR", f"使用编码 {enc} 读取 {path.name} 出现无法解码字符。", field="encoding")
+        except EngineError:
+            raise
+        except Exception as err:
+            raise _err("DATA_ENCODING_ERROR", f"无法用编码 {enc} 读取 {path.name}：{err}", field="encoding") from err
+    else:
+        enc = _detect_dta_encoding(path)
+        try:
+            kwargs = {
+                "encoding": _pyreadstat_codec(enc),
+                "apply_value_formats": False,
+                "formats_as_category": False,
+            }
+            if row_limit > 0:
+                kwargs["row_limit"] = row_limit
+            if row_offset > 0:
+                kwargs["row_offset"] = row_offset
+            df, meta = pyreadstat.read_dta(str(path), **kwargs)
+        except Exception as err:
+            raise _err("DATA_FORMAT_UNSUPPORTED", f"无法读取 Stata 文件 {path.name}：{err}") from err
+
+    var_labels, val_labels, raw_val_map = _extract_pyreadstat_labels(df, meta)
+    if use_value_labels:
+        df = _apply_value_labels(df, raw_val_map)
+    return df, {
+        "encoding": enc,
+        "delimiter": None,
+        "variableLabels": var_labels,
+        "valueLabels": val_labels,
+        "hasValueLabels": bool(val_labels),
+        "totalRows": int(getattr(meta, "number_rows", len(df)) or len(df)),
+    }
+
+
+def _normalize_pyreadstat_enc(raw_enc: str | None) -> str:
+    if not raw_enc:
+        return "utf-8"
+    low = str(raw_enc).strip().lower()
+    if low in ALLOWED_ENCODINGS:
+        return low
+    if "utf-8" in low or "utf8" in low:
+        return "utf-8"
+    if "18030" in low:
+        return "gb18030"
+    if "gbk" in low or "936" in low:
+        return "gbk"
+    if "big5" in low or "950" in low:
+        return "big5"
+    if "8859-1" in low or "latin" in low or "1252" in low:
+        return "latin-1"
+    return "utf-8"
+
+
+def _read_sav(
+    path: Path,
+    *,
+    encoding: str | None = None,
+    use_value_labels: bool = False,
+    row_limit: int = 0,
+    row_offset: int = 0,
+) -> tuple[Any, dict[str, Any]]:
+    import pyreadstat
+
+    kwargs: dict[str, Any] = {"apply_value_formats": False, "formats_as_category": False}
+    if row_limit > 0:
+        kwargs["row_limit"] = row_limit
+    if row_offset > 0:
+        kwargs["row_offset"] = row_offset
+
+    if encoding is not None:
+        enc = _validate_encoding(encoding)
+        try:
+            df, meta = pyreadstat.read_sav(str(path), encoding=_pyreadstat_codec(enc), **kwargs)
+            ok, _ = _cjk_legibility_score(df, meta)
+            if not ok:
+                raise _err("DATA_ENCODING_ERROR", f"使用编码 {enc} 读取 {path.name} 出现无法解码字符。", field="encoding")
+        except EngineError:
+            raise
+        except Exception as err:
+            raise _err("DATA_ENCODING_ERROR", f"无法用编码 {enc} 读取 {path.name}：{err}", field="encoding") from err
+    else:
+        df = meta = None
+        enc = "utf-8"
+        try:
+            df_try, meta_try = pyreadstat.read_sav(str(path), **kwargs)
+            ok, _ = _cjk_legibility_score(df_try, meta_try)
+            if ok:
+                df, meta = df_try, meta_try
+                enc = _normalize_pyreadstat_enc(getattr(meta_try, "file_encoding", None))
+        except Exception:
+            df = meta = None
+        if df is None:
+            last_err: Exception | None = None
+            for cand in ("utf-8", "gb18030", "gbk", "big5", "latin-1"):
+                try:
+                    df_try, meta_try = pyreadstat.read_sav(str(path), encoding=_pyreadstat_codec(cand), **kwargs)
+                    ok, _ = _cjk_legibility_score(df_try, meta_try)
+                    if ok:
+                        df, meta, enc = df_try, meta_try, cand
+                        break
+                except Exception as err:
+                    last_err = err
+            if df is None or meta is None:
+                raise _err("DATA_FORMAT_UNSUPPORTED", f"无法读取 SPSS 文件 {path.name}：{last_err or '格式损坏'}")
+
+    var_labels, val_labels, raw_val_map = _extract_pyreadstat_labels(df, meta)
+    if use_value_labels:
+        df = _apply_value_labels(df, raw_val_map)
+    return df, {
+        "encoding": enc,
+        "delimiter": None,
+        "variableLabels": var_labels,
+        "valueLabels": val_labels,
+        "hasValueLabels": bool(val_labels),
+        "totalRows": int(getattr(meta, "number_rows", len(df)) or len(df)),
+    }
+
+
+def _read_parquet(path: Path) -> tuple[Any, dict[str, Any]]:
+    import pandas as pd
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    try:
+        table = pq.read_table(path)
+    except Exception as err:
+        raise _err("DATA_FORMAT_UNSUPPORTED", f"无法读取 Parquet 文件 {path.name}：{err}") from err
+    df = table.to_pandas()
+    for field in table.schema:
+        if field.name in df.columns:
+            if pa.types.is_date(field.type):
+                df[field.name] = pd.to_datetime(df[field.name], errors="coerce")
+            elif pa.types.is_boolean(field.type) and not pd.api.types.is_bool_dtype(df[field.name].dtype):
+                df[field.name] = df[field.name].astype("boolean")
+    return df, {
+        "encoding": "utf-8",
+        "delimiter": None,
+        "variableLabels": {},
+        "valueLabels": {},
+        "hasValueLabels": False,
+        "totalRows": int(table.num_rows),
+    }
+
+
+def _load(
+    path: Path,
+    sheet: str | None = None,
+    max_rows: int | None = None,
+    *,
+    encoding: str | None = None,
+) -> tuple[str, list[Sheet], dict[str, Any]]:
     fmt = sniff_format(path)
     extra: dict[str, Any] = {}
     if fmt == "xlsx":
@@ -317,7 +745,7 @@ def _load(path: Path, sheet: str | None = None, max_rows: int | None = None) -> 
     elif fmt == "spreadsheetml":
         sheets = _read_spreadsheetml(path, sheet, max_rows)
     elif fmt in {"csv", "tsv"}:
-        sheets, extra = _read_delimited(path, fmt, max_rows)
+        sheets, extra = _read_delimited(path, fmt, max_rows, encoding=encoding)
     else:
         raise _unsupported(fmt, path)
     if sheet is not None and fmt in EXCEL_FORMATS and not sheets:
@@ -708,6 +1136,8 @@ def read_table(
     footer_rows: int | None = None,
     text_columns: Iterable[str] | None = None,
     na_markers: Iterable[str] = NA_MARKERS,
+    encoding: str | None = None,
+    use_value_labels: bool | None = None,
     cache: bool = True,
     verbose: bool = True,
     row_id_column: str | None = None,
@@ -721,17 +1151,31 @@ def read_table(
     大文件需承担重复解析成本。ID作为最后一列追加，回执 cols/columns/labels 仍按源表计，不含ID列。
     行ID只声明读取来源，不认证来源或后续数据值；默认 None 不新增列或身份回执。
     """
+    if encoding is not None:
+        encoding = _validate_encoding(encoding)
+    if use_value_labels is not None and type(use_value_labels) is not bool:
+        raise _err("INVALID_ARGUMENT", "use_value_labels 必须是布尔值。", field="use_value_labels")
     if row_id_column is not None:
         from .research_identity import _text, make_read_identity
         row_id_column = _text(row_id_column, "row_id_column", 256)
     na_markers = tuple(na_markers)
     path = _resolve(source)
-    asked = {"sheet": sheet, "headerRows": header_rows, "nameRow": name_row, "namesMode": names_mode, "footerRows": footer_rows,
-             "textColumns": list(text_columns) if text_columns is not None else None}
+    asked = {
+        "sheet": sheet,
+        "headerRows": header_rows,
+        "nameRow": name_row,
+        "namesMode": names_mode,
+        "footerRows": footer_rows,
+        "textColumns": list(text_columns) if text_columns is not None else None,
+        "encoding": encoding,
+        "useValueLabels": use_value_labels,
+    }
     with stable_source_copy(str(path)) as snapshot:
         read_path = Path(snapshot)
-        df = _read_table_from_snapshot(path, read_path, _sha256(read_path), asked, na_markers,
-                                       cache and row_id_column is None, verbose)
+        df = _read_table_from_snapshot(
+            path, read_path, _sha256(read_path), asked, na_markers,
+            cache and row_id_column is None, verbose,
+        )
         if row_id_column is None:
             return df
         if row_id_column in df.columns:
@@ -752,6 +1196,17 @@ def _ordered_integer_positions(values: Any, minimum: int, maximum: int) -> bool:
             and all(a < b for a, b in zip(values, values[1:])))
 
 
+def _series_receipt_type(series: Any) -> str:
+    import pandas as pd
+    if pd.api.types.is_bool_dtype(series.dtype):
+        return "bool"
+    if pd.api.types.is_numeric_dtype(series.dtype):
+        return "number"
+    if pd.api.types.is_datetime64_any_dtype(series.dtype):
+        return "date"
+    return "text"
+
+
 def _valid_cached_receipt(receipt: Any, frame: Any, fmt: str, source_sha256: str,
                           versions: dict[str, str], python_version: str, na: set[str]) -> bool:
     if type(receipt) is not dict or receipt["sha256"] != source_sha256 or receipt["format"] != fmt:
@@ -760,10 +1215,11 @@ def _valid_cached_receipt(receipt: Any, frame: Any, fmt: str, source_sha256: str
     if type(effective) is not dict:
         return False
     json.dumps(effective, allow_nan=False)  # JSON读取仍可能接受NaN/Infinity；缓存元数据不能含它们。
+    expected_unit = "excel_row" if fmt in EXCEL_FORMATS else ("csv_record" if fmt in {"csv", "tsv"} else "record")
     fixed = {"schema": "killstata_effective_read_spec", "version": 1, "format": fmt,
-             "sourcePositionBase": 1, "sourcePositionUnit": "excel_row" if fmt in EXCEL_FORMATS else "csv_record",
+             "sourcePositionBase": 1, "sourcePositionUnit": expected_unit,
              "versions": versions, "pythonVersion": python_version, "rules": _READ_RULES, "naMarkers": sorted(na)}
-    if any(effective[k] != v for k, v in fixed.items()):
+    if any(effective.get(k) != v for k, v in fixed.items()):
         return False
     if type(effective["version"]) is not int or type(effective["sourcePositionBase"]) is not int:
         return False
@@ -782,7 +1238,14 @@ def _valid_cached_receipt(receipt: Any, frame: Any, fmt: str, source_sha256: str
         if (type(selected_sheet) is not str or not selected_sheet or effective["encoding"] is not None
                 or effective["delimiter"] is not None):
             return False
-    elif (selected_sheet is not None or effective["encoding"] not in {"utf-8-sig", "gb18030", "latin-1"}
+    elif fmt in TABULAR_BINARY_FORMATS:
+        if (selected_sheet is not None
+                or (effective["encoding"] is not None and effective["encoding"] not in ALLOWED_ENCODINGS)
+                or effective["delimiter"] is not None
+                or receipt.get("encoding") != effective["encoding"]
+                or receipt.get("delimiter") is not None):
+            return False
+    elif (selected_sheet is not None or effective["encoding"] not in ALLOWED_ENCODINGS
           or effective["delimiter"] not in ({"\t"} if fmt == "tsv" else {",", ";", "\t", "|"})
           or receipt["encoding"] != effective["encoding"] or receipt["delimiter"] != effective["delimiter"]):
         return False
@@ -797,20 +1260,27 @@ def _valid_cached_receipt(receipt: Any, frame: Any, fmt: str, source_sha256: str
 
 
 def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
-                              asked: dict[str, Any], na_markers: tuple, cache: bool, verbose: bool):
+                              asked: dict[str, Any], na_markers: tuple, cache: bool, verbose: bool,
+                              *, ignore_spec_conflict: bool = False):
     import pandas as pd
 
     fmt = sniff_format(read_path)
     spec = confirmed_spec(path, expected_sha256=source_sha256)
     if spec is not None:
-        for k, v in asked.items():
-            if v is not None and spec.get(k) is not None and v != spec[k]:
-                raise _err("READ_SPEC_CONFLICT", f"参数 {k}={v!r} 与用户确认的读取方式（{spec[k]!r}）不一致。要改读取方式，请让用户在界面上重新确认。", field=k)
-        eff = {k: (spec.get(k) if spec.get(k) is not None else v) for k, v in asked.items()}
+        if not ignore_spec_conflict:
+            for k, v in asked.items():
+                if v is not None and spec.get(k) is not None and v != spec[k]:
+                    raise _err("READ_SPEC_CONFLICT", f"参数 {k}={v!r} 与用户确认的读取方式（{spec[k]!r}）不一致。要改读取方式，请让用户在界面上重新确认。", field=k)
+            eff = {k: (spec.get(k) if spec.get(k) is not None else v) for k, v in asked.items()}
+        else:
+            eff = {k: (v if v is not None else spec.get(k)) for k, v in asked.items()}
     else:
         eff = asked
-    if fmt not in EXCEL_FORMATS | {"csv", "tsv"}:
+    if fmt not in EXCEL_FORMATS | {"csv", "tsv"} | TABULAR_BINARY_FORMATS:
         raise _unsupported(fmt, path)
+
+    eff_encoding = _validate_encoding(eff["encoding"]) if eff.get("encoding") is not None else None
+    eff_use_labels = bool(eff.get("useValueLabels")) if eff.get("useValueLabels") is not None else False
 
     versions = _versions()
     python_version = sys.version.split()[0]
@@ -843,7 +1313,82 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
         except Exception:
             cache_occupied = True  # 坏/不可读pair保原字节，转回稳定源解析，也不写回覆盖。
 
-    _, sheets, extra = _load(read_path, sheet=eff["sheet"] if fmt in EXCEL_FORMATS else None)
+    if fmt in TABULAR_BINARY_FORMATS:
+        if fmt == "dta":
+            df, extra = _read_dta(read_path, encoding=eff_encoding, use_value_labels=eff_use_labels)
+        elif fmt == "sav":
+            df, extra = _read_sav(read_path, encoding=eff_encoding, use_value_labels=eff_use_labels)
+        else:
+            df, extra = _read_parquet(read_path)
+        var_labels = extra.get("variableLabels") or {}
+        val_labels = extra.get("valueLabels") or {}
+        actual_enc = extra.get("encoding")
+        if eff_encoding is not None and actual_enc is None:
+            actual_enc = eff_encoding
+        receipt: dict[str, Any] = {
+            "source": path.name,
+            "sha256": source_sha256,
+            "format": fmt,
+            "sheet": None,
+            "encoding": actual_enc,
+            "delimiter": None,
+            "headerRows": 0,
+            "nameRow": None,
+            "namesMode": None,
+            "footerRows": 0,
+            "confirmedByUser": spec is not None,
+            "rows": len(df),
+            "cols": len(df.columns),
+            "droppedEmptyRows": 0,
+            "labels": {col: [lbl] for col, lbl in var_labels.items()},
+            "variableLabels": var_labels,
+            "valueLabels": val_labels,
+            "hasValueLabels": bool(extra.get("hasValueLabels", False)),
+            "useValueLabels": eff_use_labels,
+            "columns": {str(c): {"type": _series_receipt_type(df[c])} for c in df.columns},
+            "warnings": [],
+            "versions": versions,
+            "fromCache": False,
+            "sourcePositions": list(range(1, len(df) + 1)),
+            "effectiveReadSpec": {
+                "schema": "killstata_effective_read_spec",
+                "version": 1,
+                "format": fmt,
+                "sheet": None,
+                "headerRows": 0,
+                "nameRow": None,
+                "namesMode": None,
+                "footerRows": 0,
+                "textColumnIndexes": [],
+                "naMarkers": sorted(na),
+                "encoding": actual_enc,
+                "delimiter": None,
+                "useValueLabels": eff_use_labels,
+                "sourcePositionBase": 1,
+                "sourcePositionUnit": "record",
+                "mergedHeaderAvailable": False,
+                "rules": dict(_READ_RULES),
+                "versions": versions,
+                "pythonVersion": python_version,
+            },
+        }
+        df.attrs["read_receipt"] = receipt
+        if cache and not cache_occupied:
+            try:
+                cache_dir.mkdir(exist_ok=True)
+                df.to_parquet(parquet_path, index=False)
+                receipt_path.write_text(json.dumps({"cacheSchema": 4, "receipt": receipt}, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+            except Exception:
+                pass
+        if verbose:
+            _print_receipt(receipt)
+        return df
+
+    _, sheets, extra = _load(
+        read_path,
+        sheet=eff["sheet"] if fmt in EXCEL_FORMATS else None,
+        encoding=eff_encoding if fmt in {"csv", "tsv"} else None,
+    )
     if fmt in EXCEL_FORMATS and eff["sheet"] is None:
         visible = [s for s in sheets if not s.hidden]
         if len(sheets) != 1:
@@ -881,7 +1426,7 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
     unknown = text_cols - set(names)
     if unknown:
         raise _err("DATA_COLUMN_MISSING", f"按文本读取的列不存在：{'、'.join(sorted(unknown))}。现有列：{'、'.join(names[:30])}", field="textColumns")
-    receipt: dict[str, Any] = {
+    receipt = {
         "source": path.name, "sha256": source_sha256, "format": fmt, "sheet": sh.name if fmt in EXCEL_FORMATS else None, **extra,
         "headerRows": hr, "nameRow": nr if hr else None, "namesMode": mode if hr else None, "footerRows": fr,
         "confirmedByUser": spec is not None, "rows": len(body), "cols": ncols, "droppedEmptyRows": empty_rows,
@@ -919,9 +1464,207 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
     return df
 
 
+def _serialize_preview_cell(val: Any) -> Any:
+    import pandas as pd
+    if val is None:
+        return None
+    if isinstance(val, bool):
+        return val
+    if hasattr(val, "item") and callable(val.item):
+        try:
+            val = val.item()
+        except Exception:
+            pass
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, int):
+        return str(val) if abs(val) > (2**53 - 1) else val
+    if isinstance(val, float):
+        if not math.isfinite(val):
+            return None
+        return val
+    try:
+        if pd.isna(val):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if isinstance(val, _dt.datetime):
+        return val.date().isoformat() if val.time() == _dt.time(0) and val.tzinfo is None else val.isoformat()
+    if isinstance(val, (_dt.date, _dt.time)):
+        return val.isoformat()
+    return str(val)
+
+
+def preview_table(
+    source: str | os.PathLike[str],
+    *,
+    encoding: str | None = None,
+    use_value_labels: bool | None = None,
+    sheet: str | None = None,
+    offset: int = 0,
+    limit: int = 50,
+) -> dict[str, Any]:
+    if type(offset) is not int or offset < 0:
+        raise _err("INVALID_ARGUMENT", "offset 必须是 >= 0 的整数。", field="offset")
+    if type(limit) is not int or limit < 1:
+        raise _err("INVALID_ARGUMENT", "limit 必须是 >= 1 的整数。", field="limit")
+    clamped_limit = min(limit, MAX_PREVIEW_LIMIT)
+    if encoding is not None:
+        encoding = _validate_encoding(encoding)
+    if use_value_labels is not None and type(use_value_labels) is not bool:
+        raise _err("INVALID_ARGUMENT", "use_value_labels 必须是布尔值。", field="use_value_labels")
+
+    p = _resolve(source)
+    with stable_source_copy(str(p)) as snapshot:
+        read_path = Path(snapshot)
+        source_sha256 = _sha256(read_path)
+        fmt = sniff_format(read_path)
+        if fmt not in EXCEL_FORMATS | {"csv", "tsv"} | TABULAR_BINARY_FORMATS:
+            raise _unsupported(fmt, p)
+
+        spec = confirmed_spec(p, expected_sha256=source_sha256)
+        eff_encoding = encoding if encoding is not None else (spec.get("encoding") if spec else None)
+        if eff_encoding is not None:
+            eff_encoding = _validate_encoding(eff_encoding)
+        eff_use_labels = use_value_labels if use_value_labels is not None else bool(spec.get("useValueLabels") if spec else False)
+
+        from .duckdb_layer import preview_table_duckdb, should_use_duckdb
+
+        if fmt == "parquet" or (fmt in {"dta", "sav", "csv", "tsv"} and should_use_duckdb(read_path, fmt)):
+            return preview_table_duckdb(
+                read_path,
+                display_name=p.name,
+                source_sha256=source_sha256,
+                fmt=fmt,
+                encoding=eff_encoding,
+                use_value_labels=eff_use_labels,
+                offset=offset,
+                limit=clamped_limit,
+            )
+
+        if fmt in TABULAR_BINARY_FORMATS:
+            if fmt == "dta":
+                df, extra = _read_dta(read_path, encoding=eff_encoding, use_value_labels=eff_use_labels)
+            else:
+                df, extra = _read_sav(read_path, encoding=eff_encoding, use_value_labels=eff_use_labels)
+            total_rows = int(len(df))
+            sliced = df.iloc[offset: offset + clamped_limit]
+            cols = [str(c) for c in df.columns]
+            rows_out = [
+                {col: _serialize_preview_cell(sliced.iloc[i][col]) for col in cols}
+                for i in range(len(sliced))
+            ]
+            var_labels = extra.get("variableLabels") or {}
+            return {
+                "schema": "killstata_input_preview",
+                "version": 1,
+                "path": p.name,
+                "format": fmt,
+                "encoding": extra.get("encoding"),
+                "labels": "labels" if eff_use_labels else "raw",
+                "hasValueLabels": bool(extra.get("hasValueLabels", False)),
+                "duckdbBacked": False,
+                "totalRows": total_rows,
+                "offset": offset,
+                "limit": clamped_limit,
+                "columns": cols,
+                **({"variableLabels": var_labels} if var_labels else {}),
+                "rows": rows_out,
+            }
+
+        if fmt in EXCEL_FORMATS:
+            _, all_sheets, _ = _load(read_path, sheet=None, max_rows=None)
+            sheet_names = [s.name for s in all_sheets]
+            target_sheet = sheet or (spec.get("sheet") if spec else None)
+            if target_sheet is not None:
+                matched = [s for s in all_sheets if s.name == target_sheet]
+                if not matched:
+                    raise _err("DATA_SHEET_NOT_FOUND", f"{p.name} 中没有名为「{target_sheet}」的工作表。", field="sheet")
+                sh = matched[0]
+            else:
+                visible = [s for s in all_sheets if not s.hidden]
+                sh = (visible or all_sheets)[0]
+            if spec and spec.get("sheet") == sh.name and spec.get("headerRows") is not None:
+                hr = int(spec["headerRows"])
+                fr = int(spec.get("footerRows") or 0)
+                nr = int(spec.get("nameRow") or 1)
+                mode = spec.get("namesMode") or "row"
+            else:
+                guess = guess_layout(sh)
+                hr, fr, nr, mode = int(guess["headerRows"]), int(guess["footerRows"]), int(guess["nameRow"]), guess["namesMode"]
+            rows_all = sh.rows
+            header = rows_all[:hr]
+            body = rows_all[hr: len(rows_all) - fr if fr else None]
+            kept = [r for r in body if any(k != "empty" for _, k in r)]
+            ncols = max([len(r) for r in header] + [len(r) for r in kept] + [0])
+            names, _ = _names(header, ncols, nr, mode, sh.merged)
+            total_rows = len(kept)
+            sliced_rows = kept[offset: offset + clamped_limit]
+            rows_out = [
+                {names[j]: (_show(*r[j]) if j < len(r) and r[j][1] != "empty" else None) for j in range(ncols)}
+                for r in sliced_rows
+            ]
+            return {
+                "schema": "killstata_input_preview",
+                "version": 1,
+                "path": p.name,
+                "format": fmt,
+                "encoding": None,
+                "labels": "raw",
+                "hasValueLabels": False,
+                "duckdbBacked": False,
+                "totalRows": total_rows,
+                "offset": offset,
+                "limit": clamped_limit,
+                "sheet": sh.name,
+                "sheets": sheet_names,
+                "columns": names,
+                "rows": rows_out,
+            }
+
+        # CSV / TSV
+        asked = {
+            "sheet": None,
+            "headerRows": None,
+            "nameRow": None,
+            "namesMode": None,
+            "footerRows": None,
+            "textColumns": None,
+            "encoding": eff_encoding,
+            "useValueLabels": False,
+        }
+        df = _read_table_from_snapshot(
+            p, read_path, source_sha256, asked, NA_MARKERS,
+            cache=False, verbose=False, ignore_spec_conflict=True,
+        )
+        receipt = df.attrs["read_receipt"]
+        cols = [str(c) for c in df.columns]
+        total_rows = int(len(df))
+        sliced = df.iloc[offset: offset + clamped_limit]
+        rows_out = [
+            {col: _serialize_preview_cell(sliced.iloc[i][col]) for col in cols}
+            for i in range(len(sliced))
+        ]
+        return {
+            "schema": "killstata_input_preview",
+            "version": 1,
+            "path": p.name,
+            "format": fmt,
+            "encoding": receipt.get("encoding"),
+            "labels": "raw",
+            "hasValueLabels": False,
+            "duckdbBacked": False,
+            "totalRows": total_rows,
+            "offset": offset,
+            "limit": clamped_limit,
+            "columns": cols,
+            "rows": rows_out,
+        }
+
+
 def _versions() -> dict[str, str]:
     out = {}
-    for n in ("pandas", "openpyxl", "xlrd", "pyarrow"):
+    for n in ("pandas", "openpyxl", "xlrd", "pyarrow", "pyreadstat", "duckdb"):
         try:
             out[n] = metadata.version(n)
         except metadata.PackageNotFoundError:
@@ -948,7 +1691,34 @@ def main(argv: list[str]) -> int:
         except Exception as e:  # 解析失败要如实告诉用户，不让上传流程卡住
             print(json.dumps({"error": f"无法解析：{type(e).__name__}: {str(e)[:300]}"}, ensure_ascii=False))
             return 0
-    print("用法：python -m killstata_econometrics_engine.tables profile <文件>", file=sys.stderr)
+    if argv and argv[0] == "preview":
+        import argparse
+        parser = argparse.ArgumentParser(prog="killstata_econometrics_engine.tables preview")
+        parser.add_argument("file")
+        parser.add_argument("--encoding", default=None)
+        parser.add_argument("--labels", default="raw", choices=["raw", "labels"])
+        parser.add_argument("--sheet", default=None)
+        parser.add_argument("--offset", type=int, default=0)
+        parser.add_argument("--limit", type=int, default=50)
+        try:
+            args = parser.parse_args(argv[1:])
+            payload = preview_table(
+                args.file,
+                encoding=args.encoding,
+                use_value_labels=(args.labels == "labels"),
+                sheet=args.sheet,
+                offset=args.offset,
+                limit=args.limit,
+            )
+            print(json.dumps(payload, ensure_ascii=False, allow_nan=False))
+            return 0
+        except EngineError as e:
+            print(json.dumps({"error": e.message_zh, "code": e.code}, ensure_ascii=False))
+            return 1
+        except Exception as e:
+            print(json.dumps({"error": f"无法预览：{type(e).__name__}: {str(e)[:300]}", "code": "PREVIEW_FAILED"}, ensure_ascii=False))
+            return 1
+    print("用法：python -m killstata_econometrics_engine.tables [profile|preview] <文件>", file=sys.stderr)
     return 2
 
 

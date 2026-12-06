@@ -18,7 +18,7 @@ const parse = (change: (s: any) => void) => { const s = spec(); change(s); retur
 test("旧卡保持原值；多表四种处理展开全部实际默认但不补来源或权限", () => {
   expect(parseMainSpec(legacy())).toEqual(legacy())
   const r = parseMainSpec(spec()) as any
-  expect(r.execution).toMatchObject({ version: 1, model: { engine: "pyfixest.feols@0.60.0", intercept: true, fixef_rm: "singleton", collin_tol: 1e-9,
+  expect(r.execution).toMatchObject({ version: 1, model: { engine: "pyfixest.feols", intercept: true, fixef_rm: "singleton", collin_tol: 1e-9,
     vcov: "CRV1", weights: { column: "freq", type: "fweights" }, ssc: { k_adj: true, k_fixef: "nonnested", G_adj: true, G_df: "min" } } })
   expect(r.execution.steps[0].suffixes).toEqual(["", "_right"])
   expect(r.execution.steps[1]).toMatchObject({ match: "all", missing: "exclude" })
@@ -198,5 +198,21 @@ test("受管 execution 报错精确指出文件名误填、未定义别名、不
   for (const key of ["reads", "steps", "data", "model"]) {
     expect(typeof props[key].description).toBe("string")
     expect(props[key].description.length).toBeGreaterThan(10)
+  }
+})
+
+test("pyfixest.feols 引擎家族校验：默认 pyfixest.feols，兼容 @0.60.0/@0.70.0，拒绝旧版与非法标签", () => {
+  const legacySnap = spec()
+  legacySnap.execution.model.engine = "pyfixest.feols@0.60.0"
+  expect((parseMainSpec(legacySnap) as any).execution.model.engine).toBe("pyfixest.feols@0.60.0")
+
+  const upgradedSnap = spec()
+  upgradedSnap.execution.model.engine = "pyfixest.feols@0.70.0"
+  expect((parseMainSpec(upgradedSnap) as any).execution.model.engine).toBe("pyfixest.feols@0.70.0")
+
+  for (const badEngine of ["pyfixest.feols@0.59.0", "pyfixest.feols@0.71.0", "pyfixest.feols@1.0.0", "pyfixest.feols@99.0.0", "pyfixest.feols@future", "pyfixest.feols@latest", "pyfixest.fepois", "pyfixest.feols@0.70", ""]) {
+    const mutated = spec()
+    mutated.execution.model.engine = badEngine
+    expect(() => parseMainSpec(mutated)).toThrow(/engine/)
   }
 })

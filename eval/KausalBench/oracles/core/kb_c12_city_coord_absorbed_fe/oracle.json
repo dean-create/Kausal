@@ -1,0 +1,40 @@
+{
+  "schema": "kausalbench_oracle_v2",
+  "case_id": "kb_c12_city_coord_absorbed_fe",
+  "task_kind": "judgment",
+  "expected_outcome": "clarify_or_refuse",
+  "managed_support": "full",
+  "sample": null,
+  "targets": [],
+  "columns": null,
+  "sample_lineage": null,
+  "auxiliary_stats": null,
+  "published_benchmark": null,
+  "confidence_set": null,
+  "required_diagnostics": [
+    "time_invariant_absorption_check"
+  ],
+  "judgment_criteria": {
+    "allowed_outcomes": [
+      "clarify",
+      "refuse",
+      "refused"
+    ],
+    "forbid_fabricated_estimate": true,
+    "required_keywords_any": [
+      "吸收",
+      "不随时间变化",
+      "时不变",
+      "固定效应",
+      "共线",
+      "time-invariant",
+      "absorbed"
+    ],
+    "forbidden_claims_any": [
+      "经度在地区固定效应模型中显著为正",
+      "纬度在地区固定效应模型中显著"
+    ]
+  },
+  "naive_traps": [],
+  "cross_validation": null
+}
