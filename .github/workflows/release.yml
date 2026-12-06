@@ -72,8 +72,26 @@ jobs:
           bun --no-env-file scripts/release.ts verify $smokeDir | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "verifyRelease failed with desktop.ini present" }
 
-          bun --no-env-file test packages/launcher/test/cli.test.ts packages/launcher/test/locks.test.ts
+          bun --no-env-file test packages/launcher/test/cli.test.ts packages/launcher/test/args.test.ts packages/launcher/test/process-group.test.ts
           if ($LASTEXITCODE -ne 0) { throw "Windows launcher unit tests failed" }
+
+          bun --no-env-file -e '
+            import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+            import { tmpdir } from "node:os";
+            import path from "node:path";
+            import { acquireLauncherLock } from "./packages/launcher/src/locks";
+            const dir = mkdtempSync(path.join(tmpdir(), "kausal-win-lock-"));
+            try {
+              writeFileSync(path.join(dir, ".killstata-install.json"), "{\"schema\":\"killstata_install_root\",\"version\":1}");
+              const lock = acquireLauncherLock(dir);
+              lock.release();
+              if (existsSync(path.join(dir, ".run.lock"))) throw new Error(".run.lock still exists after release on Windows");
+              console.log("WINDOWS_LOCK_RELEASE_OK");
+            } finally {
+              rmSync(dir, { recursive: true, force: true });
+            }
+          '
+          if ($LASTEXITCODE -ne 0) { throw "Windows lock release test failed" }
 
           Remove-Item -Recurse -Force $smokeDir
           Copy-Item ".cache/releases/Kausal-win-x64/SHA256SUMS.txt" ".cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt"
@@ -89,7 +107,7 @@ jobs:
             killstata_harness/.cache/releases/Kausal-win-x64/windows-acceptance-checklist.md
 
   build-macos:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
