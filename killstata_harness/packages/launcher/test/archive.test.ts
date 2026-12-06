@@ -92,7 +92,7 @@ describe("release ZIP archive", () => {
   })
   test("lower limits are enforced and a caller cannot raise hard limits", async () => {
     const { extractReleaseArchive } = await subject(); const file = archiveFixture("limited.zip", allEntries()), digest = sha(readFileSync(file))
-    for (const n of [8, 1024 ** 3 + 1]) await expect(extractReleaseArchive(file, target(`limit-${n}`), { expectedArchiveSha256: digest, expectedManifestSha256: manifestSha, maxExtractedBytes: n })).rejects.toThrow(/limit/i)
+    for (const n of [8, 2 * 1024 ** 3 + 1]) await expect(extractReleaseArchive(file, target(`limit-${n}`), { expectedArchiveSha256: digest, expectedManifestSha256: manifestSha, maxExtractedBytes: n })).rejects.toThrow(/limit/i)
   })
   test("truncated ZIP and extra undeclared entries are refused", async () => {
     const { extractReleaseArchive } = await subject(); const whole = archiveFixture("whole.zip", allEntries())

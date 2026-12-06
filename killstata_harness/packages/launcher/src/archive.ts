@@ -5,7 +5,7 @@ import path from "node:path"
 import { Zip, ZipDeflate, ZipPassThrough, UnzipInflate, UnzipPassThrough } from "fflate"
 import { verifyRelease, type ReleaseAsset, type ReleaseManifest } from "../../../scripts/release-manifest"
 
-const MAX_TOTAL = 1024 ** 3, MAX_FILE = 512 * 1024 ** 2, MAX_DOWNLOAD = 512 * 1024 ** 2, MAX_ENTRIES = 4096, MAX_SAFE_ZIP_ENTRIES = 32768, DEFAULT_SAFE_ZIP_ENTRIES = 8192, MAX_MANIFEST = 4 * 1024 ** 2
+const MAX_TOTAL = 2 * 1024 ** 3, MAX_FILE = 512 * 1024 ** 2, MAX_DOWNLOAD = 512 * 1024 ** 2, MAX_ENTRIES = 4096, MAX_SAFE_ZIP_ENTRIES = 32768, DEFAULT_SAFE_ZIP_ENTRIES = 8192, MAX_MANIFEST = 4 * 1024 ** 2
 const manifestName = "release-manifest.json"
 type Signal = { signal?: AbortSignal }
 export type PackOptions = Signal & { expectedManifestSha256?: string }
