@@ -106,6 +106,11 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
     }
     if (!started) throw new Error("上游没有返回任何数据")
     if (!finish) throw new Error("上游流在 finish_reason 之前中断")
+    if (/^malformed_(?:response|function_call)$/i.test(finish) || finish === "error") {
+      await terminal({ outcome: "incomplete", rawUsage: terminalUsage, reason: "malformed_response" })
+      yield { type: "response.failed", response: { id: respId, object: "response", status: "failed", model, output: [], error: { code: "server_error", message: `模型返回畸形响应（${finish}），可重试。` } } }
+      return
+    }
     if (blockedTool || textOnly && finish !== "stop" && finish !== "length") {
       const code = blockedTool ? "text_only_tool_call" : "text_only_finish"
       await terminal({ outcome: "incomplete", rawUsage: terminalUsage, reason: code })

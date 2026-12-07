@@ -193,13 +193,13 @@ export function TypographySettings() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => patchJournal({ preset: opt.id })}
-                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors max-sm:flex-col max-sm:items-start max-sm:gap-0.5 ${
                     active
                       ? "border-accent bg-accent-soft font-semibold text-accent"
                       : "border-line bg-sunk/50 text-soft hover:border-line-strong hover:bg-hover hover:text-ink"
                   }`}
                 >
-                  <span className="truncate">{opt.label}</span>
+                  <span className="truncate max-sm:w-full">{opt.label}</span>
                   <span className={`shrink-0 text-[10px] ${active ? "text-accent/80" : "text-mute"}`}>{opt.tag}</span>
                 </button>
               )

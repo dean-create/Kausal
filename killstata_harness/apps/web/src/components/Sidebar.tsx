@@ -9,8 +9,8 @@ import { CreateProjectDialog } from "./LocalImport"
 import { Logo } from "./Logo"
 
 // 左栏的版式参照 deepseek-harness 的侧栏（MIT）；保留多项目树形列表与三段视图菜单，颜色用我们自己的令牌。
-const iconBtn = "grid size-7 shrink-0 place-items-center rounded-md text-mute hover:bg-hover hover:text-ink disabled:opacity-40"
-const smallIconBtn = "grid size-6 shrink-0 place-items-center rounded-md text-mute hover:bg-hover hover:text-ink"
+const iconBtn = "grid size-7 shrink-0 place-items-center rounded-md text-mute hover:bg-hover hover:text-ink disabled:opacity-40 max-lg:min-h-9 max-lg:min-w-9"
+const smallIconBtn = "grid size-7 shrink-0 place-items-center rounded-md text-mute hover:bg-hover hover:text-ink max-lg:min-h-9 max-lg:min-w-9"
 const menuItem = "flex w-full items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-left text-[13px] text-soft hover:bg-hover hover:text-ink disabled:opacity-50"
 const row = "flex min-h-8 w-full items-center gap-2 rounded-xl px-3 py-[5px] text-left text-[14px] leading-[22px] text-soft hover:bg-hover hover:text-ink"
 const NEXT_THEME: Record<Theme, Theme> = { light: "dark", dark: "system", system: "light" }

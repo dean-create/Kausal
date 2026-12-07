@@ -52,6 +52,12 @@ function useWide() {
   return wide
 }
 
+function useXl() {
+  const [xl, setXl] = useState(() => window.matchMedia("(min-width: 1280px)").matches)
+  useEffect(() => { const m = window.matchMedia("(min-width: 1280px)"); const on = () => setXl(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on) }, [])
+  return xl
+}
+
 /** 画布开关：有结果、交付或输入数据时显示计数。 */
 function CanvasButton({ open }: { open: boolean }) {
   const count = useStore((s) => s.threadId ? s.deliveries.filter((d) => d.threadId === s.threadId).length + s.results.filter((r) => r.threadId === s.threadId).length : s.files.inputs.length + (s.files.sourceFiles?.length ?? 0))
@@ -96,8 +102,10 @@ export function App() {
   const drawerOpen = useStore((s) => s.drawerOpen)
   const previewing = useStore((s) => !!s.preview)
   const wide = useWide()
+  const xl = useXl()
   const [left, setLeft] = useState(false)
   const [sidebar, setSidebar] = useState(readSidebar)
+  const autoCollapsedSidebarRef = useRef(false)
   const [drag, setDrag] = useState(false)
   const [canvasExpanded, setCanvasExpanded] = useState(false)
   const [canvasWidth, setCanvasWidth] = useState<number | null>(readCanvasWidth)
@@ -115,6 +123,20 @@ export function App() {
   useEffect(() => {
     if (wide && drawerOpen) closeDrawer()
   }, [wide, drawerOpen])
+  useEffect(() => {
+    if (wide && !xl && panelOpen) {
+      setSidebar((open) => {
+        if (open) {
+          autoCollapsedSidebarRef.current = true
+          return false
+        }
+        return open
+      })
+    } else if ((!panelOpen || xl) && autoCollapsedSidebarRef.current) {
+      autoCollapsedSidebarRef.current = false
+      setSidebar(true)
+    }
+  }, [wide, xl, panelOpen])
   useEffect(() => { void boot() }, [])
 
   const settingsOpen = useStore((s) => s.settingsOpen)
@@ -135,7 +157,10 @@ export function App() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload)
   }, [hasRunningWork])
 
-  const toggleSidebar = () => setSidebar((v) => { try { localStorage.setItem(SIDEBAR_KEY, v ? "0" : "1") } catch { /* 无痕模式下不记忆 */ } return !v })
+  const toggleSidebar = () => {
+    autoCollapsedSidebarRef.current = false
+    setSidebar((v) => { try { localStorage.setItem(SIDEBAR_KEY, v ? "0" : "1") } catch { /* 无痕模式下不记忆 */ } return !v })
+  }
   const keyState = useRef({ toggleSidebar, settingsOpen, readOnlyDemo })
   keyState.current = { toggleSidebar, settingsOpen, readOnlyDemo }
   useEffect(() => {

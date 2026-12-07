@@ -38,7 +38,7 @@ beforeAll(() => {
   const nativeVersion = `0.166.0-${process.platform}-${process.arch}`, platformPackage = `@openai/codex-${process.platform}-${process.arch}`
   const contents: Record<string, string> = {
     "apps/gateway/src/main.js": "fixture", "runtime/bun": "fixture", ".cache/npm-codex/node_modules/.bin/codex": "fixture",
-    "engine/requirements.lock": "numpy==2.5.3\n", "start.sh": "#!/bin/sh\n", "apps/gateway/hooks/delivery-gate.ts": "fixture",
+    "engine/requirements.lock": "numpy==2.5.3\n", "start.sh": "#!/bin/sh\n", "apps/gateway/hooks/delivery-gate.ts": "fixture", "apps/gateway/hooks/pretool-guard.ts": "fixture",
     "apps/web/dist/index.html": "<html>fixture</html>", "engine/src/killstata_econometrics_engine/__init__.py": "# fixture\n",
     "codex.lock": "runtime=npm:@openai/codex@0.166.0\n",
     ".cache/npm-codex/node_modules/@openai/codex/package.json": JSON.stringify({ name: "@openai/codex", version: "0.166.0", optionalDependencies: { [platformPackage]: `npm:@openai/codex@${nativeVersion}` } }),

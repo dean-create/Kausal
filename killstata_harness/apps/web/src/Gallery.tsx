@@ -439,7 +439,7 @@ export default function Gallery() {
           onClose={() => {}}
         />
         <NoticeBar level="error" message="模型服务出错，自动重试后仍然失败。可以稍后点“重试”，或在模型设置里测试连接。" action={{ label: "重试", run: () => {} }} onClose={() => {}} />
-        <NoticeBar level="error" message="模型密钥无效或已过期（401），请在模型设置里更新。" onClose={() => {}} />
+        <NoticeBar level="error" message="模型密钥无效或已过期（401），请在模型设置里更新。" action={{ label: "更新密钥", run: () => {} }} onClose={() => {}} />
         <UndeliveredNote />
         <StoppedMark />
       </Block>

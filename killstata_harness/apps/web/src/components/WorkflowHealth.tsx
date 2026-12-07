@@ -141,7 +141,7 @@ export function WorkflowAuditCard({ gate: gateProp, validators: validatorsProp }
       <h3 className="text-[13.5px] font-semibold text-ink">研究体检</h3>
 
       {gate ? (
-        <div className="space-y-1.5 rounded-lg border border-line bg-sunk p-2.5 text-xs">
+        <div className="space-y-2 rounded-lg bg-sunk/60 p-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${GATE_STATUS_STYLE[gate.status].cls}`}>
               {GATE_STATUS_STYLE[gate.status].label}
@@ -157,7 +157,7 @@ export function WorkflowAuditCard({ gate: gateProp, validators: validatorsProp }
             <details
               open={checksOpen}
               onToggle={(e) => setChecksOpen(e.currentTarget.open)}
-              className="rounded-md border border-line bg-card px-2 py-1.5"
+              className="border-t border-line/80 pt-1.5"
             >
               <summary className="cursor-pointer text-[11px] font-medium text-soft hover:text-ink">
                 检查明细（{gate.checks.length} 项）
@@ -184,7 +184,7 @@ export function WorkflowAuditCard({ gate: gateProp, validators: validatorsProp }
             {validators.map((item) => {
               const statusMeta = validatorStatusMeta(item.status)
               return (
-                <li key={item.id} className="rounded-lg border border-line bg-sunk p-2 text-xs">
+                <li key={item.id} className="rounded-lg bg-sunk/60 p-2 text-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={`shrink-0 rounded px-1.5 py-px text-[11px] font-medium ${statusMeta.cls}`}>{statusMeta.label}</span>
                     <span className="min-w-0 break-words font-medium text-ink">{tidyPaths(item.label)}</span>

@@ -18,7 +18,7 @@ export const MAX_INSPECT_SAMPLE_ROWS = 20
 export const MAX_INSPECT_COLUMNS = 20
 export const MAX_INSPECT_MERGE_KEYS = 4
 export const MAX_INSPECT_ID_COLUMNS = 6
-const PROFILE_WAIT_MS = 15_000
+const PROFILE_WAIT_MS = 45_000
 const PROFILE_POLL_MS = 100
 const PYTHON_TIMEOUT_MS = 30_000
 const SECTIONS: DataProfileSection[] = ["columns", "keyCandidates", "timeCoverage", "suspicions"]
@@ -252,7 +252,7 @@ export type ResearchInspectRequest =
       treatmentColumn?: string
     }
   | { action: "skill"; skillName: string }
-  | { action: "methods"; query?: string; methodId?: string }
+  | { action: "methods"; query?: string; methodId?: string; limit?: number }
   | { action: "sql"; inputName: string; sql: string; limit?: number }
   | { action: "references"; inputName?: string }
 
@@ -613,7 +613,7 @@ export function parseInspectRequest(raw: unknown): ResearchInspectRequest {
       return { action: "skill", skillName: raw.skillName }
     }
     case "methods": {
-      checkFields(raw, ["action"], ["query", "methodId"])
+      checkFields(raw, ["action"], ["query", "methodId", "limit"])
       let query: string | undefined
       if (Object.hasOwn(raw, "query")) {
         if (typeof raw.query !== "string" || raw.query.length > 200) invalid("query 必须是长度不超过 200 的字符串。")
@@ -624,7 +624,14 @@ export function parseInspectRequest(raw: unknown): ResearchInspectRequest {
         if (typeof raw.methodId !== "string" || !/^[a-z0-9_]{1,64}$/.test(raw.methodId)) invalid("methodId 无效。")
         methodId = raw.methodId
       }
-      return { action: "methods", ...(query !== undefined ? { query } : {}), ...(methodId !== undefined ? { methodId } : {}) }
+      let limit: number | undefined
+      if (Object.hasOwn(raw, "limit")) {
+        if (typeof raw.limit !== "number" || !Number.isInteger(raw.limit) || raw.limit < 1 || raw.limit > 30) {
+          invalid("methods.limit 必须是 1 到 30 之间的整数。")
+        }
+        limit = raw.limit
+      }
+      return { action: "methods", ...(query !== undefined ? { query } : {}), ...(methodId !== undefined ? { methodId } : {}), ...(limit !== undefined ? { limit } : {}) }
     }
     default:
       invalid(`不支持的探查操作：${raw.action}`)
@@ -703,6 +710,51 @@ function parsePythonResult(run: ExecResult, expectedSchema: string) {
     throw new ResearchInspectError("inspect_limit", "样例或诊断结果超出输出大小上限，请减少 columns 或 rows。")
   }
   return parsed
+}
+
+/** 生成最小可运行实证脚本骨架，减少中等模型试错调参步数。 */
+export function buildMethodRunnableSnippet(
+  method: Pick<UnifiedMethodEntry, "fn" | "label" | "signature" | "preferredImpl" | "example">,
+): string {
+  const impl = (method.preferredImpl || `statspai.${method.fn}`).trim()
+  const sig = (method.signature || `${method.fn}(df, ...)`).trim()
+  const isDid2s = method.fn === "did2s" || impl.startsWith("pyfixest.")
+  const isSdk = !isDid2s && impl.startsWith("killstata_econometrics_engine.")
+  const labelSafe = (method.label || method.fn).replace(/[\\"\r\n]/g, " ").slice(0, 48)
+  const sdkFnName = isSdk ? (impl.split(".").pop() || method.fn) : ""
+  const importLine = isSdk
+    ? (() => {
+        const parts = impl.split(".")
+        const fnName = parts.pop() || method.fn
+        const modPath = parts.join(".")
+        return `from ${modPath} import ${fnName}`
+      })()
+    : isDid2s
+      ? "import pyfixest as pf"
+      : "import statspai as sp"
+  const callExpr = isSdk
+    ? (sig.startsWith(`${sdkFnName}(`) ? sig : `${sdkFnName}(df, ...)`)
+    : isDid2s
+      ? (sig.startsWith("pf.") ? sig : `pf.${sig}`)
+      : sig.startsWith("sp.")
+        ? sig
+        : `sp.${sig}`
+  const postLine = method.fn === "callaway_santanna"
+    ? "ag = sp.aggte(res, type=\"simple\")\nsave_result(ag, \"main_result.json\", data=df, label=\"交错 DID 总体 ATT\")"
+    : `save_result(res, "main_result.json", data=df, label=${JSON.stringify(labelSafe)})`
+  return [
+    "from killstata_econometrics_engine.tables import read_table",
+    "from killstata_econometrics_engine.ledger import SampleFlow",
+    "from killstata_econometrics_engine.save_result import save_result",
+    importLine,
+    "",
+    "df = read_table(\"数据文件名\")  # 已确认读法的输入文件",
+    "flow = SampleFlow(df, \"原始输入样本\")",
+    "df = df.sort_values([\"实体列\", \"年份列\"], kind=\"mergesort\").reset_index(drop=True)  # 面板/随机方法先确定性排序",
+    "flow.save(\"sample_flow.json\")",
+    `res = ${callExpr}`,
+    postLine,
+  ].join("\n")
 }
 
 export class ResearchInspectService {
@@ -940,7 +992,10 @@ export class ResearchInspectService {
           return {
             schema: "killstata_inspect_methods",
             version: 1,
-            method: methodDetail,
+            method: {
+              ...methodDetail,
+              runnableSnippet: buildMethodRunnableSnippet(hit),
+            },
           }
         }
 
@@ -994,8 +1049,8 @@ export class ResearchInspectService {
           })
           .map((s) => s.m)
 
-        const limit = 50
-        const matched = sorted.slice(0, limit).map((m) => ({
+        const limit = request.limit ?? 12
+        const matched = sorted.slice(0, limit).map((m, idx) => ({
           id: m.id,
           fn: m.fn,
           label: m.label,
@@ -1003,6 +1058,7 @@ export class ResearchInspectService {
           tier: m.tier,
           preferredImpl: m.preferredImpl,
           signature: m.signature,
+          ...(idx < 2 ? { runnableSnippet: buildMethodRunnableSnippet(m) } : {}),
         }))
         return {
           schema: "killstata_inspect_methods",

@@ -236,7 +236,7 @@ describe("prefs & Settings 7-tab navigation", () => {
     mockStore()
     setPrefs({ settingsTab: "skills", language: "zh" })
     const html = renderToStaticMarkup(<SettingsShell />)
-    const labels = ["通用", "模型", "Skill", "MCP", "研究约定", "期刊排版", "项目与数据", "方法与环境"]
+    const labels = ["通用", "模型", "技能", "MCP", "研究约定", "期刊排版", "项目与数据", "方法与环境"]
     let prevIdx = -1
     for (const label of labels) {
       const idx = html.indexOf(`>${label}<`, prevIdx + 1)

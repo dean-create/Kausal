@@ -33,7 +33,7 @@ describe("local release directory", () => {
     const out = path.join(base, "original")
     const built = await buildRelease({ sourceRoot: root, outDir: out, bunNoticePath: notice })
     expect(built.python.status).toBe("bootstrap_required")
-    expect(built.codex.version).toBe("0.166.0")
+    expect(built.codex.version).toBe("0.174.0")
     expect(built.files.some((f: any) => /engine\/src\/.+\.py$/.test(f.path))).toBe(true)
     expect(built.files.some((f: any) => f.path === "runtime/bun")).toBe(true)
     expect(built.files.some((f: any) => f.path.startsWith("licenses/"))).toBe(true)
@@ -227,7 +227,7 @@ describe("release metadata contract", () => {
     const rel = label === "lock version" ? "codex.lock" : label === "wrapper version" ? ".cache/npm-codex/node_modules/@openai/codex/package.json" : `.cache/npm-codex/node_modules/${m.codex.platformPackage}/package.json`
     const file = path.join(out, rel), bytes = readFileSync(file)
     let changed: string
-    if (label === "lock version") changed = bytes.toString().replace("runtime=npm:@openai/codex@0.166.0", "runtime=npm:@openai/codex@9.9.9")
+    if (label === "lock version") changed = bytes.toString().replace("runtime=npm:@openai/codex@0.174.0", "runtime=npm:@openai/codex@9.9.9")
     else { const pkg = JSON.parse(bytes.toString()); label === "native platform" ? pkg.os = ["elsewhere"] : pkg.version = "9.9.9"; changed = JSON.stringify(pkg) }
     const asset = m.files.find((f: any) => f.path === rel); asset.size = Buffer.byteLength(changed); asset.sha256 = createHash("sha256").update(changed).digest("hex")
     writeFileSync(file, changed); writeFileSync(path.join(out, "release-manifest.json"), JSON.stringify(m))
@@ -340,13 +340,13 @@ describe("win32 cross-build and release manifest contract", () => {
     mkdirSync(path.join(nativeDir, "vendor/x86_64-pc-windows-msvc/bin"), { recursive: true })
     writeFileSync(path.join(wrapperDir, "package.json"), JSON.stringify({
       name: "@openai/codex",
-      version: "0.166.0",
-      optionalDependencies: { "@openai/codex-win32-x64": "npm:@openai/codex@0.166.0-win32-x64" },
+      version: "0.174.0",
+      optionalDependencies: { "@openai/codex-win32-x64": "npm:@openai/codex@0.174.0-win32-x64" },
     }))
     writeFileSync(path.join(wrapperDir, "bin/codex.js"), "// synthetic codex js\n")
     writeFileSync(path.join(nativeDir, "package.json"), JSON.stringify({
       name: "@openai/codex",
-      version: "0.166.0-win32-x64",
+      version: "0.174.0-win32-x64",
       os: ["win32"],
       cpu: ["x64"],
     }))

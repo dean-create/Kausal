@@ -103,6 +103,8 @@ export const notifications: Record<string, Entry> = {
   "thread/realtime/itemAdded": realtime, "thread/realtime/item/started": realtime, "thread/realtime/item/completed": realtime,
   "thread/realtime/item/transcript/delta": realtime, "thread/realtime/transcript/delta": realtime, "thread/realtime/transcript/done": realtime,
   "thread/realtime/outputAudio/delta": realtime,
+  "thread/search/partial": ign("线程全文检索流式部分结果，本产品搜索由 Gateway 本地索引承担", "source"),
+  "thread/section/changed": ign("Codex CLI 会话分段元数据变更，本产品对话流按回合展示", "source"),
 }
 
 export const serverRequests: Record<string, Entry> = {
@@ -132,8 +134,8 @@ export const itemTypes: Record<string, Entry> = {
   functionCallOutput: ign("工具输出的回传项，对应的命令已在 commandExecution 条目里显示", "unchecked"),
   mcpToolCall: merged("并入过程步骤：MCP 服务器外部工具调用与输出"),
   webSearch: ign("联网搜索已关闭（研究要可复现，不引入未记录的网页内容）", "config", 'web_search = "disabled"'),
-  collabAgentToolCall: ign("多智能体协作已关闭", "config", "multi_agent = false"),
-  subAgentActivity: ign("多智能体协作已关闭，不会产生子智能体活动", "config", "multi_agent = false"),
+  collabAgentToolCall: ign("多智能体协作已关闭", "config", "[agents]\nenabled = false"),
+  subAgentActivity: ign("多智能体协作已关闭，不会产生子智能体活动", "config", "[agents]\nenabled = false"),
   imageView: ign("模型用 view_image 看图时出现；图片是研究文件，用户在“过程文件”里看，不在流里重复显示", "unchecked"),
   imageGeneration: ign("本产品不开放图片生成工具", "unchecked"),
   sleep: ign("等待型条目，没有可展示的内容", "unchecked"),

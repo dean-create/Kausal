@@ -308,7 +308,11 @@ export function GeneralSettings() {
   const customShortcutCount = SHORTCUT_ACTIONS.filter((a) => shortcuts[a] !== DEFAULT_SHORTCUTS[a]).length
 
   return (
-    <div className="min-w-0 flex-1 px-6 pb-5 max-sm:px-4">
+    <div className="min-w-0 flex-1 space-y-4 px-6 pb-5 max-sm:px-4">
+      <div className="min-w-0">
+        <h2 className="text-base font-semibold text-ink">{tr(lang, "通用", "General")}</h2>
+      </div>
+      <div>
       <Row title={tr(lang, "语言", "Language")} htmlFor="ui-language">
         <SelectPill
           id="ui-language"
@@ -433,6 +437,7 @@ export function GeneralSettings() {
 
       <div className="pt-4 text-xs text-mute">
         {tr(lang, "当前版本：", "Version: ")}<span className="num">{version ?? tr(lang, "未知", "Unknown")}</span>
+      </div>
       </div>
     </div>
   )

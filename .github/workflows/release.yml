@@ -99,11 +99,71 @@ jobs:
           Remove-Item -Recurse -Force $smokeDir
           Copy-Item ".cache/releases/Kausal-win-x64/SHA256SUMS.txt" ".cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt"
 
+      - name: Build & smoke-test Windows Setup Wizard (Kausal-Setup-x64.exe)
+        working-directory: killstata_harness
+        shell: pwsh
+        env:
+          KAUSAL_NO_PAUSE: "1"
+        run: |
+          $ErrorActionPreference = "Stop"
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            $defaultIscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $defaultIscc) { $iscc = $defaultIscc }
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $defaultIscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $defaultIscc) { $iscc = $defaultIscc }
+            else { $iscc = (Get-Command iscc).Source }
+          }
+          Write-Host "Using Inno Setup compiler: $iscc"
+
+          $pkg = Get-Content "packages/launcher/package.json" -Raw | ConvertFrom-Json
+          $appVer = "$($pkg.version)".Trim()
+          if (-not $appVer) { throw "Missing version in packages/launcher/package.json" }
+          $stageDir = Join-Path $env:TEMP "kausal-setup-stage"
+          if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+          Expand-Archive -Path ".cache/releases/Kausal-win-x64/Kausal-win-x64.zip" -DestinationPath $stageDir -Force
+
+          $outDir = (Resolve-Path ".cache/releases/Kausal-win-x64").Path
+          $repoRoot = (Resolve-Path "..").Path
+          & $iscc "/DMyAppVersion=$appVer" "/DSourceDir=$stageDir" "/DOutputDir=$outDir" "/DRepoRoot=$repoRoot" "scripts\windows\KausalSetup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC compilation failed" }
+
+          $setupExe = Join-Path $outDir "Kausal-Setup-x64.exe"
+          if (-not (Test-Path $setupExe)) { throw "Missing Kausal-Setup-x64.exe after ISCC build" }
+
+          # Real Windows silent install to custom folder (simulating user choosing D:\Kausal etc.)
+          $installTestDir = Join-Path $env:TEMP "kausal-wizard-install-test"
+          if (Test-Path $installTestDir) { Remove-Item -Recurse -Force $installTestDir }
+          $installProc = Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$installTestDir`"" -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) { throw "Kausal-Setup-x64.exe silent install failed with exit code $($installProc.ExitCode)" }
+
+          $installedVer = (& (Join-Path $installTestDir "Kausal.exe") --version).Trim()
+          Write-Host "Installed Kausal.exe --version => $installedVer"
+          if (-not $installedVer) { throw "Installed Kausal.exe --version returned empty output" }
+
+          bun --no-env-file scripts/release.ts verify $installTestDir | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "verifyRelease failed on installed directory" }
+
+          $uninstaller = Join-Path $installTestDir "unins000.exe"
+          if (-not (Test-Path $uninstaller)) { throw "Uninstaller unins000.exe not found" }
+          $uninstProc = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($uninstProc.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($uninstProc.ExitCode)" }
+
+          Remove-Item -Recurse -Force $stageDir -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force $installTestDir -ErrorAction SilentlyContinue
+
+          $setupHash = (Get-FileHash -Algorithm SHA256 -Path $setupExe).Hash.ToLowerInvariant()
+          Add-Content -Path ".cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt" -Value "$setupHash  Kausal-Setup-x64.exe"
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: kausal-windows-x64
           path: |
+            killstata_harness/.cache/releases/Kausal-win-x64/Kausal-Setup-x64.exe
             killstata_harness/.cache/releases/Kausal-win-x64/Kausal-win-x64.zip
             killstata_harness/.cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt
             killstata_harness/.cache/releases/Kausal-win-x64/install.md
@@ -257,6 +317,7 @@ jobs:
           draft: ${{ !startsWith(github.ref, 'refs/tags/v') }}
           generate_release_notes: true
           files: |
+            release-assets/Kausal-Setup-x64.exe
             release-assets/Kausal-win-x64.zip
             release-assets/Kausal-macOS-arm64.dmg
             release-assets/Kausal-web-dist.zip

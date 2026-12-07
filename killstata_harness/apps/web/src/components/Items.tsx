@@ -11,7 +11,7 @@ import { tidyPaths, whereLabel } from "../hygiene"
 import { prepareMathMarkdown } from "../math"
 import { copyMarkdownAsWord } from "../omml"
 import { tr, useLang, usePrefs, type Language } from "../prefs"
-import { clearFocusStep, editAndForkAt, executePlan, forkAt, isSafeImageDataUrl, openCanvas, setDraft, setPlanMode, triggerDeliveryMonteCarlo, useStore, type Decision, type Item } from "../store"
+import { clearFocusStep, editAndForkAt, executePlan, forkAt, isSafeImageDataUrl, openCanvas, openEvidenceMatrix, setDraft, setPlanMode, triggerDeliveryMonteCarlo, useStore, type Decision, type Item } from "../store"
 
 const remarkPlugins = [remarkGfm, remarkMath]
 const rehypePlugins = [[rehypeKatex, { throwOnError: false, strict: false }]] as any
@@ -124,10 +124,10 @@ export function deliveryReproBadge(
   const base = REPRO[status] ?? REPRO.not_requested
   if (status === "reproduced") {
     if (delivery.provenance === "managed") {
-      return { label: tr(lang, "受管零 Shell 已复现", "Managed · Reproduced"), cls: base.cls }
+      return { label: tr(lang, "受管已复现", "Managed · Reproduced"), cls: base.cls }
     }
     if (delivery.provenance === "script_reproduced") {
-      return { label: tr(lang, "脚本重放已复现", "Script · Reproduced"), cls: base.cls }
+      return { label: tr(lang, "干净重放已复现", "Clean replay · Reproduced"), cls: base.cls }
     }
     return { label: tr(lang, base.label, REPRO_EN.reproduced), cls: base.cls }
   }
@@ -171,13 +171,13 @@ export function CredibilityBadge({
   const permPassed = delivery.credibilityDetails?.rowPermutationPassed === true
   const badge =
     tier === "L1"
-      ? { dot: "bg-ok", short: "跨库复算一致", text: "另一套独立程序在你的数据上重算，结果一致", pill: "border-ok/30 bg-ok-soft text-ok" }
+      ? { dot: "bg-ok", short: "跨库复算一致", text: "另一套独立程序在你的数据上重算，结果一致", pill: "border-transparent bg-transparent px-1 text-soft" }
       : tier === "L2"
         ? {
             dot: "bg-ok",
             short: permPassed ? "重放与乱序核验通过" : "成熟库重放一致",
             text: label || (permPassed ? "成熟计量库计算，重放与行顺序打乱不变性核验通过" : "成熟计量库计算，重新运行结果一致"),
-            pill: "border-line bg-sunk text-soft",
+            pill: "border-transparent bg-transparent px-1 text-mute",
           }
         : {
             dot: "bg-warn",
@@ -703,6 +703,123 @@ function planLast(items: Item[]): Item[] {
 const visibleSteps = (items: Item[]) => items.filter((i) => i.type !== "reasoning" || reasoningText(i))
 const LIVE_TAIL = 6
 
+/** 判断思考文本是否主要由英文构成（用于中文界面隐藏英文思考草稿与英文预览，避免夹杂少量引号中文时漏网）。 */
+export function isMostlyEnglishReasoning(text: string): boolean {
+  if (!text) return false
+  let cjkCount = 0
+  let latinCount = 0
+  for (const ch of text) {
+    const code = ch.charCodeAt(0)
+    if (code >= 0x4e00 && code <= 0x9fff) cjkCount++
+    else if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) latinCount++
+  }
+  return latinCount >= 20 && cjkCount / (cjkCount + latinCount) < 0.15
+}
+
+const LIVE_TOOL_STAGE: Record<string, string> = {
+  research_inspect: "正在体检数据",
+  research_dictionary: "正在更新变量字典",
+  research_spec: "正在拟定主规格",
+  research_run: "正在运行计量估计脚本",
+  research_deliver: "正在无网干净环境重放核验",
+  research_report: "正在生成论文三线表与图表",
+  research_packages: "正在检查扩展依赖",
+}
+
+/** 根据最新运行步骤的工具名或命令内容映射为克制的单行实时阶段文案。 */
+export function liveStepActionText(item?: Item, fallbackKind?: StepKind): string {
+  if (item?.type === "dynamicToolCall") {
+    const stage = LIVE_TOOL_STAGE[String(item.tool ?? "")]
+    if (stage) return stage
+  }
+  if (item?.type === "commandExecution") {
+    const cmd = displayCommand(String(item.command ?? ""))
+    const k = commandKind(cmd)
+    if (k === "run") return "正在运行计量估计脚本"
+    return liveActionText(k)
+  }
+  return liveActionText(fallbackKind)
+}
+
+export type FollowUpAction =
+  | { kind: "draft"; label: string; prompt: string }
+  | { kind: "matrix"; label: string }
+
+/** 基于已交付结果的方法与标题生成 2 个分析续做胶囊 + 1 个「打开论文三线表」胶囊。 */
+export function suggestFollowUpActions(delivery: Delivery): FollowUpAction[] {
+  const methodField = (delivery as Delivery & { method?: string }).method ?? ""
+  const ledgerMethod = `${delivery.ledger?.method?.kind ?? ""} ${delivery.ledger?.method?.label ?? ""}`
+  const hint = `${methodField} ${ledgerMethod} ${delivery.title ?? ""} ${delivery.summary ?? ""}`.toLowerCase()
+  let analyses: Extract<FollowUpAction, { kind: "draft" }>[]
+  if (/(?:\bdid\b|双重差分|交错|事件研究|event[_\s-]?study|twfe|staggered|试点)/i.test(hint)) {
+    analyses = [
+      {
+        kind: "draft",
+        label: "平行趋势与事件研究",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请补充平行趋势检验与动态事件研究图，并汇报处理前各期联合显著性检验。",
+      },
+      {
+        kind: "draft",
+        label: "安慰剂与稳健性检验",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请补充安慰剂检验、更换聚类层级以及剔除极端值后的稳健性回归。",
+      },
+    ]
+  } else if (/(?:\biv\b|\b2sls\b|工具变量|liml|anderson[\s-]?rubin)/i.test(hint)) {
+    analyses = [
+      {
+        kind: "draft",
+        label: "弱工具与排他性检验",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请补充一阶段 F 统计量、Anderson-Rubin 稳健置信区间与过度识别检验。",
+      },
+      {
+        kind: "draft",
+        label: "稳健性与替代估计",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请补充 LIML 估计、更换聚类层级及剔除极端样本后的稳健性检验。",
+      },
+    ]
+  } else if (/(?:\brdd?\b|断点回归|bandwidth|带宽)/i.test(hint)) {
+    analyses = [
+      {
+        kind: "draft",
+        label: "带宽敏感性与密度检验",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请补充不同带宽敏感性分析与断点处密度连续性检验。",
+      },
+      {
+        kind: "draft",
+        label: "协变量平滑与安慰剂断点",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请补充前定协变量平滑性检验与虚假断点安慰剂检验。",
+      },
+    ]
+  } else if (/(?:\bpsm\b|\bscm\b|匹配|倾向得分|合成控制|synthetic control)/i.test(hint)) {
+    analyses = [
+      {
+        kind: "draft",
+        label: "平衡性与共同支撑检验",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请补充协变量平衡性检验表与共同支撑分布图。",
+      },
+      {
+        kind: "draft",
+        label: "替代匹配稳健性",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请补充核匹配或半径匹配等替代匹配方式的稳健性对照。",
+      },
+    ]
+  } else {
+    analyses = [
+      {
+        kind: "draft",
+        label: "稳健性检验",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请补充更换固定效应维度、调整聚类标准误层级与缩尾处理后的稳健性检验。",
+      },
+      {
+        kind: "draft",
+        label: "异质性分组分析",
+        prompt: "在保留当前主结果（便于后续拼表）的前提下，请按核心分组维度开展异质性回归分析，并汇报组间系数差异检验。",
+      },
+    ]
+  }
+  return [...analyses, { kind: "matrix", label: "打开论文三线表" }]
+}
+
 export const StepGroup = memo(function StepGroup({ items, live, waiting = false, unrecoveredFailed }: { items: Item[]; live: boolean; waiting?: boolean; unrecoveredFailed?: number }) {
   const [toggled, setToggled] = useState<boolean>()
   const [showAll, setShowAll] = useState(false)
@@ -729,13 +846,14 @@ export const StepGroup = memo(function StepGroup({ items, live, waiting = false,
   const failed = steps.filter(stepFailed).length
   const shownFailed = unrecoveredFailed ?? failed
   const allReasoning = tidyPaths(steps.filter((s) => s.type === "reasoning").map(reasoningText).filter(Boolean).join("\n\n"))
-  const pureEnglishDraft = lang !== "en" && onlyReasoning && Boolean(allReasoning) && !/[\u4e00-\u9fff]/.test(allReasoning)
-  const open = toggled ?? ((effectiveLive && !pureEnglishDraft) || detailed)
+  const mostlyEnglishDraft = lang !== "en" && onlyReasoning && Boolean(allReasoning) && isMostlyEnglishReasoning(allReasoning)
+  const open = toggled ?? ((effectiveLive && !mostlyEnglishDraft) || detailed)
   const preview = allReasoning ? reasoningPreview(allReasoning, effectiveLive) : ""
-  const showPreview = !open && !!preview && (effectiveLive || (onlyReasoning && !compact)) && (lang === "en" || /[\u4e00-\u9fff]/.test(preview))
+  const showPreview = !open && !!preview && (effectiveLive || (onlyReasoning && !compact)) && (lang === "en" || (!isMostlyEnglishReasoning(preview) && /[\u4e00-\u9fff]/.test(preview)))
   const hidden = effectiveLive && !showAll ? Math.max(0, steps.length - LIVE_TAIL) : 0
   const title = groupTitle(kinds)
-  const liveLabel = liveActionText(kinds.at(-1))
+  const latestStep = steps.findLast((s) => s.type !== "reasoning")
+  const liveLabel = liveStepActionText(latestStep, kinds.at(-1))
   return (
     <div className="-mx-1.5">
       <button aria-expanded={open} onClick={() => setToggled(!open)} className="flex max-w-full min-w-0 items-center gap-2 overflow-hidden rounded-md px-1.5 py-1 text-left text-[13px] text-soft hover:bg-hover hover:text-ink">
@@ -765,6 +883,9 @@ export const StepGroup = memo(function StepGroup({ items, live, waiting = false,
 
 /** 对话里的交付卡片内容：可由原生交付条目渲染，也可在刷新后按权威交付记录兜底渲染。 */
 export function DeliverySummaryCard({ delivery }: { delivery: Delivery }) {
+  const readOnlyDemo = useStore((s) => s.readOnlyDemo)
+  const running = useStore((s) => !!s.turnId)
+  const followUps = !readOnlyDemo && !running ? suggestFollowUpActions(delivery) : []
   return (
     <div className="rise rounded-xl border border-line bg-card px-3.5 py-3 shadow-card">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -781,6 +902,25 @@ export function DeliverySummaryCard({ delivery }: { delivery: Delivery }) {
         <button onClick={() => openCanvas("delivery")} className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium hover:bg-hover">查看结果</button>
       </div>
       <L3MonteCarloControl delivery={delivery} />
+      {followUps.length ? (
+        <div aria-label="后续动作" className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2">
+          <span className="text-[11px] font-medium text-mute">后续动作</span>
+          {followUps.map((act) => (
+            <button
+              key={act.label}
+              type="button"
+              onClick={() => (act.kind === "matrix" ? openEvidenceMatrix() : setDraft(act.prompt))}
+              className={`rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                act.kind === "matrix"
+                  ? "border-accent/35 bg-accent-soft text-accent hover:opacity-90"
+                  : "border-line bg-sunk/60 text-soft hover:border-line-strong hover:bg-hover hover:text-ink"
+              }`}
+            >
+              {act.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -1118,44 +1258,49 @@ export const DecisionCard = ({ decisions }: { decisions: Decision[] }) => {
                 {tidyPaths(d.question)}
               </p>
               <ul className="space-y-1.5">
-                {opts.map((o) => {
-                  const selected = !d.declined && d.answer === o.label
-                  const recMatch = /^(.*?)\s*(?:\(Recommended\)|（推荐）|\(推荐\))\s*$/i.exec(o.label)
-                  const rec = Boolean(recMatch && recMatch[1]!.trim())
-                  const shownLabel = rec ? recMatch![1]!.trim() : o.label
-                  return (
-                    <li
-                      key={o.label}
-                      className={`flex items-start gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] ${
-                        selected ? "border border-line-strong/80 bg-sunk/55" : ""
-                      }`}
-                    >
-                      <span
-                        aria-hidden
-                        className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border ${
-                          selected ? "border-ink bg-card" : "border-line-strong bg-card"
+                {(() => {
+                  let shownRec = false
+                  return opts.map((o) => {
+                    const selected = !d.declined && d.answer === o.label
+                    const recMatch = /^(.*?)\s*(?:\(Recommended\)|（推荐）|\(推荐\))\s*$/i.exec(o.label)
+                    const rec = Boolean(recMatch && recMatch[1]!.trim())
+                    const showRec = rec && !shownRec
+                    if (showRec) shownRec = true
+                    const shownLabel = rec ? recMatch![1]!.trim() : o.label
+                    return (
+                      <li
+                        key={o.label}
+                        className={`flex items-start gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] ${
+                          selected ? "border border-line-strong/80 bg-sunk/55" : ""
                         }`}
                       >
-                        {selected ? <span className="size-2 rounded-full bg-ink" /> : null}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={`flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere] ${selected ? "font-semibold text-ink" : "font-medium text-ink/85"}`}>
-                          <span>{tidyPaths(shownLabel)}</span>
-                          {rec ? (
-                            <span className="inline-flex shrink-0 items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-medium text-accent">
-                              推荐
+                        <span
+                          aria-hidden
+                          className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border ${
+                            selected ? "border-ink bg-card" : "border-line-strong bg-card"
+                          }`}
+                        >
+                          {selected ? <span className="size-2 rounded-full bg-ink" /> : null}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`flex flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere] ${selected ? "font-semibold text-ink" : "font-medium text-ink/85"}`}>
+                            <span>{tidyPaths(shownLabel)}</span>
+                            {showRec ? (
+                              <span className="inline-flex shrink-0 items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-medium text-accent">
+                                推荐
+                              </span>
+                            ) : null}
+                          </span>
+                          {o.description ? (
+                            <span className="mt-0.5 block text-[12px] leading-snug break-words [overflow-wrap:anywhere] text-soft">
+                              {tidyPaths(o.description)}
                             </span>
                           ) : null}
                         </span>
-                        {o.description ? (
-                          <span className="mt-0.5 block text-[12px] leading-snug break-words [overflow-wrap:anywhere] text-soft">
-                            {tidyPaths(o.description)}
-                          </span>
-                        ) : null}
-                      </span>
-                    </li>
-                  )
-                })}
+                      </li>
+                    )
+                  })
+                })()}
                 {hasCustom ? (
                   <li className="flex items-start gap-2.5 rounded-xl border border-line-strong/80 bg-sunk/55 px-2.5 py-1.5 text-[13px]">
                     <span aria-hidden className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border border-ink bg-card">
@@ -1202,13 +1347,15 @@ export const NoticeBar = ({
 }) => {
   const structured = !!meta && !retrying && (meta.detail || meta.category !== "general")
   const tone = level === "error" ? "bg-danger-soft text-danger border-danger/20" : "bg-warn-soft text-warn border-warn/25"
+  const primaryBtnCls = "shrink-0 rounded-lg border border-current/25 bg-card/85 px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-card"
+  const secondaryBtnCls = "shrink-0 rounded-lg px-2 py-1 text-xs font-medium underline underline-offset-2 opacity-90 hover:opacity-100"
   if (!structured) {
     return (
-      <div role="alert" className={`rise flex items-start gap-2 rounded-lg px-3 py-2 text-[13px] ${level === "error" ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>
-        <TriangleAlert size={14} className="mt-0.5 shrink-0" /><span className="min-w-0 flex-1 break-words">{tidyPaths(message)}</span>
-        {action ? <button type="button" onClick={action.run} className="shrink-0 font-medium underline underline-offset-2">{action.label}</button> : null}
-        {secondaryAction ? <button type="button" onClick={secondaryAction.run} className="shrink-0 font-medium underline underline-offset-2">{secondaryAction.label}</button> : null}
-        <button type="button" aria-label="关闭提示" onClick={onClose} className="shrink-0 opacity-70 hover:opacity-100"><X size={14} /></button>
+      <div role="alert" className={`rise flex items-center gap-2 rounded-xl border px-3 py-2 text-[13px] ${tone}`}>
+        <TriangleAlert size={14} className="shrink-0" aria-hidden /><span className="min-w-0 flex-1 break-words">{tidyPaths(message)}</span>
+        {action ? <button type="button" onClick={action.run} className={primaryBtnCls}>{action.label}</button> : null}
+        {secondaryAction ? <button type="button" onClick={secondaryAction.run} className={secondaryBtnCls}>{secondaryAction.label}</button> : null}
+        <button type="button" aria-label="关闭提示" onClick={onClose} className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"><X size={14} /></button>
       </div>
     )
   }
@@ -1227,20 +1374,12 @@ export const NoticeBar = ({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {action ? (
-            <button
-              type="button"
-              onClick={action.run}
-              className="rounded-lg border border-current/25 bg-card/85 px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-card"
-            >
+            <button type="button" onClick={action.run} className={primaryBtnCls}>
               {action.label}
             </button>
           ) : null}
           {secondaryAction ? (
-            <button
-              type="button"
-              onClick={secondaryAction.run}
-              className="rounded-lg px-2 py-1 text-xs font-medium underline underline-offset-2 opacity-90 hover:opacity-100"
-            >
+            <button type="button" onClick={secondaryAction.run} className={secondaryBtnCls}>
               {secondaryAction.label}
             </button>
           ) : null}

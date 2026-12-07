@@ -277,10 +277,11 @@ test("research_inspect methods 纯 TS 检索、读取详情与非法 methodId �
 
   const all = (await svc.forModel({ action: "methods" }, ctx, runInspectPythonLocal)) as any
   expect(all.total).toBeGreaterThanOrEqual(1072)
-  expect(all.methods.length).toBe(50)
+  expect(all.methods.length).toBe(12)
   expect(all.truncated).toBe(true)
   expect(all.methods.some((m: any) => m.id === "sdk_fit_fe" && m.fn === "fit_fe")).toBe(true)
-  expect(all.methods.some((m: any) => m.fn === "threshold" && m.tier === 1)).toBe(true)
+  const thr = (await svc.forModel({ action: "methods", query: "threshold" }, ctx, runInspectPythonLocal)) as any
+  expect(thr.methods.some((m: any) => m.fn === "threshold" && m.tier === 1)).toBe(true)
 
   const list = (await svc.forModel({ action: "methods", query: "交错 DID" }, ctx, runInspectPythonLocal)) as any
   expect(list.schema).toBe("killstata_inspect_methods")
@@ -350,4 +351,28 @@ test("research_inspect methods 中英计量术语同义词扩展命中英文 Tie
   const zhUnrelated = await search("量子星际料理菜单")
   expect(zhUnrelated.total).toBe(0)
   expect(zhUnrelated.methods).toEqual([])
+})
+
+test("research_inspect methods 单查与列表前 2 项附带最小可运行脚本骨架且默认上限 12 条", async () => {
+  process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(own, "data-"))
+  const ws = createWorkspace("inspect-methods-snippet")
+  const svc = new ResearchInspectService(ws.id, workspacePaths(ws.id), new DataProfileManager())
+  const ctx = { threadId: "t1", turnId: "turn1", isCurrent: () => true }
+
+  const detail = (await svc.forModel({ action: "methods", methodId: "callaway_santanna" }, ctx, runInspectPythonLocal)) as any
+  expect(typeof detail.method?.runnableSnippet).toBe("string")
+  expect(detail.method.runnableSnippet).toContain("read_table")
+  expect(detail.method.runnableSnippet).toContain("SampleFlow")
+  expect(detail.method.runnableSnippet).toContain("sp.aggte")
+  expect(detail.method.runnableSnippet).toContain("save_result")
+
+  const listRes = (await svc.forModel({ action: "methods", query: "did" }, ctx, runInspectPythonLocal)) as any
+  expect(listRes.methods.length).toBeLessThanOrEqual(12)
+  expect(listRes.methods.length).toBeGreaterThan(2)
+  expect(typeof listRes.methods[0].runnableSnippet).toBe("string")
+  expect(typeof listRes.methods[1].runnableSnippet).toBe("string")
+  expect(listRes.methods[2].runnableSnippet).toBeUndefined()
+
+  expect(() => parseInspectRequest({ action: "methods", query: "did", limit: 0 })).toThrow()
+  expect(() => parseInspectRequest({ action: "methods", query: "did", limit: 31 })).toThrow()
 })

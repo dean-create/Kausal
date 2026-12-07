@@ -169,7 +169,7 @@ await page.waitForTimeout(120)
 await page.getByRole("button", { name: "模型设置" }).click()
 const settingsDlg = page.getByRole("dialog").first()
 await settingsDlg.waitFor()
-for (const tabName of ["通用", "模型", "Skill", "MCP", "研究约定", "期刊排版", "项目与数据", "方法与环境"] as const) {
+for (const tabName of ["通用", "模型", "技能", "MCP", "研究约定", "期刊排版", "项目与数据", "方法与环境"] as const) {
   const navBtn = settingsDlg.getByRole("button", { name: tabName, exact: true }).first()
   check(`设置页签存在：${tabName}（${tag}）`, (await navBtn.count()) === 1)
   await navBtn.click()

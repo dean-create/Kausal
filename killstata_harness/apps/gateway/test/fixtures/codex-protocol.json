@@ -1,5 +1,5 @@
 {
- "codexRuntime": "codex-cli 0.166.0",
+ "codexRuntime": "codex-cli 0.174.0",
  "notifications": [
   "account/gatewayOAuth/changed",
   "account/login/completed",
@@ -73,6 +73,8 @@
   "thread/realtime/transcript/delta",
   "thread/realtime/transcript/done",
   "thread/reverted",
+  "thread/search/partial",
+  "thread/section/changed",
   "thread/settings/updated",
   "thread/started",
   "thread/status/changed",

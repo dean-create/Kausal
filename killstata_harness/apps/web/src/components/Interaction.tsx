@@ -6,7 +6,7 @@ import { answer, cancelInteraction, useStore } from "../store"
 import { ThreadModelSwitcher } from "./ModelChip"
 import { visiblePendingValidators } from "./WorkflowHealth"
 
-const btn = "rounded-xl px-3.5 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-50"
+const btn = "rounded-xl px-3.5 py-1.5 text-[13px] font-medium transition-all duration-100 ease-out active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 motion-reduce:active:scale-100"
 const primary = `${btn} bg-accent text-accent-ink hover:opacity-90`
 const ghost = `${btn} border border-line bg-card text-soft hover:bg-hover hover:text-ink`
 const pillBase = "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
@@ -154,39 +154,48 @@ function SpecCardView({ card }: { card: { title: string; rows: { label: string; 
         </div>
       ) : null}
 
-      <div className="thin-scroll max-h-[26vh] overflow-y-auto">
-        <dl tabIndex={0} aria-label={card.title} className="grid grid-cols-1 gap-2.5 p-3 text-[12.5px] sm:grid-cols-2">
-          {coreRows.map((r) => {
-            const fullWidth = r.label === "识别假设" || r.label === "样本范围"
-            const listItems = PILL_LIST_LABELS.has(r.label) ? parseListItems(r.value) : null
-            const isEstimand = r.label === "目标估计量"
-            return (
-              <div key={r.label} className={`rounded-lg border border-line/80 bg-card/85 px-2.5 py-2 ${fullWidth ? "sm:col-span-2" : ""}`}>
-                <dt className="mb-1 text-[11px] font-medium text-mute">{r.label}</dt>
-                {listItems !== null ? (
-                  <dd className="flex flex-wrap gap-1">
-                    {listItems.length ? (
-                      listItems.map((tok, idx) => (
-                        <span key={`${tok}-${idx}`} className="inline-flex max-w-full items-center rounded-md border border-line bg-sunk px-1.5 py-0.5 font-mono text-[11.5px] break-words [overflow-wrap:anywhere] text-ink">
-                          {tok}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-xs text-mute">（无）</span>
-                    )}
-                  </dd>
-                ) : isEstimand ? (
-                  <dd>
-                    <span className="inline-flex items-center rounded-md border border-accent/30 bg-accent-soft px-2 py-0.5 font-mono text-[11.5px] font-medium text-accent">
-                      {r.value.trim() || "—"}
-                    </span>
-                  </dd>
-                ) : (
-                  <SpecValue text={tidyPaths(formatCardValue(r.value))} />
-                )}
-              </div>
-            )
-          })}
+      <div>
+        <dl tabIndex={0} aria-label={card.title} className="grid grid-cols-1 gap-x-4 gap-y-2 px-3.5 py-2.5 text-[12px] sm:grid-cols-2">
+          {(() => {
+            const isFull = (label: string) => label === "识别假设" || label === "样本范围"
+            let colPos = 0
+            return coreRows.map((r, idx) => {
+              let fullWidth = isFull(r.label)
+              if (!fullWidth && colPos === 0) {
+                const next = coreRows[idx + 1]
+                if (!next || isFull(next.label)) fullWidth = true
+              }
+              colPos = fullWidth ? 0 : (colPos === 0 ? 1 : 0)
+              const listItems = PILL_LIST_LABELS.has(r.label) ? parseListItems(r.value) : null
+              const isEstimand = r.label === "目标估计量"
+              return (
+                <div key={r.label} className={`flex min-w-0 flex-col gap-0.5 border-b border-line/60 pb-1.5 last:border-b-0 last:pb-0 ${fullWidth ? "sm:col-span-2" : ""}`}>
+                  <dt className="text-[11px] font-medium text-mute">{r.label}</dt>
+                  {listItems !== null ? (
+                    <dd className="flex flex-wrap gap-1">
+                      {listItems.length ? (
+                        listItems.map((tok, tokIdx) => (
+                          <span key={`${tok}-${tokIdx}`} className="inline-flex max-w-full items-center rounded-md border border-line bg-card px-1.5 py-px font-mono text-[11px] break-words [overflow-wrap:anywhere] text-ink">
+                            {tok}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-xs text-mute">（无）</span>
+                      )}
+                    </dd>
+                  ) : isEstimand ? (
+                    <dd>
+                      <span className="inline-flex items-center rounded-md border border-accent/30 bg-accent-soft px-1.5 py-px font-mono text-[11px] font-medium text-accent">
+                        {r.value.trim() || "—"}
+                      </span>
+                    </dd>
+                  ) : (
+                    <SpecValue text={tidyPaths(formatCardValue(r.value))} />
+                  )}
+                </div>
+              )
+            })
+          })()}
         </dl>
 
         {auditRows.length ? (
@@ -487,7 +496,7 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
   const isOtherSelected = activeQ.isOther !== false && (!!otherActive[activeQ.id] || (!matchesPreset && !!currentVal))
 
   return (
-    <div ref={box} className="rise flex max-h-[56vh] flex-col rounded-2xl border border-line bg-card shadow-pop">
+    <div ref={box} className="rise flex max-h-[68vh] flex-col rounded-2xl border border-line bg-card shadow-pop">
       <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 pt-2.5 pb-0">
         {totalQuestions > 1 ? (
           <div role="tablist" aria-label="待回答问题" className="thin-scroll flex min-w-0 flex-1 items-center gap-4 overflow-x-auto">
@@ -573,47 +582,52 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
               ) : null}
 
               <div className="mt-2 space-y-0.5">
-                {activeQ.options.map((o) => {
-                  const selected = currentVal === o.label && !otherActive[activeQ.id]
-                  const { displayLabel, recommended } = parseOptionRecommended(o.label)
-                  return (
-                    <label
-                      key={o.label}
-                      className={`group flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2 text-[13.5px] transition-colors focus-within:ring-2 focus-within:ring-accent/35 ${
-                        selected
-                          ? "border-ink bg-card"
-                          : "border-transparent hover:bg-hover/65"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={activeQ.id}
-                        className="sr-only"
-                        checked={selected}
-                        onChange={() => selectPresetOption(activeQ.id, o.label, safeIdx)}
-                      />
-                      <span
-                        aria-hidden
-                        className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${
-                          selected ? "border-ink bg-card" : "border-line-strong bg-card group-hover:border-soft"
+                {(() => {
+                  let shownRecommended = false
+                  return activeQ.options.map((o) => {
+                    const selected = currentVal === o.label && !otherActive[activeQ.id]
+                    const { displayLabel, recommended } = parseOptionRecommended(o.label)
+                    const showRecommended = recommended && !shownRecommended
+                    if (showRecommended) shownRecommended = true
+                    return (
+                      <label
+                        key={o.label}
+                        className={`group flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2 text-[13.5px] transition-colors focus-within:ring-2 focus-within:ring-accent/35 ${
+                          selected
+                            ? "border-ink bg-card"
+                            : "border-transparent hover:bg-hover/65"
                         }`}
                       >
-                        {selected ? <span className="size-2 rounded-full bg-ink" /> : null}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-1.5 font-medium break-words [overflow-wrap:anywhere] text-ink">
-                          <span>{displayLabel}</span>
-                          {recommended ? (
-                            <span className="inline-flex shrink-0 items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
-                              推荐
-                            </span>
-                          ) : null}
+                        <input
+                          type="radio"
+                          name={activeQ.id}
+                          className="sr-only"
+                          checked={selected}
+                          onChange={() => selectPresetOption(activeQ.id, o.label, safeIdx)}
+                        />
+                        <span
+                          aria-hidden
+                          className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${
+                            selected ? "border-ink bg-card" : "border-line-strong bg-card group-hover:border-soft"
+                          }`}
+                        >
+                          {selected ? <span className="size-2 rounded-full bg-ink" /> : null}
                         </span>
-                        {o.description ? <span className="mt-0.5 block text-[12.5px] leading-snug break-words [overflow-wrap:anywhere] text-soft">{o.description}</span> : null}
-                      </span>
-                    </label>
-                  )
-                })}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5 font-medium break-words [overflow-wrap:anywhere] text-ink">
+                            <span>{displayLabel}</span>
+                            {showRecommended ? (
+                              <span className="inline-flex shrink-0 items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                                推荐
+                              </span>
+                            ) : null}
+                          </span>
+                          {o.description ? <span className="mt-0.5 block text-[12.5px] leading-snug break-words [overflow-wrap:anywhere] text-soft">{o.description}</span> : null}
+                        </span>
+                      </label>
+                    )
+                  })
+                })()}
                 {activeQ.isOther !== false ? (
                   <div
                     onClick={() => {
@@ -668,7 +682,7 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
           </div>
           <div className="shrink-0 space-y-1.5 px-4 pt-1.5 pb-2.5">
             {submitError ? (
-              <p role="alert" data-testid="question-submit-error" className="rounded-lg border border-bad/35 bg-bad/8 px-3 py-1.5 text-[12px] text-bad">
+              <p role="alert" data-testid="question-submit-error" className="rounded-lg border border-danger/35 bg-danger-soft px-3 py-1.5 text-[12px] text-danger">
                 {submitError}
               </p>
             ) : null}
@@ -677,17 +691,31 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
               aria-label="提交回答"
               disabled={!ready || busy || switchingModel}
               onClick={() => { clearAdvanceTimer(); void submit() }}
-              className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-[13px] font-medium transition-colors ${
+              className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-[13px] font-medium transition-all duration-100 ease-out motion-reduce:active:scale-100 ${
                 ready && !busy && !switchingModel
-                  ? "border-ink bg-ink text-bg hover:opacity-90"
-                  : "border-line bg-sunk/70 text-mute"
+                  ? "border-accent bg-accent text-accent-ink hover:opacity-90 active:scale-[0.98]"
+                  : "cursor-not-allowed border-line bg-sunk/70 text-mute opacity-50"
               }`}
             >
               <span>提交回答</span>
               {totalQuestions > 1 ? <span aria-hidden className="num text-[12px] opacity-75">{answeredCount}/{totalQuestions}</span> : null}
             </button>
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-mute">
-              {keyboard ? <span className="inline-flex items-center gap-1"><kbd className="font-mono text-[11px]">Esc</kbd><span>收起</span></span> : <span />}
+              {keyboard ? (
+                <span className="inline-flex items-center gap-1">
+                  {activeQ.options.length > 0 ? (
+                    <>
+                      <kbd className="font-mono text-[11px]">
+                        {activeQ.options.length === 1 ? "1" : `1–${Math.min(activeQ.options.length, 9)}`}
+                      </kbd>
+                      <span>快选</span>
+                      <span aria-hidden className="opacity-50">·</span>
+                    </>
+                  ) : null}
+                  <kbd className="font-mono text-[11px]">Esc</kbd>
+                  <span>收起</span>
+                </span>
+              ) : <span />}
               <ThreadModelSwitcher threadId={i.threadId} />
             </div>
           </div>

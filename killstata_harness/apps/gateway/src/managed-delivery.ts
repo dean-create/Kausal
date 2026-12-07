@@ -60,7 +60,16 @@ function frozenJSON(root: string, rel: string, required: boolean): FrozenJSON | 
     directories(path.dirname(file)); need(bytes === before.size && stamp(before) === stamp(fstatSync(fd)) && stamp(before) === stamp(lstatSync(file)))
     if (!recognized) return null
     const raw = Buffer.concat(chunks)
-    return { path: rel, bytes, sha256: createHash("sha256").update(raw).digest("hex"), record: json(raw), raw }
+    let record: any
+    try {
+      record = json(raw)
+    } catch (e) {
+      if (e instanceof SyntaxError) {
+        throw new Error(`文件 ${rel} 不是合法的标准有限 JSON（若含 Python 裸 NaN/Infinity，请先转为 null 并使用 allow_nan=False 后重跑）。`)
+      }
+      throw e
+    }
+    return { path: rel, bytes, sha256: createHash("sha256").update(raw).digest("hex"), record, raw }
   } finally { closeSync(fd) }
 }
 function documents(root: string, files: string[], main?: string): FrozenJSON[] {

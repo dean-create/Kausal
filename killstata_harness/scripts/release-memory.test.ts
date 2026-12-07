@@ -14,7 +14,7 @@ function fixture() {
   const dir = mkdtempSync(path.join(base, "case-")), platform = process.platform, arch = process.arch, pkg = `@openai/codex-${platform}-${arch}`, nativeVersion = `0.166.0-${platform}-${arch}`
   const sources: Record<string, Uint8Array> = {
     "apps/gateway/src/main.js": Buffer.from("fixture"), "runtime/bun": Buffer.from("fixture"), ".cache/npm-codex/node_modules/.bin/codex": Buffer.from("fixture"),
-    "engine/requirements.lock": Buffer.from("numpy==2.5.3\n"), "start.sh": Buffer.from("#!/bin/sh\n"), "apps/gateway/hooks/delivery-gate.ts": Buffer.from("fixture"),
+    "engine/requirements.lock": Buffer.from("numpy==2.5.3\n"), "start.sh": Buffer.from("#!/bin/sh\n"), "apps/gateway/hooks/delivery-gate.ts": Buffer.from("fixture"), "apps/gateway/hooks/pretool-guard.ts": Buffer.from("fixture"),
     "apps/web/dist/index.html": Buffer.from("fixture"), "engine/src/killstata_econometrics_engine/__init__.py": Buffer.from("# fixture"),
     "codex.lock": Buffer.from("runtime=npm:@openai/codex@0.166.0\n"), "payload.bin": payload,
     ".cache/npm-codex/node_modules/@openai/codex/package.json": Buffer.from(JSON.stringify({ name: "@openai/codex", version: "0.166.0", optionalDependencies: { [pkg]: `npm:@openai/codex@${nativeVersion}` } })),

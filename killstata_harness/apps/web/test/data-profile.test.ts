@@ -297,7 +297,7 @@ test("DataProfileView 默认渲染前20列并可纯前端展开其余列，单�
   const prevH = internal.H
   const states: any[] = []
   let cursor = 0
-  const draw = () => {
+  const draw = (selectedColumn = "") => {
     cursor = 0
     internal.H = {
       useState(init: any) {
@@ -312,6 +312,7 @@ test("DataProfileView 默认渲染前20列并可纯前端展开其余列，单�
         state: { kind: "ready", response: ready(p) },
         onConfirm: () => { confirmed++ },
         columnNames: p.columns.map((c) => c.name),
+        selectedColumn,
         onColumnChange: () => {},
       })
     } finally {
@@ -330,11 +331,13 @@ test("DataProfileView 默认渲染前20列并可纯前端展开其余列，单�
   const firstTree = draw()
   const firstHtml = renderToStaticMarkup(firstTree)
   const colSection = firstHtml.slice(firstHtml.indexOf('aria-label="列分布"'))
-  // 1. 前 20 列 + 展开其余 5 列 + 保留查看列 select
+  // 1. 前 20 列 + 展开其余 5 列 + 常规宽表（<=80列）隐藏冗余查看列 select，超宽表（>80列）或已选定列时保留
   expect(colSection).toContain("col_20")
   expect(colSection).not.toContain("col_21")
   expect(firstHtml).toContain("展开其余 5 列")
-  expect(firstHtml).toContain('aria-label="查看列"')
+  expect(firstHtml).not.toContain('aria-label="查看列"')
+  const selectedColHtml = renderToStaticMarkup(draw("col_01"))
+  expect(selectedColHtml).toContain('aria-label="查看列"')
   // 2. 单列隐藏零值噪音诊断，非零项正常保留，且 summary 带折叠箭头图标
   expect(firstHtml).not.toContain("非有限值")
   expect(firstHtml).not.toContain("保留前导零")

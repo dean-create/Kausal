@@ -86,7 +86,7 @@ ${body}
     write(LAUNCH, `#!/bin/sh\nexec /opt/homebrew/bin/node "$(dirname "$0")/../@openai/codex/bin/codex.js" "$@"\n`, true)
     write("apps/gateway/src/main.js", "// actual synthetic bundle\n")
     write("runtime/bun", "synthetic runtime bytes", true)
-    for (const name of ["start.sh", "apps/gateway/hooks/delivery-gate.ts", "apps/web/dist/index.html", "engine/src/killstata_econometrics_engine/__init__.py"]) write(name, "synthetic asset\n")
+    for (const name of ["start.sh", "apps/gateway/hooks/delivery-gate.ts", "apps/gateway/hooks/pretool-guard.ts", "apps/web/dist/index.html", "engine/src/killstata_econometrics_engine/__init__.py"]) write(name, "synthetic asset\n")
     write("engine/requirements.lock", "synthetic==1\n")
     // 发布fixture确实没有TS源，不能靠dev分支冒充通过。
     for (const name of DEV) fs.renameSync(path.join(root, name), path.join(base, name.replaceAll("/", "-")))

@@ -33,7 +33,7 @@ export type State = {
   pinnedWorkspaces: string[]
   runningIds: string[]; uploading: string[]; draft?: string
   /** panelOpen 是宽屏侧栏，drawerOpen 是窄屏抽屉：两者分开，窗口缩放时不会突然弹出抽屉。 */
-  panelOpen: boolean; drawerOpen: boolean; preview?: PreviewTarget
+  panelOpen: boolean; drawerOpen: boolean; matrixOpen: boolean; preview?: PreviewTarget
   /** 画布当前分页。 */
   canvasTab: CanvasTab
   /** save_result 写出的模型结果（全工作区，按线程过滤显示）。 */
@@ -70,6 +70,19 @@ export type State = {
   runningMonteCarloIds: string[]
   switchingModelThreadIds: string[]
   turnTelemetry: Record<string, TurnTelemetry>
+  /** 首响前按 Esc 无损撤回的刚发送消息快照（一旦收到任何助手输出/工具/提问即清除）。 */
+  pendingRecall?: PendingRecall
+}
+export type PendingRecall = {
+  localItemId: string
+  threadId?: string
+  turnId?: string
+  createdFresh: boolean
+  prevProfile: ThreadProfile
+  text: string
+  images: ComposerImage[]
+  skills: string[]
+  hadPlanMode: boolean
 }
 export type ComposerImage = { id: string; name: string; dataUrl: string }
 export type QueuedPrompt = { id: string; text: string; mode: TurnMode; images?: string[]; skills?: string[]; mentions?: TurnMentionRef[] }
@@ -114,7 +127,7 @@ const loadPinnedWorkspaces = (): string[] => {
 }
 const savePinnedWorkspaces = (ids: string[]) => { try { localStorage.setItem(PINNED_WORKSPACES_KEY, JSON.stringify(ids)) } catch { /* 无痕模式下不记忆 */ } }
 export type PreviewTarget = { title: string; url: string; download: string; resources?: Record<string, string>; imageWidth?: number; previewScope?: "files" | "inputs" | "source"; workspaceId?: string }
-const emptyState = (): State => ({ readOnlyDemo: false, usage: emptyUsage(), workspaces: [], threads: [], threadsByWorkspace: {}, items: [], pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: 0, reportLists: { epoch: 0, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, archived: [], connected: true, settingsOpen: false, commandPaletteOpen: false, projectPromptSeq: 0, pendingMention: undefined, loadingThread: false, booted: false, bootError: undefined, undelivered: [], plans: {}, decisions: {}, pinnedThreads: {}, pinnedWorkspaces: [], runningIds: [], uploading: [], panelOpen: false, drawerOpen: false, canvasTab: "delivery", results: [], ledger: {}, compare: [], planMode: false, pendingThreadProfile: "free", stopped: [], queued: {}, composerImages: [], composerSkills: [], skillsCatalogSeq: 0, skillsCatalog: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+const emptyState = (): State => ({ readOnlyDemo: false, usage: emptyUsage(), workspaces: [], threads: [], threadsByWorkspace: {}, items: [], pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: 0, reportLists: { epoch: 0, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, archived: [], connected: true, settingsOpen: false, commandPaletteOpen: false, projectPromptSeq: 0, pendingMention: undefined, loadingThread: false, booted: false, bootError: undefined, undelivered: [], plans: {}, decisions: {}, pinnedThreads: {}, pinnedWorkspaces: [], runningIds: [], uploading: [], panelOpen: false, drawerOpen: false, matrixOpen: false, canvasTab: "delivery", results: [], ledger: {}, compare: [], planMode: false, pendingThreadProfile: "free", stopped: [], queued: {}, composerImages: [], composerSkills: [], skillsCatalogSeq: 0, skillsCatalog: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
 let state: State = { ...emptyState(), decisions: isDemoReadOnly() ? {} : loadDecisions(), pinnedThreads: isDemoReadOnly() ? {} : loadPinnedThreads(), pinnedWorkspaces: isDemoReadOnly() ? [] : loadPinnedWorkspaces() }
 const listeners = new Set<() => void>()
 let frame = 0
@@ -122,6 +135,14 @@ let frame = 0
 let reconcile = false
 let workspaceEpoch = 0, bootRequest = 0, threadSelection = 0, threadReadSeq = 0, filesRequest = 0, researchNavigation = 0, modelNameRequest = 0, turnEpoch = 0, pendingTurnOps = 0
 const completedTurns = new Set<string>()
+const recalledLocalIds = new Set<string>()
+const markLocalRecalled = (id: string) => {
+  recalledLocalIds.add(id)
+  if (recalledLocalIds.size > 32) {
+    const first = recalledLocalIds.values().next().value
+    if (first !== undefined) recalledLocalIds.delete(first)
+  }
+}
 const recordCompletedTurn = (turnId: string) => {
   completedTurns.add(turnId)
   if (completedTurns.size > 64) {
@@ -168,9 +189,19 @@ export const useStore = <T,>(sel: (s: State) => T) =>
 
 const upsert = (item: Item) => {
   const i = state.items.findIndex((x) => x.id === item.id)
-  if (i < 0) { const opt = item.type === "userMessage" ? state.items.findIndex((x) => x.optimistic) : -1
-    if (opt >= 0) { const items = state.items.slice(); items[opt] = { ...item, steer: items[opt]!.steer }; return set({ items }) }
-    return set({ items: [...state.items, item] }) }
+  if (i < 0) {
+    const opt = item.type === "userMessage" ? state.items.findIndex((x) => x.optimistic) : -1
+    if (opt >= 0) {
+      const oldId = state.items[opt]!.id
+      const items = state.items.slice()
+      items[opt] = { ...item, steer: items[opt]!.steer }
+      const nextRecall = state.pendingRecall?.localItemId === oldId
+        ? { ...state.pendingRecall, localItemId: item.id, ...(item.turnId ? { turnId: item.turnId } : {}) }
+        : state.pendingRecall
+      return set({ items, pendingRecall: nextRecall })
+    }
+    return set({ items: [...state.items, item] })
+  }
   const items = state.items.slice(); items[i] = { ...items[i], ...item }; set({ items })
 }
 const appendDelta = (id: string, field: string, delta: string, turnId?: string) => {
@@ -304,6 +335,7 @@ function onEvent(e: GatewayEvent) {
         if (e.status === "interrupted" && !state.stopped.includes(e.turnId)) set({ stopped: [...state.stopped, e.turnId] })
         set({
           turnId: undefined,
+          pendingRecall: undefined,
           ...(e.error
             ? {
                 notice: {
@@ -327,18 +359,28 @@ function onEvent(e: GatewayEvent) {
       break
     }
     case "item.started": case "item.completed":
-      if (mine(e.threadId)) upsert({ ...e.item, turnId: e.turnId })
+      if (mine(e.threadId)) {
+        if (e.item.type !== "userMessage" && state.pendingRecall) set({ pendingRecall: undefined })
+        upsert({ ...e.item, turnId: e.turnId })
+      }
       // 第一条用户消息落盘后线程才有标题，及时刷新，不用等回合结束。
       if (e.type === "item.completed" && e.item.type === "userMessage") void refreshThreads().catch(() => {})
       break
     case "item.delta":
-      if (mine(e.threadId) && state.notice?.retrying) set({ notice: undefined }) // 模型恢复输出，重试提示不再有效
+      if (mine(e.threadId) && (state.notice?.retrying || state.pendingRecall)) {
+        set({ ...(state.notice?.retrying ? { notice: undefined } : {}), ...(state.pendingRecall ? { pendingRecall: undefined } : {}) })
+      }
       if (mine(e.threadId)) appendDelta(e.itemId, e.kind === "text" ? "text" : e.kind === "reasoning" ? "liveReasoning" : e.kind === "plan" ? "planText" : "aggregatedOutput", e.delta, e.turnId); break
     case "decision.recorded": { const cur = state.ledger[e.threadId] ?? []; set({ ledger: { ...state.ledger, [e.threadId]: [...cur.filter((x) => x.id !== e.decision.id), e.decision].sort((a, b) => a.at - b.at) } }); if (!state.readOnlyDemo) void refreshState().catch(() => {}); break }
     case "result.saved": set({ results: [...state.results.filter((r) => !(r.threadId === e.result.threadId && r.path === e.result.path)), e.result] }); break
     case "plan.updated": set({ plans: { ...state.plans, [e.threadId]: { threadId: e.threadId, turnId: e.turnId, explanation: e.explanation, plan: e.plan } } }); break
     case "delivery.missing": if (!state.undelivered.includes(e.turnId)) set({ undelivered: [...state.undelivered, e.turnId] }); break
-    case "interaction.requested": set({ pending: [...state.pending, e.interaction] }); break
+    case "interaction.requested":
+      set({
+        pending: [...state.pending, e.interaction],
+        ...(mine(e.interaction.threadId) && state.pendingRecall ? { pendingRecall: undefined } : {}),
+      })
+      break
     case "interaction.resolved": set({ pending: state.pending.filter((p) => p.id !== e.interactionId) }); break
     case "delivery.created":
       set({ deliveries: [e.delivery, ...state.deliveries] })
@@ -393,7 +435,7 @@ function enterWorkspace(id: string) {
   const clearFallback = () => { if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = undefined } }
   closeEvents()
   drainingThreads.clear()
-  set({ workspaceId: id, connected: true, uploading: [], notice: undefined, usage: emptyUsage(state.usage.epoch + 1), threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration, reportLists: { epoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], preview: undefined, results: [], ledger: {}, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+  set({ workspaceId: id, connected: true, uploading: [], notice: undefined, usage: emptyUsage(state.usage.epoch + 1), threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration, reportLists: { epoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], matrixOpen: false, preview: undefined, results: [], ledger: {}, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
   const reconcileOnReconnect = () => {
     invalidateDictionaries()
     invalidateReportLists()
@@ -427,7 +469,7 @@ function leaveWorkspace() {
   completedTurns.clear()
   saveLastWorkspaceId(null)
   closeEvents(); closeEvents = () => {}; reconcile = false; drainingThreads.clear()
-  set({ workspaceId: undefined, connected: true, uploading: [], threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: filesRequest, reportLists: { epoch: workspaceEpoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], archived: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], preview: undefined, results: [], ledger: {}, compare: [], notice: undefined, panelOpen: false, drawerOpen: false, usage: emptyUsage(state.usage.epoch + 1), workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+  set({ workspaceId: undefined, connected: true, uploading: [], threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: filesRequest, reportLists: { epoch: workspaceEpoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], archived: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], preview: undefined, results: [], ledger: {}, compare: [], notice: undefined, panelOpen: false, drawerOpen: false, matrixOpen: false, usage: emptyUsage(state.usage.epoch + 1), workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
 }
 type ThreadTurns = Awaited<ReturnType<typeof api.readThread>>["turns"]
 type BackendState = Awaited<ReturnType<typeof api.state>>
@@ -488,7 +530,7 @@ export async function openThread(id: string, opts: { quiet?: boolean } = {}) {
   const readSeq = ++threadReadSeq
   const selection = opts.quiet ? threadSelection : ++threadSelection
   const tEpoch = turnEpoch
-  if (!opts.quiet) { turnEpoch++; composerImagesEpoch++; setNow({ threadId: id, pendingThreadProfile: "free", loadingThread: true, items: [], turnId: undefined, composerImages: [], notice: undefined, preview: undefined, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
+  if (!opts.quiet) { turnEpoch++; composerImagesEpoch++; setNow({ threadId: id, pendingThreadProfile: "free", loadingThread: true, items: [], turnId: undefined, pendingRecall: undefined, composerImages: [], notice: undefined, preview: undefined, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
   try {
     const [{ turns }, st] = await Promise.all([api.readThread(ws, id), readState(ws, id)])
     if (!sameWorkspace(ws, epoch) || state.threadId !== id || selection !== threadSelection || readSeq !== threadReadSeq || !st) return
@@ -496,7 +538,7 @@ export async function openThread(id: string, opts: { quiet?: boolean } = {}) {
     set({ ...threadProjection(id, turns, st), ...workflowHealthPatch(st) })
   } catch (e) { if (sameWorkspace(ws, epoch) && selection === threadSelection && readSeq === threadReadSeq) { set({ loadingThread: false }); if (!opts.quiet) fail(e) } }
 }
-export const newThread = (profile: ThreadProfile = "free") => { threadSelection++; threadReadSeq++; turnEpoch++; composerImagesEpoch++; setNow({ threadId: undefined, items: [], turnId: undefined, composerImages: [], notice: undefined, preview: undefined, compare: [], pendingThreadProfile: profile, workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
+export const newThread = (profile: ThreadProfile = "free") => { threadSelection++; threadReadSeq++; turnEpoch++; composerImagesEpoch++; setNow({ threadId: undefined, items: [], turnId: undefined, pendingRecall: undefined, composerImages: [], notice: undefined, preview: undefined, compare: [], pendingThreadProfile: profile, workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
 type ResearchNavigationScope = { workspaceId: string; threadId: string }
 const currentResearch = (from: ResearchNavigationScope) => !state.readOnlyDemo && !isDemoReadOnly() && state.workspaceId === from.workspaceId && state.threadId === from.threadId
 async function openResearchTarget(from: ResearchNavigationScope, workspaceId: string, threadId: string) {
@@ -788,7 +830,7 @@ export async function send(
   text: string,
   mode: TurnMode = state.planMode ? "plan" : "default",
   images?: string[],
-  opts?: { skills?: string[]; mentions?: TurnMentionRef[] },
+  opts?: { skills?: string[]; mentions?: TurnMentionRef[]; rawText?: string; pillSkills?: string[]; hadPlanMode?: boolean },
 ) {
   const ws = state.workspaceId; if (!ws) return
   if (!state.readOnlyDemo && typeof navigator !== "undefined" && navigator.onLine === false && state.health?.provider !== "ollama") {
@@ -829,10 +871,21 @@ export async function send(
   const createdFresh = !initialThreadId
   const prevProfile = state.pendingThreadProfile
   const existingProfile = initialThreadId ? state.threads.find((x) => x.id === initialThreadId)?.profile : undefined
+  const recallImages: ComposerImage[] = (imgs ?? []).map((dataUrl, idx) => ({ id: `recall-${Date.now()}-${idx}`, name: `image-${idx + 1}.png`, dataUrl }))
+  const initialRecall: PendingRecall = {
+    localItemId: local.id,
+    threadId: initialThreadId,
+    createdFresh,
+    prevProfile,
+    text: opts?.rawText !== undefined ? opts.rawText : text,
+    images: recallImages,
+    skills: opts?.pillSkills !== undefined ? opts.pillSkills : explicitSkills,
+    hadPlanMode: Boolean(opts?.hadPlanMode),
+  }
   let createdId: string | undefined
   try {
     // 先把自己的话显示出来，再等后端：新研究要先建线程（第一次还要拉起研究进程），慢的时候也不能让人干等着看不到自己发的内容。
-    set({ items: [...state.items, local], notice: undefined })
+    set({ items: [...state.items, local], notice: undefined, pendingRecall: initialRecall })
     let t = initialThreadId
     let resolvedProfile: ThreadProfile | undefined = existingProfile ?? (createdFresh ? prevProfile : undefined)
     if (!t) {
@@ -841,24 +894,43 @@ export async function send(
       t = created.id
       createdId = t
       resolvedProfile = created.profile ?? profile
-      if (!sameWorkspace(ws, epoch) || threadSelection !== sel || state.threadId !== undefined) {
+      if (recalledLocalIds.has(local.id) || !sameWorkspace(ws, epoch) || threadSelection !== sel || state.threadId !== undefined) {
         void api.archiveThread(ws, createdId).catch(() => {})
         return
       }
       const stubTitle = threadTitleFromPrompt(effectiveText)
       const stub: ThreadSummary = { id: t, title: stubTitle.slice(0, 60) || (imgs ? "图片分析" : "研究"), updatedAt: Date.now(), profile: resolvedProfile }
       const nextThreads = [stub, ...state.threads.filter((x) => x.id !== t)]
-      set({ threadId: t, pendingThreadProfile: "free", threads: nextThreads, threadsByWorkspace: { ...state.threadsByWorkspace, [ws]: nextThreads } })
+      set({
+        threadId: t,
+        pendingThreadProfile: "free",
+        threads: nextThreads,
+        threadsByWorkspace: { ...state.threadsByWorkspace, [ws]: nextThreads },
+        ...(state.pendingRecall?.localItemId === local.id ? { pendingRecall: { ...state.pendingRecall, threadId: t } } : {}),
+      })
     }
     const isManagedThread = resolvedProfile === "managed"
     const effectiveMode: TurnMode = isManagedThread ? "default" : requestedMode
     const { turnId } = await api.startTurn(ws, t, effectiveText, effectiveMode, imgs, (skills || mentions) ? { skills, mentions } : undefined)
     turnEpoch++
+    if (recalledLocalIds.has(local.id)) {
+      void api.interrupt(ws, t, turnId).catch(() => {}).finally(() => {
+        if (createdFresh) void api.archiveThread(ws, t!).catch(() => {})
+      })
+      return
+    }
     const stillInWs = sameWorkspace(ws, epoch)
     const stillFocused = stillInWs && threadSelection === sel && state.threadId === t
     if (stillInWs) {
       if (!completedTurns.has(turnId)) markRunning(t, true)
-      if (stillFocused && !completedTurns.has(turnId)) set({ turnId })
+      if (stillFocused && !completedTurns.has(turnId)) {
+        const alreadyResponded = state.items.some((i) => i.turnId === turnId && i.type !== "userMessage")
+          || state.pending.some((p) => p.threadId === t)
+        const nextRecall = !alreadyResponded && state.pendingRecall && (state.pendingRecall.localItemId === local.id || state.pendingRecall.turnId === turnId)
+          ? { ...state.pendingRecall, threadId: t, turnId }
+          : undefined
+        set({ turnId, pendingRecall: nextRecall })
+      }
       void refreshThreads().catch(() => {})
     }
     const titleSeed = threadTitleFromPrompt(effectiveText)
@@ -872,7 +944,10 @@ export async function send(
     const expectedThread = createdId ?? initialThreadId
     const stillFocused = stillInWs && threadSelection === sel && state.threadId === expectedThread
     if (stillFocused) {
-      const patch: Partial<State> = { items: state.items.filter((i) => i.id !== local.id) }
+      const patch: Partial<State> = {
+        items: state.items.filter((i) => i.id !== local.id),
+        ...(state.pendingRecall?.localItemId === local.id ? { pendingRecall: undefined } : {}),
+      }
       if (createdFresh && createdId && state.threadId === createdId && state.items.every((i) => i.id === local.id)) {
         patch.threadId = undefined
         patch.pendingThreadProfile = prevProfile
@@ -1026,6 +1101,57 @@ async function drainQueuedAfterTurn(ws: string, epoch: number, threadId: string)
   }
 }
 export async function stop() { const { workspaceId: w, threadId: t, turnId } = state; if (w && t && turnId) await api.interrupt(w, t, turnId).catch(fail) }
+/** 首响前无损撤回：停止当前尚未输出任何内容的回合，清理孤立用户气泡，并将文本、图片附件、胶囊技能与方案模式恢复到输入框。 */
+export function recallPendingTurn(): PendingRecall | null {
+  const pr = state.pendingRecall
+  if (!pr) return null
+  if (pr.threadId && pr.threadId !== state.threadId) return null
+  markLocalRecalled(pr.localItemId)
+  const ws = state.workspaceId
+  const activeTid = pr.threadId ?? state.threadId
+  const activeTurn = pr.turnId ?? state.turnId
+  const nextItems = state.items.filter(
+    (i) => i.id !== pr.localItemId && !(pr.turnId && i.turnId === pr.turnId && i.type === "userMessage"),
+  )
+  const resetToHome = pr.createdFresh && nextItems.length === 0
+  if (pr.text) {
+    saveComposerDraft(composerDraftKey(ws, resetToHome ? undefined : activeTid), pr.text)
+  }
+  if (resetToHome) {
+    const restThreads = activeTid ? state.threads.filter((x) => x.id !== activeTid) : state.threads
+    const restRunning = activeTid ? state.runningIds.filter((id) => id !== activeTid) : state.runningIds
+    setNow({
+      threadId: undefined,
+      turnId: undefined,
+      items: [],
+      pendingRecall: undefined,
+      pendingThreadProfile: pr.prevProfile,
+      threads: restThreads,
+      ...(ws ? { threadsByWorkspace: { ...state.threadsByWorkspace, [ws]: restThreads } } : {}),
+      runningIds: restRunning,
+      composerImages: pr.images,
+      composerSkills: pr.skills,
+      planMode: pr.hadPlanMode,
+    })
+    if (ws && activeTid) {
+      ;(activeTurn ? api.interrupt(ws, activeTid, activeTurn).catch(() => {}) : Promise.resolve()).finally(() => {
+        void api.archiveThread(ws, activeTid).catch(() => {})
+      })
+    }
+  } else {
+    setNow({
+      items: nextItems,
+      pendingRecall: undefined,
+      composerImages: pr.images,
+      composerSkills: pr.skills,
+      planMode: pr.hadPlanMode,
+    })
+    if (ws && activeTid && activeTurn) {
+      void api.interrupt(ws, activeTid, activeTurn).catch(fail)
+    }
+  }
+  return pr
+}
 /** 取消等待中的提问卡片：按所属回合向 Gateway 发起停止，清除待答状态且不写入账本；成功后在对话流打印“已取消提问”卡片。 */
 export async function cancelInteraction(i: Pick<Interaction, "threadId" | "turnId"> & { id?: string }) {
   const w = state.workspaceId, turnId = i.turnId || state.turnId
@@ -1277,7 +1403,9 @@ export async function switchThreadModel(threadId: string, patch: ThreadModelSwit
     }
   }
 }
-export const openCanvas = (canvasTab: CanvasTab, preview?: PreviewTarget) => setNow(isWide() ? { panelOpen: true, canvasTab, preview } : { drawerOpen: true, canvasTab, preview })
+export const openCanvas = (canvasTab: CanvasTab, preview?: PreviewTarget) => setNow(isWide() ? { panelOpen: true, canvasTab, preview, matrixOpen: false } : { drawerOpen: true, canvasTab, preview, matrixOpen: false })
+export const setMatrixOpen = (matrixOpen: boolean) => setNow({ matrixOpen })
+export const openEvidenceMatrix = () => setNow(isWide() ? { panelOpen: true, matrixOpen: true, preview: undefined } : { drawerOpen: true, matrixOpen: true, preview: undefined })
 export const setCanvasTab = (canvasTab: CanvasTab) => setNow({ canvasTab, preview: undefined })
 export const toggleCompare = (id: string) => setNow({ compare: state.compare.includes(id) ? state.compare.filter((x) => x !== id) : [...state.compare, id] })
 export const compareOnly = (id: string) => { set({ compare: [id] }); openCanvas("results") }

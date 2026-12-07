@@ -165,7 +165,7 @@ export function createRuntimeIdentityProbe(options: { root: string; homeRoot: st
       if (!stat.isDirectory() || stat.isSymbolicLink()) fail("assets_unavailable")
     }
     const dir = mkdtempSync(path.join(homeRoot, "identity-")); mkdirSync(path.join(dir, "home"), { mode: 0o700 })
-    writeFileSync(path.join(dir, "config.toml"), "[features]\nplugins = false\napps = false\nmemories = false\nmulti_agent = false\nmulti_agent_v2 = false\n[skills.bundled]\nenabled = false\n", { mode: 0o600 })
+    writeFileSync(path.join(dir, "config.toml"), "[agents]\nenabled = false\n[features]\nplugins = false\napps = false\nmemories = false\n[skills.bundled]\nenabled = false\n", { mode: 0o600 })
     return dir
   }
   async function cli(expected: string) {

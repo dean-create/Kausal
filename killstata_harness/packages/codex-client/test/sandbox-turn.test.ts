@@ -16,7 +16,7 @@ describe("模型回合内的沙箱", () => {
     rmSync(base, { recursive: true, force: true })
     for (const p of [inputs, outputs, path.dirname(secret), path.join(home, "home")]) mkdirSync(p, { recursive: true })
     writeFileSync(secret, "TOPSECRET")
-    writeFileSync(path.join(home, "config.toml"), researchProfileToml({ inputs, outputs }).replace("[permissions.research]", `model = "deepseek-chat"\nmodel_provider = "adapter"\napproval_policy = "never"\n[features]\nmulti_agent = false\n[skills.bundled]\nenabled = false\n[model_providers.adapter]\nname = "a"\nbase_url = "http://127.0.0.1:18934/v1"\nenv_key = "KILLSTATA_ADAPTER_TOKEN"\n[permissions.research]`))
+    writeFileSync(path.join(home, "config.toml"), researchProfileToml({ inputs, outputs }).replace("[permissions.research]", `model = "deepseek-chat"\nmodel_provider = "adapter"\napproval_policy = "never"\n[agents]\nenabled = false\n[skills.bundled]\nenabled = false\n[model_providers.adapter]\nname = "a"\nbase_url = "http://127.0.0.1:18934/v1"\nenv_key = "KILLSTATA_ADAPTER_TOKEN"\n[permissions.research]`))
     const upstream: any[] = []
     const adapter = startAdapter({ upstreamBaseURL: "http://fake/v1", port: 18934, apiKey: () => "k", fetchImpl: (async (_u: string, init: any) => {
       const body = JSON.parse(init.body); upstream.push(body)

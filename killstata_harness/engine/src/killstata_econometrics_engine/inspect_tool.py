@@ -325,8 +325,11 @@ def _format_coeff(val: float) -> str:
 
 
 def _svd_summary(mat: np.ndarray, tol_rel: float = 1e-10, *, compute_uv: bool = True) -> tuple[int, float | str | None, np.ndarray, np.ndarray]:
+    mat = np.asarray(mat, dtype=np.float64)
     if mat.size == 0:
         return 0, None, np.array([], dtype=np.float64), np.empty((0, 0), dtype=np.float64)
+    if not np.all(np.isfinite(mat)):
+        mat = np.nan_to_num(mat, nan=0.0, posinf=0.0, neginf=0.0)
     if compute_uv:
         _, s, vt = np.linalg.svd(mat, full_matrices=False)
     else:
@@ -356,7 +359,7 @@ def run_collinearity(args: argparse.Namespace) -> dict[str, Any]:
     if non_numeric:
         raise EngineError("INVALID_ARGUMENT", f"collinearity 仅支持数值列，非数值列：{'、'.join(non_numeric)}")
 
-    arr_all = df[cols].to_numpy(dtype=np.float64)
+    arr_all = df[cols].to_numpy(dtype=np.float64, na_value=np.nan)
     valid_mask = np.all(np.isfinite(arr_all), axis=1)
     x_mat = arr_all[valid_mask]
     rows_total = int(len(df))

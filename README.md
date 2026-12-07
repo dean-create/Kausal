@@ -8,7 +8,7 @@
 
 **简体中文** · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.2.2-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.3-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20.dmg-111827?style=flat-square&logo=apple)](https://github.com/dean-create/Kausal/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-x64%20Offline%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
@@ -87,7 +87,7 @@
 前往 [GitHub Releases](https://github.com/dean-create/Kausal/releases/latest) 下载对应平台安装包：
 
 - **macOS（Apple Silicon `arm64`）**：下载 `Kausal-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 **Kausal** 启动（常驻顶部菜单栏，首次启动自动配置独立 Python 3.12 环境并打开本机工作台）。
-- **Windows（x64 离线完整包）**：下载 `Kausal-win-x64.zip`（内置免安装 Python 3.12 与离线科学计算轮子，无需预装 Python/Node）→ **完整解压**到目录后双击 `Kausal.exe` 或 `start.bat` 启动。
+- **Windows（x64 图形安装向导，推荐）**：下载 `Kausal-Setup-x64.exe`（内置免安装 Python 3.12 与离线科学计算轮子，无需预装 Python/Node）→ 双击按向导自由选择安装到 C 盘/D 盘等任意目录，自动创建桌面快捷方式并支持常规卸载；另提供绿色便携版 `Kausal-win-x64.zip`（完整解压后双击 `Kausal.exe` 或 `start.bat` 启动）。
 
 > 详细安装与校验说明见 [killstata_harness/docs/install.md](killstata_harness/docs/install.md)。
 

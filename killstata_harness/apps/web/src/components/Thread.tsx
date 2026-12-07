@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, BarChart3, FileSpreadsheet, GitCompare, Settings, Sparkles } from "lucide-react"
 import type { SavedResult, TurnTelemetry } from "../../../../packages/contract/src"
+import { api } from "../api"
+import { WEB_BASE_URL } from "../demo-format"
 import { tr, useLang } from "../prefs"
-import { composerDraftKey, dismissNotice, ensureZeroStateWorkspace, newThread, openCanvas, openSettingsTab, retryLast, setDraft, triggerModelPicker, upload, useStore, type Decision } from "../store"
+import { composerDraftKey, dismissNotice, ensureZeroStateWorkspace, newThread, openCanvas, openSettingsTab, refreshHealth, retryLast, setDraft, triggerModelPicker, upload, useStore, type Decision } from "../store"
 import { Composer } from "./Composer"
 import { ResearchModeChip, WorkspaceChip } from "./HomeChips"
 import { Logo } from "./Logo"
@@ -30,7 +32,7 @@ export function Notice() {
     } else if (cat === "insufficient_balance" || cat === "model_unavailable") {
       action = { label: "切换模型", run: () => { triggerModelPicker() } }
       secondaryAction = { label: "模型设置", run: () => { openSettingsTab("model") } }
-    } else if (cat === "auth_failed") {
+    } else if (cat === "auth_failed" || /401|密钥无效|密钥已过期/.test(n.message)) {
       action = { label: "更新密钥", run: () => { openSettingsTab("model") } }
       secondaryAction = { label: "切换模型", run: () => { triggerModelPicker() } }
     } else if (cat === "network_unreachable") {
@@ -82,23 +84,23 @@ function Empty() {
     if (sampleBusy) return
     setSampleBusy(true); setSampleErr(undefined)
     try {
-      const wsId = workspaceId ?? await ensureZeroStateWorkspace(tr(lang, "示例研究", "Sample study"))
+      const wsId = workspaceId ?? await ensureZeroStateWorkspace(tr(lang, "低碳城市试点研究", "Low-carbon pilot study"))
       if (!wsId) return
-      const names = ["synthetic_panel_outcomes.csv", "synthetic_panel_predictors.csv"]
+      const sampleName = "低碳城市试点企业面板.csv"
+      const samplePrompt = "请先体检这份低碳城市试点企业面板数据，再用交错 DID 与双向固定效应评估低碳试点政策对企业绿色专利申请数的影响，完成平行趋势检验并导出论文三线表。"
       const existing = new Set(workspaceId ? inputs.map((i) => i.path) : [])
-      const pending = names.filter((n) => !existing.has(n))
-      if (!pending.length) { openCanvas("data"); return }
-      const files = await Promise.all(pending.map(async (name) => {
-        const res = await fetch(`/demos/synthetic-panel-v1/inputs/${name}`)
+      if (!existing.has(sampleName)) {
+        const res = await fetch(`${WEB_BASE_URL}demos/low-carbon-did-v1/inputs/${encodeURIComponent(sampleName)}`)
         if (!res.ok) throw new Error(tr(lang, "示例数据加载失败", "Failed to load sample dataset"))
-        return new File([await res.blob()], name, { type: "text/csv" })
-      }))
-      await upload(files)
+        const file = new File([await res.blob()], sampleName, { type: "text/csv" })
+        await upload([file])
+      }
       openCanvas("data")
+      setDraft(samplePrompt)
     } catch (e) { setSampleErr(e instanceof Error ? e.message : tr(lang, "示例数据加载失败", "Failed to load sample dataset")) }
     finally { setSampleBusy(false) }
   }
-  const pill = "inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-medium text-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink disabled:opacity-50"
+  const pill = "inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-medium text-soft transition-all duration-100 ease-out hover:border-line-strong hover:bg-hover hover:text-ink active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 motion-reduce:active:scale-100"
   return (
     <div className="thin-scroll flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pt-6 pb-[10vh]">
       <div className="w-full max-w-2xl">
@@ -111,7 +113,7 @@ function Empty() {
         {sampleErr ? <p role="alert" className="mt-2 text-center text-xs text-danger">{sampleErr}</p> : null}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           {!readOnly && health && !health.modelConfigured ? (
-            <button onClick={() => openSettingsTab("model")} className="inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn-soft px-3 py-1.5 text-xs font-medium text-warn transition-colors hover:opacity-90">
+            <button onClick={() => openSettingsTab("model")} className="inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn-soft px-3 py-1.5 text-xs font-medium text-warn transition-all duration-100 ease-out hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100">
               <Settings size={13} aria-hidden /><span>{tr(lang, "配置模型密钥", "Configure model key")}</span>
             </button>
           ) : null}
@@ -153,6 +155,27 @@ export function Thread() {
   const toBottom = (el: HTMLDivElement) => { el.scrollTop = el.scrollHeight; lastScrollTop.current = el.scrollTop }
   const mark = (extraMs = 0) => { touched.current = Math.max(touched.current, Date.now() + extraMs) }
   const [away, setAway] = useState(false)
+  const [switchingFallback, setSwitchingFallback] = useState(false)
+  const [switchFallbackErr, setSwitchFallbackErr] = useState<string>()
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+  const switchToFallback = async () => {
+    const fb = health?.fallbackConfiguredProvider
+    if (!fb || switchingFallback) return
+    setSwitchingFallback(true)
+    setSwitchFallbackErr(undefined)
+    try {
+      await api.saveSettings({ provider: fb.id, model: fb.defaultModel })
+      await refreshHealth()
+    } catch (e) {
+      if (mountedRef.current) setSwitchFallbackErr(e instanceof Error ? e.message : "切换失败")
+    } finally {
+      if (mountedRef.current) setSwitchingFallback(false)
+    }
+  }
   const shown = pending.filter((p) => p.threadId === threadId)
   const waitingHere = shown.length > 0
   const firstQuestionId = shown.find((p) => p.kind === "question")?.id
@@ -280,11 +303,30 @@ export function Thread() {
     <main aria-label="研究对话" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <LiveAnnouncer />
       <h1 className="sr-only">{empty ? "Kausal 研究助手" : "研究对话"}</h1>
-      {!connected ? <div className="bg-warn-soft px-4 py-1.5 text-center text-[13px] text-warn">与本地服务的连接已断开，正在重连</div> : null}
-      {!readOnly && health && !health.modelConfigured ? (
-        <div className="flex items-center justify-center gap-3 bg-warn-soft px-4 py-1.5 text-[13px] text-warn">
-          <span>尚未配置模型密钥</span>
-          <button onClick={() => openSettingsTab("model")} className="flex shrink-0 items-center gap-1 font-medium underline underline-offset-2"><Settings size={13} />去配置</button>
+      {!connected ? (
+        <div className="bg-warn-soft px-4 py-1.5 text-center text-[13px] text-warn">与本地服务的连接已断开，正在重连</div>
+      ) : !readOnly && health && !health.modelConfigured ? (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warn-soft px-4 py-1.5 text-[13px] text-warn">
+          {health.fallbackConfiguredProvider ? (
+            <>
+              <span>当前模型未配密钥，可切换至已配置的 {health.fallbackConfiguredProvider.name}</span>
+              <button
+                type="button"
+                disabled={switchingFallback}
+                onClick={() => void switchToFallback()}
+                className="shrink-0 rounded-md border border-warn/40 bg-card px-2 py-0.5 text-xs font-medium text-ink hover:bg-hover disabled:opacity-50"
+              >
+                {switchingFallback ? "切换中…" : "一键切换"}
+              </button>
+              <button type="button" onClick={() => openSettingsTab("model")} className="flex shrink-0 items-center gap-1 font-medium underline underline-offset-2"><Settings size={13} />去配置</button>
+              {switchFallbackErr ? <span role="alert" className="text-xs text-danger">{switchFallbackErr}</span> : null}
+            </>
+          ) : (
+            <>
+              <span>尚未配置模型密钥</span>
+              <button type="button" onClick={() => openSettingsTab("model")} className="flex shrink-0 items-center gap-1 font-medium underline underline-offset-2"><Settings size={13} />去配置</button>
+            </>
+          )}
         </div>
       ) : null}
       {empty ? <Empty /> : (

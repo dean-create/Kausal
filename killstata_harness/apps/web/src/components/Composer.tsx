@@ -5,7 +5,7 @@ import { api, isDemoReadOnly } from "../api"
 import { useModalFocus } from "../focus"
 import { tidyPaths } from "../hygiene"
 import { tr, usePrefs, type BusySend } from "../prefs"
-import { addComposerSkill, attachImages, clearAttachedImages, clearComposerDraft, clearComposerSkills, compactCurrentThread, composerDraftKey, consumeFileMention, editQueued, enqueueTurn, ensureZeroStateWorkspace, fail, getComposerDraft, getCurrentComposerDraftKey, hasPromptedReadConfirm, importSourceFileForMention, isImageFile, markReadConfirmPrompted, newThread, openCanvas, openSettingsTab, removeAttachedImage, removeComposerSkill, removeInput, removeQueued, requestProjectSelection, restoreAttachedImages, saveComposerDraft, send, sendNextQueuedNow, setCachedSkillsCatalog, setDraft, setPlanMode, steer, steerQueuedNow, stemProjectName, stop, upload, useStore, type QueuedPrompt } from "../store"
+import { addComposerSkill, attachImages, clearAttachedImages, clearComposerDraft, clearComposerSkills, compactCurrentThread, composerDraftKey, consumeFileMention, editQueued, enqueueTurn, ensureZeroStateWorkspace, fail, getComposerDraft, getCurrentComposerDraftKey, hasPromptedReadConfirm, importSourceFileForMention, isImageFile, markReadConfirmPrompted, newThread, openCanvas, openSettingsTab, recallPendingTurn, removeAttachedImage, removeComposerSkill, removeInput, removeQueued, requestProjectSelection, restoreAttachedImages, saveComposerDraft, send, sendNextQueuedNow, setCachedSkillsCatalog, setDraft, setPlanMode, steer, steerQueuedNow, stemProjectName, stop, upload, useStore, type QueuedPrompt } from "../store"
 import { Dialog } from "./Dialog"
 import { ReadConfirm } from "./ReadConfirm"
 import { ContextWindowRing, ModelChip } from "./ModelChip"
@@ -389,6 +389,7 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
   const queued = useStore((s) => (s.threadId ? s.queued[s.threadId] ?? EMPTY_QUEUED : EMPTY_QUEUED))
   const composerImages = useStore((s) => s.composerImages)
   const composerSkills = useStore((s) => s.composerSkills) ?? EMPTY_SKILLS
+  const pendingRecall = useStore((s) => s.pendingRecall)
   const modelConfigured = useStore((s) => s.health?.modelConfigured)
   const uploading = useStore((s) => s.uploading); const draft = useStore((s) => s.draft); const planMode = useStore((s) => s.planMode)
   const isManaged = useStore((s) => (s.threadId ? s.threads.find((t) => t.id === s.threadId)?.profile === "managed" : s.pendingThreadProfile === "managed"))
@@ -484,7 +485,26 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
       setConfirming({ ws: workspaceId, name: next.path })
     }
   }, [workspaceId, inputs, activeConfirming])
-  useEffect(() => { const a = area.current; if (a) { a.style.height = "auto"; a.style.height = Math.min(a.scrollHeight, 240) + "px"; a.style.overflowY = a.scrollHeight > 240 ? "auto" : "hidden" } }, [text]) // 没超过最大高度就不出滚动条（之前单行也会露出一条滚动条）
+  const syncAreaHeight = (a: HTMLTextAreaElement | null) => {
+    if (!a) return
+    a.style.height = "auto"
+    a.style.height = Math.min(a.scrollHeight, 240) + "px"
+    a.style.overflowY = a.scrollHeight > 240 ? "auto" : "hidden"
+  }
+  useEffect(() => { syncAreaHeight(area.current) }, [text]) // 没超过最大高度就不出滚动条（之前单行也会露出一条滚动条）
+  useEffect(() => {
+    const a = area.current
+    if (!a || typeof ResizeObserver === "undefined") return
+    let lastWidth = a.clientWidth
+    const ro = new ResizeObserver(() => {
+      if (a.clientWidth !== lastWidth) {
+        lastWidth = a.clientWidth
+        syncAreaHeight(a)
+      }
+    })
+    ro.observe(a)
+    return () => ro.disconnect()
+  }, [])
   useEffect(() => { if (draft !== undefined) { setText(draft); setCursorPos(draft.length); saveComposerDraft(draftKey, draft); setDraft(undefined); setTimeout(() => { const a = area.current; if (a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length) } }, 0) } }, [draft, draftKey])
   useEffect(() => {
     if (!pendingMention || pendingMention.seq === lastMentionSeqRef.current) return
@@ -661,7 +681,14 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
     if (hadPlanMode && (!running || action === "queue")) setPlanMode(false)
     try {
       const mode = usePlanThisTurn ? "plan" : "default"
-      if (!running) await send(t, mode, imgs, turnOpts)
+      if (!running) {
+        await send(t, mode, imgs, {
+          ...(turnOpts ?? {}),
+          rawText: rawT,
+          pillSkills: prevComposerSkills,
+          hadPlanMode,
+        })
+      }
       else if (action === "queue") await enqueueTurn(t, mode, imgs, turnOpts)
       else await steer(t, imgs)
     } catch {
@@ -869,7 +896,7 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
                   <Pencil size={11} aria-hidden />
                 </button>
                 <button type="button" aria-label={tr(lang, "移除排队内容", "Remove queued message")} onClick={() => removeQueued(threadId, item.id)}
-                  className="grid size-5 shrink-0 place-items-center rounded text-mute hover:bg-hover hover:text-ink">
+                  className="grid size-6 shrink-0 place-items-center rounded text-mute hover:bg-hover hover:text-ink max-lg:min-h-9 max-lg:min-w-9">
                   <X size={12} aria-hidden />
                 </button>
               </li>
@@ -896,7 +923,7 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
                   <AlertTriangle size={11} aria-hidden />{tr(lang, "无法读取", "Unreadable")}
                 </button>
               ) : null}
-              <button type="button" aria-label={`移除数据：${f.path}`} onClick={() => { if (workspaceId) setRemoving({ ws: workspaceId, path: f.path }) }} className="-mr-0.5 shrink-0 rounded text-mute hover:text-ink"><X size={12} /></button>
+              <button type="button" aria-label={`移除数据：${f.path}`} onClick={() => { if (workspaceId) setRemoving({ ws: workspaceId, path: f.path }) }} className="-mr-1.5 -my-1 grid size-6 shrink-0 place-items-center rounded text-mute hover:bg-hover hover:text-ink max-lg:min-h-9 max-lg:min-w-9"><X size={12} aria-hidden /></button>
             </span>
           ))}
           {uploading.map((n, i) => <span key={n + i} className={chip}><LoaderCircle size={13} className="spin shrink-0" /><span className="truncate">{n}</span></span>)}
@@ -1030,6 +1057,26 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
               return
             }
           }
+          if (
+            e.key === "Escape"
+            && !e.nativeEvent.isComposing
+            && !showSlashMenu
+            && !showMentionMenu
+            && !text.trim()
+            && composerImages.length === 0
+            && !!pendingRecall
+            && (!pendingRecall.threadId || pendingRecall.threadId === threadId)
+            && !document.querySelector("[role=dialog], [role=menu], [role=listbox]")
+          ) {
+            e.preventDefault()
+            const recalled = recallPendingTurn()
+            if (recalled) {
+              setText(recalled.text)
+              saveComposerDraft(getCurrentComposerDraftKey(), recalled.text)
+              requestAnimationFrame(() => area.current?.focus())
+            }
+            return
+          }
           if (e.key === "Backspace" && !e.nativeEvent.isComposing && composerSkills.length > 0) {
             const start = e.currentTarget.selectionStart ?? 0
             const end = e.currentTarget.selectionEnd ?? 0
@@ -1061,11 +1108,11 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
         <span className="ml-auto" />
         <ContextWindowRing />
         {!waiting ? <ModelChip /> : null}
-        {running ? <button aria-label={tr(lang, "停止", "Stop")} title={tr(lang, "停止本轮研究", "Stop current run")} onClick={() => void stop()} className="grid size-8 place-items-center rounded-full border border-line text-ink hover:bg-hover"><Square size={11} fill="currentColor" /></button> : null}
+        {running ? <button aria-label={tr(lang, "停止", "Stop")} title={tr(lang, "停止本轮研究", "Stop current run")} onClick={() => void stop()} className="grid size-8 place-items-center rounded-full border border-line text-ink transition-all duration-100 ease-out hover:bg-hover active:scale-[0.98] motion-reduce:active:scale-100"><Square size={11} fill="currentColor" /></button> : null}
         {!running || hasContent ? (
           <button aria-label={sendLabel} title={!ready ? tr(lang, "选择一个项目开始研究", "Select a project to start") : running ? (busySend === "queue" ? tr(lang, "加入待发队列（⌘/Ctrl+Enter 立即补充）", "Add to queue (⌘/Ctrl+Enter to steer now)") : tr(lang, "发送补充（⌘/Ctrl+Enter 排队发送）", "Send follow-up (⌘/Ctrl+Enter to queue)")) : sendLabel}
             disabled={!hasContent || busy || uploading.length > 0 || (running && waiting) || (!running && hasBlockingRead)} onClick={() => void submit()}
-            className="grid size-8 place-items-center rounded-full bg-ink text-bg transition-opacity hover:opacity-85 disabled:opacity-25">
+            className="grid size-8 place-items-center rounded-full bg-ink text-bg transition-all duration-100 ease-out hover:opacity-85 active:scale-[0.98] disabled:opacity-25 disabled:active:scale-100 motion-reduce:active:scale-100">
             {running && busySend === "queue" ? <Clock size={15} /> : <ArrowUp size={17} />}
           </button>
         ) : null}

@@ -1674,8 +1674,11 @@ def _versions() -> dict[str, str]:
 
 def _print_receipt(r: dict[str, Any]) -> None:
     where = f"「{r['sheet']}」" if r.get("sheet") else ""
+    fmt = r.get("format")
+    is_excel = (fmt in EXCEL_FORMATS) if isinstance(fmt, str) and fmt else str(r.get("source") or "").lower().endswith((".xlsx", ".xls", ".xlsm"))
+    confirm_label = "已按用户确认的方式读取" if r["confirmedByUser"] else ("未经用户确认" if is_excel else "按原生格式读取")
     print(f"[读取回执] {r['source']}{where}：{r['rows']} 行 × {r['cols']} 列；表头 {r['headerRows']} 行，尾注 {r['footerRows']} 行，"
-          f"空行 {r['droppedEmptyRows']}；{'已按用户确认的方式读取' if r['confirmedByUser'] else '未经用户确认'}{'（缓存）' if r.get('fromCache') else ''}", file=sys.stderr)
+          f"空行 {r['droppedEmptyRows']}；{confirm_label}{'（缓存）' if r.get('fromCache') else ''}", file=sys.stderr)
     for w in r["warnings"][:20]:
         print(f"  - {w}", file=sys.stderr)
 

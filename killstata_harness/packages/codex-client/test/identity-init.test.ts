@@ -17,12 +17,12 @@ name = "initialization-only canary"
 base_url = "http://127.0.0.1:${canary.port}/v1"
 env_key = "KILLSTATA_INIT_CANARY_TOKEN"
 wire_api = "responses"
+[agents]
+enabled = false
 [features]
 plugins = false
 apps = false
 memories = false
-multi_agent = false
-multi_agent_v2 = false
 [skills.bundled]
 enabled = false
 `, { mode: 0o600 })

@@ -429,7 +429,8 @@ export type GatewayEventBody =
   /** 事件缓冲已不足以补齐：客户端须重新读取线程。 */
   | { type: "resync" }
 export type GatewayEvent = GatewayEventBody & { seq: number }
-export type Health = { ok: true; version: string; provider?: string; model: string; modelName?: string; modelConfigured: boolean; contextWindow?: number | null; reasoningEffort?: ReasoningEffort | null; turnLimits?: TurnLimits }
+export type FallbackConfiguredProvider = { id: string; name: string; defaultModel: string }
+export type Health = { ok: true; version: string; provider?: string; model: string; modelName?: string; modelConfigured: boolean; fallbackConfiguredProvider?: FallbackConfiguredProvider | null; contextWindow?: number | null; reasoningEffort?: ReasoningEffort | null; turnLimits?: TurnLimits }
 
 export type RuntimePackageGroup = "econometrics" | "data" | "document"
 export type RuntimePackageEntry = { name: string; version: string; group: RuntimePackageGroup }

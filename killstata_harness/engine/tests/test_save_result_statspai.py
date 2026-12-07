@@ -320,3 +320,87 @@ def test_save_result_statspai_model_class_sanitized_and_key_stats(tmp_path: Path
     validate_result_record(rec2)
     assert rec2["model_class"] == "HiddenResult"
     assert "key_stats" not in rec2["extra"]
+
+
+def test_save_result_statspai_extended_fallback_and_rejects_invalid(tmp_path: Path) -> None:
+    import pandas as pd
+
+    class _ArimaLikeResult:
+        __module__ = "statspai.timeseries.arima"
+        n = 120
+        params = pd.Series({"ar.L1": 0.62, "ma.L1": -0.24})
+        std_errors = pd.Series({"ar.L1": 0.08, "ma.L1": 0.09})
+        pvalues = pd.Series({"ar.L1": 1e-12, "ma.L1": 0.008})
+
+    rec_ts = save_result(_ArimaLikeResult(), tmp_path / "arima.json")
+    validate_result_record(rec_ts)
+    assert rec_ts["nobs"] == 120
+    assert rec_ts["coefficients"]["names"] == ["ar.L1", "ma.L1"]
+    assert rec_ts["coefficients"]["estimate"] == pytest.approx([0.62, -0.24])
+
+    class _TableOnlyResult:
+        __module__ = "statspai.synth.custom"
+        residuals = [0.1, -0.2, 0.05, 0.15]
+        summary_df = pd.DataFrame(
+            {
+                "term": ["ATT"],
+                "estimate": [1.85],
+                "std_error": [0.42],
+                "p_value": [0.0001],
+            }
+        )
+
+    rec_tbl = save_result(_TableOnlyResult(), tmp_path / "table_only.json")
+    validate_result_record(rec_tbl)
+    assert rec_tbl["nobs"] == 4
+    assert rec_tbl["coefficients"]["names"] == ["ATT"]
+
+    class _EmptyInvalidResult:
+        __module__ = "statspai.broken.empty"
+        params = {"x": float("nan"), "flag": True}
+
+    with pytest.raises(EngineError):
+        save_result(_EmptyInvalidResult(), tmp_path / "invalid.json")
+
+    class _SparseIndexedResult:
+        __module__ = "statspai.misc.sparse"
+        n = 50
+        params = {"bad": float("nan"), "ok": 2.5}
+        std_errors = [999.0, 0.25]
+        pvalues = [1.0, 0.001]
+
+    rec_sparse = save_result(_SparseIndexedResult(), tmp_path / "sparse.json")
+    validate_result_record(rec_sparse)
+    assert rec_sparse["coefficients"]["names"] == ["ok"]
+    assert rec_sparse["coefficients"]["estimate"] == pytest.approx([2.5])
+    assert rec_sparse["coefficients"]["std_error"] == pytest.approx([0.25])
+    assert rec_sparse["coefficients"]["p"] == pytest.approx([0.001])
+
+
+def test_svd_summary_handles_object_dtype_and_dta_receipt(capsys: pytest.CaptureFixture[str]) -> None:
+    import numpy as np
+    from killstata_econometrics_engine.inspect_tool import _svd_summary
+    from killstata_econometrics_engine.tables import _print_receipt
+
+    obj_mat = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]], dtype=object)
+    rank, cond, _, _ = _svd_summary(obj_mat)
+    assert rank == 2
+    assert isinstance(cond, float) and cond > 0
+
+    _print_receipt({
+        "source": "sample.dta",
+        "sheet": None,
+        "rows": 100,
+        "cols": 5,
+        "headerRows": 0,
+        "footerRows": 0,
+        "droppedEmptyRows": 0,
+        "confirmedByUser": False,
+        "fromCache": True,
+        "warnings": [],
+    })
+    err_out = capsys.readouterr().err
+    assert "按原生格式读取" in err_out
+    assert "未经用户确认" not in err_out
+
+

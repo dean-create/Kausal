@@ -25,7 +25,7 @@ const canvas = page.locator("aside[aria-label=交付与文件]")
 await canvas.waitFor()
 const deliveryCard = () => canvas.locator("article", { hasText: "基准回归（界面演示）" }).first()
 await deliveryCard().waitFor()
-check("显示“脚本重放已复现”徽章", (await deliveryCard().getByText("脚本重放已复现", { exact: true }).count()) === 1)
+check("显示“干净重放已复现”徽章", (await deliveryCard().getByText("干净重放已复现", { exact: true }).count()) === 1)
 const expandDetails = async () => {
   const details = deliveryCard().locator("details").first()
   if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {

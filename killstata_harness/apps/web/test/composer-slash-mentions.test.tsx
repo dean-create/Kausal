@@ -428,6 +428,9 @@ describe("Composer 斜杠胶囊、@ 文件夹钻取与未载入数据表联动",
         {
           skills: ["did"],
           mentions: [{ name: "did.xlsx", path: "did.xlsx", kind: "file", scope: "inputs" }],
+          rawText: "请分析 @did.xlsx",
+          pillSkills: ["did"],
+          hadPlanMode: false,
         },
       )
     } finally {

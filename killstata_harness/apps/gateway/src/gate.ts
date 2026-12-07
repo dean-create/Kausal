@@ -10,6 +10,8 @@ export const gateDir = (w: WorkspacePaths) => path.join(w.codexHome, "gate")
 /** 环境变量只给测试与运维用：换 Hook 脚本、改超时、整体关闭（关闭后退回“只标记”）。 */
 const hookScript = () =>
   process.env.KAUSAL_GATE_HOOK_SCRIPT ?? process.env.KILLSTATA_GATE_HOOK_SCRIPT ?? path.join(harnessRoot, "apps/gateway/hooks/delivery-gate.ts")
+const pretoolHookScript = () =>
+  process.env.KAUSAL_PRETOOL_HOOK_SCRIPT ?? process.env.KILLSTATA_PRETOOL_HOOK_SCRIPT ?? path.join(harnessRoot, "apps/gateway/hooks/pretool-guard.ts")
 export const gateEnabled = () => (process.env.KAUSAL_GATE ?? process.env.KILLSTATA_GATE) !== "off"
 const hookTimeout = () => Number(process.env.KAUSAL_GATE_TIMEOUT_SEC ?? process.env.KILLSTATA_GATE_TIMEOUT_SEC) || HOOK_TIMEOUT_SEC
 export function quoteHookArg(s: string, platform: NodeJS.Platform = process.platform): string {
@@ -24,6 +26,12 @@ export const hookCommandFor = (
   script = hookScript(),
 ) => `${quoteHookArg(execPath, platform)} ${quoteHookArg(script, platform)} ${quoteHookArg(gateDir(w), platform)}`
 export const hookCommand = (w: WorkspacePaths) => hookCommandFor(w)
+export const pretoolHookCommandFor = (
+  platform: NodeJS.Platform = process.platform,
+  execPath = process.execPath,
+  script = pretoolHookScript(),
+) => `${quoteHookArg(execPath, platform)} ${quoteHookArg(script, platform)}`
+export const pretoolHookCommand = () => pretoolHookCommandFor()
 export const HOOK_TIMEOUT_SEC = 10
 
 
@@ -31,21 +39,39 @@ export function writeHooks(w: WorkspacePaths) {
   mkdirSync(gateDir(w), { recursive: true, mode: 0o700 })
   const file = path.join(w.codexHome, "hooks.json")
   if (!gateEnabled()) { rmSync(file, { force: true }); return }
-  writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: hookCommand(w), timeout: hookTimeout() }] }] } }))
+  const hooks: Record<string, unknown> = {
+    Stop: [{ hooks: [{ type: "command", command: hookCommand(w), timeout: hookTimeout() }] }],
+  }
+  if (existsSync(pretoolHookScript())) {
+    hooks.PreToolUse = [{ matcher: "Bash", hooks: [{ type: "command", command: pretoolHookCommand(), timeout: hookTimeout() }] }]
+  }
+  writeFileSync(file, JSON.stringify({ hooks }))
 }
 
 /**
- * Codex 只运行已信任的用户 Hook（未信任时静默不运行）。这里只信任我们自己刚写入的那一条：
+ * Codex 只运行已信任的用户 Hook（未信任时静默不运行）。这里只信任我们自己刚写入的 Stop 与 PreToolUse 条目：
  * 通过 hooks/list 取得 key 与当前哈希，再用 config/batchWrite 写入 hooks.state。返回闸门是否已生效。
  */
 export async function trustOwnHook(rpc: CodexRpc, w: WorkspacePaths): Promise<boolean> {
   const list = await rpc.request("hooks/list", { cwds: [w.outputs] })
-  const ours = (list.data?.[0]?.hooks ?? []).filter((h: any) => h.eventName === "stop" && h.command === hookCommand(w) && sameFile(h.sourcePath, path.join(w.codexHome, "hooks.json")))
-  if (ours.length !== 1) return false
-  const h = ours[0]
-  if (h.trustStatus !== "trusted") await rpc.request("config/batchWrite", { edits: [{ keyPath: "hooks.state", value: { [h.key]: { trusted_hash: h.currentHash } }, mergeStrategy: "upsert" }] })
+  const hooksFile = path.join(w.codexHome, "hooks.json")
+  const allHooks = list.data?.[0]?.hooks ?? []
+  const stopMatches = allHooks.filter((h: any) => h.eventName === "stop" && h.command === hookCommand(w) && sameFile(h.sourcePath, hooksFile))
+  if (stopMatches.length !== 1) return false
+  const expected: any[] = [stopMatches[0]]
+  if (existsSync(pretoolHookScript())) {
+    const preMatches = allHooks.filter((h: any) => h.eventName === "preToolUse" && h.command === pretoolHookCommand() && sameFile(h.sourcePath, hooksFile))
+    if (preMatches.length !== 1) return false
+    expected.push(preMatches[0])
+  }
+  const toTrust = expected.filter((h: any) => h.trustStatus !== "trusted")
+  if (toTrust.length) {
+    const statePatch = Object.fromEntries(toTrust.map((h: any) => [h.key, { trusted_hash: h.currentHash }]))
+    await rpc.request("config/batchWrite", { edits: [{ keyPath: "hooks.state", value: statePatch, mergeStrategy: "upsert" }] })
+  }
   const after = await rpc.request("hooks/list", { cwds: [w.outputs] })
-  return (after.data?.[0]?.hooks ?? []).some((x: any) => x.key === h.key && x.trustStatus === "trusted" && x.enabled)
+  const afterHooks = after.data?.[0]?.hooks ?? []
+  return expected.every((h: any) => afterHooks.some((x: any) => x.key === h.key && x.trustStatus === "trusted" && x.enabled))
 }
 
 /** macOS 的临时目录经符号链接（/var → /private/var），Codex 报告的是真实路径，要按真实路径比较。 */

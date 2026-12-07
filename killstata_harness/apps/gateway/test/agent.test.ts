@@ -326,6 +326,53 @@ describe("提示文字改写（Codex 英文提示 → 用户可读的中文）",
     const c431 = classifyNotice(`模型服务返回 431：${scnet431}`, true, { provider: "scnet", model: "GLM-5.3-Flash" })
     expect(c431!.meta.category).toBe("insufficient_balance")
     expect(c431!.message).not.toContain('{"error"')
+
+    const { isLightweightChatTurn } = await import("../src/worker")
+    const baseInput = {
+      text: "你好啊",
+      profile: "free" as const,
+      mode: "default" as const,
+      hasImages: false,
+      hasMentions: false,
+      hasExplicitSkills: false,
+      isGrillMe: false,
+      asksQuestionCard: false,
+      hasInputFiles: false,
+      hasSourceFiles: false,
+    }
+    expect(isLightweightChatTurn(baseInput)).toBe(true)
+    expect(isLightweightChatTurn({ ...baseInput, text: "什么是交错 DID 平行趋势检验？" })).toBe(true)
+    expect(isLightweightChatTurn({ ...baseInput, hasInputFiles: true })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, hasSourceFiles: true })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, hasExistingResearchState: true })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, profile: "managed" })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, mode: "plan" })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, hasImages: true })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, hasMentions: true })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, hasExplicitSkills: true })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, isGrillMe: true })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, asksQuestionCard: true })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, text: "帮我跑回归分析 did.xlsx" })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, text: "请分析一下这份数据并导出三线表" })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, text: "a".repeat(121) })).toBe(false)
+    expect(isLightweightChatTurn({ ...baseInput, text: "   " })).toBe(false)
+
+    const { normalizeUserInputQuestions } = await import("../src/worker")
+    const normalized = normalizeUserInputQuestions([{
+      id: "q_energy",
+      header: "能耗口径",
+      question: "能耗用哪个定义？",
+      options: [
+        { label: "ln(折算成统一标准煤)（推荐）", description: "总能耗" },
+        { label: "ln(能耗强度 E/Y)（推荐）", description: "单位产出能耗" },
+        { label: "两者同时入模 (Recommended)", description: "并列" },
+      ],
+    }])
+    expect(normalized[0]!.options.map((o) => o.label)).toEqual([
+      "ln(折算成统一标准煤)（推荐）",
+      "ln(能耗强度 E/Y)",
+      "两者同时入模",
+    ])
   })
 
   test("上游一直返回 500：没有开发期警告、重试提示与最终错误都是中文，回合以 failed 结束", async () => {

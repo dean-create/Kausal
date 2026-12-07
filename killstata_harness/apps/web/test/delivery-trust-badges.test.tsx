@@ -128,10 +128,10 @@ describe("极简来源凭证标签（managed / script_reproduced / 旧交付）"
     const script = makeDelivery({ provenance: "script_reproduced" })
     const legacy = makeDelivery({ provenance: undefined })
 
-    expect(deliveryReproBadge(managed, "zh").label).toBe("受管零 Shell 已复现")
+    expect(deliveryReproBadge(managed, "zh").label).toBe("受管已复现")
     expect(deliveryReproBadge(managed, "en").label).toBe("Managed · Reproduced")
-    expect(deliveryReproBadge(script, "zh").label).toBe("脚本重放已复现")
-    expect(deliveryReproBadge(script, "en").label).toBe("Script · Reproduced")
+    expect(deliveryReproBadge(script, "zh").label).toBe("干净重放已复现")
+    expect(deliveryReproBadge(script, "en").label).toBe("Clean replay · Reproduced")
     expect(deliveryReproBadge(legacy, "zh").label).toBe("已复现")
     expect(deliveryReproBadge(legacy, "en").label).toBe("Reproduced")
 
@@ -140,28 +140,28 @@ describe("极简来源凭证标签（managed / script_reproduced / 旧交付）"
       for (const provenance of ["managed", "script_reproduced", undefined] as const) {
         const d = makeDelivery({ provenance, reproduction: { ...makeDelivery().reproduction, status } })
         const zh = deliveryReproBadge(d, "zh").label
-        expect(zh).not.toContain("受管零 Shell")
-        expect(zh).not.toContain("脚本重放")
+        expect(zh).not.toContain("受管已复现")
+        expect(zh).not.toContain("干净重放")
         expect(zh).not.toBe("已复现")
       }
     }
   })
 
-  test("DeliverySummaryCard 与 DeliveryPanelCard 正确展示受管、脚本重放与旧交付标签（中/英）", () => {
+  test("DeliverySummaryCard 与 DeliveryPanelCard 正确展示受管、干净重放与旧交付标签（中/英）", () => {
     mockLang("zh")
     const managedHtml = renderToStaticMarkup(createElement(DeliverySummaryCard, { delivery: makeDelivery({ provenance: "managed" }) }))
-    expect(managedHtml).toContain("受管零 Shell 已复现")
+    expect(managedHtml).toContain("受管已复现")
 
     const scriptHtml = renderToStaticMarkup(createElement(DeliverySummaryCard, { delivery: makeDelivery({ provenance: "script_reproduced" }) }))
-    expect(scriptHtml).toContain("脚本重放已复现")
+    expect(scriptHtml).toContain("干净重放已复现")
 
     const legacyHtml = renderToStaticMarkup(createElement(DeliverySummaryCard, { delivery: makeDelivery() }))
     expect(legacyHtml).toContain(">已复现<")
-    expect(legacyHtml).not.toContain("受管零 Shell")
-    expect(legacyHtml).not.toContain("脚本重放")
+    expect(legacyHtml).not.toContain("受管已复现")
+    expect(legacyHtml).not.toContain("干净重放")
 
     const panelScriptHtml = renderToStaticMarkup(createElement(DeliveryPanelCard, { ws: "ws-1", d: makeDelivery({ provenance: "script_reproduced" }), staticView: true }))
-    expect(panelScriptHtml).toContain("脚本重放已复现")
+    expect(panelScriptHtml).toContain("干净重放已复现")
 
     // 英文模式
     restores.pop()?.()
@@ -169,7 +169,7 @@ describe("极简来源凭证标签（managed / script_reproduced / 旧交付）"
     const enManaged = renderToStaticMarkup(createElement(DeliverySummaryCard, { delivery: makeDelivery({ provenance: "managed" }) }))
     const enScript = renderToStaticMarkup(createElement(DeliveryPanelCard, { ws: "ws-1", d: makeDelivery({ provenance: "script_reproduced" }), staticView: true }))
     expect(enManaged).toContain("Managed · Reproduced")
-    expect(enScript).toContain("Script · Reproduced")
+    expect(enScript).toContain("Clean replay · Reproduced")
   })
 
   test("ResultCard 与 ResultsCompare 按当前研究归属交付展示凭证与跨库复算徽标，且严格隔离其他研究", () => {
@@ -188,12 +188,12 @@ describe("极简来源凭证标签（managed / script_reproduced / 旧交付）"
     mockStore({ deliveries: [verifiedManaged], results: [sampleResult] })
 
     const cardHtml = renderToStaticMarkup(createElement(ResultCard, { r: sampleResult }))
-    expect(cardHtml).toContain("受管零 Shell 已复现")
+    expect(cardHtml).toContain("受管已复现")
     expect(cardHtml).toContain("跨库独立复算一致")
     expect(cardHtml).toContain("max abs diff &lt; 1e-10")
 
     const compareHtml = renderToStaticMarkup(createElement(ResultsCompare))
-    expect(compareHtml).toContain("受管零 Shell 已复现")
+    expect(compareHtml).toContain("受管已复现")
     expect(compareHtml).toContain("跨库独立复算一致")
 
     // 其他研究的已核验交付绝不能泄露到当前研究结果卡
@@ -205,9 +205,9 @@ describe("极简来源凭证标签（managed / script_reproduced / 旧交付）"
     const isolatedCard = renderToStaticMarkup(createElement(ResultCard, { r: sampleResult }))
     const isolatedCompare = renderToStaticMarkup(createElement(ResultsCompare))
     expect(isolatedCard).toContain("过程结果")
-    expect(isolatedCard).not.toContain("受管零 Shell 已复现")
+    expect(isolatedCard).not.toContain("受管已复现")
     expect(isolatedCard).not.toContain("跨库独立复算一致")
-    expect(isolatedCompare).not.toContain("受管零 Shell 已复现")
+    expect(isolatedCompare).not.toContain("受管已复现")
     expect(isolatedCompare).not.toContain("跨库独立复算一致")
   })
 })
@@ -263,7 +263,7 @@ describe("极简独立复算徽标（零噪音原则）", () => {
     expect(renderToStaticMarkup(createElement(CrossCheckBadge, { delivery: undefined }))).toBe("")
 
     const summaryHtml = renderToStaticMarkup(createElement(DeliverySummaryCard, { delivery: unverified }))
-    expect(summaryHtml).toContain("脚本重放已复现")
+    expect(summaryHtml).toContain("干净重放已复现")
     for (const noise of ["跨库独立复算一致", "Cross-checked", "未核验", "待核验", "独立复算", "手动核验", "不应展示"]) {
       expect(summaryHtml).not.toContain(noise)
     }
@@ -272,7 +272,7 @@ describe("极简独立复算徽标（零噪音原则）", () => {
     const resultHtml = renderToStaticMarkup(createElement(ResultCard, { r: sampleResult }))
     const compareHtml = renderToStaticMarkup(createElement(ResultsCompare))
     for (const html of [resultHtml, compareHtml]) {
-      expect(html).toContain("脚本重放已复现")
+      expect(html).toContain("干净重放已复现")
       for (const noise of ["跨库独立复算一致", "Cross-checked", "未核验", "待核验", "独立复算"]) {
         expect(html).not.toContain(noise)
       }
@@ -281,7 +281,7 @@ describe("极简独立复算徽标（零噪音原则）", () => {
     // DeliveryPanelCard 头部徽标区亦不得渲染未核验/待核验噪音
     const panelHtml = renderToStaticMarkup(createElement(DeliveryPanelCard, { ws: "ws-1", d: unverified, staticView: true }))
     const headerHtml = panelHtml.slice(0, panelHtml.indexOf("<details"))
-    expect(headerHtml).toContain("脚本重放已复现")
+    expect(headerHtml).toContain("干净重放已复现")
     for (const noise of ["跨库独立复算一致", "Cross-checked", "未核验", "待核验", "独立复算"]) {
       expect(headerHtml).not.toContain(noise)
     }
@@ -524,7 +524,7 @@ describe("双轨复现包下载入口统一（不重复按钮 + 正确路由）"
   test("DeliveryProvenanceBadge 独立渲染兜底安全", () => {
     mockLang("zh")
     const html = renderToStaticMarkup(createElement(DeliveryProvenanceBadge, { delivery: makeDelivery({ provenance: "managed" }) }))
-    expect(html).toContain("受管零 Shell 已复现")
+    expect(html).toContain("受管已复现")
   })
 
   test("同交付内非主结果卡片不错误展示「跨库独立复算一致」徽标", () => {
@@ -545,7 +545,7 @@ describe("双轨复现包下载入口统一（不重复按钮 + 正确路由）"
     })
     mockStore({ deliveries: [del], results: [mainRes, auxRes] })
     const html = renderToStaticMarkup(createElement(ResultCard, { r: auxRes }))
-    expect(html).toContain("脚本重放已复现")
+    expect(html).toContain("干净重放已复现")
     expect(html).not.toContain("跨库独立复算一致")
     const mainHtml = renderToStaticMarkup(createElement(ResultCard, { r: mainRes }))
     expect(mainHtml).toContain("跨库独立复算一致")

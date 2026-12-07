@@ -5,7 +5,7 @@ import type { DataProfileSuspicionCode } from "../../../../packages/contract/src
 import { api } from "../api"
 import { watchDataProfile } from "../data-profile"
 import { tidyPaths } from "../hygiene"
-import { isCurrentFilesGeneration, refreshFiles, setPreview, useStore } from "../store"
+import { closeDrawer, isCurrentFilesGeneration, refreshFiles, setDraft, setPreview, useStore } from "../store"
 import { ReadConfirm } from "./ReadConfirm"
 import { DataDictionary } from "./DataDictionary"
 import { previewKind } from "./Preview"
@@ -31,8 +31,8 @@ const suspicionMessages: Record<DataProfileSuspicionCode, string> = {
 const kinds: Record<DataProfileColumn["logicalType"], string> = { numeric: "数值", text: "文本", date: "日期", bool: "布尔", other: "其他" }
 const action = "rounded-md border border-line px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-hover disabled:opacity-50"
 
-function Counts({ values }: { values: [string, number | string | null | undefined][] }) {
-  return <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs leading-relaxed">{values.map(([label, count]) => <div key={label} className="min-w-0"><dt className="text-mute">{label}</dt><dd className="num break-words text-soft">{typeof count === "string" ? text(count) : number(count)}</dd></div>)}</dl>
+function Counts({ values, cols = 2 }: { values: [string, number | string | null | undefined][]; cols?: 2 | 3 }) {
+  return <dl className={`grid gap-x-3 gap-y-1 text-xs leading-relaxed ${cols === 3 ? "grid-cols-3" : "grid-cols-2"}`}>{values.map(([label, count]) => <div key={label} className="min-w-0"><dt className="text-mute">{label}</dt><dd className="num break-words text-soft">{typeof count === "string" ? text(count) : number(count)}</dd></div>)}</dl>
 }
 function Column({ column: c }: { column: DataProfileColumn }) {
   const diag = c.readDiagnostics, summary = c.numeric
@@ -92,12 +92,12 @@ function Column({ column: c }: { column: DataProfileColumn }) {
 function ReadSummary({ profile: p, onConfirm }: { profile: DataProfileProjection; onConfirm?: () => void }) {
   const spec = p.effectiveReadSpec, markers = Array.isArray(spec.naMarkers) ? spec.naMarkers.filter((v): v is string => typeof v === "string") : undefined
   const versionTitle = `文件版本 ${p.inputSHA256.slice(0, 12)} · 读法版本 ${p.readSpecHash.slice(0, 12)}`
-  return <details className="group rounded-lg border border-line bg-card p-2.5 text-xs leading-relaxed text-soft">
+  return <details className="group py-2.5 text-xs leading-relaxed text-soft">
     <summary title={versionTitle} className="flex cursor-pointer list-none items-center gap-1.5 font-medium [&::-webkit-details-marker]:hidden">
       <ChevronRight size={13} aria-hidden className="shrink-0 text-mute transition-transform group-open:rotate-90" />
       <span>当前读取方式</span>
     </summary>
-    <div className="mt-1.5 space-y-1">
+    <div className="mt-1.5 space-y-1 pl-4">
       <p title={versionTitle}>{p.readDiagnostics.confirmedByUser ? "读取方式已由你确认" : "读取方式未由你确认，当前使用实际默认设置"}</p>
       {typeof spec.sheet === "string" ? <p className="break-all">工作表：{text(spec.sheet)}</p> : null}
       <p>表头 {typeof spec.headerRows === "number" ? number(spec.headerRows) : "未知"} 行；末尾注释 {typeof spec.footerRows === "number" ? number(spec.footerRows) : "未知"} 行</p>
@@ -110,13 +110,16 @@ function ReadSummary({ profile: p, onConfirm }: { profile: DataProfileProjection
 }
 
 /** 纯视图供实际卡片与状态画廊共用；不发请求，不确认变量语义。 */
-export function DataProfileView({ state, onRetry, onConfirm, columnNames, selectedColumn = "", onColumnChange }: {
+export function DataProfileView({ state, onRetry, onConfirm, columnNames, selectedColumn = "", onColumnChange, section = "all", fileName, onAskAi }: {
   state: DataProfileViewState; onRetry?: () => void; onConfirm?: () => void
   columnNames?: string[]; selectedColumn?: string; onColumnChange?: (column: string) => void
+  section?: "all" | "summary" | "columns"; fileName?: string; onAskAi?: (prompt: string) => void
 }) {
   const [expandedCols, setExpandedCols] = useState(false)
+  const [colQuery, setColQuery] = useState("")
+  const [onlyMissing, setOnlyMissing] = useState(false)
   const profileKey = state.kind === "ready" ? `${state.response.profile.inputSHA256}:${state.response.profile.readSpecHash}:${selectedColumn}` : ""
-  useEffect(() => { setExpandedCols(false) }, [profileKey])
+  useEffect(() => { setExpandedCols(false); setColQuery(""); setOnlyMissing(false) }, [profileKey])
   if (state.kind === "pending") return <p role="status" className="flex items-center gap-1.5 text-xs text-soft"><LoaderCircle size={13} className="spin shrink-0" aria-hidden />正在生成数据画像…</p>
   if (state.kind === "demo") return <p className="text-xs leading-relaxed text-mute">录制演示只供查看，请使用自己的模型入口查看本地数据画像。</p>
   if (state.kind === "unsupported") return <p className="text-xs leading-relaxed text-mute">暂不支持这种格式的数据画像；文件仍可用于研究。</p>
@@ -124,73 +127,199 @@ export function DataProfileView({ state, onRetry, onConfirm, columnNames, select
   if (state.kind === "failed") return <div className="space-y-2"><p role="alert" className="break-words text-xs text-danger">{text(state.message)}</p>{onRetry ? <button className={action} onClick={onRetry}>重试</button> : null}</div>
   const p = state.response.profile, scope = p.scope
   const allCols = p.columns ?? []
-  const visibleCols = expandedCols || selectedColumn ? allCols : allCols.slice(0, 20)
-  const remainingCols = allCols.length - visibleCols.length
+  const missingColCount = allCols.filter((c) => typeof c.missing === "number" && c.missing > 0).length
+  const suspicionCount = p.suspicions?.length ?? 0
+  const trimmedQuery = colQuery.trim().toLowerCase()
+  const isFilteringCols = Boolean(trimmedQuery) || onlyMissing
+  const filteredCols = isFilteringCols
+    ? allCols.filter((c) => {
+        if (onlyMissing && !(typeof c.missing === "number" && c.missing > 0)) return false
+        if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery)) return false
+        return true
+      })
+    : allCols
+  const visibleCols = expandedCols || selectedColumn || isFilteringCols ? filteredCols : filteredCols.slice(0, 20)
+  const remainingCols = filteredCols.length - visibleCols.length
   const varLabelCount = p.variableLabels ? Object.keys(p.variableLabels).length : 0
+  const showSummary = section === "all" || section === "summary"
+  const showColumns = section === "all" || section === "columns"
+  const fileLabel = fileName ? `「${text(fileName)}」` : "该数据文件"
+  const askBtnCls = "shrink-0 rounded-md border border-warn/40 bg-card px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-hover"
+  const suspicionsBlock = p.suspicions?.length ? (() => {
+    const grouped: { code: DataProfileSuspicionCode; columns: string[] }[] = []
+    const byCode = new Map<DataProfileSuspicionCode, { code: DataProfileSuspicionCode; columns: string[] }>()
+    for (const s of p.suspicions) {
+      let g = byCode.get(s.code)
+      if (!g) {
+        g = { code: s.code, columns: [] }
+        byCode.set(s.code, g)
+        grouped.push(g)
+      }
+      const colName = text(s.column)
+      if (!g.columns.includes(colName)) g.columns.push(colName)
+    }
+    return (
+      <section aria-label="待核对线索" className="space-y-1.5 rounded-lg bg-warn-soft p-2.5 text-xs leading-relaxed text-warn">
+        <h4 className="font-semibold">待核对线索（{number(p.suspicions.length)}）</h4>
+        {grouped.map((g) => {
+          const askPrompt = `请核查${fileLabel}中 ${g.columns.join("、")} 列出现的「${suspicionMessages[g.code].replace(/。$/, "")}」情况，检查具体异常样本并给出稳健处理建议。`
+          return (
+            <div key={g.code} className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                {g.columns.length <= 2 ? (
+                  <p className="break-words">{g.columns.join("、")}：{suspicionMessages[g.code]}</p>
+                ) : (
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none items-start gap-1 break-words [&::-webkit-details-marker]:hidden">
+                      <ChevronRight size={13} aria-hidden className="mt-0.5 shrink-0 transition-transform group-open:rotate-90" />
+                      <span>{suspicionMessages[g.code]}（共 {g.columns.length} 列：{g.columns.slice(0, 3).join("、")} 等）</span>
+                    </summary>
+                    <p className="mt-1 pl-4 break-words text-warn/90">涉及列：{g.columns.join("、")}</p>
+                  </details>
+                )}
+              </div>
+              {onAskAi ? (
+                <button type="button" onClick={() => onAskAi(askPrompt)} className={askBtnCls}>
+                  让 AI 核查
+                </button>
+              ) : null}
+            </div>
+          )
+        })}
+      </section>
+    )
+  })() : null
+
   return <div className="min-w-0 space-y-2.5 text-[13px]">
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-card px-3 py-2">
-      <span className="num font-semibold text-ink">{number(p.table.rows)} 行 × {number(p.table.columns)} 列</span>
-      <span className={`text-xs ${scope.kind === "sample" ? "font-medium text-warn" : "text-soft"}`}>{scope.kind === "full" ? `全量统计：${number(scope.observedRows)} 行` : `抽样统计：${number(scope.observedRows)} / ${number(scope.populationRows)} 行`}</span>
-    </div>
-    {(p.format || p.encoding || p.duckdbBacked || p.hasValueLabels || varLabelCount > 0) ? (
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-        {p.format ? <span className="rounded-full border border-line bg-card px-2 py-px text-soft">{p.format.toUpperCase()}</span> : null}
-        {p.encoding ? <span className="rounded-full border border-line bg-card px-2 py-px font-mono text-soft">编码 {p.encoding}</span> : null}
-        {p.duckdbBacked ? <span className="rounded-full border border-accent/35 bg-accent-soft px-2 py-px font-medium text-accent">DuckDB 大表</span> : null}
-        {p.hasValueLabels ? <span className="rounded-full border border-ok/35 bg-ok-soft px-2 py-px font-medium text-ok">含值标签</span> : null}
-        {varLabelCount > 0 ? <span className="rounded-full border border-line bg-card px-2 py-px text-soft">变量标签 {number(varLabelCount)} 项</span> : null}
+    {showSummary ? (
+      <div className="divide-y divide-line">
+        <div className="space-y-1.5 pb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="num font-semibold text-ink">{number(p.table.rows)} 行 × {number(p.table.columns)} 列</span>
+            <span className={`text-xs ${scope.kind === "sample" ? "font-medium text-warn" : "text-soft"}`}>{scope.kind === "full" ? `全量统计：${number(scope.observedRows)} 行` : `抽样统计：${number(scope.observedRows)} / ${number(scope.populationRows)} 行`}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px]">
+            <span className={missingColCount > 0 ? "num font-medium text-warn" : "text-mute"}>
+              {missingColCount > 0 ? `含缺失列 ${number(missingColCount)}` : "无缺失列"}
+            </span>
+            <span aria-hidden className="text-mute">·</span>
+            <span className={suspicionCount > 0 ? "num font-medium text-warn" : "text-mute"}>
+              {suspicionCount > 0 ? `待核对疑点 ${number(suspicionCount)}` : "无待核对疑点"}
+            </span>
+          </div>
+          {(p.format || p.encoding || p.duckdbBacked || p.hasValueLabels || varLabelCount > 0) ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+              {p.format ? <span className="rounded-full border border-line bg-sunk px-2 py-px text-soft">{p.format.toUpperCase()}</span> : null}
+              {p.encoding ? <span className="rounded-full border border-line bg-sunk px-2 py-px font-mono text-soft">编码 {p.encoding}</span> : null}
+              {p.duckdbBacked ? <span className="rounded-full border border-accent/35 bg-accent-soft px-2 py-px font-medium text-accent">DuckDB 大表</span> : null}
+              {p.hasValueLabels ? <span className="rounded-full border border-ok/35 bg-ok-soft px-2 py-px font-medium text-ok">含值标签</span> : null}
+              {varLabelCount > 0 ? <span className="rounded-full border border-line bg-sunk px-2 py-px text-soft">变量标签 {number(varLabelCount)} 项</span> : null}
+            </div>
+          ) : null}
+          {scope.kind === "sample" ? <p className="rounded-lg bg-warn-soft px-2.5 py-1.5 text-xs text-warn">仅抽样统计，分布、键与时间检查不能确认全表范围。</p> : null}
+          {suspicionsBlock ? <div className="pt-1">{suspicionsBlock}</div> : null}
+          {p.readDiagnostics.warnings.length ? <div className="space-y-1 rounded-lg bg-warn-soft p-2.5 text-xs leading-relaxed text-warn"><p className="font-medium">读取提示（全表）</p>{p.readDiagnostics.warnings.map((v, i) => <p key={i} className="break-all">{short(v)}</p>)}{p.readDiagnostics.warningSummary.truncated || p.readDiagnostics.warningSummary.omitted ? <p>提示截断 {number(p.readDiagnostics.warningSummary.truncated)} 项，省略 {number(p.readDiagnostics.warningSummary.omitted)} 项</p> : null}</div> : null}
+        </div>
+        <ReadSummary profile={p} onConfirm={onConfirm} />
+        {p.keyCandidates?.length ? (() => {
+          const hasUniqueCompositeKey = p.keyCandidates.some((k) => k.columns.length > 1 && k.fullTableUnique === true)
+          return (
+            <section aria-label="候选键" className="space-y-1.5 py-2.5">
+              <h4 className="text-xs font-semibold text-ink">候选键</h4>
+              <div className="divide-y divide-line/70">
+                {p.keyCandidates.map((key, i) => {
+                  const hasKeyIssue = (typeof key.nullKeyRows === "number" && key.nullKeyRows > 0) || (typeof key.duplicateRows === "number" && key.duplicateRows > 0)
+                  const isExpectedPanelEntityId = hasUniqueCompositeKey && key.columns.length === 1 && !(typeof key.nullKeyRows === "number" && key.nullKeyRows > 0)
+                  const keyLabel = key.columns.map(text).join(" + ")
+                  const keyAskPrompt = `请核查${fileLabel}的候选键 ${keyLabel}（键缺失行 ${number(key.nullKeyRows)}、重复行 ${number(key.duplicateRows)}），排查重复或缺失来源并给出主键处理建议。`
+                  return (
+                    <div key={i} className="space-y-1 py-2 text-xs text-soft first:pt-0.5 last:pb-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 flex-1 break-all font-medium text-ink">{keyLabel}</p>
+                        {hasKeyIssue && !isExpectedPanelEntityId && onAskAi ? (
+                          <button type="button" onClick={() => onAskAi(keyAskPrompt)} className={askBtnCls}>
+                            让 AI 核查
+                          </button>
+                        ) : null}
+                      </div>
+                      <p>{scope.kind === "full" && key.fullTableUnique === true ? "全表值唯一，实体含义仍待确认" : scope.kind === "sample" && key.fullTableUnique !== false || key.fullTableUnique === null ? "仅抽样，未确认全表唯一" : "观察到缺失或重复，不自动去重"}</p>
+                      <Counts cols={3} values={[["键缺失行", key.nullKeyRows], ["重复行", key.duplicateRows], ["不同非缺失键", key.distinctNonNullKeys]]} />
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })() : null}
+        {p.timeCoverage?.length ? (
+          <section aria-label="时间覆盖" className="space-y-1.5 py-2.5">
+            <h4 className="text-xs font-semibold text-ink">观测时间覆盖</h4>
+            <div className="divide-y divide-line/70">
+              {p.timeCoverage.map(t => (
+                <div key={t.column} className="space-y-1 py-2 text-xs text-soft first:pt-0.5 last:pb-0">
+                  <p className="break-all font-medium text-ink">{text(t.column)}</p>
+                  <Counts values={[["最早观测", typeof t.min === "number" ? yearOrNumber(t.min) : t.min], ["最晚观测", typeof t.max === "number" ? yearOrNumber(t.max) : t.max], ["观测期数", t.uniquePeriods], ["未解析", t.unparsed]]} />
+                  {t.encoding === "unparsed" ? <p>尚未识别时间格式，不自动转换。</p> : null}
+                  {Object.keys(t.monthDayCounts).length ? <p className="break-all text-mute">观测月日：{Object.entries(t.monthDayCounts).slice(0, 8).map(([day, n]) => `${text(day)}（${number(n)}）`).join("、")}{Object.keys(t.monthDayCounts).length > 8 ? "（仅展示前八项）" : ""}</p> : null}
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     ) : null}
-    {scope.kind === "sample" ? <p className="rounded-lg bg-warn-soft px-2.5 py-1.5 text-xs text-warn">仅抽样统计，分布、键与时间检查不能确认全表范围。</p> : null}
-    <ReadSummary profile={p} onConfirm={onConfirm} />
-    {p.readDiagnostics.warnings.length ? <div className="space-y-1 rounded-lg bg-warn-soft p-2.5 text-xs leading-relaxed text-warn"><p className="font-medium">读取提示（全表）</p>{p.readDiagnostics.warnings.map((v, i) => <p key={i} className="break-all">{short(v)}</p>)}{p.readDiagnostics.warningSummary.truncated || p.readDiagnostics.warningSummary.omitted ? <p>提示截断 {number(p.readDiagnostics.warningSummary.truncated)} 项，省略 {number(p.readDiagnostics.warningSummary.omitted)} 项</p> : null}</div> : null}
-    {onColumnChange && columnNames?.length ? <label className="flex min-w-0 flex-col gap-1 text-xs text-soft">查看列<select aria-label="查看列" className="min-w-0 max-w-full rounded-md border border-line bg-card px-2 py-1.5 text-ink" value={selectedColumn} onChange={e => onColumnChange(e.target.value)}><option value="">全部列（每次最多展示20列）</option>{columnNames.map(name => <option key={name} value={name}>{text(name)}</option>)}</select></label> : null}
-    {p.columns ? <section aria-label="列分布" className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs"><h4 className="font-semibold">变量与完整度{selectedColumn ? "（所选列）" : ""}</h4>{remainingCols > 0 ? <span className="text-mute">展示前 20 / {number(allCols.length)} 列</span> : allCols.length > 20 ? <span className="text-mute">共 {number(allCols.length)} 列</span> : null}</div>
-      <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-card">
-        {visibleCols.map(c => <Column key={c.name} column={c} />)}
-      </div>
-      {remainingCols > 0 ? (
-        <button type="button" onClick={() => setExpandedCols(true)} className="w-full rounded-md border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-soft hover:bg-hover hover:text-ink">
-          展开其余 {remainingCols} 列
-        </button>
-      ) : null}
-    </section> : null}
-    {p.keyCandidates?.length ? <section aria-label="候选键" className="space-y-1.5"><h4 className="text-xs font-semibold">候选键</h4>{p.keyCandidates.map((key, i) => <div key={i} className="space-y-1 rounded-lg border border-line bg-card p-2.5 text-xs text-soft"><p className="break-all font-medium">{key.columns.map(text).join(" + ")}</p><p>{scope.kind === "full" && key.fullTableUnique === true ? "全表值唯一，实体含义仍待确认" : scope.kind === "sample" && key.fullTableUnique !== false || key.fullTableUnique === null ? "仅抽样，未确认全表唯一" : "观察到缺失或重复，不自动去重"}</p><Counts values={[["键缺失行", key.nullKeyRows], ["重复行", key.duplicateRows], ["不同非缺失键", key.distinctNonNullKeys]]} /></div>)}</section> : null}
-    {p.timeCoverage?.length ? <section aria-label="时间覆盖" className="space-y-1.5"><h4 className="text-xs font-semibold">观测时间覆盖</h4>{p.timeCoverage.map(t => <div key={t.column} className="space-y-1 rounded-lg border border-line bg-card p-2.5 text-xs text-soft"><p className="break-all font-medium">{text(t.column)}</p><Counts values={[["最早观测", typeof t.min === "number" ? yearOrNumber(t.min) : t.min], ["最晚观测", typeof t.max === "number" ? yearOrNumber(t.max) : t.max], ["观测期数", t.uniquePeriods], ["未解析", t.unparsed]]} />{t.encoding === "unparsed" ? <p>尚未识别时间格式，不自动转换。</p> : null}{Object.keys(t.monthDayCounts).length ? <p className="break-all text-mute">观测月日：{Object.entries(t.monthDayCounts).slice(0, 8).map(([day, n]) => `${text(day)}（${number(n)}）`).join("、")}{Object.keys(t.monthDayCounts).length > 8 ? "（仅展示前八项）" : ""}</p> : null}</div>)}</section> : null}
-    {p.suspicions?.length ? (() => {
-      const grouped: { code: DataProfileSuspicionCode; columns: string[] }[] = []
-      const byCode = new Map<DataProfileSuspicionCode, { code: DataProfileSuspicionCode; columns: string[] }>()
-      for (const s of p.suspicions) {
-        let g = byCode.get(s.code)
-        if (!g) {
-          g = { code: s.code, columns: [] }
-          byCode.set(s.code, g)
-          grouped.push(g)
-        }
-        const colName = text(s.column)
-        if (!g.columns.includes(colName)) g.columns.push(colName)
-      }
-      return (
-        <section aria-label="待核对线索" className="space-y-1.5 rounded-lg bg-warn-soft p-2.5 text-xs leading-relaxed text-warn">
-          <h4 className="font-semibold">待核对线索（{number(p.suspicions.length)}）</h4>
-          {grouped.map((g) => (
-            g.columns.length <= 2 ? (
-              <p key={g.code} className="break-words">{g.columns.join("、")}：{suspicionMessages[g.code]}</p>
+    {showColumns ? (
+      <>
+        {onColumnChange && columnNames?.length && (allCols.length > 80 || columnNames.length > 80 || !!selectedColumn) ? <label className="flex min-w-0 flex-col gap-1 text-xs text-soft">查看列<select aria-label="查看列" className="min-w-0 max-w-full rounded-md border border-line bg-card px-2 py-1.5 text-ink" value={selectedColumn} onChange={e => onColumnChange(e.target.value)}><option value="">全部列（每次最多展示20列）</option>{columnNames.map(name => <option key={name} value={name}>{text(name)}</option>)}</select></label> : null}
+        {p.columns ? (
+          <section aria-label="列分布" className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <h4 className="font-semibold">变量与完整度{selectedColumn ? "（所选列）" : ""}</h4>
+              {isFilteringCols ? (
+                <span className="text-mute">匹配 {number(filteredCols.length)} / {number(allCols.length)} 列</span>
+              ) : remainingCols > 0 ? (
+                <span className="text-mute">展示前 20 / {number(allCols.length)} 列</span>
+              ) : allCols.length > 20 ? (
+                <span className="text-mute">共 {number(allCols.length)} 列</span>
+              ) : null}
+            </div>
+            {!selectedColumn && allCols.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="search"
+                  aria-label="搜索变量名"
+                  placeholder="搜索变量名…"
+                  value={colQuery}
+                  onChange={(e) => setColQuery(e.target.value)}
+                  className="min-w-0 flex-1 rounded-md border border-line bg-card px-2 py-1 text-xs text-ink outline-none focus:border-accent"
+                />
+                <button
+                  type="button"
+                  aria-pressed={onlyMissing}
+                  onClick={() => setOnlyMissing((v) => !v)}
+                  className={`shrink-0 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${onlyMissing ? "border-warn/45 bg-warn-soft text-warn" : "border-line bg-card text-soft hover:bg-hover hover:text-ink"}`}
+                >
+                  仅看含缺失
+                </button>
+              </div>
+            ) : null}
+            {visibleCols.length ? (
+              <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-card">
+                {visibleCols.map(c => <Column key={c.name} column={c} />)}
+              </div>
             ) : (
-              <details key={g.code} className="group">
-                <summary className="flex cursor-pointer list-none items-start gap-1 break-words [&::-webkit-details-marker]:hidden">
-                  <ChevronRight size={13} aria-hidden className="mt-0.5 shrink-0 transition-transform group-open:rotate-90" />
-                  <span>{suspicionMessages[g.code]}（共 {g.columns.length} 列：{g.columns.slice(0, 3).join("、")} 等）</span>
-                </summary>
-                <p className="mt-1 pl-4 break-words text-warn/90">涉及列：{g.columns.join("、")}</p>
-              </details>
-            )
-          ))}
-        </section>
-      )
-    })() : null}
-    <p className="px-1 text-[11px] text-mute">来源尚未独立核对；变量含义和单位仍待确认。</p>
+              <p className="rounded-lg border border-line bg-card px-3 py-2 text-xs text-mute">没有匹配的变量。</p>
+            )}
+            {remainingCols > 0 ? (
+              <button type="button" onClick={() => setExpandedCols(true)} className="w-full rounded-md border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-soft hover:bg-hover hover:text-ink">
+                展开其余 {remainingCols} 列
+              </button>
+            ) : null}
+          </section>
+        ) : null}
+      </>
+    ) : null}
+    {showSummary ? <p className="px-1 text-[11px] text-mute">来源尚未独立核对；变量含义和单位仍待确认。</p> : null}
   </div>
 }
 
@@ -201,16 +330,22 @@ function InputTablePreviewSection({
   file,
   profile,
   onReloadProfile,
+  defaultOpen = false,
+  hideToggle = false,
+  embedded = false,
 }: {
   workspaceId: string
   file: FileEntry
   profile?: DataProfileProjection
   onReloadProfile: () => void
+  defaultOpen?: boolean
+  hideToggle?: boolean
+  embedded?: boolean
 }) {
   const isTabular = /\.(csv|tsv|xls[xm]?|dta|z?sav|parquet|pq)$/i.test(file.path)
   const supportsEncoding = /\.(csv|tsv|txt|dta|z?sav)$/i.test(file.path)
   const supportsLabels = /\.(dta|z?sav)$/i.test(file.path) || !!profile?.hasValueLabels || file.read?.useValueLabels !== undefined
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [encoding, setEncoding] = useState(() => file.read?.encoding ?? profile?.encoding ?? "")
   const [labelsMode, setLabelsMode] = useState<"raw" | "labels">(() => (file.read?.useValueLabels ? "labels" : "raw"))
   const [offset, setOffset] = useState(0)
@@ -267,17 +402,20 @@ function InputTablePreviewSection({
   }
 
   return (
-    <section aria-label={`数据预览与编码：${file.path}`} className="mt-3 min-w-0 border-t border-line pt-2.5 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => { setOpen((v) => !v); setOffset(0) }}
-          className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2.5 py-1 font-medium text-ink hover:bg-hover"
-        >
-          <ChevronRight size={12} aria-hidden className={open ? "rotate-90 transition-transform" : "transition-transform"} />
-          <span>{open ? "收起数据分页预览" : "展开数据分页预览"}</span>
-        </button>
+    <section aria-label={`数据预览与编码：${file.path}`} className={embedded ? "min-w-0 text-xs" : "mt-3 min-w-0 border-t border-line pt-2.5 text-xs"}>
+      {(!hideToggle || supportsLabels) ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!hideToggle ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => { setOpen((v) => !v); setOffset(0) }}
+              className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2.5 py-1 font-medium text-ink hover:bg-hover"
+            >
+              <ChevronRight size={12} aria-hidden className={open ? "rotate-90 transition-transform" : "transition-transform"} />
+              <span>{open ? "收起数据分页预览" : "展开数据分页预览"}</span>
+            </button>
+          ) : null}
         {supportsLabels ? (
           <div role="group" aria-label="值标签切换" className="inline-flex rounded-md border border-line bg-sunk p-0.5 text-[11px]">
             <button
@@ -308,7 +446,8 @@ function InputTablePreviewSection({
             </button>
           </div>
         ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {supportsEncoding ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -349,7 +488,7 @@ function InputTablePreviewSection({
                 </span>
                 {preview.duckdbBacked ? <span className="rounded-full border border-accent/30 bg-accent-soft px-1.5 py-px text-accent">DuckDB 分页</span> : null}
               </div>
-              <div className="thin-scroll max-h-64 overflow-auto rounded-lg border border-line bg-card">
+              <div className={`thin-scroll overflow-auto rounded-lg border border-line bg-card ${embedded ? "max-h-[55vh]" : "max-h-64"}`}>
                 <table className="w-full border-collapse text-[12px] tabular-nums text-ink">
                   <thead>
                     <tr className="bg-sunk">
@@ -405,6 +544,7 @@ function InputTablePreviewSection({
 export function DataProfileCard({ workspaceId, file, defaultOpen }: { workspaceId: string; file: FileEntry; defaultOpen?: boolean }) {
   const generation = useStore(s => s.filesGeneration), demo = useStore(s => s.readOnlyDemo)
   const [open, setOpen] = useState(!!defaultOpen), [retry, setRetry] = useState(0), [confirming, setConfirming] = useState(false)
+  const [activeTab, setActiveTab] = useState<"summary" | "columns" | "preview">("summary")
   const [selection, setSelection] = useState({ generation, column: "" }), [names, setNames] = useState<{ generation: number; names: string[] }>({ generation, names: [] })
   const [view, setView] = useState<{ generation: number; state: DataProfileViewState }>({ generation, state: { kind: "pending" } })
   const selected = selection.generation === generation ? selection.column : "", region = useId()
@@ -430,9 +570,13 @@ export function DataProfileCard({ workspaceId, file, defaultOpen }: { workspaceI
     cancel.current = stop
     return stop
   }, [workspaceId, file.path, generation, open, demo, supported, selected, retry])
-  const toggle = () => { cancel.current(); job.current = undefined; if (!open) { setView({ generation, state: { kind: "pending" } }); setSelection({ generation, column: "" }); setNames({ generation, names: [] }) }; setOpen(!open) }
+  const toggle = () => { cancel.current(); job.current = undefined; if (!open) { setActiveTab("summary"); setView({ generation, state: { kind: "pending" } }); setSelection({ generation, column: "" }); setNames({ generation, names: [] }) }; setOpen(!open) }
   const state: DataProfileViewState = demo ? { kind: "demo" } : !supported ? { kind: "unsupported" } : view.generation === generation ? view.state : { kind: "pending" }
   const inputUrl = `/api/workspaces/${encodeURIComponent(workspaceId)}/files/inputs/${encodeURIComponent(file.path)}`
+  const readyProfile = state.kind === "ready" ? state.response.profile : undefined
+  const columnCount = readyProfile?.table.columns ?? (names.generation === generation ? names.names.length : 0)
+  const reloadProfile = () => { cancel.current(); job.current = undefined; setView({ generation, state: { kind: "pending" } }); setRetry(n => n + 1) }
+  const confirmCb = file.read?.status === "needs_confirmation" || file.read?.status === "confirmed" ? () => setConfirming(true) : undefined
   return <article className="min-w-0 rounded-lg border border-line bg-card">
     <div className="flex min-w-0 items-center gap-1 px-2 py-1.5 text-[13px]">
       {canPreviewFile ? (
@@ -464,19 +608,80 @@ export function DataProfileCard({ workspaceId, file, defaultOpen }: { workspaceI
       </button>
     </div>
     <div hidden={!open} id={region} role="region" aria-label={`数据画像详情：${file.path}`} className="min-w-0 border-t border-line p-2.5">
-      {open ? <DataProfileView state={state} onRetry={() => { cancel.current(); job.current = undefined; setView({ generation, state: { kind: "pending" } }); setRetry(n => n + 1) }}
-        onConfirm={file.read?.status === "needs_confirmation" || file.read?.status === "confirmed" ? () => setConfirming(true) : undefined}
-        columnNames={names.generation === generation ? names.names : []} selectedColumn={selected}
-        onColumnChange={column => { cancel.current(); setView({ generation, state: { kind: "pending" } }); setSelection({ generation, column }) }} /> : null}
-      {open && !demo && supported ? (
-        <InputTablePreviewSection
-          workspaceId={workspaceId}
-          file={file}
-          profile={state.kind === "ready" ? state.response.profile : undefined}
-          onReloadProfile={() => { cancel.current(); job.current = undefined; setView({ generation, state: { kind: "pending" } }); setRetry(n => n + 1) }}
+      {open && state.kind === "ready" ? (
+        <>
+          <div role="tablist" aria-label="数据体检视图" className="mb-2.5 grid grid-cols-3 gap-1 rounded-lg bg-sunk p-0.5 text-xs">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "summary"}
+              onClick={() => setActiveTab("summary")}
+              className={`rounded-md px-2 py-1 font-medium transition-colors ${activeTab === "summary" ? "bg-card text-ink shadow-card" : "text-soft hover:text-ink"}`}
+            >
+              体检摘要
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "columns"}
+              onClick={() => setActiveTab("columns")}
+              className={`num rounded-md px-2 py-1 font-medium transition-colors ${activeTab === "columns" ? "bg-card text-ink shadow-card" : "text-soft hover:text-ink"}`}
+            >
+              变量 ({number(columnCount)})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "preview"}
+              onClick={() => setActiveTab("preview")}
+              className={`rounded-md px-2 py-1 font-medium transition-colors ${activeTab === "preview" ? "bg-card text-ink shadow-card" : "text-soft hover:text-ink"}`}
+            >
+              表格预览
+            </button>
+          </div>
+          {activeTab === "preview" ? (
+            !demo && supported ? (
+              <InputTablePreviewSection
+                workspaceId={workspaceId}
+                file={file}
+                profile={readyProfile}
+                onReloadProfile={reloadProfile}
+                defaultOpen
+                hideToggle
+                embedded
+              />
+            ) : null
+          ) : (
+            <DataProfileView
+              state={state}
+              section={activeTab}
+              fileName={file.path}
+              onAskAi={demo ? undefined : (prompt) => { setDraft(prompt); closeDrawer() }}
+              onRetry={reloadProfile}
+              onConfirm={confirmCb}
+              columnNames={names.generation === generation ? names.names : []}
+              selectedColumn={selected}
+              onColumnChange={column => { cancel.current(); setView({ generation, state: { kind: "pending" } }); setSelection({ generation, column }) }}
+            />
+          )}
+        </>
+      ) : open ? (
+        <DataProfileView
+          state={state}
+          fileName={file.path}
+          onAskAi={demo ? undefined : (prompt) => { setDraft(prompt); closeDrawer() }}
+          onRetry={reloadProfile}
+          onConfirm={confirmCb}
+          columnNames={names.generation === generation ? names.names : []}
+          selectedColumn={selected}
+          onColumnChange={column => { cancel.current(); setView({ generation, state: { kind: "pending" } }); setSelection({ generation, column }) }}
         />
       ) : null}
-      {!demo && supported ? <DataDictionary workspaceId={workspaceId} inputName={file.path} active={open} profileReady={state.kind === "ready"} /> : null}
+      {!demo && supported ? (
+        <div hidden={open && activeTab !== "summary"}>
+          <DataDictionary workspaceId={workspaceId} inputName={file.path} active={open} profileReady={state.kind === "ready"} />
+        </div>
+      ) : null}
     </div>
     {confirming ? <ReadConfirm name={file.path} onClose={() => setConfirming(false)} /> : null}
   </article>

@@ -4,7 +4,7 @@ import type { Delivery, FileEntry, LedgerDecision } from "../../../../packages/c
 import { api, isDemoReadOnly } from "../api"
 import { tidyPaths } from "../hygiene"
 import { tr, useLang } from "../prefs"
-import { insertFileMention, setCanvasTab, setPreview, stageSourceFile, useStore, type CanvasTab, type PreviewTarget } from "../store"
+import { insertFileMention, setCanvasTab, setMatrixOpen, setPreview, stageSourceFile, useStore, type CanvasTab, type PreviewTarget } from "../store"
 import { DynamicHarnessCard } from "./DynamicHarnessCard"
 import { EvidenceMatrixPanel } from "./EvidenceMatrixPanel"
 import { CredibilityBadge, CrossCheckBadge, deliveryReproBadge, L3MonteCarloControl, REPRO } from "./Items"
@@ -465,7 +465,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
   const [stagingPath, setStagingPath] = useState<string | null>(null)
   const [stageError, setStageError] = useState("")
   const [onlyModelDefault, setOnlyModelDefault] = useState(false)
-  const [matrixOpen, setMatrixOpen] = useState(false)
+  const matrixOpen = useStore((s) => s.matrixOpen)
   const [prevWs, setPrevWs] = useState(ws)
   const [prevThreadId, setPrevThreadId] = useState(threadId)
   if (prevWs !== ws) {
@@ -475,7 +475,6 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
     setCollapsedDirs({})
     setStagingPath(null)
     setStageError("")
-    setMatrixOpen(false)
   }
   if (prevThreadId !== threadId) {
     setPrevThreadId(threadId)
@@ -534,8 +533,8 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
         {ws && !isDemoReadOnly() ? (
           <button
             type="button"
-            aria-pressed={matrixOpen}
-            onClick={() => setMatrixOpen((v) => !v)}
+            aria-pressed={Boolean(matrixOpen)}
+            onClick={() => setMatrixOpen(!matrixOpen)}
             title={tr(lang, "论文三线表", "Regression tables")}
             className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 text-[11.5px] font-medium whitespace-nowrap transition-colors ${matrixOpen ? "border-accent/40 bg-accent-soft text-accent" : "border-line bg-card text-soft hover:bg-hover hover:text-ink"}`}
           >

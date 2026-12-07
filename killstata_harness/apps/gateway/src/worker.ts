@@ -774,6 +774,29 @@ export const GRILL_ME_TURN_INSTRUCTIONS = `## /grill-me 交互式问题卡片访
 export const QUESTION_CARD_REQUEST_RE = /(选项卡片?|问题卡片?|提问卡片?|卡片提问|用卡片问|给我.{0,6}选项|给.{0,4}选项|出几个选项|问我几个问题)/
 export const QUESTION_CARD_TURN_INSTRUCTIONS = `## 交互式问题卡片指令
 - 用户明确要求展示问题/选项卡片或给出可点选选项：请**立即直接调用 request_user_input 工具**弹出交互式问题与选项卡片（推荐项标注“（推荐）”），**严禁**仅把问题和选项写成普通 Markdown 正文列表。`
+export const LIGHTWEIGHT_CHAT_TURN_INSTRUCTIONS = `[轻量对话模式] 当前工作区尚无待分析数据文件且用户仅在进行简短问候或概念咨询：请直接用 2–4 句简洁自然的中文回答（不要调用 ls/exec_command/research_inspect 盘点空目录，不要长篇英文内部推理）。若涉及实证方法咨询，简明给出适用条件与关键前提，并提示上传数据后即可开始实证分析。`
+const LIGHTWEIGHT_CHAT_EXEC_RE = /(?:\.(?:xlsx|xls|xlsm|csv|tsv|dta|sav|zsav|parquet|pq|py|do|pdf|docx|zip)\b|\/|\\|\b(?:python|stata|sql|pip|uv|bash|sh|ls|cat)\b|运行|跑回归|跑一下|执行|写代码|写脚本|分析这份|分析数据|检查数据|体检|合并表|导出|三线表|画图|复现|读取|查看文件|安装依赖|试玩)/i
+export function isLightweightChatTurn(input: {
+  text: string
+  profile: ThreadProfile
+  mode: TurnMode
+  hasImages: boolean
+  hasMentions: boolean
+  hasExplicitSkills: boolean
+  isGrillMe: boolean
+  asksQuestionCard: boolean
+  hasInputFiles: boolean
+  hasSourceFiles: boolean
+  hasExistingResearchState?: boolean
+}): boolean {
+  if (input.profile !== "free" || input.mode !== "default") return false
+  if (input.hasImages || input.hasMentions || input.hasExplicitSkills || input.isGrillMe || input.asksQuestionCard) return false
+  if (input.hasInputFiles || input.hasSourceFiles || input.hasExistingResearchState) return false
+  const trimmed = input.text.trim()
+  if (!trimmed || trimmed.length > 120) return false
+  if (LIGHTWEIGHT_CHAT_EXEC_RE.test(trimmed)) return false
+  return true
+}
 /**
  * Codex 的提示是写给开发者的英文：给用户看之前改写成中文，开发期警告不推给用户。返回 null 表示不显示。
  * 只改写已知句式；未知内容原样保留并加前缀，不吞掉信息。
@@ -873,11 +896,21 @@ export function normalizeUserInputQuestions(rawQuestions: unknown): InteractionQ
     const question = rawQuestion.trim() ? rawQuestion : header
     const rawOpts = Array.isArray(q.options) ? q.options : []
     const options: { label: string; description: string }[] = []
+    const recSuffixRe = /\s*(?:（推荐）|\(推荐\)|\(Recommended\))\s*$/i
+    let seenRecommended = false
     for (const opt of rawOpts) {
       if (!opt || typeof opt !== "object" || Array.isArray(opt)) continue
       const o = opt as Record<string, unknown>
-      const rawLabel = sanitizeQuestionText(o.label)
+      let rawLabel = sanitizeQuestionText(o.label)
       if (!rawLabel.trim()) continue
+      if (recSuffixRe.test(rawLabel)) {
+        if (seenRecommended) {
+          rawLabel = rawLabel.replace(recSuffixRe, "").trim()
+          if (!rawLabel) continue
+        } else {
+          seenRecommended = true
+        }
+      }
       const description = sanitizeQuestionText(o.description)
       options.push({ label: rawLabel, description })
     }
@@ -1672,6 +1705,7 @@ export class WorkspaceWorker {
   private threadConventionsHash = new Map<string, string>()
   private threadTypographySig = new Map<string, string>()
   private threadGrillOrCardActive = new Set<string>()
+  private threadLightChatActive = new Set<string>()
   private turnMetaFile() { return path.join(this.paths.root, "turn-meta.json") }
   private readTurnMetaMap(): Record<string, { skills?: string[]; mentions?: TurnMentionRef[]; conventionsText?: string; conventionsSHA256?: string }> {
     try {
@@ -1932,26 +1966,63 @@ export class WorkspaceWorker {
           validMentions.push({ ref: { name: m.name, path: rel, kind: m.kind, scope: m.scope }, resolvedRelPath: `${prefix}${rel}` })
         }
       }
+      const isGrillMeTurn = !this.probe && explicitSkills.includes("grill-me")
+      const asksQuestionCard = !this.probe && !isGrillMeTurn && QUESTION_CARD_REQUEST_RE.test(text)
+      let hasInputFiles = false
+      let hasSourceFiles = false
+      let hasExistingResearchState = false
+      if (!this.probe) {
+        try {
+          hasInputFiles = existsSync(this.paths.inputs) && readdirSync(this.paths.inputs).some((name) => !name.startsWith("."))
+        } catch { hasInputFiles = false }
+        try {
+          const sourceDir = readWorkspaceSourceDir(this.paths)
+          hasSourceFiles = Boolean(sourceDir && listSourceDirFiles(sourceDir, { extraDenied: [paths.harnessRoot] }).length > 0)
+        } catch { hasSourceFiles = false }
+        try {
+          const hasOutputs = existsSync(this.paths.outputs) && readdirSync(this.paths.outputs).some((name) => !name.startsWith("."))
+          const hasSpec = Boolean(currentMainSpec(this.paths, threadId)?.spec)
+          const hasSavedResults = listResults(this.paths).length > 0
+          hasExistingResearchState = hasOutputs || hasSpec || hasSavedResults
+        } catch { hasExistingResearchState = false }
+      }
+      const isLightChat = !this.probe && isLightweightChatTurn({
+        text,
+        profile: threadProfile,
+        mode,
+        hasImages: images.length > 0,
+        hasMentions: validMentions.length > 0,
+        hasExplicitSkills: explicitSkills.length > 0,
+        isGrillMe: isGrillMeTurn,
+        asksQuestionCard,
+        hasInputFiles,
+        hasSourceFiles,
+        hasExistingResearchState,
+      })
       if (!this.probe && (this.skillSelection !== "static" || explicitSkills.length > 0)) {
         try {
-          const readyProfiles = readReadyDataProfileSnapshots(this.paths)
-          const hasRecipes = readActiveMethodRecipesBestEffort(this.paths).length > 0
-          const hasSpec = Boolean(currentMainSpec(this.paths, threadId)?.spec)
           let selectedSkills: string[]
-          if (readyProfiles.length > 0 || hasRecipes || hasSpec) {
-            const { workflowStage } = deriveWorkspaceWorkflowState(this.paths, { threadId })
-            selectedSkills = selectDynamicHarnessSkills(this.paths, {
-              workflowStage,
-              profile: threadProfile,
-              dataProfiles: readyProfiles,
-              spec: currentMainSpec(this.paths, threadId)?.spec ?? null,
-              query: text,
-              skillSelection: this.skillSelection,
-            }).selectedSkills
+          if (isLightChat) {
+            selectedSkills = []
           } else {
-            const coreSkills = selectProductSkills(this.paths, { query: text, skillSelection: this.skillSelection, profile: threadProfile }).selectedSkills
-            const extraSkills = matchEnabledExtraSkills(this.paths, threadProfile, text)
-            selectedSkills = [...new Set([...coreSkills, ...extraSkills])]
+            const readyProfiles = readReadyDataProfileSnapshots(this.paths)
+            const hasRecipes = readActiveMethodRecipesBestEffort(this.paths).length > 0
+            const hasSpec = Boolean(currentMainSpec(this.paths, threadId)?.spec)
+            if (readyProfiles.length > 0 || hasRecipes || hasSpec) {
+              const { workflowStage } = deriveWorkspaceWorkflowState(this.paths, { threadId })
+              selectedSkills = selectDynamicHarnessSkills(this.paths, {
+                workflowStage,
+                profile: threadProfile,
+                dataProfiles: readyProfiles,
+                spec: currentMainSpec(this.paths, threadId)?.spec ?? null,
+                query: text,
+                skillSelection: this.skillSelection,
+              }).selectedSkills
+            } else {
+              const coreSkills = selectProductSkills(this.paths, { query: text, skillSelection: this.skillSelection, profile: threadProfile }).selectedSkills
+              const extraSkills = matchEnabledExtraSkills(this.paths, threadProfile, text)
+              selectedSkills = [...new Set([...coreSkills, ...extraSkills])]
+            }
           }
           const combined = [...new Set([...selectedSkills, ...explicitSkills])]
           this.activeSkillSelections.set(threadId, combined)
@@ -1977,8 +2048,6 @@ export class WorkspaceWorker {
       const prevTypoSig = this.threadTypographySig.get(threadId)
       const typoChanged = prevTypoSig !== undefined && prevTypoSig !== typoSig
       const typographyBlock = renderTypographyGuidance(turnTypography)
-      const isGrillMeTurn = !this.probe && explicitSkills.includes("grill-me")
-      const asksQuestionCard = !this.probe && !isGrillMeTurn && QUESTION_CARD_REQUEST_RE.test(text)
       const strippedSkillOnlyText = text.replace(/(?:^|[\s([{\u3000])\/[a-zA-Z0-9_-]+(?=$|[\s)\]}，。！？、；：,.;:!?\u3000])/g, " ").trim()
       const bareSkillGuidance = !this.probe && explicitSkills.length > 0 && !strippedSkillOnlyText
         ? (explicitSkills.includes("grill-me")
@@ -1994,14 +2063,20 @@ export class WorkspaceWorker {
           : "") + bareSkillGuidance
       const hadInteractiveCard = this.threadGrillOrCardActive.has(threadId)
       const interactiveCardChanged = Boolean(interactiveCardBlock) !== hadInteractiveCard
-      const needCollab = this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev || Boolean(conventionsBlock) || convChanged || Boolean(typographyBlock) || typoChanged || Boolean(interactiveCardBlock) || interactiveCardChanged
-      const baseStageGuidance = !this.probe && (this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev)
-        ? (buildDynamicHarnessTurnInstructions(this.paths, threadId, {
-            query: text,
-            ...(this.skillSelection ? { skillSelection: this.skillSelection } : {}),
-          }).instructions ?? formatStageContextGuidance(this.paths, threadId))
-        : null
-      const stageGuidance = [baseStageGuidance, conventionsBlock, typographyBlock, interactiveCardBlock].filter(Boolean).join("") || null
+      const hadLightChat = this.threadLightChatActive.has(threadId)
+      const lightChatChanged = isLightChat !== hadLightChat
+      const needCollab = this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev || Boolean(conventionsBlock) || convChanged || Boolean(typographyBlock) || typoChanged || Boolean(interactiveCardBlock) || interactiveCardChanged || isLightChat || lightChatChanged
+      const baseStageGuidance = isLightChat
+        ? LIGHTWEIGHT_CHAT_TURN_INSTRUCTIONS
+        : !this.probe && (this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev)
+          ? (buildDynamicHarnessTurnInstructions(this.paths, threadId, {
+              query: text,
+              ...(this.skillSelection ? { skillSelection: this.skillSelection } : {}),
+            }).instructions ?? formatStageContextGuidance(this.paths, threadId))
+          : null
+      const stageGuidance = isLightChat
+        ? [baseStageGuidance, conventionsBlock].filter(Boolean).join("\n\n") || null
+        : [baseStageGuidance, conventionsBlock, typographyBlock, interactiveCardBlock].filter(Boolean).join("") || null
       const rpc = this.rpc!, collaboration = needCollab ? collaborationMode(mode, this.adapter.modelId ?? turnUpstream?.binding.model ?? this.pinnedUpstream?.binding.model, stageGuidance) : undefined
       if ((this.managedRunTool || this.dataChanges || this.reportTool) && collaboration) {
         context = { rpc, turnId: null, mode, modeDeveloperInstructionsSHA256: createHash("sha256").update(collaboration.settings.developer_instructions).digest("hex") }
@@ -2020,6 +2095,8 @@ export class WorkspaceWorker {
         this.threadTypographySig.set(threadId, typoSig)
         if (interactiveCardBlock) this.threadGrillOrCardActive.add(threadId)
         else this.threadGrillOrCardActive.delete(threadId)
+        if (isLightChat) this.threadLightChatActive.add(threadId)
+        else this.threadLightChatActive.delete(threadId)
       }
       if (!this.probe && (explicitSkills.length > 0 || validMentions.length > 0 || turnConventions)) {
         try {

@@ -62,3 +62,22 @@ describe("上游长时间没有首包（流式中断）", () => {
     } finally { a.stop(true) }
   }, 40000)
 })
+
+describe("上游畸形 finish_reason（MALFORMED_RESPONSE / MALFORMED_FUNCTION_CALL）", () => {
+  test("MALFORMED_RESPONSE 与 MALFORMED_FUNCTION_CALL 必须发出可重试的 response.failed 而非静默 completed", async () => {
+    for (const reason of ["MALFORMED_RESPONSE", "MALFORMED_FUNCTION_CALL"]) {
+      const malformed = (async () => new Response(
+        `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "" }, finish_reason: reason }] })}\n\ndata: [DONE]\n\n`,
+        { headers: { "content-type": "text/event-stream" } },
+      )) as any
+      const a = startAdapter({ upstreamBaseURL: "http://fake/v1", apiKey: () => "k", fetchImpl: malformed })
+      try {
+        const r = await fetch(`http://127.0.0.1:${a.port}/v1/responses`, { method: "POST", body: JSON.stringify({ model: "m", input: [user("你好")], tools: [] }) })
+        const text = await r.text()
+        expect(text).toContain("response.failed")
+        expect(text).toContain("server_error")
+        expect(text).not.toContain("response.completed")
+      } finally { a.stop(true) }
+    }
+  })
+})

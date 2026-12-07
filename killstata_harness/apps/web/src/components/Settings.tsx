@@ -28,7 +28,7 @@ const TABS: {
 }[] = [
   { id: "general", zh: "通用", en: "General", dialogZh: "通用设置", dialogEn: "General settings", Icon: Settings },
   { id: "model", zh: "模型", en: "Models", dialogZh: "模型设置", dialogEn: "Model settings", Icon: Cpu },
-  { id: "skills", zh: "Skill", en: "Skill", dialogZh: "Skill 设置", dialogEn: "Skill settings", Icon: Puzzle },
+  { id: "skills", zh: "技能", en: "Skills", dialogZh: "技能设置", dialogEn: "Skills settings", Icon: Puzzle },
   { id: "mcp", zh: "MCP", en: "MCP", dialogZh: "MCP 设置", dialogEn: "MCP settings", Icon: Plug },
   { id: "conventions", zh: "研究约定", en: "Conventions", dialogZh: "研究约定设置", dialogEn: "Research conventions settings", Icon: ScrollText },
   { id: "typography", zh: "期刊排版", en: "Typography", dialogZh: "期刊排版设置", dialogEn: "Journal typography settings", Icon: BookOpenText },
@@ -83,7 +83,7 @@ export function SettingsShell() {
         </div>
         <nav
           aria-label={tr(lang, "设置分类", "Settings sections")}
-          className="thin-scroll flex shrink-0 gap-1 overflow-x-auto px-3 pb-2.5 sm:flex-1 sm:flex-col sm:overflow-y-auto sm:py-2"
+          className="thin-scroll flex shrink-0 gap-1 overflow-x-auto px-3 pb-2.5 max-sm:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-24px),transparent)] max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-1 sm:flex-col sm:overflow-y-auto sm:py-2"
         >
           {TABS.map(({ id, zh, en, Icon }) => (
             <button

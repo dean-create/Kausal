@@ -54,6 +54,7 @@ export function ContextWindowRing() {
   const tipId = useId()
   const configured = useStore((s) => s.health?.modelConfigured)
   const healthWindow = useStore((s) => s.health?.contextWindow)
+  const threadId = useStore((s) => s.threadId)
   const snapshot = useStore((s) => (s.threadId ? s.usage.byThread[s.threadId] : undefined))
   const [open, setOpen] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -121,9 +122,8 @@ export function ContextWindowRing() {
     }
   }, [open, measureDialog])
 
-  if (!configured) return null
-
   const used = snapshot?.codexContext?.last.total ?? 0
+  if (!configured || !threadId || used <= 0) return null
   const limit = healthWindow ?? snapshot?.codexContext?.modelContextWindow ?? DEFAULT_CONTEXT_WINDOW_PRESET
   const { ratio, pct, pctText, usedLabel, limitLabel, tooltipText } = formatContextUsageSummary(used, limit, lang)
   const r = 6.5

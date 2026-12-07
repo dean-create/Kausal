@@ -642,9 +642,9 @@ name = "Kausal model adapter"
 base_url = ${q(adapterURL)}
 env_key = "KILLSTATA_ADAPTER_TOKEN"
 wire_api = "responses"
+[agents]
+enabled = false
 [features]
-multi_agent = false
-multi_agent_v2 = false
 memories = false
 apps = false
 goals = false

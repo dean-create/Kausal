@@ -43,7 +43,9 @@ def _version_at_least(value: Any, minimum: tuple[int, ...]) -> bool:
 
 
 def _num(v: Any):
-    """转为 JSON 可序列化的数；NaN/inf 记为 None。"""
+    """转为 JSON 可序列化的数；NaN/inf/bool 记为 None。"""
+    if isinstance(v, bool) or getattr(type(v), "__name__", "") == "bool_":
+        return None
     try:
         f = float(v)
     except (TypeError, ValueError):
@@ -958,6 +960,66 @@ def _extract_statspai_fallback_coefs(
         except Exception:
             pass
 
+    # 通用带 .params (Series/dict) + .std_errors/.bse/.se 的统计/长尾结果对象兜底
+    raw_params = getattr(r, "params", None)
+    if raw_params is not None and not callable(raw_params):
+        try:
+            import numpy as np
+            import pandas as pd
+            if isinstance(raw_params, pd.Series):
+                p_items = [(idx, str(idx), _num(val)) for idx, val in raw_params.items()]
+            elif isinstance(raw_params, dict):
+                p_items = [(k, str(k), _num(val)) for k, val in raw_params.items()]
+            else:
+                p_items = []
+            valid_items = [(pos, orig_k, k, v) for pos, (orig_k, k, v) in enumerate(p_items) if k.strip() and v is not None]
+            if valid_items:
+                raw_se = getattr(r, "std_errors", None)
+                if raw_se is None:
+                    raw_se = getattr(r, "bse", None)
+                if raw_se is None:
+                    raw_se = getattr(r, "se", None)
+                raw_pv = getattr(r, "pvalues", None)
+                if raw_pv is None:
+                    raw_pv = getattr(r, "p_values", None)
+
+                def _lookup_metric(obj: Any, orig_key: Any, key: str, idx_pos: int) -> float | None:
+                    if obj is None or callable(obj):
+                        return None
+                    if isinstance(obj, pd.Series):
+                        if orig_key in obj.index:
+                            return _num(obj.loc[orig_key])
+                        if key in obj.index:
+                            return _num(obj.loc[key])
+                        return None
+                    if isinstance(obj, dict):
+                        if orig_key in obj:
+                            return _num(obj[orig_key])
+                        if key in obj:
+                            return _num(obj[key])
+                        return None
+                    if isinstance(obj, np.ndarray) and obj.ndim == 1 and idx_pos < obj.shape[0]:
+                        return _num(obj[idx_pos])
+                    if isinstance(obj, (list, tuple)) and idx_pos < len(obj):
+                        return _num(obj[idx_pos])
+                    return None
+
+                g_names, g_est, g_se, g_t, g_p, g_lo, g_hi = [], [], [], [], [], [], []
+                for orig_pos, orig_k, k, v in valid_items:
+                    se_v = _lookup_metric(raw_se, orig_k, k, orig_pos)
+                    p_v = _lookup_metric(raw_pv, orig_k, k, orig_pos)
+                    t_v = v / se_v if (se_v is not None and se_v > 0) else None
+                    g_names.append(k)
+                    g_est.append(v)
+                    g_se.append(se_v)
+                    g_t.append(t_v)
+                    g_p.append(p_v)
+                    g_lo.append(v - 1.96 * se_v if (se_v is not None and se_v > 0) else None)
+                    g_hi.append(v + 1.96 * se_v if (se_v is not None and se_v > 0) else None)
+                return g_names, g_est, g_se, g_t, g_p, g_lo, g_hi
+        except Exception:
+            pass
+
     return None
 
 
@@ -1072,7 +1134,15 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
     elif tidy_extracted is not None:
         extracted = tidy_extracted
     else:
-        extracted = _extract_statspai_fallback_coefs(r, to_dict_val)
+        for alt_attr in ("summary_df", "table", "results_df"):
+            alt_df = getattr(r, alt_attr, None)
+            if alt_df is not None:
+                alt_extracted = _extract_statspai_table(alt_df)
+                if alt_extracted is not None:
+                    extracted = alt_extracted
+                    break
+        if extracted is None:
+            extracted = _extract_statspai_fallback_coefs(r, to_dict_val)
 
     if extracted is None or not extracted[0] or all(v is None for v in extracted[1]):
         raise EngineError("UNSUPPORTED_RESULT", "statspai 结果对象缺少标准系数表。", field="model")
@@ -1105,7 +1175,11 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
     if nobs is None:
         nobs = _safe_count(getattr(r, "nobs", None))
     if nobs is None:
-        nobs = _safe_count(dinfo.get("nobs", info.get("n_obs", info.get("nobs"))))
+        n_direct = _safe_count(getattr(r, "n", None))
+        if n_direct is not None and n_direct > 0:
+            nobs = n_direct
+    if nobs is None:
+        nobs = _safe_count(dinfo.get("nobs", info.get("n_obs", info.get("nobs", info.get("n")))))
     if nobs is None:
         nobs = _safe_count(getattr(r, "n_total_on_support", None))
     if nobs is None:
@@ -1114,7 +1188,7 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
         if n_tr is not None and n_co is not None:
             nobs = n_tr + n_co
     if nobs is None and isinstance(to_dict_val, dict):
-        nobs = _safe_count(to_dict_val.get("n_obs", to_dict_val.get("nobs")))
+        nobs = _safe_count(to_dict_val.get("n_obs", to_dict_val.get("nobs", to_dict_val.get("n"))))
         if nobs is None:
             td_inputs = to_dict_val.get("inputs")
             if isinstance(td_inputs, dict):
@@ -1124,6 +1198,17 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
         sp_t = _safe_count(getattr(r, "T", None))
         if sp_n is not None and sp_t is not None and sp_n > 0 and sp_t > 0:
             nobs = sp_n * sp_t
+    if nobs is None:
+        for resid_attr in ("resid", "residuals"):
+            resid_obj = getattr(r, resid_attr, None)
+            if resid_obj is not None and hasattr(resid_obj, "__len__"):
+                try:
+                    n_res = _safe_count(len(resid_obj))
+                    if n_res is not None and n_res > 0:
+                        nobs = n_res
+                        break
+                except Exception:
+                    pass
     if nobs is None and data is not None and hasattr(data, "__len__"):
         try:
             nobs = _safe_count(len(data))

@@ -1,6 +1,6 @@
-# Kausal 发行目录结构与资产清单规范（0.2.2）
+# Kausal 发行目录结构与资产清单规范（0.2.3）
 
-> **现状对齐说明**：本文原记录 S01a1/a2 阶段构建规范；现已对齐 **Kausal `0.2.2`**（支持 `macOS arm64` 与 `Windows x64` 离线包交付）。`macOS arm64` 已完成本地发行与干净用户目录全链路验收（见 [install.md](install.md) 与 [phase4-clean-install-20261122/SUMMARY.md](../evals/report-evidence/phase4-clean-install-20261122/SUMMARY.md)）；`Windows x64` 已在 macOS 完成交叉打包、离线 Python 3.12 + 77 个 `win_amd64` wheelhouse 装配与跨平台模拟测试，待 Windows 实机终验（见 [《Windows 实机终验清单》](windows-acceptance-checklist.md)）；`Linux` 仍未验收。
+> **现状对齐说明**：本文原记录 S01a1/a2 阶段构建规范；现已对齐 **Kausal `0.2.3`**（支持 `macOS arm64` 与 `Windows x64` 离线包及图形向导安装器 `Kausal-Setup-x64.exe` 交付）。`macOS arm64` 已完成本地发行与干净用户目录全链路验收（见 [install.md](install.md) 与 [phase4-clean-install-20261122/SUMMARY.md](../evals/report-evidence/phase4-clean-install-20261122/SUMMARY.md)）；`Windows x64` 已在 macOS 完成交叉打包、离线 Python 3.12 + 77 个 `win_amd64` wheelhouse 装配与跨平台模拟测试，待 Windows 实机终验（见 [《Windows 实机终验清单》](windows-acceptance-checklist.md)）；`Linux` 仍未验收。
 
 ## 构建前提与命令
 
@@ -17,7 +17,7 @@ bun --no-env-file scripts/release-win.ts
 
 输出目录必须是源码 `.cache` 下尚不存在的新目录；不会覆盖已有运行或研究目录。缺少必要文件、非法资产类型或符号链接输入时构建拒绝。失败构建目录保留用于诊断，只有写完并验证 `release-manifest.json` 后才算本地产物生成成功。
 
-Bun 许可输入须由构建者从对应版本的官方来源取得并核实。当前仓库对齐 `Bun 1.3.14`、`Codex 0.166.0` 与 `uv 0.11.26`（`s01` 初始验证来源记录在 `evals/report-evidence/s01-release-layout-20261113/inputs/bun-license-source.json`）。工具只保存其原字节及摘要，不能自行判断输入是否履行了全部二进制再分发义务。
+Bun 许可输入须由构建者从对应版本的官方来源取得并核实。当前仓库对齐 `Bun 1.4.5`（兼容 `1.3.14` 历史验收基准）、`Codex 0.174.0` 与 `uv 0.11.26`（`s01` 初始验证来源记录在 `evals/report-evidence/s01-release-layout-20261113/inputs/bun-license-source.json`）。工具只保存其原字节及摘要，不能自行判断输入是否履行了全部二进制再分发义务。
 
 当前源码仓库中的产品 `LICENSE`、`codex/LICENSE`/`NOTICE`、模型适配来源声明和 `fflate LICENSE` 也列入构建输入；Codex 所选平台 vendor 的资源和附带许可一并保留；Windows x64 离线包随包分发免安装 Python 3.12 与 wheelhouse 时一并附带对应第三方许可与来源说明。实际公开发行前仍需核对全部第三方分发义务，尤其 Bun、Python 与 Codex 附带的库。
 
@@ -40,6 +40,7 @@ runtime/
 apps/
   gateway/src/main.js          Gateway ESM 打包产物
   gateway/hooks/delivery-gate.ts  Stop Hook ESM 打包产物
+  gateway/hooks/pretool-guard.ts  PreToolUse 前置阻断 Hook ESM 打包产物
   web/dist/...                 Web 前端静态资源（<title>Kausal</title>）
 engine/
   src/killstata_econometrics_engine/...  Python 引擎源码
@@ -65,6 +66,7 @@ runtime/bun
 runtime/uv
 apps/gateway/src/main.js
 apps/gateway/hooks/delivery-gate.ts
+apps/gateway/hooks/pretool-guard.ts
 apps/web/dist/...
 engine/src/...                 Python 引擎源码
 engine/python/...              引擎已有 JSONL 方法

@@ -253,6 +253,8 @@ export function EvidenceMatrixPanel({
     }
   }
 
+  const isEmptyState = !loading && candidateModels.length === 0 && sections.length === 0
+
   return (
     <div className="space-y-3 text-xs" aria-label="论文三线表">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -260,30 +262,38 @@ export function EvidenceMatrixPanel({
           <Table2 size={14} className="text-accent" aria-hidden />
           <h3 className="text-[13.5px] font-semibold text-ink">论文三线表</h3>
         </div>
-        <button
-          type="button"
-          disabled={saving || loading || !sections.length}
-          onClick={() => void save()}
-          className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2.5 py-1 font-medium text-ink hover:bg-hover disabled:opacity-50"
-        >
-          {saving ? <LoaderCircle size={12} className="spin" aria-hidden /> : <Save size={12} aria-hidden />}
-          <span>{saving ? "保存中…" : "保存编排"}</span>
-        </button>
+        {!isEmptyState ? (
+          <button
+            type="button"
+            disabled={saving || loading || !sections.length}
+            onClick={() => void save()}
+            className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2.5 py-1 font-medium text-ink hover:bg-hover disabled:opacity-50"
+          >
+            {saving ? <LoaderCircle size={12} className="spin" aria-hidden /> : <Save size={12} aria-hidden />}
+            <span>{saving ? "保存中…" : "保存编排"}</span>
+          </button>
+        ) : null}
       </div>
 
       {loading ? <p role="status" className="text-mute">正在读取表格编排…</p> : null}
       {error ? <p role="alert" className="rounded-lg bg-danger-soft px-2.5 py-2 text-danger">{error}</p> : null}
       {notice ? <p role="status" className="rounded-lg bg-ok-soft px-2.5 py-2 text-ok">{notice}</p> : null}
 
-      <label className="block space-y-1">
-        <span className="text-soft">总表标题</span>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={500}
-          className="w-full rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs text-ink outline-none focus:border-accent"
-        />
-      </label>
+      {isEmptyState ? (
+        <p className="rounded-xl border border-line bg-card px-3.5 py-3 leading-relaxed text-mute">
+          完成至少一次正式估计交付后，可在此将多个模型汇总排成论文三线表。
+        </p>
+      ) : (
+        <>
+          <label className="block space-y-1">
+            <span className="text-soft">总表标题</span>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={500}
+              className="w-full rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs text-ink outline-none focus:border-accent"
+            />
+          </label>
 
       {sections.length > 0 ? (
         <div className="space-y-2.5">
@@ -531,6 +541,8 @@ export function EvidenceMatrixPanel({
           </div>
         ) : null}
       </section>
+        </>
+      )}
     </div>
   )
 }

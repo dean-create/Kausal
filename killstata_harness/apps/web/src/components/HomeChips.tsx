@@ -71,7 +71,7 @@ export function WorkspaceChip() {
           </div>
         ) : null}
         {ws ? (
-          <div className="group inline-flex h-7 items-center rounded-lg pl-1 pr-0.5 text-[13px] text-soft transition-colors hover:bg-hover hover:text-ink">
+          <div className="group inline-flex h-8 items-center rounded-full border border-line bg-card pl-1 pr-1.5 text-[13px] text-soft transition-colors hover:bg-hover hover:text-ink">
             <button
               type="button"
               aria-label={tr(lang, `取消选择项目：${ws.name}`, `Unselect project: ${ws.name}`)}
@@ -81,7 +81,7 @@ export function WorkspaceChip() {
               onFocus={() => setClearHovered(true)}
               onBlur={() => setClearHovered(false)}
               onClick={() => { setOpen(false); setClearHovered(false); clearSelectedWorkspace() }}
-              className="grid size-5 shrink-0 place-items-center rounded-md text-soft transition-colors hover:text-ink"
+              className="grid size-6 shrink-0 place-items-center rounded-full text-soft transition-colors hover:bg-hover hover:text-ink max-lg:min-h-9 max-lg:min-w-9"
             >
               <Folder size={14} aria-hidden className="group-hover:hidden group-focus-within:hidden" />
               <CircleX size={14} aria-hidden className="hidden text-mute hover:text-ink group-hover:block group-focus-within:block" />
@@ -93,7 +93,7 @@ export function WorkspaceChip() {
               aria-expanded={open}
               aria-label={tr(lang, `研究所在的项目：${ws.name}`, `Project: ${ws.name}`)}
               onClick={onTriggerClick}
-              className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px]"
+              className="flex h-8 items-center gap-1 rounded-full px-1.5 text-[13px]"
             >
               <span className="max-w-56 truncate">{ws.name}</span>
               <ChevronDown size={13} aria-hidden className="text-mute" />
@@ -109,7 +109,7 @@ export function WorkspaceChip() {
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             onClick={onTriggerClick}
-            className="flex h-7 items-center gap-1.5 rounded-lg bg-hover/90 px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-hover"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-[13px] font-medium text-ink transition-colors hover:bg-hover"
           >
             <Folder size={14} aria-hidden className="text-mute" />
             <span className="max-w-56 truncate">{tr(lang, "选择项目", "Select project")}</span>

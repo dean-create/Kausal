@@ -98,7 +98,7 @@ ${d.ledger?.managed ? "受管结果引用研究工作区保留的固定输入与
 ${pydepsSection}`
 }
 class UploadError extends Error { constructor(readonly status: number, message: string) { super(message) } }
-const VERSION = "0.2.2"
+const VERSION = "0.2.3"
 const KEYLESS_LOCAL_SENTINEL = "ks-keyless-local-token"
 const isKeylessProvider = (p: Provider | undefined): boolean => p?.requiresApiKey === false
 const MAX_UPLOAD = 2 * 1024 ** 3
@@ -603,13 +603,24 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
             : (limitWindow ?? declaredWindow ?? DEFAULT_CONTEXT_WINDOW_PRESET))
         : null
       const activeProv = experiment ? undefined : resolveProviderById(selectedProvider())
+      const modelConfigured = !!selectedKey() || (!experiment && isKeylessProvider(activeProv))
+      let fallbackConfiguredProvider: Health["fallbackConfiguredProvider"] = null
+      if (!modelConfigured && !experiment) {
+        try {
+          const fb = publicSettings().providers.find(
+            (item) => item.configured && item.id !== activeProv?.id && typeof item.defaultModel === "string" && item.defaultModel.trim().length > 0,
+          )
+          if (fb) fallbackConfiguredProvider = { id: fb.id, name: fb.name, defaultModel: fb.defaultModel.trim() }
+        } catch { /* 读取候选厂商失败时静默降级为 null */ }
+      }
       return json({
         ok: true,
         version: VERSION,
         ...(activeProv ? { provider: activeProv.id } : {}),
         model: selectedModel(),
         ...(displayName ? { modelName: displayName } : {}),
-        modelConfigured: !!selectedKey() || (!experiment && isKeylessProvider(activeProv)),
+        modelConfigured,
+        fallbackConfiguredProvider,
         contextWindow,
         reasoningEffort: up?.settings.reasoningEffort ?? null,
         turnLimits: { schema: "killstata_turn_limits", version: 1, tokens: L.tokens, commands: L.commands, activeMs: L.wallclockMs, repeatErrors: L.repeatErrors, memoryMB: L.memoryMB },

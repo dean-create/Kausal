@@ -187,8 +187,8 @@ export function collectDemoAssets(webDist: string, canonicalInputs: string): { r
 /** 构建输入由代码白名单选择；源树的 .env、工作区、测试、评测及其他缓存不参与复制。 */
 export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest> {
   const root = realpathSync(opts.sourceRoot ?? sourceRoot), out = path.resolve(opts.outDir)
-  const main = path.join(root, "apps/gateway/src/main.ts"), hook = path.join(root, "apps/gateway/hooks/delivery-gate.ts")
-  regular(main); regular(hook); regular(path.join(root, "apps/web/dist/index.html")); regular(opts.bunNoticePath)
+  const main = path.join(root, "apps/gateway/src/main.ts"), hook = path.join(root, "apps/gateway/hooks/delivery-gate.ts"), pretoolHook = path.join(root, "apps/gateway/hooks/pretool-guard.ts")
+  regular(main); regular(hook); regular(pretoolHook); regular(path.join(root, "apps/web/dist/index.html")); regular(opts.bunNoticePath)
   const platform: TargetPlatform = opts.targetPlatform ?? (process.platform as TargetPlatform)
   const arch: TargetArch = opts.targetArch ?? (process.arch as TargetArch)
   if ((platform !== "darwin" && platform !== "linux" && platform !== "win32") || (arch !== "arm64" && arch !== "x64")) {
@@ -265,6 +265,9 @@ export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest>
   tree(path.join(root, "skills"), "skills", (f) => path.basename(f) === "SKILL.md")
   tree(path.join(root, "config/extra-skills"), "config/extra-skills", (f) => path.basename(f) === "SKILL.md")
   tree(webDist, "apps/web/dist", (f) => !f.startsWith(path.join(webDist, "demos") + path.sep) && /\.(html|js|css|png|svg|ico|woff2?)$/i.test(f))
+  const lowCarbonSampleRel = "demos/low-carbon-did-v1/inputs/低碳城市试点企业面板.csv"
+  const lowCarbonSampleSrc = path.join(webDist, lowCarbonSampleRel)
+  if (existsSync(lowCarbonSampleSrc)) add(lowCarbonSampleSrc, `apps/web/dist/${lowCarbonSampleRel}`)
   for (const f of ["base-instructions.md", "compact-prompt.md", "model-catalog.template.json", "method-requirements.json", "statspai-catalog.json", "method-self-check.py", "method-run.py", "portable-main.py", "portable-repro.py"]) add(path.join(root, "config", f), `config/${f}`)
   for (const f of ["requirements.lock", "pyproject.toml", "README.md"]) add(path.join(root, "engine", f), `engine/${f}`)
   add(path.join(root, "codex.lock"), "codex.lock")
@@ -334,6 +337,7 @@ export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest>
   // rpc.ts 与 main.ts 都位于根目录下三层；实测的 ESM import.meta.dir 必须以搬移后的 bundle 目录为准。
   await bundle(main, "apps/gateway/src/main.js")
   await bundle(hook, "apps/gateway/hooks/delivery-gate.ts")
+  await bundle(pretoolHook, "apps/gateway/hooks/pretool-guard.ts")
   await bundle(launcherEntry, "apps/launcher/cli.js")
   const executable = (rel: string, contents: string) => { const f = path.join(out, rel); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, contents); chmodSync(f, 0o755); executableRel.add(rel) }
   if (isWin) {

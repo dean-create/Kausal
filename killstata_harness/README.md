@@ -1,6 +1,6 @@
 # Kausal Harness (`killstata_harness/`)
 
-Kausal `0.2.2` 本机 Web 实证研究工作台的核心源码目录。完整产品介绍、界面演示与下载入口请见仓库根 [README.md](../README.md)（[English](../README.en.md)）。
+Kausal `0.2.3` 本机 Web 实证研究工作台的核心源码目录。完整产品介绍、界面演示与下载入口请见仓库根 [README.md](../README.md)（[English](../README.en.md)）。
 
 ## 目录结构
 

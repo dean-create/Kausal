@@ -42,6 +42,7 @@ function regular(file: string) {
   return st
 }
 const IGNORED_OS_FILES = new Set(["desktop.ini", "thumbs.db", ".ds_store"])
+const WIN_INSTALLER_ROOT_RE = /^unins\d{3}\.(?:exe|dat)$/i
 const isIgnoredOsFile = (name: string) => {
   const lower = name.toLowerCase()
   return IGNORED_OS_FILES.has(lower) || lower.endsWith(":zone.identifier")
@@ -120,9 +121,9 @@ export async function verifyRelease(dir: string, options: VerifyOptions = {}): P
     } finally { closeSync(fd) }
     listed.set(f.path, f as ReleaseAsset)
   }
-  for (const f of filesIn(root)) { const rel = path.relative(root, f).split(path.sep).join("/"); if (rel !== manifestName && !listed.has(rel)) throw new Error(`Unexpected release asset: ${rel}`) }
+  for (const f of filesIn(root)) { const rel = path.relative(root, f).split(path.sep).join("/"); if (rel !== manifestName && !listed.has(rel) && !(isWin && WIN_INSTALLER_ROOT_RE.test(rel))) throw new Error(`Unexpected release asset: ${rel}`) }
   const requiredLauncher = isWin ? "Kausal.exe" : "start.sh"
-  for (const rel of [m.entrypoint, m.bun.path, m.codex.path, m.python.requirements, requiredLauncher, "apps/gateway/hooks/delivery-gate.ts", "apps/web/dist/index.html", "engine/src/killstata_econometrics_engine/__init__.py", "codex.lock", wrapperPath, nativePath]) if (!listed.has(rel)) throw new Error(`Missing required release asset in manifest: ${rel}`)
+  for (const rel of [m.entrypoint, m.bun.path, m.codex.path, m.python.requirements, requiredLauncher, "apps/gateway/hooks/delivery-gate.ts", "apps/gateway/hooks/pretool-guard.ts", "apps/web/dist/index.html", "engine/src/killstata_econometrics_engine/__init__.py", "codex.lock", wrapperPath, nativePath]) if (!listed.has(rel)) throw new Error(`Missing required release asset in manifest: ${rel}`)
   if (uv !== undefined) {
     if (listed.get(uv.path)?.mode !== 0o755 || listed.get(uv.notice)?.mode !== 0o644 || listed.get(uv.path)!.size === 0 || listed.get(uv.notice)!.size === 0) throw new Error("Missing or invalid uv provisioner assets")
   } else if (listed.has("runtime/uv") || listed.has("runtime/uv.exe") || listed.has("licenses/uv-NOTICE.md")) throw new Error("uv assets require provisioner metadata")
