@@ -95,7 +95,7 @@ function assertPublic(text: string, secrets = [KEY]) {
 const SPEC: MainSpec = { ...ROLES, sample: "两表 unit_id + year 一对一内连接的 48 行，8 个合成实体，2015–2020 年", inference: "实体层面 CRV1 聚类；8 个聚类不足以支持可靠渐近推断", identification: "仅演示条件相关；合成 DGP 数值核对不证明真实研究识别成立",
   execution: { version: 1, reads: [{ name: "predictors", inputName: INPUTS[0].path }, { name: "outcomes", inputName: INPUTS[1].path }],
     steps: [{ kind: "merge", left: "predictors", right: "outcomes", output: "matched", leftOn: ["unit_id", "year"], rightOn: ["unit_id", "year"], relationship: "one_to_one", how: "inner", suffixes: ["_x", "_y"] }], data: "matched",
-    model: { engine: "pyfixest.feols@0.60.0", intercept: true, weights: null, vcov: "CRV1", ssc: { k_adj: true, k_fixef: "nonnested", G_adj: true, G_df: "min" }, fixef_rm: "singleton", collin_tol: 1e-10 } } }
+    model: { engine: "pyfixest.feols@0.70.0", intercept: true, weights: null, vcov: "CRV1", ssc: { k_adj: true, k_fixef: "nonnested", G_adj: true, G_df: "min" }, fixef_rm: "singleton", collin_tol: 1e-10 } } }
 const RESULTS = ["model.result.json", "model.result.csv", "run.observed.json", "data.preview.observed.json"]
 function sourcePins() {
   const files = ["scripts/record-demo.ts", "codex.lock", "config/base-instructions.md", "config/method-requirements.json", "engine/tests/fixtures/generate_synthetic_panel.py"]
@@ -144,11 +144,12 @@ export async function recordDemo(outputDirectory: string, evidenceDirectory: str
   } })
   process.env.UPSTREAM_BASE_URL = `http://127.0.0.1:${upstream.port}/v1`
   const { startGateway } = await import("../apps/gateway/src/http")
-  const { pythonReadRoots, runtimeDir } = await import("../apps/gateway/src/env")
+  const { pythonBin, pythonReadRoots, runtimeDir } = await import("../apps/gateway/src/env")
   const { specCard, CONFIRM_LABEL } = await import("../apps/gateway/src/ledger")
   const { dataChangeRows } = await import("../apps/gateway/src/data-change-card")
   const { readDataChangePreview } = await import("../apps/gateway/src/data-changes")
   const { readCompletedManagedRun } = await import("../apps/gateway/src/managed-run")
+  const { buildManagedPortableBundle } = await import("../apps/gateway/src/portable-repro")
   const g = startGateway({ port: 0 }), ctrl = new AbortController(), base = `http://127.0.0.1:${g.server.port}`
   const headers = { origin: base, cookie: `ks_session=${g.session}` }
   const call = async (route: string, body: unknown) => { const res = await fetch(base + route, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) }); if (!res.ok) throw new Error(`录制 HTTP ${res.status} ${route}`); return res.json() as Promise<any> }
@@ -220,14 +221,79 @@ export async function recordDemo(outputDirectory: string, evidenceDirectory: str
     const recording: DemoRecording = { schema: "killstata_demo_recording", version: 1, meta: { id: "synthetic-panel-v1", title: "公开合成两表：检查、确认、FE 与复现", source: "scripted-offline", thread, note: "合成数据、本机预设上游、真实程序执行；录制时预设回答不是观看者授权，不代表真实 DeepSeek 表现。", toolchain: { codexVersion, pythonVersion: result.environment.python, engineDigest: hash(json(enginePins)) }, facts }, events: sanitizeEvents(captured, [data, run, ROOT, runtimeDir(), ...pythonReadRoots(), base], [KEY, g.session], { path: resultPath, record: result }) }
     const stage = path.join(run, "public"); mkdirSync(path.join(stage, "inputs"), { recursive: true }); mkdirSync(path.join(stage, "outputs"))
     const manifest: DemoManifest = { schema: "killstata_demo_manifest", version: 1, id: "synthetic-panel-v1", recording: { path: "recording.json", sha256: "", bytes: 0 }, files: [] }
-    const add = (file: string, bytes: string | Buffer, role: "input" | "output" | "code", rows?: number) => { assertPublic(bytes.toString()); mkdirSync(path.dirname(path.join(stage, file)), { recursive: true }); writeFileSync(path.join(stage, file), bytes); manifest.files.push({ path: file, sha256: hash(bytes), bytes: Buffer.byteLength(bytes), role, ...(rows === undefined ? {} : { rows }) }) }
+    const add = (file: string, bytes: string | Buffer, role: "input" | "output" | "code", rows?: number, skipTextCheck = false) => { if (!skipTextCheck) assertPublic(bytes.toString()); mkdirSync(path.dirname(path.join(stage, file)), { recursive: true }); writeFileSync(path.join(stage, file), bytes); manifest.files.push({ path: file, sha256: hash(bytes), bytes: Buffer.byteLength(bytes), role, ...(rows === undefined ? {} : { rows }) }) }
+    // 生成并校验官方离线可携带复现包（脱敏公开演示的 workspaceRoot 宿主路径，再空目录重跑两次验证 100% 逐字节一致）
+    const rawBundle = buildManagedPortableBundle(worker.paths, delivery.id)
+    const rawBundleProbe = path.join(run, "package.raw.zip")
+    const bundleProbe = path.join(run, "package.zip")
+    writeFileSync(rawBundleProbe, rawBundle.raw)
+    const expectedEntriesJson = execFileSync(pythonBin(), ["-c",
+      "import hashlib, json, sys, zipfile\n"
+      + "src, dst = sys.argv[1], sys.argv[2]\n"
+      + "with zipfile.ZipFile(src, 'r') as zin:\n"
+      + "    items = {n: zin.read(n) for n in zin.namelist()}\n"
+      + "manifest = json.loads(items['manifest.json'].decode('utf-8'))\n"
+      + "pub_root = '/kausal-demo/workspaces/' + manifest['workspaceId']\n"
+      + "for meta_name in ('source/prepared.json', 'source/code-manifest.json'):\n"
+      + "    doc = json.loads(items[meta_name].decode('utf-8'))\n"
+      + "    doc['workspaceRoot'] = pub_root\n"
+      + "    raw = (json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\\n').encode('utf-8')\n"
+      + "    items[meta_name] = raw\n"
+      + "    for entry in manifest['files']:\n"
+      + "        if entry['path'] == meta_name:\n"
+      + "            entry['sha256'] = hashlib.sha256(raw).hexdigest()\n"
+      + "            entry['bytes'] = len(raw)\n"
+      + "items['manifest.json'] = (json.dumps(manifest, ensure_ascii=False, separators=(',', ':')) + '\\n').encode('utf-8')\n"
+      + "with zipfile.ZipFile(dst, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zout:\n"
+      + "    for n in sorted(items):\n"
+      + "        zi = zipfile.ZipInfo(n, date_time=(1980, 1, 1, 0, 0, 0))\n"
+      + "        zi.create_system = 3\n"
+      + "        zi.external_attr = (0o100444 << 16)\n"
+      + "        zout.writestr(zi, items[n])\n"
+      + "out = {'expected': {}, 'meta': {}}\n"
+      + "for n, raw in items.items():\n"
+      + "    if n.startswith('expected/'): out['expected'][n[9:]] = hashlib.sha256(raw).hexdigest()\n"
+      + "    if not n.startswith('source/code/'): out['meta'][n] = raw.decode('utf-8')\n"
+      + "print(json.dumps(out))\n",
+      rawBundleProbe, bundleProbe,
+    ], { encoding: "utf8", timeout: 30000 })
+    const bundleRaw = readFileSync(bundleProbe)
+    const bundle = { raw: bundleRaw, sha256: hash(bundleRaw), bytes: bundleRaw.length }
+    const zipInfo = JSON.parse(expectedEntriesJson) as { expected: Record<string, string>; meta: Record<string, string> }
+    for (const [entryName, entryText] of Object.entries(zipInfo.meta)) {
+      try { assertPublic(entryText, [KEY, g.session]) }
+      catch (err) { throw new Error(`复现包内含敏感内容 (${entryName}): ${(err as Error).message}`) }
+    }
+    const replayHashes: Record<string, string>[] = []
+    for (const idx of [1, 2]) {
+      const replayOut = path.join(run, `portable-replay-${idx}`)
+      const replayStdout = execFileSync(pythonBin(), [bundleProbe, "--output", replayOut], {
+        encoding: "utf8",
+        env: { PATH: process.env.PATH, HOME: isolated.HOME, TMPDIR: isolated.TMPDIR, MPLCONFIGDIR: isolated.MPLCONFIGDIR, NUMBA_CACHE_DIR: isolated.NUMBA_CACHE_DIR },
+        timeout: 120000,
+      })
+      const summary = JSON.parse(replayStdout)
+      if (summary.status !== "strict_bytes_match" || summary.exitCode !== 0) throw new Error(`复现包空目录第 ${idx} 次校验未通过：${replayStdout}`)
+      const digestMap: Record<string, string> = {}
+      for (const name of RESULTS) {
+        const expectedSha = zipInfo.expected[name]
+        const row = Array.isArray(summary.files) ? summary.files.find((f: any) => f.path === name) : null
+        if (!expectedSha || !row || row.status !== "match" || row.expected?.sha256 !== expectedSha || row.actual?.sha256 !== expectedSha) {
+          throw new Error(`复现包第 ${idx} 次输出与预期不一致：${name}`)
+        }
+        digestMap[name] = row.actual.sha256
+      }
+      replayHashes.push(digestMap)
+    }
+    if (!isDeepStrictEqual(replayHashes[0], replayHashes[1])) throw new Error("复现包两次空目录重跑结果哈希不一致")
     for (const input of inputs) add(`inputs/${input.path}`, input.content, "input", input.rows)
     for (const [file, bytes] of frozen) add(`outputs/${file}`, bytes, "output")
+    add("outputs/package.zip", bundle.raw, "output", undefined, true)
     add("outputs/inspection.json", json({ ...inspection, source: `managed/${runId}/data.preview.observed.json`, scope: "冻结预览统计的只读派生；不是固定克隆重新生成的产物。" }), "output")
-    add("outputs/report.md", `# 公开合成面板演示\n\n实际固定产物：${RESULTS.join("、")}。两CSV ${facts.leftRows}/${facts.rightRows}行，一对一内连接${facts.matchedRows}行、${facts.entityCount}实体、2015–2020；pyfixest双FE/CRV1系数${facts.feCoefficient}。8个聚类不足以支持可靠渐近推断，不作因果解释。\n\n本说明与inspection.json仅从冻结四产物/读取回执确定性派生，不属于固定克隆的四文件重放范围。没有运行OLS或完整稳健性，不是S06完整可携带执行包。公开结果卡仅把受管JSON列名精确投影为x；标准JSON/CSV字节、系数和SHA保持原样；标签投影不是科研或来源认证。\n`, "output")
-    add("outputs/reproduction.json", json({ status: delivery.reproduction.status, files: delivery.reproduction.files, note: delivery.reproduction.note }), "output")
+    add("outputs/report.md", `# 公开合成面板演示\n\n实际固定产物：${RESULTS.join("、")}。两CSV ${facts.leftRows}/${facts.rightRows}行，一对一内连接${facts.matchedRows}行、${facts.entityCount}实体、2015–2020；pyfixest ${result.library_version} 双FE/CRV1系数${facts.feCoefficient}。8个聚类不足以支持可靠渐近推断，不作因果解释。\n\n完整离线复现包位于 outputs/package.zip（已在两个空目录独立运行 \`python package.zip --output <空目录>\` 两次校验逐字节一致）。本说明与inspection.json仅从冻结四产物/读取回执确定性派生，不属于固定克隆的四文件重放范围。没有运行OLS或完整稳健性，也不替代网页实时计算。公开结果卡仅把受管JSON列名精确投影为x；标准JSON/CSV字节、系数和SHA保持原样；标签投影不是科研或来源认证。\n`, "output")
+    add("outputs/reproduction.json", json({ status: delivery.reproduction.status, files: delivery.reproduction.files, portablePackage: { path: "outputs/package.zip", sha256: bundle.sha256, bytes: bundle.bytes, emptyDirReplays: 2, status: "reproduced" }, note: delivery.reproduction.note }), "output")
     add("outputs/source-pins.json", json({ seed: "not applicable: exact rational deterministic DGP", files: before, engineDigest: recording.meta.toolchain.engineDigest }), "code")
-    add("README.md", `# 公开合成演示\n\nscripted-offline：本机预设上游驱动真实 Gateway / Codex / pyfixest。播放只读，不调用模型或执行程序。一次完整预设确认只用于隔离录制，不代表观看者授权；不是DeepSeek能力或科学识别验收。\n\n公开原CSV 989/1115 bytes，48/50行；one_to_one inner得到48行、8实体、2015–2020。实际受管双FE/CRV1系数与DGP 2.5核对；固定克隆只重算四个标准JSON/CSV并逐字节比较。派生report.md/inspection.json未由克隆生成，不授reproduced标签。没有analyze.py伪入口；下载不是包含输入运行环境的完整可携带包。\n\n公开结果卡将已核受管JSON列名显示为x；canonical产物保留原字节与SHA。DGP无随机数，seed不适用。重新录制：bun --no-env-file scripts/record-demo.ts --output <不存在的新目录> --evidence <本机证据目录>。需受管Python和锁定Codex，不需模型密钥。代码SHA见outputs/source-pins.json；复现不证明研究结论。\n`, "output")
+    add("README.md", `# 公开合成演示\n\nscripted-offline：本机预设上游驱动真实 Gateway / Codex / pyfixest ${result.library_version}。播放只读，不调用模型或执行程序。一次完整预设确认只用于隔离录制，不代表观看者授权；不是DeepSeek能力或科学识别验收。\n\n公开原CSV 989/1115 bytes，48/50行；one_to_one inner得到48行、8实体、2015–2020。实际受管双FE/CRV1系数与DGP 2.5核对；固定克隆重算四个标准JSON/CSV并逐字节比较。outputs/package.zip 为完整离线可携带复现包（已在空目录连续重跑两次校验逐字节一致），下载后可按包内 source/code/requirements.lock 准备环境并运行 \`python package.zip --output <新的绝对空目录>\` 独立复现（仅验证可带走与计算复现，不替代网页实时计算）。派生report.md/inspection.json未由克隆生成，不授reproduced标签。\n\n公开结果卡将已核受管JSON列名显示为x；canonical产物保留原字节与SHA。DGP无随机数，seed不适用。重新录制：bun --no-env-file scripts/record-demo.ts --output <不存在的新目录> --evidence <本机证据目录>。需受管Python和锁定Codex，不需模型密钥。代码SHA见outputs/source-pins.json；复现不证明研究结论。\n`, "output")
     validateDemoRecording(recording)
     const recorded = json(recording); assertPublic(recorded, [KEY, g.session]); writeFileSync(path.join(stage, "recording.json"), recorded)
     manifest.recording = { path: "recording.json", sha256: hash(recorded), bytes: Buffer.byteLength(recorded) }

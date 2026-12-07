@@ -28,11 +28,17 @@ function fixture() {
 }
 
 describe("公开演示验证", () => {
-  test("接受受支持清单、录制及中文安全文件路径", () => {
+  test("接受受支持清单、录制及中文安全文件路径（含 outputs/package.zip，拒绝其他 zip）", () => {
     const f = fixture()
+    const zipBytes = new TextEncoder().encode("PK\x03\x04demo")
+    f.manifest.files.push({ path: "outputs/package.zip", sha256: sha(zipBytes), bytes: zipBytes.length, role: "output" })
     expect(validateDemoManifest(f.manifest)).toEqual(f.manifest)
     expect(validateDemoRecording(f.rec)).toEqual(f.rec)
     expect(demoFileURL(f.manifest, "inputs/合成 表.csv")).toBe(`${DEMO_ROOT}/inputs/${encodeURIComponent("合成 表.csv")}`)
+    expect(demoFileURL(f.manifest, "outputs/package.zip")).toBe(`${DEMO_ROOT}/outputs/package.zip`)
+    const badZip = fixture().manifest
+    badZip.files[0]!.path = "outputs/other.zip"
+    expect(() => validateDemoManifest(badZip)).toThrow()
   })
   test("清单拒绝未知版本、错ID、坏hash、重复文件、超额与坏行数", () => {
     const mutations = [(m: any) => m.version = 2, (m: any) => m.id = "other", (m: any) => m.recording.sha256 = "x", (m: any) => m.files.push(m.files[0]), (m: any) => m.recording.bytes = 100_000_000, (m: any) => m.files[0].rows = -1]

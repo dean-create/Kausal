@@ -1,0 +1,3373 @@
+{
+  "algorithmVersion": 1,
+  "error": null,
+  "final": {
+    "mapping": [
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:2",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:2"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:3",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:3"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:4",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:4"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:5",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:5"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:6",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:6"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:7",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:7"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:8",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:8"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:9",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:9"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:10",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:10"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:11",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:11"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:12",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:12"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:13",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:13"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:14",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:14"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:15",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:15"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:16",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:16"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:17",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:17"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:18",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:18"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:19",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:19"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:20",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:20"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:21",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:21"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:22",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:22"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:23",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:23"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:24",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:24"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:25",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:25"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:26",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:26"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:27",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:27"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:28",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:28"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:29",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:29"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:30",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:30"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:31",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:31"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:32",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:32"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:33",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:33"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:34",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:34"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:35",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:35"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:36",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:36"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:37",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:37"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:38",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:38"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:39",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:39"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:40",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:40"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:41",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:41"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:42",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:42"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:43",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:43"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:44",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:44"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:45",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:45"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:46",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:46"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:47",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:47"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:48",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:48"
+      ],
+      [
+        "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:49",
+        "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:49"
+      ]
+    ],
+    "proof": {
+      "columns": [
+        {
+          "dtype": "string",
+          "name": "unit_id"
+        },
+        {
+          "dtype": "Int64",
+          "name": "year"
+        },
+        {
+          "dtype": "Float64",
+          "name": "x"
+        },
+        {
+          "dtype": "string",
+          "name": "__ks_managed_row_matched_L_0"
+        },
+        {
+          "dtype": "Float64",
+          "name": "y"
+        },
+        {
+          "dtype": "string",
+          "name": "__ks_managed_row_matched_R_0"
+        }
+      ],
+      "contentHash": "91400645ecfd92fab76362ee8d387cb8f8a3fc9464cd351fe0f00c7a9b489c57",
+      "lineage": {
+        "components": [
+          {
+            "column": "__ks_managed_row_matched_L_0",
+            "namespace": "9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a",
+            "source_ref": "predictors"
+          },
+          {
+            "column": "__ks_managed_row_matched_R_0",
+            "namespace": "bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91",
+            "source_ref": "outcomes"
+          }
+        ],
+        "missing_counts": [
+          0,
+          0
+        ],
+        "ordered_hash": "adf67b412a6a01f015fb3da3014794be02f5e27243617f597e20d83b163e22bf",
+        "physical_count": 48,
+        "row_ids": [
+          "lineage:v1:f69d43e869112f7ad7100b894a86fb7329601d13d0e252aace1abf1441f6cc12",
+          "lineage:v1:97e98a0a95d2cd6f9addae1bcac5d3d35b1f228df20eb017df0ab1cc3b43a55f",
+          "lineage:v1:d518a9dccc7244dc1f497671b49d08e7ca646a90ecf591dafb6e6aaf95f4ed5d",
+          "lineage:v1:e95f31cc826c9da9c1911e80919401f8ee91fcac3f775935dc5a105a87229b50",
+          "lineage:v1:184dc428675dbc0877243fbda1cbb06adedd93c123cfdd947400c4d377d056ee",
+          "lineage:v1:45a224597a4b4b46884848212c0ac082f4bb016d95918a11fcd9301483ec9dd3",
+          "lineage:v1:92fffd8fc796265a268a6288218e076dcdf4442fddc9a6322e73240fa6bd0d15",
+          "lineage:v1:38dbe7882f6f6bdd4e24be3f3a52103310f507cb1ce8eb2f2d7d34282b21f0c3",
+          "lineage:v1:d0116984975d2286d6973694afdc6abe4f30a0dea81ecfbfa47894240f1377a6",
+          "lineage:v1:842f95c28978d5b0439c0578925487f9c219871c51d4205604864b55fbc402b3",
+          "lineage:v1:2f57d054f55a0bf5bdacc93b6470f652016410b242f8f494c3b8dafe12e4c231",
+          "lineage:v1:64d7481e2591c27fa494e02387af9d367604f87a85462531c7bdd1a371192886",
+          "lineage:v1:bf4bc335cbf00317481ee2d367bf675760fbae90af3aa02d7d208fde85fe523d",
+          "lineage:v1:e5e51189893c0d22cda86789ef592c31f6261d2007e98bccb6f362ad640f51c3",
+          "lineage:v1:af773ca27600975b91a53cf9ee2d930f20f18457f884bab5d892ecb7033b5654",
+          "lineage:v1:ec882e66db90e3ab797167a3f334126078c6f230e18c3b80756a6531f2051007",
+          "lineage:v1:08d888b3b6d39e59e7af47f9ea91cd3c5d94fa62b227c6c8f3f8efc452b2b18b",
+          "lineage:v1:6392c10ce266422f10280faf0e4d8d2e64b94564be1fe915ce6855a10c017ccb",
+          "lineage:v1:9396fb1578aebf6ec05697b323e364b13d871c9f8b03af153c9e20dff9787dde",
+          "lineage:v1:fe203b798b1d411f8e8e04afb3a9ecf24b66600ec84d77a6b88589b5f6da76a0",
+          "lineage:v1:a6473d1506a7239c132031156bdb8e83958f6a2b92f5c0b939d4e642caf5342c",
+          "lineage:v1:baf40f16b29d98339c860766143b513f135488cefe5397bb3ac747f9199cec2f",
+          "lineage:v1:ecb3735f49057f139c7c84c531855c90bbe26b3a86c6f691b7c30d01878176ac",
+          "lineage:v1:c4f4c0a93e0a662f4acb10c0ee70c8197046989ce99d7b54d18d5fe800053085",
+          "lineage:v1:24b98d89a1503e9d8cd2d84a9025ed2df925aff70250a25a15b3846595dd2ef7",
+          "lineage:v1:d66eaeb30ac489cf183f2e1e0efa93e1670d528a3d52486eabaf391e78bcc156",
+          "lineage:v1:ed01b3f432de3fb30edd9c1c7d769c5e5af68175f80a6438ef7002643acdc37f",
+          "lineage:v1:c2c0b7e34db23c818ae1cd18066af2e48bb63eff32c4876f8383ffd9de7bfa14",
+          "lineage:v1:d3625e44c3f0a18790097b8c330deb87a263ae156173137d930faae32d37b20d",
+          "lineage:v1:ff0684a1a64ff45f2de7ea05898d35c6fd0ddc31270e26d436daea5f5e97be9d",
+          "lineage:v1:5bd513f6682ba81f6f32885d64ad913fe2b064ca9e3fa61e51df7e02c3700968",
+          "lineage:v1:3cc27409f4fa8595137d80d12415d4c436e0847700d19c75e61423e73e0f3c6e",
+          "lineage:v1:6430cf1baebfe6289b0166387587cfd746cbe8a279b76b06a1b1a7d84e4a3bbe",
+          "lineage:v1:6bd20a1a5f67160b2e3aa21a760ecd10e38db349a3d68e5986d314e81ab62929",
+          "lineage:v1:13975300b2c1f73a8860307d9dc218cbb6f5b2f3e5d4a2da7cb486b8a7cbf735",
+          "lineage:v1:432fe9cedb417285c69d0cd51888fbc24dc5535bb1ec6a9f1a60a93319f51d84",
+          "lineage:v1:8cca83b64d43986551837f98f10c3c9ee88e75950529a50fce88842dfac9e609",
+          "lineage:v1:0624dd89e5bd8e7aad6e5b0bbc92a5152bced1ef7dd1b89c3377143539099691",
+          "lineage:v1:5621074db8bb56ce9b25aa1f9ac887996540c274f182b079f46a094ce7517e5d",
+          "lineage:v1:e3dd4184e9789719a7649306a3470dc82c8c352fd23c1c35adb82c4b3b06daee",
+          "lineage:v1:b0509fcf229012d52228a3bd7d0433df2f567b3a7e0454bbd99e8c9f885270eb",
+          "lineage:v1:bdda38dca757a2066a4bc251f9c83d92888ce17b1578634fef9298c60e57ccd5",
+          "lineage:v1:efb64b0f36505c7fffbf1a8147c23dfd9f3b9341d9b2603e424228d456b2309c",
+          "lineage:v1:c7d92e04f3ac760293009dc9cd96f8f4708b3eb2469873cf3e88ec359b81cdd6",
+          "lineage:v1:63c26066f845ef9107f67d4d2cb4e3aa4dbc2147c2dfafcfc01e7bcb726ced1f",
+          "lineage:v1:6104822fe6abf9e7bfadeab3153cefcec4c0ce53d2d7be82afbdb81292ce876c",
+          "lineage:v1:8e30349a84a883a4fff9ccd2b15c8e3f1aed44bbb7749e4628b25b990ca15f86",
+          "lineage:v1:e192fe493a519bbf16a87ddba3cc704e4f86c9ff3267f08da25dd0bd5f7b968e"
+        ],
+        "schema": "killstata_lineage_fingerprint",
+        "set_hash": "dc51abbb93aabb37cfa451ecef679795e08d0ce1e9c6be2fb1efe4c91bfc4bff",
+        "version": 1
+      },
+      "rows": 48,
+      "schema": "killstata_frame_proof",
+      "version": 1
+    },
+    "statistics": {
+      "columns": [
+        {
+          "constant": false,
+          "index": 0,
+          "leadingZeroRetainedCount": 0,
+          "logicalType": "text",
+          "missing": 0,
+          "name": "unit_id",
+          "nonFinite": 0,
+          "numeric": null,
+          "observed": 48,
+          "pandasDtype": "string",
+          "topValues": [
+            {
+              "count": 6,
+              "truncated": false,
+              "type": "text",
+              "value": "U0001"
+            },
+            {
+              "count": 6,
+              "truncated": false,
+              "type": "text",
+              "value": "U0002"
+            },
+            {
+              "count": 6,
+              "truncated": false,
+              "type": "text",
+              "value": "U0003"
+            },
+            {
+              "count": 6,
+              "truncated": false,
+              "type": "text",
+              "value": "U0004"
+            },
+            {
+              "count": 6,
+              "truncated": false,
+              "type": "text",
+              "value": "U0005"
+            }
+          ],
+          "uniqueNonMissing": 8
+        },
+        {
+          "constant": false,
+          "index": 1,
+          "leadingZeroRetainedCount": 0,
+          "logicalType": "numeric",
+          "missing": 0,
+          "name": "year",
+          "nonFinite": 0,
+          "numeric": {
+            "arithmetic": "float64",
+            "max": 2020,
+            "mean": 2017.5,
+            "median": 2017.5,
+            "min": 2015,
+            "n": 48,
+            "q25": 2016.0,
+            "q75": 2019.0,
+            "std": 1.7258978545253827
+          },
+          "observed": 48,
+          "pandasDtype": "Int64",
+          "topValues": [
+            {
+              "count": 8,
+              "truncated": false,
+              "type": "number",
+              "value": 2015
+            },
+            {
+              "count": 8,
+              "truncated": false,
+              "type": "number",
+              "value": 2016
+            },
+            {
+              "count": 8,
+              "truncated": false,
+              "type": "number",
+              "value": 2017
+            },
+            {
+              "count": 8,
+              "truncated": false,
+              "type": "number",
+              "value": 2018
+            },
+            {
+              "count": 8,
+              "truncated": false,
+              "type": "number",
+              "value": 2019
+            }
+          ],
+          "uniqueNonMissing": 6
+        },
+        {
+          "constant": false,
+          "index": 2,
+          "leadingZeroRetainedCount": 0,
+          "logicalType": "numeric",
+          "missing": 0,
+          "name": "x",
+          "nonFinite": 0,
+          "numeric": {
+            "arithmetic": "float64",
+            "max": 22.75,
+            "mean": 7.0,
+            "median": 5.95,
+            "min": -5.25,
+            "n": 48,
+            "q25": 4.050000000000001,
+            "q75": 9.25,
+            "std": 5.400157602113069
+          },
+          "observed": 48,
+          "pandasDtype": "Float64",
+          "topValues": [
+            {
+              "count": 8,
+              "truncated": false,
+              "type": "number",
+              "value": 5.95
+            },
+            {
+              "count": 2,
+              "truncated": false,
+              "type": "number",
+              "value": 2.75
+            },
+            {
+              "count": 2,
+              "truncated": false,
+              "type": "number",
+              "value": 6.75
+            },
+            {
+              "count": 1,
+              "truncated": false,
+              "type": "number",
+              "value": -1.25
+            },
+            {
+              "count": 1,
+              "truncated": false,
+              "type": "number",
+              "value": -2.45
+            }
+          ],
+          "uniqueNonMissing": 39
+        },
+        {
+          "constant": false,
+          "index": 3,
+          "leadingZeroRetainedCount": 0,
+          "logicalType": "numeric",
+          "missing": 0,
+          "name": "y",
+          "nonFinite": 0,
+          "numeric": {
+            "arithmetic": "float64",
+            "max": 200.875,
+            "mean": 136.08333333333334,
+            "median": 130.625,
+            "min": 102.875,
+            "n": 48,
+            "q25": 123.025,
+            "q75": 146.975,
+            "std": 21.855675861795866
+          },
+          "observed": 48,
+          "pandasDtype": "Float64",
+          "topValues": [
+            {
+              "count": 3,
+              "truncated": false,
+              "type": "number",
+              "value": 128.875
+            },
+            {
+              "count": 2,
+              "truncated": false,
+              "type": "number",
+              "value": 130.375
+            },
+            {
+              "count": 1,
+              "truncated": false,
+              "type": "number",
+              "value": 102.875
+            },
+            {
+              "count": 1,
+              "truncated": false,
+              "type": "number",
+              "value": 103.975
+            },
+            {
+              "count": 1,
+              "truncated": false,
+              "type": "number",
+              "value": 106.075
+            }
+          ],
+          "uniqueNonMissing": 45
+        }
+      ],
+      "duplicateExcessRows": 0,
+      "duplicateRows": 0,
+      "keys": [],
+      "rows": 48,
+      "scope": "full_frame",
+      "units": {
+        "count": null,
+        "keys": null,
+        "status": "unknown"
+      }
+    }
+  },
+  "implementation": {
+    "algorithm": "managed_data_preview",
+    "algorithmVersion": 1,
+    "numpy": "2.5.3",
+    "pandas": "3.0.5"
+  },
+  "plan": {
+    "data": "matched",
+    "model": {
+      "collin_tol": 1e-10,
+      "engine": "pyfixest.feols@0.70.0",
+      "fixef_rm": "singleton",
+      "intercept": true,
+      "ssc": {
+        "G_adj": true,
+        "G_df": "min",
+        "k_adj": true,
+        "k_fixef": "nonnested"
+      },
+      "vcov": "CRV1",
+      "weights": null
+    },
+    "reads": [
+      {
+        "inputName": "synthetic_panel_predictors.csv",
+        "name": "predictors"
+      },
+      {
+        "inputName": "synthetic_panel_outcomes.csv",
+        "name": "outcomes"
+      }
+    ],
+    "steps": [
+      {
+        "how": "inner",
+        "kind": "merge",
+        "left": "predictors",
+        "leftOn": [
+          "unit_id",
+          "year"
+        ],
+        "output": "matched",
+        "relationship": "one_to_one",
+        "right": "outcomes",
+        "rightOn": [
+          "unit_id",
+          "year"
+        ],
+        "suffixes": [
+          "_x",
+          "_y"
+        ]
+      }
+    ],
+    "version": 1
+  },
+  "planHash": "a9420eef02cdc6bc8861c7374c853a76ea6aac4097705f4a40d35e9ac79a656a",
+  "reads": [
+    {
+      "inputName": "synthetic_panel_predictors.csv",
+      "name": "predictors",
+      "receipt": {
+        "cols": 3,
+        "columns": {
+          "unit_id": {
+            "type": "text"
+          },
+          "x": {
+            "textNumbers": 48,
+            "type": "number"
+          },
+          "year": {
+            "textNumbers": 48,
+            "type": "number"
+          }
+        },
+        "confirmedByUser": false,
+        "delimiter": ",",
+        "droppedEmptyRows": 0,
+        "effectiveReadSpec": {
+          "delimiter": ",",
+          "encoding": "utf-8-sig",
+          "footerRows": 0,
+          "format": "csv",
+          "headerRows": 1,
+          "mergedHeaderAvailable": true,
+          "naMarkers": [
+            "",
+            "#N/A",
+            "-",
+            "--",
+            "..",
+            "...",
+            "N/A",
+            "NA",
+            "NULL",
+            "NaN",
+            "n/a",
+            "nan",
+            "null",
+            "—",
+            "——",
+            "…"
+          ],
+          "nameRow": 1,
+          "namesMode": "row",
+          "pythonVersion": "3.12.13",
+          "rules": {
+            "conversion": "table-conversion-v2",
+            "emptyRows": "raw-empty-kind-only-v1",
+            "names": "header-names-v1",
+            "rawCells": "typed-cells-v2"
+          },
+          "schema": "killstata_effective_read_spec",
+          "sheet": null,
+          "sourcePositionBase": 1,
+          "sourcePositionUnit": "csv_record",
+          "textColumnIndexes": [],
+          "version": 1,
+          "versions": {
+            "duckdb": "2.0.1",
+            "openpyxl": "3.1.5",
+            "pandas": "3.0.5",
+            "pyarrow": "25.0.1",
+            "pyreadstat": "1.3.8",
+            "xlrd": "2.0.2"
+          }
+        },
+        "encoding": "utf-8-sig",
+        "footerRows": 0,
+        "format": "csv",
+        "fromCache": false,
+        "headerRows": 1,
+        "labels": {},
+        "nameRow": 1,
+        "namesMode": "row",
+        "rowIdentity": {
+          "column": "__ks_managed_row_predictors",
+          "evidence": "declared",
+          "namespace": "9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a",
+          "readSha256": "3b0af1d4e0a546f66c5ea7b4d2109a0765a5baca10ac9999471e5765073bbb34",
+          "version": 2
+        },
+        "rows": 48,
+        "sha256": "c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c",
+        "sheet": null,
+        "source": "synthetic_panel_predictors.csv",
+        "sourcePositions": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49
+        ],
+        "versions": {
+          "duckdb": "2.0.1",
+          "openpyxl": "3.1.5",
+          "pandas": "3.0.5",
+          "pyarrow": "25.0.1",
+          "pyreadstat": "1.3.8",
+          "xlrd": "2.0.2"
+        },
+        "warnings": []
+      },
+      "state": {
+        "mapping": [
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:2"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:3"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:4"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:5"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:6"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:7"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:8"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:9"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:10"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:11"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:12"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:13"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:14"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:15"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:16"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:17"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:18"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:19"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:20"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:21"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:22"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:23"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:24"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:25"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:26"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:27"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:28"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:29"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:30"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:31"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:32"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:33"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:34"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:35"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:36"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:37"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:38"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:39"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:40"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:41"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:42"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:43"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:44"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:45"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:46"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:47"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:48"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:49"
+          ]
+        ],
+        "proof": {
+          "columns": [
+            {
+              "dtype": "string",
+              "name": "unit_id"
+            },
+            {
+              "dtype": "Int64",
+              "name": "year"
+            },
+            {
+              "dtype": "Float64",
+              "name": "x"
+            },
+            {
+              "dtype": "string",
+              "name": "__ks_managed_row_predictors"
+            }
+          ],
+          "contentHash": "905c2fecd6c8110376e325c37a26edaab7a820a9dc558f20341686ddf47802cf",
+          "lineage": {
+            "components": [
+              {
+                "column": "__ks_managed_row_predictors",
+                "namespace": "9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a",
+                "source_ref": "predictors"
+              }
+            ],
+            "missing_counts": [
+              0
+            ],
+            "ordered_hash": "4cd7425178b341ba1f413bea75a817d9ee053ba4732b7fdf95534939606c2e28",
+            "physical_count": 48,
+            "row_ids": [
+              "lineage:v1:2bc2a57cb3eba9647df069c1096dfa35e08d296b89d7bf8203aa9c57ad5498d8",
+              "lineage:v1:3216de6122e2be42fcc4798695f8c5ad34668d677ef41345401e870a54cefaf9",
+              "lineage:v1:d8f793ea21059cdb19d25caf7c4f5450c841a7d6d8d9f8fb0fbf7dd4eca76004",
+              "lineage:v1:48ce10b33e3f1ca66ce5442e1a7d038aac186d4f9719f6d470b5de1f4b19f5a6",
+              "lineage:v1:8026faa2f6edc2d7ffd72363bf7d371a7c105394047610acbe785f28416a901e",
+              "lineage:v1:8848c465061809a82b70b44488bee080f5ef1f423d7ac4715a6fcdd649698db7",
+              "lineage:v1:213ec390773fcef85a8ee0c7c3dc60c1286012c2675f0451f01e0046fd50c850",
+              "lineage:v1:5dc780958a6f715103da901d6715588b4fa8f1f3a3e0e6b9850d123f8874be22",
+              "lineage:v1:05740bf978ffbd48bd9cf28e044d5bb3c68796bfe8dc22f9c32f368e47faa2de",
+              "lineage:v1:b63dcd58a2d155af442d1d1221095b1f7edd7d0a7fa89179fce7b5fdf3373f26",
+              "lineage:v1:861514bc6fd64514872e5f9056595b68d071f9d9997c0be817137484de3c3b0f",
+              "lineage:v1:eb2514dd3871bfb37a6cdae6540dbfcccfa4a56e42af082de6a6419904981508",
+              "lineage:v1:fb15508b163c3e9d646dc33ded87179db2d53dcc21ebbc74dcbc214a098c4282",
+              "lineage:v1:c99404c9ce86b842b2093414ea3da314a2fd9d1b215db85477ab543a506994ff",
+              "lineage:v1:cf3707c763a8f55a98f5a2cb051ac0117c204b2ff52f4676ceae89caf274257c",
+              "lineage:v1:30de04544e8ff24c71a6e9e9732fa6dd74629d183024db469b82496a7ca39658",
+              "lineage:v1:079149fd154feec4b295be4d6e5968d39fb13dca4125c732b078bfd901d06814",
+              "lineage:v1:2c5cc3bfaea17f5f10bb9b181d2da73cfba76a75f5dbe6c7f3a7c4ef301a57f2",
+              "lineage:v1:ba3f6241b259bbed3a33631656287aa653c8d2fe593514a154ce124bad21e862",
+              "lineage:v1:d765348a2ff7b3dc616ff0563117f82ec835b9472be68c4dd71ae34570810166",
+              "lineage:v1:bd18c06efde2c47c92cf2e070cb8f81147948a80291f52c6b31012218927fa3d",
+              "lineage:v1:119788bdc2c8d20c992f7a3d53044766c6ca66717d9dee52fadbff2392ae595e",
+              "lineage:v1:bab9d91ad356fb703155148c2b941ac12323f1ce72b62e4d084d7dde6d259672",
+              "lineage:v1:76412cfd8af666f8b143595b3147a916bfd1a5e593fd8679f42f75553b306f7d",
+              "lineage:v1:75e19d073336c54919449fdeb352bf49d90930b539b9c621ab2c0c56aa9cba51",
+              "lineage:v1:242c97fd06038deabe0d81849dadebce73c582f5c6e55b82b63cdd52cc607b7e",
+              "lineage:v1:06f5681aac55e6c882f6b34a2e4f48859399be9ad346718d178e9035322a4d24",
+              "lineage:v1:a28c783bb9ac926d4e7a11dbe2545fe32708724a6ec7f49506adee4fdb6efa9a",
+              "lineage:v1:06c920595e6ce202fa058ee9bdffeb86ba96e93db5029e5f4c156eecab23251f",
+              "lineage:v1:60e0b0702bbc526f15a201f30d42e8d5da71be5c7c965439b44ecb848ea6ebf4",
+              "lineage:v1:c61ba92099e466ac58046a24b6b250c6854e48b47dd3e9bda52a05265985a6eb",
+              "lineage:v1:d7bf43fa306ee387525e4c22be95e715f624958c8be7fe220cba80492369c033",
+              "lineage:v1:d1391e30f768f1b2822af26f6ce898586947d5279c4e59cfd36dd3e1ddde254e",
+              "lineage:v1:c60ab495f12534eff37de4aba435e6e9706a23302d691dafa8f3d5175de13350",
+              "lineage:v1:5a7a0641bb738c5c39f18658041f29b1e7360966b94c584e3e44f19af108a626",
+              "lineage:v1:116e8de8ee30f39b3a7de2458fb73bdf82a807696bfe1a428c93fda73e588f77",
+              "lineage:v1:2e9f66c2cbc2cfd399143c71dc1746341ebf235a01576d1801ec4f3bf08213a3",
+              "lineage:v1:8cf1489b5afb48c8e17910ff15e8302e0990f0f9769327c070cc9038a04dfe08",
+              "lineage:v1:2f13baecae63103eda46b3eeb3b2c77d6fec0ed275244de4d371fb02a2d90b9b",
+              "lineage:v1:7e55116798f93be8cdfc67141c06a4d37feb0ad981561da1638c700bf557b4e6",
+              "lineage:v1:54bf5736d879b53ede8d785cb7532aba565b327627d727519e937ba6ccde11ea",
+              "lineage:v1:74718815a96859494dd273a6e2d9aa3e27410419cb89816d03321c4f450e5339",
+              "lineage:v1:f60f64bc5936f26ad65da4af961d20705b31051875f68feb8984337884cd3f43",
+              "lineage:v1:61b7736acb01e251f367a865c04457181e7bf63ab6a7297c245ee4ec66b61f37",
+              "lineage:v1:26d3a8267efaa6746e6773ae8327da4fae8519c9c2e96220fd53f5c99866b5ed",
+              "lineage:v1:8c1461f49a73e7393d022c11a5e38a320f9cc7e352d94f2b880f16a6997c0666",
+              "lineage:v1:19bd9e5ff9535d4bca49c2aeb1f723b11bba0fd23a14a6f89be33dcbb602ba17",
+              "lineage:v1:48b5083ac236ab9257077882db6e521a557ceb831c81bfdce1a755abc8c7a429"
+            ],
+            "schema": "killstata_lineage_fingerprint",
+            "set_hash": "9af704f4391cb942ff11480dffa74bae64c2ec17113a2ebddf8d4d29667640cd",
+            "version": 1
+          },
+          "rows": 48,
+          "schema": "killstata_frame_proof",
+          "version": 1
+        },
+        "statistics": {
+          "columns": [
+            {
+              "constant": false,
+              "index": 0,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "text",
+              "missing": 0,
+              "name": "unit_id",
+              "nonFinite": 0,
+              "numeric": null,
+              "observed": 48,
+              "pandasDtype": "string",
+              "topValues": [
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0001"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0002"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0003"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0004"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0005"
+                }
+              ],
+              "uniqueNonMissing": 8
+            },
+            {
+              "constant": false,
+              "index": 1,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "numeric",
+              "missing": 0,
+              "name": "year",
+              "nonFinite": 0,
+              "numeric": {
+                "arithmetic": "float64",
+                "max": 2020,
+                "mean": 2017.5,
+                "median": 2017.5,
+                "min": 2015,
+                "n": 48,
+                "q25": 2016.0,
+                "q75": 2019.0,
+                "std": 1.7258978545253827
+              },
+              "observed": 48,
+              "pandasDtype": "Int64",
+              "topValues": [
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2015
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2016
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2017
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2018
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2019
+                }
+              ],
+              "uniqueNonMissing": 6
+            },
+            {
+              "constant": false,
+              "index": 2,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "numeric",
+              "missing": 0,
+              "name": "x",
+              "nonFinite": 0,
+              "numeric": {
+                "arithmetic": "float64",
+                "max": 22.75,
+                "mean": 7.0,
+                "median": 5.95,
+                "min": -5.25,
+                "n": 48,
+                "q25": 4.050000000000001,
+                "q75": 9.25,
+                "std": 5.400157602113069
+              },
+              "observed": 48,
+              "pandasDtype": "Float64",
+              "topValues": [
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 5.95
+                },
+                {
+                  "count": 2,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2.75
+                },
+                {
+                  "count": 2,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 6.75
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": -1.25
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": -2.45
+                }
+              ],
+              "uniqueNonMissing": 39
+            }
+          ],
+          "duplicateExcessRows": 0,
+          "duplicateRows": 0,
+          "keys": [],
+          "rows": 48,
+          "scope": "full_frame",
+          "units": {
+            "count": null,
+            "keys": null,
+            "status": "unknown"
+          }
+        }
+      }
+    },
+    {
+      "inputName": "synthetic_panel_outcomes.csv",
+      "name": "outcomes",
+      "receipt": {
+        "cols": 3,
+        "columns": {
+          "unit_id": {
+            "type": "text"
+          },
+          "y": {
+            "textNumbers": 50,
+            "type": "number"
+          },
+          "year": {
+            "textNumbers": 50,
+            "type": "number"
+          }
+        },
+        "confirmedByUser": false,
+        "delimiter": ",",
+        "droppedEmptyRows": 0,
+        "effectiveReadSpec": {
+          "delimiter": ",",
+          "encoding": "utf-8-sig",
+          "footerRows": 0,
+          "format": "csv",
+          "headerRows": 1,
+          "mergedHeaderAvailable": true,
+          "naMarkers": [
+            "",
+            "#N/A",
+            "-",
+            "--",
+            "..",
+            "...",
+            "N/A",
+            "NA",
+            "NULL",
+            "NaN",
+            "n/a",
+            "nan",
+            "null",
+            "—",
+            "——",
+            "…"
+          ],
+          "nameRow": 1,
+          "namesMode": "row",
+          "pythonVersion": "3.12.13",
+          "rules": {
+            "conversion": "table-conversion-v2",
+            "emptyRows": "raw-empty-kind-only-v1",
+            "names": "header-names-v1",
+            "rawCells": "typed-cells-v2"
+          },
+          "schema": "killstata_effective_read_spec",
+          "sheet": null,
+          "sourcePositionBase": 1,
+          "sourcePositionUnit": "csv_record",
+          "textColumnIndexes": [],
+          "version": 1,
+          "versions": {
+            "duckdb": "2.0.1",
+            "openpyxl": "3.1.5",
+            "pandas": "3.0.5",
+            "pyarrow": "25.0.1",
+            "pyreadstat": "1.3.8",
+            "xlrd": "2.0.2"
+          }
+        },
+        "encoding": "utf-8-sig",
+        "footerRows": 0,
+        "format": "csv",
+        "fromCache": false,
+        "headerRows": 1,
+        "labels": {},
+        "nameRow": 1,
+        "namesMode": "row",
+        "rowIdentity": {
+          "column": "__ks_managed_row_outcomes",
+          "evidence": "declared",
+          "namespace": "bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91",
+          "readSha256": "3b0af1d4e0a546f66c5ea7b4d2109a0765a5baca10ac9999471e5765073bbb34",
+          "version": 2
+        },
+        "rows": 50,
+        "sha256": "47ea4a98eb6f1a8cb51ee695fdc352f0ff5f220c42c17f6fb98c2b6c71b24c92",
+        "sheet": null,
+        "source": "synthetic_panel_outcomes.csv",
+        "sourcePositions": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51
+        ],
+        "versions": {
+          "duckdb": "2.0.1",
+          "openpyxl": "3.1.5",
+          "pandas": "3.0.5",
+          "pyarrow": "25.0.1",
+          "pyreadstat": "1.3.8",
+          "xlrd": "2.0.2"
+        },
+        "warnings": []
+      },
+      "state": {
+        "mapping": [
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:2"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:3"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:4"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:5"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:6"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:7"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:8"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:9"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:10"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:11"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:12"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:13"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:14"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:15"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:16"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:17"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:18"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:19"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:20"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:21"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:22"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:23"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:24"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:25"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:26"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:27"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:28"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:29"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:30"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:31"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:32"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:33"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:34"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:35"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:36"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:37"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:38"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:39"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:40"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:41"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:42"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:43"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:44"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:45"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:46"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:47"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:48"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:49"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:50"
+          ],
+          [
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:51"
+          ]
+        ],
+        "proof": {
+          "columns": [
+            {
+              "dtype": "string",
+              "name": "unit_id"
+            },
+            {
+              "dtype": "Int64",
+              "name": "year"
+            },
+            {
+              "dtype": "Float64",
+              "name": "y"
+            },
+            {
+              "dtype": "string",
+              "name": "__ks_managed_row_outcomes"
+            }
+          ],
+          "contentHash": "b056541474c540d5323a8890b239ae49fa3fd95e153e90fd6a33aabf07547622",
+          "lineage": {
+            "components": [
+              {
+                "column": "__ks_managed_row_outcomes",
+                "namespace": "bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91",
+                "source_ref": "outcomes"
+              }
+            ],
+            "missing_counts": [
+              0
+            ],
+            "ordered_hash": "4a2d9f8cec4e4cd5eb3776f84da9917b8218e889a285eb7ff764dbfa524d9403",
+            "physical_count": 50,
+            "row_ids": [
+              "lineage:v1:3205782354e904b369385b6364e315108751966eecd979b128abec8e808d71a8",
+              "lineage:v1:dcf1a338c756143180aada4982510d0b00206a6e9f0f071f3c8647fa8891be10",
+              "lineage:v1:1a920b831246c1c1383c6b01b88302deeb958417c778b99f005d4f75d577c25b",
+              "lineage:v1:203ebed725a896501d36603c9304a6457a1108b3b870ff2d57f8357de4c80591",
+              "lineage:v1:07f8a9b00340dae14ea70563d3e545f9d0c3cc20a56818fd36b1fc6f8e6a28a4",
+              "lineage:v1:053f994d482539c0cfb5ebb68c0bb7c4b542be2dd11ab471a2fcc16f528ff9c6",
+              "lineage:v1:4b2f26ea832ca6f6c40f42853f4bbaa047184241530296dc095a7a8b9af5a74d",
+              "lineage:v1:14d3e328acc474da4b83661a3651580c21f378308d1a89cbc689651237d6aa17",
+              "lineage:v1:87863239fa4fed4eb05e66b79fb5dd66ea8a49c43ce67f343accd42c7adcddd5",
+              "lineage:v1:09f98515b808d1a9f4fe028e3df05d5d06683385b89a6cbac8d88c068e3f5376",
+              "lineage:v1:1227c942ce47bf22b0610f1590cf9db30bd24086126002335ab018c3dc507476",
+              "lineage:v1:ef5e09e98466f8383e9ad1ec7204469d89c0dea4cfbf8fb5b0676835e04a3ec7",
+              "lineage:v1:1800411b0d2b878094cd51457931968f95b816bb9d312d39206f3230063d473e",
+              "lineage:v1:a055d8c1db4b64510aaeba57ec2786611d5f747966b3581984f508ff2f85ce05",
+              "lineage:v1:570ce4d298fa1d0ca1a29eb3bd6a50f31d7c74c12509ae6066ea1537dc8240c6",
+              "lineage:v1:3ff349a997624be4d35ff4e897a3ceb7de00085efa6ad541862e52dd3517ba6d",
+              "lineage:v1:e9496ca26d5b205884f45cdc052caf6ed3dc755adc3974eabe775e952cfbc6bb",
+              "lineage:v1:7fa0083f7def805a9878f2f5f4bbff395ff8b0248afd33bee22268935dfa9eee",
+              "lineage:v1:5708945c03805fec4c495fbfd5b6c82cdba740082bc170d60061902f6eb73d0e",
+              "lineage:v1:069951bfbe2330ad242367e5338ca8320462f82caffda9171950ba8e5ce7c7b0",
+              "lineage:v1:992797c94633e6936687b8eaf7e4e2e98d83aadaf1462895800c666146aa900e",
+              "lineage:v1:a6e198ac7544b0da43f838e4ce41cdea0d9c705e0a91dbe86e594818d382f465",
+              "lineage:v1:d87e9c6f2963cfb3097c6755f2086c126bfd99a90b8bc33d8810e980afa551bf",
+              "lineage:v1:b1c08fea39502990e040cc79a04408c546e5b7b6948b2274dbb0ecddd4a609fa",
+              "lineage:v1:8892f4a42ba298e9bdbad80b72bfabe5ab801fa374a0e4e8f3ea76ca4e2ef0c2",
+              "lineage:v1:c01b82ade8e238786a7a5448ce2b6ab260c207c886bed6422e63876184c2858e",
+              "lineage:v1:435734011be58b4a51609699920f16d8775c7cea9c49e58f36146811898c444d",
+              "lineage:v1:43e8fcc5e83a633419f70e9732750058dfee5beeb5271366f4caaf21170dd0aa",
+              "lineage:v1:fa776bc66ae476d4d9bd7463bf924235529ff3316c4e2ca4b8da95d390101ca3",
+              "lineage:v1:efa6058f3960aed6cb0c7c921c4e71de95fb145496a2518510d431420e09197e",
+              "lineage:v1:c075a2e3b68291e4dc8bd9f495309b9e056711a52445f5ffb06f7943b9b17983",
+              "lineage:v1:8c2c631de12f434737ed325293bee8d9f6461a078ad3fa176021c62bcfb3959e",
+              "lineage:v1:acf7c1ba81721a36f704f1b3b68719a476fd8f9084eb6cead0afb9a41b6be6e2",
+              "lineage:v1:228f715ac6e3ea84d5ffae03b09106d1eecfe8370c25ecbb07ac2492682bc439",
+              "lineage:v1:af340e134f57eab80ead20e880c10e2fd1028ccae38573e6a7e2b8fc034f29f2",
+              "lineage:v1:444bab5928189e74ed28c172b2633c5423322d173a0a9b3f4ad520ed1a4ce3eb",
+              "lineage:v1:bad6699ff9288bb23b431e92edf2e101a73aba083881ad85a1a3681f8db46f7d",
+              "lineage:v1:04cb7a64e370cb4bf8d6c038ce1503fb3dd02076b8cc3524d5b3db952422a6ae",
+              "lineage:v1:bf45c1ebe052340af855b6805e9db8da16fa80159f08882d92b1e1a748462857",
+              "lineage:v1:145862438c1da637dfbcb2415f672376699ae7d12066e1d855c514b09e73468a",
+              "lineage:v1:ee68c0f8e2cfaf4d2395192dde0fdceadc348fa7b0e1a0bd58b6a9afca9bcb06",
+              "lineage:v1:02b1a0039355721257e310497314898d5bdd1b9dd19bf8670941f12a888bd57d",
+              "lineage:v1:d44122091323a93f06ccf6753d3fe4c26f9909a0915c7bda6307fb1091535327",
+              "lineage:v1:38bc14f456fa9db332c1ccb7a399b9953caa84867b36fe0244b3b1f7c173bde1",
+              "lineage:v1:6e12d80c16558e1cc7cda7786548a2ac764182d932bdad1bc8e20b4b97e0c132",
+              "lineage:v1:12d9acf6ef58438778974f632c321001cb889a1e78a43c2866e5837ac21d1d9e",
+              "lineage:v1:8cc80459152302b79176d76a27cf49fefc090c15ce074560029e3a202984d446",
+              "lineage:v1:8f4fcda16fc0c617bf674972876a770a375a775c1b2d560614da46f4a748fa13",
+              "lineage:v1:696b4c996023dba382d615de879bd0b17d6e4def9c46573c0e2a22c30309883c",
+              "lineage:v1:4c572c8844ca0905b89870b6c4b8641d02abf2caa078089049f66f21269d2085"
+            ],
+            "schema": "killstata_lineage_fingerprint",
+            "set_hash": "622f19311b5dd69faa171960d357c886f833627ede2a0ceb49bcff1f7911bb50",
+            "version": 1
+          },
+          "rows": 50,
+          "schema": "killstata_frame_proof",
+          "version": 1
+        },
+        "statistics": {
+          "columns": [
+            {
+              "constant": false,
+              "index": 0,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "text",
+              "missing": 0,
+              "name": "unit_id",
+              "nonFinite": 0,
+              "numeric": null,
+              "observed": 50,
+              "pandasDtype": "string",
+              "topValues": [
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0001"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0002"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0003"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0004"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0005"
+                }
+              ],
+              "uniqueNonMissing": 9
+            },
+            {
+              "constant": false,
+              "index": 1,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "numeric",
+              "missing": 0,
+              "name": "year",
+              "nonFinite": 0,
+              "numeric": {
+                "arithmetic": "float64",
+                "max": 2020,
+                "mean": 2017.42,
+                "median": 2017.0,
+                "min": 2015,
+                "n": 50,
+                "q25": 2016.0,
+                "q75": 2019.0,
+                "std": 1.7389886810019959
+              },
+              "observed": 50,
+              "pandasDtype": "Int64",
+              "topValues": [
+                {
+                  "count": 9,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2015
+                },
+                {
+                  "count": 9,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2016
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2017
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2018
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2019
+                }
+              ],
+              "uniqueNonMissing": 6
+            },
+            {
+              "constant": false,
+              "index": 2,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "numeric",
+              "missing": 0,
+              "name": "y",
+              "nonFinite": 0,
+              "numeric": {
+                "arithmetic": "float64",
+                "max": 901.0,
+                "mean": 166.66,
+                "median": 131.375,
+                "min": 102.875,
+                "n": 50,
+                "q25": 123.1,
+                "q75": 149.75,
+                "std": 152.82176292822237
+              },
+              "observed": 50,
+              "pandasDtype": "Float64",
+              "topValues": [
+                {
+                  "count": 3,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 128.875
+                },
+                {
+                  "count": 2,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 130.375
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 102.875
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 103.975
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 106.075
+                }
+              ],
+              "uniqueNonMissing": 47
+            }
+          ],
+          "duplicateExcessRows": 0,
+          "duplicateRows": 0,
+          "keys": [],
+          "rows": 50,
+          "scope": "full_frame",
+          "units": {
+            "count": null,
+            "keys": null,
+            "status": "unknown"
+          }
+        }
+      }
+    }
+  ],
+  "schema": "killstata_data_change_preview",
+  "status": "ready",
+  "steps": [
+    {
+      "after": {
+        "mapping": [
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:2",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:2"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:3",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:3"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:4",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:4"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:5",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:5"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:6",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:6"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:7",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:7"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:8",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:8"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:9",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:9"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:10",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:10"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:11",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:11"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:12",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:12"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:13",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:13"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:14",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:14"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:15",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:15"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:16",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:16"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:17",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:17"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:18",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:18"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:19",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:19"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:20",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:20"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:21",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:21"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:22",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:22"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:23",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:23"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:24",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:24"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:25",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:25"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:26",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:26"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:27",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:27"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:28",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:28"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:29",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:29"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:30",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:30"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:31",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:31"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:32",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:32"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:33",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:33"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:34",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:34"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:35",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:35"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:36",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:36"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:37",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:37"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:38",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:38"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:39",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:39"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:40",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:40"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:41",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:41"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:42",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:42"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:43",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:43"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:44",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:44"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:45",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:45"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:46",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:46"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:47",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:47"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:48",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:48"
+          ],
+          [
+            "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:49",
+            "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:49"
+          ]
+        ],
+        "proof": {
+          "columns": [
+            {
+              "dtype": "string",
+              "name": "unit_id"
+            },
+            {
+              "dtype": "Int64",
+              "name": "year"
+            },
+            {
+              "dtype": "Float64",
+              "name": "x"
+            },
+            {
+              "dtype": "string",
+              "name": "__ks_managed_row_matched_L_0"
+            },
+            {
+              "dtype": "Float64",
+              "name": "y"
+            },
+            {
+              "dtype": "string",
+              "name": "__ks_managed_row_matched_R_0"
+            }
+          ],
+          "contentHash": "91400645ecfd92fab76362ee8d387cb8f8a3fc9464cd351fe0f00c7a9b489c57",
+          "lineage": {
+            "components": [
+              {
+                "column": "__ks_managed_row_matched_L_0",
+                "namespace": "9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a",
+                "source_ref": "predictors"
+              },
+              {
+                "column": "__ks_managed_row_matched_R_0",
+                "namespace": "bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91",
+                "source_ref": "outcomes"
+              }
+            ],
+            "missing_counts": [
+              0,
+              0
+            ],
+            "ordered_hash": "adf67b412a6a01f015fb3da3014794be02f5e27243617f597e20d83b163e22bf",
+            "physical_count": 48,
+            "row_ids": [
+              "lineage:v1:f69d43e869112f7ad7100b894a86fb7329601d13d0e252aace1abf1441f6cc12",
+              "lineage:v1:97e98a0a95d2cd6f9addae1bcac5d3d35b1f228df20eb017df0ab1cc3b43a55f",
+              "lineage:v1:d518a9dccc7244dc1f497671b49d08e7ca646a90ecf591dafb6e6aaf95f4ed5d",
+              "lineage:v1:e95f31cc826c9da9c1911e80919401f8ee91fcac3f775935dc5a105a87229b50",
+              "lineage:v1:184dc428675dbc0877243fbda1cbb06adedd93c123cfdd947400c4d377d056ee",
+              "lineage:v1:45a224597a4b4b46884848212c0ac082f4bb016d95918a11fcd9301483ec9dd3",
+              "lineage:v1:92fffd8fc796265a268a6288218e076dcdf4442fddc9a6322e73240fa6bd0d15",
+              "lineage:v1:38dbe7882f6f6bdd4e24be3f3a52103310f507cb1ce8eb2f2d7d34282b21f0c3",
+              "lineage:v1:d0116984975d2286d6973694afdc6abe4f30a0dea81ecfbfa47894240f1377a6",
+              "lineage:v1:842f95c28978d5b0439c0578925487f9c219871c51d4205604864b55fbc402b3",
+              "lineage:v1:2f57d054f55a0bf5bdacc93b6470f652016410b242f8f494c3b8dafe12e4c231",
+              "lineage:v1:64d7481e2591c27fa494e02387af9d367604f87a85462531c7bdd1a371192886",
+              "lineage:v1:bf4bc335cbf00317481ee2d367bf675760fbae90af3aa02d7d208fde85fe523d",
+              "lineage:v1:e5e51189893c0d22cda86789ef592c31f6261d2007e98bccb6f362ad640f51c3",
+              "lineage:v1:af773ca27600975b91a53cf9ee2d930f20f18457f884bab5d892ecb7033b5654",
+              "lineage:v1:ec882e66db90e3ab797167a3f334126078c6f230e18c3b80756a6531f2051007",
+              "lineage:v1:08d888b3b6d39e59e7af47f9ea91cd3c5d94fa62b227c6c8f3f8efc452b2b18b",
+              "lineage:v1:6392c10ce266422f10280faf0e4d8d2e64b94564be1fe915ce6855a10c017ccb",
+              "lineage:v1:9396fb1578aebf6ec05697b323e364b13d871c9f8b03af153c9e20dff9787dde",
+              "lineage:v1:fe203b798b1d411f8e8e04afb3a9ecf24b66600ec84d77a6b88589b5f6da76a0",
+              "lineage:v1:a6473d1506a7239c132031156bdb8e83958f6a2b92f5c0b939d4e642caf5342c",
+              "lineage:v1:baf40f16b29d98339c860766143b513f135488cefe5397bb3ac747f9199cec2f",
+              "lineage:v1:ecb3735f49057f139c7c84c531855c90bbe26b3a86c6f691b7c30d01878176ac",
+              "lineage:v1:c4f4c0a93e0a662f4acb10c0ee70c8197046989ce99d7b54d18d5fe800053085",
+              "lineage:v1:24b98d89a1503e9d8cd2d84a9025ed2df925aff70250a25a15b3846595dd2ef7",
+              "lineage:v1:d66eaeb30ac489cf183f2e1e0efa93e1670d528a3d52486eabaf391e78bcc156",
+              "lineage:v1:ed01b3f432de3fb30edd9c1c7d769c5e5af68175f80a6438ef7002643acdc37f",
+              "lineage:v1:c2c0b7e34db23c818ae1cd18066af2e48bb63eff32c4876f8383ffd9de7bfa14",
+              "lineage:v1:d3625e44c3f0a18790097b8c330deb87a263ae156173137d930faae32d37b20d",
+              "lineage:v1:ff0684a1a64ff45f2de7ea05898d35c6fd0ddc31270e26d436daea5f5e97be9d",
+              "lineage:v1:5bd513f6682ba81f6f32885d64ad913fe2b064ca9e3fa61e51df7e02c3700968",
+              "lineage:v1:3cc27409f4fa8595137d80d12415d4c436e0847700d19c75e61423e73e0f3c6e",
+              "lineage:v1:6430cf1baebfe6289b0166387587cfd746cbe8a279b76b06a1b1a7d84e4a3bbe",
+              "lineage:v1:6bd20a1a5f67160b2e3aa21a760ecd10e38db349a3d68e5986d314e81ab62929",
+              "lineage:v1:13975300b2c1f73a8860307d9dc218cbb6f5b2f3e5d4a2da7cb486b8a7cbf735",
+              "lineage:v1:432fe9cedb417285c69d0cd51888fbc24dc5535bb1ec6a9f1a60a93319f51d84",
+              "lineage:v1:8cca83b64d43986551837f98f10c3c9ee88e75950529a50fce88842dfac9e609",
+              "lineage:v1:0624dd89e5bd8e7aad6e5b0bbc92a5152bced1ef7dd1b89c3377143539099691",
+              "lineage:v1:5621074db8bb56ce9b25aa1f9ac887996540c274f182b079f46a094ce7517e5d",
+              "lineage:v1:e3dd4184e9789719a7649306a3470dc82c8c352fd23c1c35adb82c4b3b06daee",
+              "lineage:v1:b0509fcf229012d52228a3bd7d0433df2f567b3a7e0454bbd99e8c9f885270eb",
+              "lineage:v1:bdda38dca757a2066a4bc251f9c83d92888ce17b1578634fef9298c60e57ccd5",
+              "lineage:v1:efb64b0f36505c7fffbf1a8147c23dfd9f3b9341d9b2603e424228d456b2309c",
+              "lineage:v1:c7d92e04f3ac760293009dc9cd96f8f4708b3eb2469873cf3e88ec359b81cdd6",
+              "lineage:v1:63c26066f845ef9107f67d4d2cb4e3aa4dbc2147c2dfafcfc01e7bcb726ced1f",
+              "lineage:v1:6104822fe6abf9e7bfadeab3153cefcec4c0ce53d2d7be82afbdb81292ce876c",
+              "lineage:v1:8e30349a84a883a4fff9ccd2b15c8e3f1aed44bbb7749e4628b25b990ca15f86",
+              "lineage:v1:e192fe493a519bbf16a87ddba3cc704e4f86c9ff3267f08da25dd0bd5f7b968e"
+            ],
+            "schema": "killstata_lineage_fingerprint",
+            "set_hash": "dc51abbb93aabb37cfa451ecef679795e08d0ce1e9c6be2fb1efe4c91bfc4bff",
+            "version": 1
+          },
+          "rows": 48,
+          "schema": "killstata_frame_proof",
+          "version": 1
+        },
+        "statistics": {
+          "columns": [
+            {
+              "constant": false,
+              "index": 0,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "text",
+              "missing": 0,
+              "name": "unit_id",
+              "nonFinite": 0,
+              "numeric": null,
+              "observed": 48,
+              "pandasDtype": "string",
+              "topValues": [
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0001"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0002"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0003"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0004"
+                },
+                {
+                  "count": 6,
+                  "truncated": false,
+                  "type": "text",
+                  "value": "U0005"
+                }
+              ],
+              "uniqueNonMissing": 8
+            },
+            {
+              "constant": false,
+              "index": 1,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "numeric",
+              "missing": 0,
+              "name": "year",
+              "nonFinite": 0,
+              "numeric": {
+                "arithmetic": "float64",
+                "max": 2020,
+                "mean": 2017.5,
+                "median": 2017.5,
+                "min": 2015,
+                "n": 48,
+                "q25": 2016.0,
+                "q75": 2019.0,
+                "std": 1.7258978545253827
+              },
+              "observed": 48,
+              "pandasDtype": "Int64",
+              "topValues": [
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2015
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2016
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2017
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2018
+                },
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2019
+                }
+              ],
+              "uniqueNonMissing": 6
+            },
+            {
+              "constant": false,
+              "index": 2,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "numeric",
+              "missing": 0,
+              "name": "x",
+              "nonFinite": 0,
+              "numeric": {
+                "arithmetic": "float64",
+                "max": 22.75,
+                "mean": 7.0,
+                "median": 5.95,
+                "min": -5.25,
+                "n": 48,
+                "q25": 4.050000000000001,
+                "q75": 9.25,
+                "std": 5.400157602113069
+              },
+              "observed": 48,
+              "pandasDtype": "Float64",
+              "topValues": [
+                {
+                  "count": 8,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 5.95
+                },
+                {
+                  "count": 2,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 2.75
+                },
+                {
+                  "count": 2,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 6.75
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": -1.25
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": -2.45
+                }
+              ],
+              "uniqueNonMissing": 39
+            },
+            {
+              "constant": false,
+              "index": 3,
+              "leadingZeroRetainedCount": 0,
+              "logicalType": "numeric",
+              "missing": 0,
+              "name": "y",
+              "nonFinite": 0,
+              "numeric": {
+                "arithmetic": "float64",
+                "max": 200.875,
+                "mean": 136.08333333333334,
+                "median": 130.625,
+                "min": 102.875,
+                "n": 48,
+                "q25": 123.025,
+                "q75": 146.975,
+                "std": 21.855675861795866
+              },
+              "observed": 48,
+              "pandasDtype": "Float64",
+              "topValues": [
+                {
+                  "count": 3,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 128.875
+                },
+                {
+                  "count": 2,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 130.375
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 102.875
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 103.975
+                },
+                {
+                  "count": 1,
+                  "truncated": false,
+                  "type": "number",
+                  "value": 106.075
+                }
+              ],
+              "uniqueNonMissing": 45
+            }
+          ],
+          "duplicateExcessRows": 0,
+          "duplicateRows": 0,
+          "keys": [],
+          "rows": 48,
+          "scope": "full_frame",
+          "units": {
+            "count": null,
+            "keys": null,
+            "status": "unknown"
+          }
+        }
+      },
+      "before": {
+        "outcomes": {
+          "mapping": [
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:2"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:3"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:4"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:5"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:6"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:7"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:8"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:9"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:10"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:11"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:12"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:13"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:14"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:15"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:16"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:17"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:18"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:19"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:20"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:21"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:22"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:23"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:24"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:25"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:26"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:27"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:28"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:29"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:30"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:31"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:32"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:33"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:34"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:35"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:36"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:37"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:38"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:39"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:40"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:41"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:42"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:43"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:44"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:45"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:46"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:47"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:48"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:49"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:50"
+            ],
+            [
+              "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:51"
+            ]
+          ],
+          "proof": {
+            "columns": [
+              {
+                "dtype": "string",
+                "name": "unit_id"
+              },
+              {
+                "dtype": "Int64",
+                "name": "year"
+              },
+              {
+                "dtype": "Float64",
+                "name": "y"
+              },
+              {
+                "dtype": "string",
+                "name": "__ks_managed_row_outcomes"
+              }
+            ],
+            "contentHash": "b056541474c540d5323a8890b239ae49fa3fd95e153e90fd6a33aabf07547622",
+            "lineage": {
+              "components": [
+                {
+                  "column": "__ks_managed_row_outcomes",
+                  "namespace": "bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91",
+                  "source_ref": "outcomes"
+                }
+              ],
+              "missing_counts": [
+                0
+              ],
+              "ordered_hash": "4a2d9f8cec4e4cd5eb3776f84da9917b8218e889a285eb7ff764dbfa524d9403",
+              "physical_count": 50,
+              "row_ids": [
+                "lineage:v1:3205782354e904b369385b6364e315108751966eecd979b128abec8e808d71a8",
+                "lineage:v1:dcf1a338c756143180aada4982510d0b00206a6e9f0f071f3c8647fa8891be10",
+                "lineage:v1:1a920b831246c1c1383c6b01b88302deeb958417c778b99f005d4f75d577c25b",
+                "lineage:v1:203ebed725a896501d36603c9304a6457a1108b3b870ff2d57f8357de4c80591",
+                "lineage:v1:07f8a9b00340dae14ea70563d3e545f9d0c3cc20a56818fd36b1fc6f8e6a28a4",
+                "lineage:v1:053f994d482539c0cfb5ebb68c0bb7c4b542be2dd11ab471a2fcc16f528ff9c6",
+                "lineage:v1:4b2f26ea832ca6f6c40f42853f4bbaa047184241530296dc095a7a8b9af5a74d",
+                "lineage:v1:14d3e328acc474da4b83661a3651580c21f378308d1a89cbc689651237d6aa17",
+                "lineage:v1:87863239fa4fed4eb05e66b79fb5dd66ea8a49c43ce67f343accd42c7adcddd5",
+                "lineage:v1:09f98515b808d1a9f4fe028e3df05d5d06683385b89a6cbac8d88c068e3f5376",
+                "lineage:v1:1227c942ce47bf22b0610f1590cf9db30bd24086126002335ab018c3dc507476",
+                "lineage:v1:ef5e09e98466f8383e9ad1ec7204469d89c0dea4cfbf8fb5b0676835e04a3ec7",
+                "lineage:v1:1800411b0d2b878094cd51457931968f95b816bb9d312d39206f3230063d473e",
+                "lineage:v1:a055d8c1db4b64510aaeba57ec2786611d5f747966b3581984f508ff2f85ce05",
+                "lineage:v1:570ce4d298fa1d0ca1a29eb3bd6a50f31d7c74c12509ae6066ea1537dc8240c6",
+                "lineage:v1:3ff349a997624be4d35ff4e897a3ceb7de00085efa6ad541862e52dd3517ba6d",
+                "lineage:v1:e9496ca26d5b205884f45cdc052caf6ed3dc755adc3974eabe775e952cfbc6bb",
+                "lineage:v1:7fa0083f7def805a9878f2f5f4bbff395ff8b0248afd33bee22268935dfa9eee",
+                "lineage:v1:5708945c03805fec4c495fbfd5b6c82cdba740082bc170d60061902f6eb73d0e",
+                "lineage:v1:069951bfbe2330ad242367e5338ca8320462f82caffda9171950ba8e5ce7c7b0",
+                "lineage:v1:992797c94633e6936687b8eaf7e4e2e98d83aadaf1462895800c666146aa900e",
+                "lineage:v1:a6e198ac7544b0da43f838e4ce41cdea0d9c705e0a91dbe86e594818d382f465",
+                "lineage:v1:d87e9c6f2963cfb3097c6755f2086c126bfd99a90b8bc33d8810e980afa551bf",
+                "lineage:v1:b1c08fea39502990e040cc79a04408c546e5b7b6948b2274dbb0ecddd4a609fa",
+                "lineage:v1:8892f4a42ba298e9bdbad80b72bfabe5ab801fa374a0e4e8f3ea76ca4e2ef0c2",
+                "lineage:v1:c01b82ade8e238786a7a5448ce2b6ab260c207c886bed6422e63876184c2858e",
+                "lineage:v1:435734011be58b4a51609699920f16d8775c7cea9c49e58f36146811898c444d",
+                "lineage:v1:43e8fcc5e83a633419f70e9732750058dfee5beeb5271366f4caaf21170dd0aa",
+                "lineage:v1:fa776bc66ae476d4d9bd7463bf924235529ff3316c4e2ca4b8da95d390101ca3",
+                "lineage:v1:efa6058f3960aed6cb0c7c921c4e71de95fb145496a2518510d431420e09197e",
+                "lineage:v1:c075a2e3b68291e4dc8bd9f495309b9e056711a52445f5ffb06f7943b9b17983",
+                "lineage:v1:8c2c631de12f434737ed325293bee8d9f6461a078ad3fa176021c62bcfb3959e",
+                "lineage:v1:acf7c1ba81721a36f704f1b3b68719a476fd8f9084eb6cead0afb9a41b6be6e2",
+                "lineage:v1:228f715ac6e3ea84d5ffae03b09106d1eecfe8370c25ecbb07ac2492682bc439",
+                "lineage:v1:af340e134f57eab80ead20e880c10e2fd1028ccae38573e6a7e2b8fc034f29f2",
+                "lineage:v1:444bab5928189e74ed28c172b2633c5423322d173a0a9b3f4ad520ed1a4ce3eb",
+                "lineage:v1:bad6699ff9288bb23b431e92edf2e101a73aba083881ad85a1a3681f8db46f7d",
+                "lineage:v1:04cb7a64e370cb4bf8d6c038ce1503fb3dd02076b8cc3524d5b3db952422a6ae",
+                "lineage:v1:bf45c1ebe052340af855b6805e9db8da16fa80159f08882d92b1e1a748462857",
+                "lineage:v1:145862438c1da637dfbcb2415f672376699ae7d12066e1d855c514b09e73468a",
+                "lineage:v1:ee68c0f8e2cfaf4d2395192dde0fdceadc348fa7b0e1a0bd58b6a9afca9bcb06",
+                "lineage:v1:02b1a0039355721257e310497314898d5bdd1b9dd19bf8670941f12a888bd57d",
+                "lineage:v1:d44122091323a93f06ccf6753d3fe4c26f9909a0915c7bda6307fb1091535327",
+                "lineage:v1:38bc14f456fa9db332c1ccb7a399b9953caa84867b36fe0244b3b1f7c173bde1",
+                "lineage:v1:6e12d80c16558e1cc7cda7786548a2ac764182d932bdad1bc8e20b4b97e0c132",
+                "lineage:v1:12d9acf6ef58438778974f632c321001cb889a1e78a43c2866e5837ac21d1d9e",
+                "lineage:v1:8cc80459152302b79176d76a27cf49fefc090c15ce074560029e3a202984d446",
+                "lineage:v1:8f4fcda16fc0c617bf674972876a770a375a775c1b2d560614da46f4a748fa13",
+                "lineage:v1:696b4c996023dba382d615de879bd0b17d6e4def9c46573c0e2a22c30309883c",
+                "lineage:v1:4c572c8844ca0905b89870b6c4b8641d02abf2caa078089049f66f21269d2085"
+              ],
+              "schema": "killstata_lineage_fingerprint",
+              "set_hash": "622f19311b5dd69faa171960d357c886f833627ede2a0ceb49bcff1f7911bb50",
+              "version": 1
+            },
+            "rows": 50,
+            "schema": "killstata_frame_proof",
+            "version": 1
+          },
+          "statistics": {
+            "columns": [
+              {
+                "constant": false,
+                "index": 0,
+                "leadingZeroRetainedCount": 0,
+                "logicalType": "text",
+                "missing": 0,
+                "name": "unit_id",
+                "nonFinite": 0,
+                "numeric": null,
+                "observed": 50,
+                "pandasDtype": "string",
+                "topValues": [
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0001"
+                  },
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0002"
+                  },
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0003"
+                  },
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0004"
+                  },
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0005"
+                  }
+                ],
+                "uniqueNonMissing": 9
+              },
+              {
+                "constant": false,
+                "index": 1,
+                "leadingZeroRetainedCount": 0,
+                "logicalType": "numeric",
+                "missing": 0,
+                "name": "year",
+                "nonFinite": 0,
+                "numeric": {
+                  "arithmetic": "float64",
+                  "max": 2020,
+                  "mean": 2017.42,
+                  "median": 2017.0,
+                  "min": 2015,
+                  "n": 50,
+                  "q25": 2016.0,
+                  "q75": 2019.0,
+                  "std": 1.7389886810019959
+                },
+                "observed": 50,
+                "pandasDtype": "Int64",
+                "topValues": [
+                  {
+                    "count": 9,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2015
+                  },
+                  {
+                    "count": 9,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2016
+                  },
+                  {
+                    "count": 8,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2017
+                  },
+                  {
+                    "count": 8,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2018
+                  },
+                  {
+                    "count": 8,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2019
+                  }
+                ],
+                "uniqueNonMissing": 6
+              },
+              {
+                "constant": false,
+                "index": 2,
+                "leadingZeroRetainedCount": 0,
+                "logicalType": "numeric",
+                "missing": 0,
+                "name": "y",
+                "nonFinite": 0,
+                "numeric": {
+                  "arithmetic": "float64",
+                  "max": 901.0,
+                  "mean": 166.66,
+                  "median": 131.375,
+                  "min": 102.875,
+                  "n": 50,
+                  "q25": 123.1,
+                  "q75": 149.75,
+                  "std": 152.82176292822237
+                },
+                "observed": 50,
+                "pandasDtype": "Float64",
+                "topValues": [
+                  {
+                    "count": 3,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 128.875
+                  },
+                  {
+                    "count": 2,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 130.375
+                  },
+                  {
+                    "count": 1,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 102.875
+                  },
+                  {
+                    "count": 1,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 103.975
+                  },
+                  {
+                    "count": 1,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 106.075
+                  }
+                ],
+                "uniqueNonMissing": 47
+              }
+            ],
+            "duplicateExcessRows": 0,
+            "duplicateRows": 0,
+            "keys": [
+              {
+                "columns": [
+                  "unit_id",
+                  "year"
+                ],
+                "distinctNonNullKeys": 50,
+                "duplicateExcessRows": 0,
+                "duplicateRows": 0,
+                "examples": [],
+                "fullTableUnique": true,
+                "nullKeyRows": 0,
+                "observedUnique": true,
+                "origin": "explicit_merge"
+              }
+            ],
+            "rows": 50,
+            "scope": "full_frame",
+            "units": {
+              "count": null,
+              "keys": null,
+              "status": "unknown"
+            }
+          }
+        },
+        "predictors": {
+          "mapping": [
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:2"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:3"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:4"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:5"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:6"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:7"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:8"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:9"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:10"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:11"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:12"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:13"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:14"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:15"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:16"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:17"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:18"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:19"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:20"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:21"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:22"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:23"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:24"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:25"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:26"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:27"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:28"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:29"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:30"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:31"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:32"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:33"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:34"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:35"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:36"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:37"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:38"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:39"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:40"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:41"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:42"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:43"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:44"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:45"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:46"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:47"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:48"
+            ],
+            [
+              "row:v2:9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a:49"
+            ]
+          ],
+          "proof": {
+            "columns": [
+              {
+                "dtype": "string",
+                "name": "unit_id"
+              },
+              {
+                "dtype": "Int64",
+                "name": "year"
+              },
+              {
+                "dtype": "Float64",
+                "name": "x"
+              },
+              {
+                "dtype": "string",
+                "name": "__ks_managed_row_predictors"
+              }
+            ],
+            "contentHash": "905c2fecd6c8110376e325c37a26edaab7a820a9dc558f20341686ddf47802cf",
+            "lineage": {
+              "components": [
+                {
+                  "column": "__ks_managed_row_predictors",
+                  "namespace": "9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a",
+                  "source_ref": "predictors"
+                }
+              ],
+              "missing_counts": [
+                0
+              ],
+              "ordered_hash": "4cd7425178b341ba1f413bea75a817d9ee053ba4732b7fdf95534939606c2e28",
+              "physical_count": 48,
+              "row_ids": [
+                "lineage:v1:2bc2a57cb3eba9647df069c1096dfa35e08d296b89d7bf8203aa9c57ad5498d8",
+                "lineage:v1:3216de6122e2be42fcc4798695f8c5ad34668d677ef41345401e870a54cefaf9",
+                "lineage:v1:d8f793ea21059cdb19d25caf7c4f5450c841a7d6d8d9f8fb0fbf7dd4eca76004",
+                "lineage:v1:48ce10b33e3f1ca66ce5442e1a7d038aac186d4f9719f6d470b5de1f4b19f5a6",
+                "lineage:v1:8026faa2f6edc2d7ffd72363bf7d371a7c105394047610acbe785f28416a901e",
+                "lineage:v1:8848c465061809a82b70b44488bee080f5ef1f423d7ac4715a6fcdd649698db7",
+                "lineage:v1:213ec390773fcef85a8ee0c7c3dc60c1286012c2675f0451f01e0046fd50c850",
+                "lineage:v1:5dc780958a6f715103da901d6715588b4fa8f1f3a3e0e6b9850d123f8874be22",
+                "lineage:v1:05740bf978ffbd48bd9cf28e044d5bb3c68796bfe8dc22f9c32f368e47faa2de",
+                "lineage:v1:b63dcd58a2d155af442d1d1221095b1f7edd7d0a7fa89179fce7b5fdf3373f26",
+                "lineage:v1:861514bc6fd64514872e5f9056595b68d071f9d9997c0be817137484de3c3b0f",
+                "lineage:v1:eb2514dd3871bfb37a6cdae6540dbfcccfa4a56e42af082de6a6419904981508",
+                "lineage:v1:fb15508b163c3e9d646dc33ded87179db2d53dcc21ebbc74dcbc214a098c4282",
+                "lineage:v1:c99404c9ce86b842b2093414ea3da314a2fd9d1b215db85477ab543a506994ff",
+                "lineage:v1:cf3707c763a8f55a98f5a2cb051ac0117c204b2ff52f4676ceae89caf274257c",
+                "lineage:v1:30de04544e8ff24c71a6e9e9732fa6dd74629d183024db469b82496a7ca39658",
+                "lineage:v1:079149fd154feec4b295be4d6e5968d39fb13dca4125c732b078bfd901d06814",
+                "lineage:v1:2c5cc3bfaea17f5f10bb9b181d2da73cfba76a75f5dbe6c7f3a7c4ef301a57f2",
+                "lineage:v1:ba3f6241b259bbed3a33631656287aa653c8d2fe593514a154ce124bad21e862",
+                "lineage:v1:d765348a2ff7b3dc616ff0563117f82ec835b9472be68c4dd71ae34570810166",
+                "lineage:v1:bd18c06efde2c47c92cf2e070cb8f81147948a80291f52c6b31012218927fa3d",
+                "lineage:v1:119788bdc2c8d20c992f7a3d53044766c6ca66717d9dee52fadbff2392ae595e",
+                "lineage:v1:bab9d91ad356fb703155148c2b941ac12323f1ce72b62e4d084d7dde6d259672",
+                "lineage:v1:76412cfd8af666f8b143595b3147a916bfd1a5e593fd8679f42f75553b306f7d",
+                "lineage:v1:75e19d073336c54919449fdeb352bf49d90930b539b9c621ab2c0c56aa9cba51",
+                "lineage:v1:242c97fd06038deabe0d81849dadebce73c582f5c6e55b82b63cdd52cc607b7e",
+                "lineage:v1:06f5681aac55e6c882f6b34a2e4f48859399be9ad346718d178e9035322a4d24",
+                "lineage:v1:a28c783bb9ac926d4e7a11dbe2545fe32708724a6ec7f49506adee4fdb6efa9a",
+                "lineage:v1:06c920595e6ce202fa058ee9bdffeb86ba96e93db5029e5f4c156eecab23251f",
+                "lineage:v1:60e0b0702bbc526f15a201f30d42e8d5da71be5c7c965439b44ecb848ea6ebf4",
+                "lineage:v1:c61ba92099e466ac58046a24b6b250c6854e48b47dd3e9bda52a05265985a6eb",
+                "lineage:v1:d7bf43fa306ee387525e4c22be95e715f624958c8be7fe220cba80492369c033",
+                "lineage:v1:d1391e30f768f1b2822af26f6ce898586947d5279c4e59cfd36dd3e1ddde254e",
+                "lineage:v1:c60ab495f12534eff37de4aba435e6e9706a23302d691dafa8f3d5175de13350",
+                "lineage:v1:5a7a0641bb738c5c39f18658041f29b1e7360966b94c584e3e44f19af108a626",
+                "lineage:v1:116e8de8ee30f39b3a7de2458fb73bdf82a807696bfe1a428c93fda73e588f77",
+                "lineage:v1:2e9f66c2cbc2cfd399143c71dc1746341ebf235a01576d1801ec4f3bf08213a3",
+                "lineage:v1:8cf1489b5afb48c8e17910ff15e8302e0990f0f9769327c070cc9038a04dfe08",
+                "lineage:v1:2f13baecae63103eda46b3eeb3b2c77d6fec0ed275244de4d371fb02a2d90b9b",
+                "lineage:v1:7e55116798f93be8cdfc67141c06a4d37feb0ad981561da1638c700bf557b4e6",
+                "lineage:v1:54bf5736d879b53ede8d785cb7532aba565b327627d727519e937ba6ccde11ea",
+                "lineage:v1:74718815a96859494dd273a6e2d9aa3e27410419cb89816d03321c4f450e5339",
+                "lineage:v1:f60f64bc5936f26ad65da4af961d20705b31051875f68feb8984337884cd3f43",
+                "lineage:v1:61b7736acb01e251f367a865c04457181e7bf63ab6a7297c245ee4ec66b61f37",
+                "lineage:v1:26d3a8267efaa6746e6773ae8327da4fae8519c9c2e96220fd53f5c99866b5ed",
+                "lineage:v1:8c1461f49a73e7393d022c11a5e38a320f9cc7e352d94f2b880f16a6997c0666",
+                "lineage:v1:19bd9e5ff9535d4bca49c2aeb1f723b11bba0fd23a14a6f89be33dcbb602ba17",
+                "lineage:v1:48b5083ac236ab9257077882db6e521a557ceb831c81bfdce1a755abc8c7a429"
+              ],
+              "schema": "killstata_lineage_fingerprint",
+              "set_hash": "9af704f4391cb942ff11480dffa74bae64c2ec17113a2ebddf8d4d29667640cd",
+              "version": 1
+            },
+            "rows": 48,
+            "schema": "killstata_frame_proof",
+            "version": 1
+          },
+          "statistics": {
+            "columns": [
+              {
+                "constant": false,
+                "index": 0,
+                "leadingZeroRetainedCount": 0,
+                "logicalType": "text",
+                "missing": 0,
+                "name": "unit_id",
+                "nonFinite": 0,
+                "numeric": null,
+                "observed": 48,
+                "pandasDtype": "string",
+                "topValues": [
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0001"
+                  },
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0002"
+                  },
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0003"
+                  },
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0004"
+                  },
+                  {
+                    "count": 6,
+                    "truncated": false,
+                    "type": "text",
+                    "value": "U0005"
+                  }
+                ],
+                "uniqueNonMissing": 8
+              },
+              {
+                "constant": false,
+                "index": 1,
+                "leadingZeroRetainedCount": 0,
+                "logicalType": "numeric",
+                "missing": 0,
+                "name": "year",
+                "nonFinite": 0,
+                "numeric": {
+                  "arithmetic": "float64",
+                  "max": 2020,
+                  "mean": 2017.5,
+                  "median": 2017.5,
+                  "min": 2015,
+                  "n": 48,
+                  "q25": 2016.0,
+                  "q75": 2019.0,
+                  "std": 1.7258978545253827
+                },
+                "observed": 48,
+                "pandasDtype": "Int64",
+                "topValues": [
+                  {
+                    "count": 8,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2015
+                  },
+                  {
+                    "count": 8,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2016
+                  },
+                  {
+                    "count": 8,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2017
+                  },
+                  {
+                    "count": 8,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2018
+                  },
+                  {
+                    "count": 8,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2019
+                  }
+                ],
+                "uniqueNonMissing": 6
+              },
+              {
+                "constant": false,
+                "index": 2,
+                "leadingZeroRetainedCount": 0,
+                "logicalType": "numeric",
+                "missing": 0,
+                "name": "x",
+                "nonFinite": 0,
+                "numeric": {
+                  "arithmetic": "float64",
+                  "max": 22.75,
+                  "mean": 7.0,
+                  "median": 5.95,
+                  "min": -5.25,
+                  "n": 48,
+                  "q25": 4.050000000000001,
+                  "q75": 9.25,
+                  "std": 5.400157602113069
+                },
+                "observed": 48,
+                "pandasDtype": "Float64",
+                "topValues": [
+                  {
+                    "count": 8,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 5.95
+                  },
+                  {
+                    "count": 2,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 2.75
+                  },
+                  {
+                    "count": 2,
+                    "truncated": false,
+                    "type": "number",
+                    "value": 6.75
+                  },
+                  {
+                    "count": 1,
+                    "truncated": false,
+                    "type": "number",
+                    "value": -1.25
+                  },
+                  {
+                    "count": 1,
+                    "truncated": false,
+                    "type": "number",
+                    "value": -2.45
+                  }
+                ],
+                "uniqueNonMissing": 39
+              }
+            ],
+            "duplicateExcessRows": 0,
+            "duplicateRows": 0,
+            "keys": [
+              {
+                "columns": [
+                  "unit_id",
+                  "year"
+                ],
+                "distinctNonNullKeys": 48,
+                "duplicateExcessRows": 0,
+                "duplicateRows": 0,
+                "examples": [],
+                "fullTableUnique": true,
+                "nullKeyRows": 0,
+                "observedUnique": true,
+                "origin": "explicit_merge"
+              }
+            ],
+            "rows": 48,
+            "scope": "full_frame",
+            "units": {
+              "count": null,
+              "keys": null,
+              "status": "unknown"
+            }
+          }
+        }
+      },
+      "changed": {
+        "cells": 0,
+        "columns": {},
+        "rows": 0
+      },
+      "directInputs": [
+        {
+          "name": "predictors",
+          "origin": {
+            "inputName": "synthetic_panel_predictors.csv",
+            "kind": "read",
+            "receiptHash": "d931133ee34904761cd991e76d1cfc4b77ef46d7ab1c1fb53d191b93aef82a21"
+          },
+          "proof": {
+            "columns": [
+              {
+                "dtype": "string",
+                "name": "unit_id"
+              },
+              {
+                "dtype": "Int64",
+                "name": "year"
+              },
+              {
+                "dtype": "Float64",
+                "name": "x"
+              },
+              {
+                "dtype": "string",
+                "name": "__ks_managed_row_predictors"
+              }
+            ],
+            "contentHash": "905c2fecd6c8110376e325c37a26edaab7a820a9dc558f20341686ddf47802cf",
+            "lineage": {
+              "components": [
+                {
+                  "column": "__ks_managed_row_predictors",
+                  "namespace": "9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a",
+                  "source_ref": "predictors"
+                }
+              ],
+              "missing_counts": [
+                0
+              ],
+              "ordered_hash": "4cd7425178b341ba1f413bea75a817d9ee053ba4732b7fdf95534939606c2e28",
+              "physical_count": 48,
+              "row_ids": [
+                "lineage:v1:2bc2a57cb3eba9647df069c1096dfa35e08d296b89d7bf8203aa9c57ad5498d8",
+                "lineage:v1:3216de6122e2be42fcc4798695f8c5ad34668d677ef41345401e870a54cefaf9",
+                "lineage:v1:d8f793ea21059cdb19d25caf7c4f5450c841a7d6d8d9f8fb0fbf7dd4eca76004",
+                "lineage:v1:48ce10b33e3f1ca66ce5442e1a7d038aac186d4f9719f6d470b5de1f4b19f5a6",
+                "lineage:v1:8026faa2f6edc2d7ffd72363bf7d371a7c105394047610acbe785f28416a901e",
+                "lineage:v1:8848c465061809a82b70b44488bee080f5ef1f423d7ac4715a6fcdd649698db7",
+                "lineage:v1:213ec390773fcef85a8ee0c7c3dc60c1286012c2675f0451f01e0046fd50c850",
+                "lineage:v1:5dc780958a6f715103da901d6715588b4fa8f1f3a3e0e6b9850d123f8874be22",
+                "lineage:v1:05740bf978ffbd48bd9cf28e044d5bb3c68796bfe8dc22f9c32f368e47faa2de",
+                "lineage:v1:b63dcd58a2d155af442d1d1221095b1f7edd7d0a7fa89179fce7b5fdf3373f26",
+                "lineage:v1:861514bc6fd64514872e5f9056595b68d071f9d9997c0be817137484de3c3b0f",
+                "lineage:v1:eb2514dd3871bfb37a6cdae6540dbfcccfa4a56e42af082de6a6419904981508",
+                "lineage:v1:fb15508b163c3e9d646dc33ded87179db2d53dcc21ebbc74dcbc214a098c4282",
+                "lineage:v1:c99404c9ce86b842b2093414ea3da314a2fd9d1b215db85477ab543a506994ff",
+                "lineage:v1:cf3707c763a8f55a98f5a2cb051ac0117c204b2ff52f4676ceae89caf274257c",
+                "lineage:v1:30de04544e8ff24c71a6e9e9732fa6dd74629d183024db469b82496a7ca39658",
+                "lineage:v1:079149fd154feec4b295be4d6e5968d39fb13dca4125c732b078bfd901d06814",
+                "lineage:v1:2c5cc3bfaea17f5f10bb9b181d2da73cfba76a75f5dbe6c7f3a7c4ef301a57f2",
+                "lineage:v1:ba3f6241b259bbed3a33631656287aa653c8d2fe593514a154ce124bad21e862",
+                "lineage:v1:d765348a2ff7b3dc616ff0563117f82ec835b9472be68c4dd71ae34570810166",
+                "lineage:v1:bd18c06efde2c47c92cf2e070cb8f81147948a80291f52c6b31012218927fa3d",
+                "lineage:v1:119788bdc2c8d20c992f7a3d53044766c6ca66717d9dee52fadbff2392ae595e",
+                "lineage:v1:bab9d91ad356fb703155148c2b941ac12323f1ce72b62e4d084d7dde6d259672",
+                "lineage:v1:76412cfd8af666f8b143595b3147a916bfd1a5e593fd8679f42f75553b306f7d",
+                "lineage:v1:75e19d073336c54919449fdeb352bf49d90930b539b9c621ab2c0c56aa9cba51",
+                "lineage:v1:242c97fd06038deabe0d81849dadebce73c582f5c6e55b82b63cdd52cc607b7e",
+                "lineage:v1:06f5681aac55e6c882f6b34a2e4f48859399be9ad346718d178e9035322a4d24",
+                "lineage:v1:a28c783bb9ac926d4e7a11dbe2545fe32708724a6ec7f49506adee4fdb6efa9a",
+                "lineage:v1:06c920595e6ce202fa058ee9bdffeb86ba96e93db5029e5f4c156eecab23251f",
+                "lineage:v1:60e0b0702bbc526f15a201f30d42e8d5da71be5c7c965439b44ecb848ea6ebf4",
+                "lineage:v1:c61ba92099e466ac58046a24b6b250c6854e48b47dd3e9bda52a05265985a6eb",
+                "lineage:v1:d7bf43fa306ee387525e4c22be95e715f624958c8be7fe220cba80492369c033",
+                "lineage:v1:d1391e30f768f1b2822af26f6ce898586947d5279c4e59cfd36dd3e1ddde254e",
+                "lineage:v1:c60ab495f12534eff37de4aba435e6e9706a23302d691dafa8f3d5175de13350",
+                "lineage:v1:5a7a0641bb738c5c39f18658041f29b1e7360966b94c584e3e44f19af108a626",
+                "lineage:v1:116e8de8ee30f39b3a7de2458fb73bdf82a807696bfe1a428c93fda73e588f77",
+                "lineage:v1:2e9f66c2cbc2cfd399143c71dc1746341ebf235a01576d1801ec4f3bf08213a3",
+                "lineage:v1:8cf1489b5afb48c8e17910ff15e8302e0990f0f9769327c070cc9038a04dfe08",
+                "lineage:v1:2f13baecae63103eda46b3eeb3b2c77d6fec0ed275244de4d371fb02a2d90b9b",
+                "lineage:v1:7e55116798f93be8cdfc67141c06a4d37feb0ad981561da1638c700bf557b4e6",
+                "lineage:v1:54bf5736d879b53ede8d785cb7532aba565b327627d727519e937ba6ccde11ea",
+                "lineage:v1:74718815a96859494dd273a6e2d9aa3e27410419cb89816d03321c4f450e5339",
+                "lineage:v1:f60f64bc5936f26ad65da4af961d20705b31051875f68feb8984337884cd3f43",
+                "lineage:v1:61b7736acb01e251f367a865c04457181e7bf63ab6a7297c245ee4ec66b61f37",
+                "lineage:v1:26d3a8267efaa6746e6773ae8327da4fae8519c9c2e96220fd53f5c99866b5ed",
+                "lineage:v1:8c1461f49a73e7393d022c11a5e38a320f9cc7e352d94f2b880f16a6997c0666",
+                "lineage:v1:19bd9e5ff9535d4bca49c2aeb1f723b11bba0fd23a14a6f89be33dcbb602ba17",
+                "lineage:v1:48b5083ac236ab9257077882db6e521a557ceb831c81bfdce1a755abc8c7a429"
+              ],
+              "schema": "killstata_lineage_fingerprint",
+              "set_hash": "9af704f4391cb942ff11480dffa74bae64c2ec17113a2ebddf8d4d29667640cd",
+              "version": 1
+            },
+            "rows": 48,
+            "schema": "killstata_frame_proof",
+            "version": 1
+          }
+        },
+        {
+          "name": "outcomes",
+          "origin": {
+            "inputName": "synthetic_panel_outcomes.csv",
+            "kind": "read",
+            "receiptHash": "8d13248332f8366b09244047a3aa59b6b057c34537b93dd63cbcf59575ecc79a"
+          },
+          "proof": {
+            "columns": [
+              {
+                "dtype": "string",
+                "name": "unit_id"
+              },
+              {
+                "dtype": "Int64",
+                "name": "year"
+              },
+              {
+                "dtype": "Float64",
+                "name": "y"
+              },
+              {
+                "dtype": "string",
+                "name": "__ks_managed_row_outcomes"
+              }
+            ],
+            "contentHash": "b056541474c540d5323a8890b239ae49fa3fd95e153e90fd6a33aabf07547622",
+            "lineage": {
+              "components": [
+                {
+                  "column": "__ks_managed_row_outcomes",
+                  "namespace": "bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91",
+                  "source_ref": "outcomes"
+                }
+              ],
+              "missing_counts": [
+                0
+              ],
+              "ordered_hash": "4a2d9f8cec4e4cd5eb3776f84da9917b8218e889a285eb7ff764dbfa524d9403",
+              "physical_count": 50,
+              "row_ids": [
+                "lineage:v1:3205782354e904b369385b6364e315108751966eecd979b128abec8e808d71a8",
+                "lineage:v1:dcf1a338c756143180aada4982510d0b00206a6e9f0f071f3c8647fa8891be10",
+                "lineage:v1:1a920b831246c1c1383c6b01b88302deeb958417c778b99f005d4f75d577c25b",
+                "lineage:v1:203ebed725a896501d36603c9304a6457a1108b3b870ff2d57f8357de4c80591",
+                "lineage:v1:07f8a9b00340dae14ea70563d3e545f9d0c3cc20a56818fd36b1fc6f8e6a28a4",
+                "lineage:v1:053f994d482539c0cfb5ebb68c0bb7c4b542be2dd11ab471a2fcc16f528ff9c6",
+                "lineage:v1:4b2f26ea832ca6f6c40f42853f4bbaa047184241530296dc095a7a8b9af5a74d",
+                "lineage:v1:14d3e328acc474da4b83661a3651580c21f378308d1a89cbc689651237d6aa17",
+                "lineage:v1:87863239fa4fed4eb05e66b79fb5dd66ea8a49c43ce67f343accd42c7adcddd5",
+                "lineage:v1:09f98515b808d1a9f4fe028e3df05d5d06683385b89a6cbac8d88c068e3f5376",
+                "lineage:v1:1227c942ce47bf22b0610f1590cf9db30bd24086126002335ab018c3dc507476",
+                "lineage:v1:ef5e09e98466f8383e9ad1ec7204469d89c0dea4cfbf8fb5b0676835e04a3ec7",
+                "lineage:v1:1800411b0d2b878094cd51457931968f95b816bb9d312d39206f3230063d473e",
+                "lineage:v1:a055d8c1db4b64510aaeba57ec2786611d5f747966b3581984f508ff2f85ce05",
+                "lineage:v1:570ce4d298fa1d0ca1a29eb3bd6a50f31d7c74c12509ae6066ea1537dc8240c6",
+                "lineage:v1:3ff349a997624be4d35ff4e897a3ceb7de00085efa6ad541862e52dd3517ba6d",
+                "lineage:v1:e9496ca26d5b205884f45cdc052caf6ed3dc755adc3974eabe775e952cfbc6bb",
+                "lineage:v1:7fa0083f7def805a9878f2f5f4bbff395ff8b0248afd33bee22268935dfa9eee",
+                "lineage:v1:5708945c03805fec4c495fbfd5b6c82cdba740082bc170d60061902f6eb73d0e",
+                "lineage:v1:069951bfbe2330ad242367e5338ca8320462f82caffda9171950ba8e5ce7c7b0",
+                "lineage:v1:992797c94633e6936687b8eaf7e4e2e98d83aadaf1462895800c666146aa900e",
+                "lineage:v1:a6e198ac7544b0da43f838e4ce41cdea0d9c705e0a91dbe86e594818d382f465",
+                "lineage:v1:d87e9c6f2963cfb3097c6755f2086c126bfd99a90b8bc33d8810e980afa551bf",
+                "lineage:v1:b1c08fea39502990e040cc79a04408c546e5b7b6948b2274dbb0ecddd4a609fa",
+                "lineage:v1:8892f4a42ba298e9bdbad80b72bfabe5ab801fa374a0e4e8f3ea76ca4e2ef0c2",
+                "lineage:v1:c01b82ade8e238786a7a5448ce2b6ab260c207c886bed6422e63876184c2858e",
+                "lineage:v1:435734011be58b4a51609699920f16d8775c7cea9c49e58f36146811898c444d",
+                "lineage:v1:43e8fcc5e83a633419f70e9732750058dfee5beeb5271366f4caaf21170dd0aa",
+                "lineage:v1:fa776bc66ae476d4d9bd7463bf924235529ff3316c4e2ca4b8da95d390101ca3",
+                "lineage:v1:efa6058f3960aed6cb0c7c921c4e71de95fb145496a2518510d431420e09197e",
+                "lineage:v1:c075a2e3b68291e4dc8bd9f495309b9e056711a52445f5ffb06f7943b9b17983",
+                "lineage:v1:8c2c631de12f434737ed325293bee8d9f6461a078ad3fa176021c62bcfb3959e",
+                "lineage:v1:acf7c1ba81721a36f704f1b3b68719a476fd8f9084eb6cead0afb9a41b6be6e2",
+                "lineage:v1:228f715ac6e3ea84d5ffae03b09106d1eecfe8370c25ecbb07ac2492682bc439",
+                "lineage:v1:af340e134f57eab80ead20e880c10e2fd1028ccae38573e6a7e2b8fc034f29f2",
+                "lineage:v1:444bab5928189e74ed28c172b2633c5423322d173a0a9b3f4ad520ed1a4ce3eb",
+                "lineage:v1:bad6699ff9288bb23b431e92edf2e101a73aba083881ad85a1a3681f8db46f7d",
+                "lineage:v1:04cb7a64e370cb4bf8d6c038ce1503fb3dd02076b8cc3524d5b3db952422a6ae",
+                "lineage:v1:bf45c1ebe052340af855b6805e9db8da16fa80159f08882d92b1e1a748462857",
+                "lineage:v1:145862438c1da637dfbcb2415f672376699ae7d12066e1d855c514b09e73468a",
+                "lineage:v1:ee68c0f8e2cfaf4d2395192dde0fdceadc348fa7b0e1a0bd58b6a9afca9bcb06",
+                "lineage:v1:02b1a0039355721257e310497314898d5bdd1b9dd19bf8670941f12a888bd57d",
+                "lineage:v1:d44122091323a93f06ccf6753d3fe4c26f9909a0915c7bda6307fb1091535327",
+                "lineage:v1:38bc14f456fa9db332c1ccb7a399b9953caa84867b36fe0244b3b1f7c173bde1",
+                "lineage:v1:6e12d80c16558e1cc7cda7786548a2ac764182d932bdad1bc8e20b4b97e0c132",
+                "lineage:v1:12d9acf6ef58438778974f632c321001cb889a1e78a43c2866e5837ac21d1d9e",
+                "lineage:v1:8cc80459152302b79176d76a27cf49fefc090c15ce074560029e3a202984d446",
+                "lineage:v1:8f4fcda16fc0c617bf674972876a770a375a775c1b2d560614da46f4a748fa13",
+                "lineage:v1:696b4c996023dba382d615de879bd0b17d6e4def9c46573c0e2a22c30309883c",
+                "lineage:v1:4c572c8844ca0905b89870b6c4b8641d02abf2caa078089049f66f21269d2085"
+              ],
+              "schema": "killstata_lineage_fingerprint",
+              "set_hash": "622f19311b5dd69faa171960d357c886f833627ede2a0ceb49bcff1f7911bb50",
+              "version": 1
+            },
+            "rows": 50,
+            "schema": "killstata_frame_proof",
+            "version": 1
+          }
+        }
+      ],
+      "effective": {
+        "cutoffs": []
+      },
+      "identityDelta": {
+        "semantics": "source_row_per_physical_row_inputs_max_union",
+        "sources": [
+          {
+            "added": 0,
+            "afterOccurrences": 48,
+            "beforeOccurrences": 48,
+            "examples": {
+              "added": [],
+              "expanded": [],
+              "removed": []
+            },
+            "expanded": 0,
+            "namespace": "9d99562a481825a1c38ffb3369b2ca9660d53ba2bc47412385bd25edb9f65e7a",
+            "removed": 0,
+            "retained": 48,
+            "source_ref": "predictors"
+          },
+          {
+            "added": 0,
+            "afterOccurrences": 48,
+            "beforeOccurrences": 50,
+            "examples": {
+              "added": [],
+              "expanded": [],
+              "removed": [
+                "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:50",
+                "row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:51"
+              ]
+            },
+            "expanded": 0,
+            "namespace": "bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91",
+            "removed": 2,
+            "retained": 48,
+            "source_ref": "outcomes"
+          }
+        ]
+      },
+      "index": 0,
+      "parameters": {
+        "how": "inner",
+        "kind": "merge",
+        "left": "predictors",
+        "leftOn": [
+          "unit_id",
+          "year"
+        ],
+        "output": "matched",
+        "relationship": "one_to_one",
+        "right": "outcomes",
+        "rightOn": [
+          "unit_id",
+          "year"
+        ],
+        "suffixes": [
+          "_x",
+          "_y"
+        ]
+      },
+      "parametersHash": "c3826843d91614897b6c11d4de7a10cf1e8e2811967a55b9bc3615712b523789",
+      "prefixHash": "2d9d128330bfeee52f4344bd15cf500db22e03f9bca56f0dea843405a5f21df0"
+    }
+  ],
+  "version": 1
+}

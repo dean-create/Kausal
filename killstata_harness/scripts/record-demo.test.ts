@@ -76,7 +76,9 @@ test("真实 Gateway/Codex/引擎录制、完整规格确认、受管交付与�
   expect(delivered.files.map((f: any) => path.basename(f.path)).sort()).toEqual(["data.preview.observed.json", "model.result.csv", "model.result.json", "run.observed.json"])
   expect(delivered.reproduction.entrypoint).toBe("killstata_econometrics_engine.managed_execution")
   expect(existsSync(path.join(dir, "public/outputs/analyze.py"))).toBe(false)
+  expect(existsSync(path.join(dir, "public/outputs/package.zip"))).toBe(true)
   const canonical = JSON.parse(readFileSync(path.join(dir, "public/outputs", proof.canonicalArtifacts[0].path), "utf8"))
+  expect(canonical.library_version).toBe("0.70.0")
   expect(canonical.coefficients.names).toEqual(['"x"'])
   expect(readDemoFacts(canonical, proof.facts)).toEqual(proof.facts)
   const result = recording.events.find((x: any) => x.ev.type === "result.saved").ev.result

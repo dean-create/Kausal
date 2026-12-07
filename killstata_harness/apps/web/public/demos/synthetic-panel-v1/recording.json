@@ -5,12 +5,12 @@
     "id": "synthetic-panel-v1",
     "title": "公开合成两表：检查、确认、FE 与复现",
     "source": "scripted-offline",
-    "thread": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
+    "thread": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
     "note": "合成数据、本机预设上游、真实程序执行；录制时预设回答不是观看者授权，不代表真实 DeepSeek 表现。",
     "toolchain": {
-      "codexVersion": "codex-cli 0.166.0",
+      "codexVersion": "codex-cli 0.174.0",
       "pythonVersion": "3.12.13",
-      "engineDigest": "53814ccfbec7ed228a39ce15b9619ab555cf911382861071f805ff346a57db97"
+      "engineDigest": "d9ba61b02827a6417b94f5ba9a5d2c0a6955902ff63c4daaf76e2a658b1833f7"
     },
     "facts": {
       "leftRows": 48,
@@ -26,28 +26,28 @@
   },
   "events": [
     {
-      "t": 217,
+      "t": 309,
       "ev": {
         "type": "turn.started",
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
-        "seq": 3
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
+        "seq": 4
       }
     },
     {
-      "t": 226,
+      "t": 313,
       "ev": {
         "type": "item.started",
-        "seq": 4,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 7,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
-          "id": "01a1d6a2-f9c3-7733-ac78-509f8b731588",
+          "id": "01a24fb2-3f39-76d2-a877-84b14502e885",
           "type": "userMessage",
           "content": [
             {
               "type": "text",
-              "text": "这是隔离的合成数据演示。已上传两表：请检查 unit_id/year 一对一连接，提交主规格 y ~ x | unit_id + year，按 unit_id 聚类；确认后估计 FE，保存结果、样本流转和报告，并交付可干净复现的程序。仅演示条件相关，不作因果解释。",
+              "text": "这是隔离合成演示。按两表 unit_id/year 一对一内连接的完整 execution 预览并确认一次；y ~ x | unit_id + year、unit_id CRV1。确认后 research_run(specId)，仅交付四个标准产物并固定克隆重放。派生报告不是重放产物或完整可携带包；不作因果解释。",
               "text_elements": []
             }
           ]
@@ -55,19 +55,19 @@
       }
     },
     {
-      "t": 227,
+      "t": 313,
       "ev": {
         "type": "item.completed",
-        "seq": 5,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 8,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
-          "id": "01a1d6a2-f9c3-7733-ac78-509f8b731588",
+          "id": "01a24fb2-3f39-76d2-a877-84b14502e885",
           "type": "userMessage",
           "content": [
             {
               "type": "text",
-              "text": "这是隔离的合成数据演示。已上传两表：请检查 unit_id/year 一对一连接，提交主规格 y ~ x | unit_id + year，按 unit_id 聚类；确认后估计 FE，保存结果、样本流转和报告，并交付可干净复现的程序。仅演示条件相关，不作因果解释。",
+              "text": "这是隔离合成演示。按两表 unit_id/year 一对一内连接的完整 execution 预览并确认一次；y ~ x | unit_id + year、unit_id CRV1。确认后 research_run(specId)，仅交付四个标准产物并固定克隆重放。派生报告不是重放产物或完整可携带包；不作因果解释。",
               "text_elements": []
             }
           ]
@@ -78,61 +78,11 @@
       "t": 395,
       "ev": {
         "type": "item.started",
-        "seq": 6,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 11,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
           "id": "demo-1",
-          "type": "commandExecution",
-          "command": "/bin/zsh -lc \"python - <<'PY'\nimport json, os\nfrom pathlib import Path\nos.environ['MPLCONFIGDIR'] = str(Path('.matplotlib').resolve())\nimport pandas as pd\nfrom killstata_econometrics_engine.dataprep import DataChecks, checked_merge\nleft = pd.read_csv('../inputs/synthetic_panel_predictors.csv')\nright = pd.read_csv('../inputs/synthetic_panel_outcomes.csv')\nchecks = DataChecks()\ndf = checked_merge(left, right, ['unit_id', 'year'], relationship='one_to_one', checks=checks, left_name='predictors', right_name='outcomes')\nfacts = {'leftRows': len(left), 'rightRows': len(right), 'matchedRows': len(df), 'entityCount': int(df.unit_id.nunique()), 'years': [int(df.year.min()), int(df.year.max())]}\nprint(json.dumps(facts, sort_keys=True))\nprint('INSPECTION_OK')\n\nPY\"",
-          "cwd": "[local]/workspaces/34637b04-9c4d-4539-816e-a1c33f1c56a9/outputs",
-          "aggregatedOutput": null,
-          "exitCode": null,
-          "status": "inProgress",
-          "durationMs": null
-        }
-      }
-    },
-    {
-      "t": 487,
-      "ev": {
-        "type": "item.delta",
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
-        "itemId": "demo-1",
-        "kind": "output",
-        "delta": "{\"entityCount\": 8, \"leftRows\": 48, \"matchedRows\": 48, \"rightRows\": 50, \"years\": [2015, 2020]}\nINSPECTION_OK\n",
-        "seq": 7
-      }
-    },
-    {
-      "t": 514,
-      "ev": {
-        "type": "item.completed",
-        "seq": 8,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
-        "item": {
-          "id": "demo-1",
-          "type": "commandExecution",
-          "command": "/bin/zsh -lc \"python - <<'PY'\nimport json, os\nfrom pathlib import Path\nos.environ['MPLCONFIGDIR'] = str(Path('.matplotlib').resolve())\nimport pandas as pd\nfrom killstata_econometrics_engine.dataprep import DataChecks, checked_merge\nleft = pd.read_csv('../inputs/synthetic_panel_predictors.csv')\nright = pd.read_csv('../inputs/synthetic_panel_outcomes.csv')\nchecks = DataChecks()\ndf = checked_merge(left, right, ['unit_id', 'year'], relationship='one_to_one', checks=checks, left_name='predictors', right_name='outcomes')\nfacts = {'leftRows': len(left), 'rightRows': len(right), 'matchedRows': len(df), 'entityCount': int(df.unit_id.nunique()), 'years': [int(df.year.min()), int(df.year.max())]}\nprint(json.dumps(facts, sort_keys=True))\nprint('INSPECTION_OK')\n\nPY\"",
-          "cwd": "[local]/workspaces/34637b04-9c4d-4539-816e-a1c33f1c56a9/outputs",
-          "aggregatedOutput": "{\"entityCount\": 8, \"leftRows\": 48, \"matchedRows\": 48, \"rightRows\": 50, \"years\": [2015, 2020]}\nINSPECTION_OK\n",
-          "exitCode": 0,
-          "status": "completed",
-          "durationMs": 118
-        }
-      }
-    },
-    {
-      "t": 520,
-      "ev": {
-        "type": "item.started",
-        "seq": 9,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
-        "item": {
-          "id": "demo-2",
           "type": "dynamicToolCall",
           "tool": "research_spec",
           "success": null
@@ -140,13 +90,13 @@
       }
     },
     {
-      "t": 520,
+      "t": 1386,
       "ev": {
         "type": "interaction.requested",
         "interaction": {
-          "id": "bd7afdc4-3a0e-49c3-a723-d9a7f018c06e",
-          "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-          "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+          "id": "f99ff8e3-ad6e-46d5-a60d-d01b3f9e1028",
+          "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+          "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
           "kind": "question",
           "questions": [
             {
@@ -173,11 +123,11 @@
                   },
                   {
                     "label": "核心解释变量",
-                    "value": "x"
+                    "value": "[\"x\"]"
                   },
                   {
                     "label": "控制变量",
-                    "value": "（无）"
+                    "value": "[]"
                   },
                   {
                     "label": "样本范围",
@@ -185,38 +135,102 @@
                   },
                   {
                     "label": "固定效应",
-                    "value": "unit_id、year"
+                    "value": "[\"unit_id\",\"year\"]"
                   },
                   {
                     "label": "推断方式",
-                    "value": "实体层面 CRV1 聚类；8 个聚类不足以支持可靠渐近推断（聚类：unit_id）"
+                    "value": "实体层面 CRV1 聚类；8 个聚类不足以支持可靠渐近推断（聚类：[\"unit_id\"]）"
                   },
                   {
                     "label": "识别假设",
                     "value": "仅演示条件相关；合成 DGP 数值核对不证明真实研究识别成立"
+                  },
+                  {
+                    "label": "读取 predictors",
+                    "value": "synthetic_panel_predictors.csv；按当前确认读法；来源绑定待执行"
+                  },
+                  {
+                    "label": "读取 outcomes",
+                    "value": "synthetic_panel_outcomes.csv；按当前确认读法；来源绑定待执行"
+                  },
+                  {
+                    "label": "处理 1 · merge",
+                    "value": "predictors + outcomes → matched；键 \"unit_id\" ↔ \"unit_id\"、\"year\" ↔ \"year\"；one_to_one；inner；同名列后缀=[\"_x\",\"_y\"]；空键沿pandas匹配语义"
+                  },
+                  {
+                    "label": "实际估计表",
+                    "value": "matched；确认计划参数，不等于输入来源已绑定或运行已完成"
+                  },
+                  {
+                    "label": "估计器与截距",
+                    "value": "pyfixest.feols@0.70.0；intercept=true；列/FE/聚类逐字使用本卡字段"
+                  },
+                  {
+                    "label": "权重",
+                    "value": "null（无权重）"
+                  },
+                  {
+                    "label": "实际协方差",
+                    "value": "CRV1；distribution=t；ci_level=0.95；df由实际拟合提取"
+                  },
+                  {
+                    "label": "小样本修正",
+                    "value": "k_adj=true；k_fixef=nonnested；G_adj=true；G_df=min"
+                  },
+                  {
+                    "label": "样本与共线处理",
+                    "value": "模型变量缺失按库规则剔除；fixef_rm=singleton；collin_tol=1e-10；共线项按库剔除并在运行时核对"
+                  },
+                  {
+                    "label": "说明与授权边界",
+                    "value": "sample/inference是说明文字，不自动解析或声称语义等价；本次确认以上显式参数和有序处理计划，输入绑定及实际执行另行核验。"
+                  },
+                  {
+                    "label": "预览读取 predictors",
+                    "value": "synthetic_panel_predictors.csv；源 SHA256=c77c54d25b2d93dcc5bccf316f5a85883517fbf8e474ca61a08f9f8ea132b36c；bytes=989；读取确认 SHA256=无（默认读取）；有效读取 SHA256=3b0af1d4e0a546f66c5ea7b4d2109a0765a5baca10ac9999471e5765073bbb34；N=48；缺失单元格=0；重复行=0（多余=0）；单位数未知（未声明单位键）；year缺失0，分布float64 min/Q1/median/Q3/max=2015/2016/2017.5/2019/2020，mean=2017.5；x缺失0，分布float64 min/Q1/median/Q3/max=-5.25/4.050000000000001/5.95/9.25/22.75，mean=7"
+                  },
+                  {
+                    "label": "预览读取 outcomes",
+                    "value": "synthetic_panel_outcomes.csv；源 SHA256=47ea4a98eb6f1a8cb51ee695fdc352f0ff5f220c42c17f6fb98c2b6c71b24c92；bytes=1115；读取确认 SHA256=无（默认读取）；有效读取 SHA256=3b0af1d4e0a546f66c5ea7b4d2109a0765a5baca10ac9999471e5765073bbb34；N=50；缺失单元格=0；重复行=0（多余=0）；单位数未知（未声明单位键）；year缺失0，分布float64 min/Q1/median/Q3/max=2015/2016/2017/2019/2020，mean=2017.42；y缺失0，分布float64 min/Q1/median/Q3/max=102.875/123.1/131.375/149.75/901，mean=166.66"
+                  },
+                  {
+                    "label": "预览 1 · merge",
+                    "value": "outcomes：N=50；缺失单元格=0；重复行=0（多余=0）；单位数未知（未声明单位键）；year缺失0，分布float64 min/Q1/median/Q3/max=2015/2016/2017/2019/2020，mean=2017.42；y缺失0，分布float64 min/Q1/median/Q3/max=102.875/123.1/131.375/149.75/901，mean=166.66；predictors：N=48；缺失单元格=0；重复行=0（多余=0）；单位数未知（未声明单位键）；year缺失0，分布float64 min/Q1/median/Q3/max=2015/2016/2017.5/2019/2020，mean=2017.5；x缺失0，分布float64 min/Q1/median/Q3/max=-5.25/4.050000000000001/5.95/9.25/22.75，mean=7 → matched：N=48；缺失单元格=0；重复行=0（多余=0）；单位数未知（未声明单位键）；year缺失0，分布float64 min/Q1/median/Q3/max=2015/2016/2017.5/2019/2020，mean=2017.5；x缺失0，分布float64 min/Q1/median/Q3/max=-5.25/4.050000000000001/5.95/9.25/22.75，mean=7；y缺失0，分布float64 min/Q1/median/Q3/max=102.875/123.025/130.625/146.975/200.875，mean=136.08333333333334；改变值0格/0行；显式键：outcomes[unit_id,year] 空键0、重复0（多余0）、非空不同键50；predictors[unit_id,year] 空键0、重复0（多余0）、非空不同键48；原ID：predictors 保留48、丢弃0、新增0、展开0；outcomes 保留48、丢弃2、新增0、展开0；丢弃例 row:v2:bf08d42bce08f0df9137b69822d9dee94ae3bce2d6d4490721e36c41da480e91:50；另1项未展示（截断）"
+                  },
+                  {
+                    "label": "预览候选表",
+                    "value": "matched：N=48；缺失单元格=0；重复行=0（多余=0）；单位数未知（未声明单位键）；year缺失0，分布float64 min/Q1/median/Q3/max=2015/2016/2017.5/2019/2020，mean=2017.5；x缺失0，分布float64 min/Q1/median/Q3/max=-5.25/4.050000000000001/5.95/9.25/22.75，mean=7；y缺失0，分布float64 min/Q1/median/Q3/max=102.875/123.025/130.625/146.975/200.875，mean=136.08333333333334；尚未估计，模型缺失、singleton与共线剔除以后续实际拟合为准。"
+                  },
+                  {
+                    "label": "本次实现版本",
+                    "value": "固定代码 SHA256=09cd92df380e7a420316ab2583f93fdc3d318443ab69d999c73b569ba7c43b81；Python二进制 SHA256=7b05d803bbc1bbfc81644af4faf2b88f0a37b8de96b9f42c1e08033e2cd0848a"
+                  },
+                  {
+                    "label": "预览完整性",
+                    "value": "语义摘要 SHA256=e00c47287b16f6dc21f806c52cf345d9cf8feeabd74a049c955024e128ed0a99；分布为float64展示摘要，完整内容另有私有hash核验；本卡一次确认整个处理方案。"
                   }
                 ]
               }
             }
           ]
         },
-        "seq": 10
+        "seq": 13
       }
     },
     {
-      "t": 551,
+      "t": 1478,
       "ev": {
         "type": "decision.recorded",
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
         "decision": {
-          "id": "9e243db7d49eb0ad",
-          "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-          "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+          "id": "1a87e125ac99b436",
+          "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+          "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
           "kind": "main_spec",
           "content": "y ~ x | unit_id + year；实体层面 CRV1 聚类；8 个聚类不足以支持可靠渐近推断",
           "basis": "用户在界面上确认了主规格卡",
           "decidedBy": "user",
-          "at": 1794602367751,
+          "at": 1796633412549,
           "spec": {
             "dependent": "y",
             "explanatory": [
@@ -232,30 +246,89 @@
               "unit_id"
             ],
             "inference": "实体层面 CRV1 聚类；8 个聚类不足以支持可靠渐近推断",
-            "identification": "仅演示条件相关；合成 DGP 数值核对不证明真实研究识别成立"
-          }
+            "identification": "仅演示条件相关；合成 DGP 数值核对不证明真实研究识别成立",
+            "execution": {
+              "version": 1,
+              "reads": [
+                {
+                  "name": "predictors",
+                  "inputName": "synthetic_panel_predictors.csv"
+                },
+                {
+                  "name": "outcomes",
+                  "inputName": "synthetic_panel_outcomes.csv"
+                }
+              ],
+              "steps": [
+                {
+                  "kind": "merge",
+                  "left": "predictors",
+                  "right": "outcomes",
+                  "output": "matched",
+                  "leftOn": [
+                    "unit_id",
+                    "year"
+                  ],
+                  "rightOn": [
+                    "unit_id",
+                    "year"
+                  ],
+                  "relationship": "one_to_one",
+                  "how": "inner",
+                  "suffixes": [
+                    "_x",
+                    "_y"
+                  ]
+                }
+              ],
+              "data": "matched",
+              "model": {
+                "engine": "pyfixest.feols@0.70.0",
+                "intercept": true,
+                "weights": null,
+                "vcov": "CRV1",
+                "ssc": {
+                  "k_adj": true,
+                  "k_fixef": "nonnested",
+                  "G_adj": true,
+                  "G_df": "min"
+                },
+                "fixef_rm": "singleton",
+                "collin_tol": 1e-10
+              }
+            }
+          },
+          "executionBinding": {
+            "preparedRunId": "11cd1569-9265-45b0-b3c0-3452bab7ddf5",
+            "productDigest": "b49eb37e9572b46967729b3ecaafca05bce11486978175971ca2373d16f8184b",
+            "contextDigest": "27c4e0840db7ddb0a31d074e411e2ca581afbaea71205a85db8c764eb8bd8e09",
+            "baseInstructionsSHA256": "58d595a46504d6dfa98ee968357734c562c8817c6e0eb2732fd2df97d71512a9",
+            "developerInstructionsSHA256": "fb25c660200be8d2448bddf534e8fc8e8d4bacc3669767605a0e407efb422272",
+            "conventionsSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "decisionReferenceSHA256": "cf80ff631195adb7c3f2fc29e14fc15f23980822acd0b35b6a5be92006dc6ee5"
         },
-        "seq": 11
+        "seq": 15
       }
     },
     {
-      "t": 551,
+      "t": 1478,
       "ev": {
         "type": "interaction.resolved",
-        "interactionId": "bd7afdc4-3a0e-49c3-a723-d9a7f018c06e",
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "seq": 12
+        "interactionId": "f99ff8e3-ad6e-46d5-a60d-d01b3f9e1028",
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "seq": 16
       }
     },
     {
-      "t": 551,
+      "t": 1478,
       "ev": {
         "type": "item.completed",
-        "seq": 13,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 17,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
-          "id": "demo-2",
+          "id": "demo-1",
           "type": "dynamicToolCall",
           "tool": "research_spec",
           "success": true
@@ -263,128 +336,44 @@
       }
     },
     {
-      "t": 714,
+      "t": 1610,
       "ev": {
         "type": "item.started",
-        "seq": 14,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 20,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
-          "id": "demo-3",
-          "type": "commandExecution",
-          "command": "/bin/zsh -lc \"cat > analyze.py <<'PY'\n# Public synthetic demo. Deterministic rational DGP; no RNG (seed: not applicable).\nimport json\nimport os\nfrom pathlib import Path\nos.environ['MPLCONFIGDIR'] = str(Path('.matplotlib').resolve())\nimport warnings\nwarnings.filterwarnings('ignore')\nimport pandas as pd\nimport pyfixest as pf\nfrom killstata_econometrics_engine.dataprep import DataChecks, checked_merge\nfrom killstata_econometrics_engine.ledger import SampleFlow\nfrom killstata_econometrics_engine.research import save_result\n\nleft = pd.read_csv('../inputs/synthetic_panel_predictors.csv')\nright = pd.read_csv('../inputs/synthetic_panel_outcomes.csv')\nchecks = DataChecks()\nflow = SampleFlow(left, '公开 predictors 表', key=['unit_id', 'year'])\ndf = checked_merge(left, right, ['unit_id', 'year'], relationship='one_to_one', checks=checks, flow=flow, left_name='predictors', right_name='outcomes')\nchecks.variable(df, 'x', unit='合成单位')\nchecks.variable(df, 'y', unit='合成单位')\nchecks.save('data_checks.json')\nflow.save('sample_flow.json')\ndf.to_csv('matched.csv', index=False, lineterminator='\\\\n')\nfacts = {'leftRows': len(left), 'rightRows': len(right), 'matchedRows': len(df), 'entityCount': int(df.unit_id.nunique()), 'years': [int(df.year.min()), int(df.year.max())]}\nopen('inspection.json', 'w').write(json.dumps(facts, ensure_ascii=False, indent=2, sort_keys=True) + '\\\\n')\nmodel = pf.feols('y ~ x | unit_id + year', df, vcov={'CRV1': 'unit_id'})\nresult = save_result(model, 'main_result.json', data=df, label='合成演示：双向固定效应')\ncoefficient = result['coefficients']['estimate'][result['coefficients']['names'].index('x')]\nstandard_error = result['coefficients']['std_error'][result['coefficients']['names'].index('x')]\nreport = f'''# 合成两表面板演示\n\n录制源为 scripted-offline：本机预设上游驱动真实 Gateway、Codex 和 Python 引擎。回放不调用模型。\n\n## 检查与连接\n\npredictors {len(left)} 行，outcomes {len(right)} 行；按 unit_id + year 一对一内连接得到 {len(df)} 行、{df.unit_id.nunique()} 个实体，2015–2020 年。右表另外两行未匹配，完整计入 data_checks.json；没有静默去重。\n\n## 一次预设规格确认与 FE\n\n主规格 y ~ x | unit_id + year；按 unit_id 聚类。录制时预设确认只适用于这个隔离演示，不代表观看者授权。\n\n| 变量 | 系数 | CRV1 标准误 |\n|---|---:|---:|\n| x | {coefficient:.12g} | {standard_error:.12g} |\n\n这是实际 pyfixest 结果；与公开 DGP 的 2.5 核对。8 个聚类不足以支持可靠渐近推断，不作因果解释。没有运行 OLS、野聚类自助法或其他稳健性，不宣称已完成完整研究链。\n\n## 文件与复现\n\nanalyze.py 从两份只读原始 CSV 生成全部结果；save_result 保存模型与样本掩码，SampleFlow 保存样本流转，DataChecks 保存匹配证据。Gateway 另在干净目录重跑并逐字节比较，复现状态见交付卡；复现不证明识别有效。\n'''\nopen('report.md', 'w').write(report)\nprint(json.dumps({'nobs': result['nobs'], 'coefficient': coefficient}))\nprint('ANALYSIS_OK')\n\nPY\npython analyze.py\"",
-          "cwd": "[local]/workspaces/34637b04-9c4d-4539-816e-a1c33f1c56a9/outputs",
-          "aggregatedOutput": null,
-          "exitCode": null,
-          "status": "inProgress",
-          "durationMs": null
+          "id": "demo-2",
+          "type": "dynamicToolCall",
+          "tool": "research_run",
+          "success": null
         }
       }
     },
     {
-      "t": 1575,
-      "ev": {
-        "type": "item.delta",
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
-        "itemId": "demo-3",
-        "kind": "output",
-        "delta": "{\"nobs\": 48, \"coefficient\": 2.5}\nANALYSIS_OK\n",
-        "seq": 15
-      }
-    },
-    {
-      "t": 1690,
-      "ev": {
-        "type": "result.saved",
-        "result": {
-          "id": "7b640f24c467b96b",
-          "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-          "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
-          "path": "main_result.json",
-          "modifiedAt": 1794602368775.812,
-          "summary": {
-            "label": "合成演示：双向固定效应",
-            "dependent": "y",
-            "library": "pyfixest",
-            "modelClass": "Feols",
-            "spec": "y ~ x | unit_id + year",
-            "vcovType": "CRV",
-            "nobs": 48,
-            "clusters": {
-              "variables": [
-                "unit_id"
-              ],
-              "counts": {
-                "unit_id": 8
-              }
-            },
-            "fixedEffects": [
-              "unit_id",
-              "year"
-            ],
-            "terms": [
-              {
-                "name": "x",
-                "estimate": 2.5,
-                "stdError": 0.19393247150305387,
-                "p": 0.00000392624704059763
-              }
-            ],
-            "termCount": 1
-          },
-          "itemId": "demo-3"
-        },
-        "seq": 16
-      }
-    },
-    {
-      "t": 1690,
+      "t": 3234,
       "ev": {
         "type": "item.completed",
-        "seq": 17,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 23,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
-          "id": "demo-3",
-          "type": "commandExecution",
-          "command": "/bin/zsh -lc \"cat > analyze.py <<'PY'\n# Public synthetic demo. Deterministic rational DGP; no RNG (seed: not applicable).\nimport json\nimport os\nfrom pathlib import Path\nos.environ['MPLCONFIGDIR'] = str(Path('.matplotlib').resolve())\nimport warnings\nwarnings.filterwarnings('ignore')\nimport pandas as pd\nimport pyfixest as pf\nfrom killstata_econometrics_engine.dataprep import DataChecks, checked_merge\nfrom killstata_econometrics_engine.ledger import SampleFlow\nfrom killstata_econometrics_engine.research import save_result\n\nleft = pd.read_csv('../inputs/synthetic_panel_predictors.csv')\nright = pd.read_csv('../inputs/synthetic_panel_outcomes.csv')\nchecks = DataChecks()\nflow = SampleFlow(left, '公开 predictors 表', key=['unit_id', 'year'])\ndf = checked_merge(left, right, ['unit_id', 'year'], relationship='one_to_one', checks=checks, flow=flow, left_name='predictors', right_name='outcomes')\nchecks.variable(df, 'x', unit='合成单位')\nchecks.variable(df, 'y', unit='合成单位')\nchecks.save('data_checks.json')\nflow.save('sample_flow.json')\ndf.to_csv('matched.csv', index=False, lineterminator='\\\\n')\nfacts = {'leftRows': len(left), 'rightRows': len(right), 'matchedRows': len(df), 'entityCount': int(df.unit_id.nunique()), 'years': [int(df.year.min()), int(df.year.max())]}\nopen('inspection.json', 'w').write(json.dumps(facts, ensure_ascii=False, indent=2, sort_keys=True) + '\\\\n')\nmodel = pf.feols('y ~ x | unit_id + year', df, vcov={'CRV1': 'unit_id'})\nresult = save_result(model, 'main_result.json', data=df, label='合成演示：双向固定效应')\ncoefficient = result['coefficients']['estimate'][result['coefficients']['names'].index('x')]\nstandard_error = result['coefficients']['std_error'][result['coefficients']['names'].index('x')]\nreport = f'''# 合成两表面板演示\n\n录制源为 scripted-offline：本机预设上游驱动真实 Gateway、Codex 和 Python 引擎。回放不调用模型。\n\n## 检查与连接\n\npredictors {len(left)} 行，outcomes {len(right)} 行；按 unit_id + year 一对一内连接得到 {len(df)} 行、{df.unit_id.nunique()} 个实体，2015–2020 年。右表另外两行未匹配，完整计入 data_checks.json；没有静默去重。\n\n## 一次预设规格确认与 FE\n\n主规格 y ~ x | unit_id + year；按 unit_id 聚类。录制时预设确认只适用于这个隔离演示，不代表观看者授权。\n\n| 变量 | 系数 | CRV1 标准误 |\n|---|---:|---:|\n| x | {coefficient:.12g} | {standard_error:.12g} |\n\n这是实际 pyfixest 结果；与公开 DGP 的 2.5 核对。8 个聚类不足以支持可靠渐近推断，不作因果解释。没有运行 OLS、野聚类自助法或其他稳健性，不宣称已完成完整研究链。\n\n## 文件与复现\n\nanalyze.py 从两份只读原始 CSV 生成全部结果；save_result 保存模型与样本掩码，SampleFlow 保存样本流转，DataChecks 保存匹配证据。Gateway 另在干净目录重跑并逐字节比较，复现状态见交付卡；复现不证明识别有效。\n'''\nopen('report.md', 'w').write(report)\nprint(json.dumps({'nobs': result['nobs'], 'coefficient': coefficient}))\nprint('ANALYSIS_OK')\n\nPY\npython analyze.py\"",
-          "cwd": "[local]/workspaces/34637b04-9c4d-4539-816e-a1c33f1c56a9/outputs",
-          "aggregatedOutput": "{\"nobs\": 48, \"coefficient\": 2.5}\nANALYSIS_OK\n",
-          "exitCode": 0,
-          "status": "completed",
-          "durationMs": 973
+          "id": "demo-2",
+          "type": "dynamicToolCall",
+          "tool": "research_run",
+          "success": true
         }
       }
     },
     {
-      "t": 1692,
-      "ev": {
-        "type": "decision.recorded",
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "decision": {
-          "id": "e64385ee829f79bc",
-          "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-          "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
-          "kind": "sample_filter",
-          "content": "合并 predictors 与 outcomes（one_to_one，inner）：匹配 48，仅左 0，仅右 2",
-          "basis": "样本流转：公开 predictors 表",
-          "decidedBy": "model_default",
-          "impact": "48 → 48 行",
-          "at": 1794602368893
-        },
-        "seq": 18
-      }
-    },
-    {
-      "t": 1699,
+      "t": 3342,
       "ev": {
         "type": "item.started",
-        "seq": 19,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 26,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
-          "id": "demo-4",
+          "id": "demo-3",
           "type": "dynamicToolCall",
           "tool": "research_deliver",
           "success": null
@@ -392,117 +381,82 @@
       }
     },
     {
-      "t": 2844,
+      "t": 6635,
       "ev": {
         "type": "delivery.created",
         "delivery": {
-          "id": "e97d51c9-8409-4522-8df5-48140c731fc5",
-          "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
+          "id": "1e684d36-7772-4906-ab47-6b52be207590",
+          "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
           "title": "合成面板：双向固定效应",
-          "summary": "实际检查两表、一对一连接、一次预设规格确认和 FE。干净复现只验证程序可重跑，不证明研究识别有效。",
-          "createdAt": 1794602370008,
+          "summary": "实际预览、一次完整预设规格确认和受管 FE。固定克隆只核四个标准产物，不证明研究识别有效，也不是完整可携带包。",
+          "createdAt": 1796633415547,
           "files": [
             {
-              "path": "report.md",
-              "size": 1159,
-              "sha256": "1ad0286d81e7c809e420cb2bce46feafeec13d9d0a7223dc3b07312500b4a589",
+              "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.json",
+              "size": 8127,
+              "sha256": "49d9ffdad550a1d027ec35a8b0faa2534a61156c5a269cd51914e732eb6d9376",
               "role": "result"
             },
             {
-              "path": "main_result.json",
-              "size": 1798,
-              "sha256": "49cdc9fdda7911b1f5b3196578cdc3ff10c6ecb1ee17e4a43ad994d759e936f7",
+              "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.csv",
+              "size": 152,
+              "sha256": "66b168f4ccdf08ca39132725c1a967c746f46e6b5e58b6e23de0de80f6ddb810",
               "role": "result"
             },
             {
-              "path": "main_result.csv",
-              "size": 147,
-              "sha256": "a9b2278959488602d9ca1d770bf85d2107dcaed66af06e63a0789ecfd0236146",
+              "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/run.observed.json",
+              "size": 61530,
+              "sha256": "d73d788e8cb9276460bee214b61991290e71e07ffc259df9482e527e64977b67",
               "role": "result"
             },
             {
-              "path": "sample_flow.json",
-              "size": 466,
-              "sha256": "7e865e74b123da435eabfc0b82b486cab4c79067b9e37a0ebab3f975be7208d7",
+              "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/data.preview.observed.json",
+              "size": 134523,
+              "sha256": "610d5452dc7feb950f8dea70c726dfbe631be63a7fa044dfd6dd027dabdb1e64",
               "role": "result"
-            },
-            {
-              "path": "data_checks.json",
-              "size": 1208,
-              "sha256": "5fe770ee1aa9f59545a74eeb081a00f6c7140dad20cf0a71fba345b8ea7c4e1a",
-              "role": "result"
-            },
-            {
-              "path": "matched.csv",
-              "size": 1183,
-              "sha256": "7e4422cc4e6c0251f6f531dc570d04e72b5dae4f49896178147e53b42e3001b8",
-              "role": "result"
-            },
-            {
-              "path": "inspection.json",
-              "size": 118,
-              "sha256": "c1431b448b937c65167129298c8f25c2562209ebd9f95400cad5aa911dd97dae",
-              "role": "result"
-            },
-            {
-              "path": "analyze.py",
-              "size": 3095,
-              "sha256": "2b34f39b6c4cbcb1ff16e2eef4cf307ae900010c6fe71120ca0406ac4afdc0e6",
-              "role": "code"
             }
           ],
-          "verification": "unverified",
-          "entrypoint": "analyze.py",
+          "verification": "verified",
+          "provenance": "managed",
           "reproduction": {
-            "entrypoint": "analyze.py",
             "note": "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。",
+            "entrypoint": "killstata_econometrics_engine.managed_execution",
             "status": "reproduced",
-            "reason": "7 个文件的内容与交付的逐字节一致",
-            "exitCode": 0,
-            "durationMs": 1106,
+            "reason": "本次受管产物与私有固定字节全部一致。",
             "files": [
               {
-                "path": "report.md",
+                "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.json",
                 "result": "match"
               },
               {
-                "path": "main_result.json",
+                "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.csv",
                 "result": "match"
               },
               {
-                "path": "main_result.csv",
+                "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/run.observed.json",
                 "result": "match"
               },
               {
-                "path": "sample_flow.json",
-                "result": "match"
-              },
-              {
-                "path": "data_checks.json",
-                "result": "match"
-              },
-              {
-                "path": "matched.csv",
-                "result": "match"
-              },
-              {
-                "path": "inspection.json",
+                "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/data.preview.observed.json",
                 "result": "match"
               }
-            ]
+            ],
+            "exitCode": 0,
+            "stderrTail": "",
+            "durationMs": 1167
           },
           "ledger": {
             "estimation": true,
             "decisions": [
               {
-                "id": "9e243db7d49eb0ad",
-                "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-                "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+                "id": "1a87e125ac99b436",
+                "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+                "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
                 "kind": "main_spec",
                 "content": "y ~ x | unit_id + year；实体层面 CRV1 聚类；8 个聚类不足以支持可靠渐近推断",
                 "basis": "用户在界面上确认了主规格卡",
                 "decidedBy": "user",
-                "at": 1794602367751,
+                "at": 1796633412549,
                 "spec": {
                   "dependent": "y",
                   "explanatory": [
@@ -518,22 +472,80 @@
                     "unit_id"
                   ],
                   "inference": "实体层面 CRV1 聚类；8 个聚类不足以支持可靠渐近推断",
-                  "identification": "仅演示条件相关；合成 DGP 数值核对不证明真实研究识别成立"
-                }
-              },
-              {
-                "id": "e64385ee829f79bc",
-                "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-                "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
-                "kind": "sample_filter",
-                "content": "合并 predictors 与 outcomes（one_to_one，inner）：匹配 48，仅左 0，仅右 2",
-                "basis": "样本流转：公开 predictors 表",
-                "decidedBy": "model_default",
-                "impact": "48 → 48 行",
-                "at": 1794602368893
+                  "identification": "仅演示条件相关；合成 DGP 数值核对不证明真实研究识别成立",
+                  "execution": {
+                    "version": 1,
+                    "reads": [
+                      {
+                        "name": "predictors",
+                        "inputName": "synthetic_panel_predictors.csv"
+                      },
+                      {
+                        "name": "outcomes",
+                        "inputName": "synthetic_panel_outcomes.csv"
+                      }
+                    ],
+                    "steps": [
+                      {
+                        "kind": "merge",
+                        "left": "predictors",
+                        "right": "outcomes",
+                        "output": "matched",
+                        "leftOn": [
+                          "unit_id",
+                          "year"
+                        ],
+                        "rightOn": [
+                          "unit_id",
+                          "year"
+                        ],
+                        "relationship": "one_to_one",
+                        "how": "inner",
+                        "suffixes": [
+                          "_x",
+                          "_y"
+                        ]
+                      }
+                    ],
+                    "data": "matched",
+                    "model": {
+                      "engine": "pyfixest.feols@0.70.0",
+                      "intercept": true,
+                      "weights": null,
+                      "vcov": "CRV1",
+                      "ssc": {
+                        "k_adj": true,
+                        "k_fixef": "nonnested",
+                        "G_adj": true,
+                        "G_df": "min"
+                      },
+                      "fixef_rm": "singleton",
+                      "collin_tol": 1e-10
+                    }
+                  }
+                },
+                "executionBinding": {
+                  "preparedRunId": "11cd1569-9265-45b0-b3c0-3452bab7ddf5",
+                  "productDigest": "b49eb37e9572b46967729b3ecaafca05bce11486978175971ca2373d16f8184b",
+                  "contextDigest": "27c4e0840db7ddb0a31d074e411e2ca581afbaea71205a85db8c764eb8bd8e09",
+                  "baseInstructionsSHA256": "58d595a46504d6dfa98ee968357734c562c8817c6e0eb2732fd2df97d71512a9",
+                  "developerInstructionsSHA256": "fb25c660200be8d2448bddf534e8fc8e8d4bacc3669767605a0e407efb422272",
+                  "conventionsSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                },
+                "decisionReferenceSHA256": "cf80ff631195adb7c3f2fc29e14fc15f23980822acd0b35b6a5be92006dc6ee5"
               }
             ],
             "checks": [
+              {
+                "name": "managed_provenance",
+                "ok": true,
+                "note": "全部严格工程来源项已核对"
+              },
+              {
+                "name": "data_change_preview",
+                "ok": true,
+                "note": "原批准预览与同表实际执行已核对。"
+              },
               {
                 "name": "main_spec_confirmed",
                 "ok": true,
@@ -542,12 +554,7 @@
               {
                 "name": "sample_flow",
                 "ok": true,
-                "note": "样本流转：48 → 48 行，1 步"
-              },
-              {
-                "name": "data_checks_valid",
-                "ok": true,
-                "note": "数据校验：1 次合并、2 个变量、0 个日期列"
+                "note": "已核私有受管处理链与实际物理样本，无需手写流转表"
               },
               {
                 "name": "method_declared",
@@ -562,73 +569,102 @@
               {
                 "name": "result_matches_main_spec",
                 "ok": true,
-                "note": "交付的结果 main_result.json 与已确认的主规格一致（被解释变量、核心解释变量、固定效应、聚类）"
+                "note": "固定主结果 managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.json 已通过完整规格与私有完成来源核对"
               },
               {
                 "name": "flow_covers_result",
                 "ok": true,
-                "note": "模型使用 48 行，样本流转最终 48 行"
+                "note": "已核完整来源映射、预期/实际物理样本及独立统计N，不使用N<=flow门槛"
               }
             ],
             "search": {
-              "saved": 1,
-              "reported": 1,
+              "saved": 0,
+              "reported": 0,
               "unreported": []
             },
-            "mainSpecId": "9e243db7d49eb0ad",
-            "sampleFlow": {
-              "schema": "sample_flow",
+            "managed": {
               "version": 1,
-              "name": "公开 predictors 表",
-              "startRows": 48,
-              "finalRows": 48,
-              "steps": [
+              "runId": "f48fb038-7b61-4452-aadc-8cc1e12c20dd",
+              "mainResult": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.json",
+              "checks": [
                 {
-                  "reason": "合并 predictors 与 outcomes（one_to_one，inner）：匹配 48，仅左 0，仅右 2",
-                  "kind": "sample_filter",
-                  "before": 48,
-                  "after": 48,
-                  "dropped": 0
+                  "name": "frozen_input",
+                  "status": "matched",
+                  "note": "从独立固定输出读取完整JSON，SHA与解析绑定同一份稳定字节。"
+                },
+                {
+                  "name": "main_result",
+                  "status": "matched",
+                  "note": "已明确定位固定v2主结果；身份字段仅用于查找私有回执。"
+                },
+                {
+                  "name": "private_completed_run",
+                  "status": "matched",
+                  "note": "已核私有原始结果/观测、历史user批准、线程指令与固定输入/代码；此项只表示工程来源。"
+                },
+                {
+                  "name": "data_change_preview",
+                  "status": "matched",
+                  "note": "已核原私有批准预览、expected原字节、同一次处理表的fit前比较与实际预览观测。"
+                },
+                {
+                  "name": "workspace_thread",
+                  "status": "matched",
+                  "note": "运行须属于原工作区、当前线程与选定run。"
+                },
+                {
+                  "name": "current_user_spec",
+                  "status": "matched",
+                  "note": "当前user决定及完整规范化规格须与运行批准相同，包括全部controls、FE、推断和数据步骤。"
+                },
+                {
+                  "name": "approval_binding",
+                  "status": "matched",
+                  "note": "当前binding须引用同一批准源与确认字节；这里只核private固定事实，不读取后来的live输入。"
+                },
+                {
+                  "name": "result_roles",
+                  "status": "matched",
+                  "note": "完整角色、每个control、FE和具名cluster须与批准一致，不能只看前12项摘要。"
+                },
+                {
+                  "name": "fixed_code_and_reads",
+                  "status": "matched",
+                  "note": "代码与每张逻辑来源的actual read SHA须来自私有完成观测，不能用确认JSON SHA替代。"
+                },
+                {
+                  "name": "effective_parameters",
+                  "status": "matched",
+                  "note": "完整模型、权重类型、协方差、SSC、截距与处理顺序使用已核实际观测，并匹配冻结结果。"
+                },
+                {
+                  "name": "physical_lineage",
+                  "status": "matched",
+                  "note": "预期/实际完整来源及物理样本双hash必须相同；不能用同N或N<=flow补样本。"
+                },
+                {
+                  "name": "statistical_nobs",
+                  "status": "matched",
+                  "note": "统计N与私有拟合观测相同；fweights的物理行数独立核对。"
+                },
+                {
+                  "name": "coefficient_matrix",
+                  "status": "matched",
+                  "note": "全部系数、协方差标签/维度、df和推断须逐项等于私有原始结果。"
+                },
+                {
+                  "name": "frozen_result_bytes",
+                  "status": "matched",
+                  "note": "交付的稳定实际字节SHA/bytes须等于完成时捕获的原始结果。"
+                },
+                {
+                  "name": "full_result_record",
+                  "status": "matched",
+                  "note": "整个结果记录须与私有原始blob一致，不从公开observed或模型自报字段补证。"
                 }
               ]
             },
-            "dataChecks": {
-              "merges": [
-                {
-                  "left": "predictors",
-                  "right": "outcomes",
-                  "on": [
-                    "unit_id",
-                    "year"
-                  ],
-                  "relationship": "one_to_one",
-                  "how": "inner",
-                  "leftRows": 48,
-                  "rightRows": 50,
-                  "matched": 48,
-                  "leftOnly": 0,
-                  "rightOnly": 2,
-                  "resultRows": 48
-                }
-              ],
-              "variables": [
-                {
-                  "column": "x",
-                  "unit": "合成单位",
-                  "rows": 48,
-                  "missing": 0,
-                  "magnitudeSpread": 2
-                },
-                {
-                  "column": "y",
-                  "unit": "合成单位",
-                  "rows": 48,
-                  "missing": 0,
-                  "magnitudeSpread": 0
-                }
-              ],
-              "periods": []
-            },
+            "mainSpecId": "1a87e125ac99b436",
             "method": {
               "kind": "panel_fe",
               "label": "面板固定效应",
@@ -650,7 +686,7 @@
               ],
               "strictness": "flag"
             },
-            "mainResult": "main_result.json",
+            "mainResult": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.json",
             "evidence": [
               {
                 "name": "reproduction",
@@ -668,7 +704,7 @@
                 "name": "sample_flow",
                 "label": "样本流转可追溯",
                 "status": "present",
-                "note": "48 → 48 行，1 步"
+                "note": "受管实际处理链、完整来源与物理样本已通过私有完成回执核对"
               },
               {
                 "name": "simulation_recovery",
@@ -698,7 +734,7 @@
                 "name": "spec_log",
                 "label": "全部规格记录",
                 "status": "present",
-                "note": "本研究用 save_result 保存了 1 个规格，这次交付报告了 1 个（没用 save_result 保存的规格无法统计）"
+                "note": "本研究用 save_result 保存了 0 个规格，这次交付报告了 0 个（没用 save_result 保存的规格无法统计）"
               }
             ]
           },
@@ -715,32 +751,50 @@
             }
           ],
           "environment": {
-            "model": "",
-            "platform": "darwin-arm64",
             "python": "3.12.13",
-            "pandas": "3.0.5",
             "numpy": "2.5.3",
+            "pandas": "3.0.5",
             "scipy": "1.18.1",
-            "statsmodels": "0.15.0",
-            "linearmodels": "7.0",
-            "pyfixest": "0.60.0",
-            "matplotlib": "3.11.1",
-            "openpyxl": "3.1.5",
-            "harnessVersion": "bd44213f9682"
+            "pyfixest": "0.70.0",
+            "codeSHA256": "09cd92df380e7a420316ab2583f93fdc3d318443ab69d999c73b569ba7c43b81",
+            "executionSHA256": "25620d37858eab9c29c8519bb5b1893a3dfa65ae9897ec05c00fee1b80ad7bfe",
+            "productDigest": "b49eb37e9572b46967729b3ecaafca05bce11486978175971ca2373d16f8184b",
+            "contextDigest": "27c4e0840db7ddb0a31d074e411e2ca581afbaea71205a85db8c764eb8bd8e09",
+            "baseInstructionsSHA256": "58d595a46504d6dfa98ee968357734c562c8817c6e0eb2732fd2df97d71512a9",
+            "developerInstructionsSHA256": "fb25c660200be8d2448bddf534e8fc8e8d4bacc3669767605a0e407efb422272",
+            "conventionsSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "mode": "default",
+            "modeDeveloperInstructionsSHA256": "bd84767e66f5b020e3a65bf557c5004a9618d6abaa51e185519f7aaba6423076"
+          },
+          "verificationSummary": {
+            "oracleId": "builtin-ols-fe-v1",
+            "status": "matched",
+            "checkedAt": 1796633417655,
+            "note": "纯 NumPy/SciPy 独立复算一致"
+          },
+          "credibilityTier": "L1",
+          "credibilityLabel": "跨实现核验级 · 独立 Oracle 复算一致",
+          "credibilityDetails": {
+            "oracleId": "builtin-ols-fe-v1",
+            "library": "pyfixest",
+            "checks": {
+              "oracleMatched": true,
+              "mathSanity": true
+            }
           }
         },
-        "seq": 20
+        "seq": 29
       }
     },
     {
-      "t": 2845,
+      "t": 6636,
       "ev": {
         "type": "item.completed",
-        "seq": 21,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 30,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
-          "id": "demo-4",
+          "id": "demo-3",
           "type": "dynamicToolCall",
           "tool": "research_deliver",
           "success": true
@@ -748,14 +802,14 @@
       }
     },
     {
-      "t": 2850,
+      "t": 6646,
       "ev": {
         "type": "item.started",
-        "seq": 22,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 33,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
-          "id": "msg_5bf7c8ca511e4076a683",
+          "id": "msg_00679c892cd446049995",
           "type": "agentMessage",
           "text": "",
           "phase": null
@@ -763,40 +817,84 @@
       }
     },
     {
-      "t": 2850,
+      "t": 6646,
       "ev": {
         "type": "item.delta",
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
-        "itemId": "msg_5bf7c8ca511e4076a683",
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
+        "itemId": "msg_00679c892cd446049995",
         "kind": "text",
-        "delta": "已交付合成两表的固定效应结果、检查记录与可重跑程序。实际系数见结果卡；这是预设流程演示，未运行其他稳健性，不作因果解释。",
-        "seq": 23
+        "delta": "已交付合成两表的受管固定效应四个标准产物，固定克隆逐字节一致。派生说明不属于重放范围；这是预设流程演示，未运行其他稳健性，不作因果解释。",
+        "seq": 34
       }
     },
     {
-      "t": 2851,
+      "t": 6646,
       "ev": {
         "type": "item.completed",
-        "seq": 24,
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "seq": 35,
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "item": {
-          "id": "msg_5bf7c8ca511e4076a683",
+          "id": "msg_00679c892cd446049995",
           "type": "agentMessage",
-          "text": "已交付合成两表的固定效应结果、检查记录与可重跑程序。实际系数见结果卡；这是预设流程演示，未运行其他稳健性，不作因果解释。",
+          "text": "已交付合成两表的受管固定效应四个标准产物，固定克隆逐字节一致。派生说明不属于重放范围；这是预设流程演示，未运行其他稳健性，不作因果解释。",
           "phase": null
         }
       }
     },
     {
-      "t": 2870,
+      "t": 6669,
+      "ev": {
+        "type": "result.saved",
+        "result": {
+          "id": "11cc4b722a900799",
+          "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+          "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
+          "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.json",
+          "modifiedAt": 1796633414222.8552,
+          "summary": {
+            "label": null,
+            "dependent": "y",
+            "library": "pyfixest",
+            "modelClass": "Feols",
+            "spec": "{\"dependent\": \"y\", \"explanatory\": [\"x\"], \"controls\": [], \"fixedEffects\": [\"unit_id\", \"year\"], \"clusterBy\": [\"unit_id\"]}",
+            "vcovType": "CRV",
+            "nobs": 48,
+            "clusters": {
+              "variables": [
+                "unit_id"
+              ],
+              "counts": {
+                "unit_id": 8
+              }
+            },
+            "fixedEffects": [
+              "unit_id",
+              "year"
+            ],
+            "terms": [
+              {
+                "name": "x",
+                "estimate": 2.5,
+                "stdError": 0.19393247150305395,
+                "p": 0.00000392624704059763
+              }
+            ],
+            "termCount": 1
+          }
+        },
+        "seq": 37
+      }
+    },
+    {
+      "t": 6669,
       "ev": {
         "type": "turn.completed",
-        "threadId": "01a1d6a2-f944-7a72-9c77-38699ad4333d",
-        "turnId": "01a1d6a2-f99d-78e2-b62b-f94d651eb4e5",
+        "threadId": "01a24fb2-3e85-7f63-bb82-c89be8b62239",
+        "turnId": "01a24fb2-3ee6-79e3-a837-aee149cebbb4",
         "status": "completed",
-        "seq": 25
+        "seq": 38
       }
     }
   ]

@@ -18,7 +18,7 @@ function safePath(value: unknown): value is string {
   return nonempty(value, 240) && !/[\\%?#:\x00-\x1f\x7f-\x9f]/.test(value) && value.split("/").every((part) => !!part && part !== "." && part !== ".." && part.trim() === part)
 }
 function filePath(value: unknown): value is string {
-  return safePath(value) && (value === "README.md" || /^(inputs|outputs)\/.+\.(csv|json|md|py)$/.test(value))
+  return safePath(value) && (value === "README.md" || value === "outputs/package.zip" || /^(inputs|outputs)\/.+\.(csv|json|md|py)$/.test(value))
 }
 
 /** 纯验证函数，也供发行构建预检公开资产。 */

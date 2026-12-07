@@ -2,33 +2,28 @@
   "status": "reproduced",
   "files": [
     {
-      "path": "report.md",
+      "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.json",
       "result": "match"
     },
     {
-      "path": "main_result.json",
+      "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/model.result.csv",
       "result": "match"
     },
     {
-      "path": "main_result.csv",
+      "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/run.observed.json",
       "result": "match"
     },
     {
-      "path": "sample_flow.json",
-      "result": "match"
-    },
-    {
-      "path": "data_checks.json",
-      "result": "match"
-    },
-    {
-      "path": "matched.csv",
-      "result": "match"
-    },
-    {
-      "path": "inspection.json",
+      "path": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/data.preview.observed.json",
       "result": "match"
     }
   ],
+  "portablePackage": {
+    "path": "outputs/package.zip",
+    "sha256": "f0de664faf5d92196d2299f5c2d078c452b5f90019505eee9ca20a01013331d6",
+    "bytes": 2177388,
+    "emptyDirReplays": 2,
+    "status": "reproduced"
+  },
   "note": "仅说明入口脚本在干净目录重跑后得到了相同的文件，不说明研究结论成立。"
 }

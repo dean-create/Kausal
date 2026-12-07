@@ -1,4 +1,4 @@
-# Kausal 本地Web启动器（0.2.4）
+# Kausal 本地Web启动器（0.2.5）
 
 此包只在 Node（>= 22）上运行，也可交叉编译为独立原生启动器 `Kausal.exe`，不要求使用者预装 Bun、uv 或 Python。完整发行物随附 Bun、锁定 Codex、uv、Web 及计量引擎；Windows 离线发行包 `Kausal-win-x64.zip` 额外随附免安装 Windows x64 Python 3.12 与离线 `win_amd64` wheelhouse，可在无预装 Python、无外网环境下 100% 离线初始化运行环境。
 

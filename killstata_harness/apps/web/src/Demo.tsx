@@ -1,4 +1,4 @@
-import { Pause, Play, RotateCcw } from "lucide-react"
+import { Download, Pause, Play, RotateCcw } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Thread } from "./components/Thread"
 import { ResultsCompare } from "./components/Results"
@@ -34,15 +34,25 @@ export default function Demo() {
     return () => clearInterval(timer)
   }, [loaded, playing, replay])
   const restart = () => { if (!loaded) return; beginDemo(loaded.recording); next.current = 0; elapsed.current = 0; setViewResults(false); setReplay((n) => n + 1); setPlaying(true) }
+  const hasPortablePackage = !!loaded?.manifest.files.some((f) => f.path === "outputs/package.zip")
   return (
     <div className="flex h-full min-w-0 flex-col bg-bg text-ink" onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
       <header className="shrink-0 space-y-2 border-b border-line bg-card px-4 py-3">
         <p className="text-[13px] font-medium text-accent">录制演示 · 合成数据 · 预设流程</p>
-        <p className="text-xs leading-relaxed text-soft">播放时不调用模型。录制使用本机预设回复，程序实际执行；这不是对真实模型研究能力的验证。</p>
+        <p className="text-xs leading-relaxed text-soft">播放时不调用模型。录制使用本机预设回复，程序实际执行；可下载离线复现包在本机空目录独立重跑校验。</p>
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
           {loaded ? <>
             <button onClick={() => setPlaying(!playing)} className="flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 hover:bg-hover">{playing ? <Pause size={13} /> : <Play size={13} />}{playing ? "暂停演示" : "继续播放"}</button>
             <button onClick={restart} className="flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 hover:bg-hover"><RotateCcw size={13} />重新播放</button>
+            {hasPortablePackage ? (
+              <a
+                href={demoFileURL(loaded.manifest, "outputs/package.zip")}
+                download="kausal-synthetic-panel-v1-repro.zip"
+                className="flex items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-2.5 py-1.5 font-medium text-accent hover:bg-accent/15"
+              >
+                <Download size={13} />下载复现包
+              </a>
+            ) : null}
           </> : null}
           <button onClick={() => window.location.assign(`${WEB_BASE_URL}?ks-welcome=1`)} className="rounded-lg border border-line px-2.5 py-1.5 hover:bg-hover">退出演示</button>
           <button onClick={enterApp} className="rounded-lg px-2.5 py-1.5 font-medium text-accent hover:bg-hover">使用自己的模型开始</button>

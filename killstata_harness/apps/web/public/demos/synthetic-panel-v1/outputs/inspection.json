@@ -1,10 +1,12 @@
 {
-  "entityCount": 8,
   "leftRows": 48,
-  "matchedRows": 48,
   "rightRows": 50,
+  "matchedRows": 48,
+  "entityCount": 8,
   "years": [
     2015,
     2020
-  ]
+  ],
+  "source": "managed/f48fb038-7b61-4452-aadc-8cc1e12c20dd/data.preview.observed.json",
+  "scope": "冻结预览统计的只读派生；不是固定克隆重新生成的产物。"
 }

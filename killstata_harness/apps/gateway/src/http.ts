@@ -98,7 +98,7 @@ ${d.ledger?.managed ? "受管结果引用研究工作区保留的固定输入与
 ${pydepsSection}`
 }
 class UploadError extends Error { constructor(readonly status: number, message: string) { super(message) } }
-const VERSION = "0.2.4"
+const VERSION = "0.2.5"
 const KEYLESS_LOCAL_SENTINEL = "ks-keyless-local-token"
 const isKeylessProvider = (p: Provider | undefined): boolean => p?.requiresApiKey === false
 const MAX_UPLOAD = 2 * 1024 ** 3
