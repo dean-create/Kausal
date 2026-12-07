@@ -61,6 +61,9 @@ import { assertDataChangePreviewCurrent, prepareDataChangePreview } from "./data
 import { limits } from "./circuit"
 import { browseLocal, copyIntoInputs, inspectLocalFolderForWorkspace, listSourceDirFiles, listSourceDirFolders, LocalFileError, resolveRevealDirectory, resolveSafeSourceFile, revealDirectory } from "./local-files"
 import { deleteMcpServer, importMcpJson, listMcpServers, McpRegistryError, readMcpStore, upsertMcpServer, type McpRuntimeStatus } from "./mcp-registry"
+import { isDefaultApprovalPolicy, readDefaultApprovalPolicy, saveDefaultApprovalPolicy } from "./approval-policy"
+import { BUILTIN_R_MCP_ID, getBuiltinRView, isBuiltinREnabled, probeLocalR, readBuiltinRConfig, updateBuiltinRConfig, validateCustomRPath } from "./r-mcp"
+import { BUILTIN_STATA_MCP_ID, getBuiltinStataView, isBuiltinStataEnabled, probeLocalStata, readBuiltinStataConfig, updateBuiltinStataConfig, validateCustomStataPath } from "./stata-mcp"
 import { deleteCustomSkill, getSkillDetail, importGithubSkill, importLocalSkill, listSkillsCatalog, setSyncExternalDirs, SkillRegistryError, toggleSkill, upsertCustomSkill } from "./skills-registry"
 import { ensureProfile, needsConfirmation, readProfile, readSpec, readState, removeReadMeta, saveReadPreferences, saveSpec, SpecError, unconfirmed, validateEncoding, waitForProfile } from "./inputs-read"
 import { DataProfileManager, DataProfileRequestError } from "./data-profile"
@@ -98,7 +101,7 @@ ${d.ledger?.managed ? "受管结果引用研究工作区保留的固定输入与
 ${pydepsSection}`
 }
 class UploadError extends Error { constructor(readonly status: number, message: string) { super(message) } }
-const VERSION = "0.2.5"
+const VERSION = "0.2.6"
 const KEYLESS_LOCAL_SENTINEL = "ks-keyless-local-token"
 const isKeylessProvider = (p: Provider | undefined): boolean => p?.requiresApiKey === false
 const MAX_UPLOAD = 2 * 1024 ** 3
@@ -626,14 +629,32 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
         turnLimits: { schema: "killstata_turn_limits", version: 1, tokens: L.tokens, commands: L.commands, activeMs: L.wallclockMs, repeatErrors: L.repeatErrors, memoryMB: L.memoryMB },
       } satisfies Health)
     }
-    if (p === "/api/settings" && m === "GET") return json(publicSettings())
+    const reloadAllWorkersMcp = async () => {
+      await Promise.all([...workers.values()].map((wk) => wk.reloadMcpConfig().catch(() => {})))
+    }
+    if (p === "/api/settings" && m === "GET") return json({ ...publicSettings(), defaultApprovalPolicy: readDefaultApprovalPolicy() })
     if (p === "/api/settings" && m === "PUT") {
       const b = await readBoundedJson(req).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })
       if (!b || typeof b !== "object" || Array.isArray(b)) return fail(400, "模型设置必须是对象")
-      try { saveSettings({ provider: b.provider, model: b.model, modelName: b.modelName, region: b.region, baseURL: b.baseURL, protocol: b.protocol, reasoningEffort: b.reasoningEffort, contextWindowLimit: b.contextWindowLimit, maxOutputTokens: b.maxOutputTokens, modelInfo: b.modelInfo, imageInputEnabled: b.imageInputEnabled }) }
-      catch (e) { if ((e as NodeJS.ErrnoException).code === "ERR_INVALID_URL") return fail(400, "地址必须是有效的 http(s) URL"); if ((e as NodeJS.ErrnoException).code) throw e; return fail(400, (e as Error).message) }
-      for (const w of workers.values()) w.markConfigChanged() // 下次使用时按新模型的元数据重新生成配置
-      return json(publicSettings())
+      const hasApprovalPolicy = Object.hasOwn(b, "defaultApprovalPolicy")
+      if (hasApprovalPolicy && !isDefaultApprovalPolicy(b.defaultApprovalPolicy)) {
+        return fail(400, "defaultApprovalPolicy 只能是 ask、auto 或 workspace_auto")
+      }
+      const hasModelPatch = ["provider", "model", "modelName", "region", "baseURL", "protocol", "reasoningEffort", "contextWindowLimit", "maxOutputTokens", "modelInfo", "imageInputEnabled"].some((k) => Object.hasOwn(b, k))
+      if (hasModelPatch) {
+        try { saveSettings({ provider: b.provider, model: b.model, modelName: b.modelName, region: b.region, baseURL: b.baseURL, protocol: b.protocol, reasoningEffort: b.reasoningEffort, contextWindowLimit: b.contextWindowLimit, maxOutputTokens: b.maxOutputTokens, modelInfo: b.modelInfo, imageInputEnabled: b.imageInputEnabled }) }
+        catch (e) { if ((e as NodeJS.ErrnoException).code === "ERR_INVALID_URL") return fail(400, "地址必须是有效的 http(s) URL"); if ((e as NodeJS.ErrnoException).code) throw e; return fail(400, (e as Error).message) }
+        for (const w of workers.values()) w.markConfigChanged() // 下次使用时按新模型的元数据重新生成配置
+      }
+      if (hasApprovalPolicy) {
+        const prevPolicy = readDefaultApprovalPolicy()
+        const nextPolicy = saveDefaultApprovalPolicy(b.defaultApprovalPolicy)
+        if ((prevPolicy === "workspace_auto") !== (nextPolicy === "workspace_auto")) {
+          for (const w of workers.values()) w.markConfigChanged()
+          await reloadAllWorkersMcp()
+        }
+      }
+      return json({ ...publicSettings(), defaultApprovalPolicy: readDefaultApprovalPolicy() })
     }
     if (p === "/api/settings/providers" && m === "POST") {
       const b = await readBoundedJson(req).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })
@@ -845,25 +866,32 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
 
     // ---- MCP 服务器管理 ----
     if (p.startsWith("/api/mcp")) {
-      const reloadAllWorkersMcp = async () => {
-        await Promise.all([...workers.values()].map((wk) => wk.reloadMcpConfig().catch(() => {})))
-      }
-      const mcpListResponse = async (status = 200) => {
+      const collectRuntimeStatuses = async (ensureIfEnabled: boolean) => {
         const wsRaw = url.searchParams.get("workspaceId")?.trim() || null
         const runtimeStatuses: Record<string, McpRuntimeStatus> = {}
-        const hasEnabled = Object.values(readMcpStore().servers).some((s) => s.enabled)
+        const hasEnabled = Object.values(readMcpStore().servers).some((s) => s.enabled) || isBuiltinStataEnabled() || isBuiltinREnabled()
         let targetWorker = wsRaw ? workers.get(wsRaw) : workers.values().next().value
-        if (hasEnabled && !targetWorker) {
+        if (ensureIfEnabled && hasEnabled && !targetWorker) {
           const wsId = (wsRaw && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(wsRaw) && workspaceExists(wsRaw))
             ? wsRaw
             : listWorkspaces()[0]?.id
           if (wsId) targetWorker = worker(wsId)
         }
         if (targetWorker) {
-          if (hasEnabled) await targetWorker.ensure().catch(() => {})
+          if (ensureIfEnabled && hasEnabled) await targetWorker.ensure().catch(() => {})
           Object.assign(runtimeStatuses, await targetWorker.listMcpStatuses())
         }
-        return json({ schema: "killstata_mcp_servers", version: 1, servers: listMcpServers(runtimeStatuses) }, status)
+        return runtimeStatuses
+      }
+      const mcpListResponse = async (status = 200) => {
+        const runtimeStatuses = await collectRuntimeStatuses(true)
+        return json({
+          schema: "killstata_mcp_servers",
+          version: 1,
+          servers: listMcpServers(runtimeStatuses),
+          builtinStata: getBuiltinStataView(runtimeStatuses[BUILTIN_STATA_MCP_ID]),
+          builtinR: getBuiltinRView(runtimeStatuses[BUILTIN_R_MCP_ID]),
+        }, status)
       }
       try {
         if (p === "/api/mcp" && m === "GET") {
@@ -900,7 +928,91 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
           if (targetWorker) {
             Object.assign(runtimeStatuses, await targetWorker.listMcpStatuses(null))
           }
-          return json({ schema: "killstata_mcp_servers", version: 1, servers: listMcpServers(runtimeStatuses) }, 200)
+          return json({
+            schema: "killstata_mcp_servers",
+            version: 1,
+            servers: listMcpServers(runtimeStatuses),
+            builtinStata: getBuiltinStataView(runtimeStatuses[BUILTIN_STATA_MCP_ID], { forceProbe: true }),
+            builtinR: getBuiltinRView(runtimeStatuses[BUILTIN_R_MCP_ID], { forceProbe: true }),
+          }, 200)
+        }
+        if (p === "/api/mcp/builtin/stata" && m === "GET") {
+          const runtimeStatuses = await collectRuntimeStatuses(true)
+          return json({
+            schema: "killstata_builtin_stata",
+            version: 1,
+            builtinStata: getBuiltinStataView(runtimeStatuses[BUILTIN_STATA_MCP_ID]),
+          }, 200)
+        }
+        if (p === "/api/mcp/builtin/stata" && m === "PUT") {
+          const body = (await readBoundedJson(req).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })) as any
+          if (!body || typeof body !== "object" || Array.isArray(body)) return fail(400, "请求体格式无效")
+          updateBuiltinStataConfig(body)
+          await reloadAllWorkersMcp()
+          const runtimeStatuses = await collectRuntimeStatuses(true)
+          return json({
+            schema: "killstata_builtin_stata",
+            version: 1,
+            builtinStata: getBuiltinStataView(runtimeStatuses[BUILTIN_STATA_MCP_ID]),
+          }, 200)
+        }
+        if (p === "/api/mcp/builtin/stata/probe" && m === "POST") {
+          const body = (await readBoundedJson(req).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })) as any
+          if (body !== null && (typeof body !== "object" || Array.isArray(body))) return fail(400, "请求体格式无效")
+          const hasCustomPath = Boolean(body && Object.hasOwn(body, "customStataPath"))
+          const targetPath = hasCustomPath
+            ? validateCustomStataPath(body.customStataPath)
+            : readBuiltinStataConfig().customStataPath
+          const probe = probeLocalStata(targetPath, { forceProbe: true })
+          const runtimeStatuses = await collectRuntimeStatuses(false)
+          return json({
+            schema: "killstata_builtin_stata_probe",
+            version: 1,
+            probe,
+            builtinStata: getBuiltinStataView(runtimeStatuses[BUILTIN_STATA_MCP_ID], {
+              probeOverride: probe,
+              ...(hasCustomPath ? { customStataPathOverride: targetPath ?? null } : {}),
+            }),
+          }, 200)
+        }
+        if (p === "/api/mcp/builtin/r" && m === "GET") {
+          const runtimeStatuses = await collectRuntimeStatuses(true)
+          return json({
+            schema: "killstata_builtin_r",
+            version: 1,
+            builtinR: getBuiltinRView(runtimeStatuses[BUILTIN_R_MCP_ID]),
+          }, 200)
+        }
+        if (p === "/api/mcp/builtin/r" && m === "PUT") {
+          const body = (await readBoundedJson(req).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })) as any
+          if (!body || typeof body !== "object" || Array.isArray(body)) return fail(400, "请求体格式无效")
+          updateBuiltinRConfig(body)
+          await reloadAllWorkersMcp()
+          const runtimeStatuses = await collectRuntimeStatuses(true)
+          return json({
+            schema: "killstata_builtin_r",
+            version: 1,
+            builtinR: getBuiltinRView(runtimeStatuses[BUILTIN_R_MCP_ID]),
+          }, 200)
+        }
+        if (p === "/api/mcp/builtin/r/probe" && m === "POST") {
+          const body = (await readBoundedJson(req).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })) as any
+          if (body !== null && (typeof body !== "object" || Array.isArray(body))) return fail(400, "请求体格式无效")
+          const hasCustomPath = Boolean(body && Object.hasOwn(body, "customRPath"))
+          const targetPath = hasCustomPath
+            ? validateCustomRPath(body.customRPath)
+            : readBuiltinRConfig().customRPath
+          const probe = probeLocalR(targetPath, { forceProbe: true })
+          const runtimeStatuses = await collectRuntimeStatuses(false)
+          return json({
+            schema: "killstata_builtin_r_probe",
+            version: 1,
+            probe,
+            builtinR: getBuiltinRView(runtimeStatuses[BUILTIN_R_MCP_ID], {
+              probeOverride: probe,
+              ...(hasCustomPath ? { customRPathOverride: targetPath ?? null } : {}),
+            }),
+          }, 200)
         }
         const mcpItem = /^\/api\/mcp\/([^/]+)$/.exec(p)
         if (mcpItem && m === "PUT") {

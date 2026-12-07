@@ -8,7 +8,7 @@
 
 [简体中文](README.md) · **English**
 
-[![Version](https://img.shields.io/badge/version-v0.2.5-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.6-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20.dmg-111827?style=flat-square&logo=apple)](https://github.com/dean-create/Kausal/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-x64%20Offline%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)

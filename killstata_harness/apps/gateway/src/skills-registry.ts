@@ -28,6 +28,8 @@ export class SkillRegistryError extends Error {
 export const SKILL_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,62}$/i
 export const CURATED_SKILL_REPOS: Readonly<Record<string, string>> = {
   "stata-to-python": "kausal-curated/stata-to-python",
+  "stata-parity": "kausal-curated/stata-parity",
+  "r-parity": "kausal-curated/r-parity",
   "econ-writing": "kausal-curated/econ-writing",
   "referee-audit": "kausal-curated/referee-audit",
   "causal-mixtape": "kausal-curated/causal-mixtape",

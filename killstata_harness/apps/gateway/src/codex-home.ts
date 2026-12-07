@@ -14,6 +14,8 @@ import { ensureWorkdirLink, readWorkspaceSourceDir, type WorkspacePaths } from "
 import { listSnapshotSkills, readProductSnapshot, retrieveProductSkills, type ProductSkillRetrieval, type ProductSnapshot } from "./execution-snapshot"
 import { readWorkspaceInstructions, MAX_INSTRUCTION_TEXT_BYTES, type WorkspaceInstructions, type ThreadInstructionInput } from "./instruction-snapshots"
 import { renderMcpServersToml } from "./mcp-registry"
+import { renderBuiltinRMcpToml } from "./r-mcp"
+import { renderBuiltinStataMcpToml } from "./stata-mcp"
 import { listSourceDirFiles } from "./local-files"
 import { listEnabledSkillsForContext, readSkillsGlobalConfig, readSkillsWorkspaceConfig, type ResolvedSkillEntry } from "./skills-registry"
 
@@ -348,7 +350,8 @@ export function matchEnabledExtraSkills(w: WorkspacePaths, profile: ThreadProfil
   const chosen = new Set<string>()
   const add = (name: string) => { if (avail.has(name)) chosen.add(name) }
 
-  if (/(\.do\b|\bstata\b|迁移|对照\s*do)/i.test(qLower)) add("stata-to-python")
+  if (/(\.do\b|\bstata\b|迁移|对照\s*do)/i.test(qLower)) { add("stata-to-python"); add("stata-parity") }
+  if (/(\.r\b|\brscript\b|fixest|didimputation|synthdid|lavaan|grf|r\s*跨栈|r\s*对账)/i.test(qLower)) add("r-parity")
   if (/(\breport\b|制表|报告|交付|latex|docx|出表)/i.test(qLower)) add("reporting")
   if (/(\becon[\s_-]*writing\b|论文写作|实证写作|引言|文献综述|结果讨论|机制分析|顶刊写作|\baer\b|\bqje\b|\bjpe\b|\becta\b)/i.test(qLower)) add("econ-writing")
   if (/(\breferee\b|审稿|审稿人|审稿意见|peer[\s_-]*review|复核质疑|挑刺)/i.test(qLower)) add("referee-audit")
@@ -655,7 +658,7 @@ default_mode_request_user_input = true
 enabled = false
 [tools.update_plan]
 enabled = true
-${windowsSandboxToml()}${probe ? "" : renderMcpServersToml()}`
+${windowsSandboxToml()}${probe ? "" : `${renderMcpServersToml()}${renderBuiltinStataMcpToml(w, sourceDir)}${renderBuiltinRMcpToml(w, sourceDir)}`}`
 }
 
 export function prepareCodexHome(w: WorkspacePaths, adapterURL: string, options: CodexHomeOptions = {}): PreparedCodexHome {

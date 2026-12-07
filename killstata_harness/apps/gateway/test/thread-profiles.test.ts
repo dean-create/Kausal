@@ -77,21 +77,26 @@ test("Worker 对 managed 线程在 start/resume/fork 传关壳 config 并拒批�
   expect(calls[0]!.method).toBe("thread/start")
   expect(calls[0]!.params.config).toBeUndefined()
 
+  const managedExpectedConfig = {
+    ...MANAGED_THREAD_CONFIG,
+    "mcp_servers.kausal_stata.enabled": false,
+    "mcp_servers.kausal_r.enabled": false,
+  }
   const managedId = await worker.createThread({ profile: "managed" })
   expect(calls[1]!.method).toBe("thread/start")
-  expect(calls[1]!.params.config).toEqual(MANAGED_THREAD_CONFIG)
+  expect(calls[1]!.params.config).toEqual(managedExpectedConfig)
   expect(calls[1]!.params.developerInstructions).toContain("严格受管模式规则")
 
   // 冷重载 resume
   ;(worker as any).loaded.delete(managedId)
   await (worker as any).load(managedId)
   const resumeCall = calls.find(c => c.method === "thread/resume" && c.params.threadId === managedId)!
-  expect(resumeCall.params.config).toEqual(MANAGED_THREAD_CONFIG)
+  expect(resumeCall.params.config).toEqual(managedExpectedConfig)
 
   // 分叉继承 managed 档位
   const forkedId = await worker.fork(managedId)
   const forkCall = calls.find(c => c.method === "thread/fork" && c.params.threadId === managedId)!
-  expect(forkCall.params.config).toEqual(MANAGED_THREAD_CONFIG)
+  expect(forkCall.params.config).toEqual(managedExpectedConfig)
   expect(readThreadProfile(w, forkedId)).toBe("managed")
 
   // listThreads 带出 profile
@@ -103,7 +108,9 @@ test("Worker 对 managed 线程在 start/resume/fork 传关壳 config 并拒批�
   expect(worker.pendingInteractions()).toEqual([])
   expect(writes).toEqual([{ id: 91, body: { decision: "decline" } }])
 
-  // free 线程保持人工审批流程
+  // free 线程在 ask 档位下保持人工审批流程
+  const { saveDefaultApprovalPolicy } = await import("../src/approval-policy")
+  saveDefaultApprovalPolicy("ask")
   await (worker as any).onServerRequest({ id: 92, method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: randomUUID(), command: "echo hi" } })
   expect(worker.pendingInteractions()).toHaveLength(1)
 })
@@ -150,5 +157,9 @@ test("HTTP POST /threads 支持 free/managed 档位校验并拒绝非法参数",
   expect(managedRes.status).toBe(201)
   const managedBody = await managedRes.json() as any
   expect(managedBody.profile).toBe("managed")
-  expect(fakeCalls.at(-1).params.config).toEqual(MANAGED_THREAD_CONFIG)
+  expect(fakeCalls.at(-1).params.config).toEqual({
+    ...MANAGED_THREAD_CONFIG,
+    "mcp_servers.kausal_stata.enabled": false,
+    "mcp_servers.kausal_r.enabled": false,
+  })
 })

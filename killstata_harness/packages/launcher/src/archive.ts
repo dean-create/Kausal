@@ -2,7 +2,8 @@
 import { createHash, randomBytes } from "node:crypto"
 import { chmodSync, closeSync, constants, fstatSync, linkSync, lstatSync, mkdirSync, openSync, read, readdirSync, readFileSync, readSync, realpathSync, rmSync, unlinkSync, writeSync } from "node:fs"
 import path from "node:path"
-import { Zip, ZipDeflate, ZipPassThrough, UnzipInflate, UnzipPassThrough } from "fflate"
+import { createDeflateRaw } from "node:zlib"
+import { UnzipInflate, UnzipPassThrough, ZipPassThrough } from "fflate"
 import { verifyRelease, type ReleaseAsset, type ReleaseManifest } from "../../../scripts/release-manifest"
 
 const MAX_TOTAL = 2 * 1024 ** 3, MAX_FILE = 512 * 1024 ** 2, MAX_DOWNLOAD = 512 * 1024 ** 2, MAX_ENTRIES = 4096, MAX_SAFE_ZIP_ENTRIES = 32768, DEFAULT_SAFE_ZIP_ENTRIES = 8192, MAX_MANIFEST = 4 * 1024 ** 2
@@ -48,7 +49,22 @@ function newTarget(file: string) {
   }
   return dest
 }
+const CRC32_TABLE = (() => {
+  const t = new Uint32Array(256)
+  for (let i = 0; i < 256; i++) {
+    let c = i
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1)
+    t[i] = c >>> 0
+  }
+  return t
+})()
+function crc32Update(crc: number, data: Uint8Array): number {
+  let c = (crc ^ 0xffffffff) >>> 0
+  for (let i = 0; i < data.length; i++) c = CRC32_TABLE[(c ^ data[i]!) & 0xff]! ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
 function writeAll(fd: number, data: Uint8Array) { let offset = 0; while (offset < data.length) offset += writeSync(fd, data, offset, data.length - offset) }
+function writeAt(fd: number, data: Uint8Array, position: number) { let offset = 0; while (offset < data.length) offset += writeSync(fd, data, offset, data.length - offset, position + offset) }
 function opened(file: string) { const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)); if (!fstatSync(fd).isFile()) { closeSync(fd); throw new Error("Archive input must be a regular file") } return fd }
 // fd始终由调用者关闭；Bun的ReadStream异步迭代异常退出会关闭autoClose=false的fd，因此这里显式分块读。
 async function* readChunks(fd: number, start: number, length: number, chunk = 65536) {
@@ -61,7 +77,7 @@ async function* readChunks(fd: number, start: number, length: number, chunk = 65
   }
 }
 async function fdHash(fd: number, signal?: AbortSignal) { const h = createHash("sha256"), size = fstatSync(fd).size; for await (const c of readChunks(fd, 0, size)) { checkAbort(signal); h.update(c) } checkAbort(signal); return h.digest("hex") }
-function pendingFile(dest: string) { mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 }); const part = path.join(path.dirname(dest), `.${path.basename(dest)}.part-${randomBytes(8).toString("hex")}`); return { part, fd: openSync(part, "wx", 0o600) } }
+function pendingFile(dest: string) { mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 }); const part = path.join(path.dirname(dest), `.${path.basename(dest)}.part-${randomBytes(8).toString("hex")}`); return { part, fd: openSync(part, "wx+", 0o600) } }
 function publish(part: string, dest: string) { linkSync(part, dest); unlinkSync(part) } // link的EEXIST语义不会覆盖并发出现的目标。
 
 function layout(bytes: Buffer, max: number): { manifest: any; assets: Map<string, ReleaseAsset> } {
@@ -88,26 +104,132 @@ export async function packReleaseArchive(source: string, outFile: string, option
   if (options.expectedManifestSha256 !== undefined && trusted(options.expectedManifestSha256, "manifest") !== manifestSha256) throw new Error("Manifest SHA-256 mismatch")
   const { assets } = layout(bytes, MAX_TOTAL)
   await verifyRelease(src, { expectedManifestSha256: manifestSha256 })
-  const pending = pendingFile(dest); let closed = false, size = 0, final = false
-  const h = createHash("sha256")
-  const zip = new Zip((err, data, done) => { if (err) throw err; writeAll(pending.fd, data); h.update(data); size += data.length; if (done) final = true })
+  const pending = pendingFile(dest); let closed = false, cursor = 0
+  const DOS_TIME = 0x0000, DOS_DATE = 0x0021 // 1980-01-01 00:00:00 (确定性时间戳)
+  type CdRecord = { localOffset: number; flags: number; method: number; crc: number; compressed: number; size: number; mode: number; nameBytes: Buffer }
+  const records: CdRecord[] = []
+  const assertUint32 = (n: number, label: string) => { if (!Number.isSafeInteger(n) || n < 0 || n > 0xffffffff) throw new Error(`ZIP ${label} exceeds 32-bit limit`) }
+  const append = (buf: Uint8Array) => { writeAt(pending.fd, buf, cursor); cursor += buf.length; assertUint32(cursor, "archive size") }
+  const beginEntry = (name: string, method: number) => {
+    const nameBytes = Buffer.from(name, "utf8")
+    if (nameBytes.length > 0xffff) throw new Error("ZIP entry path too long")
+    const flags = nameBytes.some((b) => b > 127) ? 0x0800 : 0x0000
+    const localOffset = cursor
+    assertUint32(localOffset, "local header offset")
+    const lh = Buffer.alloc(30)
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(flags, 6); lh.writeUInt16LE(method, 8)
+    lh.writeUInt16LE(DOS_TIME, 10); lh.writeUInt16LE(DOS_DATE, 12)
+    lh.writeUInt16LE(nameBytes.length, 26); lh.writeUInt16LE(0, 28)
+    append(lh); append(nameBytes)
+    return { localOffset, flags, nameBytes }
+  }
+  const finishEntry = (rec: CdRecord) => {
+    assertUint32(rec.compressed, "compressed size"); assertUint32(rec.size, "entry size")
+    const patch = Buffer.alloc(12)
+    patch.writeUInt32LE(rec.crc >>> 0, 0); patch.writeUInt32LE(rec.compressed, 4); patch.writeUInt32LE(rec.size, 8)
+    writeAt(pending.fd, patch, rec.localOffset + 14)
+    records.push(rec)
+  }
   try {
-    const add = (name: string, mode: number, compress: boolean) => { const f = compress ? new ZipDeflate(name, { level: 1 }) : new ZipPassThrough(name); f.os = 3; f.attrs = ((0o100000 | mode) << 16) >>> 0; f.mtime = new Date(1980, 0, 1); zip.add(f); return f }
-    add(manifestName, 0o644, false).push(bytes, true)
+    // 1. manifest 明文存储 (method=0, flags=0)
+    const mHead = beginEntry(manifestName, 0)
+    append(bytes)
+    finishEntry({ ...mHead, method: 0, crc: crc32Update(0, bytes), compressed: bytes.length, size: bytes.length, mode: 0o644 })
+
+    // 2. 全部资产使用 Node/Bun 原生 C zlib DeflateRaw (level=1) + 回填 Local Header（无 Bit 3 Data Descriptor）
     for (const [name, asset] of assets) {
-      checkAbort(options.signal); const fd = opened(path.join(src, name)), st = fstatSync(fd), digest = createHash("sha256"); let n = 0
+      checkAbort(options.signal); const fd = opened(path.join(src, name)), st = fstatSync(fd), digest = createHash("sha256")
+      let n = 0, crc = 0, compressed = 0
       try {
         if (st.size !== asset.size || (process.platform !== "win32" && (st.mode & 0o777) !== asset.mode)) throw new Error("Source release asset size/mode changed")
-        const z = add(name, asset.mode, true)
-        for await (const chunk of readChunks(fd, 0, st.size)) { checkAbort(options.signal); n += chunk.length; digest.update(chunk); z.push(chunk) }
-        if (n !== asset.size || digest.digest("hex") !== asset.sha256) throw new Error("Source release asset hash changed")
-        z.push(new Uint8Array(), true)
+        const eHead = beginEntry(name, 8)
+        const deflater = createDeflateRaw({ level: 1 })
+        let deflateErr: Error | null = null
+        deflater.on("error", (err) => { deflateErr = err })
+        deflater.on("data", (out: Buffer) => {
+          try {
+            compressed += out.length
+            append(out)
+          } catch (err) {
+            deflateErr = err instanceof Error ? err : new Error(String(err))
+            deflater.destroy(deflateErr)
+          }
+        })
+        const ended = new Promise<void>((resolve, reject) => {
+          deflater.once("end", () => deflateErr ? reject(deflateErr) : resolve())
+          deflater.once("error", reject)
+          deflater.once("close", () => deflateErr ? reject(deflateErr) : resolve())
+        })
+        ended.catch(() => {})
+        const waitDrain = () => new Promise<void>((resolve, reject) => {
+          if (deflateErr) { reject(deflateErr); return }
+          if (options.signal?.aborted) { reject(new Error("Archive operation aborted")); return }
+          const cleanup = () => {
+            deflater.off("drain", onDrain)
+            deflater.off("error", onErr)
+            deflater.off("close", onClose)
+            options.signal?.removeEventListener("abort", onAbort)
+          }
+          const onDrain = () => { cleanup(); resolve() }
+          const onErr = (err: Error) => { cleanup(); reject(err) }
+          const onClose = () => { cleanup(); deflateErr ? reject(deflateErr) : resolve() }
+          const onAbort = () => { cleanup(); reject(new Error("Archive operation aborted")) }
+          deflater.once("drain", onDrain)
+          deflater.once("error", onErr)
+          deflater.once("close", onClose)
+          options.signal?.addEventListener("abort", onAbort, { once: true })
+        })
+        try {
+          for await (const chunk of readChunks(fd, 0, st.size)) {
+            checkAbort(options.signal)
+            if (deflateErr) throw deflateErr
+            n += chunk.length; digest.update(chunk); crc = crc32Update(crc, chunk)
+            if (!deflater.write(chunk)) await waitDrain()
+          }
+          if (deflateErr) throw deflateErr
+          if (n !== asset.size || digest.digest("hex") !== asset.sha256) throw new Error("Source release asset hash changed")
+          deflater.end()
+          await ended
+        } catch (err) {
+          deflater.destroy()
+          throw err
+        }
+        finishEntry({ ...eHead, method: 8, crc, compressed, size: n, mode: asset.mode })
       } finally { closeSync(fd) }
     }
-    zip.end(); if (!final) throw new Error("ZIP writer did not complete")
-    checkAbort(options.signal); closeSync(pending.fd); closed = true; publish(pending.part, dest)
-    return { archiveSha256: h.digest("hex"), size, manifestSha256 }
-  } finally { zip.terminate(); if (!closed) closeSync(pending.fd); makeWritableBeforeRemove(pending.part); rmSync(pending.part, { force: true }) }
+
+    if (records.length > 0xffff) throw new Error("ZIP entry count exceeds 16-bit limit")
+    const centralOffset = cursor
+    assertUint32(centralOffset, "central directory offset")
+    for (const rec of records) {
+      const cd = Buffer.alloc(46)
+      cd.writeUInt32LE(0x02014b50, 0)
+      cd.writeUInt16LE((3 << 8) | 20, 4); cd.writeUInt16LE(20, 6)
+      cd.writeUInt16LE(rec.flags, 8); cd.writeUInt16LE(rec.method, 10)
+      cd.writeUInt16LE(DOS_TIME, 12); cd.writeUInt16LE(DOS_DATE, 14)
+      cd.writeUInt32LE(rec.crc >>> 0, 16); cd.writeUInt32LE(rec.compressed, 20); cd.writeUInt32LE(rec.size, 24)
+      cd.writeUInt16LE(rec.nameBytes.length, 28); cd.writeUInt16LE(0, 30); cd.writeUInt16LE(0, 32)
+      cd.writeUInt16LE(0, 34); cd.writeUInt16LE(0, 36)
+      cd.writeUInt32LE(((0o100000 | rec.mode) << 16) >>> 0, 38)
+      cd.writeUInt32LE(rec.localOffset, 42)
+      append(cd); append(rec.nameBytes)
+    }
+    const centralSize = cursor - centralOffset
+    assertUint32(centralSize, "central directory size")
+    const eocd = Buffer.alloc(22)
+    eocd.writeUInt32LE(0x06054b50, 0)
+    eocd.writeUInt16LE(0, 4); eocd.writeUInt16LE(0, 6)
+    eocd.writeUInt16LE(records.length, 8); eocd.writeUInt16LE(records.length, 10)
+    eocd.writeUInt32LE(centralSize, 12); eocd.writeUInt32LE(centralOffset, 16)
+    eocd.writeUInt16LE(0, 20)
+    append(eocd)
+
+    checkAbort(options.signal)
+    const archiveSha256 = await fdHash(pending.fd, options.signal)
+    const size = fstatSync(pending.fd).size
+    closeSync(pending.fd); closed = true; publish(pending.part, dest)
+    return { archiveSha256, size, manifestSha256 }
+  } finally { if (!closed) closeSync(pending.fd); makeWritableBeforeRemove(pending.part); rmSync(pending.part, { force: true }) }
 }
 
 type Entry = { name: string; size: number; compressed: number; method: number; crc: number; data: number; start: number; end: number; isDirectory?: boolean }
@@ -144,12 +266,14 @@ function entries(fd: number, max: number, opts?: { maxEntries?: number; maxFileB
     else if (kind && kind !== 0x8000) throw new Error("Unsupported ZIP file type")
     total += size; if (total > max) throw new Error("Extracted byte limit exceeded")
     const l = at(fd, local, 30)
-    if (l.readUInt32LE(0) !== 0x04034b50 || l.readUInt16LE(6) !== flags || l.readUInt16LE(8) !== method) throw new Error("ZIP local header disagrees with directory")
+    const localFlags = l.readUInt16LE(6)
+    const flagsMatch = localFlags === flags || ((localFlags & ~8) === (flags & ~8) && (localFlags & 8) !== 0 && (flags & 8) === 0)
+    if (l.readUInt32LE(0) !== 0x04034b50 || !flagsMatch || l.readUInt16LE(8) !== method) throw new Error("ZIP local header disagrees with directory")
     const localName = l.readUInt16LE(26), data = local + 30 + localName + l.readUInt16LE(28), crc = c.readUInt32LE(16)
     const localDecoded = decodedName(at(fd, local + 30, localName), flags, allowDirectories)
     if (localDecoded.name !== name || localDecoded.isDirectory !== isDirectory || data + compressed > central) throw new Error("ZIP local entry path or bounds disagree")
     let end = data + compressed
-    if (flags & 8) { const first = at(fd, end, 4), signed = first.readUInt32LE() === 0x08074b50, d = at(fd, end + (signed ? 4 : 0), 12); if (d.readUInt32LE() !== crc || d.readUInt32LE(4) !== compressed || d.readUInt32LE(8) !== size) throw new Error("ZIP descriptor disagrees"); end += signed ? 16 : 12 }
+    if (localFlags & 8) { const first = at(fd, end, 4), signed = first.readUInt32LE() === 0x08074b50, d = at(fd, end + (signed ? 4 : 0), 12); if (d.readUInt32LE() !== crc || d.readUInt32LE(4) !== compressed || d.readUInt32LE(8) !== size) throw new Error("ZIP descriptor disagrees"); end += signed ? 16 : 12 }
     else if (l.readUInt32LE(14) !== crc || l.readUInt32LE(18) !== compressed || l.readUInt32LE(22) !== size) throw new Error("ZIP local size or CRC disagrees")
     if (end > central) throw new Error("ZIP entry bounds exceed directory")
     result.push({ name, size, compressed, method, crc, data, start: local, end, isDirectory }); pos += 46 + nl + extra + comment

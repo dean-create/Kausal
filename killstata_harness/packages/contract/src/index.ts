@@ -543,10 +543,71 @@ export type McpServerView = {
   tools: McpToolSummary[]
   updatedAt: number
 }
+export type BuiltinStataBackend = "pystata" | "console" | "none"
+export type BuiltinStataProbeResult = {
+  available: boolean
+  stataPath?: string
+  version?: string
+  edition?: string
+  backend: BuiltinStataBackend
+  pystataAvailable: boolean
+  consoleAvailable: boolean
+  reason?: string
+  checkedAt: number
+}
+export type BuiltinStataMcpView = {
+  id: "kausal_stata"
+  enabled: boolean
+  approvalMode: McpApprovalMode
+  customStataPath?: string
+  probe: BuiltinStataProbeResult
+  status: McpConnectionState
+  statusError?: string
+  tools: McpToolSummary[]
+  updatedAt: number
+}
+export type BuiltinStataMcpUpdateRequest = {
+  enabled?: boolean
+  approvalMode?: McpApprovalMode
+  customStataPath?: string | null
+}
+export type BuiltinStataProbeRequest = {
+  customStataPath?: string | null
+}
+export type DefaultApprovalPolicy = "ask" | "auto" | "workspace_auto"
+export type BuiltinRProbeResult = {
+  available: boolean
+  rscriptPath?: string
+  version?: string
+  keyPackages?: string[]
+  reason?: string
+  checkedAt: number
+}
+export type BuiltinRMcpView = {
+  id: "kausal_r"
+  enabled: boolean
+  approvalMode: McpApprovalMode
+  customRPath?: string
+  probe: BuiltinRProbeResult
+  status: McpConnectionState
+  statusError?: string
+  tools: McpToolSummary[]
+  updatedAt: number
+}
+export type BuiltinRMcpUpdateRequest = {
+  enabled?: boolean
+  approvalMode?: McpApprovalMode
+  customRPath?: string | null
+}
+export type BuiltinRProbeRequest = {
+  customRPath?: string | null
+}
 export type McpServersResponse = {
   schema: "killstata_mcp_servers"
   version: 1
   servers: McpServerView[]
+  builtinStata?: BuiltinStataMcpView
+  builtinR?: BuiltinRMcpView
 }
 export type McpServerUpsertRequest = {
   id?: string

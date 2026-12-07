@@ -14,7 +14,7 @@
     "apps/gateway": {
       "name": "@killstata/gateway",
       "dependencies": {
-        "fflate": "0.8.2",
+        "fflate": "0.8.4",
       },
     },
     "apps/web": {
@@ -47,13 +47,13 @@
     },
     "packages/launcher": {
       "name": "@killstata/launcher",
-      "version": "0.2.0-beta.1",
+      "version": "0.2.5",
       "bin": {
         "kausal": "dist/cli.mjs",
         "killstata-harness": "dist/cli.mjs",
       },
       "devDependencies": {
-        "fflate": "0.8.2",
+        "fflate": "0.8.4",
       },
     },
     "packages/model-adapter": {
@@ -365,7 +365,7 @@
 
     "extend": ["extend@3.0.2", "https://registry.npmmirror.com/extend/-/extend-3.0.2.tgz", {}, "sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g=="],
 
-    "fflate": ["fflate@0.8.2", "https://registry.npmmirror.com/fflate/-/fflate-0.8.2.tgz", {}, "sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A=="],
+    "fflate": ["fflate@0.8.4", "https://registry.npmmirror.com/fflate/-/fflate-0.8.4.tgz", {}, "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ=="],
 
     "fsevents": ["fsevents@2.3.3", "https://registry.npmmirror.com/fsevents/-/fsevents-2.3.3.tgz", { "os": "darwin" }, "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw=="],
 

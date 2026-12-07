@@ -1,5 +1,7 @@
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Globe, Keyboard, Minus, Monitor, Moon, Plus, RotateCcw, Sun } from "lucide-react"
 import { useEffect, useState } from "react"
+import type { DefaultApprovalPolicy } from "../../../../packages/contract/src"
+import { api, isDemoReadOnly } from "../api"
 import {
   DEFAULT_SHORTCUTS,
   FONT_MAX,
@@ -72,6 +74,40 @@ const BUSY_SEND_OPTIONS: { id: BusySend; zh: string; en: string; descZh: string;
   },
 ]
 
+const APPROVAL_POLICY_OPTIONS: {
+  id: DefaultApprovalPolicy
+  zh: string
+  en: string
+  descZh: string
+  descEn: string
+}[] = [
+  {
+    id: "ask",
+    zh: "请求批准",
+    en: "Ask",
+    descZh: "工作区命令与文件写入均先询问",
+    descEn: "Ask before workspace commands and file writes",
+  },
+  {
+    id: "auto",
+    zh: "自动审批",
+    en: "Auto",
+    descZh: "工作区常规离线计算自动放行，联网、装包与写入类 MCP 仍询问",
+    descEn: "Auto-approve offline workspace runs; still ask for network, packages, and write MCP tools",
+  },
+  {
+    id: "workspace_auto",
+    zh: "工作区全自动",
+    en: "Workspace auto",
+    descZh: "工作区离线计算与内置 Stata/R 执行免弹窗，仍守原始数据只读与防删保护",
+    descEn: "Skip prompts for offline runs and built-in Stata/R; raw data stays read-only and delete-protected",
+  },
+]
+
+function isApprovalPolicy(v: unknown): v is DefaultApprovalPolicy {
+  return v === "ask" || v === "auto" || v === "workspace_auto"
+}
+
 const SHORTCUT_META: Record<ShortcutAction, { zh: string; en: string }> = {
   toggleSidebar: { zh: "收起 / 展开研究栏", en: "Toggle sidebar" },
   searchThreads: { zh: "搜索研究记录", en: "Search studies" },
@@ -80,7 +116,7 @@ const SHORTCUT_META: Record<ShortcutAction, { zh: string; en: string }> = {
   openSettings: { zh: "打开 / 关闭设置", en: "Toggle settings" },
 }
 
-function Row({ title, desc, htmlFor, children, stack }: { title: string; desc?: string; htmlFor?: string; children: React.ReactNode; stack?: boolean }) {
+function Row({ title, desc, error, htmlFor, children, stack }: { title: string; desc?: string; error?: string; htmlFor?: string; children: React.ReactNode; stack?: boolean }) {
   return (
     <div className={`border-b border-line/80 py-3.5 first:pt-1 ${stack ? "" : "flex items-center gap-4 max-sm:flex-wrap"}`}>
       <div className={stack ? "mb-2.5" : "min-w-0 flex-1"}>
@@ -90,6 +126,7 @@ function Row({ title, desc, htmlFor, children, stack }: { title: string; desc?: 
           <p className="text-[13.5px] leading-5 font-medium text-ink">{title}</p>
         )}
         {desc ? <p id={htmlFor ? `${htmlFor}-desc` : undefined} className="mt-0.5 text-xs leading-[18px] text-mute">{desc}</p> : null}
+        {error ? <p role="alert" className="mt-1 text-xs leading-[18px] text-red-600 dark:text-red-400">{error}</p> : null}
       </div>
       {children}
     </div>
@@ -103,6 +140,7 @@ function SelectPill<T extends string>({
   onChange,
   describedBy,
   prefix,
+  disabled,
 }: {
   id: string
   value: T
@@ -110,16 +148,18 @@ function SelectPill<T extends string>({
   onChange: (v: T) => void
   describedBy?: string
   prefix?: React.ReactNode
+  disabled?: boolean
 }) {
   return (
     <span className="relative inline-flex shrink-0 items-center">
       {prefix ? <span aria-hidden className="pointer-events-none absolute left-3 text-mute">{prefix}</span> : null}
       <select
         id={id}
+        disabled={disabled}
         aria-describedby={describedBy}
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
-        className={`h-9 min-w-[7.25rem] cursor-pointer appearance-none rounded-xl border border-line bg-sunk/80 ${prefix ? "pl-8" : "pl-3.5"} pr-8 text-[13px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-hover outline-none focus-visible:outline-2 focus-visible:outline-accent`}
+        className={`h-9 min-w-[7.25rem] cursor-pointer appearance-none rounded-xl border border-line bg-sunk/80 ${prefix ? "pl-8" : "pl-3.5"} pr-8 text-[13px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-hover outline-none focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45`}
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -299,12 +339,49 @@ export function GeneralSettings() {
   const busySend = usePrefs((p) => p.busySend)
   const shortcuts = usePrefs((p) => p.shortcuts)
   const version = useStore((s) => s.health?.version)
+  const readOnly = useStore((s) => s.readOnlyDemo) || isDemoReadOnly()
   const [editingShortcuts, setEditingShortcuts] = useState(false)
+  const [approvalPolicy, setApprovalPolicy] = useState<DefaultApprovalPolicy>("auto")
+  const [approvalSaving, setApprovalSaving] = useState(false)
+  const [approvalError, setApprovalError] = useState("")
+
+  useEffect(() => {
+    if (readOnly) return
+    let cancelled = false
+    void api.settings()
+      .then((res) => {
+        if (!cancelled && isApprovalPolicy(res.defaultApprovalPolicy)) {
+          setApprovalPolicy(res.defaultApprovalPolicy)
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [readOnly])
+
+  const handleApprovalChange = async (next: DefaultApprovalPolicy) => {
+    if (readOnly || approvalSaving || next === approvalPolicy) return
+    const prev = approvalPolicy
+    setApprovalPolicy(next)
+    setApprovalSaving(true)
+    setApprovalError("")
+    try {
+      const res = await api.saveSettings({ defaultApprovalPolicy: next })
+      if (isApprovalPolicy(res.defaultApprovalPolicy)) {
+        setApprovalPolicy(res.defaultApprovalPolicy)
+      }
+    } catch (e: unknown) {
+      setApprovalPolicy(prev)
+      setApprovalError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setApprovalSaving(false)
+    }
+  }
 
   if (editingShortcuts) return <ShortcutsEditor lang={lang} onBack={() => setEditingShortcuts(false)} />
 
   const currentStep = STEPS.find((s) => s.id === steps)!
   const currentBusy = BUSY_SEND_OPTIONS.find((b) => b.id === busySend)!
+  const currentApproval = APPROVAL_POLICY_OPTIONS.find((o) => o.id === approvalPolicy) ?? APPROVAL_POLICY_OPTIONS[1]!
   const customShortcutCount = SHORTCUT_ACTIONS.filter((a) => shortcuts[a] !== DEFAULT_SHORTCUTS[a]).length
 
   return (
@@ -432,6 +509,22 @@ export function GeneralSettings() {
           value={busySend}
           options={BUSY_SEND_OPTIONS.map((b) => ({ value: b.id, label: tr(lang, b.zh, b.en) }))}
           onChange={(v) => setPrefs({ busySend: v })}
+        />
+      </Row>
+
+      <Row
+        title={tr(lang, "默认审批权限", "Default approval")}
+        desc={tr(lang, currentApproval.descZh, currentApproval.descEn)}
+        error={approvalError}
+        htmlFor="default-approval"
+      >
+        <SelectPill
+          id="default-approval"
+          describedBy="default-approval-desc"
+          disabled={readOnly || approvalSaving}
+          value={approvalPolicy}
+          options={APPROVAL_POLICY_OPTIONS.map((o) => ({ value: o.id, label: tr(lang, o.zh, o.en) }))}
+          onChange={(v) => void handleApprovalChange(v)}
         />
       </Row>
 

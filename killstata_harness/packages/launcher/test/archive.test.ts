@@ -27,7 +27,7 @@ function changeOriginalSize(file: string, name: string, value: number) {
     if (bytes.subarray(pos + 46, pos + 46 + nl).toString() === name) {
       const local = bytes.readUInt32LE(pos + 42), data = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28), compressed = bytes.readUInt32LE(pos + 20)
       bytes.writeUInt32LE(value, pos + 24); bytes.writeUInt32LE(value, local + 22)
-      if (bytes.readUInt16LE(pos + 8) & 8) bytes.writeUInt32LE(value, data + compressed + 12)
+      if (bytes.readUInt16LE(local + 6) & 8) bytes.writeUInt32LE(value, data + compressed + 12)
       writeFileSync(file, bytes); return
     }
     pos += 46 + nl + extra + comment
@@ -135,7 +135,105 @@ describe("release ZIP archive", () => {
     const r = Bun.spawnSync([Bun.which("node")!, bundle, largeSource, target("large.zip"), target("large-extracted"), sha(mb)], { env: { PATH: "/usr/bin:/bin" }, stdout: "pipe", stderr: "pipe" })
     expect(r.exitCode, r.stderr.toString()).toBe(0); expect(sha(readFileSync(path.join(target("large-extracted"), "payload.bin")))).toBe(sha(payload))
   })
+  test("packed ZIP never emits empty-distance-tree dynamic DEFLATE blocks that break Windows Explorer 0x80004005", async () => {
+    const { packReleaseArchive } = await subject()
+    const winSource = target("win-deflate-source"); mkdirSync(winSource)
+    for (const [rel, bytes] of allEntries()) { const f = path.join(winSource, rel); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, bytes) }
+    const m = JSON.parse(manifestBytes.toString()); for (const a of m.files) chmodSync(path.join(winSource, a.path), a.mode)
+    // 96-byte literal-only payload (48 zeros interleaved with 48 unique bytes): triggers fflate@0.8.2 #296 empty distance tree.
+    const literalOnly = Buffer.alloc(96)
+    for (let i = 0; i < 48; i++) { literalOnly[i * 2] = 0; literalOnly[i * 2 + 1] = i }
+    writeFileSync(path.join(winSource, "literal-only.bin"), literalOnly)
+    m.files.push({ path: "literal-only.bin", size: literalOnly.length, sha256: sha(literalOnly), mode: 0o644 })
+    const mb = Buffer.from(JSON.stringify(m)); writeFileSync(path.join(winSource, "release-manifest.json"), mb)
+
+    const outZip = target("win-deflate.zip")
+    await packReleaseArchive(winSource, outZip, { expectedManifestSha256: sha(mb) })
+    const rawZip = readFileSync(outZip)
+    const eocd = rawZip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
+    expect(eocd).toBeGreaterThan(0)
+    const entryCount = rawZip.readUInt16LE(eocd + 10)
+    let pos = rawZip.readUInt32LE(eocd + 16)
+    let checked = 0
+    for (let i = 0; i < entryCount; i++) {
+      const centralFlags = rawZip.readUInt16LE(pos + 8)
+      const method = rawZip.readUInt16LE(pos + 10), compSize = rawZip.readUInt32LE(pos + 20)
+      const nl = rawZip.readUInt16LE(pos + 28), el = rawZip.readUInt16LE(pos + 30), cl = rawZip.readUInt16LE(pos + 32)
+      const name = rawZip.subarray(pos + 46, pos + 46 + nl).toString("utf8")
+      const local = rawZip.readUInt32LE(pos + 42)
+      pos += 46 + nl + el + cl
+      const localFlags = rawZip.readUInt16LE(local + 6)
+      expect(localFlags, `entry ${name} local/central flags mismatch`).toBe(centralFlags)
+      expect(localFlags & 8, `entry ${name} must not use Bit-3 Data Descriptor`).toBe(0)
+      if (method !== 8) continue
+      const dataOff = local + 30 + rawZip.readUInt16LE(local + 26) + rawZip.readUInt16LE(local + 28)
+      const stream = rawZip.subarray(dataOff, dataOff + compSize)
+      expect(countEmptyDistanceTreeBlocks(stream), `entry ${name} has empty-distance-tree DEFLATE block`).toBe(0)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(0)
+  })
 })
+function countEmptyDistanceTreeBlocks(data: Uint8Array): number {
+  let bitpos = 0
+  const read = (n: number) => { let v = 0; for (let i = 0; i < n; i++) { v |= ((data[bitpos >> 3]! >> (bitpos & 7)) & 1) << i; bitpos++ } return v }
+  const buildHuff = (lens: number[]) => {
+    const maxLen = lens.reduce((a, b) => Math.max(a, b), 0)
+    if (!maxLen) return { table: new Map<number, number>(), maxLen: 0 }
+    const blCount = new Array<number>(maxLen + 1).fill(0)
+    for (const l of lens) if (l) blCount[l]!++
+    const nextCode = new Array<number>(maxLen + 1).fill(0)
+    let code = 0
+    for (let b = 1; b <= maxLen; b++) { code = (code + blCount[b - 1]!) << 1; nextCode[b] = code }
+    const table = new Map<number, number>()
+    for (let sym = 0; sym < lens.length; sym++) { const l = lens[sym]!; if (l) { table.set((l << 16) | nextCode[l]!, sym); nextCode[l]!++ } }
+    return { table, maxLen }
+  }
+  const dec = (h: { table: Map<number, number>; maxLen: number }) => {
+    let code = 0
+    for (let l = 1; l <= h.maxLen; l++) { code = (code << 1) | read(1); const s = h.table.get((l << 16) | code); if (s !== undefined) return s }
+    throw new Error("Invalid Huffman code")
+  }
+  const clOrder = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+  const lenExtra = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0]
+  const distExtra = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13]
+  const fixedLit = buildHuff([...new Array(144).fill(8), ...new Array(112).fill(9), ...new Array(24).fill(7), ...new Array(8).fill(8)])
+  const fixedDist = buildHuff(new Array(32).fill(5))
+  let emptyDistBlocks = 0
+  for (;;) {
+    const bfinal = read(1), btype = read(2)
+    if (btype === 0) {
+      if (bitpos & 7) bitpos += 8 - (bitpos & 7)
+      const len = read(16); read(16); bitpos += len * 8
+    } else if (btype === 1 || btype === 2) {
+      let lt = fixedLit, dt = fixedDist
+      if (btype === 2) {
+        const hlit = read(5) + 257, hdist = read(5) + 1, hclen = read(4) + 4
+        const clLens = new Array<number>(19).fill(0)
+        for (let i = 0; i < hclen; i++) clLens[clOrder[i]!] = read(3)
+        const clHuff = buildHuff(clLens)
+        const lens: number[] = []
+        while (lens.length < hlit + hdist) {
+          const s = dec(clHuff)
+          if (s < 16) lens.push(s)
+          else if (s === 16) { const prev = lens[lens.length - 1]!; const rep = read(2) + 3; for (let k = 0; k < rep; k++) lens.push(prev) }
+          else if (s === 17) { const rep = read(3) + 3; for (let k = 0; k < rep; k++) lens.push(0) }
+          else { const rep = read(7) + 11; for (let k = 0; k < rep; k++) lens.push(0) }
+        }
+        const dl = lens.slice(hlit)
+        if (dl.every((x) => x === 0)) emptyDistBlocks++
+        lt = buildHuff(lens.slice(0, hlit)); dt = buildHuff(dl)
+      }
+      for (;;) {
+        const s = dec(lt)
+        if (s === 256) break
+        if (s > 256) { read(lenExtra[s - 257]!); const ds = dec(dt); read(distExtra[ds]!) }
+      }
+    } else throw new Error(`Invalid DEFLATE block type ${btype}`)
+    if (bfinal) break
+  }
+  return emptyDistBlocks
+}
 function contentsForRequirements() { return "numpy==2.5.3\n" }
 
 describe("streaming HTTPS archive download", () => {

@@ -234,6 +234,8 @@ test("畸形requestUserInput（缺description/缺header/重复id/含NUL）归一
 
 test("标准模式非联网命令支持 scope=session 本次研究不再询问；联网命令与其他线程仍强制审批，非法 scope 拒绝", async () => {
   const f = fixture()
+  const { saveDefaultApprovalPolicy } = await import("../src/approval-policy")
+  saveDefaultApprovalPolicy("ask")
   const { bindThreadProfile } = await import("../src/thread-profiles")
   const otherTid = randomUUID()
   bindThreadProfile(f.worker.paths, f.threadId, "free")

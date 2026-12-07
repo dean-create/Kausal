@@ -7,7 +7,7 @@ import type { MethodCheckRequest, MethodCheckRecord, MethodChecksResponse, Metho
 import type { CapabilityProbeView, CapabilityProbeStart, CapabilityProbeCancel } from "../../../packages/contract/src"
 import type { DiagnosticsExport, DiagnosticsExportRequest, DiagnosticsView } from "../../../packages/contract/src"
 import type { DecisionReferenceAction, DecisionReferenceIndex, DecisionReferenceSuggestion } from "../../../packages/contract/src"
-import type { McpImportJsonRequest, McpServerUpsertRequest, McpServersResponse, SkillDetailView, SkillImportGithubRequest, SkillImportLocalRequest, SkillToggleRequest, SkillUpsertRequest, SkillsCatalogView, ThreadCompactResponse, TurnMentionRef } from "../../../packages/contract/src"
+import type { BuiltinRMcpUpdateRequest, BuiltinRMcpView, BuiltinRProbeRequest, BuiltinRProbeResult, BuiltinStataMcpUpdateRequest, BuiltinStataMcpView, BuiltinStataProbeRequest, BuiltinStataProbeResult, DefaultApprovalPolicy, McpImportJsonRequest, McpServerUpsertRequest, McpServersResponse, SkillDetailView, SkillImportGithubRequest, SkillImportLocalRequest, SkillToggleRequest, SkillUpsertRequest, SkillsCatalogView, ThreadCompactResponse, TurnMentionRef } from "../../../packages/contract/src"
 
 let demoReadOnly = false
 export const setDemoReadOnly = (value: boolean) => { demoReadOnly = value }
@@ -71,6 +71,7 @@ export type SettingsView = {
   maxOutputTokens?: number | null
   modelInfo?: ModelDeclaration
   imageInputEnabled?: boolean
+  defaultApprovalPolicy?: DefaultApprovalPolicy
   credentialsError?: string
   providers: ProviderView[]
 }
@@ -109,6 +110,28 @@ export type ProfileSheet = { name: string; hidden: boolean; rows: number; cols: 
 export type InputProfile = { file: string; format: string; sha256: string; error?: string; warnings: string[]; sheets: ProfileSheet[] }
 export type DataProfileOptions = { refresh?: boolean; jobId?: string; columns?: string[]; sections?: DataProfileSection[]; signal?: AbortSignal }
 export type DataDictionaryUpdate = { expectedBinding: DataDictionaryBinding; expectedRevision: number; changes: DataDictionaryChange[]; relations?: DataDictionaryRelation[] }
+export type BuiltinStataProbeResponse = {
+  schema?: string
+  version?: number
+  probe: BuiltinStataProbeResult
+  builtinStata?: BuiltinStataMcpView
+}
+export type BuiltinStataUpdateResponse = {
+  schema?: string
+  version?: number
+  builtinStata?: BuiltinStataMcpView
+} & Partial<BuiltinStataMcpView>
+export type BuiltinRProbeResponse = {
+  schema?: string
+  version?: number
+  probe: BuiltinRProbeResult
+  builtinR?: BuiltinRMcpView
+}
+export type BuiltinRUpdateResponse = {
+  schema?: string
+  version?: number
+  builtinR?: BuiltinRMcpView
+} & Partial<BuiltinRMcpView>
 export const api = {
   decisionReferences: (id: string, signal?: AbortSignal) => req<DecisionReferenceIndex>(`${ws(encodeURIComponent(id))}/decision-references`, { signal }),
   actOnDecisionReference: (id: string, body: DecisionReferenceAction, signal?: AbortSignal) => req<DecisionReferenceIndex | DecisionReferenceSuggestion>(`${ws(encodeURIComponent(id))}/decision-references`, { method: "POST", body: JSON.stringify(body), signal }),
@@ -292,6 +315,26 @@ export const api = {
     post<McpServersResponse>(`/api/mcp/import-json${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, body),
   reloadMcpServers: (workspaceId?: string) =>
     post<McpServersResponse>(`/api/mcp/reload${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`),
+  probeBuiltinStata: (body: BuiltinStataProbeRequest = {}, workspaceId?: string | null) =>
+    post<BuiltinStataProbeResponse>(
+      `/api/mcp/builtin/stata/probe${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`,
+      body,
+    ),
+  updateBuiltinStata: (body: BuiltinStataMcpUpdateRequest, workspaceId?: string | null) =>
+    put<BuiltinStataUpdateResponse>(
+      `/api/mcp/builtin/stata${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`,
+      body,
+    ),
+  probeBuiltinR: (body: BuiltinRProbeRequest = {}, workspaceId?: string | null) =>
+    post<BuiltinRProbeResponse>(
+      `/api/mcp/builtin/r/probe${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`,
+      body,
+    ),
+  updateBuiltinR: (body: BuiltinRMcpUpdateRequest, workspaceId?: string | null) =>
+    put<BuiltinRUpdateResponse>(
+      `/api/mcp/builtin/r${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`,
+      body,
+    ),
   autoTitleThread: (id: string, t: string, text: string) => isDemoReadOnly() ? Promise.resolve({ title: null as string | null }) : post<{ title: string | null }>(`${ws(id)}/threads/${encodeURIComponent(t)}/auto-title`, { text }),
   fork: (id: string, t: string, body?: string | ForkThreadRequest) => post<ForkThreadResponse>(`${ws(id)}/threads/${t}/fork`, typeof body === "string" ? { lastTurnId: body } : (body ?? {})),
   updateThreadModel: (id: string, tid: string, body: ThreadModelSwitchPayload) =>

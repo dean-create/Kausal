@@ -170,7 +170,9 @@ test("renderReport可信绑定在ensure与exec返回后核原RPC/current；旧HT
 }, 30_000)
 
 test("已提交固定exec后interrupt，旧权限回复拒绝且无公开report；新turn不继承旧取消或请求", async () => {
+  const { saveDefaultApprovalPolicy } = await import("../src/approval-policy")
   const f = await fixture(), gate = barrier(); f.commandGate(gate.promise)
+  saveDefaultApprovalPolicy("ask")
   const pending = f.invoke("old-turn")
   while (!f.commands.length && f.handled) await Promise.resolve()
   expect(f.handled).toBe(1); expect(f.commands).toHaveLength(1)

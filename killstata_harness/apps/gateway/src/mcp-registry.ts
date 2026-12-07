@@ -19,7 +19,7 @@ export class McpRegistryError extends Error {
 }
 
 export const MCP_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
-export const RESERVED_MCP_IDS = new Set(["adapter", "codex_apps"])
+export const RESERVED_MCP_IDS = new Set(["adapter", "codex_apps", "kausal_stata", "kausal_r"])
 export const SECRET_MASK = "••••••••"
 const APPROVAL_MODES = new Set<McpApprovalMode>(["writes", "approve", "prompt"])
 

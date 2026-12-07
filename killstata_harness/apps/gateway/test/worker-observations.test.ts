@@ -34,6 +34,8 @@ async function fixture(probe = false) {
   return { w, rpc, thread, file, projection, note, start, finish, request, replies }
 }
 test("Worker真实提交/提问/选择/工具/命令/上游/取消hook闭字段且保原RPC", async () => {
+  const { saveDefaultApprovalPolicy } = await import("../src/approval-policy")
+  saveDefaultApprovalPolicy("ask")
   const f = await fixture(); expect(typeof f.w.observeUpstream).toBe("function"); const turn = await f.start()
   await f.request(1, "item/tool/requestUserInput", { questions: [{ id: "q", header: "q", question: PRIVATE, isOther: false, options: [] }] }); let pending = f.w.pendingInteractions()[0]; f.w.reply(pending.id, { kind: "answers", answers: { q: [PRIVATE] } })
   await f.request(2, "item/commandExecution/requestApproval", { itemId: "approve-item", command: PRIVATE }); pending = f.w.pendingInteractions()[0]; f.w.reply(pending.id, { kind: "decision", approve: false })

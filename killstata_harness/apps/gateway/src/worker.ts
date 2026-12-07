@@ -16,6 +16,9 @@ import { captureThreadInstructions, developerInstructions, matchEnabledExtraSkil
 import { readGlobalTypography, renderTypographyGuidance } from "./typography"
 import { listSourceDirFiles } from "./local-files"
 import { listConfiguredMcpIds, type McpRuntimeStatus } from "./mcp-registry"
+import { readDefaultApprovalPolicy } from "./approval-policy"
+import { BUILTIN_R_MCP_ID, builtinRRoutingGuidance } from "./r-mcp"
+import { BUILTIN_STATA_MCP_ID, builtinStataRoutingGuidance } from "./stata-mcp"
 import { isSkillEnabledForContext, listSkillsCatalog, SKILL_NAME_RE, upsertCustomSkill } from "./skills-registry"
 import { readReadyDataProfileSnapshots } from "./data-profile"
 import { readActiveMethodRecipesBestEffort } from "./method-packages"
@@ -1548,6 +1551,8 @@ export class WorkspaceWorker {
     const managedMcpDisable: Record<string, boolean> = {}
     if (profile === "managed") {
       for (const id of listConfiguredMcpIds()) managedMcpDisable[`mcp_servers.${id}.enabled`] = false
+      managedMcpDisable[`mcp_servers.${BUILTIN_STATA_MCP_ID}.enabled`] = false
+      managedMcpDisable[`mcp_servers.${BUILTIN_R_MCP_ID}.enabled`] = false
     }
     return {
       ...common,
@@ -1706,6 +1711,8 @@ export class WorkspaceWorker {
   private threadTypographySig = new Map<string, string>()
   private threadGrillOrCardActive = new Set<string>()
   private threadLightChatActive = new Set<string>()
+  private threadStataGuidanceActive = new Set<string>()
+  private threadRGuidanceActive = new Set<string>()
   private turnMetaFile() { return path.join(this.paths.root, "turn-meta.json") }
   private readTurnMetaMap(): Record<string, { skills?: string[]; mentions?: TurnMentionRef[]; conventionsText?: string; conventionsSHA256?: string }> {
     try {
@@ -2065,7 +2072,17 @@ export class WorkspaceWorker {
       const interactiveCardChanged = Boolean(interactiveCardBlock) !== hadInteractiveCard
       const hadLightChat = this.threadLightChatActive.has(threadId)
       const lightChatChanged = isLightChat !== hadLightChat
-      const needCollab = this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev || Boolean(conventionsBlock) || convChanged || Boolean(typographyBlock) || typoChanged || Boolean(interactiveCardBlock) || interactiveCardChanged || isLightChat || lightChatChanged
+      const hadStataGuidance = this.threadStataGuidanceActive.has(threadId)
+      const stataGuidance = !this.probe && threadProfile !== "managed" && !isLightChat
+        ? builtinStataRoutingGuidance()
+        : null
+      const stataGuidanceChanged = Boolean(stataGuidance) !== hadStataGuidance
+      const hadRGuidance = this.threadRGuidanceActive.has(threadId)
+      const rGuidance = !this.probe && threadProfile !== "managed" && !isLightChat
+        ? builtinRRoutingGuidance()
+        : null
+      const rGuidanceChanged = Boolean(rGuidance) !== hadRGuidance
+      const needCollab = this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev || Boolean(conventionsBlock) || convChanged || Boolean(typographyBlock) || typoChanged || Boolean(interactiveCardBlock) || interactiveCardChanged || isLightChat || lightChatChanged || Boolean(stataGuidance) || stataGuidanceChanged || Boolean(rGuidance) || rGuidanceChanged
       const baseStageGuidance = isLightChat
         ? LIGHTWEIGHT_CHAT_TURN_INSTRUCTIONS
         : !this.probe && (this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev)
@@ -2074,9 +2091,10 @@ export class WorkspaceWorker {
               ...(this.skillSelection ? { skillSelection: this.skillSelection } : {}),
             }).instructions ?? formatStageContextGuidance(this.paths, threadId))
           : null
+      const preStataGuidance = [baseStageGuidance, conventionsBlock, typographyBlock, interactiveCardBlock].filter(Boolean).join("")
       const stageGuidance = isLightChat
         ? [baseStageGuidance, conventionsBlock].filter(Boolean).join("\n\n") || null
-        : [baseStageGuidance, conventionsBlock, typographyBlock, interactiveCardBlock].filter(Boolean).join("") || null
+        : [preStataGuidance, stataGuidance, rGuidance].filter(Boolean).join("\n\n") || null
       const rpc = this.rpc!, collaboration = needCollab ? collaborationMode(mode, this.adapter.modelId ?? turnUpstream?.binding.model ?? this.pinnedUpstream?.binding.model, stageGuidance) : undefined
       if ((this.managedRunTool || this.dataChanges || this.reportTool) && collaboration) {
         context = { rpc, turnId: null, mode, modeDeveloperInstructionsSHA256: createHash("sha256").update(collaboration.settings.developer_instructions).digest("hex") }
@@ -2097,6 +2115,10 @@ export class WorkspaceWorker {
         else this.threadGrillOrCardActive.delete(threadId)
         if (isLightChat) this.threadLightChatActive.add(threadId)
         else this.threadLightChatActive.delete(threadId)
+        if (stataGuidance) this.threadStataGuidanceActive.add(threadId)
+        else this.threadStataGuidanceActive.delete(threadId)
+        if (rGuidance) this.threadRGuidanceActive.add(threadId)
+        else this.threadRGuidanceActive.delete(threadId)
       }
       if (!this.probe && (explicitSkills.length > 0 || validMentions.length > 0 || turnConventions)) {
         try {
@@ -2600,7 +2622,7 @@ export class WorkspaceWorker {
             this.rpc?.respond(m.id, { decision: "decline" })
             return
           }
-          if (!p.networkApprovalContext && this.sessionAllowedOfflineCommands.has(p.threadId)) {
+          if (!p.networkApprovalContext && (readDefaultApprovalPolicy() !== "ask" || this.sessionAllowedOfflineCommands.has(p.threadId))) {
             if (this.rpc) this.observationRPC(this.rpc, m, "interaction", "decision", { kind: "command", choice: "approve" })
             this.rpc?.respond(m.id, { decision: "accept" })
             return
@@ -2608,10 +2630,35 @@ export class WorkspaceWorker {
         }
         return this.addInteraction(m, { ...base, kind: "command", command: p.command ?? "", cwd: p.cwd ?? undefined, reason: p.reason ?? undefined, network: !!p.networkApprovalContext })
       }
-      case "item/fileChange/requestApproval":
+      case "item/fileChange/requestApproval": {
+        if (!this.probe && typeof p.threadId === "string") {
+          let managed = false
+          try { managed = isManagedThread(this.paths, p.threadId) } catch { managed = true }
+          if (managed) {
+            if (this.rpc) this.observationRPC(this.rpc, m, "interaction", "decision", { kind: "fileChange", choice: "refuse" })
+            this.rpc?.respond(m.id, { decision: "decline" })
+            return
+          }
+          if (readDefaultApprovalPolicy() !== "ask") {
+            if (this.rpc) this.observationRPC(this.rpc, m, "interaction", "decision", { kind: "fileChange", choice: "approve" })
+            this.rpc?.respond(m.id, { decision: "accept" })
+            return
+          }
+        }
         return this.addInteraction(m, { ...base, kind: "fileChange", reason: p.reason ?? undefined })
-      case "item/permissions/requestApproval":
+      }
+      case "item/permissions/requestApproval": {
+        if (!this.probe && typeof p.threadId === "string") {
+          let managed = false
+          try { managed = isManagedThread(this.paths, p.threadId) } catch { managed = true }
+          if (managed) {
+            if (this.rpc) this.observationRPC(this.rpc, m, "interaction", "decision", { kind: "permissions", choice: "refuse" })
+            this.rpc?.respond(m.id, { permissions: {}, scope: "turn" })
+            return
+          }
+        }
         return this.addInteraction(m, { ...base, kind: "permissions", reason: p.reason ?? undefined, detail: JSON.stringify(p.permissions ?? {}) })
+      }
       case "mcpServer/elicitation/request": {
         if (typeof p.threadId === "string") {
           let managed = false

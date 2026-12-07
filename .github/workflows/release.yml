@@ -59,7 +59,46 @@ jobs:
           $ErrorActionPreference = "Stop"
           $smokeDir = Join-Path $env:TEMP "kausal-win-smoke"
           if (Test-Path $smokeDir) { Remove-Item -Recurse -Force $smokeDir }
-          Expand-Archive -Path ".cache/releases/Kausal-win-x64/Kausal-win-x64.zip" -DestinationPath $smokeDir -Force
+          $zipAbs = (Resolve-Path ".cache/releases/Kausal-win-x64/Kausal-win-x64.zip").Path
+          Expand-Archive -Path $zipAbs -DestinationPath $smokeDir -Force
+
+          # Real Windows Explorer (zipfldr.dll) extraction smoke test on codex-code-mode-host.exe (guards against 0x80004005)
+          $manifestObj = Get-Content (Join-Path $smokeDir "release-manifest.json") -Raw | ConvertFrom-Json
+          $expectedEntry = $manifestObj.files | Where-Object { $_.path -like "*/codex-code-mode-host.exe" } | Select-Object -First 1
+          if (-not $expectedEntry) { throw "Missing codex-code-mode-host.exe entry in release-manifest.json" }
+          $relParentWin = (Split-Path -Path ($expectedEntry.path -replace "/", "\") -Parent)
+          $shellSmokeDir = Join-Path $env:TEMP "kausal-win-shell-zipfldr"
+          if (Test-Path $shellSmokeDir) { Remove-Item -Recurse -Force $shellSmokeDir }
+          New-Item -ItemType Directory -Path $shellSmokeDir | Out-Null
+          $shell = New-Object -ComObject Shell.Application
+          $binFolder = $shell.NameSpace("$zipAbs\$relParentWin")
+          if (-not $binFolder) { throw "zipfldr.dll failed to open Codex bin folder inside Kausal-win-x64.zip ($relParentWin)" }
+          $hostItem = $binFolder.ParseName("codex-code-mode-host.exe")
+          if (-not $hostItem) { throw "zipfldr.dll failed to locate codex-code-mode-host.exe inside Kausal-win-x64.zip" }
+          $destNs = $shell.NameSpace($shellSmokeDir)
+          # 0x0414 = FOF_SILENT (0x04) | FOF_NOCONFIRMATION (0x10) | FOF_NOERRORUI (0x0400)
+          $destNs.CopyHere($hostItem, 0x0414)
+          $extractedHost = Join-Path $shellSmokeDir "codex-code-mode-host.exe"
+          $verified = $false
+          $lastHash = ""
+          $deadline = (Get-Date).AddSeconds(60)
+          while ((Get-Date) -lt $deadline) {
+            if ((Test-Path $extractedHost) -and ((Get-Item $extractedHost).Length -eq $expectedEntry.size)) {
+              try {
+                $lastHash = (Get-FileHash -Algorithm SHA256 -Path $extractedHost -ErrorAction Stop).Hash.ToLowerInvariant()
+                if ($lastHash -eq $expectedEntry.sha256) { $verified = $true; break }
+              } catch {
+                # CopyHere handle still flushing; retry until unlocked
+              }
+            }
+            Start-Sleep -Milliseconds 300
+          }
+          if (-not $verified) {
+            if (-not (Test-Path $extractedHost)) { throw "Windows Explorer zipfldr.dll failed to extract codex-code-mode-host.exe" }
+            throw "zipfldr.dll extracted codex-code-mode-host.exe hash mismatch or remained locked: $lastHash vs $($expectedEntry.sha256)"
+          }
+          Write-Host "Windows Explorer zipfldr.dll extraction verified (codex-code-mode-host.exe SHA-256 match)"
+          Remove-Item -Recurse -Force $shellSmokeDir -ErrorAction SilentlyContinue
 
           $ver = (& (Join-Path $smokeDir "Kausal.exe") --version).Trim()
           Write-Host "Kausal.exe --version => $ver"

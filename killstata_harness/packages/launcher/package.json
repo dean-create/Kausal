@@ -1,11 +1,11 @@
 {
   "name": "@killstata/launcher",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=22" },
   "bin": { "kausal": "dist/cli.mjs", "killstata-harness": "dist/cli.mjs" },
   "files": ["dist/cli.mjs", "dist/fflate-LICENSE", "README.md", "LICENSE"],
-  "devDependencies": { "fflate": "0.8.2" }
+  "devDependencies": { "fflate": "0.8.4" }
 }

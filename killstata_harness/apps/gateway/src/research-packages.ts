@@ -62,6 +62,7 @@ const FALLBACK_CORE_LOCKED_PACKAGES: Readonly<Record<string, string>> = {
   pypdf: "7.2.0",
   "charset-normalizer": "3.5.3",
   statspai: "1.47.0",
+  "stata-code": "0.19.0",
 }
 
 const CORE_ENGINE_PACKAGE = "killstata-econometrics-engine"
@@ -87,6 +88,7 @@ const CORE_TOP_LEVEL_MODULES = new Set([
   "pypdf",
   "charset_normalizer",
   "statspai",
+  "stata_code",
 ])
 
 export const BUILTIN_OVERLAP_PACKAGE_HINTS: Readonly<Record<string, string>> = {
