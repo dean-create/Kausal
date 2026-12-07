@@ -84,7 +84,7 @@ export const notifications: Record<string, Entry> = {
   "item/autoApprovalReview/started": ign("自动审批审查没有启用，所有审批交给用户（approval_policy=on-request）", "config", 'approval_policy = "on-request"'),
   "item/autoApprovalReview/completed": ign("自动审批审查没有启用，所有审批交给用户（approval_policy=on-request）", "config", 'approval_policy = "on-request"'),
   "autoApprovalReview/strictReviewRequired": ign("自动审批审查没有启用，所有审批交给用户（approval_policy=on-request）", "config", 'approval_policy = "on-request"'),
-  "windows/worldWritableWarning": ign("只在 Windows 沙箱出现，本产品当前只支持 macOS"),
+  "windows/worldWritableWarning": ign("Windows 沙箱工作目录权限提示，当前工作区由 Gateway 按项目隔离管理"),
   "windowsSandbox/setupCompleted": ign("只在 Windows 沙箱出现"),
   // 线程生命周期：我们发起的操作，结果在接口返回里
   "thread/started": lifecycle("新建线程"),

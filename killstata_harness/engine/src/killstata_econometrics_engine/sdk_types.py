@@ -53,6 +53,10 @@ def check_result_sanity(
         issues.append("模型优化器未收敛 (converged=False)")
 
     if not issues:
+        has_positive_se = any(
+            s is not None and _is_real_number(s) and math.isfinite(float(s)) and float(s) > 0.0
+            for s in std_errors
+        )
         for i, term in enumerate(terms):
             est = estimates[i]
             se = std_errors[i]
@@ -62,7 +66,18 @@ def check_result_sanity(
             est_ok = _is_real_number(est) and math.isfinite(float(est))
             if not est_ok:
                 issues.append(f"{term}: estimate 非有限")
-            if se is not None:
+            # 事件研究基准期归一化项（estimate==0 且 se==0）允许在存在其他正 SE 估计项时通过
+            is_normalized_ref = (
+                est_ok
+                and float(est) == 0.0
+                and se is not None
+                and _is_real_number(se)
+                and float(se) == 0.0
+                and has_positive_se
+                and (lo is None or (_is_real_number(lo) and float(lo) == 0.0))
+                and (hi is None or (_is_real_number(hi) and float(hi) == 0.0))
+            )
+            if se is not None and not is_normalized_ref:
                 if not _is_real_number(se) or not math.isfinite(float(se)) or float(se) <= 0.0:
                     issues.append(f"{term}: std_error 必须严格大于 0 且有限 (实际={se})")
             if pv is not None:

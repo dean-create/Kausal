@@ -2479,7 +2479,18 @@ export class WorkspaceWorker {
         return
       }
       case "hook/completed":
-        if (p.run?.status === "failed") this.emit({ type: "notice", threadId: p.threadId, level: "warning", message: "交付闸门检查没有正常完成，这一轮的结果没有经过闸门检查。" + (p.run.entries?.[0]?.text ? `（${String(p.run.entries[0].text).slice(0, 120)}）` : "") })
+        if (p.run?.status === "failed") {
+          const detail = p.run.entries?.[0]?.text ? `（${String(p.run.entries[0].text).slice(0, 120)}）` : ""
+          const isPretool = p.run?.eventName === "preToolUse"
+          this.emit({
+            type: "notice",
+            threadId: p.threadId,
+            level: "warning",
+            message: (isPretool
+              ? "前置安全钩子没有正常完成，该条命令未经过前置拦截检查。"
+              : "交付闸门检查没有正常完成，这一轮的结果没有经过闸门检查。") + detail,
+          })
+        }
         return
       case "item/completed":
         if (p.item?.type === "commandExecution") {

@@ -77,6 +77,23 @@ def _strip_forged(doc: dict[str, Any]) -> dict[str, Any]:
     return cleaned
 
 
+def _is_stacked_expanded_model(doc: dict[str, Any]) -> bool:
+    """仅对非 structured 的 statspai Stacked DID 豁免 max_rows（多队列复制堆叠干净对照组，nobs 合法超过原表行数）。"""
+    if doc.get("structured") is True or doc.get("library") != "statspai":
+        return False
+    extra = doc.get("extra") if isinstance(doc.get("extra"), dict) else {}
+    sp = extra.get("statspai") if isinstance(extra.get("statspai"), dict) else {}
+    if sp.get("function") == "stacked_did":
+        return True
+    tokens = [
+        doc.get("model_class"),
+        doc.get("spec"),
+        sp.get("method"),
+    ]
+    joined = " ".join(str(t).lower() for t in tokens if isinstance(t, str))
+    return "stacked_did" in joined or "stacked did" in joined or "stacked-did" in joined
+
+
 def _sanity_from_doc(doc: dict[str, Any], max_rows: int | None = None) -> tuple[bool, list[str]]:
     coefs = doc.get("coefficients")
     if not isinstance(coefs, dict):
@@ -92,6 +109,7 @@ def _sanity_from_doc(doc: dict[str, Any], max_rows: int | None = None) -> tuple[
     hi = coefs.get("ci_high")
     nobs = doc.get("nobs")
     converged = doc.get("converged", True)
+    effective_max_rows = None if _is_stacked_expanded_model(doc) else max_rows
     res = check_result_sanity(
         terms=[str(x) for x in names],
         estimates=est,
@@ -101,7 +119,7 @@ def _sanity_from_doc(doc: dict[str, Any], max_rows: int | None = None) -> tuple[
         ci_high=hi if isinstance(hi, list) else [None] * k,
         nobs=nobs if type(nobs) is int else -1,
         converged=bool(converged) if type(converged) is bool else False,
-        max_rows=max_rows,
+        max_rows=effective_max_rows,
     )
     issues = list(res["issues"])
     sample = doc.get("sample")
@@ -2779,17 +2797,26 @@ def _permute_input_inplace(target: Path, seed: int = 20261201) -> None:
     ext = target.suffix.lower()
     rng = random.Random(seed)
     if ext in (".csv", ".tsv"):
+        meta = _read_temp_meta(target) or {}
         enc, delim = _delimited_spec_for_resampling(target)
         with open(target, "r", encoding=enc, newline="") as fh:
             rows = list(csv.reader(fh, delimiter=delim))
-        if len(rows) <= 2:
+        raw_hr = meta.get("headerRows")
+        raw_fr = meta.get("footerRows")
+        header_rows = max(0, int(raw_hr)) if raw_hr is not None else 1
+        footer_rows = max(0, int(raw_fr)) if raw_fr is not None else 0
+        end = len(rows) - footer_rows
+        if end - header_rows <= 1:
             return
-        header, body = rows[0], rows[1:]
+        head = rows[:header_rows]
+        body = rows[header_rows:end]
+        tail = rows[end:]
         rng.shuffle(body)
         with open(target, "w", encoding=enc, newline="") as fh:
             writer = csv.writer(fh, delimiter=delim, lineterminator="\n")
-            writer.writerow(header)
+            writer.writerows(head)
             writer.writerows(body)
+            writer.writerows(tail)
         _sync_temp_read_meta(target)
         return
 

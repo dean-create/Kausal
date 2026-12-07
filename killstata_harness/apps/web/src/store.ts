@@ -143,6 +143,15 @@ const markLocalRecalled = (id: string) => {
     if (first !== undefined) recalledLocalIds.delete(first)
   }
 }
+const recalledTurnIds = new Set<string>()
+const markTurnRecalled = (turnId?: string) => {
+  if (!turnId) return
+  recalledTurnIds.add(turnId)
+  if (recalledTurnIds.size > 32) {
+    const first = recalledTurnIds.values().next().value
+    if (first !== undefined) recalledTurnIds.delete(first)
+  }
+}
 const recordCompletedTurn = (turnId: string) => {
   completedTurns.add(turnId)
   if (completedTurns.size > 64) {
@@ -236,16 +245,33 @@ const invalidateDictionaries = () => {
   const names = new Set([...state.files.inputs.map(f => f.path), ...Object.keys(state.dictionaryResources), ...Object.keys(state.dictionaryProposalGenerations)])
   setNow({ dictionaryResources: Object.fromEntries([...names].map(name => [name, { generation: (state.dictionaryResources[name]?.generation ?? 0) + 1 }])), dictionaryProposalGenerations: Object.fromEntries([...names].map(name => [name, (state.dictionaryProposalGenerations[name] ?? 0) + 1])) })
 }
+let profilingPollTimer: ReturnType<typeof setTimeout> | undefined
+const clearProfilingPoll = () => { if (profilingPollTimer) { clearTimeout(profilingPollTimer); profilingPollTimer = undefined } }
+const syncProfilingPoll = (id: string, epoch: number, files: WorkspaceFiles) => {
+  clearProfilingPoll()
+  if (state.readOnlyDemo || !sameWorkspace(id, epoch)) return
+  if (!files.inputs.some((f) => f.read?.status === "profiling")) return
+  profilingPollTimer = setTimeout(() => {
+    profilingPollTimer = undefined
+    if (sameWorkspace(id, epoch)) void refreshFiles().catch(() => {})
+  }, 1500)
+}
 export const refreshFiles = async () => {
   const id = state.workspaceId, epoch = workspaceEpoch
   if (!id) return
   const request = ++filesRequest
   setNow({ filesGeneration: request })
   const files = await api.files(id)
-  if (sameWorkspace(id, epoch) && request === filesRequest) set({ files })
+  if (sameWorkspace(id, epoch) && request === filesRequest) {
+    set({ files })
+    syncProfilingPoll(id, epoch, files)
+  }
 }
-const setWorkspaceThreads = (ws: string, threads: ThreadSummary[]) =>
-  set({ threadsByWorkspace: { ...state.threadsByWorkspace, [ws]: threads }, ...(state.workspaceId === ws ? { threads } : {}) })
+const recalledArchivedThreads = new Set<string>()
+const setWorkspaceThreads = (ws: string, threads: ThreadSummary[]) => {
+  const visible = recalledArchivedThreads.size ? threads.filter((t) => !recalledArchivedThreads.has(t.id)) : threads
+  set({ threadsByWorkspace: { ...state.threadsByWorkspace, [ws]: visible }, ...(state.workspaceId === ws ? { threads: visible } : {}) })
+}
 const refreshThreads = async () => { const id = state.workspaceId, epoch = workspaceEpoch; if (id) { const threads = await api.threads(id); if (sameWorkspace(id, epoch)) setWorkspaceThreads(id, threads) } }
 type StateHealthProjection = Pick<Awaited<ReturnType<typeof api.state>>, "workflowStage" | "dataQualityGate" | "qualityGate" | "pendingValidators" | "dynamicHarness">
 const workflowHealthPatch = (s: StateHealthProjection) => ({
@@ -319,10 +345,12 @@ function onEvent(e: GatewayEvent) {
   const mine = (t?: string) => !!t && t === state.threadId
   switch (e.type) {
     case "turn.started":
+      if (recalledTurnIds.has(e.turnId)) break
       turnEpoch++
       markRunning(e.threadId, true)
       if (mine(e.threadId)) set({ turnId: e.turnId, notice: undefined }); break
     case "turn.completed": {
+      const wasRecalled = recalledTurnIds.has(e.turnId)
       turnEpoch++
       recordCompletedTurn(e.turnId)
       invalidateReportLists(e.threadId)
@@ -331,12 +359,12 @@ function onEvent(e: GatewayEvent) {
       let reconciled = false
       let reconcileDone: Promise<void> = Promise.resolve()
       if (mine(e.threadId)) {
-        // 回合正常结束时，之前“正在重试”的提示已经过时，一并清掉。
-        if (e.status === "interrupted" && !state.stopped.includes(e.turnId)) set({ stopped: [...state.stopped, e.turnId] })
+        // 回合正常结束时，之前“正在重试”的提示已经过时，一并清掉；已无损撤回的回合不再打“已停止”。
+        if (!wasRecalled && e.status === "interrupted" && !state.stopped.includes(e.turnId)) set({ stopped: [...state.stopped, e.turnId] })
         set({
           turnId: undefined,
           pendingRecall: undefined,
-          ...(e.error
+          ...(e.error && !wasRecalled
             ? {
                 notice: {
                   level: "error" as const,
@@ -359,6 +387,7 @@ function onEvent(e: GatewayEvent) {
       break
     }
     case "item.started": case "item.completed":
+      if (e.turnId && recalledTurnIds.has(e.turnId)) break
       if (mine(e.threadId)) {
         if (e.item.type !== "userMessage" && state.pendingRecall) set({ pendingRecall: undefined })
         upsert({ ...e.item, turnId: e.turnId })
@@ -367,6 +396,7 @@ function onEvent(e: GatewayEvent) {
       if (e.type === "item.completed" && e.item.type === "userMessage") void refreshThreads().catch(() => {})
       break
     case "item.delta":
+      if (e.turnId && recalledTurnIds.has(e.turnId)) break
       if (mine(e.threadId) && (state.notice?.retrying || state.pendingRecall)) {
         set({ ...(state.notice?.retrying ? { notice: undefined } : {}), ...(state.pendingRecall ? { pendingRecall: undefined } : {}) })
       }
@@ -407,7 +437,7 @@ function onEvent(e: GatewayEvent) {
       invalidateDictionaries()
       invalidateReportLists()
       set({ usage: emptyUsage(state.usage.epoch + 1) })
-      reconcile = true; if (state.threadId) void openThread(state.threadId, { quiet: true }); void refreshState().catch(() => {}); break
+      reconcile = true; if (state.threadId) void openThread(state.threadId, { quiet: true }); if (state.files.inputs.some((f) => f.read?.status === "profiling")) void refreshFiles().catch(() => {}); void refreshThreads().catch(() => {}); void refreshState().catch(() => {}); break
   }
 }
 
@@ -466,6 +496,7 @@ function enterWorkspace(id: string) {
 }
 function leaveWorkspace() {
   workspaceEpoch++; threadSelection++; threadReadSeq++; filesRequest++; researchNavigation++; composerImagesEpoch++; turnEpoch++
+  clearProfilingPoll()
   completedTurns.clear()
   saveLastWorkspaceId(null)
   closeEvents(); closeEvents = () => {}; reconcile = false; drainingThreads.clear()
@@ -516,9 +547,11 @@ export async function openWorkspace(id: string, options: { threadId?: string; fr
   try {
     const [files, threads, s] = await Promise.all([api.files(id), api.threads(id), readState(id)])
     if (!sameWorkspace(id, epoch)) return false
-    set({ ...(filesGeneration === filesRequest ? { files } : {}), threads, threadsByWorkspace: { ...state.threadsByWorkspace, [id]: threads }, ...(s ? { pending: s.pending, deliveries: s.deliveries, runningIds: (s.active ?? []).map((a) => a.threadId), undelivered: (s.undelivered ?? []).map((u) => u.turnId), plans: Object.fromEntries((s.plans ?? []).map((p) => [p.threadId, p])), results: s.results ?? [], ledger: s.ledger ?? {}, ...workflowHealthPatch(s) } : {}) }); void refreshArchived()
+    const visibleThreads = recalledArchivedThreads.size ? threads.filter((t) => !recalledArchivedThreads.has(t.id)) : threads
+    set({ ...(filesGeneration === filesRequest ? { files } : {}), threads: visibleThreads, threadsByWorkspace: { ...state.threadsByWorkspace, [id]: visibleThreads }, ...(s ? { pending: s.pending, deliveries: s.deliveries, runningIds: (s.active ?? []).map((a) => a.threadId), undelivered: (s.undelivered ?? []).map((u) => u.turnId), plans: Object.fromEntries((s.plans ?? []).map((p) => [p.threadId, p])), results: s.results ?? [], ledger: s.ledger ?? {}, ...workflowHealthPatch(s) } : {}) }); void refreshArchived()
+    if (filesGeneration === filesRequest) syncProfilingPoll(id, epoch, files)
     if (threadSelection === selection && !options.freshThread) {
-      const target = options.threadId ?? threads[0]?.id
+      const target = options.threadId ?? visibleThreads[0]?.id
       if (target) await openThread(target)
     }
     return sameWorkspace(id, epoch)
@@ -895,7 +928,11 @@ export async function send(
       createdId = t
       resolvedProfile = created.profile ?? profile
       if (recalledLocalIds.has(local.id) || !sameWorkspace(ws, epoch) || threadSelection !== sel || state.threadId !== undefined) {
-        void api.archiveThread(ws, createdId).catch(() => {})
+        recalledArchivedThreads.add(createdId)
+        void api.archiveThread(ws, createdId).catch(() => {}).finally(() => {
+          recalledArchivedThreads.delete(createdId!)
+          if (sameWorkspace(ws, epoch)) void refreshThreads().catch(() => {})
+        })
         return
       }
       const stubTitle = threadTitleFromPrompt(effectiveText)
@@ -914,8 +951,15 @@ export async function send(
     const { turnId } = await api.startTurn(ws, t, effectiveText, effectiveMode, imgs, (skills || mentions) ? { skills, mentions } : undefined)
     turnEpoch++
     if (recalledLocalIds.has(local.id)) {
+      markTurnRecalled(turnId)
+      if (createdFresh && t) recalledArchivedThreads.add(t)
       void api.interrupt(ws, t, turnId).catch(() => {}).finally(() => {
-        if (createdFresh) void api.archiveThread(ws, t!).catch(() => {})
+        if (createdFresh && t) {
+          void api.archiveThread(ws, t).catch(() => {}).finally(() => {
+            recalledArchivedThreads.delete(t)
+            if (sameWorkspace(ws, epoch)) void refreshThreads().catch(() => {})
+          })
+        }
       })
       return
     }
@@ -1110,6 +1154,7 @@ export function recallPendingTurn(): PendingRecall | null {
   const ws = state.workspaceId
   const activeTid = pr.threadId ?? state.threadId
   const activeTurn = pr.turnId ?? state.turnId
+  markTurnRecalled(activeTurn)
   const nextItems = state.items.filter(
     (i) => i.id !== pr.localItemId && !(pr.turnId && i.turnId === pr.turnId && i.type === "userMessage"),
   )
@@ -1134,8 +1179,13 @@ export function recallPendingTurn(): PendingRecall | null {
       planMode: pr.hadPlanMode,
     })
     if (ws && activeTid) {
+      const epoch = workspaceEpoch
+      recalledArchivedThreads.add(activeTid)
       ;(activeTurn ? api.interrupt(ws, activeTid, activeTurn).catch(() => {}) : Promise.resolve()).finally(() => {
-        void api.archiveThread(ws, activeTid).catch(() => {})
+        void api.archiveThread(ws, activeTid).catch(() => {}).finally(() => {
+          recalledArchivedThreads.delete(activeTid)
+          if (sameWorkspace(ws, epoch)) void refreshThreads().catch(() => {})
+        })
       })
     }
   } else {

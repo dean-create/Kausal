@@ -2,7 +2,7 @@
 name = "killstata-econometrics-engine"
 version = "0.2.0"
 description = "Standalone Python engine for KillStata econometric methods"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
   "pydantic==2.13.2",
   "pandas==3.0.5",
@@ -11,7 +11,7 @@ dependencies = [
   "statsmodels==0.15.0",
   "linearmodels==7.0",
   "pyfixest>=0.70.0",
-  "rdrobust==2.0.0",
+  "rdrobust==2.1.1",
   "matplotlib==3.11.1",
   "scikit-learn==1.9.0",
   "pyarrow==25.0.1",
@@ -30,7 +30,7 @@ protocol-version = 2
 registry-version = 3
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 src = ["src", "tests"]
 extend-exclude = [".cache", "__pycache__", "results", "report-evidence"]
 

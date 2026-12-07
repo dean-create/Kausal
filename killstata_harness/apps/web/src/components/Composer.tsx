@@ -617,6 +617,30 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
 
   const hasContent = text.trim().length > 0 || composerImages.length > 0 || composerSkills.length > 0
 
+  // 首页首次发送卸载重挂或鼠标点击发送按钮后，焦点可能落回 document.body；兜底监听窗口级 Esc 撤回。
+  useEffect(() => {
+    if (!pendingRecall) return
+    if (pendingRecall.threadId && pendingRecall.threadId !== threadId) return
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return
+      if (showSlashMenu || showMentionMenu) return
+      if (textRef.current.trim() || composerImages.length > 0) return
+      if (document.querySelector("[role=dialog], [role=menu], [role=listbox]")) return
+      const active = document.activeElement as HTMLElement | null
+      if (active && active !== area.current && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)) return
+      e.preventDefault()
+      const recalled = recallPendingTurn()
+      if (recalled) {
+        textRef.current = recalled.text
+        setText(recalled.text)
+        saveComposerDraft(getCurrentComposerDraftKey(), recalled.text)
+        requestAnimationFrame(() => area.current?.focus())
+      }
+    }
+    window.addEventListener("keydown", onWindowKeyDown)
+    return () => window.removeEventListener("keydown", onWindowKeyDown)
+  }, [pendingRecall, threadId, showSlashMenu, showMentionMenu, composerImages.length])
+
   const handleFiles = (files: File[]) => {
     const imgs = files.filter(isImageFile)
     const dataFiles = files.filter((f) => !isImageFile(f))

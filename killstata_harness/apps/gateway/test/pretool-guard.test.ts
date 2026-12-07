@@ -5,12 +5,14 @@ import { evaluatePretoolCommand } from "../src/pretool-rule"
 const HOOK = path.resolve(import.meta.dir, "../hooks/pretool-guard.ts")
 
 describe("PreToolUse 前置阻断规则", () => {
-  test("阻断 rm 删文件命令（含绝对路径、/usr/bin/rm、子 shell 与命令链）", () => {
+  test("阻断 rm / del / Remove-Item 删文件命令（含绝对路径、子 shell 与 Windows 命令）", () => {
     expect(evaluatePretoolCommand("rm -rf outputs/old.py")).toMatch(/禁止.*rm/)
     expect(evaluatePretoolCommand("ls && rm analysis.py")).toMatch(/禁止.*rm/)
     expect(evaluatePretoolCommand("/bin/rm -f foo.json")).toMatch(/禁止.*rm/)
     expect(evaluatePretoolCommand("/usr/bin/rm foo.json")).toMatch(/禁止.*rm/)
     expect(evaluatePretoolCommand("(rm -f a.py)")).toMatch(/禁止.*rm/)
+    expect(evaluatePretoolCommand("del /f /q outputs\\old.json")).toMatch(/禁止.*rm/)
+    expect(evaluatePretoolCommand("Remove-Item -Force outputs\\old.json")).toMatch(/禁止.*rm/)
   })
 
   test("阻断 shell 内直接 pip / uv 安装或修改依赖", () => {
@@ -69,8 +71,9 @@ describe("PreToolUse 前置阻断规则", () => {
     const blocked = await runHook({ tool_name: "Bash", tool_input: { command: "rm -f main_result.json" } })
     expect(blocked.code).toBe(0)
     const parsed = JSON.parse(blocked.out)
-    expect(parsed.decision).toBe("block")
-    expect(parsed.reason).toMatch(/rm/)
+    expect(parsed.hookSpecificOutput?.hookEventName).toBe("PreToolUse")
+    expect(parsed.hookSpecificOutput?.permissionDecision).toBe("deny")
+    expect(parsed.hookSpecificOutput?.permissionDecisionReason).toMatch(/rm/)
 
     const allowed = await runHook({ tool_name: "Bash", tool_input: { command: "python3 analysis.py" } })
     expect(allowed.code).toBe(0)

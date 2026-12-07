@@ -376,3 +376,30 @@ test("research_inspect methods 单查与列表前 2 项附带最小可运行脚�
   expect(() => parseInspectRequest({ action: "methods", query: "did", limit: 0 })).toThrow()
   expect(() => parseInspectRequest({ action: "methods", query: "did", limit: 31 })).toThrow()
 })
+
+test("research_inspect methods 11 个 Kausal 自研 SDK 方法签名与真实 Python 参数名完全对齐", async () => {
+  process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(own, "data-"))
+  const ws = createWorkspace("inspect-sdk-signatures")
+  const svc = new ResearchInspectService(ws.id, workspacePaths(ws.id), new DataProfileManager())
+  const ctx = { threadId: "t1", turnId: "turn1", isCurrent: () => true }
+
+  const checks: [string, string[], string[]][] = [
+    ["sdk_fit_ols", ["df, y, x"], ["dependent", "explanatory"]],
+    ["sdk_fit_fe", ["df, y, x", "fe,"], ["dependent", "explanatory"]],
+    ["sdk_fit_panel", ["df, y, x", "entity, time"], ["dependent"]],
+    ["sdk_fit_iv_2sls", ["df, y, endog, instruments", "vcov='robust'"], ["dependent", "vcov='HC1'"]],
+    ["sdk_fit_did_twfe", ["df, y, treat"], ["dependent"]],
+    ["sdk_fit_staggered_did", ["df, y, entity, time", "treatment=None", "cohort=None"], ["dependent", "first_treat="]],
+    ["sdk_fit_rdd", ["df, y, running"], ["dependent"]],
+    ["sdk_fit_psm_aipw", ["df, y, treat, covariates", "overlap_bounds="], ["dependent", "treatment,", "trim="]],
+    ["sdk_fit_discrete_count", ["df, y, x"], ["dependent", "explanatory"]],
+    ["sdk_wild_cluster_bootstrap", ["y, x, cluster", "fixed_effects=", "weights_type=", "n_boot="], ["dependent", "reps="]],
+    ["sdk_cluster_wald_f", ["model, terms, n_clusters=None"], ["df_denom"]],
+  ]
+  for (const [id, mustContain, mustNotContain] of checks) {
+    const res = (await svc.forModel({ action: "methods", methodId: id }, ctx, runInspectPythonLocal)) as any
+    const sig = String(res.method?.signature ?? "")
+    for (const s of mustContain) expect(sig).toContain(s)
+    for (const bad of mustNotContain) expect(sig).not.toContain(bad)
+  }
+})

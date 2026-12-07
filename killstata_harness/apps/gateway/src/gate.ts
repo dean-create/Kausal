@@ -74,8 +74,12 @@ export async function trustOwnHook(rpc: CodexRpc, w: WorkspacePaths): Promise<bo
   return expected.every((h: any) => afterHooks.some((x: any) => x.key === h.key && x.trustStatus === "trusted" && x.enabled))
 }
 
-/** macOS 的临时目录经符号链接（/var → /private/var），Codex 报告的是真实路径，要按真实路径比较。 */
-const sameFile = (a: string, b: string) => { try { return realpathSync(a) === realpathSync(b) } catch { return false } }
+/** macOS 经符号链接（/var → /private/var），Windows 可能带 \\?\ 前缀或盘符大小写差异；统一规整后再比较。 */
+const normReal = (p: string) => {
+  const r = realpathSync(p)
+  return process.platform === "win32" ? r.replace(/^\\\\\?\\/, "").toLowerCase() : r
+}
+const sameFile = (a: string, b: string) => { try { return normReal(a) === normReal(b) } catch { return false } }
 const safe = (id: string) => /^[0-9a-zA-Z-]+$/.test(id)
 export function markDelivered(w: WorkspacePaths, turnId: string) { if (safe(turnId)) { mkdirSync(gateDir(w), { recursive: true, mode: 0o700 }); writeFileSync(path.join(gateDir(w), `${turnId}.delivered`), "1") } }
 export const isDelivered = (w: WorkspacePaths, turnId: string) => safe(turnId) && existsSync(path.join(gateDir(w), `${turnId}.delivered`))

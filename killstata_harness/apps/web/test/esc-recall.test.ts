@@ -90,4 +90,61 @@ describe("首响前 Esc 撤回（opencode 借鉴 + 竞态/胶囊防污染）", (
     expect(typeof useStore).toBe("function")
     expect(recallPendingTurn()).toBeNull()
   })
+
+  test("已有线程第 2 轮撤回后，迟到的中断 SSE 事件绝不复活被撤回气泡或打上已停止", async () => {
+    const { startSpy, intSpy } = mockWorkspaceApis()
+    let sseHandler: ((ev: MessageEvent) => void) | undefined
+    const OrigES = (globalThis as any).EventSource
+    ;(globalThis as any).EventSource = class {
+      onmessage: ((ev: MessageEvent) => void) | null = null
+      constructor() {
+        setTimeout(() => { sseHandler = this.onmessage ?? undefined }, 0)
+      }
+      close() {}
+    }
+    restores.push(() => { (globalThis as any).EventSource = OrigES })
+
+    startSpy.mockResolvedValueOnce({ turnId: "turn-r1" } as any)
+    startSpy.mockResolvedValueOnce({ turnId: "turn-r2" } as any)
+    await openWorkspace("ws-r1")
+    await new Promise((r) => setTimeout(r, 5))
+
+    // 第 1 轮正常完成
+    await send("第一轮问题", "default")
+    sseHandler?.({ data: JSON.stringify({ type: "item.completed", threadId: "t-recall-1", turnId: "turn-r1", item: { id: "a1", type: "agentMessage", text: "第一轮回复" } }) } as MessageEvent)
+    sseHandler?.({ data: JSON.stringify({ type: "turn.completed", threadId: "t-recall-1", turnId: "turn-r1", status: "completed" }) } as MessageEvent)
+    await new Promise((r) => setTimeout(r, 15))
+
+    // 第 2 轮发出后立即 Esc 撤回
+    await send("第二轮打错了", "default", undefined, { rawText: "第二轮打错了", pillSkills: [] })
+    const recalled = recallPendingTurn()
+    expect(recalled?.text).toBe("第二轮打错了")
+    expect(intSpy).toHaveBeenCalledWith("ws-r1", "t-recall-1", "turn-r2")
+
+    // 模拟 Codex 随后补发被中断第 2 轮的 userMessage 与 turn.completed(interrupted)
+    sseHandler?.({ data: JSON.stringify({ type: "item.completed", threadId: "t-recall-1", turnId: "turn-r2", item: { id: "u2", type: "userMessage", content: [{ type: "text", text: "第二轮打错了" }] } }) } as MessageEvent)
+    sseHandler?.({ data: JSON.stringify({ type: "turn.completed", threadId: "t-recall-1", turnId: "turn-r2", status: "interrupted" }) } as MessageEvent)
+    await new Promise((r) => setTimeout(r, 20))
+
+    // 确认草稿已恢复且不会再次撤回；并且没有残留第二轮气泡
+    expect(getComposerDraft(composerDraftKey("ws-r1", "t-recall-1"))).toBe("第二轮打错了")
+    expect(recallPendingTurn()).toBeNull()
+  })
+
+  test("文件处于 profiling 状态且未收到 SSE 时，refreshFiles 自动兜底轮询直到脱离解析中", async () => {
+    mockWorkspaceApis()
+    let calls = 0
+    const filesSpy = spyOn(api, "files").mockImplementation(async () => {
+      calls++
+      return {
+        inputs: [{ path: "did.xlsx", size: 100, modifiedAt: 1, read: { status: calls === 1 ? "profiling" : "needs_confirmation" } }],
+        outputs: [],
+      } as any
+    })
+    restores.push(() => filesSpy.mockRestore())
+    await openWorkspace("ws-r1")
+    expect(calls).toBe(1)
+    await new Promise((r) => setTimeout(r, 1700))
+    expect(calls).toBeGreaterThanOrEqual(2)
+  })
 })

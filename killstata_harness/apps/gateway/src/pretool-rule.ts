@@ -6,7 +6,7 @@
 const HEREDOC_BODY_RE = /<<[-~]?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n[\s\S]*?(?:\n\2(?=\r?\n|$)|$)/g
 const PYTHON_INLINE_C_RE = /\bpython3?(?:\.\d+)?\s+(?:-[A-Za-z0-9]+\s+)*-c\s+(['"])(?:\\.|(?!\1)[\s\S])*\1/g
 
-const RM_CMD_RE = /(?:^|[;&|(\n]\s*)(?:\/usr\/bin\/|\/bin\/)?rm\s+/
+const RM_CMD_RE = /(?:^|[;&|(\n]\s*)(?:(?:\/usr\/bin\/|\/bin\/)?rm\s+|(?:del|erase)\s+(?:\/[a-z]\s+)*\S|Remove-Item\s+)/i
 const PKG_INSTALL_RE = /(?:^|[;&|(\n]\s*)(?:(?:pip3?|python3?(?:\.\d+)?\s+-m\s+pip)\s+(?:install|uninstall|download|wheel)|uv\s+(?:pip\s+(?:install|uninstall)|add|remove))\b/i
 const GETSOURCE_RE = /\binspect\.getsource\s*\(/
 

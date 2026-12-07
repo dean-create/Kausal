@@ -404,3 +404,135 @@ def test_svd_summary_handles_object_dtype_and_dta_receipt(capsys: pytest.Capture
     assert "未经用户确认" not in err_out
 
 
+def test_gsynth_dataframe_effects_and_cluster_caller_declared(tmp_path: Path) -> None:
+    import pandas as pd
+
+    class _GsynthLike:
+        __module__ = "statspai.synth.gsynth"
+        n_obs = 240
+        model_info = {"estimator_label": "Generalized Synthetic Control"}
+        # sp.gsynth 返回的 CausalResult.effects 是动态处理效应 DataFrame，不能触发 DataFrame.__bool__
+        effects = pd.DataFrame({"rel_time": [-1, 0, 1], "att": [0.0, 0.5, 0.8]})
+
+        def tidy(self) -> pd.DataFrame:
+            return pd.DataFrame({
+                "term": ["ATT"],
+                "estimate": [0.65],
+                "std_error": [0.15],
+                "statistic": [4.33],
+                "p_value": [0.0001],
+            })
+
+    df = pd.DataFrame({"city": ["A", "A", "B", "B", "C", "C"]})
+    rec = save_result(_GsynthLike(), tmp_path / "gsynth.json", data=df, cluster="city")
+    validate_result_record(rec)
+    assert rec["clusters"]["variables"] == ["city"]
+    assert rec["clusters"]["counts"] == {"city": 3}
+    assert rec["evidence"]["/clusters"]["source"] == "caller_declared"
+    assert rec["evidence"]["/clusters/variables"]["source"] == "caller_declared"
+    assert rec["evidence"]["/clusters/counts/city"]["source"] == "caller_declared"
+
+    # 子样本 nobs < data[cluster].nunique() 时不得触发 Schema 报错，且支持列表参数
+    class _SubsampleGsynth(_GsynthLike):
+        __module__ = "statspai.synth.gsynth"
+        n_obs = 2
+
+    rec_sub = save_result(_SubsampleGsynth(), tmp_path / "gsynth_sub.json", data=df, cluster=["city"])
+    validate_result_record(rec_sub)
+    assert rec_sub["clusters"]["variables"] == ["city"]
+    assert rec_sub["clusters"]["counts"] == {}
+    assert rec_sub["evidence"]["/clusters/variables"]["source"] == "caller_declared"
+
+
+def test_sanity_allows_event_study_ref_and_stacked_did_but_rejects_bad_inputs(tmp_path: Path) -> None:
+    import json
+    from killstata_econometrics_engine.credibility_checks import _permute_input_inplace, _sanity_from_doc
+    from killstata_econometrics_engine.sdk_types import check_result_sanity
+
+    # 1. 事件研究基准期归一化项 (est=0, se=0) 在存在其他正 SE 项时放行
+    ok_es = check_result_sanity(
+        terms=["event_-2", "event_-1", "event_0"],
+        estimates=[0.05, 0.0, 0.42],
+        std_errors=[0.11, 0.0, 0.14],
+        p_values=[0.65, None, 0.003],
+        ci_low=[-0.16, 0.0, 0.14],
+        ci_high=[0.26, 0.0, 0.70],
+        nobs=200,
+    )
+    assert ok_es["passed"] is True
+
+    # 1b. 反向校验：全部 SE=0 或非零系数 SE=0 必须依然拒绝
+    bad_all_zero = check_result_sanity(
+        terms=["event_-1"],
+        estimates=[0.0],
+        std_errors=[0.0],
+        p_values=[None],
+        ci_low=[0.0],
+        ci_high=[0.0],
+        nobs=200,
+    )
+    assert bad_all_zero["passed"] is False
+
+    bad_nonzero_se0 = check_result_sanity(
+        terms=["event_-1", "event_0"],
+        estimates=[0.0, 0.5],
+        std_errors=[0.0, 0.0],
+        p_values=[None, 0.0],
+        ci_low=[0.0, 0.5],
+        ci_high=[0.0, 0.5],
+        nobs=200,
+    )
+    assert bad_nonzero_se0["passed"] is False
+
+    # 2. 仅非 structured 的 statspai Stacked DID 堆叠样本 nobs > max_rows 放行，普通/手写 structured 依然严格拒绝
+    base_doc = {
+        "library": "statspai",
+        "coefficients": {"names": ["treat"], "estimate": [0.4], "std_error": [0.1], "p": [0.001], "ci_low": [0.2], "ci_high": [0.6]},
+        "nobs": 406,
+        "converged": True,
+    }
+    ok_stacked, issues_stacked = _sanity_from_doc({**base_doc, "spec": "Stacked DID", "extra": {"statspai": {"function": "stacked_did"}}}, max_rows=300)
+    assert ok_stacked is True and issues_stacked == []
+
+    bad_forged_structured, issues_forged = _sanity_from_doc({**base_doc, "structured": True, "spec": "Stacked DID"}, max_rows=300)
+    assert bad_forged_structured is False and any("超过有效输入样本行数" in s for s in issues_forged)
+
+    bad_plain, issues_plain = _sanity_from_doc({**base_doc, "spec": "OLS"}, max_rows=300)
+    assert bad_plain is False and any("超过有效输入样本行数" in s for s in issues_plain)
+
+    # 3. CSV 行重排遵守 .ks-meta 的 headerRows 与 footerRows
+    csv_path = tmp_path / "multi_header.csv"
+    csv_path.write_text("表名：样本\ncol1,col2\n1,a\n2,b\n3,c\n4,d\n注：来源统计局\n", encoding="utf-8")
+    (tmp_path / ".ks-meta").mkdir()
+    (tmp_path / ".ks-meta" / "multi_header.csv.read.json").write_text(
+        json.dumps({"headerRows": 2, "footerRows": 1, "encoding": "utf-8", "delimiter": ","}),
+        encoding="utf-8",
+    )
+    _permute_input_inplace(csv_path, seed=7)
+    lines = csv_path.read_text(encoding="utf-8").splitlines()
+    assert lines[:2] == ["表名：样本", "col1,col2"]
+    assert lines[-1] == "注：来源统计局"
+    assert sorted(lines[2:-1]) == ["1,a", "2,b", "3,c", "4,d"]
+
+
+def test_save_result_accepts_kausal_econometric_result_directly(tmp_path: Path) -> None:
+    import numpy as np
+    import pandas as pd
+    from killstata_econometrics_engine.research import fit_ols
+
+    rng = np.random.default_rng(7)
+    df = pd.DataFrame({"y": rng.normal(0, 1, 60), "x": rng.normal(0, 1, 60)})
+    res = fit_ols(df, y="y", x=["x"], vcov="HC1")
+    out_path = tmp_path / "sdk_ols.json"
+    rec = save_result(res, out_path, data=df, label="SDK OLS 直存", fixed_effects=["region"])
+    validate_result_record(rec)
+    assert out_path.is_file()
+    assert rec["nobs"] == 60
+    assert "x" in rec["coefficients"]["names"]
+    assert rec["fixed_effects"] == ["region"]
+    # 不原地污染传入的 EconometricResult 对象
+    assert res.fixed_effects == []
+
+
+
+

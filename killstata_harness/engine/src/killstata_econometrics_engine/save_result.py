@@ -103,6 +103,16 @@ def _mask(data: Any, used: Any) -> tuple[list[bool] | None, str | None]:
         return None, f"无法计算样本掩码：{type(e).__name__}"
 
 
+def _first_str(*values: Any) -> str | None:
+    """安全提取首个非空字符串，绝不对 DataFrame/Series/ndarray 调用 __bool__。"""
+    for v in values:
+        if isinstance(v, str):
+            s = v.strip()
+            if s:
+                return s
+    return None
+
+
 def _n_unique(x: Any) -> int | None:
     try:
         import numpy as np
@@ -1215,13 +1225,11 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
         except Exception:
             nobs = None
 
-    spec_raw = getattr(r, "method", None) or info.get("formula") or info.get("model_type") or type(r).__name__
-    spec = str(spec_raw).strip() if isinstance(spec_raw, str) and spec_raw.strip() else type(r).__name__
+    spec = _first_str(getattr(r, "method", None), info.get("formula"), info.get("model_type")) or type(r).__name__
     call_rec = getattr(r, "_statspai_call", None)
     call_kwargs = getattr(call_rec, "kwargs", None)
     call_args = getattr(call_rec, "args", None)
-    call_fn_raw = getattr(call_rec, "function", None)
-    call_fn = str(call_fn_raw).strip() if isinstance(call_fn_raw, str) and call_fn_raw.strip() else None
+    call_fn = _first_str(getattr(call_rec, "function", None))
     call_dep = None
     if isinstance(call_kwargs, dict):
         for kname in ("y", "yname", "outcome", "depvar"):
@@ -1251,22 +1259,20 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
     if not isinstance(formula_raw, str) and isinstance(call_args, (list, tuple)):
         formula_raw = next((a for a in call_args if isinstance(a, str) and "~" in a), None)
     formula_lhs = formula_raw.split("~", 1)[0].strip() if isinstance(formula_raw, str) and "~" in formula_raw else None
-    td_y = to_dict_val.get("y") or to_dict_val.get("outcome") if isinstance(to_dict_val, dict) else None
-    dep_raw = (
-        getattr(r, "dependent", None)
-        or getattr(r, "outcome", None)
-        or getattr(r, "dep_var", None)
-        or dinfo.get("dependent_var")
-        or call_dep
-        or info.get("dependent")
-        or info.get("y")
-        or td_y
-        or formula_lhs
+    td_y = _first_str(to_dict_val.get("y"), to_dict_val.get("outcome")) if isinstance(to_dict_val, dict) else None
+    dependent = _first_str(
+        getattr(r, "dependent", None),
+        getattr(r, "outcome", None),
+        getattr(r, "dep_var", None),
+        dinfo.get("dependent_var"),
+        call_dep,
+        info.get("dependent"),
+        info.get("y"),
+        td_y,
+        formula_lhs,
     )
-    dependent = str(dep_raw).strip() if isinstance(dep_raw, str) and dep_raw.strip() else None
 
-    vcov_type_raw = getattr(r, "se_type", None) or info.get("vcov_type") or info.get("vce") or info.get("robust")
-    vcov_type = str(vcov_type_raw).strip() if isinstance(vcov_type_raw, str) and vcov_type_raw.strip() else None
+    vcov_type = _first_str(getattr(r, "se_type", None), info.get("vcov_type"), info.get("vce"), info.get("robust"))
 
     df_map: dict[str, Any] = {"k": k}
     df_resid = _num(getattr(r, "df_resid", dinfo.get("df_resid", info.get("df_resid"))))
@@ -1275,8 +1281,7 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
 
     n_clust = _safe_count(info.get("n_clusters", getattr(r, "n_clusters", None)))
     if n_clust is not None and n_clust > 0 and (nobs is None or n_clust <= nobs):
-        cvar = info.get("cluster") or info.get("clustervar")
-        cname = str(cvar).strip() if isinstance(cvar, str) and cvar.strip() else "(clusters)"
+        cname = _first_str(info.get("cluster"), info.get("clustervar")) or "(clusters)"
         clusters = {"variables": [cname], "counts": {cname: n_clust}, "note": "聚类标准误（来自 statspai 模型元数据）。"}
     else:
         clusters = {"variables": [], "counts": {}, "note": "非聚类标准误"}
@@ -1294,12 +1299,8 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
         except Exception:
             violations_list = []
 
-    estimand_str = str(getattr(r, "estimand")).strip() if isinstance(getattr(r, "estimand", None), str) and getattr(r, "estimand").strip() else None
-    raw_mc = info.get("estimator_label") or info.get("model_type")
-    if isinstance(raw_mc, str) and raw_mc.strip():
-        model_class = raw_mc.strip()
-    else:
-        model_class = type(r).__name__.lstrip("_") or type(r).__name__
+    estimand_str = _first_str(getattr(r, "estimand", None))
+    model_class = _first_str(info.get("estimator_label"), info.get("model_type")) or (type(r).__name__.lstrip("_") or type(r).__name__)
     key_stats = _extract_statspai_key_stats(r, info)
     extra_block: dict[str, Any] = {
         "statspai": {
@@ -1312,14 +1313,14 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
     if key_stats:
         extra_block["key_stats"] = key_stats
     inferred_fe: list[str] = []
-    eff_kind = str(getattr(r, "effects", None) or info.get("effects") or "").strip().lower()
+    eff_kind = (_first_str(getattr(r, "effects", None), info.get("effects")) or "").lower()
     if eff_kind and isinstance(call_kwargs, dict):
-        ent_col = call_kwargs.get("entity") or call_kwargs.get("id")
-        time_col = call_kwargs.get("time") or call_kwargs.get("t")
-        if eff_kind in ("fe", "entity", "individual", "twoways", "twoway") and isinstance(ent_col, str) and ent_col.strip():
-            inferred_fe.append(ent_col.strip())
-        if eff_kind in ("time", "twoways", "twoway") and isinstance(time_col, str) and time_col.strip():
-            inferred_fe.append(time_col.strip())
+        ent_col = _first_str(call_kwargs.get("entity"), call_kwargs.get("id"))
+        time_col = _first_str(call_kwargs.get("time"), call_kwargs.get("t"))
+        if eff_kind in ("fe", "entity", "individual", "twoways", "twoway") and ent_col:
+            inferred_fe.append(ent_col)
+        if eff_kind in ("time", "twoways", "twoway") and time_col:
+            inferred_fe.append(time_col)
     rec: dict[str, Any] = {
         "library": "statspai",
         "library_version": _version("StatsPAI") or _version("statspai"),
@@ -1544,6 +1545,21 @@ def save_result(
     data：估计时使用的同一份 DataFrame（用于生成旧样本掩码，不认证源行）。
     cluster：保留兼容签名；不再用它填充linearmodels的实际拟合分组事实。"""
     module = type(model).__module__
+    if module.startswith("killstata_econometrics_engine") and type(model).__name__ == "EconometricResult":
+        kwargs = model.to_structured_kwargs()
+        if kwargs.get("dependent") is None and isinstance(dependent, str) and dependent.strip():
+            kwargs["dependent"] = dependent.strip()
+        if kwargs.get("estimand") in (None, "") and isinstance(estimand, str) and estimand.strip():
+            kwargs["estimand"] = estimand.strip()
+        if not kwargs.get("fixed_effects") and fixed_effects is not None and not isinstance(fixed_effects, (str, bytes)):
+            clean_fe = list(dict.fromkeys(s.strip() for s in fixed_effects if isinstance(s, str) and s.strip()))
+            if clean_fe:
+                kwargs["fixed_effects"] = clean_fe
+        if data is not None:
+            mask = kwargs.get("sample_mask")
+            if mask is None or len(mask) != len(data):
+                kwargs["sample_mask"] = None
+        return save_structured_result(path=path, label=label, csv_table=csv_table, **kwargs)
     if module.startswith("pyfixest"):
         rec, used = _from_pyfixest(model, data, cluster)
     elif module.startswith("linearmodels"):
@@ -1582,6 +1598,29 @@ def save_result(
         if clean_fe:
             rec["fixed_effects"] = clean_fe
             fe_caller_declared = True
+    cluster_caller_declared = False
+    if module.startswith("statspai") and not (rec.get("clusters") or {}).get("variables") and cluster is not None:
+        raw_cnames: list[str] = []
+        if isinstance(cluster, str):
+            raw_cnames = [cluster]
+        elif isinstance(cluster, Sequence) and not isinstance(cluster, (bytes, bytearray)):
+            raw_cnames = [c for c in cluster if isinstance(c, str)]
+        clean_cnames = list(dict.fromkeys(s.strip() for s in raw_cnames if s.strip()))
+        if clean_cnames:
+            counts: dict[str, int] = {}
+            rec_nobs = rec.get("nobs")
+            if data is not None and hasattr(data, "__contains__"):
+                for cname in clean_cnames:
+                    if cname in data:
+                        n_cl = _n_unique(data[cname])
+                        if n_cl is not None and n_cl > 0 and (rec_nobs is None or n_cl <= rec_nobs):
+                            counts[cname] = n_cl
+            rec["clusters"] = {
+                "variables": clean_cnames,
+                "counts": counts,
+                "note": "聚类变量由调用方通过 save_result(..., cluster=...) 声明。",
+            }
+            cluster_caller_declared = True
     default_why = "rdrobust 结果对象未保留入样行索引" if module.startswith("rdrobust") else "结果对象没有提供进入样本的行标识"
     flags, why = _mask(data, used) if used is not None else (None, default_why)
     n_used = len(used) if used is not None else None
@@ -1596,6 +1635,15 @@ def save_result(
             "source": "caller_declared",
             "reason": "调用方通过 save_result(..., fixed_effects=...) 声明的固定效应标签，不认证模型内部实际吸收。",
         }
+    if cluster_caller_declared:
+        caller_ev = {
+            "source": "caller_declared",
+            "reason": "调用方通过 save_result(..., cluster=...) 声明的聚类变量，不认证模型内部实际协方差计算。",
+        }
+        rec["evidence"]["/clusters"] = caller_ev
+        rec["evidence"]["/clusters/variables"] = dict(caller_ev)
+        for cname in (rec.get("clusters") or {}).get("counts", {}):
+            rec["evidence"][_key("/clusters/counts", cname)] = dict(caller_ev)
     _write_result_files(rec, path, csv_table=csv_table)
     return rec
 
