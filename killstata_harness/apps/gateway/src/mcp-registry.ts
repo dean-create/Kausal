@@ -1,5 +1,5 @@
 // MCP 服务器注册表：管理全局 MCP 服务器配置持久化、密钥脱敏、JSON 导入及 Codex config.toml 渲染。
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import type {
   McpApprovalMode,
@@ -11,9 +11,15 @@ import type {
   McpTransportKind,
 } from "../../../packages/contract/src"
 import { paths } from "./config"
+import { atomicWriteFileSync } from "./lib/file-safety"
 
 export class McpRegistryError extends Error {
-  constructor(readonly status: number, message: string, readonly code?: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code?: string,
+    readonly currentRevision?: number,
+  ) {
     super(message)
   }
 }
@@ -47,6 +53,7 @@ export type McpRuntimeStatus = {
 
 type StoredMcpFile = {
   version: 1
+  revision: number
   servers: Record<string, StoredMcpServer>
 }
 
@@ -57,19 +64,27 @@ function storePath(opts?: McpRegistryOpts): string {
 }
 
 function writePrivateJson(filePath: string, data: unknown) {
-  mkdirSync(path.dirname(filePath), { recursive: true })
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`
-  writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 })
-  try { chmodSync(tmp, 0o600) } catch {}
-  renameSync(tmp, filePath)
-  try { chmodSync(filePath, 0o600) } catch {}
+  atomicWriteFileSync(filePath, JSON.stringify(data, null, 2), { mode: 0o600 })
+}
+
+function assertMcpExpectedRevision(expectedRevision: unknown, currentRevision: number): void {
+  if (expectedRevision === undefined) return
+  if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+    throw new McpRegistryError(400, "expectedRevision 必须是非负整数")
+  }
+  if (expectedRevision !== currentRevision) {
+    throw new McpRegistryError(409, "内容已被其他窗口更新，请刷新后再保存", "revision_conflict", currentRevision)
+  }
 }
 
 export function readMcpStore(opts?: McpRegistryOpts): StoredMcpFile {
   const file = storePath(opts)
   try {
-    if (!existsSync(file)) return { version: 1, servers: {} }
+    if (!existsSync(file)) return { version: 1, revision: 0, servers: {} }
     const raw = JSON.parse(readFileSync(file, "utf8"))
+    const revision = typeof raw?.revision === "number" && Number.isSafeInteger(raw.revision) && raw.revision >= 0
+      ? raw.revision
+      : 0
     const servers: Record<string, StoredMcpServer> = {}
     if (raw?.servers && typeof raw.servers === "object" && !Array.isArray(raw.servers)) {
       for (const [id, entry] of Object.entries(raw.servers)) {
@@ -80,9 +95,9 @@ export function readMcpStore(opts?: McpRegistryOpts): StoredMcpFile {
         servers[id] = { ...s, id }
       }
     }
-    return { version: 1, servers }
+    return { version: 1, revision, servers }
   } catch {
-    return { version: 1, servers: {} }
+    return { version: 1, revision: 0, servers: {} }
   }
 }
 
@@ -172,6 +187,7 @@ export function upsertMcpServer(
   opts?: McpRegistryOpts,
 ): McpServerView {
   const store = readMcpStore(opts)
+  assertMcpExpectedRevision(req.expectedRevision, store.revision)
   const rawId = req.id?.trim() || req.name?.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "")
   const id = validateId(rawId)
   const existing = store.servers[id]
@@ -246,15 +262,21 @@ export function upsertMcpServer(
   }
 
   store.servers[id] = next
+  store.revision += 1
   saveMcpStore(store, opts)
   return toMcpServerView(next)
 }
 
-export function deleteMcpServer(id: string, opts?: McpRegistryOpts): void {
+export function deleteMcpServer(
+  id: string,
+  opts?: McpRegistryOpts & { expectedRevision?: number },
+): void {
   const validId = validateId(id)
   const store = readMcpStore(opts)
+  assertMcpExpectedRevision(opts?.expectedRevision, store.revision)
   if (!store.servers[validId]) throw new McpRegistryError(404, `找不到 MCP 服务器：${validId}`)
   delete store.servers[validId]
+  store.revision += 1
   saveMcpStore(store, opts)
 }
 

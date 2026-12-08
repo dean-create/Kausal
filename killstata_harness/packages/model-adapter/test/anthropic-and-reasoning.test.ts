@@ -136,7 +136,7 @@ describe("Anthropic 请求转换", () => {
     expect(droppedTools).toEqual(["web_search"])
     expect(chat.system).toEqual([
       { type: "text", text: "基础系统指令" },
-      { type: "text", text: "补充规则" },
+      { type: "text", text: "补充规则", cache_control: { type: "ephemeral" } },
     ])
     expect(chat.max_tokens).toBe(2048)
     expect(chat.thinking).toEqual({ type: "enabled" })
@@ -428,7 +428,7 @@ describe("Anthropic 回归校验：UUID 签名隔离、tool 后文本、结束�
       ],
     }).chat
     expect(imgReq.messages[0].content).toEqual([
-      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "AQI=" } },
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "AQI=" }, cache_control: { type: "ephemeral" } },
     ])
   })
 
@@ -486,6 +486,14 @@ describe("Anthropic 回归校验：UUID 签名隔离、tool 后文本、结束�
         { type: "function_call_output", call_id: "c_1", output: "ok" },
       ],
     }
+    const toolTurnSameTurnNext = {
+      input: [
+        ...toolTurnBase.input,
+        { type: "reasoning", content: [{ type: "reasoning_text", text: "第二步思考" }] },
+        { type: "function_call", call_id: "c_2", name: "ls", arguments: "{}" },
+        { type: "function_call_output", call_id: "c_2", output: "ok2" },
+      ],
+    }
     const toolTurnWithFollowup = {
       input: [
         ...toolTurnBase.input,
@@ -493,8 +501,10 @@ describe("Anthropic 回归校验：UUID 签名隔离、tool 后文本、结束�
       ],
     }
     const baseMsgs = toChatRequest(toolTurnBase, { reasoningEffort: "high", reasoningDialect: "deepseek" }).chat.messages
-    const appendedMsgs = toChatRequest(toolTurnWithFollowup, { reasoningEffort: "high", reasoningDialect: "deepseek" }).chat.messages
-    expect(JSON.stringify(appendedMsgs.slice(0, baseMsgs.length))).toBe(JSON.stringify(baseMsgs))
+    const sameTurnMsgs = toChatRequest(toolTurnSameTurnNext, { reasoningEffort: "high", reasoningDialect: "deepseek" }).chat.messages
+    expect(JSON.stringify(sameTurnMsgs.slice(0, baseMsgs.length))).toBe(JSON.stringify(baseMsgs))
+    const followupMsgs = toChatRequest(toolTurnWithFollowup, { reasoningEffort: "high", reasoningDialect: "deepseek" }).chat.messages
+    expect((followupMsgs.find((m) => m.role === "assistant") as any).reasoning_content).toBeUndefined()
     const offMsgs = toChatRequest(toolTurnBase, { reasoningEffort: "off", reasoningDialect: "deepseek" }).chat.messages
     expect((offMsgs.find((m) => m.role === "assistant") as any).reasoning_content).toBeUndefined()
 
@@ -705,5 +715,253 @@ describe("Anthropic 回归校验：UUID 签名隔离、tool 后文本、结束�
     expect(res.status).toBe(200)
     expect(await res.text()).toContain("response.completed")
     expect(sentCaps).toEqual([16384, 8192])
+  })
+})
+
+describe("Issue #1: Anthropic KV Prompt Cache 与会话中 developer 隔离", () => {
+  test("仅前置 system/developer 进 chat.system；会话中 developer 转为 <system_update> 且不破坏 system/tools 前缀", () => {
+    const tools = [
+      { type: "function", name: "exec", description: "执行", parameters: { type: "object" } },
+      { type: "function", name: "read", description: "读取", parameters: { type: "object" } },
+    ]
+    const turn1 = toAnthropicRequest({
+      model: "claude-sonnet-4-5",
+      instructions: "基础系统指令",
+      tools,
+      input: [
+        { type: "message", role: "developer", content: [{ type: "input_text", text: "前置开发者规则" }] },
+        { type: "message", role: "user", content: [{ type: "input_text", text: "第一轮提问" }] },
+      ],
+    }).chat
+
+    const turn2 = toAnthropicRequest({
+      model: "claude-sonnet-4-5",
+      instructions: "基础系统指令",
+      tools,
+      input: [
+        { type: "message", role: "developer", content: [{ type: "input_text", text: "前置开发者规则" }] },
+        { type: "message", role: "user", content: [{ type: "input_text", text: "第一轮提问" }] },
+        { type: "message", role: "assistant", content: [{ type: "output_text", text: "第一轮答复" }] },
+        { type: "message", role: "developer", content: [{ type: "input_text", text: "动态权限变更" }] },
+        { type: "message", role: "user", content: [{ type: "input_text", text: "第二轮提问" }] },
+      ],
+    }).chat
+
+    // system 与 tools 逐字节保持一致，确保 KV prefix cache 不失效
+    expect(JSON.stringify(turn2.system)).toBe(JSON.stringify(turn1.system))
+    expect(JSON.stringify(turn2.tools)).toBe(JSON.stringify(turn1.tools))
+    expect(turn2.system).toEqual([
+      { type: "text", text: "基础系统指令" },
+      { type: "text", text: "前置开发者规则", cache_control: { type: "ephemeral" } },
+    ])
+    // 会话中 developer 被合并进当前 user 消息作为 <system_update> 文本块
+    expect(turn2.messages).toHaveLength(3)
+    expect(turn2.messages[2].role).toBe("user")
+    expect(turn2.messages[2].content).toEqual([
+      { type: "text", text: "<system_update>\n动态权限变更\n</system_update>" },
+      { type: "text", text: "第二轮提问", cache_control: { type: "ephemeral" } },
+    ])
+  })
+
+  test("cache_control 断点落在最后 tool、最后 system 块与最后 user 非 thinking 块，且 disableCacheControl 可关闭", () => {
+    const body = {
+      model: "claude-sonnet-4-5",
+      instructions: "系统",
+      tools: [
+        { type: "function", name: "t1", description: "1", parameters: { type: "object" } },
+        { type: "function", name: "t2", description: "2", parameters: { type: "object" } },
+      ],
+      input: [
+        { type: "message", role: "user", content: [{ type: "input_text", text: "u1" }] },
+        { type: "message", role: "assistant", content: [{ type: "output_text", text: "a1" }] },
+        { type: "message", role: "user", content: [{ type: "input_text", text: "u2" }] },
+      ],
+    }
+    const withCache = toAnthropicRequest(body).chat
+    expect(withCache.tools[0].cache_control).toBeUndefined()
+    expect(withCache.tools[1].cache_control).toEqual({ type: "ephemeral" })
+    expect(withCache.system[0].cache_control).toEqual({ type: "ephemeral" })
+    expect(withCache.messages[0].content[0].cache_control).toBeUndefined()
+    expect(withCache.messages[2].content[0].cache_control).toEqual({ type: "ephemeral" })
+    // 断点数不超过 Anthropic 4 个上限
+    const countBreakpoints = (obj: any): number => {
+      if (!obj || typeof obj !== "object") return 0
+      if (Array.isArray(obj)) return obj.reduce((n, x) => n + countBreakpoints(x), 0)
+      return (obj.cache_control ? 1 : 0) + Object.values(obj).reduce<number>((n, v) => n + countBreakpoints(v), 0)
+    }
+    expect(countBreakpoints(withCache)).toBeLessThanOrEqual(4)
+    expect(countBreakpoints(withCache)).toBe(3)
+
+    const withoutCache = toAnthropicRequest(body, { disableCacheControl: true }).chat
+    expect(countBreakpoints(withoutCache)).toBe(0)
+  })
+
+  test("server.ts 上游 400 拒绝 cache_control 时自动降级重试一次，并缓存该 baseURL::model 不再发送", async () => {
+    const sentBodies: any[] = []
+    const okSse = anthropicSse(
+      { event: "message_start", data: { type: "message_start", message: { usage: { input_tokens: 5, output_tokens: 1 } } } },
+      { event: "content_block_start", data: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } },
+      { event: "content_block_delta", data: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "ok" } } },
+      { event: "content_block_stop", data: { type: "content_block_stop", index: 0 } },
+      { event: "message_delta", data: { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 2 } } },
+      { event: "message_stop", data: { type: "message_stop" } },
+    )
+    const adapter = startAdapter({
+      resolve: () => ({
+        protocol: "anthropic-messages",
+        baseURL: "http://compat.local/anthropic",
+        apiKey: "k",
+        model: "compat-model",
+      }),
+      fetchImpl: (async (_url: any, init: any) => {
+        const body = JSON.parse(String(init.body))
+        sentBodies.push(body)
+        if (JSON.stringify(body).includes("cache_control")) {
+          return new Response(JSON.stringify({ error: { type: "invalid_request_error", message: "extra_forbidden: cache_control" } }), { status: 400 })
+        }
+        return new Response(okSse, { headers: { "content-type": "text/event-stream" } })
+      }) as typeof fetch,
+    })
+    services.push(adapter)
+
+    const payload = JSON.stringify({
+      instructions: "系统",
+      input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "你好" }] }],
+    })
+    // 第一次请求：带 cache_control -> 400 -> 自动重试一次去掉 cache_control -> 200
+    const r1 = await fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, { method: "POST", body: payload })
+    expect(r1.status).toBe(200)
+    expect(await r1.text()).toContain("response.completed")
+    expect(sentBodies).toHaveLength(2)
+    expect(JSON.stringify(sentBodies[0])).toContain("cache_control")
+    expect(JSON.stringify(sentBodies[1])).not.toContain("cache_control")
+
+    // 第二次请求：直接不带 cache_control，只发 1 次上游请求
+    const r2 = await fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, { method: "POST", body: payload })
+    expect(r2.status).toBe(200)
+    expect(await r2.text()).toContain("response.completed")
+    expect(sentBodies).toHaveLength(3)
+    expect(JSON.stringify(sentBodies[2])).not.toContain("cache_control")
+  })
+
+  test("普通 invalid_request_error 或非 cache_control 失败的 unknown field 400 不误禁用 cache_control", async () => {
+    const sentBodies: any[] = []
+    let mode: "context_400" | "other_unknown_400" | "ok" = "context_400"
+    const okSse = anthropicSse(
+      { event: "message_start", data: { type: "message_start", message: { usage: { input_tokens: 5, output_tokens: 1 } } } },
+      { event: "content_block_start", data: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } },
+      { event: "content_block_delta", data: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "ok" } } },
+      { event: "content_block_stop", data: { type: "content_block_stop", index: 0 } },
+      { event: "message_delta", data: { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 2 } } },
+      { event: "message_stop", data: { type: "message_stop" } },
+    )
+    const adapter = startAdapter({
+      resolve: () => ({
+        protocol: "anthropic-messages",
+        baseURL: "http://strict.local/anthropic",
+        apiKey: "k",
+        model: "claude-sonnet-4-5",
+      }),
+      fetchImpl: (async (_url: any, init: any) => {
+        const body = JSON.parse(String(init.body))
+        sentBodies.push(body)
+        if (mode === "context_400") {
+          return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "prompt is too long" } }), { status: 400 })
+        }
+        if (mode === "other_unknown_400") {
+          return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "unknown field: bogus_param" } }), { status: 400 })
+        }
+        return new Response(okSse, { headers: { "content-type": "text/event-stream" } })
+      }) as typeof fetch,
+    })
+    services.push(adapter)
+
+    const payload = JSON.stringify({
+      instructions: "系统",
+      input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "你好" }] }],
+    })
+    // 1) 普通 invalid_request_error（无 cache_control/unknown field/extra_forbidden）：不重试，直接返回 400
+    const r1 = await fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, { method: "POST", body: payload })
+    expect(r1.status).toBe(400)
+    expect(sentBodies).toHaveLength(1)
+
+    // 2) 非 cache_control 的 unknown field 400：尝试降级重试仍 400，不永久污染 cacheControlUnsupported
+    mode = "other_unknown_400"
+    const r2 = await fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, { method: "POST", body: payload })
+    expect(r2.status).toBe(400)
+    expect(sentBodies).toHaveLength(3)
+
+    // 3) 恢复正常后，仍然保留 cache_control
+    mode = "ok"
+    const r3 = await fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, { method: "POST", body: payload })
+    expect(r3.status).toBe(200)
+    expect(await r3.text()).toContain("response.completed")
+    expect(sentBodies).toHaveLength(4)
+    expect(JSON.stringify(sentBodies[3])).toContain("cache_control")
+  })
+
+  test("tool_result 后追加会话中 developer（<system_update>）不干扰 lastHumanUserIdx 与 missingCurrentTurnThinking", () => {
+    const req = toAnthropicRequest(
+      {
+        input: [
+          { type: "message", role: "user", content: [{ type: "input_text", text: "跑一下" }] },
+          // 无有效签名的 thinking 被剥离，当前轮 assistant tool_use 缺失 thinking
+          { type: "reasoning", encrypted_content: encodeScopedSignature("sig_other", "scope-a"), content: [{ type: "reasoning_text", text: "旧域思考" }] },
+          { type: "function_call", call_id: "c_open", name: "ls", arguments: "{}" },
+          { type: "function_call_output", call_id: "c_open", output: "ok" },
+          { type: "message", role: "developer", content: [{ type: "input_text", text: "动态提醒" }] },
+        ],
+      },
+      { reasoningEffort: "high", reasoningDialect: "anthropic-adaptive", signatureScope: "scope-b" },
+    ).chat
+
+    expect(req.messages).toHaveLength(3)
+    expect(req.messages[2].content.map((b: any) => b.type)).toEqual(["tool_result", "text"])
+    expect(req.messages[2].content[1].text).toBe("<system_update>\n动态提醒\n</system_update>")
+    // 仍识别出当前人类轮次的 tool_use 缺少 thinking，省略 chat.thinking 防 Anthropic 400
+    expect(req.thinking).toBeUndefined()
+    expect(req.output_config).toBeUndefined()
+  })
+})
+
+describe("Issue #3: 跨轮 reasoning_content 清理", () => {
+  test("多轮对话剥离已完成历史轮次的 reasoning_content，仅保留当前活跃轮次工具调用的 reasoning_content", () => {
+    const png = "data:image/png;base64,iVBORw0KGgo="
+    const { chat } = toChatRequest(
+      {
+        model: "deepseek-reasoner",
+        input: [
+          // Turn 1 (已完成历史轮次)
+          { type: "message", role: "user", content: [{ type: "input_text", text: "第一轮问题" }] },
+          { type: "reasoning", content: [{ type: "reasoning_text", text: "第一轮工具前思考" }] },
+          { type: "function_call", call_id: "c1", name: "ls", arguments: "{}" },
+          { type: "function_call_output", call_id: "c1", output: "a.csv" },
+          { type: "reasoning", content: [{ type: "reasoning_text", text: "第一轮总结思考" }] },
+          { type: "message", role: "assistant", content: [{ type: "output_text", text: "第一轮回答" }] },
+          // Turn 2 (当前活跃轮次，含图片工具结果与二次工具调用)
+          { type: "message", role: "user", content: [{ type: "input_text", text: "第二轮问题" }] },
+          { type: "reasoning", content: [{ type: "reasoning_text", text: "第二轮第一次思考" }] },
+          { type: "function_call", call_id: "c2", name: "view_image", arguments: "{}" },
+          { type: "function_call_output", call_id: "c2", output: [{ type: "input_image", image_url: png }] },
+          { type: "reasoning", content: [{ type: "reasoning_text", text: "第二轮第二次思考" }] },
+          { type: "function_call", call_id: "c3", name: "ls", arguments: "{}" },
+          { type: "function_call_output", call_id: "c3", output: "b.csv" },
+        ],
+      },
+      { reasoningEffort: "high", reasoningDialect: "deepseek", imageInput: true },
+    )
+
+    const assistants = chat.messages.filter((m) => m.role === "assistant") as any[]
+    expect(assistants).toHaveLength(4)
+    // Turn 1 tool call & text answer: both stripped
+    expect(assistants[0].tool_calls?.[0]?.id).toBe("c1")
+    expect(assistants[0].reasoning_content).toBeUndefined()
+    expect(assistants[1].content).toBe("第一轮回答")
+    expect(assistants[1].reasoning_content).toBeUndefined()
+    // Turn 2 active tool calls (both before and after synthetic image user msg): both preserved
+    expect(assistants[2].tool_calls?.[0]?.id).toBe("c2")
+    expect(assistants[2].reasoning_content).toBe("第二轮第一次思考")
+    expect(assistants[3].tool_calls?.[0]?.id).toBe("c3")
+    expect(assistants[3].reasoning_content).toBe("第二轮第二次思考")
   })
 })

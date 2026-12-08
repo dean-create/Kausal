@@ -237,6 +237,7 @@ export function ModelsTab({ view, notice, onUpdate }: {
   })
   const [openModelGroups, setOpenModelGroups] = useState<Record<string, boolean>>({})
   const [modelQueries, setModelQueries] = useState<Record<string, string>>({})
+  const [manualOpen, setManualOpen] = useState(false)
 
   const connected = useMemo(
     () => view.providers.filter((p) => p.configured).sort((a, b) => (a.id === view.provider ? -1 : b.id === view.provider ? 1 : curatedProviderOrder(a.id) - curatedProviderOrder(b.id))),
@@ -403,6 +404,20 @@ export function ModelsTab({ view, notice, onUpdate }: {
     }
   }
 
+  const applyFastModel = async (val: string) => {
+    if (busy) return
+    setBusy(true); setLocalMsg(undefined)
+    try {
+      const next = await api.saveSettings({ fastModel: val === "" ? null : val })
+      await refreshHealth()
+      onUpdate(next, { ok: true, text: "已更新辅助模型" })
+    } catch (e) {
+      setLocalMsg({ ok: false, text: (e as Error).message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const groups = connected.map((p) => {
     const entry = catalogs[p.id]
     const listed: ModelRowItem[] = entry?.res?.ok ? (entry.res.models ?? []).map((m) => ({ ...m })) : []
@@ -419,6 +434,12 @@ export function ModelsTab({ view, notice, onUpdate }: {
     }
     return { p, entry, items: listed }
   })
+
+  const currentProviderModels = groups.find((g) => g.p.id === view.provider)?.items ?? []
+  const fastModelValue = view.fastModel === "auto" ? "auto" : (view.fastModel ?? "")
+  const fastModelOptions = fastModelValue && fastModelValue !== "auto" && !currentProviderModels.some((m) => m.id === fastModelValue)
+    ? [{ id: fastModelValue, name: fastModelValue }, ...currentProviderModels]
+    : currentProviderModels
 
   const feedback = localMsg ?? notice
 
@@ -725,35 +746,63 @@ export function ModelsTab({ view, notice, onUpdate }: {
             })}
           </div>
 
-          <details className="group border-t border-line pt-3">
-            <summary className="flex cursor-pointer items-center gap-1 text-xs text-soft hover:text-ink [&::-webkit-details-marker]:hidden">
-              <ChevronRight size={13} className="transition-transform group-open:rotate-90" />{tr(lang, "手动填写模型 ID", "Enter model ID manually")}
-            </summary>
-            <div className="mt-2.5 flex flex-wrap items-end gap-2 rounded-xl border border-line bg-sunk p-3">
-              {connected.length > 1 ? (
-                <div className="w-full sm:w-40">
-                  <label htmlFor="manual-provider" className="mb-1 block text-xs text-soft">归属厂商</label>
-                  <select id="manual-provider" value={manualProvider} onChange={(e) => setManualProvider(e.target.value)}
-                    className="w-full rounded-lg border border-line bg-card px-2.5 py-1.5 text-sm text-ink outline-none focus:border-accent">
-                    {connected.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-card px-3.5 py-2.5">
+            <label htmlFor="fast-model-select" className="text-[13.5px] font-medium text-ink">
+              {tr(lang, "辅助模型", "Fast model")}
+            </label>
+            <select
+              id="fast-model-select"
+              aria-label={tr(lang, "辅助模型", "Fast model")}
+              disabled={busy}
+              value={fastModelValue}
+              onChange={(e) => void applyFastModel(e.target.value)}
+              className="max-w-full rounded-lg border border-line bg-bg px-2.5 py-1 text-xs text-ink outline-none focus:border-accent disabled:opacity-50"
+            >
+              <option value="auto">{tr(lang, "自动（推荐）", "Auto (recommended)")}</option>
+              <option value="">{tr(lang, "跟随主模型", "Follow main model")}</option>
+              {fastModelOptions.map((m) => (
+                <option key={m.id} value={m.id}>{m.name !== m.id ? `${m.name} (${m.id})` : m.id}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="border-t border-line pt-3">
+            <button
+              type="button"
+              aria-expanded={manualOpen}
+              onClick={() => setManualOpen((v) => !v)}
+              className="flex cursor-pointer items-center gap-1 text-xs text-soft hover:text-ink"
+            >
+              <ChevronRight size={13} aria-hidden className={`transition-transform ${manualOpen ? "rotate-90" : ""}`} />
+              <span>{tr(lang, "手动填写模型 ID", "Enter model ID manually")}</span>
+            </button>
+            {manualOpen ? (
+              <div className="mt-2.5 flex flex-wrap items-end gap-2 rounded-xl border border-line bg-sunk p-3">
+                {connected.length > 1 ? (
+                  <div className="w-full sm:w-40">
+                    <label htmlFor="manual-provider" className="mb-1 block text-xs text-soft">归属厂商</label>
+                    <select id="manual-provider" value={manualProvider} onChange={(e) => setManualProvider(e.target.value)}
+                      className="w-full rounded-lg border border-line bg-card px-2.5 py-1.5 text-sm text-ink outline-none focus:border-accent">
+                      {connected.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </div>
+                ) : null}
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="manual-model" className="mb-1 block text-xs text-soft">模型 ID</label>
+                  <input id="manual-model" value={manualModel} onChange={(e) => setManualModel(e.target.value)} placeholder="输入未列出的模型标识"
+                    className="w-full rounded-lg border border-line bg-card px-3 py-1.5 text-sm text-ink outline-none focus:border-accent placeholder:text-mute" />
                 </div>
-              ) : null}
-              <div className="min-w-0 flex-1">
-                <label htmlFor="manual-model" className="mb-1 block text-xs text-soft">模型 ID</label>
-                <input id="manual-model" value={manualModel} onChange={(e) => setManualModel(e.target.value)} placeholder="输入未列出的模型标识"
-                  className="w-full rounded-lg border border-line bg-card px-3 py-1.5 text-sm text-ink outline-none focus:border-accent placeholder:text-mute" />
+                <button type="button" disabled={!manualModel.trim() || busy}
+                  onClick={() => {
+                    const target = connected.find((x) => x.id === manualProvider) ?? connected[0]!
+                    void applyModel(target, { id: manualModel.trim(), name: manualModel.trim(), contextWindow: null, images: null }, true, true)
+                  }}
+                  className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink disabled:opacity-50">
+                  使用此模型
+                </button>
               </div>
-              <button type="button" disabled={!manualModel.trim() || busy}
-                onClick={() => {
-                  const target = connected.find((x) => x.id === manualProvider) ?? connected[0]!
-                  void applyModel(target, { id: manualModel.trim(), name: manualModel.trim(), contextWindow: null, images: null }, true, true)
-                }}
-                className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink disabled:opacity-50">
-                使用此模型
-              </button>
-            </div>
-          </details>
+            ) : null}
+          </div>
         </section>
       ) : null}
     </div>

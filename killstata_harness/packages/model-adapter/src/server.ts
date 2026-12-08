@@ -48,6 +48,10 @@ function extractFallbackMaxTokens(errorText: string, sentCap: number): number | 
   return halved >= 1 && halved < sentCap ? halved : Math.max(1, sentCap - 1)
 }
 
+function isCacheControlError(errorText: string): boolean {
+  return /cache_control|unknown field|extra_forbidden/i.test(errorText)
+}
+
 function notifyProbe(callback: () => unknown) {
   try {
     const result = callback()
@@ -57,6 +61,7 @@ function notifyProbe(callback: () => unknown) {
 
 export function startAdapter(o: AdapterOptions) {
   const doFetch = o.fetchImpl ?? fetch
+  const cacheControlUnsupported = new Set<string>()
   const textOnly = !!o.textOnly, fixedText = typeof o.textOnly === "object" ? o.textOnly.expectedUserText : undefined
   if (typeof o.textOnly === "object" && (typeof fixedText !== "string" || !fixedText || Buffer.byteLength(fixedText) > 256 * 1024)) throw new TypeError("提案文本无效。")
   const targetCurrent = () => {
@@ -88,13 +93,17 @@ export function startAdapter(o: AdapterOptions) {
       if (!body || typeof body !== "object" || Array.isArray(body)) return err(400, "请求体必须是 JSON 对象", "invalid_request")
       const isAnthropic = up.protocol === "anthropic-messages"
       const normalizedScopeBase = (up.baseURL ?? "").trim().replace(/\/+$/, "")
+      const resolvedModel = up.model ?? body?.model ?? ""
+      const cacheControlKey = `${normalizedScopeBase}::${resolvedModel}`
+      const disableCacheControl = isAnthropic && cacheControlUnsupported.has(cacheControlKey)
       const signatureScope = isAnthropic
-        ? createHash("sha256").update(JSON.stringify([normalizedScopeBase, up.model ?? body?.model ?? ""])).digest("hex").slice(0, 16)
+        ? createHash("sha256").update(JSON.stringify([normalizedScopeBase, resolvedModel])).digest("hex").slice(0, 16)
         : undefined
+      const anthropicOpts = { model: up.model, imageInput: up.imageInput, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect, maxOutputTokens: o.accounting ? undefined : up.maxOutputTokens, defaultMaxTokens: o.accounting?.maxOutputTokens, signatureScope }
       let translated
       try {
         translated = isAnthropic
-          ? toAnthropicRequest(body, { model: up.model, imageInput: up.imageInput, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect, maxOutputTokens: o.accounting ? undefined : up.maxOutputTokens, defaultMaxTokens: o.accounting?.maxOutputTokens, signatureScope })
+          ? toAnthropicRequest(body, { ...anthropicOpts, disableCacheControl })
           : toChatRequest(body, { model: up.model, imageInput: up.imageInput, maxTokensField: up.maxTokensField, maxOutputTokens: o.accounting ? undefined : up.maxOutputTokens, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect })
       } catch (e) {
         if (e instanceof AdapterRequestError) return err(400, e.message, "invalid_request")
@@ -132,6 +141,7 @@ export function startAdapter(o: AdapterOptions) {
         } else if (chat[other] !== undefined || !Number.isSafeInteger(chat[field]) || chat[field] <= 0 || chat[field] > cap || chat.stream !== true || chat.stream_options?.include_usage !== true) return err(400, "最终请求参数超出已批准实验范围", "experiment_request_rejected")
       }
       const encoded = JSON.stringify(translated.chat)
+      const sentCacheControl = isAnthropic && !disableCacheControl && encoded.includes('"cache_control"')
       let meta
       try { meta = upstreamRequestMeta(req.headers, up.baseURL, translated.chat, encoded) } catch { return err(400, "模型服务地址无效", "invalid_endpoint") }
       if (!targetCurrent()) return targetChanged()
@@ -207,6 +217,24 @@ export function startAdapter(o: AdapterOptions) {
               })
             } finally { notifyProbe(() => o.probeObserve?.sent({ ...meta }, retryEncoded)) }
             upstream = await retryPending
+          } catch (error) { upstream = error instanceof Error ? error : new Error("上游请求失败") }
+        } else if (sentCacheControl && isCacheControlError(firstText)) {
+          if (!targetCurrent()) {
+            req.signal.removeEventListener("abort", disconnected)
+            try { await terminal({ outcome: "unknown", reason: "target_changed_before_retry" }) } catch { return err(409, "实验预算结算失败，已停止新增实验请求。", "experiment_budget_blocked") }
+            return targetChanged()
+          }
+          const explicitCacheControlErr = /cache_control/i.test(firstText)
+          if (explicitCacheControlErr) cacheControlUnsupported.add(cacheControlKey)
+          const retryTranslated = toAnthropicRequest(body, { ...anthropicOpts, disableCacheControl: true })
+          if (textOnly) {
+            if (fixedText !== undefined) retryTranslated.chat.messages = [{ role: "user", content: [{ type: "text", text: fixedText }] }]
+            for (const k of ["tools", "tool_choice", "parallel_tool_calls", "functions", "function_call"]) delete retryTranslated.chat[k]
+          }
+          const retryEncoded = JSON.stringify(retryTranslated.chat)
+          try {
+            upstream = await fetchWithConnectTimeout(retryEncoded)
+            if (upstream.ok) cacheControlUnsupported.add(cacheControlKey)
           } catch (error) { upstream = error instanceof Error ? error : new Error("上游请求失败") }
         } else {
           upstream = new Response(firstText, { status: upstream.status, statusText: upstream.statusText, headers: upstream.headers })

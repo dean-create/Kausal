@@ -11,7 +11,7 @@ import { listSourceDirFiles } from "./local-files"
 import type { ExecResult } from "./repro"
 import { readWorkspaceSourceDir, type WorkspacePaths } from "./workspaces"
 
-export const MAX_INSPECT_OUTPUT_BYTES = 32 * 1024
+export const MAX_INSPECT_OUTPUT_BYTES = 16 * 1024
 export const MAX_INSPECT_SKILL_FILE_BYTES = 64 * 1024
 export const MAX_INSPECT_SKILL_TEXT_CHARS = 24_000
 export const MAX_INSPECT_SAMPLE_ROWS = 20

@@ -1,13 +1,14 @@
 // research_deliver 的后端校验：模型只能选择输出目录内的真实文件，清单由 Gateway 写入沙箱外。
 import { execFile } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
-import { closeSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs"
+import { chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
 import { finalizeFileMode, SAFE_READ_OPEN_FLAGS, SAFE_WRITE_EXCL_FLAGS, safeFchmodSync, safeRmSync } from "./lib/file-safety"
 import type { Delivery, DeliveryFile, Reproduction, SampleFlow } from "../../../packages/contract/src"
 import { sanitizedPythonEnv } from "./codex-home"
+import { getSharedReadonlyPythonPool } from "./readonly-python-pool"
 import { paths } from "./config"
 import { collectReferencedWorkdirFiles, NOTE, hashInputs, environmentInfo, planReproduction, reproduce, type Exec } from "./repro"
 import { applyRecompute, assessDelivery, buildEvidence, currentMainSpec } from "./ledger"
@@ -42,7 +43,8 @@ export const freeDeliverToolSpec = {
     properties: { title: { type: "string" }, summary: { type: "string" }, files: { type: "array", minItems: 1, maxItems: 100, items: { type: "string" } },
       mainResult: { type: "string", description: "files中明确选择的主结果相对路径；仅定位，不授来源认证" },
       entrypoint: { type: "string", description: "输出目录内的 .py 入口脚本（估计结果交付必填，后端将在干净目录逐字节重跑校验）" }, support: { type: "array", maxItems: 50, items: { type: "string" } },
-      method: methodDeliverSchema } },
+      method: methodDeliverSchema,
+      autoReport: { type: "boolean", description: "可选（默认 false）。设为 true 且重放通过（reproduced）时，自动调用默认候选模型生成标准论文三线表与报告并随响应返回；若出表失败则降级返回 autoReportError，不影响已通过的交付。" } } },
 }
 
 /** 解析输出目录内的相对路径；越界、符号链接、非普通文件一律拒绝。 */
@@ -69,8 +71,34 @@ export function copyOutputSnapshot(w: WorkspacePaths, rel: string, destination: 
     if (!before.isFile() || stamp(before) !== stamp(expected)) changed()
     mkdirSync(path.dirname(destination), { recursive: true })
     const mode = before.mode & 0o777
-    output = openSync(destination, SAFE_WRITE_EXCL_FLAGS, mode)
+    const ficlone = constants.COPYFILE_FICLONE
+    const excl = constants.COPYFILE_EXCL
+    let cloned = false
+    if (before.size >= 64 * 1024 && typeof ficlone === "number" && ficlone > 0 && typeof excl === "number" && excl > 0) {
+      try {
+        copyFileSync(source, destination, ficlone | excl)
+        cloned = true
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code === "EEXIST") throw err
+        // 文件系统不支持 CoW reflink 时透明回退到逐块独占写入。
+      }
+    }
     const buffer = Buffer.alloc(64 * 1024), hash = createHash("sha256"); let size = 0
+    if (cloned) {
+      while (size < before.size) {
+        const n = readSync(input, buffer, 0, Math.min(buffer.length, before.size - size), null)
+        if (!n) break
+        hash.update(buffer.subarray(0, n)); size += n
+      }
+      if (size !== before.size || readSync(input, buffer, 0, 1, null) || stamp(before) !== stamp(fstatSync(input)) || resolveOutput(w, rel) !== source || stamp(before) !== stamp(lstatSync(source))) {
+        try { unlinkSync(destination) } catch {}
+        changed()
+      }
+      if (process.platform !== "win32") chmodSync(destination, mode)
+      finalizeFileMode(destination, mode)
+      return { size, sha256: hash.digest("hex") }
+    }
+    output = openSync(destination, SAFE_WRITE_EXCL_FLAGS, mode)
     while (size < before.size) {
       const n = readSync(input, buffer, 0, Math.min(buffer.length, before.size - size), null)
       if (!n) break
@@ -195,11 +223,89 @@ function computeScriptAuditKey(entryPath: string, supportPaths: string[]): strin
   return h.digest("hex")
 }
 
+type MergedAuditAndScanResult = {
+  audit: { ok: boolean; violations: Array<{ message?: string }> }
+  statspai: { calls: StatspaiCallEntry[]; dynamic: StatspaiDynamicEntry[] }
+}
+const mergedAuditScanCache = new Map<string, MergedAuditAndScanResult>()
+
+async function runAuditAndScanMerged(entryPath: string, supportPaths: string[], cacheKey: string): Promise<MergedAuditAndScanResult | null> {
+  const hit = mergedAuditScanCache.get(cacheKey)
+  if (hit) return hit
+  // 1. 优先复用 POSIX 常驻只读 Python 池
+  const pooled = await getSharedReadonlyPythonPool().call({
+    op: "audit_and_scan",
+    args: { entrypoint: entryPath, support: supportPaths },
+    timeoutMs: 15_000,
+  })
+  if (pooled?.ok && pooled.result && typeof pooled.result === "object") {
+    const r = pooled.result as any
+    if (r.audit && typeof r.audit.ok === "boolean" && r.statspai) {
+      const result: MergedAuditAndScanResult = {
+        audit: { ok: r.audit.ok, violations: Array.isArray(r.audit.violations) ? r.audit.violations : [] },
+        statspai: {
+          calls: Array.isArray(r.statspai.calls) ? r.statspai.calls : [],
+          dynamic: Array.isArray(r.statspai.dynamic) ? r.statspai.dynamic : [],
+        },
+      }
+      if (mergedAuditScanCache.size >= SCRIPT_AUDIT_CACHE_MAX) {
+        const oldest = mergedAuditScanCache.keys().next().value
+        if (oldest !== undefined) mergedAuditScanCache.delete(oldest)
+      }
+      mergedAuditScanCache.set(cacheKey, result)
+      return result
+    }
+  }
+  // 2. 单次合并 CLI audit-and-scan（单次 ast.parse 同时返回审计与 statspai 扫描结果）
+  const cmd = ["-P", "-m", "killstata_econometrics_engine.credibility_checks", "audit-and-scan", "--entrypoint", entryPath]
+  for (const supPath of supportPaths) cmd.push("--support", supPath)
+  try {
+    const res = await execFileAsync(paths.python, cmd, {
+      env: sanitizedPythonEnv(),
+      encoding: "utf8",
+      timeout: 15_000,
+      maxBuffer: 2 * 1024 * 1024,
+    })
+    const parsed = JSON.parse(res.stdout) as any
+    if (parsed?.audit && typeof parsed.audit.ok === "boolean" && parsed?.statspai) {
+      const result: MergedAuditAndScanResult = {
+        audit: { ok: parsed.audit.ok, violations: Array.isArray(parsed.audit.violations) ? parsed.audit.violations : [] },
+        statspai: {
+          calls: Array.isArray(parsed.statspai.calls) ? parsed.statspai.calls : [],
+          dynamic: Array.isArray(parsed.statspai.dynamic) ? parsed.statspai.dynamic : [],
+        },
+      }
+      if (mergedAuditScanCache.size >= SCRIPT_AUDIT_CACHE_MAX) {
+        const oldest = mergedAuditScanCache.keys().next().value
+        if (oldest !== undefined) mergedAuditScanCache.delete(oldest)
+      }
+      mergedAuditScanCache.set(cacheKey, result)
+      return result
+    }
+  } catch {
+    // 兼容旧引擎：回退到独立 audit-script / statspai-calls 子命令
+  }
+  return null
+}
+
 export async function auditScriptStatic(w: WorkspacePaths, plan: NonNullable<ReturnType<typeof planReproduction>>) {
   const entryPath = resolveOutput(w, plan.entry)
   const supportPaths = plan.support.map(sup => resolveOutput(w, sup))
   const cacheKey = computeScriptAuditKey(entryPath, supportPaths)
   if (scriptAuditPassCache.has(cacheKey)) return
+  const merged = await runAuditAndScanMerged(entryPath, supportPaths, cacheKey)
+  if (merged) {
+    if (!merged.audit.ok) {
+      const msgs = merged.audit.violations.map((v) => String(v?.message ?? "")).filter(Boolean)
+      throw new Error(msgs.join(" ") || "入口脚本未通过静态物理硬红线审计（禁止全局吞警告或手敲常量结果）。")
+    }
+    if (scriptAuditPassCache.size >= SCRIPT_AUDIT_CACHE_MAX) {
+      const oldest = scriptAuditPassCache.keys().next().value
+      if (oldest !== undefined) scriptAuditPassCache.delete(oldest)
+    }
+    scriptAuditPassCache.set(cacheKey, true)
+    return
+  }
   const cmd = [paths.python, "-P", "-m", "killstata_econometrics_engine.credibility_checks", "audit-script", "--entrypoint", entryPath]
   for (const supPath of supportPaths) {
     cmd.push("--support", supPath)
@@ -237,6 +343,10 @@ export async function scanStatspaiCalls(w: WorkspacePaths, plan: NonNullable<Ret
   const entryPath = resolveOutput(w, plan.entry)
   const supportPaths = plan.support.map(sup => resolveOutput(w, sup))
   const scriptSha256 = computeScriptAuditKey(entryPath, supportPaths)
+  const merged = await runAuditAndScanMerged(entryPath, supportPaths, scriptSha256)
+  if (merged) {
+    return { calls: merged.statspai.calls, dynamic: merged.statspai.dynamic, scriptSha256 }
+  }
   const cmd = [paths.python, "-P", "-m", "killstata_econometrics_engine.credibility_checks", "statspai-calls", "--entrypoint", entryPath]
   for (const supPath of supportPaths) {
     cmd.push("--support", supPath)

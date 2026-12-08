@@ -6,13 +6,10 @@ from __future__ import annotations
 
 import argparse
 import ast
-from concurrent.futures import ProcessPoolExecutor
-import csv
 import json
 import math
 import os
 from pathlib import Path
-import random
 import re
 import shutil
 import stat
@@ -21,6 +18,59 @@ import sys
 import tempfile
 from typing import Any
 
+from .credibility_l3 import (
+    _mc_bootstrap_worker as _mc_bootstrap_worker,
+    assess_l3 as assess_l3,
+    run_l3_mc as run_l3_mc,
+)
+from .credibility_permute import (
+    MAX_L2_DUCKDB_BYTES as MAX_L2_DUCKDB_BYTES,
+    MAX_L2_INMEMORY_BYTES as MAX_L2_INMEMORY_BYTES,
+    _DATA_EXTS as _DATA_EXTS,
+    _DUCKDB_SHUFFLE_EXTS as _DUCKDB_SHUFFLE_EXTS,
+    _KS_COPY_IGNORE as _KS_COPY_IGNORE,
+    _L2_DUCKDB_STREAM_THRESHOLD_BYTES as _L2_DUCKDB_STREAM_THRESHOLD_BYTES,
+    _copy_inputs_and_code as _copy_inputs_and_code,
+    _delimited_spec_for_resampling as _delimited_spec_for_resampling,
+    _detect_text_encoding as _detect_text_encoding,
+    _duckdb_sql_str as _duckdb_sql_str,
+    _excel_layout_from_meta as _excel_layout_from_meta,
+    _locate_primary_input as _locate_primary_input,
+    _permute_duckdb_csv_inplace as _permute_duckdb_csv_inplace,
+    _permute_duckdb_dta_inplace as _permute_duckdb_dta_inplace,
+    _permute_duckdb_parquet_inplace as _permute_duckdb_parquet_inplace,
+    _permute_input_inplace as _permute_input_inplace,
+    _permute_xlsx_inplace as _permute_xlsx_inplace,
+    _read_temp_meta as _read_temp_meta,
+    _stage_workdir_overlay as _stage_workdir_overlay,
+    _sync_temp_read_meta as _sync_temp_read_meta,
+    _write_spreadsheetml as _write_spreadsheetml,
+    _write_table_like as _write_table_like,
+)
+from .credibility_regex import (
+    _DEC_CHARS as _DEC_CHARS,
+    _HEX_CHARS as _HEX_CHARS,
+    _INLINE_FLAG_RE as _INLINE_FLAG_RE,
+    _NAMED_GROUP_RE as _NAMED_GROUP_RE,
+    _OCT_CHARS as _OCT_CHARS,
+    _QUANT_RE as _QUANT_RE,
+    _SCOPED_FLAG_RE as _SCOPED_FLAG_RE,
+    _consume_regex_escape as _consume_regex_escape,
+    _consume_regex_quantifier as _consume_regex_quantifier,
+    _is_narrow_regex_filter as _is_narrow_regex_filter,
+    _min_regex_literals as _min_regex_literals,
+    _skip_regex_char_class as _skip_regex_char_class,
+    _skip_regex_group as _skip_regex_group,
+    _skip_regex_transparent as _skip_regex_transparent,
+)
+from .credibility_statspai_scan import (
+    _attr_chain as _attr_chain,
+    _func_param_names as _func_param_names,
+    _is_shadowed_by_param as _is_shadowed_by_param,
+    _root_name_node as _root_name_node,
+    _scan_statspai_tree as _scan_statspai_tree,
+    scan_statspai_calls as scan_statspai_calls,
+)
 from .sdk_types import check_result_sanity
 
 _FORGED_KEYS = frozenset({
@@ -38,7 +88,6 @@ _TS_TOKEN_RE = re.compile(
     re.IGNORECASE,
 )
 
-_DATA_EXTS = {".csv", ".tsv", ".xlsx", ".xls", ".parquet", ".pq", ".dta", ".sav", ".zsav"}
 _ENGINE_SRC_DIR = str(Path(__file__).resolve().parents[1])
 
 
@@ -181,13 +230,6 @@ def _verify_smoke_dict(doc: Any) -> list[str]:
 
 _UNSAFE = object()
 _MAX_COMP_ITEMS = 10_000
-_QUANT_RE = re.compile(r"(?:\{\s*(\d*)\s*(?:,\s*(\d*)\s*)?\}|[*+?])[*+?]?")
-_INLINE_FLAG_RE = re.compile(r"\(\?([imsxaLu-]+)\)")
-_SCOPED_FLAG_RE = re.compile(r"\(\?[imsxaLu-]+:")
-_NAMED_GROUP_RE = re.compile(r"\(\?P<[A-Za-z_][A-Za-z0-9_]*>")
-_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
-_OCT_CHARS = frozenset("01234567")
-_DEC_CHARS = frozenset("0123456789")
 
 
 class _ConstArray:
@@ -220,254 +262,6 @@ def _is_hardcoded_smoke_dict(val: Any) -> bool:
         return False
     est = val["estimate"]
     return isinstance(est, (int, float)) and not isinstance(est, bool)
-
-
-def _skip_regex_transparent(pat: str, idx: int, *, verbose: bool = False) -> int:
-    n = len(pat)
-    while idx < n:
-        if pat.startswith("(?#", idx):
-            end = pat.find(")", idx + 3)
-            if end == -1:
-                break
-            idx = end + 1
-            continue
-        if verbose:
-            ch = pat[idx]
-            if ch.isspace():
-                idx += 1
-                continue
-            if ch == "#":
-                nl = pat.find("\n", idx + 1)
-                idx = n if nl == -1 else nl + 1
-                continue
-        break
-    return idx
-
-
-def _consume_regex_quantifier(pat: str, idx: int, *, verbose: bool = False) -> tuple[int, bool]:
-    scan_idx = _skip_regex_transparent(pat, idx, verbose=verbose)
-    m = _QUANT_RE.match(pat, scan_idx)
-    if not m:
-        return idx, False
-    tok = m.group(0)
-    if tok[0] in ("*", "?"):
-        return m.end(), True
-    if tok[0] == "+":
-        return m.end(), False
-    lo_s, hi_s = m.group(1), m.group(2)
-    if not lo_s and not hi_s:
-        return idx, False
-    lo_is_zero = (not lo_s) or (lo_s.strip("0") == "")
-    return m.end(), lo_is_zero
-
-
-def _skip_regex_char_class(pat: str, start: int) -> int | None:
-    idx = start + 1
-    if idx < len(pat) and pat[idx] == "^":
-        idx += 1
-    if idx < len(pat) and pat[idx] == "]":
-        idx += 1
-    while idx < len(pat):
-        if pat[idx] == "\\" and idx + 1 < len(pat):
-            idx += 2
-            continue
-        if pat[idx] == "]":
-            return idx + 1
-        idx += 1
-    return None
-
-
-def _skip_regex_group(pat: str, start: int) -> int | None:
-    idx = start + 1
-    depth = 1
-    while idx < len(pat) and depth > 0:
-        ch = pat[idx]
-        if ch == "\\" and idx + 1 < len(pat):
-            idx += 2
-            continue
-        if ch == "[":
-            next_idx = _skip_regex_char_class(pat, idx)
-            if next_idx is None:
-                return None
-            idx = next_idx
-            continue
-        if ch == "(":
-            if pat.startswith("(?#", idx):
-                end = pat.find(")", idx + 3)
-                if end == -1:
-                    return None
-                idx = end + 1
-                continue
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-        idx += 1
-    return idx if depth == 0 else None
-
-
-def _consume_regex_escape(pat: str, idx: int) -> tuple[int, int] | None:
-    """Parse a Python regex escape starting at ``pat[idx] == '\\\\'``.
-
-    Returns ``(next_idx, atom_lits)`` or ``None`` if the escape is malformed.
-    """
-    n = len(pat)
-    if idx + 1 >= n:
-        return None
-    esc = pat[idx + 1]
-    if esc == "x":
-        if idx + 4 > n or not all(c in _HEX_CHARS for c in pat[idx + 2 : idx + 4]):
-            return None
-        return idx + 4, 1
-    if esc == "u":
-        if idx + 6 > n or not all(c in _HEX_CHARS for c in pat[idx + 2 : idx + 6]):
-            return None
-        return idx + 6, 1
-    if esc == "U":
-        if idx + 10 > n:
-            return None
-        hex_part = pat[idx + 2 : idx + 10]
-        if not all(c in _HEX_CHARS for c in hex_part):
-            return None
-        if int(hex_part, 16) > 0x10FFFF:
-            return None
-        return idx + 10, 1
-    if esc == "N":
-        if idx + 2 >= n or pat[idx + 2] != "{":
-            return None
-        close = pat.find("}", idx + 3)
-        if close == -1 or close == idx + 3:
-            return None
-        return close + 1, 1
-    if esc == "0":
-        end = idx + 2
-        if end < n and pat[end] in _OCT_CHARS:
-            end += 1
-            if end < n and pat[end] in _OCT_CHARS:
-                end += 1
-        return end, 1
-    if esc in "123456789":
-        if idx + 3 < n and pat[idx + 2] in _OCT_CHARS and pat[idx + 3] in _OCT_CHARS:
-            if esc not in "0123":
-                return None
-            return idx + 4, 1
-        if idx + 2 < n and pat[idx + 2] in _DEC_CHARS:
-            return idx + 3, 0
-        return idx + 2, 0
-    atom_lits = 0 if esc in "sSdDwWbBAZnrftv" else 1
-    return idx + 2, atom_lits
-
-
-def _min_regex_literals(
-    pat: str,
-    idx: int = 0,
-    *,
-    in_group: bool = False,
-    verbose: bool = False,
-    depth: int = 0,
-) -> tuple[int, int] | None:
-    if depth > 200:
-        return None
-    branches = [0]
-    while idx < len(pat):
-        ch = pat[idx]
-        if in_group and ch == ")":
-            return min(branches), idx + 1
-        if ch == "|":
-            branches.append(0)
-            idx += 1
-            continue
-        if verbose and ch == "#":
-            nl = pat.find("\n", idx + 1)
-            idx = len(pat) if nl == -1 else nl + 1
-            continue
-        if ch == "\\":
-            parsed_esc = _consume_regex_escape(pat, idx)
-            if parsed_esc is None:
-                return None
-            idx, atom_lits = parsed_esc
-            idx, can_be_zero = _consume_regex_quantifier(pat, idx, verbose=verbose)
-            if not can_be_zero:
-                branches[-1] += atom_lits
-            continue
-        if ch == "[":
-            next_idx = _skip_regex_char_class(pat, idx)
-            if next_idx is None:
-                return None
-            idx, _ = _consume_regex_quantifier(pat, next_idx, verbose=verbose)
-            continue
-        if ch == "(":
-            if pat.startswith("(?#", idx):
-                end = pat.find(")", idx + 3)
-                if end == -1:
-                    return None
-                idx = end + 1
-                continue
-            m_flag = _INLINE_FLAG_RE.match(pat, idx)
-            if m_flag:
-                flags_str = m_flag.group(1)
-                pos_flags, _, neg_flags = flags_str.partition("-")
-                if "x" in pos_flags:
-                    verbose = True
-                elif "x" in neg_flags:
-                    verbose = False
-                idx = m_flag.end()
-                continue
-            inner_start: int | None = None
-            scoped_verbose = verbose
-            if pat.startswith("(?:", idx):
-                inner_start = idx + 3
-            elif (m_scoped := _SCOPED_FLAG_RE.match(pat, idx)):
-                inner_start = m_scoped.end()
-                scoped_flags = m_scoped.group(0)[2:-1]
-                pos_flags, _, neg_flags = scoped_flags.partition("-")
-                if "x" in pos_flags:
-                    scoped_verbose = True
-                elif "x" in neg_flags:
-                    scoped_verbose = False
-            elif (m_named := _NAMED_GROUP_RE.match(pat, idx)):
-                inner_start = m_named.end()
-            elif pat.startswith("(?", idx):
-                end_idx = _skip_regex_group(pat, idx)
-                if end_idx is None:
-                    return None
-                idx, _ = _consume_regex_quantifier(pat, end_idx, verbose=verbose)
-                continue
-            else:
-                inner_start = idx + 1
-            sub = _min_regex_literals(pat, inner_start, in_group=True, verbose=scoped_verbose, depth=depth + 1)
-            if sub is None:
-                return None
-            grp_min, next_idx = sub
-            idx, can_be_zero = _consume_regex_quantifier(pat, next_idx, verbose=verbose)
-            if not can_be_zero:
-                branches[-1] += grp_min
-            continue
-        if ch == ")":
-            return None
-        if ch in ".^$*+?{}":
-            idx += 1
-            continue
-        atom_lits = 0 if ch.isspace() else 1
-        idx += 1
-        idx, can_be_zero = _consume_regex_quantifier(pat, idx, verbose=verbose)
-        if not can_be_zero:
-            branches[-1] += atom_lits
-    if in_group:
-        return None
-    return min(branches), idx
-
-
-def _is_narrow_regex_filter(val: Any) -> bool:
-    if not isinstance(val, str) or len(val) > 100_000:
-        return False
-    try:
-        res = _min_regex_literals(val.strip())
-    except Exception:
-        return False
-    if res is None:
-        return False
-    min_lits, _ = res
-    return min_lits >= 2
 
 
 def _is_broad_exception_category(node: ast.AST | None) -> bool:
@@ -2445,397 +2239,6 @@ def audit_scripts(files: list[Path]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _locate_primary_input(
-    inputs_dir: Path,
-    sample_flow: dict[str, Any] | None,
-    entrypoint: Path,
-    source_dir: Path | None = None,
-) -> Path | None:
-    candidates = [
-        p for p in sorted(inputs_dir.iterdir())
-        if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in _DATA_EXTS
-    ]
-    if not candidates and source_dir is not None and source_dir.is_dir():
-        flow_name = Path(sample_flow["name"]).name if sample_flow and isinstance(sample_flow.get("name"), str) else None
-        try:
-            code = entrypoint.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            code = ""
-        src_candidates: list[Path] = []
-        for root_str, dirnames, filenames in os.walk(source_dir, followlinks=False):
-            rel_root = Path(root_str).relative_to(source_dir)
-            if len(rel_root.parts) >= 3:
-                dirnames[:] = []
-            dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and not (Path(root_str) / d).is_symlink())
-            for fname in sorted(filenames):
-                if fname.startswith("."):
-                    continue
-                p = Path(root_str) / fname
-                if p.is_symlink() or p.suffix.lower() not in _DATA_EXTS:
-                    continue
-                rel_posix = p.relative_to(source_dir).as_posix()
-                if (flow_name and fname == flow_name) or f"../workdir/{rel_posix}" in code or f"workdir/{rel_posix}" in code or (code and fname in code):
-                    src_candidates.append(p)
-        if not src_candidates:
-            return None
-        if len(src_candidates) == 1:
-            return src_candidates[0]
-        if flow_name:
-            for c in src_candidates:
-                if c.name == flow_name:
-                    return c
-        return src_candidates[0]
-    if not candidates:
-        return None
-    if len(candidates) == 1:
-        return candidates[0]
-    if sample_flow and isinstance(sample_flow.get("name"), str):
-        flow_name = Path(sample_flow["name"]).name
-        for c in candidates:
-            if c.name == flow_name:
-                return c
-    try:
-        code = entrypoint.read_text(encoding="utf-8", errors="replace")
-        mentioned = [c for c in candidates if c.name in code]
-        if len(mentioned) == 1:
-            return mentioned[0]
-    except OSError:
-        pass
-    return candidates[0]
-
-
-def _read_temp_meta(target: Path) -> dict[str, Any] | None:
-    meta_path = target.parent / ".ks-meta" / f"{target.name}.read.json"
-    if not meta_path.is_file():
-        return None
-    try:
-        loaded = json.loads(meta_path.read_text(encoding="utf-8"))
-        return loaded if isinstance(loaded, dict) else None
-    except (OSError, UnicodeDecodeError, ValueError):
-        return None
-
-
-def _excel_layout_from_meta(target: Path) -> tuple[str, int, int | None, int]:
-    meta = _read_temp_meta(target)
-    chosen_sheet = "Sheet1"
-    if meta is not None and isinstance(meta.get("sheet"), str) and meta["sheet"].strip():
-        chosen_sheet = meta["sheet"].strip()
-    elif target.suffix.lower() == ".xlsx" and target.exists() and target.stat().st_size > 0:
-        try:
-            import openpyxl
-
-            wb = openpyxl.load_workbook(target, read_only=True)
-            try:
-                if len(wb.sheetnames) == 1:
-                    chosen_sheet = wb.sheetnames[0]
-            finally:
-                wb.close()
-        except Exception:
-            chosen_sheet = "Sheet1"
-
-    raw_hr = meta.get("headerRows") if meta is not None else None
-    header_rows = max(0, int(raw_hr)) if raw_hr is not None else 1
-
-    if header_rows == 0:
-        name_row: int | None = None
-    elif meta is not None and meta.get("nameRow") is not None:
-        name_row = max(1, min(header_rows, int(meta["nameRow"])))
-    else:
-        name_row = 1
-
-    raw_fr = meta.get("footerRows") if meta is not None else None
-    footer_rows = max(0, int(raw_fr)) if raw_fr is not None else 0
-    return chosen_sheet, header_rows, name_row, footer_rows
-
-
-def _delimited_spec_for_resampling(path: Path) -> tuple[str, str]:
-    from .tables import _python_codec
-
-    meta = _read_temp_meta(path)
-    enc: str | None = None
-    if meta is not None and isinstance(meta.get("encoding"), str) and meta["encoding"].strip():
-        enc = _python_codec(meta["encoding"].strip().lower())
-    if not enc:
-        enc = _detect_text_encoding(path)
-
-    ext = path.suffix.lower()
-    if ext == ".tsv":
-        return enc, "\t"
-
-    delim = ","
-    try:
-        with open(path, "r", encoding=enc, errors="replace") as fh:
-            sample_lines = [fh.readline() for _ in range(20)]
-        sample = "".join(line for line in sample_lines if line)
-        if sample.strip():
-            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
-            if dialect.delimiter in (",", ";", "\t", "|"):
-                delim = dialect.delimiter
-    except (OSError, csv.Error, UnicodeDecodeError):
-        delim = ","
-    return enc, delim
-
-
-def _write_spreadsheetml(
-    df: Any,
-    dest: Path,
-    sheet_name: str = "Sheet1",
-    *,
-    header_rows: int = 1,
-    name_row: int | None = 1,
-    footer_rows: int = 0,
-) -> None:
-    import datetime as _dt
-    import numbers
-    from xml.sax.saxutils import escape
-    import numpy as np
-    import pandas as pd
-
-    safe_sheet = escape(str(sheet_name or "Sheet1")[:31], {'"': "&quot;", "'": "&apos;"})
-    hr = max(0, int(header_rows))
-    fr = max(0, int(footer_rows))
-    parts = [
-        '<?xml version="1.0" encoding="UTF-8"?>\n',
-        '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
-        f'<Worksheet ss:Name="{safe_sheet}"><Table>',
-    ]
-    if hr > 0:
-        col_row = name_row if (name_row is not None and 1 <= int(name_row) <= hr) else 1
-        for r_num in range(1, hr + 1):
-            if r_num == col_row:
-                parts.append("<Row>")
-                for col in df.columns:
-                    parts.append(f'<Cell><Data ss:Type="String">{escape(str(col))}</Data></Cell>')
-                parts.append("</Row>")
-            else:
-                parts.append("<Row><Cell/></Row>")
-    for row in df.itertuples(index=False, name=None):
-        parts.append("<Row>")
-        for val in row:
-            if val is None:
-                parts.append("<Cell/>")
-            elif isinstance(val, (bool, np.bool_)):
-                parts.append(f'<Cell><Data ss:Type="Boolean">{1 if val else 0}</Data></Cell>')
-            elif isinstance(val, (int, np.integer)):
-                parts.append(f'<Cell><Data ss:Type="Number">{int(val)}</Data></Cell>')
-            elif isinstance(val, (float, np.floating, numbers.Real)):
-                fval = float(val)
-                if math.isfinite(fval):
-                    parts.append(f'<Cell><Data ss:Type="Number">{repr(fval)}</Data></Cell>')
-                else:
-                    parts.append("<Cell/>")
-            else:
-                is_na = False
-                try:
-                    na_check = pd.isna(val)
-                    if isinstance(na_check, (bool, np.bool_)):
-                        is_na = bool(na_check)
-                except (TypeError, ValueError):
-                    is_na = False
-                if is_na:
-                    parts.append("<Cell/>")
-                elif isinstance(val, (_dt.datetime, _dt.date)):
-                    parts.append(f'<Cell><Data ss:Type="DateTime">{escape(val.isoformat())}</Data></Cell>')
-                else:
-                    parts.append(f'<Cell><Data ss:Type="String">{escape(str(val))}</Data></Cell>')
-        parts.append("</Row>")
-    for _ in range(fr):
-        parts.append('<Row><Cell><Data ss:Type="String">footer</Data></Cell></Row>')
-    parts.append("</Table></Worksheet></Workbook>")
-    dest.write_text("".join(parts), encoding="utf-8")
-
-
-def _sync_temp_read_meta(target: Path, *, encoding: str | None = None) -> None:
-    import hashlib
-
-    meta_path = target.parent / ".ks-meta" / f"{target.name}.read.json"
-    if not meta_path.is_file():
-        return
-    try:
-        loaded = json.loads(meta_path.read_text(encoding="utf-8"))
-        if not isinstance(loaded, dict):
-            return
-        if encoding is not None and isinstance(loaded.get("encoding"), str) and loaded["encoding"].strip():
-            loaded["encoding"] = encoding
-        h = hashlib.sha256()
-        with open(target, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 20), b""):
-                h.update(chunk)
-        loaded["sha256"] = h.hexdigest()
-        loaded["size"] = target.stat().st_size
-        meta_path.write_text(json.dumps(loaded, ensure_ascii=False), encoding="utf-8")
-    except (OSError, UnicodeDecodeError, ValueError):
-        pass
-
-
-def _write_table_like(df: Any, dest: Path) -> None:
-    ext = dest.suffix.lower()
-    if ext == ".csv":
-        df.to_csv(dest, index=False, encoding="utf-8")
-        _sync_temp_read_meta(dest, encoding="utf-8")
-    elif ext == ".tsv":
-        df.to_csv(dest, index=False, sep="\t", encoding="utf-8")
-        _sync_temp_read_meta(dest, encoding="utf-8")
-    elif ext in (".parquet", ".pq"):
-        df.to_parquet(dest, index=False)
-        _sync_temp_read_meta(dest)
-    elif ext == ".xlsx":
-        import pandas as pd
-
-        chosen_sheet, header_rows, name_row, footer_rows = _excel_layout_from_meta(dest)
-        writer_kwargs: dict[str, Any] = {"engine": "openpyxl"}
-        if dest.exists() and dest.stat().st_size > 0:
-            writer_kwargs["mode"] = "a"
-            writer_kwargs["if_sheet_exists"] = "replace"
-        else:
-            writer_kwargs["mode"] = "w"
-        with pd.ExcelWriter(dest, **writer_kwargs) as writer:
-            df.to_excel(writer, sheet_name=chosen_sheet, index=False, header=False, startrow=header_rows)
-            ws = writer.sheets[chosen_sheet]
-            if header_rows > 0:
-                col_row = name_row if (name_row is not None and 1 <= name_row <= header_rows) else 1
-                for c_idx, col_name in enumerate(df.columns, start=1):
-                    cell_val = None if col_name is None or col_name is pd.NA else str(col_name)
-                    ws.cell(row=col_row, column=c_idx, value=cell_val)
-            if footer_rows > 0:
-                base_footer_row = header_rows + len(df) + 1
-                for f_idx in range(footer_rows):
-                    ws.cell(row=base_footer_row + f_idx, column=1, value="footer")
-        _sync_temp_read_meta(dest)
-    elif ext == ".xls":
-        chosen_sheet, header_rows, name_row, footer_rows = _excel_layout_from_meta(dest)
-        _write_spreadsheetml(
-            df,
-            dest,
-            sheet_name=chosen_sheet,
-            header_rows=header_rows,
-            name_row=name_row,
-            footer_rows=footer_rows,
-        )
-        _sync_temp_read_meta(dest)
-    elif ext == ".dta":
-        try:
-            import pyreadstat
-            pyreadstat.write_dta(df, str(dest))
-        except Exception:
-            df.to_stata(dest, write_index=False, version=118)
-        _sync_temp_read_meta(dest, encoding="utf-8")
-    elif ext in (".sav", ".zsav"):
-        import pyreadstat
-        pyreadstat.write_sav(df, str(dest), compress=(ext == ".zsav"))
-        _sync_temp_read_meta(dest, encoding="utf-8")
-    else:
-        raise ValueError(f"Unsupported input format for resampling: {ext}")
-
-
-def _detect_text_encoding(path: Path) -> str:
-    raw = path.read_bytes()
-    if raw.startswith(b"\xef\xbb\xbf"):
-        return "utf-8-sig"
-    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return "utf-16"
-    for enc in ("utf-8", "gbk", "gb18030", "big5"):
-        try:
-            raw.decode(enc, errors="strict")
-            return enc
-        except UnicodeDecodeError:
-            continue
-    try:
-        from charset_normalizer import from_bytes
-        best = from_bytes(raw).best()
-        if best is not None and best.encoding:
-            return best.encoding
-    except Exception:
-        pass
-    return "latin-1"
-
-
-def _permute_xlsx_inplace(target: Path, rng: random.Random) -> None:
-    import openpyxl
-    from openpyxl.cell.cell import MergedCell
-
-    meta = _read_temp_meta(target) or {}
-
-    wb_val = openpyxl.load_workbook(target, data_only=True)
-    wb_out = openpyxl.load_workbook(target, data_only=False)
-    try:
-        for ws_out in wb_out.worksheets:
-            ws_val = wb_val[ws_out.title]
-            rows = [list(r) for r in ws_val.iter_rows(values_only=True)]
-            while rows and all(v is None for v in rows[-1]):
-                rows.pop()
-            use_meta = bool(meta) and (meta.get("sheet") is None or meta.get("sheet") == ws_out.title)
-            raw_hr = meta.get("headerRows") if use_meta else None
-            raw_fr = meta.get("footerRows") if use_meta else None
-            header_rows = int(raw_hr) if raw_hr is not None else 1
-            footer_rows = int(raw_fr) if raw_fr is not None else 0
-            start = max(0, header_rows)
-            end = len(rows) - max(0, footer_rows)
-            if end - start <= 1:
-                continue
-            for rng_obj in list(ws_out.merged_cells.ranges):
-                if rng_obj.max_row >= start + 1 and rng_obj.min_row <= end:
-                    ws_out.unmerge_cells(str(rng_obj))
-            body = rows[start:end]
-            rng.shuffle(body)
-            for offset, row_vals in enumerate(body):
-                excel_row = start + 1 + offset
-                for c_idx, val in enumerate(row_vals, start=1):
-                    cell = ws_out.cell(row=excel_row, column=c_idx)
-                    if isinstance(cell, MergedCell):
-                        continue
-                    cell.value = val
-    finally:
-        wb_val.close()
-    try:
-        wb_out.save(target)
-    finally:
-        wb_out.close()
-
-
-def _permute_input_inplace(target: Path, seed: int = 20261201) -> None:
-    ext = target.suffix.lower()
-    rng = random.Random(seed)
-    if ext in (".csv", ".tsv"):
-        meta = _read_temp_meta(target) or {}
-        enc, delim = _delimited_spec_for_resampling(target)
-        with open(target, "r", encoding=enc, newline="") as fh:
-            rows = list(csv.reader(fh, delimiter=delim))
-        raw_hr = meta.get("headerRows")
-        raw_fr = meta.get("footerRows")
-        header_rows = max(0, int(raw_hr)) if raw_hr is not None else 1
-        footer_rows = max(0, int(raw_fr)) if raw_fr is not None else 0
-        end = len(rows) - footer_rows
-        if end - header_rows <= 1:
-            return
-        head = rows[:header_rows]
-        body = rows[header_rows:end]
-        tail = rows[end:]
-        rng.shuffle(body)
-        with open(target, "w", encoding=enc, newline="") as fh:
-            writer = csv.writer(fh, delimiter=delim, lineterminator="\n")
-            writer.writerows(head)
-            writer.writerows(body)
-            writer.writerows(tail)
-        _sync_temp_read_meta(target)
-        return
-
-    if ext == ".xlsx":
-        _permute_xlsx_inplace(target, rng)
-        _sync_temp_read_meta(target)
-        return
-
-    from .tables import read_table
-
-    df = read_table(target, cache=False, verbose=False)
-    if len(df) <= 1:
-        return
-    indices = list(range(len(df)))
-    rng.shuffle(indices)
-    shuffled = df.iloc[indices].reset_index(drop=True)
-    _write_table_like(shuffled, target)
-
-
 def _is_time_series_estimator(
     doc: dict[str, Any],
     declared_library: str | None,
@@ -2921,67 +2324,6 @@ def _chmod_writable_tree(root: Path) -> None:
             pass
 
 
-def _stage_workdir_overlay(
-    source_dir: Path,
-    temp_root: Path,
-    copy_target_rel: Path | None = None,
-) -> Path:
-    temp_workdir = temp_root / "workdir"
-    if copy_target_rel is None:
-        os.symlink(source_dir, temp_workdir, target_is_directory=True)
-        return temp_workdir
-    temp_workdir.mkdir(parents=True, exist_ok=True)
-    parts = copy_target_rel.parts
-    src_cur = source_dir
-    dst_cur = temp_workdir
-    for idx, part in enumerate(parts):
-        for entry in src_cur.iterdir():
-            if entry.name == part or entry.name.startswith("."):
-                continue
-            dst_entry = dst_cur / entry.name
-            if not dst_entry.exists() and not dst_entry.is_symlink():
-                os.symlink(entry, dst_entry, target_is_directory=entry.is_dir())
-        src_next = src_cur / part
-        dst_next = dst_cur / part
-        if idx < len(parts) - 1:
-            dst_next.mkdir(parents=True, exist_ok=True)
-            src_cur = src_next
-            dst_cur = dst_next
-        else:
-            shutil.copy2(src_next, dst_next)
-            try:
-                os.chmod(dst_next, 0o600)
-            except OSError:
-                pass
-    return temp_workdir
-
-
-def _copy_inputs_and_code(
-    *,
-    inputs_dir: Path,
-    entrypoint_path: Path,
-    support_paths: list[Path],
-    outputs_root_src: Path,
-    temp_root: Path,
-    source_dir: Path | None = None,
-    workdir_copy_rel: Path | None = None,
-) -> tuple[Path, Path, str]:
-    temp_inputs = temp_root / "inputs"
-    temp_outputs = temp_root / "outputs"
-    shutil.copytree(inputs_dir, temp_inputs, symlinks=False)
-    _chmod_writable_tree(temp_inputs)
-    if source_dir is not None and source_dir.is_dir():
-        _stage_workdir_overlay(source_dir, temp_root, copy_target_rel=workdir_copy_rel)
-    temp_outputs.mkdir(parents=True, exist_ok=True)
-    entry_rel = entrypoint_path.relative_to(outputs_root_src)
-    for code_path in [entrypoint_path, *support_paths]:
-        rel = code_path.relative_to(outputs_root_src)
-        dest = temp_outputs / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(code_path, dest)
-    return temp_inputs, temp_outputs, str(entry_rel)
-
-
 def assess_l2(req: dict[str, Any]) -> dict[str, Any]:
     main_result_path = Path(req["mainResultPath"])
     sample_flow_path = Path(req["sampleFlowPath"]) if req.get("sampleFlowPath") else None
@@ -3064,7 +2406,10 @@ def assess_l2(req: dict[str, Any]) -> dict[str, Any]:
             "reason": "no_primary_tabular_input",
         }
 
-    if primary_src.stat().st_size > 64 * 1024 * 1024:
+    primary_ext = primary_src.suffix.lower()
+    max_l2_bytes = MAX_L2_DUCKDB_BYTES if primary_ext in _DUCKDB_SHUFFLE_EXTS else MAX_L2_INMEMORY_BYTES
+    if primary_src.stat().st_size > max_l2_bytes:
+        limit_label = "500mb" if primary_ext in _DUCKDB_SHUFFLE_EXTS else "64mb"
         return {
             "sanityPassed": True,
             "issues": [],
@@ -3073,7 +2418,7 @@ def assess_l2(req: dict[str, Any]) -> dict[str, Any]:
             "library": lib_name,
             "libraryVersion": lib_ver_str,
             "maxAbsDiff": None,
-            "reason": "primary_input_exceeds_64mb",
+            "reason": f"primary_input_exceeds_{limit_label}",
         }
 
     primary_in_source = False
@@ -3097,6 +2442,7 @@ def assess_l2(req: dict[str, Any]) -> dict[str, Any]:
             temp_root=tmp_dir,
             source_dir=source_dir,
             workdir_copy_rel=primary_rel if primary_in_source else None,
+            resample_rel=None if primary_in_source else primary_rel,
         )
         perm_target = (tmp_dir / "workdir" / primary_rel) if primary_in_source else (temp_inputs / primary_rel)
         _permute_input_inplace(perm_target, seed=20261201)
@@ -3226,335 +2572,9 @@ def assess_l2(req: dict[str, Any]) -> dict[str, Any]:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-def assess_l3(req: dict[str, Any]) -> dict[str, Any]:
-    main_result_path = Path(req["mainResultPath"])
-    sample_flow_path = Path(req["sampleFlowPath"]) if req.get("sampleFlowPath") else None
-    validation_paths = req.get("validationPaths") or []
-    entrypoint_path = Path(req["entrypointPath"]) if req.get("entrypointPath") else None
-    support_paths = [Path(p) for p in req.get("supportPaths") or []]
-
-    try:
-        doc = _strip_forged(_read_strict_json(main_result_path))
-    except (OSError, UnicodeDecodeError, ValueError) as error:
-        return {
-            "passed": False,
-            "converged": False,
-            "sanityPassed": False,
-            "smokeCheckPassed": False,
-            "issues": [f"主结果文件无效：{error}"],
-        }
-
-    max_rows: int | None = None
-    if sample_flow_path and sample_flow_path.exists():
-        try:
-            flow = _read_strict_json(sample_flow_path)
-            if type(flow.get("finalRows")) is int:
-                max_rows = flow["finalRows"]
-        except (OSError, UnicodeDecodeError, ValueError):
-            pass
-
-    converged = doc.get("converged") is True
-    sanity_ok, issues = _sanity_from_doc(doc, max_rows=max_rows)
-    if not converged:
-        issues.append("L3 手写估计量必须明确声明 converged=True")
-
-    ast_failed = False
-    if entrypoint_path is not None:
-        audit_res = audit_scripts([entrypoint_path, *support_paths])
-        if not audit_res.get("ok"):
-            ast_failed = True
-            for v in audit_res.get("violations") or []:
-                msg = v.get("message")
-                if isinstance(msg, str) and msg:
-                    issues.append(msg)
-
-    smoke_payload = None
-    extra = doc.get("extra")
-    if isinstance(extra, dict) and "smoke_check" in extra:
-        smoke_payload = extra["smoke_check"]
-    elif "smoke_check" in doc:
-        smoke_payload = doc["smoke_check"]
-    else:
-        for item in validation_paths:
-            if isinstance(item, dict) and item.get("kind") == "smoke" and isinstance(item.get("path"), str):
-                try:
-                    smoke_payload = _read_strict_json(Path(item["path"]))
-                except (OSError, UnicodeDecodeError, ValueError) as error:
-                    issues.append(f"smoke 验证文件无法读取：{error}")
-                break
-
-    smoke_ok = False
-    if ast_failed:
-        smoke_ok = False
-    elif smoke_payload is not None:
-        smoke_issues = _verify_smoke_dict(smoke_payload)
-        if smoke_issues:
-            issues.extend(smoke_issues)
-        else:
-            smoke_ok = True
-    else:
-        # Legacy recovery + crosscheck support
-        has_recovery = any(isinstance(v, dict) and v.get("kind") == "recovery" for v in validation_paths)
-        has_crosscheck = any(isinstance(v, dict) and v.get("kind") == "crosscheck" for v in validation_paths)
-        if has_recovery and has_crosscheck:
-            smoke_ok = True
-        else:
-            issues.append("L3 手写估计量缺少有效的 smoke_check 合成真值冒烟结果")
-
-    passed = converged and sanity_ok and smoke_ok and not ast_failed and len(issues) == 0
-    return {
-        "passed": passed,
-        "converged": converged,
-        "sanityPassed": sanity_ok,
-        "smokeCheckPassed": smoke_ok,
-        "issues": issues,
-    }
-
-
-def _mc_bootstrap_worker(task: dict[str, Any]) -> tuple[bool, float | None, bool]:
-    rep = int(task["rep"])
-    work_dir = Path(task["workDir"])
-    inputs_dir = Path(task["inputsDir"])
-    outputs_root_src = Path(task["outputsDir"])
-    entrypoint_path = Path(task["entrypointPath"])
-    support_paths = [Path(p) for p in task["supportPaths"]]
-    primary_rel = Path(task["primaryRel"])
-    primary_in_source = bool(task.get("primaryInSource"))
-    source_dir = Path(task["sourceDir"]) if task.get("sourceDir") else None
-    result_rel = Path(task["resultRel"])
-    pydeps_dir = task.get("pydepsDir")
-    csv_header: list[str] | None = task.get("csvHeader")
-    csv_rows: list[list[str]] | None = task.get("csvRows")
-    csv_delim: str = task.get("csvDelim", ",")
-    csv_enc: str = task.get("csvEnc", "utf-8")
-    primary_term: str = task["primaryTerm"]
-
-    tmp_dir = Path(tempfile.mkdtemp(prefix=f"l3-mc-{rep}-", dir=str(work_dir)))
-    try:
-        temp_inputs, temp_outputs, entry_rel = _copy_inputs_and_code(
-            inputs_dir=inputs_dir,
-            entrypoint_path=entrypoint_path,
-            support_paths=support_paths,
-            outputs_root_src=outputs_root_src,
-            temp_root=tmp_dir,
-            source_dir=source_dir,
-            workdir_copy_rel=primary_rel if primary_in_source else None,
-        )
-        rng = random.Random(20261201 + rep)
-        boot_target = (tmp_dir / "workdir" / primary_rel) if primary_in_source else (temp_inputs / primary_rel)
-        if csv_header is not None and csv_rows is not None:
-            n = len(csv_rows)
-            sampled = [csv_rows[rng.randrange(n)] for _ in range(n)]
-            with open(boot_target, "w", encoding=csv_enc, newline="") as fh:
-                writer = csv.writer(fh, delimiter=csv_delim, lineterminator="\n")
-                writer.writerow(csv_header)
-                writer.writerows(sampled)
-            _sync_temp_read_meta(boot_target)
-        else:
-            from .tables import read_table
-            df = read_table(boot_target, cache=False, verbose=False)
-            n = len(df)
-            if n <= 0:
-                return False, None, False
-            idx = [rng.randrange(n) for _ in range(n)]
-            _write_table_like(df.iloc[idx].reset_index(drop=True), boot_target)
-        _chmod_readonly_tree(temp_inputs)
-        if primary_in_source:
-            try:
-                os.chmod(boot_target, 0o444)
-            except OSError:
-                pass
-
-        proc = subprocess.run(
-            [sys.executable, entry_rel],
-            cwd=str(temp_outputs),
-            env=_build_sandbox_env(pydeps_dir),
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
-        if proc.returncode != 0:
-            return False, None, False
-        out_path = temp_outputs / result_rel
-        if not out_path.exists():
-            return False, None, False
-        doc = _read_strict_json(out_path)
-        conv = doc.get("converged", True) is True
-        coefs = doc.get("coefficients") or {}
-        names = coefs.get("names") or []
-        ests = coefs.get("estimate") or []
-        if primary_term not in names:
-            return False, None, conv
-        est_val = ests[names.index(primary_term)]
-        if isinstance(est_val, bool) or not isinstance(est_val, (int, float)) or not math.isfinite(float(est_val)):
-            return False, None, conv
-        return True, float(est_val), conv
-    except Exception:
-        return False, None, False
-    finally:
-        _chmod_writable_tree(tmp_dir)
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-
-
-def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
-    reps = req.get("reps", 50)
-    if isinstance(reps, bool) or type(reps) is not int or not (50 <= reps <= 500):
-        raise ValueError("reps 必须是 50 到 500 之间的整数")
-
-    main_result_path = Path(req["mainResultPath"])
-    sample_flow_path = Path(req["sampleFlowPath"]) if req.get("sampleFlowPath") else None
-    entrypoint_path = Path(req["entrypointPath"])
-    support_paths = [str(Path(p)) for p in req.get("supportPaths") or []]
-    inputs_dir = Path(req["inputsDir"])
-    source_dir = Path(req["sourceDir"]) if req.get("sourceDir") else None
-    outputs_root_src = Path(req["outputsDir"])
-    work_dir = Path(req["workDir"])
-    pydeps_dir = req.get("pydepsDir")
-    primary_override = Path(req["primaryInputPath"]) if req.get("primaryInputPath") else None
-
-    orig_doc = _strip_forged(_read_strict_json(main_result_path))
-    orig_coefs = orig_doc["coefficients"]
-    primary_term = str(orig_coefs["names"][0])
-    est_orig = float(orig_coefs["estimate"][0])
-    se_list = orig_coefs.get("std_error") or [None]
-    se_orig = float(se_list[0]) if se_list[0] is not None else None
-
-    flow_doc = _read_strict_json(sample_flow_path) if sample_flow_path and sample_flow_path.exists() else None
-    primary_src = primary_override if primary_override and primary_override.exists() else _locate_primary_input(inputs_dir, flow_doc, entrypoint_path, source_dir=source_dir)
-    if primary_src is None:
-        raise ValueError("找不到可用于蒙特卡洛自举重采样的主输入数据文件")
-
-    primary_in_source = False
-    try:
-        primary_rel = str(primary_src.relative_to(inputs_dir))
-    except ValueError:
-        if source_dir is not None:
-            primary_rel = str(primary_src.relative_to(source_dir))
-            primary_in_source = True
-        else:
-            raise
-    result_rel = str(main_result_path.relative_to(outputs_root_src))
-    csv_header: list[str] | None = None
-    csv_rows: list[list[str]] | None = None
-    csv_delim = ","
-    csv_enc = "utf-8"
-    if primary_src.suffix.lower() in (".csv", ".tsv"):
-        csv_enc, csv_delim = _delimited_spec_for_resampling(primary_src)
-        with open(primary_src, "r", encoding=csv_enc, newline="") as fh:
-            all_rows = list(csv.reader(fh, delimiter=csv_delim))
-        if len(all_rows) < 3:
-            raise ValueError("主输入样本行数过少，无法执行蒙特卡洛自举")
-        csv_header = all_rows[0]
-        csv_rows = all_rows[1:]
-
-    work_dir.mkdir(parents=True, exist_ok=True)
-    job_dir = Path(tempfile.mkdtemp(prefix="l3-mc-job-", dir=str(work_dir)))
-    try:
-        tasks = [
-            {
-                "rep": r,
-                "workDir": str(job_dir),
-                "inputsDir": str(inputs_dir),
-                "sourceDir": str(source_dir) if source_dir is not None else None,
-                "outputsDir": str(outputs_root_src),
-                "entrypointPath": str(entrypoint_path),
-                "supportPaths": support_paths,
-                "primaryRel": primary_rel,
-                "primaryInSource": primary_in_source,
-                "resultRel": result_rel,
-                "pydepsDir": pydeps_dir,
-                "csvHeader": csv_header,
-                "csvRows": csv_rows,
-                "csvDelim": csv_delim,
-                "csvEnc": csv_enc,
-                "primaryTerm": primary_term,
-            }
-            for r in range(reps)
-        ]
-        workers = min(4, os.cpu_count() or 2)
-        with ProcessPoolExecutor(max_workers=workers) as pool:
-            results = list(pool.map(_mc_bootstrap_worker, tasks))
-    finally:
-        shutil.rmtree(job_dir, ignore_errors=True)
-
-    ests = [val for ok, val, conv in results if ok and val is not None and conv]
-    converged_count = sum(1 for ok, _, conv in results if ok and conv)
-    converged_rate = converged_count / reps
-    if len(ests) < max(1, int(0.95 * reps)):
-        return {
-            "mcStatus": "failed",
-            "mcReps": reps,
-            "mcSummary": f"Bootstrap MC ({reps} reps) 收敛率不足 ({converged_count}/{reps})",
-            "meanEstimate": None,
-            "sd": None,
-            "bias": None,
-            "convergedRate": converged_rate,
-        }
-
-    mean_est = math.fsum(ests) / len(ests)
-    sd = math.sqrt(math.fsum((x - mean_est) ** 2 for x in ests) / (len(ests) - 1))
-    bias = mean_est - est_orig
-    se_bound = (3.0 * se_orig) if se_orig is not None else 0.0
-    tol = max(se_bound, 0.15 * abs(est_orig), 0.05)
-    passed = math.isfinite(mean_est) and math.isfinite(sd) and converged_rate >= 0.95 and abs(bias) <= tol
-    summary = (
-        f"Bootstrap MC ({reps} reps): term={primary_term}, mean={mean_est:.4f}, "
-        f"sd={sd:.4f}, bias={bias:+.4f}, converged={converged_count}/{reps}"
-    )
-    return {
-        "mcStatus": "passed" if passed else "failed",
-        "mcReps": reps,
-        "mcSummary": summary,
-        "meanEstimate": mean_est,
-        "sd": sd,
-        "bias": bias,
-        "convergedRate": converged_rate,
-    }
-
-
-def _attr_chain(node: ast.AST) -> list[str] | None:
-    parts: list[str] = []
-    cur: ast.AST = node
-    while isinstance(cur, ast.Attribute):
-        parts.append(cur.attr)
-        cur = cur.value
-    if isinstance(cur, ast.Name):
-        parts.append(cur.id)
-        parts.reverse()
-        return parts
-    return None
-
-
-def _func_param_names(func_node: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> set[str]:
-    args = func_node.args
-    names = {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
-    if args.vararg is not None:
-        names.add(args.vararg.arg)
-    if args.kwarg is not None:
-        names.add(args.kwarg.arg)
-    return names
-
-
-def _is_shadowed_by_param(node: ast.Name, parent_of: dict[int, ast.AST]) -> bool:
-    cur: ast.AST | None = parent_of.get(id(node))
-    while cur is not None:
-        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            if node.id in _func_param_names(cur):
-                return True
-        cur = parent_of.get(id(cur))
-    return False
-
-
-def _root_name_node(expr: ast.AST) -> ast.Name | None:
-    cur: ast.AST = expr
-    while isinstance(cur, ast.Attribute):
-        cur = cur.value
-    return cur if isinstance(cur, ast.Name) else None
-
-
-def scan_statspai_calls(files: list[Path]) -> dict[str, Any]:
-    """纯 stdlib AST 扫描脚本中的 StatsPAI 调用与动态规避模式（fail-closed）。"""
+def audit_and_scan(files: list[Path]) -> dict[str, Any]:
+    """单次 ast.parse 同时完成脚本审计与 StatsPAI 调用扫描。"""
+    violations: list[dict[str, Any]] = []
     calls: list[dict[str, Any]] = []
     dynamic: list[dict[str, Any]] = []
 
@@ -3563,217 +2583,27 @@ def scan_statspai_calls(files: list[Path]) -> dict[str, Any]:
             source = path.read_text(encoding="utf-8")
             tree = ast.parse(source, filename=str(path))
         except (OSError, UnicodeDecodeError, SyntaxError) as error:
+            lineno = getattr(error, "lineno", 1) or 1
+            violations.append({
+                "file": path.name,
+                "line": lineno,
+                "code": "SCRIPT_PARSE_ERROR",
+                "message": f"脚本语法或编码无效：{error}",
+            })
             dynamic.append({
-                "line": getattr(error, "lineno", 1) or 1,
+                "line": lineno,
                 "reason": f"脚本无法解析（{type(error).__name__}）",
             })
             continue
+        auditor = _ScriptAuditor(path.name)
+        auditor._visit_block(tree.body, {}, False)
+        violations.extend(auditor.violations)
+        _scan_statspai_tree(tree, calls, dynamic)
 
-        parent_of: dict[int, ast.AST] = {}
-        for parent in ast.walk(tree):
-            for child in ast.iter_child_nodes(parent):
-                parent_of[id(child)] = parent
-
-        mod_aliases: dict[str, str] = {}  # local name -> submodule path ("" for root)
-        fn_aliases: dict[str, str] = {}   # local name -> imported function/submodule name
-        importlib_aliases: set[str] = set()
-        import_module_aliases: set[str] = set()
-        builtins_aliases: set[str] = {"builtins"}
-        dunder_imp_aliases: set[str] = {"__import__"}
-        exec_aliases: set[str] = {"exec", "eval", "compile"}
-        sys_aliases: set[str] = set()
-        sys_modules_aliases: set[str] = set()
-
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    name = alias.name
-                    local = alias.asname or name.split(".")[0]
-                    if name == "statspai" or name.startswith("statspai."):
-                        sub = name[len("statspai."):] if name.startswith("statspai.") else ""
-                        mod_aliases[local] = sub
-                    elif name == "importlib":
-                        importlib_aliases.add(local)
-                    elif name == "builtins":
-                        builtins_aliases.add(local)
-                    elif name == "sys":
-                        sys_aliases.add(local)
-            elif isinstance(node, ast.ImportFrom):
-                mod = node.module or ""
-                if mod == "statspai" or mod.startswith("statspai."):
-                    for alias in node.names:
-                        if alias.name == "*":
-                            dynamic.append({"line": node.lineno, "reason": "from statspai import * 动态导入"})
-                            continue
-                        local = alias.asname or alias.name
-                        fn_aliases[local] = alias.name
-                elif mod == "importlib":
-                    for alias in node.names:
-                        if alias.name == "import_module":
-                            import_module_aliases.add(alias.asname or alias.name)
-                elif mod == "builtins":
-                    for alias in node.names:
-                        local = alias.asname or alias.name
-                        if alias.name == "__import__":
-                            dunder_imp_aliases.add(local)
-                        elif alias.name in ("exec", "eval", "compile"):
-                            exec_aliases.add(local)
-                elif mod == "sys":
-                    for alias in node.names:
-                        if alias.name == "modules":
-                            sys_modules_aliases.add(alias.asname or alias.name)
-
-        sp_names = set(mod_aliases) | set(fn_aliases)
-        meta_names = builtins_aliases | importlib_aliases | import_module_aliases | dunder_imp_aliases
-        direct_call_name_ids: set[int] = set()
-        direct_meta_name_ids: set[int] = set()
-
-        def _is_sys_modules_expr(expr: ast.AST) -> bool:
-            if isinstance(expr, ast.Name) and expr.id in sys_modules_aliases and not _is_shadowed_by_param(expr, parent_of):
-                return True
-            ch = _attr_chain(expr)
-            if ch and len(ch) == 2 and ch[0] in sys_aliases and ch[1] == "modules":
-                root = _root_name_node(expr)
-                return root is not None and not _is_shadowed_by_param(root, parent_of)
-            return False
-
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Name) and node.id == "__builtins__" and isinstance(node.ctx, ast.Load):
-                if not _is_shadowed_by_param(node, parent_of):
-                    dynamic.append({"line": node.lineno, "reason": "访问 __builtins__ 动态入口"})
-            elif isinstance(node, ast.Subscript):
-                if _is_sys_modules_expr(node.value):
-                    dynamic.append({"line": node.lineno, "reason": "通过 sys.modules[...] 动态访问模块"})
-            elif isinstance(node, ast.Attribute) and node.attr == "__dict__":
-                root = _root_name_node(node.value)
-                if root is not None and not _is_shadowed_by_param(root, parent_of):
-                    if root.id in builtins_aliases or root.id in importlib_aliases:
-                        dynamic.append({"line": node.lineno, "reason": f"通过 {root.id}.__dict__ 动态访问成员"})
-            elif isinstance(node, ast.Call):
-                chain = _attr_chain(node.func)
-                root_func = _root_name_node(node.func)
-                if root_func is not None and _is_shadowed_by_param(root_func, parent_of):
-                    continue
-
-                # 0. sys.modules.get(...) / modules.get(...)
-                if isinstance(node.func, ast.Attribute) and node.func.attr == "get" and _is_sys_modules_expr(node.func.value):
-                    dynamic.append({"line": node.lineno, "reason": "通过 sys.modules.get(...) 动态访问模块"})
-                    continue
-
-                # 1. exec / eval / compile（含 builtins.exec 与 from builtins import ...）一律记 dynamic
-                if (
-                    (isinstance(node.func, ast.Name) and node.func.id in exec_aliases)
-                    or (chain and len(chain) == 2 and chain[0] in builtins_aliases and chain[1] in ("exec", "eval", "compile"))
-                ):
-                    if root_func is not None:
-                        direct_meta_name_ids.add(id(root_func))
-                    dynamic.append({"line": node.lineno, "reason": f"{'.'.join(chain) if chain else 'exec/eval'} 动态执行"})
-                    continue
-
-                # 2. __import__ / builtins.__import__ / importlib.import_module
-                is_dunder_imp = (
-                    (isinstance(node.func, ast.Name) and node.func.id in dunder_imp_aliases)
-                    or (chain and len(chain) == 2 and chain[0] in builtins_aliases and chain[1] == "__import__")
-                )
-                is_importlib_imp = (
-                    (isinstance(node.func, ast.Name) and node.func.id in import_module_aliases)
-                    or (chain and len(chain) == 2 and chain[0] in importlib_aliases and chain[1] == "import_module")
-                )
-                if is_dunder_imp or is_importlib_imp:
-                    if root_func is not None:
-                        direct_meta_name_ids.add(id(root_func))
-                    imp_kind = "import_module" if is_importlib_imp else "__import__"
-                    arg0 = node.args[0] if node.args else None
-                    if not isinstance(arg0, ast.Constant) or not isinstance(arg0.value, str):
-                        dynamic.append({"line": node.lineno, "reason": f"{imp_kind} 非常量动态导入"})
-                    elif arg0.value.startswith("statspai") or arg0.value in ("importlib", "builtins"):
-                        dynamic.append({"line": node.lineno, "reason": f"{imp_kind} 动态导入 {arg0.value}"})
-                    continue
-
-                # 3. getattr(sp / builtins / importlib, ...)
-                if isinstance(node.func, ast.Name) and node.func.id == "getattr" and node.args:
-                    arg_chain = _attr_chain(node.args[0])
-                    arg_root = _root_name_node(node.args[0])
-                    if arg_chain and arg_root is not None and not _is_shadowed_by_param(arg_root, parent_of):
-                        if arg_chain[0] in sp_names:
-                            attr_arg = node.args[1] if len(node.args) >= 2 else None
-                            if (
-                                len(arg_chain) == 1
-                                and not node.keywords
-                                and isinstance(attr_arg, ast.Constant)
-                                and isinstance(attr_arg.value, str)
-                                and attr_arg.value in ("__version__", "__name__", "__package__", "__file__")
-                            ):
-                                direct_call_name_ids.add(id(arg_root))
-                                continue
-                            dynamic.append({"line": node.lineno, "reason": "getattr 访问 statspai 成员"})
-                            continue
-                        if arg_chain[0] in builtins_aliases or arg_chain[0] in importlib_aliases:
-                            direct_meta_name_ids.add(id(arg_root))
-                            dynamic.append({"line": node.lineno, "reason": f"getattr 访问 {arg_chain[0]} 成员"})
-                            continue
-
-                # 3.5 只读探测放行：hasattr(sp, "...") / isinstance(x, sp.Cls) / issubclass(x, sp.Cls)
-                if isinstance(node.func, ast.Name) and node.func.id == "hasattr" and len(node.args) >= 1:
-                    arg_chain = _attr_chain(node.args[0])
-                    arg_root = _root_name_node(node.args[0])
-                    if (
-                        arg_chain
-                        and "__dict__" not in arg_chain
-                        and arg_root is not None
-                        and arg_root.id in sp_names
-                        and not _is_shadowed_by_param(arg_root, parent_of)
-                    ):
-                        direct_call_name_ids.add(id(arg_root))
-                        continue
-                if isinstance(node.func, ast.Name) and node.func.id in ("isinstance", "issubclass") and len(node.args) >= 2:
-                    type_arg = node.args[1]
-                    type_items = list(type_arg.elts) if isinstance(type_arg, ast.Tuple) else [type_arg]
-                    for item in type_items:
-                        ic = _attr_chain(item)
-                        ir = _root_name_node(item)
-                        if (
-                            ic
-                            and len(ic) >= 2
-                            and "__dict__" not in ic
-                            and ir is not None
-                            and ir.id in sp_names
-                            and not _is_shadowed_by_param(ir, parent_of)
-                        ):
-                            direct_call_name_ids.add(id(ir))
-                    continue
-
-                # 4. 直接调用：sp.xxx(...) / sp.sub.xxx(...) / did.xxx(...) / fn_alias(...)
-                if chain and len(chain) >= 2 and chain[0] in sp_names:
-                    if "__dict__" in chain:
-                        dynamic.append({"line": node.lineno, "reason": "通过 __dict__ 访问 statspai 成员"})
-                        continue
-                    calls.append({"name": chain[-1], "line": node.lineno})
-                    if root_func is not None:
-                        direct_call_name_ids.add(id(root_func))
-                elif isinstance(node.func, ast.Name) and node.func.id in fn_aliases:
-                    calls.append({"name": fn_aliases[node.func.id], "line": node.lineno})
-                    direct_call_name_ids.add(id(node.func))
-
-        # 5. 统一逃逸检查：凡引用 sp_names / meta_names 但不是直接调用目标均记 dynamic
-        for node in ast.walk(tree):
-            if not (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)):
-                continue
-            if _is_shadowed_by_param(node, parent_of):
-                continue
-            if node.id in sp_names:
-                if id(node) in direct_call_name_ids:
-                    continue
-                p = parent_of.get(id(node))
-                if isinstance(p, ast.Attribute) and p.attr in ("__version__", "__name__", "__package__", "__file__"):
-                    continue
-                dynamic.append({"line": node.lineno, "reason": f"statspai 符号 {node.id} 存在非直接调用引用"})
-            elif node.id in meta_names:
-                if id(node) in direct_meta_name_ids:
-                    continue
-                dynamic.append({"line": node.lineno, "reason": f"元导入符号 {node.id} 存在非直接调用引用"})
-
-    return {"calls": calls, "dynamic": dynamic}
+    return {
+        "audit": {"ok": len(violations) == 0, "violations": violations},
+        "statspai": {"calls": calls, "dynamic": dynamic},
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -3787,6 +2617,10 @@ def main(argv: list[str] | None = None) -> int:
     p_sp = sub.add_parser("statspai-calls")
     p_sp.add_argument("--entrypoint", required=True)
     p_sp.add_argument("--support", action="append", default=[])
+
+    p_both = sub.add_parser("audit-and-scan")
+    p_both.add_argument("--entrypoint", required=True)
+    p_both.add_argument("--support", action="append", default=[])
 
     p_l2 = sub.add_parser("assess-l2")
     p_l2.add_argument("--request", required=True)
@@ -3805,6 +2639,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "statspai-calls":
             files = [Path(args.entrypoint), *[Path(s) for s in args.support]]
             out = scan_statspai_calls(files)
+        elif args.cmd == "audit-and-scan":
+            files = [Path(args.entrypoint), *[Path(s) for s in args.support]]
+            out = audit_and_scan(files)
         elif args.cmd == "assess-l2":
             out = assess_l2(_read_strict_json(Path(args.request)))
         elif args.cmd == "assess-l3":

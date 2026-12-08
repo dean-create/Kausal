@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 import { startAdapter, type AdapterOptions, type ProbeWireObserver } from "../../../packages/model-adapter/src/server"
 import { parseCodexServerVersion } from "../../../packages/codex-client/src/identity"
+import { safeRmSync } from "./lib/file-safety"
 import type { CapturedTarget } from "./probe-target"
 import { WorkspaceWorker } from "./worker"
 
@@ -39,6 +40,7 @@ export async function startProbeWorker(target: CapturedTarget, options: { runId?
     void (async () => {
       let failed = false
       try { await worker?.closeProbeAndWait() } catch { failed = true }
+      if (worker?.paths?.root) try { safeRmSync(worker.paths.root, { recursive: true, force: true }) } catch {}
       try { await adapter?.stop() } catch { failed = true }
       if (failed) throw new ProbeWorkerError("cleanup_unconfirmed")
     })().then(resolve, reject)

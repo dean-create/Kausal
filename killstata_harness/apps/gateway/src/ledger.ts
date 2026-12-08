@@ -112,10 +112,10 @@ export const freeSpecToolSpec = {
 }
 export const specToolSpec = {
   name: "research_spec",
-  description: "提交主规格并等待用户确认。受管 execution 已完整时直接提交，后端先预览读取与处理并校验合并键。confirmed=true 的 mergePreview 提供合并前后行数、键检查及丢弃来源坐标；实际用行以随后 research_run 为准。主估计前须确认，实质变化重新提交。confirmed=false 时按 userFeedback 修改。正式交付的结果须与确认的因变量、核心解释变量、固定效应及聚类一致，字段使用实际列名。",
+  description: "提交主规格并等待用户确认；含 execution 时先预览读取/处理并校验合并键。主估计前须确认，实质变化重新提交，confirmed=false 按 userFeedback 修改。字段使用实际列名。",
   inputSchema: { type: "object", additionalProperties: false, required: SPEC_REQUIRED, properties: {
     ...SPEC_BASE_PROPERTIES,
-    execution: { ...executionPlanSchema, description: "有限受管执行计划；同卡展示全部默认并确认。y/x/controls/FE/cluster直接取本卡字段，不从inference/sample说明文字推断；没有执行计划仍可自由Python，但不能据此获得受管来源认证。" } } },
+    execution: { ...executionPlanSchema, description: "有限受管执行计划；y/x/controls/FE/cluster 取主规格顶层字段。" } } },
 }
 const list = (v: unknown, field: string, max = 30): string[] => {
   if (v === undefined || v === null) return []

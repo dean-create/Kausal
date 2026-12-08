@@ -138,6 +138,16 @@ def _open_duckdb(*, threads: int = 1):
 
 
 def _detect_csv_encoding(path: Path) -> str:
+    with open(path, "rb") as fh:
+        bom = fh.read(2)
+    if bom in (b"\xff\xfe", b"\xfe\xff"):
+        try:
+            with open(path, "rb") as fh:
+                for _ in codecs.iterdecode(iter(lambda: fh.read(65536), b""), "utf-16", errors="strict"):
+                    pass
+            return "utf-16"
+        except UnicodeDecodeError:
+            pass
     for enc in ("utf-8-sig", "gb18030", "big5", "latin-1"):
         try:
             with open(path, "rb") as fh:
@@ -360,9 +370,15 @@ def preview_table_duckdb(
     use_value_labels: bool = False,
     offset: int = 0,
     limit: int = 50,
+    col_offset: int = 0,
+    col_limit: int | None = None,
 ) -> dict[str, Any]:
     if offset < 0 or limit < 1:
         raise EngineError("INVALID_ARGUMENT", "分页参数 offset/limit 无效。")
+    if type(col_offset) is not int or col_offset < 0:
+        raise EngineError("INVALID_ARGUMENT", "col_offset 必须是 >= 0 的整数。", field="col_offset")
+    if col_limit is not None and (type(col_limit) is not int or col_limit < 1):
+        raise EngineError("INVALID_ARGUMENT", "col_limit 必须是 >= 1 的整数。", field="col_limit")
     clamped_limit = min(limit, MAX_PREVIEW_LIMIT)
     with _stage_to_parquet(
         read_path, fmt=fmt, source_sha256=source_sha256, encoding=encoding,
@@ -371,13 +387,26 @@ def preview_table_duckdb(
             with _open_duckdb(threads=1) as con:
                 pq_lit = _sql_str(str(pq_path))
                 total_rows = int(con.execute(f"SELECT COUNT(*) FROM read_parquet({pq_lit})").fetchone()[0])
-                rel = con.execute(f"SELECT * FROM read_parquet({pq_lit}) LIMIT ? OFFSET ?", [clamped_limit, offset])
-                cols = [str(d[0]) for d in rel.description]
-                raw_rows = rel.fetchall()
+                schema_rel = con.execute(f"SELECT * FROM read_parquet({pq_lit}) LIMIT 0")
+                all_cols = [str(d[0]) for d in schema_rel.description]
+                total_cols = len(all_cols)
+                if col_limit is None:
+                    cols = all_cols[col_offset:]
+                    eff_col_limit = total_cols
+                else:
+                    cols = all_cols[col_offset: col_offset + col_limit]
+                    eff_col_limit = col_limit
+                if cols:
+                    select_expr = ", ".join(_quote_ident(c) for c in cols)
+                    rel = con.execute(f"SELECT {select_expr} FROM read_parquet({pq_lit}) LIMIT ? OFFSET ?", [clamped_limit, offset])
+                    raw_rows = rel.fetchall()
+                else:
+                    page_count = max(0, min(clamped_limit, total_rows - offset))
+                    raw_rows = [() for _ in range(page_count)]
         except Exception as err:
             raise EngineError("DATA_FORMAT_UNSUPPORTED", f"无法通过 DuckDB 预览 {display_name}：{err}") from err
 
-    if use_value_labels and raw_val_map:
+    if use_value_labels and raw_val_map and cols:
         import pandas as pd
         df_slice = pd.DataFrame(raw_rows, columns=cols)
         df_slice = _apply_value_labels(df_slice, raw_val_map)
@@ -402,6 +431,9 @@ def preview_table_duckdb(
         "totalRows": total_rows,
         "offset": offset,
         "limit": clamped_limit,
+        "colOffset": col_offset,
+        "colLimit": eff_col_limit,
+        "totalCols": total_cols,
         "columns": cols,
         **({"variableLabels": var_labels} if var_labels else {}),
         "rows": rows_out,

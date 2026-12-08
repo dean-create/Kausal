@@ -28,7 +28,11 @@ const base = [
   { type: "function_call", call_id: "c1", name: "exec_command", arguments: "{\"cmd\":\"ls\"}" },
   { type: "function_call_output", call_id: "c1", output: "a.csv" },
 ]
-const more = [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "看到了" }] }, { type: "message", role: "user", content: [{ type: "input_text", text: "继续" }] }]
+const more = [
+  { type: "reasoning", summary: [], content: [{ type: "reasoning_text", text: "继续分析" }] },
+  { type: "function_call", call_id: "c2", name: "exec_command", arguments: "{\"cmd\":\"pwd\"}" },
+  { type: "function_call_output", call_id: "c2", output: "/work" },
+]
 const ser = (input: any[]) => { const { chat } = toChatRequest({ model: "m", instructions: "基础指令", input, tools }); return { head: JSON.stringify({ model: chat.model, tools: chat.tools, tool_choice: chat.tool_choice }), messages: JSON.stringify(chat.messages), all: JSON.stringify(chat) } }
 
 describe("前缀稳定", () => {

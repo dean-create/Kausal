@@ -6,13 +6,14 @@ import { createHash, randomUUID } from "node:crypto"
 import { configuredDataDir, dataDir, gatewayDataRoot } from "./env"
 import { isSecureFileStat, SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
 import { providerBaseURL, providerById, providerDefaultProtocol, providerProtocols, providers, type Provider } from "./providers"
-import type { ContextWindowPreset, ModelDeclaration, ModelProtocol, ReasoningDialect, ReasoningEffort } from "../../../packages/contract/src"
+import type { ContextWindowPreset, FastModelSetting, ModelDeclaration, ModelProtocol, ReasoningDialect, ReasoningEffort } from "../../../packages/contract/src"
 
 export type ModelInfo = ModelDeclaration
 export type Settings = {
   provider: string
   model: string
   modelName?: string
+  fastModel?: FastModelSetting
   region: string
   baseURL?: string
   protocol?: ModelProtocol
@@ -323,12 +324,57 @@ function declaration(value: unknown, strict: boolean): ModelInfo {
   }
   return out
 }
+const AUTO_FAST_MODELS: Record<string, string> = {
+  deepseek: "deepseek-chat",
+  anthropic: "claude-haiku-4-5",
+  openai: "gpt-4o-mini",
+  google: "gemini-2.5-flash",
+  gemini: "gemini-2.5-flash",
+  qwen: "qwen-turbo",
+  dashscope: "qwen-turbo",
+  zhipu: "glm-4-flash",
+  glm: "glm-4-flash",
+  moonshot: "moonshot-v1-8k",
+  kimi: "moonshot-v1-8k",
+  minimax: "MiniMax-Text-01",
+}
+
+/** 解析辅助模型（null 表示跟随主模型）："auto" 匹配同厂商内置快模，显式 ID 校验后原样返回。 */
+export function resolveFastModel(providerId: string, _mainModel: string, fastModel?: FastModelSetting): string | null {
+  if (fastModel === undefined || fastModel === null || fastModel === "") return null
+  if (fastModel === "auto") {
+    return Object.hasOwn(AUTO_FAST_MODELS, providerId) ? AUTO_FAST_MODELS[providerId]! : null
+  }
+  try {
+    return modelName(fastModel)
+  } catch {
+    return null
+  }
+}
+
+function parseFastModelSetting(value: unknown, strict: boolean): FastModelSetting | undefined {
+  if (value === undefined) return undefined
+  if (value === null || value === "") return null
+  if (value === "auto") return "auto"
+  if (typeof value === "string") {
+    try {
+      return modelName(value)
+    } catch {
+      if (strict) throw new Error("辅助模型名称不能为空、包含首尾空白或非法字符")
+      return undefined
+    }
+  }
+  if (strict) throw new Error("辅助模型配置必须是模型 ID、\"auto\" 或 null")
+  return undefined
+}
+
 function storedSettings(): StoredSettings {
   const raw = readJson<unknown>("settings.json", {}), s = object(raw) ? raw : {}
   const provider = typeof s.provider === "string" ? resolveProviderById(s.provider)?.id ?? "deepseek" : "deepseek", p = resolveProviderById(provider)!
   let model: string
   try { model = modelName(s.model === undefined ? p.defaultModel : s.model) } catch { model = p.defaultModel }
   const displayName = optionalModelName(s.modelName, false)
+  const fastModel = parseFastModelSetting(s.fastModel, false)
   const region = typeof s.region === "string" && p.regions.some((r) => r.id === s.region) ? s.region : p.regions[0]!.id
   let baseURL: string | undefined
   try { baseURL = cleanHttpUrl(s.baseURL, true) } catch { baseURL = undefined }
@@ -341,6 +387,7 @@ function storedSettings(): StoredSettings {
     provider,
     model,
     ...(displayName ? { modelName: displayName } : {}),
+    ...(fastModel ? { fastModel } : {}),
     region,
     baseURL,
     ...(protocol ? { protocol } : {}),
@@ -400,6 +447,13 @@ export function saveSettings(patch: Partial<Settings>): Settings {
   const imageInputEnabled = patch.imageInputEnabled === undefined ? changed ? true : cur.imageInputEnabled : patch.imageInputEnabled
   if (typeof imageInputEnabled !== "boolean") throw new Error("图片输入运行开关必须是布尔值")
   const displayName = patch.modelName === undefined ? changed ? undefined : cur.modelName : optionalModelName(patch.modelName, true)
+  let fastModel: FastModelSetting | undefined
+  if (patch.fastModel === undefined) {
+    fastModel = changedProvider ? (cur.fastModel === "auto" ? "auto" : undefined) : cur.fastModel
+  } else {
+    const parsedFast = parseFastModelSetting(patch.fastModel, true)
+    fastModel = parsedFast ? parsedFast : undefined
+  }
   let reasoningEffort: ReasoningEffort | undefined
   if (patch.reasoningEffort === undefined) {
     reasoningEffort = changed ? undefined : (cur.reasoningEffort ?? undefined)
@@ -443,6 +497,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
     provider,
     model,
     ...(displayName ? { modelName: displayName } : {}),
+    ...(fastModel ? { fastModel } : {}),
     region,
     baseURL,
     ...(protocol ? { protocol } : {}),
@@ -851,6 +906,8 @@ export function publicSettings() {
   const credState = readCredentialsState()
   return {
     ...s,
+    fastModel: s.fastModel ?? null,
+    resolvedFastModel: resolveFastModel(s.provider, s.model, s.fastModel),
     ...(!credState.ok ? { credentialsError: credState.error.message } : {}),
     providers: listAllProviders().map((p) => {
       const fileKey = credState.ok && Object.hasOwn(credState.creds, p.id) ? credState.creds[p.id] : undefined

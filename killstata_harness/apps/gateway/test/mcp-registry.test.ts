@@ -162,4 +162,40 @@ describe("mcp-registry", () => {
       rmSync(ws.root, { recursive: true, force: true })
     }
   })
+
+  test("optimistic locking: expectedRevision enforces 409 revision_conflict on upsert and delete", () => {
+    const opts = { dataDir }
+    expect(readMcpStore(opts).revision).toBe(0)
+
+    upsertMcpServer({ id: "srv_a", name: "A", transport: "stdio", command: "node", expectedRevision: 0 }, opts)
+    expect(readMcpStore(opts).revision).toBe(1)
+
+    let conflict: McpRegistryError | null = null
+    try {
+      upsertMcpServer({ id: "srv_b", name: "B", transport: "stdio", command: "node", expectedRevision: 0 }, opts)
+    } catch (e) {
+      conflict = e as McpRegistryError
+    }
+    expect(conflict).toBeInstanceOf(McpRegistryError)
+    expect(conflict?.status).toBe(409)
+    expect(conflict?.code).toBe("revision_conflict")
+    expect(conflict?.currentRevision).toBe(1)
+
+    let delConflict: McpRegistryError | null = null
+    try {
+      deleteMcpServer("srv_a", { ...opts, expectedRevision: 0 })
+    } catch (e) {
+      delConflict = e as McpRegistryError
+    }
+    expect(delConflict?.status).toBe(409)
+    expect(delConflict?.code).toBe("revision_conflict")
+    expect(delConflict?.currentRevision).toBe(1)
+
+    deleteMcpServer("srv_a", { ...opts, expectedRevision: 1 })
+    expect(readMcpStore(opts).revision).toBe(2)
+
+    // Omitting expectedRevision stays backwards-compatible
+    upsertMcpServer({ id: "srv_c", name: "C", transport: "stdio", command: "node" }, opts)
+    expect(readMcpStore(opts).revision).toBe(3)
+  })
 })

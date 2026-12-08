@@ -20,8 +20,8 @@
   ],
   "portablePackage": {
     "path": "outputs/package.zip",
-    "sha256": "f0de664faf5d92196d2299f5c2d078c452b5f90019505eee9ca20a01013331d6",
-    "bytes": 2177388,
+    "sha256": "8cd29d2592d005e594e7a1d4eb05837ed59849d3259ca82af31b586d228b0cd8",
+    "bytes": 533071,
     "emptyDirReplays": 2,
     "status": "reproduced"
   },

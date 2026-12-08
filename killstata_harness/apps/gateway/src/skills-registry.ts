@@ -1,5 +1,5 @@
 // 技能注册表：管理内置核心技能、精选技能、自定义/GitHub 导入技能及只读外部技能同步。
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
 import { unzipSync } from "fflate"
@@ -16,11 +16,17 @@ import type {
   ThreadProfile,
 } from "../../../packages/contract/src"
 import { paths } from "./config"
+import { atomicWriteFileSync } from "./lib/file-safety"
 import { defaultRoots, isPathInside, type LocalRoots } from "./local-files"
 import type { WorkspacePaths } from "./workspaces"
 
 export class SkillRegistryError extends Error {
-  constructor(readonly status: number, message: string, readonly code?: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code?: string,
+    readonly currentRevision?: number,
+  ) {
     super(message)
   }
 }
@@ -43,12 +49,14 @@ const TEXT_EXTS = new Set([".md", ".txt", ".json", ".yaml", ".yml", ".py", ".r",
 
 export type SkillsGlobalConfig = {
   version: 1
+  revision?: number
   syncExternalDirs: boolean
   disabled: Record<string, boolean> // true 表示禁用
 }
 
 export type SkillsWorkspaceConfig = {
   version: 1
+  revision?: number
   overrides: Record<string, boolean> // true = 启用, false = 禁用
 }
 
@@ -99,35 +107,63 @@ function customSkillsRoot(scope: SkillScope, w?: WorkspacePaths | null, opts?: S
 }
 
 function writePrivateJson(filePath: string, data: unknown) {
-  mkdirSync(path.dirname(filePath), { recursive: true })
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`
-  writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 })
-  try { chmodSync(tmp, 0o600) } catch {}
-  renameSync(tmp, filePath)
-  try { chmodSync(filePath, 0o600) } catch {}
+  atomicWriteFileSync(filePath, JSON.stringify(data, null, 2), { mode: 0o600 })
+}
+
+function normalizeRevision(raw: unknown): number {
+  return typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 ? raw : 0
+}
+
+export function getSkillsRevision(w?: WorkspacePaths | null, opts?: SkillRegistryPaths): number {
+  const g = normalizeRevision(readSkillsGlobalConfig(opts).revision)
+  const ws = w ? normalizeRevision(readSkillsWorkspaceConfig(w).revision) : 0
+  return g + ws
+}
+
+function assertSkillsExpectedRevision(expectedRevision: unknown, w?: WorkspacePaths | null, opts?: SkillRegistryPaths): void {
+  if (expectedRevision === undefined) return
+  if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+    throw new SkillRegistryError(400, "expectedRevision 必须是非负整数")
+  }
+  const currentRevision = getSkillsRevision(w, opts)
+  if (expectedRevision !== currentRevision) {
+    throw new SkillRegistryError(409, "内容已被其他窗口更新，请刷新后再保存", "revision_conflict", currentRevision)
+  }
+}
+
+function bumpSkillsRevision(scope: SkillScope, w?: WorkspacePaths | null, opts?: SkillRegistryPaths): void {
+  if (scope === "workspace" && w) {
+    const wCfg = readSkillsWorkspaceConfig(w)
+    writeSkillsWorkspaceConfig(w, { ...wCfg, revision: normalizeRevision(wCfg.revision) + 1 })
+  } else {
+    const gCfg = readSkillsGlobalConfig(opts)
+    writeSkillsGlobalConfig({ ...gCfg, revision: normalizeRevision(gCfg.revision) + 1 }, opts)
+  }
 }
 
 export function readSkillsGlobalConfig(opts?: SkillRegistryPaths): SkillsGlobalConfig {
   const file = globalConfigPath(opts)
   try {
-    if (!existsSync(file)) return { version: 1, syncExternalDirs: false, disabled: {} }
+    if (!existsSync(file)) return { version: 1, revision: 0, syncExternalDirs: false, disabled: {} }
     const raw = JSON.parse(readFileSync(file, "utf8"))
     const syncExternalDirs = raw?.syncExternalDirs === true
+    const revision = normalizeRevision(raw?.revision)
     const disabled: Record<string, boolean> = {}
     if (raw?.disabled && typeof raw.disabled === "object" && !Array.isArray(raw.disabled)) {
       for (const [k, v] of Object.entries(raw.disabled)) {
         if (SKILL_NAME_RE.test(k) && v === true) disabled[k] = true
       }
     }
-    return { version: 1, syncExternalDirs, disabled }
+    return { version: 1, revision, syncExternalDirs, disabled }
   } catch {
-    return { version: 1, syncExternalDirs: false, disabled: {} }
+    return { version: 1, revision: 0, syncExternalDirs: false, disabled: {} }
   }
 }
 
 export function writeSkillsGlobalConfig(cfg: SkillsGlobalConfig, opts?: SkillRegistryPaths): SkillsGlobalConfig {
   const clean: SkillsGlobalConfig = {
     version: 1,
+    revision: normalizeRevision(cfg.revision),
     syncExternalDirs: Boolean(cfg.syncExternalDirs),
     disabled: Object.fromEntries(Object.entries(cfg.disabled).filter(([k, v]) => SKILL_NAME_RE.test(k) && v === true)),
   }
@@ -136,26 +172,28 @@ export function writeSkillsGlobalConfig(cfg: SkillsGlobalConfig, opts?: SkillReg
 }
 
 export function readSkillsWorkspaceConfig(w?: WorkspacePaths | null): SkillsWorkspaceConfig {
-  if (!w) return { version: 1, overrides: {} }
+  if (!w) return { version: 1, revision: 0, overrides: {} }
   const file = workspaceConfigPath(w)
   try {
-    if (!existsSync(file)) return { version: 1, overrides: {} }
+    if (!existsSync(file)) return { version: 1, revision: 0, overrides: {} }
     const raw = JSON.parse(readFileSync(file, "utf8"))
+    const revision = normalizeRevision(raw?.revision)
     const overrides: Record<string, boolean> = {}
     if (raw?.overrides && typeof raw.overrides === "object" && !Array.isArray(raw.overrides)) {
       for (const [k, v] of Object.entries(raw.overrides)) {
         if (SKILL_NAME_RE.test(k) && typeof v === "boolean") overrides[k] = v
       }
     }
-    return { version: 1, overrides }
+    return { version: 1, revision, overrides }
   } catch {
-    return { version: 1, overrides: {} }
+    return { version: 1, revision: 0, overrides: {} }
   }
 }
 
 export function writeSkillsWorkspaceConfig(w: WorkspacePaths, cfg: SkillsWorkspaceConfig): SkillsWorkspaceConfig {
   const clean: SkillsWorkspaceConfig = {
     version: 1,
+    revision: normalizeRevision(cfg.revision),
     overrides: Object.fromEntries(Object.entries(cfg.overrides).filter(([k, v]) => SKILL_NAME_RE.test(k) && typeof v === "boolean")),
   }
   writePrivateJson(workspaceConfigPath(w), clean)
@@ -370,11 +408,13 @@ export function listSkillsCatalog(
   workspaceId: string | null,
   w?: WorkspacePaths | null,
   opts?: SkillRegistryPaths,
-): SkillsCatalogView {
-  const { config, entries } = resolveAllSkills(w, opts)
+): SkillsCatalogView & { revision: number } {
+  const { config, workspaceConfig, entries } = resolveAllSkills(w, opts)
+  const revision = normalizeRevision(config.revision) + (w ? normalizeRevision(workspaceConfig.revision) : 0)
   return {
     schema: "killstata_skills_catalog",
     version: 1,
+    revision,
     syncExternalDirs: config.syncExternalDirs,
     workspaceId,
     skills: entries.map(toSummary),
@@ -428,12 +468,14 @@ export function toggleSkill(
   if (req.scope !== "global" && req.scope !== "workspace") throw new SkillRegistryError(400, "scope 只能是 global 或 workspace")
   const { entries } = resolveAllSkills(w, opts)
   if (!entries.some((e) => e.name === name)) throw new SkillRegistryError(404, `找不到技能：${name}`)
+  assertSkillsExpectedRevision(req.expectedRevision, w, opts)
 
   if (req.scope === "global") {
     if (typeof req.enabled !== "boolean") throw new SkillRegistryError(400, "全局开关必须为布尔值")
     const cfg = readSkillsGlobalConfig(opts)
     if (req.enabled) delete cfg.disabled[name]
     else cfg.disabled[name] = true
+    cfg.revision = normalizeRevision(cfg.revision) + 1
     writeSkillsGlobalConfig(cfg, opts)
   } else {
     if (!w) throw new SkillRegistryError(400, "工作区开关需要指定有效工作区")
@@ -441,6 +483,7 @@ export function toggleSkill(
     const wCfg = readSkillsWorkspaceConfig(w)
     if (req.enabled === null) delete wCfg.overrides[name]
     else wCfg.overrides[name] = req.enabled
+    wCfg.revision = normalizeRevision(wCfg.revision) + 1
     writeSkillsWorkspaceConfig(w, wCfg)
   }
   const updated = resolveAllSkills(w, opts).entries.find((e) => e.name === name)
@@ -448,9 +491,14 @@ export function toggleSkill(
   return toSummary(updated)
 }
 
-export function setSyncExternalDirs(enabled: boolean, opts?: SkillRegistryPaths): SkillsGlobalConfig {
+export function setSyncExternalDirs(
+  enabled: boolean,
+  opts?: SkillRegistryPaths & { expectedRevision?: number; workspace?: WorkspacePaths | null },
+): SkillsGlobalConfig {
+  assertSkillsExpectedRevision(opts?.expectedRevision, opts?.workspace, opts)
   const cfg = readSkillsGlobalConfig(opts)
   cfg.syncExternalDirs = Boolean(enabled)
+  cfg.revision = normalizeRevision(cfg.revision) + 1
   return writeSkillsGlobalConfig(cfg, opts)
 }
 
@@ -466,18 +514,20 @@ export function upsertCustomSkill(
   const body = String(req.body ?? "")
   if (!body.trim()) throw new SkillRegistryError(400, "技能正文不能为空")
   if (Buffer.byteLength(body, "utf8") > MAX_IMPORT_BYTES) throw new SkillRegistryError(413, "技能正文超过 512KB 上限")
+  assertSkillsExpectedRevision(req.expectedRevision, w, opts)
   const description = String(req.description ?? "").trim()
   const root = customSkillsRoot(scope, w, opts)
   const dir = path.join(root, name)
   mkdirSync(dir, { recursive: true })
   const md = buildSkillMarkdown(name, description, body)
-  writeFileSync(path.join(dir, "SKILL.md"), md, "utf8")
+  atomicWriteFileSync(path.join(dir, "SKILL.md"), md, { mode: 0o644 })
   const existingMeta = readMetaJson(dir)
   writePrivateJson(path.join(dir, ".kausal-skill.json"), {
     source: existingMeta.source ?? "custom",
     ...(existingMeta.originUrl ? { originUrl: existingMeta.originUrl } : {}),
     ...(existingMeta.originRepo ? { originRepo: existingMeta.originRepo } : {}),
   })
+  bumpSkillsRevision(scope, w, opts)
   return getSkillDetail(name, w, opts)
 }
 
@@ -485,10 +535,11 @@ export function deleteCustomSkill(
   name: string,
   scope: SkillScope,
   w?: WorkspacePaths | null,
-  opts?: SkillRegistryPaths,
+  opts?: SkillRegistryPaths & { expectedRevision?: number },
 ): { trashedPath: string } {
   if (!SKILL_NAME_RE.test(name)) throw new SkillRegistryError(400, "技能名称无效")
   if (builtinSkillNames(opts).has(name)) throw new SkillRegistryError(403, `内置或精选技能不可删除：${name}`)
+  assertSkillsExpectedRevision(opts?.expectedRevision, w, opts)
   const root = customSkillsRoot(scope, w, opts)
   const dir = path.join(root, name)
   let st
@@ -499,6 +550,7 @@ export function deleteCustomSkill(
   const stamp = new Date().toISOString().replace(/[:.]/g, "-")
   const trashedPath = path.join(trashDir, `${stamp}-skill-${name}`)
   renameSync(dir, trashedPath)
+  bumpSkillsRevision(scope, w, opts)
   return { trashedPath }
 }
 
@@ -553,10 +605,10 @@ function writeImportedSkillFiles(
   mkdirSync(dir, { recursive: true })
   for (const f of files) {
     const dest = path.join(dir, f.relPath)
-    mkdirSync(path.dirname(dest), { recursive: true })
-    writeFileSync(dest, f.content)
+    atomicWriteFileSync(dest, f.content, { mode: 0o644 })
   }
   writePrivateJson(path.join(dir, ".kausal-skill.json"), meta)
+  bumpSkillsRevision(scope, w, opts)
   return getSkillDetail(name, w, opts)
 }
 

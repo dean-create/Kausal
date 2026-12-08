@@ -4,6 +4,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.alpha
+      target: production
     init: true
     cap_drop:
       - ALL

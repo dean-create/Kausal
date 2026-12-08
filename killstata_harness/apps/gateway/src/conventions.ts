@@ -1,20 +1,45 @@
 // 全局“研究约定”：用户编辑的一份文本（标准误口径、样本筛选、变量命名等由用户自己写），
 // 放在数据根目录（沙箱的读写范围之外，模型读不到也写不了），每轮通过开发者指令注入。
 // 这里只提供机制，不预填任何口径。
-import { createHash, randomBytes } from "node:crypto"
-import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, writeFileSync, type Stats } from "node:fs"
+import { createHash } from "node:crypto"
+import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, type Stats } from "node:fs"
 import path from "node:path"
 import { paths } from "./config"
-import { isSecureFileStat, SAFE_READ_OPEN_FLAGS, safeRmSync } from "./lib/file-safety"
+import { atomicWriteFileSync, isSecureFileStat, SAFE_READ_OPEN_FLAGS, safeRmSync } from "./lib/file-safety"
 import { listWorkspaces, workspacePaths, type WorkspacePaths } from "./workspaces"
 
 export const MAX_CONVENTIONS_BYTES = 8 * 1024
 export const EMPTY_CONVENTIONS_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 const SHA256_RE = /^[a-f0-9]{64}$/
 export class ConventionsTooLarge extends Error { constructor(readonly bytes: number) { super(`研究约定不能超过 8KB（当前 ${(bytes / 1024).toFixed(1)}KB），请精简后再保存`) } }
+export class ConventionsRevisionConflict extends Error {
+  readonly status = 409
+  readonly code = "revision_conflict"
+  constructor(readonly currentRevision: number) {
+    super("内容已被其他窗口更新，请刷新后再保存")
+  }
+}
 export const conventionsFile = (w: WorkspacePaths) => path.join(w.root, "conventions.md")
 export const globalConventionsFile = () => path.join(paths.data, "conventions.md")
+export const globalConventionsMetaFile = () => path.join(paths.data, "conventions.meta.json")
 export const conventionSnapshotsDir = () => path.join(paths.data, "conventions-snapshots")
+
+function readConventionsRevisionAt(metaFile: string, contentFile: string): number {
+  try {
+    if (existsSync(metaFile)) {
+      const parsed = JSON.parse(readFileSync(metaFile, "utf8")) as { revision?: unknown }
+      if (typeof parsed?.revision === "number" && Number.isSafeInteger(parsed.revision) && parsed.revision >= 0) {
+        return parsed.revision
+      }
+    }
+  } catch { /* fall through */ }
+  return existsSync(contentFile) ? 1 : 0
+}
+
+function writeConventionsRevisionAt(metaFile: string, revision: number): void {
+  mkdirSync(path.dirname(metaFile), { recursive: true, mode: 0o700 })
+  atomicWriteFileSync(metaFile, JSON.stringify({ version: 1, revision }, null, 2) + "\n", { mode: 0o600 })
+}
 
 function readConventionsAt(file: string): string {
   try { return existsSync(file) ? readFileSync(file, "utf8") : "" } catch { return "" }
@@ -24,9 +49,7 @@ function saveConventionsAt(file: string, text: string) {
   if (bytes > MAX_CONVENTIONS_BYTES) throw new ConventionsTooLarge(bytes)
   if (!text.trim()) { safeRmSync(file, { force: true }); return }
   mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-  const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`
-  writeFileSync(tmp, text, { mode: 0o600 })
-  renameSync(tmp, file)
+  atomicWriteFileSync(file, text, { mode: 0o600 })
 }
 function readConventionsStrictAt(file: string): string {
   let fd: number | undefined
@@ -50,7 +73,17 @@ function readConventionsStrictAt(file: string): string {
 }
 
 export const readGlobalConventions = () => readConventionsAt(globalConventionsFile())
-export const saveGlobalConventions = (text: string) => saveConventionsAt(globalConventionsFile(), text)
+export const readGlobalConventionsRevision = () => readConventionsRevisionAt(globalConventionsMetaFile(), globalConventionsFile())
+export function saveGlobalConventions(text: string, opts?: { expectedRevision?: number }): { revision: number } {
+  const currentRevision = readGlobalConventionsRevision()
+  if (opts?.expectedRevision !== undefined && opts.expectedRevision !== currentRevision) {
+    throw new ConventionsRevisionConflict(currentRevision)
+  }
+  saveConventionsAt(globalConventionsFile(), text)
+  const nextRevision = currentRevision + 1
+  writeConventionsRevisionAt(globalConventionsMetaFile(), nextRevision)
+  return { revision: nextRevision }
+}
 export const readGlobalConventionsStrict = () => readConventionsStrictAt(globalConventionsFile())
 
 /** 按内容寻址（CAS）把约定快照存入数据根目录（沙箱外），空串返回空串 SHA-256 且不写文件。 */
@@ -61,9 +94,7 @@ export function recordConventionSnapshot(text: string): string {
   const target = path.join(dir, `${sha256}.md`)
   if (!existsSync(target)) {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
-    const tmp = `${target}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`
-    writeFileSync(tmp, text, { mode: 0o600 })
-    renameSync(tmp, target)
+    atomicWriteFileSync(target, text, { mode: 0o600 })
   }
   return sha256
 }
@@ -100,13 +131,15 @@ export function resolveEffectiveConventions(w?: WorkspacePaths): string {
 }
 
 /** 纯只读全局约定视图（供 GET 接口使用：零写盘，损坏或超限时显式返回 corruptError）。 */
-export function readGlobalConventionsView(): { text: string; maxBytes: number; corruptError?: string } {
+export function readGlobalConventionsView(): { text: string; maxBytes: number; revision: number; corruptError?: string } {
+  const revision = readGlobalConventionsRevision()
   try {
-    return { text: readGlobalConventionsStrict(), maxBytes: MAX_CONVENTIONS_BYTES }
+    return { text: readGlobalConventionsStrict(), maxBytes: MAX_CONVENTIONS_BYTES, revision }
   } catch (error) {
     return {
       text: "",
       maxBytes: MAX_CONVENTIONS_BYTES,
+      revision,
       corruptError: error instanceof Error ? error.message : "研究约定无法读取，请检查文件后重试。",
     }
   }

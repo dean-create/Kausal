@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync
 import path from "node:path"
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
-import { loadDemo } from "../apps/web/src/demo-loader"
+import { fetchAndVerifyDemoFile, loadDemo } from "../apps/web/src/demo-loader"
 import { collectDemoAssets } from "./release"
 import { recordDemo, readDemoFacts, sanitizeEvents, verifyDemoSpecQuestion, verifyPublicInputs } from "./record-demo"
 
@@ -94,8 +94,16 @@ test("真实 Gateway/Codex/引擎录制、完整规格确认、受管交付与�
     const bytes = readFileSync(path.join(dir, "public", f.path))
     expect({ bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }).toEqual({ bytes: f.bytes, sha256: f.sha256 })
   }
-  const fetcher = (async (url: string | URL | Request) => new Response(readFileSync(path.join(dir, "public", String(url).replace("/demos/synthetic-panel-v1/", ""))))) as typeof fetch
-  expect((await loadDemo(undefined, fetcher)).recording.meta.facts).toEqual(proof.facts)
+  const loadedUrls: string[] = []
+  const fetcher = (async (url: string | URL | Request) => {
+    const u = String(url); loadedUrls.push(u)
+    return new Response(readFileSync(path.join(dir, "public", u.replace("/demos/synthetic-panel-v1/", ""))))
+  }) as typeof fetch
+  const loaded = await loadDemo(undefined, fetcher)
+  expect(loaded.recording.meta.facts).toEqual(proof.facts)
+  expect(loadedUrls).toEqual(["/demos/synthetic-panel-v1/manifest.json", "/demos/synthetic-panel-v1/recording.json"])
+  const pkgBytes = await fetchAndVerifyDemoFile(loaded.manifest, "outputs/package.zip", undefined, fetcher)
+  expect(pkgBytes.byteLength).toBeLessThan(800_000)
   const release = mkdtempSync(path.join(root, ".cache/demo-release-check-"))
   mkdirSync(path.join(release, "demos")); cpSync(path.join(dir, "public"), path.join(release, "demos/synthetic-panel-v1"), { recursive: true })
   expect(collectDemoAssets(release, fixture)).toHaveLength(manifest.files.length + 2)

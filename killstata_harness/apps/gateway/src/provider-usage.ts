@@ -53,6 +53,7 @@ export class ProviderUsageJournal {
   private readonly directory: string
   private active = new Set<string>()
   private turns = new Map<string, Set<string>>()
+  private docCache = new Map<string, { size: number; mtimeMs: number; ctimeMs: number; ino: number; doc: Document }>()
   constructor(private root: string) { this.root = path.resolve(root); this.directory = path.join(this.root, "usage") }
   private file(threadId: string) { return path.join(this.directory, `${threadId}.provider.jsonl`) }
   private directoryReady(create = false) {
@@ -67,7 +68,17 @@ export class ProviderUsageJournal {
     try { const s = lstatSync(this.file(threadId)); check(s.isFile() && !s.isSymbolicLink()); return true } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return false; throw e }
   }
   private load(threadId: string): Document | undefined {
-    if (!this.has(threadId)) return undefined
+    if (!this.has(threadId)) { this.docCache.delete(threadId); return undefined }
+    const cached = this.docCache.get(threadId)
+    if (cached) {
+      try {
+        const s = lstatSync(this.file(threadId))
+        if (s.isFile() && !s.isSymbolicLink() && s.size === cached.size && s.mtimeMs === cached.mtimeMs && s.ctimeMs === cached.ctimeMs && s.ino === cached.ino) {
+          const lostCached = [...cached.doc.state.requests].filter(([requestId, request]) => request.status === "pending" && !this.active.has(`${threadId}:${requestId}`))
+          if (!lostCached.length) return cached.doc
+        }
+      } catch {}
+    }
     const fd = openSync(this.file(threadId), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     let document: Document
     try {
@@ -88,9 +99,11 @@ export class ProviderUsageJournal {
       this.append(threadId, document, rows)
       return this.load(threadId)
     }
+    this.docCache.set(threadId, { size: document.stat.size, mtimeMs: document.stat.mtimeMs, ctimeMs: document.stat.ctimeMs, ino: document.stat.ino, doc: document })
     return document
   }
   private append(threadId: string, previous: Document | undefined, rows: unknown[], fresh = false) {
+    this.docCache.delete(threadId)
     this.directoryReady(true); accessSync(this.directory, constants.W_OK)
     const all = previous ? rows : [{ schema: "killstata_provider_usage", version: 1, threadId, fresh }, ...rows]
     const lines = all.map((row) => JSON.stringify(row)); check(lines.every((line) => Buffer.byteLength(line) <= MAX_LINE))

@@ -87,7 +87,10 @@ def _preview_xlsx(path: Path, sheet: str | None, max_rows: int) -> dict[str, Any
 
     wb = None
     try:
-        wb = openpyxl.load_workbook(path, data_only=True, read_only=False)
+        from openpyxl.utils.cell import range_boundaries
+        from .tables import _xlsx_xml_metadata
+
+        wb = openpyxl.load_workbook(path, data_only=True, read_only=True)
         sheets = [ws.title for ws in wb.worksheets]
         if not sheets:
             raise EngineError("DATA_FORMAT_UNSUPPORTED", f"{path.name} 不包含任何工作表。")
@@ -99,17 +102,23 @@ def _preview_xlsx(path: Path, sheet: str | None, max_rows: int) -> dict[str, Any
             visible = [s for s in wb.worksheets if getattr(s, "sheet_state", "visible") == "visible"]
             ws = (visible or wb.worksheets)[0]
 
+        xml_meta = _xlsx_xml_metadata(
+            path,
+            target_sheets={ws.title},
+            extract_formulas=False,
+            extract_merges=True,
+        )
         merges: list[str] = []
         merged_ranges: list[dict[str, Any]] = []
-        for rng in ws.merged_cells.ranges:
-            ref = str(rng)
+        for ref in xml_meta.get(ws.title, ([], {}))[0]:
             merges.append(ref)
+            min_col, min_row, max_col, max_row = range_boundaries(ref)
             merged_ranges.append({
                 "ref": ref,
-                "startRow": int(rng.min_row),
-                "endRow": int(rng.max_row),
-                "startCol": int(rng.min_col),
-                "endCol": int(rng.max_col),
+                "startRow": int(min_row),
+                "endRow": int(max_row),
+                "startCol": int(min_col),
+                "endCol": int(max_col),
             })
 
         total_rows = int(ws.max_row or 0)
@@ -117,13 +126,15 @@ def _preview_xlsx(path: Path, sheet: str | None, max_rows: int) -> dict[str, Any
         cap_rows = min(max(1, max_rows), MAX_EXCEL_ROWS)
         rows: list[list[Any]] = []
         truncated = total_rows > cap_rows or int(ws.max_column or 0) > MAX_EXCEL_COLS
-        for i, raw_row in enumerate(ws.iter_rows(values_only=True)):
+        for i, raw_row in enumerate(ws.iter_rows(min_row=1, min_col=1, values_only=True)):
             if i >= cap_rows:
                 truncated = True
                 break
             rows.append([_cell_value(v) for v in raw_row[:MAX_EXCEL_COLS]])
 
         cleaned_rows = _trim_excel_rows(rows)
+        if total_rows < len(cleaned_rows):
+            total_rows = len(cleaned_rows)
         eff_cols = max((len(r) for r in cleaned_rows), default=total_cols)
         return {
             "schema": "killstata_structured_preview",

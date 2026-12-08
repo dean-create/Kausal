@@ -148,10 +148,12 @@ describe("approval-policy & r-mcp", () => {
     const managedId = await worker.createThread({ profile: "managed" })
 
     // Codex protocol layer always keeps approvalPolicy: "on-request"
+    // When builtin Stata/R MCP are not enabled in config.toml, managed thread must NOT inject
+    // orphan mcp_servers.*.enabled overrides (Codex rejects absent transport with invalid transport).
     expect(calls[0]!.params.approvalPolicy).toBe("on-request")
     expect(calls[1]!.params.approvalPolicy).toBe("on-request")
-    expect(calls[1]!.params.config["mcp_servers.kausal_stata.enabled"]).toBe(false)
-    expect(calls[1]!.params.config["mcp_servers.kausal_r.enabled"]).toBe(false)
+    expect(calls[1]!.params.config["mcp_servers.kausal_stata.enabled"]).toBeUndefined()
+    expect(calls[1]!.params.config["mcp_servers.kausal_r.enabled"]).toBeUndefined()
 
     // 1) policy = "auto" (default)
     expect(readDefaultApprovalPolicy()).toBe("auto")

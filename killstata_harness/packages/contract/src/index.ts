@@ -148,6 +148,9 @@ export type InputPreviewResponse = {
   totalRows: number
   offset: number
   limit: number
+  colOffset?: number
+  colLimit?: number
+  totalCols?: number
   sheet?: string | null
   sheets?: string[]
   columns: string[]
@@ -495,11 +498,13 @@ export type SkillUpsertRequest = {
   body: string
   scope?: SkillScope
   workspaceId?: string
+  expectedRevision?: number
 }
 export type SkillToggleRequest = {
   enabled: boolean | null
   scope: SkillScope
   workspaceId?: string
+  expectedRevision?: number
 }
 export type SkillImportLocalRequest = {
   scope?: SkillScope
@@ -605,6 +610,7 @@ export type BuiltinRProbeRequest = {
 export type McpServersResponse = {
   schema: "killstata_mcp_servers"
   version: 1
+  revision?: number
   servers: McpServerView[]
   builtinStata?: BuiltinStataMcpView
   builtinR?: BuiltinRMcpView
@@ -624,6 +630,7 @@ export type McpServerUpsertRequest = {
   clearBearerToken?: boolean
   headers?: Record<string, string>
   keepExistingSecrets?: boolean
+  expectedRevision?: number
 }
 export type McpImportJsonRequest = {
   jsonText: string
@@ -638,3 +645,124 @@ export type TurnMentionRef = {
   scope: "inputs" | "source"
 }
 export type ThreadCompactResponse = { ok: true; threadId: string }
+/** 轻量辅助模型配置：空/null 表示跟随主模型，"auto" 表示自动匹配同厂商内置快模，其余为显式模型 ID。 */
+export type FastModelSetting = string | null
+export type WorkspaceThreadsSummaryItem = {
+  workspaceId: string
+  threads: ThreadSummary[]
+}
+export type WorkspaceThreadsSummaryResponse = {
+  schema: "killstata_workspace_threads_summary"
+  version: 1
+  workspaces: WorkspaceThreadsSummaryItem[]
+}
+
+export type ScriptPreflightIssue = {
+  kind: "syntax" | "ast" | "runtime" | "result"
+  severity: "error" | "warning"
+  message: string
+  line?: number
+  hint?: string
+}
+export type ScriptPreflightResult = {
+  schema: "killstata_script_preflight"
+  version: 1
+  ok: boolean
+  scriptPath: string
+  sampleRows: number
+  elapsedMs: number
+  syntaxErrors: ScriptPreflightIssue[]
+  astFindings: ScriptPreflightIssue[]
+  runtimeError: ScriptPreflightIssue | null
+  savedResults: string[]
+}
+
+export type SpecCurveDimension = {
+  fe: string[]
+  cluster: string | null
+  winsor: number
+  subsample: string | null
+  estimator: "feols" | "ols"
+}
+export type SpecCurveSubsampleRule = {
+  label: string
+  column: string
+  op: "==" | "!=" | ">" | ">=" | "<" | "<=" | "in" | "notin"
+  value: string | number | Array<string | number>
+}
+export type SpecCurveRequest = {
+  inputName: string
+  sheet?: string
+  y: string
+  treatment: string
+  controls?: string[]
+  feSets?: string[][]
+  clusterVars?: Array<string | null>
+  winsorLevels?: number[]
+  subsamples?: Array<SpecCurveSubsampleRule | null>
+  estimators?: Array<"feols" | "ols">
+  maxSpecs?: number
+}
+export type SpecCurvePoint = {
+  id: string
+  label: string
+  estimate: number | null
+  stdError: number | null
+  ciLow: number | null
+  ciHigh: number | null
+  pValue: number | null
+  nobs: number | null
+  r2: number | null
+  isBaseline: boolean
+  dimensions: SpecCurveDimension
+  status: "ok" | "failed"
+  error?: string
+}
+export type SpecCurveSummary = {
+  totalSpecs: number
+  convergedSpecs: number
+  medianEstimate: number | null
+  minEstimate: number | null
+  maxEstimate: number | null
+  shareSameSign: number | null
+  shareSignificant05: number | null
+  baselineEstimate: number | null
+}
+export type SpecCurveResult = {
+  schema: "killstata_spec_curve"
+  version: 1
+  inputName: string
+  y: string
+  treatment: string
+  specSha256: string
+  generatedAt: number
+  summary: SpecCurveSummary
+  points: SpecCurvePoint[]
+}
+
+export type DataEditorAuditStatus = "pass" | "warn" | "fail"
+export type DataEditorAuditCheck = {
+  id:
+    | "numeric_provenance"
+    | "sample_flow_conservation"
+    | "reproducibility_ast"
+    | "credibility_verification"
+    | "method_diagnostics"
+    | "environment_and_clusters"
+  title: string
+  status: DataEditorAuditStatus
+  detail: string
+  evidence?: Record<string, string | number | boolean | null>
+}
+export type DataEditorAuditReport = {
+  schema: "killstata_data_editor_audit"
+  version: 1
+  deliveryId: string
+  overallStatus: DataEditorAuditStatus
+  passedCount: number
+  warnCount: number
+  failCount: number
+  totalCount: number
+  checks: DataEditorAuditCheck[]
+  generatedAt: number
+}

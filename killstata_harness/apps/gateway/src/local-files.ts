@@ -212,7 +212,7 @@ export function resolveSafeSourceFile(
 ): { full: string; rel: string; size: number } {
   const valid = validateBoundSourceDir(sourceDir, opts)
   if (!valid) throw new LocalFileError(404, "项目工作目录不可用")
-  if (typeof rawRel !== "string" || !rawRel || rawRel.includes("\0") || rawRel.includes("\\") || rawRel.startsWith("/") || /^[A-Za-z]:/.test(rawRel)) {
+  if (typeof rawRel !== "string" || !rawRel || rawRel.includes("\0") || rawRel.includes("\\") || rawRel.startsWith("/") || /^[A-Za-z]:/.test(rawRel) || /%2e/i.test(rawRel)) {
     throw new LocalFileError(400, "文件路径无效")
   }
   const parts = rawRel.split("/")

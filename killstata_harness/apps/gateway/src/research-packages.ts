@@ -1,6 +1,6 @@
 // 工作区隔离 Python 扩展包管理：严格白名单 + 用户审批 + uv 两步隔离安装（绝不修改或遮蔽基础 venv 锁定依赖）。
 import { spawn } from "node:child_process"
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import {
   closeSync,
   copyFileSync,
@@ -21,6 +21,7 @@ import { homedir } from "node:os"
 import path from "node:path"
 import {
   buildPythonSubprocessEnv,
+  copyFileReflinkSync,
   finalizeFileMode,
   isSecureDirStat,
   isSecureFileStat,
@@ -50,7 +51,7 @@ const FALLBACK_CORE_LOCKED_PACKAGES: Readonly<Record<string, string>> = {
   statsmodels: "0.15.0",
   linearmodels: "7.0",
   pyfixest: "0.70.0",
-  rdrobust: "2.0.0",
+  rdrobust: "2.1.1",
   matplotlib: "3.11.1",
   "scikit-learn": "1.9.0",
   openpyxl: "3.1.5",
@@ -628,7 +629,8 @@ export function createResearchPackagesHandler(opts: {
     const pydepsDir = ensureSafeWorkspacePydepsDir(w.root, w.pydeps)
     const stagingDir = path.join(w.root, `.pydeps-staging-${randomUUID()}`)
     const stagingSite = path.join(stagingDir, "site")
-    const uvCacheDir = path.join(stagingDir, "uv-cache")
+    const sharedUvCache = process.env.KAUSAL_UV_CACHE_DIR?.trim() || path.join(path.dirname(w.root), ".uv-cache")
+    const uvCacheDir = sharedUvCache
     mkdirSync(stagingSite, { recursive: true, mode: 0o700 })
     mkdirSync(uvCacheDir, { recursive: true, mode: 0o700 })
 
@@ -752,41 +754,91 @@ export function createResearchPackagesHandler(opts: {
       }
 
       // 4. Install filtered pins with --no-deps --only-binary=:all: into staging
-      const installLeft = remainingMs()
-      if (installLeft <= 0 || callOpts.signal?.aborted) {
-        throw new ResearchPackagesError(callOpts.signal?.aborted ? "aborted" : "uv_timeout", "扩展包下载安装超时或已取消。")
+      const casRoot = path.join(path.dirname(w.root), ".pydeps-cas")
+      const casKey = createHash("sha256")
+        .update(JSON.stringify({ py: opts.pythonBin, pins: targetPins.map((p) => p.raw).sort() }))
+        .digest("hex")
+      const casEntry = path.join(casRoot, casKey)
+      let casHit = false
+      if (existsSync(path.join(casEntry, ".ready"))) {
+        try {
+          const copyTreeReflink = (srcDir: string, dstDir: string) => {
+            mkdirSync(dstDir, { recursive: true, mode: 0o700 })
+            for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+              if (entry.name === ".ready") continue
+              const s = path.join(srcDir, entry.name)
+              const d = path.join(dstDir, entry.name)
+              if (entry.isSymbolicLink()) continue
+              if (entry.isDirectory()) copyTreeReflink(s, d)
+              else if (entry.isFile()) copyFileReflinkSync(s, d)
+            }
+          }
+          copyTreeReflink(casEntry, stagingSite)
+          casHit = true
+        } catch {
+          try { safeRmSync(stagingSite, { recursive: true, force: true }); mkdirSync(stagingSite, { recursive: true, mode: 0o700 }) } catch {}
+          casHit = false
+        }
       }
-      const installRes = await runUvCommand(
-        uvBin,
-        [
-          "pip",
-          "install",
-          "--no-config",
-          "--no-deps",
-          "--only-binary=:all:",
-          "--python",
-          opts.pythonBin,
-          "--index-url",
-          usedMirror,
-          "--target",
-          stagingSite,
-          "--no-python-downloads",
-          ...targetPins.map((p) => p.raw),
-        ],
-        { env, cwd: stagingDir, timeoutMs: installLeft, signal: callOpts.signal },
-      )
-      if (installRes.aborted || callOpts.signal?.aborted) {
-        throw new ResearchPackagesError("aborted", "扩展包安装已取消。")
-      }
-      if (installRes.timedOut || installRes.exitCode !== 0) {
-        throw new ResearchPackagesError(
-          installRes.timedOut ? "uv_timeout" : "uv_install_failed",
-          `扩展包二进制 wheel 安装失败：${installRes.stderr.trim().slice(0, 300) || `exit ${installRes.exitCode}`}`,
+      if (!casHit) {
+        const installLeft = remainingMs()
+        if (installLeft <= 0 || callOpts.signal?.aborted) {
+          throw new ResearchPackagesError(callOpts.signal?.aborted ? "aborted" : "uv_timeout", "扩展包下载安装超时或已取消。")
+        }
+        const installRes = await runUvCommand(
+          uvBin,
+          [
+            "pip",
+            "install",
+            "--no-config",
+            "--no-deps",
+            "--only-binary=:all:",
+            "--python",
+            opts.pythonBin,
+            "--index-url",
+            usedMirror,
+            "--target",
+            stagingSite,
+            "--no-python-downloads",
+            ...targetPins.map((p) => p.raw),
+          ],
+          { env, cwd: stagingDir, timeoutMs: installLeft, signal: callOpts.signal },
         )
+        if (installRes.aborted || callOpts.signal?.aborted) {
+          throw new ResearchPackagesError("aborted", "扩展包安装已取消。")
+        }
+        if (installRes.timedOut || installRes.exitCode !== 0) {
+          throw new ResearchPackagesError(
+            installRes.timedOut ? "uv_timeout" : "uv_install_failed",
+            `扩展包二进制 wheel 安装失败：${installRes.stderr.trim().slice(0, 300) || `exit ${installRes.exitCode}`}`,
+          )
+        }
       }
 
       // 5. Scan staging site for symlinks or shadowed core packages
       scanStagingSite(stagingSite, protectedSet)
+
+      // 5b. Populate content-addressed pydeps CAS for cross-workspace reuse
+      if (!casHit) {
+        try {
+          mkdirSync(casRoot, { recursive: true, mode: 0o700 })
+          const casTmp = `${casEntry}.${process.pid}.${randomUUID()}.tmp`
+          const copyTreeToCas = (srcDir: string, dstDir: string) => {
+            mkdirSync(dstDir, { recursive: true, mode: 0o700 })
+            for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+              const s = path.join(srcDir, entry.name)
+              const d = path.join(dstDir, entry.name)
+              if (entry.isSymbolicLink()) continue
+              if (entry.isDirectory()) copyTreeToCas(s, d)
+              else if (entry.isFile()) copyFileReflinkSync(s, d)
+            }
+          }
+          copyTreeToCas(stagingSite, casTmp)
+          writeFileSync(path.join(casTmp, ".ready"), "1\n", { mode: 0o600 })
+          if (!existsSync(casEntry)) renameSync(casTmp, casEntry)
+          else safeRmSync(casTmp, { recursive: true, force: true })
+        } catch {}
+      }
 
       // 6. Promote staging files into workspace/pydeps & atomically write pydeps.json
       mergeVerifiedTree(stagingSite, pydepsDir)

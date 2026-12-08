@@ -13,8 +13,12 @@ export type State = {
   usage: UsageProjection
   health?: Health; workspaces: WorkspaceInfo[]; workspaceId?: string; threads: ThreadSummary[]; threadsByWorkspace: Record<string, ThreadSummary[]>; threadId?: string
   items: Item[]; turnId?: string; pending: Interaction[]; deliveries: Delivery[]; files: WorkspaceFiles
-  /** 文件刷新开始即递增，数据卡据此丢弃旧输入或旧读法的响应。 */
+  /** 文件刷新开始即递增，供旧接口兼容。 */
   filesGeneration: number
+  /** 仅在输入文件指纹（path|size|modifiedAt|read.status|read.sheet）变更或切换工作区时递增。 */
+  inputsGeneration: number
+  /** 仅在输出文件指纹变更或切换工作区时递增。 */
+  outputsGeneration: number
   /** 只使报告列表GET过期，不代表报告已创建；epoch区分工作区A→B→A。 */
   reportLists: { epoch: number; byThread: Record<string, number> }
   /** 语义说明变化独立于原文件，不触发画像重算。 */
@@ -127,13 +131,17 @@ const loadPinnedWorkspaces = (): string[] => {
 }
 const savePinnedWorkspaces = (ids: string[]) => { try { localStorage.setItem(PINNED_WORKSPACES_KEY, JSON.stringify(ids)) } catch { /* 无痕模式下不记忆 */ } }
 export type PreviewTarget = { title: string; url: string; download: string; resources?: Record<string, string>; imageWidth?: number; previewScope?: "files" | "inputs" | "source"; workspaceId?: string }
-const emptyState = (): State => ({ readOnlyDemo: false, usage: emptyUsage(), workspaces: [], threads: [], threadsByWorkspace: {}, items: [], pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: 0, reportLists: { epoch: 0, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, archived: [], connected: true, settingsOpen: false, commandPaletteOpen: false, projectPromptSeq: 0, pendingMention: undefined, loadingThread: false, booted: false, bootError: undefined, undelivered: [], plans: {}, decisions: {}, pinnedThreads: {}, pinnedWorkspaces: [], runningIds: [], uploading: [], panelOpen: false, drawerOpen: false, matrixOpen: false, canvasTab: "delivery", results: [], ledger: {}, compare: [], planMode: false, pendingThreadProfile: "free", stopped: [], queued: {}, composerImages: [], composerSkills: [], skillsCatalogSeq: 0, skillsCatalog: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+const emptyState = (): State => ({ readOnlyDemo: false, usage: emptyUsage(), workspaces: [], threads: [], threadsByWorkspace: {}, items: [], pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: 0, inputsGeneration: 0, outputsGeneration: 0, reportLists: { epoch: 0, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, archived: [], connected: true, settingsOpen: false, commandPaletteOpen: false, projectPromptSeq: 0, pendingMention: undefined, loadingThread: false, booted: false, bootError: undefined, undelivered: [], plans: {}, decisions: {}, pinnedThreads: {}, pinnedWorkspaces: [], runningIds: [], uploading: [], panelOpen: false, drawerOpen: false, matrixOpen: false, canvasTab: "delivery", results: [], ledger: {}, compare: [], planMode: false, pendingThreadProfile: "free", stopped: [], queued: {}, composerImages: [], composerSkills: [], skillsCatalogSeq: 0, skillsCatalog: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
 let state: State = { ...emptyState(), decisions: isDemoReadOnly() ? {} : loadDecisions(), pinnedThreads: isDemoReadOnly() ? {} : loadPinnedThreads(), pinnedWorkspaces: isDemoReadOnly() ? [] : loadPinnedWorkspaces() }
 const listeners = new Set<() => void>()
 let frame = 0
 /** 收到 resync 或重连后，增量可能不连续；本轮结束时按 Codex 的最终记录对账一次。 */
 let reconcile = false
-let workspaceEpoch = 0, bootRequest = 0, threadSelection = 0, threadReadSeq = 0, filesRequest = 0, researchNavigation = 0, modelNameRequest = 0, turnEpoch = 0, pendingTurnOps = 0
+let workspaceEpoch = 0, bootRequest = 0, threadSelection = 0, threadReadSeq = 0, filesRequest = 0, inputsGen = 0, outputsGen = 0, researchNavigation = 0, modelNameRequest = 0, turnEpoch = 0, pendingTurnOps = 0
+const inputsFingerprint = (inputs: WorkspaceFiles["inputs"]) =>
+  inputs.map((f) => `${f.path}|${f.size}|${f.modifiedAt}|${f.read?.status ?? ""}|${f.read?.sheet ?? ""}`).sort().join("\n")
+const outputsFingerprint = (outputs: WorkspaceFiles["outputs"]) =>
+  outputs.map((f) => `${f.path}|${f.size}|${f.modifiedAt}`).sort().join("\n")
 const completedTurns = new Set<string>()
 const recalledLocalIds = new Set<string>()
 const markLocalRecalled = (id: string) => {
@@ -237,9 +245,10 @@ const invalidateReportLists = (threadId?: string) => {
   setNow({ reportLists: { epoch: state.reportLists.epoch, byThread } })
 }
 export const isCurrentFilesGeneration = (id: string, generation: number) => state.workspaceId === id && state.filesGeneration === generation && !state.readOnlyDemo
-export const isCurrentDictionaryGeneration = (id: string, name: string, files: number, dictionary: number) => isCurrentFilesGeneration(id, files) && (state.dictionaryResources[name]?.generation ?? 0) === dictionary
-export const isCurrentDictionaryProposalsGeneration = (id: string, name: string, files: number, proposals: number) => isCurrentFilesGeneration(id, files) && (state.dictionaryProposalGenerations[name] ?? 0) === proposals
-export const getCurrentDictionaryResource = (id: string, name: string, files: number): { generation: number; revision?: number; digest?: string } | undefined => isCurrentFilesGeneration(id, files) ? state.dictionaryResources[name] ?? { generation: 0 } : undefined
+export const isCurrentInputsGeneration = (id: string, generation: number) => state.workspaceId === id && state.inputsGeneration === generation && !state.readOnlyDemo
+export const isCurrentDictionaryGeneration = (id: string, name: string, files: number, dictionary: number) => isCurrentInputsGeneration(id, files) && (state.dictionaryResources[name]?.generation ?? 0) === dictionary
+export const isCurrentDictionaryProposalsGeneration = (id: string, name: string, files: number, proposals: number) => isCurrentInputsGeneration(id, files) && (state.dictionaryProposalGenerations[name] ?? 0) === proposals
+export const getCurrentDictionaryResource = (id: string, name: string, files: number): { generation: number; revision?: number; digest?: string } | undefined => isCurrentInputsGeneration(id, files) ? state.dictionaryResources[name] ?? { generation: 0 } : undefined
 /** 连接gap中的说明事件可能丢失；只作废语义资源，不重算文件画像。 */
 const invalidateDictionaries = () => {
   const names = new Set([...state.files.inputs.map(f => f.path), ...Object.keys(state.dictionaryResources), ...Object.keys(state.dictionaryProposalGenerations)])
@@ -263,7 +272,13 @@ export const refreshFiles = async () => {
   setNow({ filesGeneration: request })
   const files = await api.files(id)
   if (sameWorkspace(id, epoch) && request === filesRequest) {
-    set({ files })
+    const inputsChanged = inputsFingerprint(files.inputs) !== inputsFingerprint(state.files.inputs)
+    const outputsChanged = outputsFingerprint(files.outputs) !== outputsFingerprint(state.files.outputs)
+    set({
+      files,
+      ...(inputsChanged ? { inputsGeneration: ++inputsGen } : {}),
+      ...(outputsChanged ? { outputsGeneration: ++outputsGen } : {}),
+    })
     syncProfilingPoll(id, epoch, files)
   }
 }
@@ -459,13 +474,31 @@ function enterWorkspace(id: string) {
   composerImagesEpoch++
   completedTurns.clear()
   const filesGeneration = ++filesRequest
+  const inputsGeneration = ++inputsGen
+  const outputsGeneration = ++outputsGen
   let connectedOnce = false
   let hadDisconnect = false
-  let fallbackTimer: ReturnType<typeof setInterval> | undefined
-  const clearFallback = () => { if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = undefined } }
+  let reconciledOnOpen = false
+  let fallbackAttempt = 0
+  const FALLBACK_BACKOFF_MS = [1500, 3000, 6000, 15000, 30000] as const
+  let fallbackTimer: ReturnType<typeof setTimeout> | undefined
+  const clearFallback = () => { if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = undefined }; fallbackAttempt = 0 }
+  const scheduleFallback = () => {
+    if (fallbackTimer) return
+    const base = FALLBACK_BACKOFF_MS[Math.min(fallbackAttempt, FALLBACK_BACKOFF_MS.length - 1)]!
+    fallbackAttempt++
+    const delay = Math.round(base * (0.8 + Math.random() * 0.4))
+    fallbackTimer = setTimeout(() => {
+      fallbackTimer = undefined
+      if (!sameWorkspace(id, epoch) || state.connected) return
+      void refreshState().catch(() => {}).finally(() => {
+        if (sameWorkspace(id, epoch) && !state.connected) scheduleFallback()
+      })
+    }, delay)
+  }
   closeEvents()
   drainingThreads.clear()
-  set({ workspaceId: id, connected: true, uploading: [], notice: undefined, usage: emptyUsage(state.usage.epoch + 1), threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration, reportLists: { epoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], matrixOpen: false, preview: undefined, results: [], ledger: {}, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+  set({ workspaceId: id, connected: true, uploading: [], notice: undefined, usage: emptyUsage(state.usage.epoch + 1), threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration, inputsGeneration, outputsGeneration, reportLists: { epoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], matrixOpen: false, preview: undefined, results: [], ledger: {}, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
   const reconcileOnReconnect = () => {
     invalidateDictionaries()
     invalidateReportLists()
@@ -478,29 +511,35 @@ function enterWorkspace(id: string) {
     if (!sameWorkspace(id, epoch)) return
     if (connected) {
       clearFallback()
-      if ((connectedOnce || hadDisconnect) && !state.connected) reconcileOnReconnect()
+      reconciledOnOpen = false
+      if ((connectedOnce || hadDisconnect) && !state.connected) {
+        reconciledOnOpen = true
+        reconcileOnReconnect()
+      }
       connectedOnce = true
     } else {
       hadDisconnect = true
-      if (!fallbackTimer) {
-        fallbackTimer = setInterval(() => { if (sameWorkspace(id, epoch)) void refreshState().catch(() => {}) }, 3000)
-      }
+      scheduleFallback()
     }
     set({ connected })
   }, () => {
     if (!sameWorkspace(id, epoch)) return
+    if (reconciledOnOpen) {
+      reconciledOnOpen = false
+      return
+    }
     reconcileOnReconnect()
   })
   closeEvents = () => { clearFallback(); unsub() }
   return { epoch, selection, filesGeneration }
 }
 function leaveWorkspace() {
-  workspaceEpoch++; threadSelection++; threadReadSeq++; filesRequest++; researchNavigation++; composerImagesEpoch++; turnEpoch++
+  workspaceEpoch++; threadSelection++; threadReadSeq++; filesRequest++; inputsGen++; outputsGen++; researchNavigation++; composerImagesEpoch++; turnEpoch++
   clearProfilingPoll()
   completedTurns.clear()
   saveLastWorkspaceId(null)
   closeEvents(); closeEvents = () => {}; reconcile = false; drainingThreads.clear()
-  set({ workspaceId: undefined, connected: true, uploading: [], threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: filesRequest, reportLists: { epoch: workspaceEpoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], archived: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], preview: undefined, results: [], ledger: {}, compare: [], notice: undefined, panelOpen: false, drawerOpen: false, matrixOpen: false, usage: emptyUsage(state.usage.epoch + 1), workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+  set({ workspaceId: undefined, connected: true, uploading: [], threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: filesRequest, inputsGeneration: inputsGen, outputsGeneration: outputsGen, reportLists: { epoch: workspaceEpoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], archived: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], preview: undefined, results: [], ledger: {}, compare: [], notice: undefined, panelOpen: false, drawerOpen: false, matrixOpen: false, usage: emptyUsage(state.usage.epoch + 1), workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
 }
 type ThreadTurns = Awaited<ReturnType<typeof api.readThread>>["turns"]
 type BackendState = Awaited<ReturnType<typeof api.state>>
@@ -545,14 +584,19 @@ export async function openWorkspace(id: string, options: { threadId?: string; fr
   }
   saveLastWorkspaceId(id)
   try {
-    const [files, threads, s] = await Promise.all([api.files(id), api.threads(id), readState(id)])
+    const [files, threads] = await Promise.all([api.files(id), api.threads(id)])
     if (!sameWorkspace(id, epoch)) return false
     const visibleThreads = recalledArchivedThreads.size ? threads.filter((t) => !recalledArchivedThreads.has(t.id)) : threads
-    set({ ...(filesGeneration === filesRequest ? { files } : {}), threads: visibleThreads, threadsByWorkspace: { ...state.threadsByWorkspace, [id]: visibleThreads }, ...(s ? { pending: s.pending, deliveries: s.deliveries, runningIds: (s.active ?? []).map((a) => a.threadId), undelivered: (s.undelivered ?? []).map((u) => u.turnId), plans: Object.fromEntries((s.plans ?? []).map((p) => [p.threadId, p])), results: s.results ?? [], ledger: s.ledger ?? {}, ...workflowHealthPatch(s) } : {}) }); void refreshArchived()
-    if (filesGeneration === filesRequest) syncProfilingPoll(id, epoch, files)
-    if (threadSelection === selection && !options.freshThread) {
-      const target = options.threadId ?? visibleThreads[0]?.id
-      if (target) await openThread(target)
+    const target = threadSelection === selection && !options.freshThread ? (options.threadId ?? visibleThreads[0]?.id) : undefined
+    if (target) {
+      set({ ...(filesGeneration === filesRequest ? { files } : {}), threads: visibleThreads, threadsByWorkspace: { ...state.threadsByWorkspace, [id]: visibleThreads } }); void refreshArchived()
+      if (filesGeneration === filesRequest) syncProfilingPoll(id, epoch, files)
+      await openThread(target)
+    } else {
+      const s = await readState(id)
+      if (!sameWorkspace(id, epoch)) return false
+      set({ ...(filesGeneration === filesRequest ? { files } : {}), threads: visibleThreads, threadsByWorkspace: { ...state.threadsByWorkspace, [id]: visibleThreads }, ...(s ? { pending: s.pending, deliveries: s.deliveries, runningIds: (s.active ?? []).map((a) => a.threadId), undelivered: (s.undelivered ?? []).map((u) => u.turnId), plans: Object.fromEntries((s.plans ?? []).map((p) => [p.threadId, p])), results: s.results ?? [], ledger: s.ledger ?? {}, ...workflowHealthPatch(s) } : {}) }); void refreshArchived()
+      if (filesGeneration === filesRequest) syncProfilingPoll(id, epoch, files)
     }
     return sameWorkspace(id, epoch)
   } catch (e) { if (sameWorkspace(id, epoch)) fail(e); return false }
@@ -568,7 +612,15 @@ export async function openThread(id: string, opts: { quiet?: boolean } = {}) {
     const [{ turns }, st] = await Promise.all([api.readThread(ws, id), readState(ws, id)])
     if (!sameWorkspace(ws, epoch) || state.threadId !== id || selection !== threadSelection || readSeq !== threadReadSeq || !st) return
     if (opts.quiet && (turnEpoch !== tEpoch || pendingTurnOps > 0)) return
-    set({ ...threadProjection(id, turns, st), ...workflowHealthPatch(st) })
+    set({
+      ...threadProjection(id, turns, st),
+      deliveries: preserveRef(state.deliveries, st.deliveries),
+      undelivered: (st.undelivered ?? []).map((u) => u.turnId),
+      plans: Object.fromEntries((st.plans ?? []).map((p) => [p.threadId, p])),
+      results: st.results ?? [],
+      ledger: st.ledger ?? {},
+      ...workflowHealthPatch(st),
+    })
   } catch (e) { if (sameWorkspace(ws, epoch) && selection === threadSelection && readSeq === threadReadSeq) { set({ loadingThread: false }); if (!opts.quiet) fail(e) } }
 }
 export const newThread = (profile: ThreadProfile = "free") => { threadSelection++; threadReadSeq++; turnEpoch++; composerImagesEpoch++; setNow({ threadId: undefined, items: [], turnId: undefined, pendingRecall: undefined, composerImages: [], notice: undefined, preview: undefined, compare: [], pendingThreadProfile: profile, workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
@@ -1573,17 +1625,40 @@ export async function loadAllWorkspaceThreads() {
   if (!missing.length) return
   allThreadsLoading = true
   try {
-    const batch = missing.slice(0, 24)
-    const results = await Promise.allSettled(batch.map(async (w) => [w.id, await api.threads(w.id)] as const))
-    const next = { ...state.threadsByWorkspace }
-    let changed = false
-    for (const r of results) {
-      if (r.status === "fulfilled") {
-        next[r.value[0]] = r.value[1]
-        changed = true
+    let filledBySummary = false
+    if (typeof api.workspaceThreadsSummary === "function") {
+      try {
+        const summary = await api.workspaceThreadsSummary()
+        if (summary && Array.isArray(summary.workspaces)) {
+          const next = { ...state.threadsByWorkspace }
+          let changed = false
+          for (const item of summary.workspaces) {
+            if (item && typeof item.workspaceId === "string" && Array.isArray(item.threads)) {
+              const visible = recalledArchivedThreads.size ? item.threads.filter((t) => !recalledArchivedThreads.has(t.id)) : item.threads
+              next[item.workspaceId] = visible
+              changed = true
+            }
+          }
+          if (changed) set({ threadsByWorkspace: next })
+          filledBySummary = true
+        }
+      } catch {
+        // 兼容旧网关或单测 mock：回退到逐工作区拉取
       }
     }
-    if (changed) set({ threadsByWorkspace: next })
+    if (!filledBySummary) {
+      const batch = missing.slice(0, 24)
+      const results = await Promise.allSettled(batch.map(async (w) => [w.id, await api.threads(w.id)] as const))
+      const next = { ...state.threadsByWorkspace }
+      let changed = false
+      for (const r of results) {
+        if (r.status === "fulfilled") {
+          next[r.value[0]] = r.value[1]
+          changed = true
+        }
+      }
+      if (changed) set({ threadsByWorkspace: next })
+    }
   } finally {
     allThreadsLoading = false
   }

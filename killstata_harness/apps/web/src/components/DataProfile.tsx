@@ -1,14 +1,14 @@
 import { ChevronDown, ChevronRight, FileSpreadsheet, LoaderCircle } from "lucide-react"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import type { DataProfileColumn, DataProfileProjection, DataProfileResponse, DataProfileValue, FileEntry, InputPreviewResponse } from "../../../../packages/contract/src"
 import type { DataProfileSuspicionCode } from "../../../../packages/contract/src/data-profile"
 import { api } from "../api"
 import { watchDataProfile } from "../data-profile"
 import { tidyPaths } from "../hygiene"
-import { closeDrawer, isCurrentFilesGeneration, refreshFiles, setDraft, setPreview, useStore } from "../store"
+import { closeDrawer, isCurrentInputsGeneration, refreshFiles, setDraft, setPreview, useStore } from "../store"
 import { ReadConfirm } from "./ReadConfirm"
 import { DataDictionary } from "./DataDictionary"
-import { previewKind } from "./Preview"
+import { previewKind } from "./preview-kind"
 
 export type DataProfileViewState = { kind: "pending" } | { kind: "ready"; response: Extract<DataProfileResponse, { status: "ready" }> }
   | { kind: "failed"; message: string } | { kind: "needs_confirmation" } | { kind: "unsupported" } | { kind: "demo" }
@@ -324,8 +324,67 @@ export function DataProfileView({ state, onRetry, onConfirm, columnNames, select
 }
 
 const ENCODING_CHOICES = ["", "utf-8", "utf-8-sig", "gb18030", "gbk", "gb2312", "big5", "latin-1", "cp1252", "shift_jis", "euc-kr", "utf-16"]
+const MAX_LOCAL_CSV_BYTES = 5 * 1024 * 1024
+export const DEFAULT_PREVIEW_COL_LIMIT = 40
 
-function InputTablePreviewSection({
+function mapDecoderEncoding(enc: string): string {
+  const lower = enc.trim().toLowerCase()
+  if (!lower || lower === "utf-8" || lower === "utf-8-sig" || lower === "utf8") return "utf-8"
+  if (lower === "latin-1" || lower === "latin1" || lower === "cp1252") return "windows-1252"
+  if (lower === "gb2312" || lower === "gbk" || lower === "gb18030") return "gb18030"
+  return lower
+}
+
+export function decodeLocalDelimitedBytes(bytes: Uint8Array, encoding: string): { text: string; encoding: string } {
+  const lower = encoding.trim().toLowerCase()
+  let target = mapDecoderEncoding(encoding)
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe && (!lower || lower === "utf-16" || lower === "utf-16le")) {
+    target = "utf-16le"
+  } else if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff && (!lower || lower === "utf-16" || lower === "utf-16be")) {
+    target = "utf-16be"
+  }
+  const decoder = new TextDecoder(target, { fatal: true })
+  return { text: decoder.decode(bytes), encoding: target }
+}
+
+function parseDelimitedText(text: string, delimiter: string): { columns: string[]; rows: Record<string, string>[] } {
+  const cleaned = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+  const rawRows: string[][] = []
+  let row: string[] = []
+  let cell = ""
+  let quoted = false
+  for (let i = 0; i < cleaned.length; i++) {
+    const c = cleaned[i]!
+    if (quoted) {
+      if (c === '"') {
+        if (cleaned[i + 1] === '"') { cell += '"'; i++ } else quoted = false
+      } else {
+        cell += c
+      }
+    } else if (c === '"') {
+      quoted = true
+    } else if (c === delimiter) {
+      row.push(cell); cell = ""
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && cleaned[i + 1] === "\n") i++
+      row.push(cell); rawRows.push(row); row = []; cell = ""
+    } else {
+      cell += c
+    }
+  }
+  if (cell || row.length) { row.push(cell); rawRows.push(row) }
+  const nonEmpty = rawRows.filter((r) => r.length > 1 || (r.length === 1 && r[0] !== ""))
+  if (!nonEmpty.length) return { columns: [], rows: [] }
+  const header = nonEmpty[0]!.map((col, idx) => col.trim() || `col_${idx + 1}`)
+  const dataRows = nonEmpty.slice(1).map((r) => {
+    const obj: Record<string, string> = {}
+    for (let i = 0; i < header.length; i++) obj[header[i]!] = r[i] ?? ""
+    return obj
+  })
+  return { columns: header, rows: dataRows }
+}
+
+export function InputTablePreviewSection({
   workspaceId,
   file,
   profile,
@@ -343,17 +402,22 @@ function InputTablePreviewSection({
   embedded?: boolean
 }) {
   const isTabular = /\.(csv|tsv|xls[xm]?|dta|z?sav|parquet|pq)$/i.test(file.path)
+  const isLocalCsv = /\.(csv|tsv)$/i.test(file.path) && file.size > 0 && file.size <= MAX_LOCAL_CSV_BYTES
   const supportsEncoding = /\.(csv|tsv|txt|dta|z?sav)$/i.test(file.path)
   const supportsLabels = /\.(dta|z?sav)$/i.test(file.path) || !!profile?.hasValueLabels || file.read?.useValueLabels !== undefined
   const [open, setOpen] = useState(defaultOpen)
   const [encoding, setEncoding] = useState(() => file.read?.encoding ?? profile?.encoding ?? "")
   const [labelsMode, setLabelsMode] = useState<"raw" | "labels">(() => (file.read?.useValueLabels ? "labels" : "raw"))
   const [offset, setOffset] = useState(0)
+  const [colOffset, setColOffset] = useState(0)
   const [preview, setPreviewData] = useState<InputPreviewResponse>()
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string>()
+  const [rawBytesState, setRawBytesState] = useState<{ key: string; bytes: Uint8Array } | null>(null)
+  const [localFallback, setLocalFallback] = useState(false)
   const limit = 20
+  const rawKey = `${workspaceId}\0${file.path}\0${file.modifiedAt}\0${file.size}`
 
   useEffect(() => {
     setEncoding(file.read?.encoding ?? profile?.encoding ?? "")
@@ -361,13 +425,99 @@ function InputTablePreviewSection({
   }, [file.read?.encoding, file.read?.useValueLabels, profile?.encoding])
 
   useEffect(() => {
+    setLocalFallback(false)
+    setColOffset(0)
+  }, [rawKey])
+
+  // 小于 5MB 的 CSV/TSV 仅拉取一次原字节，在浏览器本地切换编码与分页，避免翻页反复触发后端 Python 预览
+  useEffect(() => {
+    if (!open || !isLocalCsv || localFallback) return
+    if (rawBytesState?.key === rawKey) return
+    const ctrl = new AbortController()
+    setLoading(true); setErr(undefined)
+    const rawUrl = `/api/workspaces/${encodeURIComponent(workspaceId)}/files/inputs/${encodeURIComponent(file.path)}`
+    fetch(rawUrl, { signal: ctrl.signal })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        const buf = new Uint8Array(await r.arrayBuffer())
+        if (!ctrl.signal.aborted) {
+          setRawBytesState({ key: rawKey, bytes: buf })
+          setLoading(false)
+        }
+      })
+      .catch((e) => {
+        if (!ctrl.signal.aborted && e?.name !== "AbortError") {
+          setLocalFallback(true)
+        }
+      })
+    return () => ctrl.abort()
+  }, [open, isLocalCsv, localFallback, rawBytesState?.key, rawKey, workspaceId, file.path])
+
+  const parsedLocalCsv = useMemo(() => {
+    if (!open || !isLocalCsv || localFallback) return null
+    if (rawBytesState?.key !== rawKey) return null
+    try {
+      const { text: decoded, encoding: resolvedEncoding } = decodeLocalDelimitedBytes(rawBytesState.bytes, encoding)
+      const delimiter = file.path.toLowerCase().endsWith(".tsv") ? "\t" : ","
+      return { ok: true as const, data: parseDelimitedText(decoded, delimiter), resolvedEncoding }
+    } catch {
+      return { ok: false as const }
+    }
+  }, [open, isLocalCsv, localFallback, rawBytesState, rawKey, encoding, file.path])
+
+  useEffect(() => {
+    if (!parsedLocalCsv) return
+    if (!parsedLocalCsv.ok) {
+      setLocalFallback(true)
+      return
+    }
+    const { columns, rows } = parsedLocalCsv.data
+    const totalCols = columns.length
+    const safeColOffset = colOffset < totalCols ? colOffset : 0
+    const slicedCols = totalCols > DEFAULT_PREVIEW_COL_LIMIT
+      ? columns.slice(safeColOffset, safeColOffset + DEFAULT_PREVIEW_COL_LIMIT)
+      : columns
+    const pageRows = rows.slice(offset, offset + limit)
+    const slicedRows = totalCols > DEFAULT_PREVIEW_COL_LIMIT
+      ? pageRows.map((r) => {
+          const obj: Record<string, string> = {}
+          for (const col of slicedCols) obj[col] = r[col] ?? ""
+          return obj
+        })
+      : pageRows
+    setPreviewData({
+      schema: "killstata_input_preview",
+      version: 1,
+      path: file.path,
+      format: file.path.toLowerCase().endsWith(".tsv") ? "tsv" : "csv",
+      encoding: encoding || parsedLocalCsv.resolvedEncoding || "utf-8",
+      labels: "raw",
+      hasValueLabels: false,
+      duckdbBacked: false,
+      totalRows: rows.length,
+      offset,
+      limit,
+      colOffset: safeColOffset,
+      colLimit: DEFAULT_PREVIEW_COL_LIMIT,
+      totalCols,
+      columns: slicedCols,
+      rows: slicedRows,
+    })
+    setErr(undefined)
+    setLoading(false)
+  }, [parsedLocalCsv, offset, limit, colOffset, encoding, file.path])
+
+  useEffect(() => {
     if (!open) return
+    if (isLocalCsv && !localFallback) return
     const ctrl = new AbortController()
     setLoading(true); setErr(undefined)
     api.previewInput(workspaceId, {
       path: file.path,
       offset,
       limit,
+      colOffset,
+      colLimit: DEFAULT_PREVIEW_COL_LIMIT,
       ...(encoding ? { encoding } : {}),
       ...(supportsLabels ? { labels: labelsMode } : {}),
       ...(file.read?.sheet ? { sheet: file.read.sheet } : {}),
@@ -380,7 +530,7 @@ function InputTablePreviewSection({
       if (!ctrl.signal.aborted) setLoading(false)
     })
     return () => ctrl.abort()
-  }, [open, workspaceId, file.path, offset, encoding, labelsMode, file.read?.sheet, supportsLabels])
+  }, [open, isLocalCsv, localFallback, workspaceId, file.path, offset, colOffset, encoding, labelsMode, file.read?.sheet, supportsLabels])
 
   if (!isTabular) return null
 
@@ -409,7 +559,7 @@ function InputTablePreviewSection({
             <button
               type="button"
               aria-expanded={open}
-              onClick={() => { setOpen((v) => !v); setOffset(0) }}
+              onClick={() => { setOpen((v) => !v); setOffset(0); setColOffset(0) }}
               className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2.5 py-1 font-medium text-ink hover:bg-hover"
             >
               <ChevronRight size={12} aria-hidden className={open ? "rotate-90 transition-transform" : "transition-transform"} />
@@ -479,14 +629,46 @@ function InputTablePreviewSection({
       {open ? (
         <div className="mt-2 space-y-2">
           {loading ? <p role="status" className="text-mute">正在读取数据行…</p> : null}
-          {preview ? (
+          {preview ? (() => {
+            const totalCols = preview.totalCols ?? preview.columns.length
+            const curColOffset = preview.colOffset ?? colOffset
+            const curColLimit = preview.colLimit ?? DEFAULT_PREVIEW_COL_LIMIT
+            const showColPager = totalCols > DEFAULT_PREVIEW_COL_LIMIT
+            const colStart = totalCols === 0 ? 0 : curColOffset + 1
+            const colEnd = Math.min(curColOffset + preview.columns.length, totalCols)
+            return (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-mute">
                 <span className="num">
                   第 {preview.totalRows === 0 ? 0 : preview.offset + 1}–{Math.min(preview.offset + preview.rows.length, preview.totalRows)} / {number(preview.totalRows)} 行
                   {preview.encoding ? ` · ${preview.encoding}` : ""}
                 </span>
-                {preview.duckdbBacked ? <span className="rounded-full border border-accent/30 bg-accent-soft px-1.5 py-px text-accent">DuckDB 分页</span> : null}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {showColPager ? (
+                    <>
+                      <span className="num">
+                        第 {colStart}–{colEnd} 列 / 共 {number(totalCols)} 列
+                      </span>
+                      <button
+                        type="button"
+                        disabled={loading || curColOffset <= 0}
+                        onClick={() => setColOffset((c) => Math.max(0, c - curColLimit))}
+                        className="rounded border border-line bg-card px-1.5 py-0.5 text-[11px] font-medium text-ink hover:bg-hover disabled:opacity-45"
+                      >
+                        上一批列
+                      </button>
+                      <button
+                        type="button"
+                        disabled={loading || curColOffset + preview.columns.length >= totalCols}
+                        onClick={() => setColOffset((c) => c + curColLimit)}
+                        className="rounded border border-line bg-card px-1.5 py-0.5 text-[11px] font-medium text-ink hover:bg-hover disabled:opacity-45"
+                      >
+                        下一批列
+                      </button>
+                    </>
+                  ) : null}
+                  {preview.duckdbBacked ? <span className="rounded-full border border-accent/30 bg-accent-soft px-1.5 py-px text-accent">DuckDB 分页</span> : null}
+                </div>
               </div>
               <div className={`thin-scroll overflow-auto rounded-lg border border-line bg-card ${embedded ? "max-h-[55vh]" : "max-h-64"}`}>
                 <table className="w-full border-collapse text-[12px] tabular-nums text-ink">
@@ -533,7 +715,8 @@ function InputTablePreviewSection({
                 </div>
               ) : null}
             </>
-          ) : null}
+            )
+          })() : null}
         </div>
       ) : null}
     </section>
@@ -542,22 +725,25 @@ function InputTablePreviewSection({
 
 /** Canvas数据页的一张文件卡。所有状态都绑定当前文件请求代次。 */
 export function DataProfileCard({ workspaceId, file, defaultOpen }: { workspaceId: string; file: FileEntry; defaultOpen?: boolean }) {
-  const generation = useStore(s => s.filesGeneration), demo = useStore(s => s.readOnlyDemo)
+  const generation = useStore(s => s.inputsGeneration ?? s.filesGeneration), demo = useStore(s => s.readOnlyDemo)
   const [open, setOpen] = useState(!!defaultOpen), [retry, setRetry] = useState(0), [confirming, setConfirming] = useState(false)
   const [activeTab, setActiveTab] = useState<"summary" | "columns" | "preview">("summary")
   const [selection, setSelection] = useState({ generation, column: "" }), [names, setNames] = useState<{ generation: number; names: string[] }>({ generation, names: [] })
   const [view, setView] = useState<{ generation: number; state: DataProfileViewState }>({ generation, state: { kind: "pending" } })
   const selected = selection.generation === generation ? selection.column : "", region = useId()
   const cancel = useRef<() => void>(() => {}), serial = useRef(0), job = useRef<{ generation: number; id: string } | undefined>(undefined)
+  const forceRefreshRef = useRef(false)
   const supported = /\.(csv|tsv|xls[xm]?|dta|z?sav|parquet|pq)$/i.test(file.path)
   const pKind = previewKind(file.path)
   const canPreviewFile = !demo && pKind !== null
   useEffect(() => {
     if (!open || demo || !supported) return
     const request = ++serial.current
+    const shouldRefresh = forceRefreshRef.current
+    forceRefreshRef.current = false
     setView({ generation, state: { kind: "pending" } })
-    const stop = watchDataProfile({ workspaceId, inputName: file.path, ...(job.current?.generation === generation ? { jobId: job.current.id } : {}), columns: selected ? [selected] : undefined,
-      isCurrent: () => request === serial.current && isCurrentFilesGeneration(workspaceId, generation),
+    const stop = watchDataProfile({ workspaceId, inputName: file.path, ...(job.current?.generation === generation ? { jobId: job.current.id } : {}), refresh: shouldRefresh, columns: selected ? [selected] : undefined,
+      isCurrent: () => request === serial.current && isCurrentInputsGeneration(workspaceId, generation),
       onResponse(response) {
         job.current = { generation, id: response.jobId }
         if (response.status === "ready") {
@@ -575,7 +761,7 @@ export function DataProfileCard({ workspaceId, file, defaultOpen }: { workspaceI
   const inputUrl = `/api/workspaces/${encodeURIComponent(workspaceId)}/files/inputs/${encodeURIComponent(file.path)}`
   const readyProfile = state.kind === "ready" ? state.response.profile : undefined
   const columnCount = readyProfile?.table.columns ?? (names.generation === generation ? names.names.length : 0)
-  const reloadProfile = () => { cancel.current(); job.current = undefined; setView({ generation, state: { kind: "pending" } }); setRetry(n => n + 1) }
+  const reloadProfile = () => { cancel.current(); job.current = undefined; forceRefreshRef.current = true; setView({ generation, state: { kind: "pending" } }); setRetry(n => n + 1) }
   const confirmCb = file.read?.status === "needs_confirmation" || file.read?.status === "confirmed" ? () => setConfirming(true) : undefined
   return <article className="min-w-0 rounded-lg border border-line bg-card">
     <div className="flex min-w-0 items-center gap-1 px-2 py-1.5 text-[13px]">

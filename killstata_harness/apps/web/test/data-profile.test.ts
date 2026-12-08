@@ -63,18 +63,24 @@ test("静态状态可供Gallery复用且不发请求，失败与待确认动作�
   expect(calls).toBe(0)
 })
 
-test("每次新打开先refresh，pending串行按同job轮询，ready不再轮询", async () => {
+test("默认首开不带refresh，显式refresh带1，pending串行按同job轮询，ready不再轮询", async () => {
   const { request } = await feature(), timers = fakeTimers(), calls: { url: URL; signal?: AbortSignal | null }[] = [], seen: string[] = [], errors: unknown[] = []
   const replies = [pending(), ready()]
   globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => { calls.push({ url: new URL(String(input), "http://localhost"), signal: init?.signal }); return Response.json(replies.shift()) }) as unknown as typeof fetch
   const cancel = request.watchDataProfile({ workspaceId: "w", inputName: "panel.csv", isCurrent: () => true, onResponse: r => seen.push(r.status), onError: e => errors.push(e) })
   await flush()
-  expect(calls.length).toBe(1); expect(calls[0]!.url.searchParams.get("refresh")).toBe("1")
+  expect(calls.length).toBe(1); expect(calls[0]!.url.searchParams.has("refresh")).toBe(false)
   expect(timers.queued.size).toBe(1); expect(timers.delays).toEqual([1000])
   timers.run(); await flush()
   expect(calls[1]!.url.searchParams.get("jobId")).toBe("job-1"); expect(calls[1]!.url.searchParams.has("refresh")).toBe(false)
   expect(seen).toEqual(["pending", "ready"]); expect(errors).toEqual([]); expect(timers.queued.size).toBe(0)
   cancel(); expect(calls[0]!.signal?.aborted).toBe(true)
+  const refreshUrls: URL[] = []
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => { refreshUrls.push(new URL(String(input), "http://localhost")); return Response.json(ready()) }) as unknown as typeof fetch
+  const cancelRefresh = request.watchDataProfile({ workspaceId: "w", inputName: "panel.csv", refresh: true, isCurrent: () => true, onResponse() {}, onError() {} })
+  await flush()
+  expect(refreshUrls[0]!.searchParams.get("refresh")).toBe("1")
+  cancelRefresh()
 })
 
 test("切列重用当前job且独立编码列名，不重新计算", async () => {

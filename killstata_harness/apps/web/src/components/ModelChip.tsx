@@ -19,6 +19,19 @@ import {
 type ChipMenuModel = NonNullable<TestResult["models"]>[number]
 type SubmenuKind = "effort" | "context" | null
 
+const MODEL_CATALOG_TTL_MS = 60_000
+const modelCatalogCache = new Map<string, { at: number; res: TestResult }>()
+export function clearModelCatalogCache() {
+  modelCatalogCache.clear()
+}
+async function fetchCachedModels(providerId: string): Promise<TestResult> {
+  const cached = modelCatalogCache.get(providerId)
+  if (cached && Date.now() - cached.at < MODEL_CATALOG_TTL_MS) return cached.res
+  const res = await api.models(providerId)
+  if (res.ok) modelCatalogCache.set(providerId, { at: Date.now(), res })
+  return res
+}
+
 const L1_WIDTH = 228
 const L2_WIDTH = 224
 const L3_WIDTH = 160
@@ -311,7 +324,7 @@ export function ModelChip() {
       if (!activeFirst.length) { setLoading(false); return }
       return Promise.all(activeFirst.map(async (p) => {
         try {
-          const r = await api.models(p.id)
+          const r = await fetchCachedModels(p.id)
           if (!cancelled && gen === reqGen.current) setCatalogs((prev) => ({ ...prev, [p.id]: r }))
         } catch (e) {
           if (!cancelled && gen === reqGen.current) setCatalogs((prev) => ({ ...prev, [p.id]: { ok: false, error: (e as Error).message } }))
@@ -876,7 +889,7 @@ export function ThreadModelSwitcher({ threadId }: { threadId: string }) {
       if (!activeFirst.length) { setLoading(false); return }
       return Promise.all(activeFirst.map(async (p) => {
         try {
-          const r = await api.models(p.id)
+          const r = await fetchCachedModels(p.id)
           if (!cancelled && gen === reqGen.current) setCatalogs((prev) => ({ ...prev, [p.id]: r }))
         } catch (e) {
           if (!cancelled && gen === reqGen.current) setCatalogs((prev) => ({ ...prev, [p.id]: { ok: false, error: (e as Error).message } }))

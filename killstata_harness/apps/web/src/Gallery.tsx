@@ -1,9 +1,11 @@
 // 状态画廊（开发工具）：网址带 ?ks-gallery=1 才出现，界面里没有入口。
 // 把每个部件在每种状态下的样子同时铺开，浅色/深色跟随系统；e2e/gallery.e2e.ts 对它做对比度审计、窄屏检查和视觉回归。
 // 数据是合成的，但形态取自真实录像（e2e/fixtures/sessions）：命令带工作区绝对路径、思考是英文、结果是 save_result 摘要。
+// 注：McpBuiltinCards / McpServerForm / McpJsonImport 为 McpSettings 受控子组件，随设置页测试覆盖。
 import type {
   ArFResult,
   DataDictionaryResponse,
+  DataEditorAuditReport,
   DataProfileColumn,
   DataProfileResponse,
   DataQualityGateSummary,
@@ -13,17 +15,20 @@ import type {
   Interaction,
   PendingValidator,
   SavedResult,
+  SpecCurveResult,
   TurnTelemetry,
 } from "../../../packages/contract/src"
 import { ArFResultView } from "./components/ArFResultView"
 import { DeliveryPanelCard } from "./components/Canvas"
 import { DataDictionary } from "./components/DataDictionary"
+import { DataEditorAuditCard } from "./components/DataEditorAuditCard"
 import { DataProfileView } from "./components/DataProfile"
 import { DiagnosticsView } from "./components/Diagnostics"
 import { DynamicHarnessCard } from "./components/DynamicHarnessCard"
 import { InteractionCard } from "./components/Interaction"
 import { DecisionCard, DecisionLine, ItemView, NoticeBar, StepGroup, StoppedMark, ThinkingLine, UndeliveredNote } from "./components/Items"
 import { CoefPlot, ResultCard, ResultsCompare } from "./components/Results"
+import { SpecCurvePanel } from "./components/SpecCurvePanel"
 import { WorkflowAuditCard } from "./components/WorkflowHealth"
 import type { Item } from "./store"
 
@@ -66,6 +71,45 @@ const coefPlotTerms = [
   { name: "企业规模对数", est: -0.062, se: 0.021, lo: -0.062 - 1.96 * 0.021, hi: -0.062 + 1.96 * 0.021 },
   { name: "极小系数项", est: -1.25e-5, se: 3.1e-6, lo: -1.25e-5 - 1.96 * 3.1e-6, hi: -1.25e-5 + 1.96 * 3.1e-6 },
 ]
+
+const specCurveExample: SpecCurveResult = {
+  schema: "killstata_spec_curve",
+  version: 1,
+  inputName: "did.xlsx",
+  y: "y",
+  treatment: "treat",
+  specSha256: "e".repeat(64),
+  generatedAt: 1700000000000,
+  summary: { totalSpecs: 6, convergedSpecs: 6, medianEstimate: 0.124, minEstimate: 0.095, maxEstimate: 0.152, shareSameSign: 1, shareSignificant05: 1, baselineEstimate: 0.123 },
+  points: [
+    { id: "s1", label: "OLS · 无 FE", estimate: 0.095, stdError: 0.042, ciLow: 0.013, ciHigh: 0.177, pValue: 0.024, nobs: 9545, r2: 0.31, isBaseline: false, dimensions: { fe: [], cluster: null, winsor: 0, subsample: null, estimator: "ols" }, status: "ok" },
+    { id: "s2", label: "FE · 缩尾 2.5%", estimate: 0.112, stdError: 0.047, ciLow: 0.02, ciHigh: 0.204, pValue: 0.017, nobs: 9545, r2: 0.62, isBaseline: false, dimensions: { fe: ["city", "year"], cluster: "city", winsor: 0.025, subsample: null, estimator: "feols" }, status: "ok" },
+    { id: "s3", label: "基准 · 双向 FE", estimate: 0.123, stdError: 0.048, ciLow: 0.029, ciHigh: 0.217, pValue: 0.011, nobs: 9545, r2: 0.64, isBaseline: true, dimensions: { fe: ["city", "year"], cluster: "city", winsor: 0, subsample: null, estimator: "feols" }, status: "ok" },
+    { id: "s4", label: "FE · 缩尾 1%", estimate: 0.125, stdError: 0.046, ciLow: 0.035, ciHigh: 0.215, pValue: 0.007, nobs: 9545, r2: 0.64, isBaseline: false, dimensions: { fe: ["city", "year"], cluster: "city", winsor: 0.01, subsample: null, estimator: "feols" }, status: "ok" },
+    { id: "s5", label: "FE · 稳健标准误", estimate: 0.138, stdError: 0.039, ciLow: 0.062, ciHigh: 0.214, pValue: 0.0004, nobs: 9545, r2: 0.64, isBaseline: false, dimensions: { fe: ["city", "year"], cluster: null, winsor: 0, subsample: null, estimator: "feols" }, status: "ok" },
+    { id: "s6", label: "FE · 平衡面板", estimate: 0.152, stdError: 0.051, ciLow: 0.052, ciHigh: 0.252, pValue: 0.003, nobs: 8820, r2: 0.66, isBaseline: false, dimensions: { fe: ["city", "year"], cluster: "city", winsor: 0.01, subsample: "平衡面板", estimator: "feols" }, status: "ok" },
+  ],
+}
+
+const dataEditorAuditExample: DataEditorAuditReport = {
+  schema: "killstata_data_editor_audit",
+  version: 1,
+  deliveryId: "g-deliv-1",
+  overallStatus: "warn",
+  passedCount: 5,
+  warnCount: 1,
+  failCount: 0,
+  totalCount: 6,
+  generatedAt: 1700000000000,
+  checks: [
+    { id: "numeric_provenance", title: "数值溯源", status: "pass", detail: "主结果表全部估计值均来自结构化结果文件，无手填数值。" },
+    { id: "sample_flow_conservation", title: "样本守恒", status: "pass", detail: "原始 9,545 行 → 最终估计样本 9,545 行，各步删样账目完整。" },
+    { id: "reproducibility_ast", title: "复现与脚本审计", status: "pass", detail: "无网干净目录重放 100% 逐字节一致，静态审计无外联或硬编码。" },
+    { id: "credibility_verification", title: "独立复算核验", status: "pass", detail: "跨库独立复算系数与标准误一致。" },
+    { id: "method_diagnostics", title: "方法诊断", status: "warn", detail: "已通过平行趋势检验，建议补充安慰剂检验。" },
+    { id: "environment_and_clusters", title: "环境与聚类自由度", status: "pass", detail: "已锁定 19 项核心库版本；城市聚类数 280 满足大样本渐近条件。" },
+  ],
+}
 
 // 仅供状态画廊的合成数据；纯视图不请求画像接口或模型。
 function profileExample(sample = false): Extract<DataProfileResponse, { status: "ready" }> {
@@ -417,6 +461,8 @@ export default function Gallery() {
         <div className="rounded-xl border border-line bg-card p-3 shadow-card">
           <CoefPlot terms={coefPlotTerms} label="政策异质性估计" totalPlottable={8} />
         </div>
+        <SpecCurvePanel initialResult={specCurveExample} staticView />
+        <DataEditorAuditCard workspaceId="gallery" deliveryId="g-deliv-1" initialReport={dataEditorAuditExample} staticView defaultOpen />
       </Block>
 
       <Block title="提示与标记" note="警告 / 重试中 / 余额不足 / 断网恢复 / 失败 / 未交付 / 已停止">

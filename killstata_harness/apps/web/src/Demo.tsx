@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { Thread } from "./components/Thread"
 import { ResultsCompare } from "./components/Results"
 import { InteractionCard } from "./components/Interaction"
-import { demoFileURL, loadDemo } from "./demo-loader"
+import { demoFileURL, fetchAndVerifyDemoFile, loadDemo } from "./demo-loader"
 import { WEB_BASE_URL, type DemoManifest, type DemoRecording } from "./demo-format"
 import { beginDemo, closePanel, emitDemoEvent, resetDemo, useStore } from "./store"
 import { enterApp } from "./Welcome"
@@ -12,6 +12,8 @@ export default function Demo() {
   const [loaded, setLoaded] = useState<{ manifest: DemoManifest; recording: DemoRecording }>()
   const [error, setError] = useState(""); const [playing, setPlaying] = useState(false); const [replay, setReplay] = useState(0)
   const [viewResults, setViewResults] = useState(false)
+  const [downloadingPkg, setDownloadingPkg] = useState(false)
+  const [downloadErr, setDownloadErr] = useState("")
   const next = useRef(0), elapsed = useRef(0)
   const results = useStore((s) => s.results)
   const opened = useStore((s) => s.panelOpen || s.drawerOpen)
@@ -35,6 +37,27 @@ export default function Demo() {
   }, [loaded, playing, replay])
   const restart = () => { if (!loaded) return; beginDemo(loaded.recording); next.current = 0; elapsed.current = 0; setViewResults(false); setReplay((n) => n + 1); setPlaying(true) }
   const hasPortablePackage = !!loaded?.manifest.files.some((f) => f.path === "outputs/package.zip")
+  const downloadPackage = async () => {
+    if (!loaded || downloadingPkg) return
+    setDownloadingPkg(true); setDownloadErr("")
+    try {
+      const bytes = await fetchAndVerifyDemoFile(loaded.manifest, "outputs/package.zip")
+      const blob = new Blob([bytes as BlobPart], { type: "application/zip" })
+      const url = URL.createObjectURL(blob)
+      try {
+        const a = document.createElement("a")
+        a.href = url
+        a.download = "kausal-synthetic-panel-v1-repro.zip"
+        a.click()
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    } catch (e) {
+      setDownloadErr((e as Error).message || "复现包校验失败")
+    } finally {
+      setDownloadingPkg(false)
+    }
+  }
   return (
     <div className="flex h-full min-w-0 flex-col bg-bg text-ink" onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
       <header className="shrink-0 space-y-2 border-b border-line bg-card px-4 py-3">
@@ -45,18 +68,20 @@ export default function Demo() {
             <button onClick={() => setPlaying(!playing)} className="flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 hover:bg-hover">{playing ? <Pause size={13} /> : <Play size={13} />}{playing ? "暂停演示" : "继续播放"}</button>
             <button onClick={restart} className="flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 hover:bg-hover"><RotateCcw size={13} />重新播放</button>
             {hasPortablePackage ? (
-              <a
-                href={demoFileURL(loaded.manifest, "outputs/package.zip")}
-                download="kausal-synthetic-panel-v1-repro.zip"
-                className="flex items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-2.5 py-1.5 font-medium text-accent hover:bg-accent/15"
+              <button
+                type="button"
+                disabled={downloadingPkg}
+                onClick={() => void downloadPackage()}
+                className="flex items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-2.5 py-1.5 font-medium text-accent hover:bg-accent/15 disabled:opacity-50"
               >
-                <Download size={13} />下载复现包
-              </a>
+                <Download size={13} />{downloadingPkg ? "校验中…" : "下载复现包"}
+              </button>
             ) : null}
           </> : null}
           <button onClick={() => window.location.assign(`${WEB_BASE_URL}?ks-welcome=1`)} className="rounded-lg border border-line px-2.5 py-1.5 hover:bg-hover">退出演示</button>
           <button onClick={enterApp} className="rounded-lg px-2.5 py-1.5 font-medium text-accent hover:bg-hover">使用自己的模型开始</button>
         </div>
+        {downloadErr ? <p role="alert" className="text-xs text-danger">{downloadErr}</p> : null}
       </header>
       {error ? <div role="alert" className="m-4 rounded-xl border border-danger/40 bg-card p-4 text-sm text-danger">演示暂不可用：{error}</div> : !loaded ? <p role="status" className="p-5 text-sm text-mute">正在校验演示素材…</p> : <>
         <section aria-label="演示资料" className="thin-scroll max-h-[38vh] shrink-0 overflow-y-auto border-b border-line px-4 py-2 text-xs text-soft">

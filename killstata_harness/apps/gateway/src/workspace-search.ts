@@ -1,9 +1,10 @@
 import { closeSync, existsSync, fstatSync, lstatSync, openSync, readdirSync, readSync } from "node:fs"
 import path from "node:path"
-import type { WorkspaceInfo, WorkspaceSearchHit, WorkspaceSearchMatchKind, WorkspaceSearchResponse } from "../../../packages/contract/src"
+import type { ThreadProfile, ThreadSummary, WorkspaceInfo, WorkspaceSearchHit, WorkspaceSearchMatchKind, WorkspaceSearchResponse } from "../../../packages/contract/src"
 import { SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
 import { redact } from "./redact"
-import { validWorkspaceId } from "./workspaces"
+import { readThreadProfile } from "./thread-profiles"
+import { validWorkspaceId, type WorkspacePaths } from "./workspaces"
 
 const MAX_QUERY_CHARS = 500
 const MAX_LIMIT = 100
@@ -126,6 +127,48 @@ function extractRolloutMessages(rawText: string): Array<{ kind: "user_message" |
     }
   }
   return hasAgentMsg ? primary : [...primary, ...fallbackAssistant]
+}
+
+/** 零进程启动地从磁盘读取指定工作区的线程摘要（供批量 threads-summary 使用，不触发 codex app-server 启动）。 */
+export function listWorkspaceThreadsFromDisk(w: WorkspacePaths): ThreadSummary[] {
+  const codexHome = w.codexHome
+  try {
+    const chStat = lstatSync(codexHome)
+    if (chStat.isSymbolicLink() || !chStat.isDirectory()) return []
+  } catch {
+    return []
+  }
+  const titleByThread = new Map<string, { title: string; updatedAt: number }>()
+  const indexText = readSafeTextFile(path.join(codexHome, "session_index.jsonl"), MAX_INDEX_BYTES)
+  if (indexText) {
+    for (const line of indexText.split(/\r?\n/)) {
+      if (!line.trim()) continue
+      let row: any
+      try { row = JSON.parse(line) } catch { continue }
+      if (row && typeof row.id === "string" && UUID_RE.test(row.id) && typeof row.thread_name === "string") {
+        const ts = typeof row.updated_at === "string" ? Date.parse(row.updated_at) : NaN
+        titleByThread.set(row.id.toLowerCase(), {
+          title: redact(row.thread_name, []),
+          updatedAt: Number.isFinite(ts) ? ts : 0,
+        })
+      }
+    }
+  }
+  const rolloutFiles = collectRolloutFiles(path.join(codexHome, "sessions"))
+  const threads: ThreadSummary[] = []
+  const seen = new Set<string>()
+  for (const rf of rolloutFiles) {
+    if (seen.has(rf.threadId)) continue
+    seen.add(rf.threadId)
+    const indexed = titleByThread.get(rf.threadId)
+    const title = indexed?.title?.trim() || "新研究"
+    const updatedAt = Math.max(indexed?.updatedAt ?? 0, Math.trunc(rf.mtimeMs))
+    let profile: ThreadProfile | undefined
+    try { profile = readThreadProfile(w, rf.threadId) } catch {}
+    threads.push({ id: rf.threadId, title, updatedAt, ...(profile ? { profile } : {}) })
+  }
+  threads.sort((a, b) => b.updatedAt - a.updatedAt)
+  return threads
 }
 
 export function searchWorkspaces(

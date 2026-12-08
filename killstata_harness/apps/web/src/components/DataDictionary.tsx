@@ -4,7 +4,7 @@ import { api } from "../api"
 import { DataDictionaryProposals } from "./DataDictionaryProposals"
 import { applyMemorySuggestionsToDraft, countActionableMemorySuggestions, dictionaryRoles, sameDictionaryBinding, validDictionaryResponse, watchDataDictionary } from "../data-dictionary"
 import { tidyPaths } from "../hygiene"
-import { getCurrentDictionaryResource, isCurrentDictionaryGeneration, isCurrentFilesGeneration, useStore } from "../store"
+import { getCurrentDictionaryResource, isCurrentDictionaryGeneration, isCurrentInputsGeneration, useStore } from "../store"
 
 type Ready = Extract<DataDictionaryResponse, { status: "ready" }>
 type Draft = Record<string, Partial<DataDictionaryValues>>
@@ -79,7 +79,7 @@ export function DataDictionary({ workspaceId, inputName, active, profileReady, i
   workspaceId: string; inputName: string; active: boolean; profileReady?: boolean
   initialResponse?: Ready; defaultOpen?: boolean
 }) {
-  const filesGeneration = useStore(s => s.filesGeneration), dictionaryGeneration = useStore(s => s.dictionaryResources[inputName]?.generation ?? 0)
+  const filesGeneration = useStore(s => s.inputsGeneration ?? s.filesGeneration), dictionaryGeneration = useStore(s => s.dictionaryResources[inputName]?.generation ?? 0)
   const inputs = useStore(s => s.files.inputs), id = useId()
   const isStatic = initialResponse !== undefined
   const [open, setOpen] = useState(!!defaultOpen), [reload, setReload] = useState(0), [column, setColumn] = useState(() => initialResponse?.binding.columns[0] ?? "")
@@ -157,7 +157,7 @@ export function DataDictionary({ workspaceId, inputName, active, profileReady, i
     try {
       const r = await api.saveDataDictionary(workspaceId, inputName, { expectedBinding: loaded.response.binding, expectedRevision: loaded.response.dictionary.revision,
         changes: Object.entries(draft).map(([column, values]) => ({ column, values })), ...(relations !== undefined ? { relations } : {}) }, controller.signal)
-      if (request !== serial.current || !isCurrentFilesGeneration(workspaceId, filesGeneration)) return
+      if (request !== serial.current || !isCurrentInputsGeneration(workspaceId, filesGeneration)) return
       const resource = getCurrentDictionaryResource(workspaceId, inputName, filesGeneration)
       if (!validDictionaryResponse(r, workspaceId, inputName) || r.status !== "ready" || !sameDictionaryBinding(loaded.response.binding, r.binding)) throw Error("invalid dictionary response")
       if (!resource || resource.generation !== startGeneration && (resource.revision !== r.dictionary.revision || resource.digest !== r.dictionary.digest)) {
@@ -165,7 +165,7 @@ export function DataDictionary({ workspaceId, inputName, active, profileReady, i
       }
       setLoaded({ response: r, files: filesGeneration, dictionary: resource.generation }); setDraft({}); setRelations(undefined); setSaved(true); setSuggestionNotice(undefined); setStatus("ready"); setConflict(false)
     } catch (e) {
-      if (request !== serial.current || !isCurrentFilesGeneration(workspaceId, filesGeneration)) return
+      if (request !== serial.current || !isCurrentInputsGeneration(workspaceId, filesGeneration)) return
       if ((e as { status?: number })?.status === 409) { setConflict(true); setError("文件、读法或说明已变化，草稿已保留。请重新载入后核对。") }
       else setError("保存未完成，草稿已保留，请重试。")
     } finally { if (request === serial.current) setSaving(false) }

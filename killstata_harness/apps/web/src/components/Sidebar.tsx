@@ -485,7 +485,7 @@ export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; on
         .catch(() => {
           if (!controller.signal.aborted) setRemoteHits({})
         })
-    }, 100)
+    }, 250)
     return () => {
       clearTimeout(timer)
       controller.abort()

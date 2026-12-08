@@ -1,6 +1,6 @@
-# Kausal 发行目录结构与资产清单规范（0.2.6）
+# Kausal 发行目录结构与资产清单规范（0.2.7）
 
-> **现状对齐说明**：本文原记录 S01a1/a2 阶段构建规范；现已对齐 **Kausal `0.2.6`**（支持 `macOS arm64` 与 `Windows x64` 离线包及图形向导安装器 `Kausal-Setup-x64.exe` 交付）。`macOS arm64` 已完成本地发行与干净用户目录全链路验收（见 [install.md](install.md) 与 [phase4-clean-install-20261122/SUMMARY.md](../evals/report-evidence/phase4-clean-install-20261122/SUMMARY.md)）；`Windows x64` 已在 macOS 完成交叉打包、离线 Python 3.12 + 77 个 `win_amd64` wheelhouse 装配与跨平台模拟测试，待 Windows 实机终验（见 [《Windows 实机终验清单》](windows-acceptance-checklist.md)）；`Linux` 仍未验收。
+> **现状对齐说明**：本文原记录 S01a1/a2 阶段构建规范；现已对齐 **Kausal `0.2.7`**（支持 `macOS arm64` 与 `Windows x64` 离线包及图形向导安装器 `Kausal-Setup-x64.exe` 交付）。`macOS arm64` 已完成本地发行与干净用户目录全链路验收（见 [install.md](install.md) 与 [phase4-clean-install-20261122/SUMMARY.md](../evals/report-evidence/phase4-clean-install-20261122/SUMMARY.md)）；`Windows x64` 已在 macOS 完成交叉打包、离线 Python 3.12 + 77 个 `win_amd64` wheelhouse 装配与跨平台模拟测试，待 Windows 实机终验（见 [《Windows 实机终验清单》](windows-acceptance-checklist.md)）；`Linux` 仍未验收。
 
 ## 构建前提与命令
 

@@ -18,9 +18,8 @@ import type {
   SkillScope,
   SkillSourceKind,
   SkillSummary,
-  SkillsCatalogView,
 } from "../../../../packages/contract/src"
-import { api, isDemoReadOnly } from "../api"
+import { api, isDemoReadOnly, isRevisionConflictError, type SkillsCatalogResponse } from "../api"
 import { tr, useLang } from "../prefs"
 import { useStore } from "../store"
 
@@ -121,9 +120,11 @@ export function SkillsSettings() {
   const workspaceId = useStore((s) => s.workspaceId)
   const readOnly = useStore((s) => s.readOnlyDemo) || isDemoReadOnly()
 
-  const [catalog, setCatalog] = useState<SkillsCatalogView | null>(null)
+  const [catalog, setCatalog] = useState<SkillsCatalogResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [conflict, setConflict] = useState(false)
+  const [reloadSeq, setReloadSeq] = useState(0)
   const [busyKey, setBusyKey] = useState<string | null>(null)
 
   const [query, setQuery] = useState("")
@@ -160,6 +161,7 @@ export function SkillsSettings() {
     const controller = new AbortController()
     setLoading(true)
     setError("")
+    setConflict(false)
     void api.skills(workspaceId, controller.signal)
       .then((res) => {
         if (!controller.signal.aborted) {
@@ -174,7 +176,7 @@ export function SkillsSettings() {
         }
       })
     return () => controller.abort()
-  }, [workspaceId])
+  }, [workspaceId, reloadSeq])
 
   useEffect(() => {
     if (!addMenuOpen) return
@@ -199,15 +201,18 @@ export function SkillsSettings() {
     const currentVal = useWorkspaceScope ? skill.effectiveEnabled : skill.globalEnabled
     setBusyKey(`toggle:${skill.name}`)
     setError("")
+    setConflict(false)
     try {
       const next = await api.toggleSkill(skill.name, {
         enabled: !currentVal,
         scope: targetScope,
         ...(targetScope === "workspace" && workspaceId ? { workspaceId } : {}),
+        ...(catalog?.revision !== undefined ? { expectedRevision: catalog.revision } : {}),
       })
       setCatalog(next)
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (isRevisionConflictError(e)) setConflict(true)
+      else setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusyKey(null)
     }
@@ -217,11 +222,13 @@ export function SkillsSettings() {
     if (readOnly || busyKey || !catalog) return
     setBusyKey("sync-external")
     setError("")
+    setConflict(false)
     try {
-      const next = await api.setExternalSkillsSync(!catalog.syncExternalDirs, workspaceId)
+      const next = await api.setExternalSkillsSync(!catalog.syncExternalDirs, workspaceId, catalog.revision)
       setCatalog(next)
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (isRevisionConflictError(e)) setConflict(true)
+      else setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusyKey(null)
     }
@@ -280,6 +287,7 @@ export function SkillsSettings() {
     if (!name) return
     setBusyKey("save-skill")
     setError("")
+    setConflict(false)
     try {
       const payload = {
         name,
@@ -287,6 +295,7 @@ export function SkillsSettings() {
         body: formBody,
         scope: formScope,
         ...(formScope === "workspace" && workspaceId ? { workspaceId } : {}),
+        ...(catalog?.revision !== undefined ? { expectedRevision: catalog.revision } : {}),
       }
       const next = editorMode.kind === "create"
         ? await api.createCustomSkill(payload)
@@ -300,7 +309,8 @@ export function SkillsSettings() {
       })
       setEditorMode(null)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (isRevisionConflictError(err)) setConflict(true)
+      else setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusyKey(null)
     }
@@ -310,12 +320,14 @@ export function SkillsSettings() {
     if (readOnly || busyKey) return
     setBusyKey(`delete:${skill.name}`)
     setError("")
+    setConflict(false)
     try {
-      const next = await api.deleteCustomSkill(skill.name, skill.scope === "workspace" ? workspaceId : undefined)
+      const next = await api.deleteCustomSkill(skill.name, skill.scope === "workspace" ? workspaceId : undefined, catalog?.revision)
       setCatalog(next)
       if (expandedName === skill.name) setExpandedName(null)
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (isRevisionConflictError(e)) setConflict(true)
+      else setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusyKey(null)
     }
@@ -472,6 +484,19 @@ export function SkillsSettings() {
           onToggle={() => void handleToggleExternalSync()}
         />
       </div>
+
+      {conflict ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[12.5px] text-warn">
+          <span>{tr(lang, "内容已在其他窗口更新，请刷新后重试", "Updated in another window. Refresh and try again.")}</span>
+          <button
+            type="button"
+            onClick={() => { setConflict(false); setError(""); setReloadSeq((n) => n + 1) }}
+            className="shrink-0 rounded-lg border border-warn/40 bg-card px-2.5 py-0.5 text-xs font-medium text-ink hover:bg-hover"
+          >
+            {tr(lang, "刷新", "Refresh")}
+          </button>
+        </div>
+      ) : null}
 
       {error ? (
         <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">
@@ -648,6 +673,18 @@ export function SkillsSettings() {
                 />
               </label>
             </div>
+            {conflict ? (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[12.5px] text-warn">
+                <span>{tr(lang, "内容已在其他窗口更新，请刷新后重试", "Updated in another window. Refresh and try again.")}</span>
+                <button
+                  type="button"
+                  onClick={() => { setConflict(false); setError(""); setEditorMode(null); setReloadSeq((n) => n + 1) }}
+                  className="shrink-0 rounded-lg border border-warn/40 bg-card px-2.5 py-0.5 text-xs font-medium text-ink hover:bg-hover"
+                >
+                  {tr(lang, "刷新", "Refresh")}
+                </button>
+              </div>
+            ) : null}
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" onClick={() => setEditorMode(null)} className="h-9 rounded-xl border border-line px-3.5 text-[13px] text-soft hover:bg-hover">
                 {tr(lang, "取消", "Cancel")}

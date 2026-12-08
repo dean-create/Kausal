@@ -1040,41 +1040,44 @@ def profile_table(source, *, read_options=None, max_rows=20000, key_candidates=N
     if resolved_path is not None:
         from .duckdb_layer import profile_table_duckdb, should_use_duckdb
         from .source_snapshot import stable_source_copy
-        with stable_source_copy(str(resolved_path)) as snapshot:
-            snap_path = Path(snapshot)
-            fmt = sniff_format(snap_path)
-            if fmt in {"parquet", "dta", "sav", "csv", "tsv"} and should_use_duckdb(snap_path, fmt):
-                source_sha256 = _sha256(snap_path)
-                spec = confirmed_spec(resolved_path, expected_sha256=source_sha256)
-                eff_enc = options.get("encoding")
-                if spec is not None and spec.get("encoding") is not None:
-                    if eff_enc is not None and eff_enc != spec["encoding"]:
-                        raise EngineError("READ_SPEC_CONFLICT", f"参数 encoding={eff_enc!r} 与用户确认的读取方式（{spec['encoding']!r}）不一致。", field="encoding")
-                    eff_enc = spec["encoding"]
-                eff_labels = options.get("use_value_labels")
-                if spec is not None and spec.get("useValueLabels") is not None:
-                    if eff_labels is not None and eff_labels != bool(spec["useValueLabels"]):
-                        raise EngineError("READ_SPEC_CONFLICT", f"参数 use_value_labels={eff_labels!r} 与用户确认的读取方式（{spec['useValueLabels']!r}）不一致。", field="useValueLabels")
-                    eff_labels = bool(spec["useValueLabels"])
-                duck_profile = profile_table_duckdb(
-                    resolved_path,
-                    snap_path,
-                    source_sha256=source_sha256,
-                    fmt=fmt,
-                    spec=spec,
-                    encoding=eff_enc,
-                    use_value_labels=bool(eff_labels) if eff_labels is not None else False,
-                    max_rows=max_rows,
-                    key_candidates=explicit,
-                    time_columns=requested_times,
-                    cache=cache,
-                )
-                content = {k: v for k, v in duck_profile.items() if k != "readDiagnostics"}
-                if not _valid_profile(content):
-                    raise EngineError("METHOD_OUTPUT_INVALID", "画像统计未通过有限JSON与结构自洽校验。")
-                return duck_profile
 
-    frame = read_table(source, **options, cache=False, verbose=False, row_id_column=None)
+        pre_fmt = sniff_format(resolved_path)
+        if pre_fmt in {"parquet", "dta", "sav", "csv", "tsv"} and should_use_duckdb(resolved_path, pre_fmt):
+            with stable_source_copy(str(resolved_path)) as snapshot:
+                snap_path = Path(snapshot)
+                fmt = sniff_format(snap_path)
+                if fmt in {"parquet", "dta", "sav", "csv", "tsv"} and should_use_duckdb(snap_path, fmt):
+                    source_sha256 = _sha256(snap_path)
+                    spec = confirmed_spec(resolved_path, expected_sha256=source_sha256)
+                    eff_enc = options.get("encoding")
+                    if spec is not None and spec.get("encoding") is not None:
+                        if eff_enc is not None and eff_enc != spec["encoding"]:
+                            raise EngineError("READ_SPEC_CONFLICT", f"参数 encoding={eff_enc!r} 与用户确认的读取方式（{spec['encoding']!r}）不一致。", field="encoding")
+                        eff_enc = spec["encoding"]
+                    eff_labels = options.get("use_value_labels")
+                    if spec is not None and spec.get("useValueLabels") is not None:
+                        if eff_labels is not None and eff_labels != bool(spec["useValueLabels"]):
+                            raise EngineError("READ_SPEC_CONFLICT", f"参数 use_value_labels={eff_labels!r} 与用户确认的读取方式（{spec['useValueLabels']!r}）不一致。", field="useValueLabels")
+                        eff_labels = bool(spec["useValueLabels"])
+                    duck_profile = profile_table_duckdb(
+                        resolved_path,
+                        snap_path,
+                        source_sha256=source_sha256,
+                        fmt=fmt,
+                        spec=spec,
+                        encoding=eff_enc,
+                        use_value_labels=bool(eff_labels) if eff_labels is not None else False,
+                        max_rows=max_rows,
+                        key_candidates=explicit,
+                        time_columns=requested_times,
+                        cache=cache,
+                    )
+                    content = {k: v for k, v in duck_profile.items() if k != "readDiagnostics"}
+                    if not _valid_profile(content):
+                        raise EngineError("METHOD_OUTPUT_INVALID", "画像统计未通过有限JSON与结构自洽校验。")
+                    return duck_profile
+
+    frame = read_table(source, **options, cache=cache, verbose=False, row_id_column=None)
     receipt = copy.deepcopy(frame.attrs["read_receipt"])
     if receipt["format"] in EXCEL_FORMATS and receipt["confirmedByUser"] is not True:
         raise EngineError("READ_SPEC_REQUIRED", "Excel 画像必须先由用户确认本次文件的读取方式。", field="read_options")

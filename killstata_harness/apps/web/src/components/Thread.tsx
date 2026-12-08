@@ -4,7 +4,7 @@ import type { SavedResult, TurnTelemetry } from "../../../../packages/contract/s
 import { api } from "../api"
 import { WEB_BASE_URL } from "../demo-format"
 import { tr, useLang } from "../prefs"
-import { composerDraftKey, dismissNotice, ensureZeroStateWorkspace, newThread, openCanvas, openSettingsTab, refreshHealth, retryLast, setDraft, triggerModelPicker, upload, useStore, type Decision } from "../store"
+import { composerDraftKey, dismissNotice, ensureZeroStateWorkspace, newThread, openCanvas, openSettingsTab, refreshFiles, refreshHealth, retryLast, setDraft, triggerModelPicker, upload, useStore, type Decision } from "../store"
 import { Composer } from "./Composer"
 import { ResearchModeChip, WorkspaceChip } from "./HomeChips"
 import { Logo } from "./Logo"
@@ -90,10 +90,22 @@ function Empty() {
       const samplePrompt = "请先体检这份低碳城市试点企业面板数据，再用交错 DID 与双向固定效应评估低碳试点政策对企业绿色专利申请数的影响，完成平行趋势检验并导出论文三线表。"
       const existing = new Set(workspaceId ? inputs.map((i) => i.path) : [])
       if (!existing.has(sampleName)) {
-        const res = await fetch(`${WEB_BASE_URL}demos/low-carbon-did-v1/inputs/${encodeURIComponent(sampleName)}`)
-        if (!res.ok) throw new Error(tr(lang, "示例数据加载失败", "Failed to load sample dataset"))
-        const file = new File([await res.blob()], sampleName, { type: "text/csv" })
-        await upload([file])
+        let copied = false
+        if (typeof api.copySampleData === "function") {
+          try {
+            await api.copySampleData(wsId)
+            await refreshFiles()
+            copied = true
+          } catch {
+            // 兼容旧网关或未挂载该路由的测试环境：回退到浏览器拉取并上传
+          }
+        }
+        if (!copied) {
+          const res = await fetch(`${WEB_BASE_URL}demos/low-carbon-did-v1/inputs/${encodeURIComponent(sampleName)}`)
+          if (!res.ok) throw new Error(tr(lang, "示例数据加载失败", "Failed to load sample dataset"))
+          const file = new File([await res.blob()], sampleName, { type: "text/csv" })
+          await upload([file])
+        }
       }
       openCanvas("data")
       setDraft(samplePrompt)
@@ -136,6 +148,7 @@ function Empty() {
 }
 
 type Attach = { results: SavedResult[]; decisions: Decision[] }
+export const THREAD_WINDOW_SIZE = 20
 
 export function Thread() {
   const readOnly = useStore((s) => s.readOnlyDemo)
@@ -155,6 +168,7 @@ export function Thread() {
   const toBottom = (el: HTMLDivElement) => { el.scrollTop = el.scrollHeight; lastScrollTop.current = el.scrollTop }
   const mark = (extraMs = 0) => { touched.current = Math.max(touched.current, Date.now() + extraMs) }
   const [away, setAway] = useState(false)
+  const [visibleCount, setVisibleCount] = useState(THREAD_WINDOW_SIZE)
   const [switchingFallback, setSwitchingFallback] = useState(false)
   const [switchFallbackErr, setSwitchFallbackErr] = useState<string>()
   const mountedRef = useRef(true)
@@ -181,6 +195,8 @@ export function Thread() {
   const firstQuestionId = shown.find((p) => p.kind === "question")?.id
   const undelivered = useStore((s) => s.undelivered)
   const blocks = useMemo(() => buildBlocks(items), [items])
+  const hiddenCount = Math.max(0, blocks.length - visibleCount)
+  const visibleBlocks = hiddenCount > 0 ? blocks.slice(hiddenCount) : blocks
   const empty = !threadId && !items.length
   const lastBlock = blocks.at(-1)?.id
   const threadDeliveries = useMemo(() => allDeliveries.filter((d) => d.threadId === threadId).sort((a, b) => a.createdAt - b.createdAt), [allDeliveries, threadId])
@@ -234,7 +250,7 @@ export function Thread() {
   }, [allResults, decisions, blocks, threadId])
   const latestPlan = useMemo(() => { const p = items.findLast((i) => i.type === "plan"); const lastTurn = items.findLast((i) => i.turnId)?.turnId; return p && p.turnId === lastTurn && !items.some((i) => i.optimistic) ? p.id : undefined }, [items])
   useLayoutEffect(() => { const el = scroller.current; if (el && stick.current) toBottom(el) }, [items, shown.length, running, attach, threadDeliveries.length, missingInlineDelivery])
-  useEffect(() => { stick.current = true; setAway(false); dragging.current = false; lastScrollTop.current = 0 }, [threadId])
+  useEffect(() => { stick.current = true; setAway(false); setVisibleCount(THREAD_WINDOW_SIZE); dragging.current = false; lastScrollTop.current = 0 }, [threadId])
   useEffect(() => {
     const endDrag = () => { if (dragging.current) { dragging.current = false; mark() } }
     window.addEventListener("pointerup", endDrag)
@@ -298,7 +314,13 @@ export function Thread() {
   // 结果卡的“查看这一步”会用 scrollIntoView 滚到那一步：这是用户要的滚动，要让贴底逻辑放手；否则（尤其滚动事件异步的浏览器）会被立刻拉回底部。
   const focus = useStore((st) => st.focusStep?.seq ?? 0)
   // 长距离的平滑滚动可能持续一两秒：把“程序聚焦滚动”的保护期延长到覆盖整段滚动，期间不要重新贴底。
-  useEffect(() => { if (focus) { focusUntil.current = Date.now() + 4000; release() } }, [focus])
+  useEffect(() => {
+    if (focus) {
+      focusUntil.current = Date.now() + 4000
+      release()
+      setVisibleCount(Number.MAX_SAFE_INTEGER)
+    }
+  }, [focus])
   return (
     <main aria-label="研究对话" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <LiveAnnouncer />
@@ -335,7 +357,22 @@ export function Thread() {
             <div ref={scroller} onScroll={onScroll} onWheel={(e) => { if (e.deltaY < 0) { mark(1200); release() } else if (e.deltaY > 0) mark() }} onTouchMove={() => mark()} onPointerDown={() => { mark(); dragging.current = true }} onKeyDown={(e) => { mark(); if (["PageUp", "ArrowUp", "Home"].includes(e.key)) release() }} className="thin-scroll h-full overflow-y-auto">
               <div ref={contentRef} role="log" aria-label="对话" aria-live="off" className="mx-auto w-full max-w-3xl space-y-4 px-4 pt-6 pb-8">
                 {loading ? <p className="text-sm text-mute">正在读取对话…</p> : null}
-                {blocks.map((b) => {
+                {hiddenCount > 0 ? (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        mark(1200)
+                        release()
+                        setVisibleCount((n) => n + THREAD_WINDOW_SIZE)
+                      }}
+                      className="rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
+                    >
+                      展开更早 {hiddenCount} 条记录
+                    </button>
+                  </div>
+                ) : null}
+                {visibleBlocks.map((b) => {
                   const a = attach.get(b.id); const isLast = b.id === lastBlock
                   const itemTelemetry = b.kind === "item" && b.item.type === "agentMessage" && b.turnId && lastAgentByTurn.get(b.turnId) === b.item.id
                     ? telemetryByTurn.get(b.turnId)

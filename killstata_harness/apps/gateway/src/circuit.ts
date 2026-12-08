@@ -199,6 +199,29 @@ export async function sampleProcessesAsync(deps?: AsyncProcessSamplerDeps): Prom
   }
 }
 
+let sharedPsCache = ""
+let sharedPsAt = 0
+let sharedPsInflight: Promise<string> | null = null
+const SHARED_PS_TTL_MS = 1800
+
+/** 全工作区共享的异步进程采样缓存（避免每个 worker 每 2s 同步阻塞 Bun.spawnSync(["ps"])）。 */
+export function getSharedProcessSample(deps?: AsyncProcessSamplerDeps): string {
+  const now = Date.now()
+  if (!sharedPsInflight && now - sharedPsAt >= SHARED_PS_TTL_MS) {
+    sharedPsInflight = sampleProcessesAsync(deps)
+      .then((out) => {
+        if (out) {
+          sharedPsCache = out
+          sharedPsAt = Date.now()
+        }
+        return sharedPsCache
+      })
+      .catch(() => sharedPsCache)
+      .finally(() => { sharedPsInflight = null })
+  }
+  return sharedPsCache
+}
+
 export type KillProcessDeps = {
   platform?: NodeJS.Platform
   spawnSync?: (cmd: string[], opts: { stdout: "ignore"; stderr: "ignore"; timeout?: number }) => { exitCode?: number | null }

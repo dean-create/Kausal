@@ -351,6 +351,13 @@ describe("win32 cross-build and release manifest contract", () => {
       cpu: ["x64"],
     }))
     writeFileSync(path.join(nativeDir, "vendor/x86_64-pc-windows-msvc/bin/codex.exe"), makeSyntheticPe())
+    writeFileSync(path.join(nativeDir, "vendor/x86_64-pc-windows-msvc/bin/codex-command-runner.exe"), makeSyntheticPe())
+    writeFileSync(path.join(nativeDir, "vendor/x86_64-pc-windows-msvc/bin/codex-windows-sandbox-setup.exe"), makeSyntheticPe())
+    writeFileSync(path.join(nativeDir, "vendor/x86_64-pc-windows-msvc/bin/codex-code-mode-host.exe"), makeSyntheticPe())
+    writeFileSync(path.join(nativeDir, "vendor/x86_64-pc-windows-msvc/bin/codex.pdb"), Buffer.from("synthetic-pdb"))
+    mkdirSync(path.join(nativeDir, "vendor/x86_64-pc-windows-msvc/codex-resources/voice"), { recursive: true })
+    writeFileSync(path.join(nativeDir, "vendor/x86_64-pc-windows-msvc/codex-resources/voice/model.bin"), Buffer.from("synthetic-voice"))
+    writeFileSync(path.join(nativeDir, "vendor/x86_64-pc-windows-msvc/codex-resources/notice.json"), JSON.stringify({ ok: true }))
 
     writeFileSync(pyArchive, makeStoredZip([
       { name: "python/python.exe", data: makeSyntheticPe(), mode: 0o100755 },
@@ -393,7 +400,27 @@ describe("win32 cross-build and release manifest contract", () => {
     expect(built.files.some((f) => f.path === "licenses/PSF-Python-LICENSE.txt")).toBe(true)
     expect(built.files.some((f) => f.path === "start.sh")).toBe(false)
     expect(built.files.some((f) => f.path === ".cache/npm-codex/node_modules/.bin/codex")).toBe(false)
+    expect(built.files.some((f) => f.path.endsWith("/bin/codex.exe"))).toBe(true)
+    expect(built.files.some((f) => f.path.endsWith("/bin/codex-command-runner.exe"))).toBe(true)
+    expect(built.files.some((f) => f.path.endsWith("/bin/codex-windows-sandbox-setup.exe"))).toBe(true)
+    expect(built.files.some((f) => f.path.endsWith("/codex-resources/notice.json"))).toBe(true)
+    expect(built.files.some((f) => f.path.endsWith("/codex-code-mode-host.exe"))).toBe(false)
+    expect(built.files.some((f) => f.path.endsWith(".pdb"))).toBe(false)
+    expect(built.files.some((f) => f.path.includes("/codex-resources/voice/"))).toBe(false)
     originalManifest = readFileSync(path.join(winOut, "release-manifest.json"), "utf8")
+  })
+
+  test("shouldIncludeWindowsCodexVendorFile strips codex-code-mode-host.exe, .pdb, and voice assets while keeping runtime binaries", async () => {
+    const { shouldIncludeWindowsCodexVendorFile } = await builder()
+    expect(shouldIncludeWindowsCodexVendorFile("x86_64-pc-windows-msvc/bin/codex.exe")).toBe(true)
+    expect(shouldIncludeWindowsCodexVendorFile("x86_64-pc-windows-msvc/bin/codex-command-runner.exe")).toBe(true)
+    expect(shouldIncludeWindowsCodexVendorFile("x86_64-pc-windows-msvc/bin/codex-windows-sandbox-setup.exe")).toBe(true)
+    expect(shouldIncludeWindowsCodexVendorFile("x86_64-pc-windows-msvc/codex-resources/notice.json")).toBe(true)
+    expect(shouldIncludeWindowsCodexVendorFile("x86_64-pc-windows-msvc/bin/codex-code-mode-host.exe")).toBe(false)
+    expect(shouldIncludeWindowsCodexVendorFile("x86_64-pc-windows-msvc/bin/CODEX-CODE-MODE-HOST.EXE")).toBe(false)
+    expect(shouldIncludeWindowsCodexVendorFile("x86_64-pc-windows-msvc/bin/codex.pdb")).toBe(false)
+    expect(shouldIncludeWindowsCodexVendorFile("x86_64-pc-windows-msvc/codex-resources/voice/model.bin")).toBe(false)
+    expect(shouldIncludeWindowsCodexVendorFile("x86_64-pc-windows-msvc/codex-resources/voice/sub/a.wav")).toBe(false)
   })
 
   test("verifyRelease validates win32 manifest, bundledPython, and wheelhouse", async () => {

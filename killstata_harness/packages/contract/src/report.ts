@@ -59,6 +59,7 @@ export type EvidenceMatrixSection<TEntry = EvidenceMatrixEntry> = {
 export type EvidenceMatrix = {
   schema: "killstata_evidence_matrix"
   version: 1
+  revision?: number
   workspaceId: string
   title: string
   sections: EvidenceMatrixSection<EvidenceMatrixEntry>[]
@@ -68,6 +69,7 @@ export type EvidenceMatrix = {
 export type EvidenceMatrixPutRequest = {
   title: string
   sections: EvidenceMatrixSection<EvidenceMatrixEntryInput>[]
+  expectedRevision?: number
 }
 
 export type EvidenceMatrixExportRequest = {

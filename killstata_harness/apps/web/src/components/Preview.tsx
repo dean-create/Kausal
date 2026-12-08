@@ -10,23 +10,25 @@ import { api } from "../api"
 import { tidyPaths } from "../hygiene"
 import { prepareMathMarkdown } from "../math"
 import { ArFResultView } from "./ArFResultView"
+import { previewKind, type PreviewKind } from "./preview-kind"
 
+export { previewKind, type PreviewKind }
 export const MAX_PREVIEW_BYTES = 300_000
 export const NUMERIC_CELL_RE = /^\s*[+-]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?%?\*{0,3}(?:\s*\([^)]+\))?\s*$/
 
-export type PreviewKind = "image" | "markdown" | "csv" | "text" | "structured-excel" | "structured-docx" | "structured-pdf" | "tabular" | null
-
-export const previewKind = (p: string): PreviewKind => {
-  const e = p.toLowerCase().split(".").pop() ?? ""
-  if (["png", "jpg", "jpeg", "gif", "svg", "webp"].includes(e)) return "image"
-  if (["md", "markdown"].includes(e)) return "markdown"
-  if (["csv", "tsv"].includes(e)) return "csv"
-  if (["txt", "log", "json", "py", "r", "do", "tex", "toml", "yaml", "yml"].includes(e)) return "text"
-  if (["xlsx", "xlsm", "xls"].includes(e)) return "structured-excel"
-  if (e === "docx") return "structured-docx"
-  if (e === "pdf") return "structured-pdf"
-  if (["dta", "sav", "zsav", "parquet", "pq"].includes(e)) return "tabular"
-  return null
+/** 内存缓存 Excel 结构化预览（按工作区+作用域+路径+工作表），切换工作表免重复请求。 */
+const excelPreviewCache = new Map<string, StructuredPreviewExcel>()
+const MAX_EXCEL_CACHE = 32
+export function clearPreviewCache() {
+  excelPreviewCache.clear()
+}
+function setExcelCache(key: string, value: StructuredPreviewExcel) {
+  if (excelPreviewCache.has(key)) excelPreviewCache.delete(key)
+  excelPreviewCache.set(key, value)
+  if (excelPreviewCache.size > MAX_EXCEL_CACHE) {
+    const oldest = excelPreviewCache.keys().next().value
+    if (oldest !== undefined) excelPreviewCache.delete(oldest)
+  }
 }
 
 /** 解析 CSV（支持引号与转义），只取前 maxRows 行。 */
@@ -341,7 +343,9 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
   const fileKey = `${url}\0${title}`
   const [sheetSelection, setSheetSelection] = useState<{ key: string; sheet: string }>()
   const selectedSheet = sheetSelection?.key === fileKey ? sheetSelection.sheet : undefined
-  const scope = JSON.stringify([url, kind, previewScope ?? "", workspaceId ?? "", selectedSheet ?? ""])
+  const [pdfTextMode, setPdfTextMode] = useState<{ key: string; enabled: boolean }>()
+  const extractPdfText = pdfTextMode?.key === fileKey && pdfTextMode.enabled
+  const scope = JSON.stringify([url, kind, previewScope ?? "", workspaceId ?? "", selectedSheet ?? "", extractPdfText ? "text" : "iframe"])
   const [content, setContent] = useState<{ scope: string; text?: string; structured?: StructuredPreviewResponse; tabular?: InputPreviewResponse; error?: string; clipped: boolean }>()
   const shown = content?.scope === scope ? content : undefined, text = shown?.text, structured = shown?.structured, tabular = shown?.tabular, err = shown?.error, clipped = !!shown?.clipped
   const [fullSize, setFullSize] = useState(false)
@@ -349,14 +353,37 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
   const [imgError, setImgError] = useState(false)
   const [imgAttempt, setImgAttempt] = useState(0)
   const [copied, setCopied] = useState(false)
+  const safePdfUrl = isSafePdfInlineUrl(url) ? url.trim() : null
 
   useEffect(() => {
     setContent(undefined); setFullSize(false); setNaturalWidth(imageWidth); setImgError(false); setImgAttempt(0); setCopied(false)
     if (!kind || kind === "image") return
+    // PDF 默认直接用浏览器原生 iframe 渲染，仅在用户主动点击「提取纯文本」时调用后端 Python 解析
+    if (kind === "structured-pdf" && !extractPdfText && safePdfUrl) return
     const c = new AbortController()
     if (isStructured) {
       if (!workspaceId || !previewScope) {
         setContent({ scope, error: "当前文件来自已冻结交付快照，请点击右上角下载查看。", clipped: false })
+        return () => c.abort()
+      }
+      if (kind === "structured-excel") {
+        const cacheKey = `${workspaceId}\0${previewScope}\0${title}\0${selectedSheet ?? ""}`
+        const cached = excelPreviewCache.get(cacheKey)
+        if (cached) {
+          setContent({ scope, structured: cached, clipped: false })
+          return () => c.abort()
+        }
+        api.structuredPreview(workspaceId, { path: title, scope: previewScope, sheet: selectedSheet, signal: c.signal })
+          .then((res) => {
+            if (res.format === "xlsx" || res.format === "xlsm" || res.format === "xls") {
+              setExcelCache(cacheKey, res)
+              if (res.activeSheet) {
+                setExcelCache(`${workspaceId}\0${previewScope}\0${title}\0${res.activeSheet}`, res)
+              }
+            }
+            if (!c.signal.aborted) setContent({ scope, structured: res, clipped: false })
+          })
+          .catch((e) => { if (!c.signal.aborted && e.name !== "AbortError") setContent({ scope, error: tidyPaths(String(e?.message ?? e)), clipped: false }) })
         return () => c.abort()
       }
       api.structuredPreview(workspaceId, { path: title, scope: previewScope, sheet: selectedSheet, signal: c.signal })
@@ -380,7 +407,7 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
       if (!c.signal.aborted) setContent({ scope, text: out.text, clipped: out.clipped })
     }).catch((e) => { if (!c.signal.aborted && e.name !== "AbortError") setContent({ scope, error: tidyPaths(String(e.message ?? e)), clipped: false }) })
     return () => c.abort()
-  }, [url, kind, imageWidth, isStructured, isTabular, workspaceId, previewScope, title, selectedSheet, scope])
+  }, [url, kind, imageWidth, isStructured, isTabular, workspaceId, previewScope, title, selectedSheet, extractPdfText, safePdfUrl, scope])
 
   useEffect(() => {
     if (!copied) return
@@ -457,6 +484,31 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
             )
           )
           : err ? <p role="alert" className="text-[13px] text-danger">{err}</p>
+          : kind === "structured-pdf" && !extractPdfText && safePdfUrl ? (
+            <div className="flex h-full flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <a
+                  href={safePdfUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-sunk px-2.5 py-1 font-medium text-ink hover:bg-hover"
+                >
+                  <ExternalLink size={12} aria-hidden />
+                  <span>新标签打开原文</span>
+                </a>
+                {workspaceId && previewScope ? (
+                  <button
+                    type="button"
+                    onClick={() => setPdfTextMode({ key: fileKey, enabled: true })}
+                    className="rounded-md border border-line bg-card px-2.5 py-1 font-medium text-soft hover:bg-hover hover:text-ink"
+                  >
+                    提取纯文本
+                  </button>
+                ) : null}
+              </div>
+              <iframe src={safePdfUrl} title={title} className="min-h-[68vh] w-full flex-1 rounded-lg border border-line bg-white" />
+            </div>
+          )
           : isStructured ? (
             !structured ? <p className="text-[13px] text-mute">正在解析文件…</p>
               : structured.format === "docx" ? <StructuredDocxView data={structured} />

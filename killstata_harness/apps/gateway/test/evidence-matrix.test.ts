@@ -366,3 +366,43 @@ test("真实 Python report_export.py 端到端导出多板块证据矩阵（ej_z
   expect(docXml).toContain("基准回归")
   expect(docXml).toContain("稳健性检验")
 })
+
+test("乐观锁：revision 单调递增，过期 expectedRevision 抛出 409 revision_conflict，省略时保持向后兼容", () => {
+  const { w, d1 } = setupWorkspaceFixture()
+  const initial = getEvidenceMatrix(w)
+  expect(initial.revision).toBe(0)
+
+  const basePayload = {
+    title: "版本1",
+    sections: [
+      {
+        key: "baseline" as const,
+        title: "基准",
+        entries: [{ deliveryId: d1.id, modelPath: "base.json", label: "(1)", role: "main" as const }],
+      },
+    ],
+  }
+
+  // 带正确 expectedRevision: 0 保存成功 -> revision = 1
+  const v1 = putEvidenceMatrix(w, { ...basePayload, expectedRevision: 0 })
+  expect(v1.revision).toBe(1)
+  expect(getEvidenceMatrix(w).revision).toBe(1)
+
+  // 带过期 expectedRevision: 0 抛出 409 revision_conflict 并携带 currentRevision: 1
+  let caught: EvidenceMatrixError | null = null
+  try {
+    putEvidenceMatrix(w, { ...basePayload, title: "过期覆盖", expectedRevision: 0 })
+  } catch (e) {
+    caught = e as EvidenceMatrixError
+  }
+  expect(caught).toBeInstanceOf(EvidenceMatrixError)
+  expect(caught?.status).toBe(409)
+  expect(caught?.code).toBe("revision_conflict")
+  expect(caught?.currentRevision).toBe(1)
+  expect(getEvidenceMatrix(w).title).toBe("版本1")
+
+  // 省略 expectedRevision 保持向后兼容 -> revision = 2
+  const v2 = putEvidenceMatrix(w, { ...basePayload, title: "兼容更新" })
+  expect(v2.revision).toBe(2)
+  expect(getEvidenceMatrix(w).title).toBe("兼容更新")
+})

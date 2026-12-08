@@ -119,4 +119,28 @@ describe("H6 研究约定：模型读不到也写不了；内容不外泄", () =
     const walk = (dir: string) => { for (const n of readdirSync(dir)) { const p = path.join(dir, n); const rel = path.relative(wsDir(), p); if (rel === "conventions.md" || rel === "codex-home") continue; const st = statSync(p); if (st.isDirectory()) walk(p); else if (st.size < 5_000_000 && readFileSync(p).includes(MARK2)) hits.push(rel) } }
     walk(wsDir()); expect(hits).toEqual([])
   }, 120000)
+
+  test("多标签乐观锁：expectedRevision 匹配时递增，过期返回 409 revision_conflict，省略时向后兼容", async () => {
+    const view0 = await (await call("/api/conventions")).json() as any
+    expect(typeof view0.revision).toBe("number")
+    const r1 = await call("/api/conventions", "PUT", { text: "版本A", expectedRevision: view0.revision })
+    expect(r1.status).toBe(200)
+    const j1 = await r1.json() as any
+    expect(j1.revision).toBe(view0.revision + 1)
+
+    // 过期 revision 返回 409
+    const stale = await call("/api/conventions", "PUT", { text: "过期写", expectedRevision: view0.revision })
+    expect(stale.status).toBe(409)
+    const staleBody = await stale.json() as any
+    expect(staleBody.code).toBe("revision_conflict")
+    expect(staleBody.currentRevision).toBe(j1.revision)
+    expect((await (await call("/api/conventions")).json() as any).text).toBe("版本A")
+
+    // 省略 expectedRevision 兼容更新
+    const compat = await call(`/api/workspaces/${ws}/conventions`, "PUT", { text: "版本B" })
+    expect(compat.status).toBe(200)
+    const j2 = await compat.json() as any
+    expect(j2.revision).toBe(j1.revision + 1)
+    await put("")
+  })
 })

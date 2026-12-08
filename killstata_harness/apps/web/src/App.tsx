@@ -1,8 +1,8 @@
 import { GitBranch, Menu, PanelLeft, PanelRight } from "lucide-react"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Canvas } from "./components/Canvas"
 import { CommandPalette } from "./components/CommandPalette"
-import { SettingsDialog } from "./components/Settings"
+const SettingsDialog = lazy(() => import("./components/Settings").then((m) => ({ default: m.SettingsDialog })))
 import { getPrefs, matchShortcut } from "./prefs"
 import { Sidebar } from "./components/Sidebar"
 import { Thread } from "./components/Thread"
@@ -303,7 +303,7 @@ export function App() {
         </aside>
       ) : null}
       <CommandPalette />
-      <SettingsDialog />
+      {settingsOpen ? <Suspense fallback={null}><SettingsDialog /></Suspense> : null}
       {left ? <Drawer side="left" label="研究列表" onClose={() => setLeft(false)}><Sidebar onPick={() => setLeft(false)} onClose={() => setLeft(false)} /></Drawer> : null}
       {!wide && drawerOpen ? <Drawer side="right" label="交付与文件" wide onClose={closePanel}><Canvas onClose={closePanel} /></Drawer> : null}
       {drag ? <div className="pointer-events-none absolute inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-bg/90 text-sm font-medium text-accent">松开以上传到输入目录（原始数据只读）</div> : null}

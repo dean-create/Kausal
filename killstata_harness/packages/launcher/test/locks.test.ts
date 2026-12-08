@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
 const root = path.resolve(import.meta.dir, "../../.."), dirs: string[] = []
@@ -79,4 +79,48 @@ test("运行锁记录启动窗口与实际组身份，活组未退出不能relea
   } finally { process.kill(-child.pid!, "SIGTERM"); await closed }
   lock.setProcess(null); lock.release()
   expect(existsSync(file)).toBe(false)
+})
+
+test("state=starting 锁在宽限期内或进程仍存活时拒绝恢复，进程已死且超时后允许安全恢复", async () => {
+  const f = await fixture()
+  expect(f.STARTING_LOCK_STALE_MS).toBe(30_000)
+
+  const deadChild = spawn(Bun.which("node")!, ["-e", ""], { stdio: "ignore" })
+  await new Promise((resolve) => deadChild.once("close", resolve))
+
+  const runLock = path.join(f.dir, ".run.lock")
+  const key = "b".repeat(64)
+  const envDir = path.join(f.dir, "runtime/environments", key)
+  mkdirSync(envDir, { recursive: true })
+  const prepLock = path.join(envDir, ".prepare.lock")
+
+  // 1. 死 PID + 宽限期内（刚写入）：必须拒绝恢复并保留锁文件
+  writeFileSync(runLock, JSON.stringify({ schema: "killstata_launcher_lock", version: 1, pid: deadChild.pid, state: "starting" }))
+  expect(() => f.recoverInterruptedPreparation(f.dir)).toThrow(/unknown|starting|inspect/i)
+  expect(existsSync(runLock)).toBe(true)
+
+  // 2. 活 PID + 超出 30s 宽限期：即使 mtime 已过期，PID 仍活着时必须拒绝恢复
+  writeFileSync(runLock, JSON.stringify({ schema: "killstata_launcher_lock", version: 1, pid: process.pid, state: "starting" }))
+  const past = new Date(Date.now() - f.STARTING_LOCK_STALE_MS - 5_000)
+  utimesSync(runLock, past, past)
+  expect(() => f.recoverInterruptedPreparation(f.dir)).toThrow(/running|alive/i)
+  expect(existsSync(runLock)).toBe(true)
+
+  // 3. 死 PID + 超出 30s 宽限期：.run.lock 与 .prepare.lock 均可安全恢复并移除
+  writeFileSync(runLock, JSON.stringify({ schema: "killstata_launcher_lock", version: 1, pid: deadChild.pid, state: "starting" }))
+  writeFileSync(prepLock, JSON.stringify({ schema: "killstata_preparation_lock", version: 1, pid: deadChild.pid, environmentId: key, state: "starting" }))
+  utimesSync(runLock, past, past)
+  utimesSync(prepLock, past, past)
+  const repaired = f.recoverInterruptedPreparation(f.dir)
+  expect(repaired.sort()).toEqual([".run.lock", `runtime/environments/${key}/.prepare.lock`])
+  expect(existsSync(runLock)).toBe(false)
+  expect(existsSync(prepLock)).toBe(false)
+
+  // 4. 支持测试覆写 startingLockStaleMs（短宽限期）
+  writeFileSync(runLock, JSON.stringify({ schema: "killstata_launcher_lock", version: 1, pid: deadChild.pid, state: "starting" }))
+  const shortPast = new Date(Date.now() - 2_000)
+  utimesSync(runLock, shortPast, shortPast)
+  expect(() => f.recoverInterruptedPreparation(f.dir, { startingLockStaleMs: 5_000 })).toThrow(/unknown|starting|inspect/i)
+  expect(f.recoverInterruptedPreparation(f.dir, { startingLockStaleMs: 1_000 })).toEqual([".run.lock"])
+  expect(existsSync(runLock)).toBe(false)
 })

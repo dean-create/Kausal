@@ -1,6 +1,6 @@
 // 工作区级论文证据矩阵持久化与多交付安全导出；所有可信度与来源均由后端从已发布交付实时水合，绝不信任客户端伪造字段。
 import { randomUUID } from "node:crypto"
-import { chmodSync, linkSync, mkdirSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, linkSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import {
   EVIDENCE_MATRIX_SECTION_KEYS,
@@ -18,7 +18,7 @@ import {
 import { reproEnv } from "./codex-home"
 import { paths } from "./config"
 import { snapshotFile } from "./delivery"
-import { buildPythonSubprocessEnv, hasExpectedFileMode } from "./lib/file-safety"
+import { atomicWriteFileSync, buildPythonSubprocessEnv, hasExpectedFileMode } from "./lib/file-safety"
 import type { ManagedExec } from "./managed-run"
 import { captureReportRenderer, readReportRenderer } from "./report-renderer"
 import {
@@ -59,10 +59,11 @@ type MatrixErrorCode =
   | "matrix_cancelled"
   | "matrix_failed"
   | "matrix_io"
+  | "revision_conflict"
 
 export class EvidenceMatrixError extends Error {
   readonly status: number
-  constructor(readonly code: MatrixErrorCode, detail?: string) {
+  constructor(readonly code: MatrixErrorCode, detail?: string, readonly currentRevision?: number) {
     const defaults: Record<MatrixErrorCode, string> = {
       matrix_invalid: "论文证据矩阵请求或条目格式无效。",
       matrix_missing: "所选交付或模型结果文件不存在。",
@@ -71,6 +72,7 @@ export class EvidenceMatrixError extends Error {
       matrix_cancelled: "证据矩阵导出已取消。",
       matrix_failed: "证据矩阵导出未完成。",
       matrix_io: "证据矩阵文件无法稳定读取或保存。",
+      revision_conflict: "内容已被其他窗口更新，请刷新后再保存",
     }
     super(detail || defaults[code])
     this.status = ({
@@ -81,6 +83,7 @@ export class EvidenceMatrixError extends Error {
       matrix_cancelled: 409,
       matrix_failed: 422,
       matrix_io: 500,
+      revision_conflict: 409,
     })[code]
   }
 }
@@ -226,6 +229,7 @@ export function getEvidenceMatrix(w: WorkspacePaths): EvidenceMatrix {
       return {
         schema: "killstata_evidence_matrix",
         version: 1,
+        revision: 0,
         workspaceId: path.basename(w.root),
         title: "",
         sections: [],
@@ -247,9 +251,13 @@ export function getEvidenceMatrix(w: WorkspacePaths): EvidenceMatrix {
       title: String(sec.title ?? ""),
       entries: Array.isArray(sec.entries) ? sec.entries.map((e: any) => hydrateEntryFromLiveDelivery(w, e as EvidenceMatrixEntry)) : [],
     }))
+    const revision = typeof parsed.revision === "number" && Number.isSafeInteger(parsed.revision) && parsed.revision >= 0
+      ? parsed.revision
+      : 1
     return {
       schema: "killstata_evidence_matrix",
       version: 1,
+      revision,
       workspaceId: parsed.workspaceId,
       title: String(parsed.title ?? ""),
       sections,
@@ -264,11 +272,22 @@ export function putEvidenceMatrix(w: WorkspacePaths, raw: unknown): EvidenceMatr
     needMatrix(object(raw), "matrix_invalid")
     const topKeys = Object.keys(raw)
     needMatrix(
-      topKeys.length === 2 && Object.hasOwn(raw, "title") && Object.hasOwn(raw, "sections"),
+      Object.hasOwn(raw, "title") &&
+        Object.hasOwn(raw, "sections") &&
+        topKeys.every((k) => k === "title" || k === "sections" || k === "expectedRevision"),
       "matrix_invalid",
-      "证据矩阵仅接受 title 与 sections 字段。",
+      "证据矩阵仅接受 title、sections 与可选 expectedRevision 字段。",
     )
     const payload = raw as EvidenceMatrixPutRequest
+    if (payload.expectedRevision !== undefined) {
+      needMatrix(
+        typeof payload.expectedRevision === "number" &&
+          Number.isSafeInteger(payload.expectedRevision) &&
+          payload.expectedRevision >= 0,
+        "matrix_invalid",
+        "expectedRevision 必须是非负整数。",
+      )
+    }
     const title = text(payload.title, 500, true)
     needMatrix(
       Array.isArray(payload.sections) && payload.sections.length >= 1 && payload.sections.length <= MAX_SECTIONS,
@@ -342,9 +361,25 @@ export function putEvidenceMatrix(w: WorkspacePaths, raw: unknown): EvidenceMatr
       entries: sec.entries.map((e) => resolveAuthoritativeEntry(w, e.deliveryId, e.modelPath, e.label, e.role).entry),
     }))
 
+    const target = path.join(w.root, MATRIX_FILE)
+    const existing = optional(target)
+    let currentRevision = 0
+    if (existing) {
+      needMatrix(existing.isFile() && !existing.isSymbolicLink(), "matrix_changed")
+      const prevRaw = stable(target, META_LIMIT)
+      const prevParsed = json(prevRaw.raw)
+      currentRevision = object(prevParsed) && typeof prevParsed.revision === "number" && Number.isSafeInteger(prevParsed.revision) && prevParsed.revision >= 0
+        ? prevParsed.revision
+        : 1
+    }
+    if (payload.expectedRevision !== undefined && payload.expectedRevision !== currentRevision) {
+      throw new EvidenceMatrixError("revision_conflict", "内容已被其他窗口更新，请刷新后再保存", currentRevision)
+    }
+
     const matrix: EvidenceMatrix = {
       schema: "killstata_evidence_matrix",
       version: 1,
+      revision: currentRevision + 1,
       workspaceId: path.basename(w.root),
       title,
       sections: hydratedSections,
@@ -353,18 +388,7 @@ export function putEvidenceMatrix(w: WorkspacePaths, raw: unknown): EvidenceMatr
     const serialized = Buffer.from(JSON.stringify(matrix, null, 2) + "\n", "utf8")
     needMatrix(serialized.length <= META_LIMIT, "matrix_invalid", "证据矩阵元数据超出大小限制。")
 
-    const target = path.join(w.root, MATRIX_FILE)
-    const existing = optional(target)
-    if (existing) needMatrix(existing.isFile() && !existing.isSymbolicLink(), "matrix_changed")
-    const tmp = path.join(w.root, `.${MATRIX_FILE}.${randomUUID()}.tmp`)
-    try {
-      writeFileSync(tmp, serialized, { flag: "wx", mode: 0o600 })
-      chmodSync(tmp, 0o600)
-      renameSync(tmp, target)
-    } catch (err) {
-      try { unlinkSync(tmp) } catch {}
-      throw err
-    }
+    atomicWriteFileSync(target, serialized, { mode: 0o600 })
     return matrix
   })
 }

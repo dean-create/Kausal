@@ -117,6 +117,9 @@ export class UsageStore {
   private recoveryPending = new Set<string>()
   private revisions = new Map<string, number>()
   private failures = new Map<string, ThreadUsageSnapshot>()
+  private pendingTiming = new Map<string, { timing: UsageTiming; turns: TurnTelemetry[]; updatedAt: number }>()
+  private lastTimingFlushAt = new Map<string, number>()
+  private static readonly TIMING_FLUSH_INTERVAL_MS = 10_000
   constructor(workspaceRoot: string, private onChange?: (s: ThreadUsageSnapshot) => void, private now: () => number = Date.now) {
     this.root = path.resolve(workspaceRoot); this.directory = path.join(this.root, "usage")
     this.provider = new ProviderUsageJournal(this.root)
@@ -266,6 +269,8 @@ export class UsageStore {
       writeFileSync(fd, serialized); fsyncSync(fd); closeSync(fd); fd = undefined
       this.checkDirectory()
       renameSync(temp, this.file(threadId)); created = false
+      this.pendingTiming.delete(threadId)
+      this.lastTimingFlushAt.set(threadId, this.now())
       this.revisions.set(threadId, revision); this.seen.add(threadId); this.failures.delete(threadId); this.notify(value)
       return true
     } catch { this.unavailable(threadId, "用量记录无法保存，已保留原文件；当前统计未知。", previous); return false }
@@ -283,17 +288,30 @@ export class UsageStore {
       return this.commit({ ...base, consumption: this.provider.consumption(threadId, turnId), timing: t, turns }, previous)
     } catch { this.unavailable(threadId, "原始用量记录无法保存，已保留原文件；当前统计未知。", previous); return false }
   }
-  updateTiming(threadId: string, rawTiming: UsageTiming): boolean {
+  updateTiming(threadId: string, rawTiming: UsageTiming, opts?: { throttleMs?: number }): boolean {
     const t = timing(rawTiming)
     if (!id(threadId) || !t) return false
     const previous = this.load(threadId)
     if (!previous || previous.availability !== "available" || previous.consumption.turnId !== t.turnId) return false
-    const old = previous.timing
+    const mem = this.pendingTiming.get(threadId)
+    const old = (mem && mem.timing.turnId === t.turnId ? mem.timing : previous.timing)
     if (old && (t.observedAt < old.observedAt || old.phase === "ended" && t.phase !== "ended" ||
       old.activeMs !== null && t.activeMs !== null && t.activeMs < old.activeMs || old.waitingMs !== null && t.waitingMs !== null && t.waitingMs < old.waitingMs)) return false
     if (equal(old, t)) return false
     const turns = this.reconcileTurns(previous.turns ?? [], threadId, t, this.provider.has(threadId))
-    return this.commit({ ...previous, timing: t, turns }, previous)
+    const throttleMs = opts?.throttleMs ?? 0
+    const nowMs = this.now()
+    const lastFlush = this.lastTimingFlushAt.get(threadId) ?? 0
+    const mustFlush = throttleMs <= 0 || t.phase === "ended" || !old || old.phase !== t.phase || (nowMs - lastFlush) >= throttleMs
+    if (mustFlush) {
+      return this.commit({ ...previous, timing: t, turns }, previous)
+    }
+    const nextRevision = (this.revisions.get(threadId) ?? previous.revision) + 1
+    const updatedAt = this.stamp(mem?.updatedAt ?? previous.updatedAt)
+    this.revisions.set(threadId, nextRevision)
+    this.pendingTiming.set(threadId, { timing: t, turns, updatedAt })
+    this.notify({ ...previous, revision: nextRevision, updatedAt, timing: t, turns })
+    return true
   }
   updateContext(threadId: string, turnId: string, rawCodexUsage: unknown): boolean {
     if (!id(threadId) || !id(turnId)) return false
@@ -348,7 +366,20 @@ export class UsageStore {
   read(threadId: string): ThreadUsageSnapshot | undefined {
     if (!id(threadId)) return undefined
     const value = this.load(threadId)
-    return copy(this.failures.get(threadId) ?? value)
+    const failed = this.failures.get(threadId)
+    if (failed) return copy(failed)
+    if (!value) return undefined
+    const mem = this.pendingTiming.get(threadId)
+    if (mem && value.availability === "available" && value.consumption.turnId === mem.timing.turnId) {
+      return copy({
+        ...value,
+        revision: Math.max(value.revision, this.revisions.get(threadId) ?? value.revision),
+        updatedAt: Math.max(value.updatedAt, mem.updatedAt),
+        timing: mem.timing,
+        turns: mem.turns,
+      })
+    }
+    return copy(value)
   }
   list(): ThreadUsageSnapshot[] {
     const ids = new Set([...this.seen, ...this.failures.keys()])

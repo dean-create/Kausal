@@ -4,11 +4,19 @@ import path from "node:path"
 import { safeTarget } from "./install"
 import { processGroupRunning } from "./process-group"
 
-const read = (file: string) => {
+export const STARTING_LOCK_STALE_MS = 30_000
+
+export type RecoverOptions = {
+  startingLockStaleMs?: number
+  nowMs?: number
+}
+
+const readWithStat = (file: string) => {
   const stat = lstatSync(file)
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 8192) throw new Error("Unsafe or symbolic lock file")
-  return readFileSync(file)
+  return { bytes: readFileSync(file), mtimeMs: stat.mtimeMs }
 }
+const read = (file: string) => readWithStat(file).bytes
 function ownedRoot(root: string) {
   root = safeTarget(root)
   const marker = JSON.parse(read(path.join(root, ".killstata-install.json")).toString())
@@ -49,13 +57,21 @@ export function acquireLauncherLock(installRoot: string) {
   return acquire(path.join(root, ".run.lock"), "killstata_launcher_lock")
 }
 
-function deadLock(file: string, schema: string, environmentId?: string) {
-  const bytes = read(file), value = JSON.parse(bytes.toString())
+function deadLock(file: string, schema: string, environmentId?: string, opts?: RecoverOptions) {
+  const { bytes, mtimeMs } = readWithStat(file), value = JSON.parse(bytes.toString())
   if (value.schema !== schema || value.version !== 1 || !Number.isSafeInteger(value.pid) || value.pid <= 0 || (environmentId && value.environmentId !== environmentId)) throw new Error("Unknown or invalid preparation lock; preserved for inspection")
   if (schema === "killstata_preparation_lock" || schema === "killstata_launcher_lock") {
-    if (value.state === "starting") throw new Error("Preparation child state is unknown; inspect before recovery")
-    if (!["idle", "running"].includes(value.state) || (value.state === "running" && (!Number.isSafeInteger(value.processGroup) || value.processGroup <= 0))) throw new Error("Unknown preparation process group; preserved for inspection")
-    if (value.state === "running") {
+    if (value.state === "starting") {
+      const staleMs = opts?.startingLockStaleMs ?? STARTING_LOCK_STALE_MS
+      const nowMs = opts?.nowMs ?? Date.now()
+      const ageMs = nowMs - mtimeMs
+      if (!Number.isFinite(staleMs) || staleMs < 0 || ageMs < staleMs) {
+        throw new Error("Preparation child state is unknown; inspect before recovery")
+      }
+      // 超过宽限期后再由下方 PID 存活检查确认原进程已退出；活进程或不确定状态仍拒绝恢复。
+    } else if (!["idle", "running"].includes(value.state) || (value.state === "running" && (!Number.isSafeInteger(value.processGroup) || value.processGroup <= 0))) {
+      throw new Error("Unknown preparation process group; preserved for inspection")
+    } else if (value.state === "running") {
       // 只检查进程组/进程树是否仍存活，不盲杀未知阶段的子进程。
       let groupExists = true
       try { groupExists = processGroupRunning(value.processGroup) }
@@ -68,11 +84,11 @@ function deadLock(file: string, schema: string, environmentId?: string) {
   throw new Error("Lock owner is still running; stop its original launcher first")
 }
 
-export function recoverInterruptedPreparation(installRoot: string): string[] {
+export function recoverInterruptedPreparation(installRoot: string, opts?: RecoverOptions): string[] {
   const root = ownedRoot(installRoot), repair = path.join(root, ".repair.lock")
   // repair本身硬退出也可显式恢复；每次移除前重核同一份字节，不认领未知文件。
   if (existsSync(repair)) {
-    const before = deadLock(repair, "killstata_repair_lock")
+    const before = deadLock(repair, "killstata_repair_lock", undefined, opts)
     if (!read(repair).equals(before)) throw new Error("Repair lock changed; retry")
     unlinkSync(repair)
   }
@@ -87,7 +103,7 @@ export function recoverInterruptedPreparation(installRoot: string): string[] {
         candidates.push([`runtime/environments/${id}/.prepare.lock`, "killstata_preparation_lock", id])
       }
     }
-    const stale = candidates.filter(([file]) => existsSync(path.join(root, file))).map(([file, schema, id]) => ({ file, bytes: deadLock(path.join(root, file), schema, id) }))
+    const stale = candidates.filter(([file]) => existsSync(path.join(root, file))).map(([file, schema, id]) => ({ file, bytes: deadLock(path.join(root, file), schema, id, opts) }))
     for (const item of stale) if (!read(path.join(root, item.file)).equals(item.bytes)) throw new Error("Preparation lock changed; nothing removed")
     for (const item of stale) unlinkSync(path.join(root, item.file))
     return stale.map((item) => item.file)

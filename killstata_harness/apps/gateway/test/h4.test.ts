@@ -44,9 +44,10 @@ afterAll(() => {
 })
 
 describe("H4 工具输出限长", () => {
-  test("配置里写入了 tool_output_token_limit", () => {
+  test("配置里写入了 tool_output_token_limit", async () => {
+    await startThread()
     const cfg = readFileSync(path.join(data, "workspaces", ws, "codex-home/config.toml"), "utf8")
-    expect(cfg).toMatch(/^tool_output_token_limit = 8000$/m)
+    expect(cfg).toMatch(/^tool_output_token_limit = 4000$/m)
   })
   test("命令输出 20 万行：上游 tool 消息有体积上限并带截断提示，头尾保留；完整输出可经文件按行范围读取", async () => {
     const f = path.join(outputs(), "big.txt")

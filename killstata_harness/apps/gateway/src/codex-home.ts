@@ -25,7 +25,7 @@ const q = (s: string) => JSON.stringify(s)
  * 8000 token（约 32KB）：整张回归表、describe() 一类的输出放得下；几十万行的刷屏、整表打印被截断。
  * 完整输出需要时由模型写文件后按行范围读取（技能里已要求用 save_result 与文件保存结果）。
  */
-export const TOOL_OUTPUT_TOKEN_LIMIT = 8000
+export const TOOL_OUTPUT_TOKEN_LIMIT = 4000
 
 /**
  * 让同一个脚本每次得到逐字节相同的结果。实测（pyfixest 0.60，c03 数据，同一脚本）：不固定时 20 次里出现两种哈希（末位 1e-16 的差异），
@@ -384,6 +384,26 @@ function makeWritableTree(target: string) {
     try { chmodSync(target, 0o600) } catch {}
   } catch {}
 }
+function fingerprintSkillDir(dir: string): string {
+  const parts: string[] = []
+  const walk = (cur: string, rel: string) => {
+    let entries: string[]
+    try { entries = readdirSync(cur).sort() } catch { return }
+    for (const name of entries) {
+      if (name === ".git" || name === "node_modules") continue
+      const full = path.join(cur, name)
+      const childRel = rel ? `${rel}/${name}` : name
+      try {
+        const st = lstatSync(full)
+        if (st.isSymbolicLink()) continue
+        if (st.isDirectory()) walk(full, childRel)
+        else if (st.isFile()) parts.push(`${childRel}:${st.size}:${Math.trunc(st.mtimeMs)}`)
+      } catch {}
+    }
+  }
+  walk(dir, "")
+  return parts.join("|")
+}
 export function materializeProductSkills(
   w: WorkspacePaths,
   options: Pick<CodexHomeOptions, "purpose" | "query" | "skillSelection" | "profile"> & { explicitNames?: string[]; explicitSkillNames?: string[] } = {},
@@ -409,11 +429,56 @@ export function materializeProductSkills(
     })
   const selectedSkills = [...new Set([...baseSelected, ...forcedValid])].sort()
   const skills = path.join(w.codexHome, "skills")
+  const manifestPath = path.join(w.codexHome, ".skills-manifest.sha256")
+  // 计算所选技能集合与源文件的确定性指纹：未变化时跳过 rmSync 与全量重写，保持 skills/ 目录稳定。
+  const expectedNames = new Set<string>()
+  const fpParts: string[] = [snapshot ? `snap:${snapshot.digest}` : "live"]
+  const chosen = new Set(selectedSkills)
+  if (snapshot) {
+    for (const [name, file] of Object.entries(snapshot.files).filter(([n]) => n.startsWith("skills/") && chosen.has(n.split("/")[1]!)).sort(([a], [b]) => a.localeCompare(b))) {
+      let statSig = "missing"
+      try {
+        const st = lstatSync(path.join(snapshot.directory, name))
+        statSig = `${st.size}:${Math.trunc(st.mtimeMs)}`
+      } catch {}
+      fpParts.push(`${name}:${file.sha256}:${file.mode}:${statSig}`)
+    }
+    for (const name of selectedSkills) {
+      if (Object.hasOwn(snapshot.files, `skills/${name}/SKILL.md`)) expectedNames.add(name)
+    }
+  } else {
+    for (const name of listLiveSkills()) {
+      if (!chosen.has(name)) continue
+      fpParts.push(`live:${name}:${fingerprintSkillDir(path.join(paths.skills, name))}`)
+      expectedNames.add(name)
+    }
+  }
+  for (const name of selectedSkills) {
+    if (expectedNames.has(name)) continue
+    const entry = extraSkillMap.get(name)
+    if (!entry) continue
+    if (profile === "managed" && !entry.managedCompatible) continue
+    fpParts.push(`extra:${name}:${entry.dir}:${fingerprintSkillDir(entry.dir)}`)
+    if (existsSync(path.join(entry.dir, "SKILL.md"))) expectedNames.add(name)
+  }
+  const nextFingerprint = createHash("sha256").update(fpParts.join("\n")).digest("hex")
+  const expectedSorted = [...expectedNames].sort()
+  try {
+    if (existsSync(manifestPath) && existsSync(skills)) {
+      const [savedSrcFp, savedDestFp] = readFileSync(manifestPath, "utf8").trim().split("\n")
+      if (savedSrcFp === nextFingerprint && savedDestFp) {
+        const currentDestFp = createHash("sha256").update(fingerprintSkillDir(skills)).digest("hex")
+        const currentDirs = readdirSync(skills, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
+        if (currentDestFp === savedDestFp && currentDirs.length === expectedSorted.length && currentDirs.every((d, i) => d === expectedSorted[i] && existsSync(path.join(skills, d, "SKILL.md")))) {
+          return { selectedSkills, materializedSkills: expectedSorted }
+        }
+      }
+    }
+  } catch {}
   if (process.platform === "win32") makeWritableTree(skills)
   rmSync(skills, { recursive: true, force: true }); mkdirSync(skills, { recursive: true })
   const materialized = new Set<string>()
   if (snapshot) {
-    const chosen = new Set(selectedSkills)
     // 只物化已核清单的所选技能字节；不把新增文件或链接目录递归带入研究skills。
     for (const [name, file] of Object.entries(snapshot.files).filter(([name]) => name.startsWith("skills/") && chosen.has(name.split("/")[1]!))) {
       const bytes = readFileSync(path.join(snapshot.directory, name))
@@ -425,7 +490,6 @@ export function materializeProductSkills(
       if (Object.hasOwn(snapshot.files, `skills/${name}/SKILL.md`)) materialized.add(name)
     }
   } else {
-    const chosen = new Set(selectedSkills)
     for (const name of listLiveSkills()) {
       if (!chosen.has(name)) continue
       cpSync(path.join(paths.skills, name), path.join(skills, name), { recursive: true })
@@ -441,6 +505,10 @@ export function materializeProductSkills(
     copyRegularSkillTree(entry.dir, path.join(skills, name))
     if (existsSync(path.join(skills, name, "SKILL.md"))) materialized.add(name)
   }
+  try {
+    const destFp = createHash("sha256").update(fingerprintSkillDir(skills)).digest("hex")
+    writeFileSync(manifestPath, `${nextFingerprint}\n${destFp}\n`, { mode: 0o600 })
+  } catch {}
   return { selectedSkills, materializedSkills: [...materialized].sort() }
 }
 function checkProbeModel(options: CodexHomeOptions) {
@@ -481,8 +549,14 @@ export function windowsSandboxToml(platform: NodeJS.Platform = process.platform,
   }
   return ""
 }
-function workspaceCacheRoot(w: WorkspacePaths) {
+export function workspaceCacheRoot(w: WorkspacePaths) {
   return path.join(tmpdir(), `killstata-cache-${process.getuid?.() ?? "u"}`, createHash("sha256").update(w.root).digest("hex").slice(0, 12))
+}
+export function workspaceTableCacheDir(w: WorkspacePaths) {
+  return path.join(w.root, ".ks-table-cache")
+}
+function sharedNumbaCacheDir() {
+  return path.join(tmpdir(), `killstata-cache-${process.getuid?.() ?? "u"}`, "shared-numba")
 }
 function isOwnedNonSymlinkDir(dir: string): boolean {
   try {
@@ -498,7 +572,7 @@ function ensureCacheDirs(cacheRoot: string) {
   const parent = path.dirname(cacheRoot)
   mkdirSync(parent, { recursive: true, mode: 0o700 })
   mkdirSync(cacheRoot, { recursive: true, mode: 0o700 })
-  const mpl = path.join(cacheRoot, "mpl"), xdg = path.join(cacheRoot, "xdg"), numba = path.join(cacheRoot, "numba")
+  const mpl = path.join(cacheRoot, "mpl"), xdg = path.join(cacheRoot, "xdg"), numba = sharedNumbaCacheDir()
   mkdirSync(mpl, { recursive: true, mode: 0o700 })
   mkdirSync(xdg, { recursive: true, mode: 0o700 })
   mkdirSync(numba, { recursive: true, mode: 0o700 })
@@ -515,11 +589,13 @@ function resolvedCacheDirs(cacheRoot: string): { mpl: string; xdg: string; numba
   }
   let real = cacheRoot
   try { real = realpathSync(cacheRoot) } catch {}
+  let realNumba = dirs.numba
+  try { realNumba = realpathSync(dirs.numba) } catch {}
   return {
     mpl: path.join(real, "mpl"),
     xdg: path.join(real, "xdg"),
-    numba: path.join(real, "numba"),
-    writableRoots: [...new Set([cacheRoot, real])],
+    numba: realNumba,
+    writableRoots: [...new Set([cacheRoot, real, dirs.numba, realNumba])],
   }
 }
 const SOURCE_RAW_DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xls", ".dta", ".sav", ".zsav", ".parquet"])
@@ -568,13 +644,53 @@ export function recordSourceAiGenerated(w: WorkspacePaths, relPaths: Iterable<st
   writeFileSync(tmp, JSON.stringify({ version: 1, files: [...set].sort() }) + "\n", { mode: 0o600 })
   renameSync(tmp, file)
 }
+const MAX_SOURCE_RAW_DATA_READONLY_ENTRIES = 500
 function collectSourceRawDataReadonly(sourceDir: string, aiGenerated: ReadonlySet<string> = new Set()): string[] {
-  const files = listSourceDirFiles(sourceDir, { extraDenied: [paths.harnessRoot] })
-    .filter((f) => SOURCE_RAW_DATA_EXTS.has(path.extname(f.path).toLowerCase()) && !aiGenerated.has(f.path))
-    .slice(0, 500)
+  const allFiles = listSourceDirFiles(sourceDir, { extraDenied: [paths.harnessRoot] })
+  const rawFiles = allFiles.filter((f) => SOURCE_RAW_DATA_EXTS.has(path.extname(f.path).toLowerCase()) && !aiGenerated.has(f.path))
+  if (!rawFiles.length) return []
+  // 识别纯原始数据子目录（目录内全部文件均为未由 AI 生成的原始数据），折叠为单条目录级只读规则以压缩 Seatbelt 规则体积并保持 100% 只读保护。
+  const nonRawAncestors = new Set<string>()
+  for (const f of allFiles) {
+    const isProtectedRaw = SOURCE_RAW_DATA_EXTS.has(path.extname(f.path).toLowerCase()) && !aiGenerated.has(f.path)
+    if (isProtectedRaw) continue
+    let dir = path.posix.dirname(f.path)
+    while (dir && dir !== ".") {
+      nonRawAncestors.add(dir)
+      const parent = path.posix.dirname(dir)
+      if (parent === dir) break
+      dir = parent
+    }
+  }
+  const compactDirs = new Set<string>()
+  const individualFiles: string[] = []
+  for (const f of rawFiles) {
+    let dir = path.posix.dirname(f.path)
+    let highestPureDir: string | null = null
+    while (dir && dir !== ".") {
+      if (!nonRawAncestors.has(dir)) highestPureDir = dir
+      const parent = path.posix.dirname(dir)
+      if (parent === dir) break
+      dir = parent
+    }
+    if (highestPureDir) compactDirs.add(highestPureDir)
+    else individualFiles.push(f.path)
+  }
   const out: string[] = []
-  for (const f of files) {
-    const full = path.join(sourceDir, f.path)
+  for (const relDir of [...compactDirs].sort()) {
+    if (out.length >= MAX_SOURCE_RAW_DATA_READONLY_ENTRIES) break
+    const full = path.join(sourceDir, relDir)
+    try {
+      const st = lstatSync(full)
+      if (!st.isDirectory() || st.isSymbolicLink()) continue
+      let resolvedPath = full
+      try { resolvedPath = realpathSync(full) } catch {}
+      out.push(resolvedPath)
+    } catch {}
+  }
+  for (const relFile of individualFiles) {
+    if (out.length >= MAX_SOURCE_RAW_DATA_READONLY_ENTRIES) break
+    const full = path.join(sourceDir, relFile)
     try {
       const st = lstatSync(full)
       if (!st.isFile() || st.isSymbolicLink()) continue
@@ -607,7 +723,8 @@ function renderConfigWithProduct(w: WorkspacePaths, adapterURL: string, options:
   if (sourceDir) ensureWorkdirLink(w, sourceDir)
   const sourceAiGenerated = (!probe && sourceDir) ? readSourceAiGenerated(w) : new Set<string>()
   const sourceRawDataReadonly = (!probe && sourceDir && existsSync(sourceDir)) ? collectSourceRawDataReadonly(sourceDir, sourceAiGenerated) : []
-  const readonlyExtra = [...new Set([...pythonReadRoots(paths.python), ...(probe ? [] : [...systemFontDirs(), paths.engine, path.join(paths.harnessRoot, "runtime", bunName), path.join(w.codexHome, "skills"), ...(pydepsDir ? [pydepsDir] : []), ...sourceRawDataReadonly])])].filter(existsSync)
+  const tableCacheDir = probe ? undefined : (w.root ? workspaceTableCacheDir(w) : undefined)
+  const readonlyExtra = [...new Set([...pythonReadRoots(paths.python), ...(probe ? [] : [...systemFontDirs(), paths.engine, path.join(paths.harnessRoot, "runtime", bunName), path.join(w.codexHome, "skills"), ...(pydepsDir ? [pydepsDir] : []), ...(tableCacheDir ? [tableCacheDir] : []), ...sourceRawDataReadonly])])].filter(existsSync)
   const cacheRoot = workspaceCacheRoot(w)
   const researchCache = resolvedCacheDirs(cacheRoot)
   const reproCache = resolvedCacheDirs(reproCacheRoot())
@@ -619,7 +736,7 @@ function renderConfigWithProduct(w: WorkspacePaths, adapterURL: string, options:
   const pyDelimiter = process.platform === "win32" ? ";" : ":"
   const env = {
     PATH: buildExecutionPath(paths.python),
-    ...(probe ? {} : { PYTHONPATH: [path.join(paths.engine, "src"), ...(pydepsDir ? [pydepsDir] : [])].join(pyDelimiter), KILLSTATA_ENGINE_METHOD_ROOT: path.join(paths.engine, "python") }),
+    ...(probe ? {} : { PYTHONPATH: [path.join(paths.engine, "src"), ...(pydepsDir ? [pydepsDir] : [])].join(pyDelimiter), KILLSTATA_ENGINE_METHOD_ROOT: path.join(paths.engine, "python"), ...(tableCacheDir ? { KAUSAL_TABLE_CACHE_DIR: tableCacheDir } : {}) }),
     MPLBACKEND: "Agg",
     MPLCONFIGDIR: researchCache.mpl,
     XDG_CACHE_HOME: researchCache.xdg,
@@ -705,24 +822,11 @@ export function developerInstructionsBase(w: WorkspacePaths) {
 - Excel 的读取方式（工作表、表头行、列名行、尾注行、按文本读的列）已由用户在界面上确认，记录在 ../inputs/.ks-meta/<文件名>.read.json。在入口脚本里用 \`from killstata_econometrics_engine.tables import read_table; df = read_table("文件名")\` 读取，不要传与确认冲突的参数；读取回执（df.attrs["read_receipt"]）里的警告要写进 sample_ledger.md 并告诉用户。${workdirBlock}`
 }
 export const MANAGED_THREAD_INSTRUCTIONS = `严格受管模式规则（本线程已关闭命令行执行，仅使用结构化工具）：
-- 确认主规格前，只用 research_inspect（files / profile / sample / merge_check / collinearity / missing_audit / panel_coverage / sql / references / skill）与 research_dictionary（read）查看输入文件、字段统计、样例行、多表合并键关系、共线性诊断、缺失审计、面板覆盖、只读 SQL、参考文档不可信锚点与内置技能说明；不要尝试运行命令行或编写自由脚本。若目标文件位于项目工作目录（sourceFiles）且尚未载入 inputs，请提示用户在右侧「数据」面板点击该文件旁的「载入分析」（或用 + 上传）确认读取方式后再执行受管分析。
-- 需要与用户确认处理方案或模型设定时，一次性把完整处理链与模型参数放进 research_spec.execution 提交用户确认；严禁在受管线程的 request_user_input 选项中把 DID2S、Sun-Abraham（SA）、2SLS、RDD、PSM 等受管不支持的方法列为推荐项或可选项；若预演触发高样本流失预警，主规格卡会自动向用户展示并由用户人工确认放行（模型禁止也不应自行填写任何样本流失确认标记）；用户确认后再调用 research_run({ specId })。
-- research_spec.execution 最小结构示例（不清洗数据时 steps 直接设为 []）：
-  {"version":1,"reads":[{"name":"df","inputName":"文件名"}],"steps":[],"data":"df","model":{"engine":"pyfixest.feols","vcov":"CRV1"}}
-  规则要点：reads[].name 与 data 只能用英文别名（如 "df"，不能填带后缀的文件名），工作表按界面已确认读法自动读取，禁止在 reads 中传 sheet/headerRows；被解释变量、核心解释变量、控制变量、固定效应和聚类列名全部放在 research_spec 顶层，model 内只填 engine 和 vcov 等估计器参数；steps 仅支持 8 类确定性算子（merge/filter/winsor/unit/coerce_numeric/pad_code/deduplicate/dropna），不支持自定义公式或事件期衍生列。
-  8 类算子精确参数速查（winsor/unit/coerce_numeric/pad_code 均原地覆写原列，不生成 "_w" 等新列，回归变量直接填原列名）：
-  1) filter: {"kind":"filter","input":"表","output":"新表","predicates":[{"column":"列","op":"eq|ne|lt|le|gt|ge","value":值}]}（集合用 op:"in"|"not_in" + values:[...]；缺失用 op:"is_missing"|"not_missing"；可选 match:"all"|"any", missing:"exclude"|"include"）
-  2) merge: {"kind":"merge","left":"左表","right":"右表","output":"新表","on":["键"],"relationship":"one_to_one|many_to_one|one_to_many|many_to_many","how":"inner|left|right|outer"}（异名键用 leftOn/rightOn 替代 on；可选 suffixes:["","_right"]；三表及以上连续合并含同名非键列时，第 2 次 merge 须显式传不同 suffixes 如 ["","_2"] 防 *_right 重名冲突）
-  3) winsor: {"kind":"winsor","input":"表","output":"新表","columns":["列"],"lower":0.01,"upper":0.99}（原地覆写；可选 by:[...]）
-  4) unit: {"kind":"unit","input":"表","output":"新表","column":"列","factor":数值,"from":"原单位","to":"目标单位"}（整列统一乘常数 factor；不支持按另一单位列逐行条件换算）
-  5) coerce_numeric: {"kind":"coerce_numeric","input":"表","output":"新表","columns":["列"]}（可选 on_error:"null"|"raise", strip_commas:true；仅解析标准数值/千分位逗号，不支持解析 % 百分号或自定义哨兵值替换）
-  6) pad_code: {"kind":"pad_code","input":"表","output":"新表","columns":["列"],"width":6}（可选 fillchar:"0", side:"left"|"right"）
-  7) deduplicate: {"kind":"deduplicate","input":"表","output":"新表","subset":["键"]}（可选 keep:"first"|"last"|"none", order_by:[{"column":"列","ascending":false}]）
-  8) dropna: {"kind":"dropna","input":"表","output":"新表","subset":["列"]}（可选 how:"any"|"all"）
-  若用户要求同列按另一单位列逐行条件换算、百分号字符串转小数或自定义数值哨兵替换等上述 8 算子无法表达的数据清洗，或要求受管链路未内置的估计方法（如 2SLS、交错 DID2S/饱和事件研究估计、RDD、PSM/IPW/AIPW、Logit/Probit/MNL、PPML/负二项、分位数/RLM、Tobit/Heckman/合成控制等），只做只读检查后**直接在最终回复中明确拒绝**（说明严格受管仅内置线性 OLS/FE（pyfixest.feols）、经典 AR-F（killstata.ar_f@1）与上述 8 类固定算子，建议用户新建「标准模式」线程完成），**严禁用未清洗数据/有偏线性 OLS 替代或编造估计数字，严禁调用 request_user_input 询问是否切换模式（本线程模式无法中途切换），严禁提交 research_spec，也严禁编写脚本或调用 research_deliver 试图在受管线程运行自由代码**；若用户要求同方差经典单内生单工具单控制弱工具 Anderson–Rubin 95% 置信集，可在 model 中使用 {"engine":"killstata.ar_f@1","intercept":true,"alpha":0.05,"instrument":"工具列名","missing":"error"}；若核心主规格属于线性 OLS/FE 仅额外附带超出算子的辅助诊断（如事件期平行趋势），可先提交受管主规格并诚实说明未执行的辅助诊断。
-- research_run 完成后会直接回传精确系数摘要与共线剔除列（droppedCollinear）的原始中文列名，汇报结果时务必逐项如实引述，不得遗漏或臆测数值。
-- 受管运行完成后，用 research_deliver 提交本次 runId、mainResult、method 及受管标准产物（不要附带自由脚本或 entrypoint）。
-- 正式交付成功后，除非用户明确要求跳过报告，立即调用 research_report，使用本次返回的 deliveryId 与已交付的主结果路径生成标准论文表图与报告。`
+- 确认主规格前，仅用 research_inspect（files/profile/sample/merge_check/collinearity/missing_audit/panel_coverage/sql/references/skill）与 research_dictionary（read）检查数据；项目目录未载入文件须提示用户在「数据」面板点「载入分析」后再做受管分析。
+- 需要确认方案时，将完整处理链与模型参数放入 research_spec.execution 一次提交（参数字段见 research_spec 工具 schema）；严禁在 request_user_input 选项中列出 DID2S、Sun-Abraham（SA）、2SLS、RDD、PSM 等受管不支持的方法；高样本流失由主规格卡自动交用户人工确认（模型不得自行填写样本流失确认标记）；用户确认后再调用 research_run({ specId })。
+- research_spec.execution 要点：reads[].name 与 data 用英文别名（如 "df"），不传 sheet/headerRows；y/x/controls/FE/cluster 放顶层，model 仅填 engine/vcov 等估计器参数；steps 仅支持 8 类算子（filter[predicates]、merge[relationship]、winsor、unit、coerce_numeric、pad_code、deduplicate、dropna，其中 winsor/unit/coerce_numeric/pad_code 原地覆写原列，回归直接填原列名；多表连续合并同名非键列须传不同 suffixes）。
+- 不支持自定义公式/条件单位换算/百分号解析/自定义哨兵替换，及受管未内置方法（2SLS、交错 DID2S/SA、RDD、PSM/IPW/AIPW、Logit/Probit/MNL、PPML/负二项、分位数/RLM、Tobit/Heckman/合成控制等）：只读检查后直接在最终回复中明确拒绝并建议新建「标准模式」线程，严禁用未清洗数据/有偏 OLS 替代、编造数字、调用 request_user_input 询问切换模式或提交 research_spec/research_deliver 自由代码。同方差经典单内生单工具单控制弱工具 95% 置信集可用 model={"engine":"killstata.ar_f@1","intercept":true,"alpha":0.05,"instrument":"工具列名","missing":"error"}。
+- research_run 回传的系数与共线剔除列（droppedCollinear）原始中文列名须逐项如实引述；完成后用 research_deliver 提交 runId、mainResult、method（不附带 entrypoint），成功后除非用户要求跳过，立即调用 research_report 生成标准论文表图与报告。`
 /** 在任何异步初始化/RPC之前冻结本次实际请求文本；不为旧线程补签。 */
 export function captureThreadInstructions(w: WorkspacePaths, options: { profile?: ThreadProfile; query?: string; skillSelection?: SkillSelectionMode; materializedSkills?: string[] } = {}): CapturedThreadInstructions {
   const product = readProductSnapshot(path.join(w.codexHome, "harness-product")), context = readWorkspaceInstructions(w), conventionsText = ""
@@ -789,3 +893,12 @@ export function sanitizedPythonEnv(pydepsDir?: string, scratchHome?: string): Re
   return out
 }
 export const baseInstructions = (w: WorkspacePaths) => readProductSnapshot(path.join(w.codexHome, "harness-product"))?.baseInstructions ?? readFileSync(paths.baseInstructions, "utf8")
+
+/** 在非轻对话且尚无已确认主规格时，将只读开局研究简报附加至回合阶段指引。 */
+export function composeStageGuidanceWithBriefing(
+  baseGuidance: string | null | undefined,
+  briefing: string | null | undefined,
+): string | null {
+  const parts = [baseGuidance?.trim(), briefing?.trim()].filter((v): v is string => Boolean(v))
+  return parts.length > 0 ? parts.join("\n\n") : null
+}

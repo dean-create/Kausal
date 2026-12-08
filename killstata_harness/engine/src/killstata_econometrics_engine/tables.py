@@ -159,6 +159,12 @@ def sniff_format(path: str | os.PathLike[str]) -> str:
 
 
 def _looks_texty(b: bytes) -> bool:
+    if b.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            b.decode("utf-16")
+            return True
+        except UnicodeDecodeError:
+            pass
     for enc in ("utf-8", "gb18030", "big5"):
         try:
             b.decode(enc)
@@ -209,6 +215,138 @@ def _trim(rows: list[list[Cell]]) -> list[list[Cell]]:
     return out
 
 
+_CELL_REF_RE = re.compile(r"^([A-Za-z]+)(\d+)$")
+
+
+def _parse_cell_ref(ref: str) -> tuple[int, int] | None:
+    m = _CELL_REF_RE.match(ref)
+    if not m:
+        return None
+    col_str, row_str = m.group(1).upper(), m.group(2)
+    col = 0
+    for ch in col_str:
+        col = col * 26 + (ord(ch) - 64)
+    return int(row_str), col
+
+
+def _xlsx_xml_metadata(
+    path: Path,
+    target_sheets: set[str] | None = None,
+    *,
+    max_rows: int | None = None,
+    extract_formulas: bool = True,
+    extract_merges: bool = True,
+) -> dict[str, tuple[list[str], dict[int, dict[int, str]]]]:
+    """轻量 zipfile + ElementTree.iterparse 提取工作表合并单元格与无缓存公式，避免 read_only=False 全量 DOM 加载。"""
+    import posixpath
+    import zipfile
+
+    result: dict[str, tuple[list[str], dict[int, dict[int, str]]]] = {}
+    with zipfile.ZipFile(path, "r") as zf:
+        names_map = {n.lower(): n for n in zf.namelist()}
+        wb_member = names_map.get("xl/workbook.xml")
+        if not wb_member:
+            return result
+        rels_member = names_map.get("xl/_rels/workbook.xml.rels")
+        rid_to_target: dict[str, str] = {}
+        if rels_member:
+            with zf.open(rels_member) as rf:
+                for _ev, elem in ET.iterparse(rf, events=("end",)):
+                    if elem.tag.rsplit("}", 1)[-1] == "Relationship":
+                        rid = elem.get("Id")
+                        tgt = elem.get("Target")
+                        if rid and tgt:
+                            norm = tgt.lstrip("/") if tgt.startswith("/") else posixpath.normpath("xl/" + tgt)
+                            rid_to_target[rid] = norm
+                    elem.clear()
+
+        sheet_members: list[tuple[str, str]] = []
+        with zf.open(wb_member) as wf:
+            for _ev, elem in ET.iterparse(wf, events=("end",)):
+                if elem.tag.rsplit("}", 1)[-1] == "sheet":
+                    name = elem.get("name")
+                    rid = None
+                    for ak, av in elem.attrib.items():
+                        if ak.endswith("}id") or ak == "r:id":
+                            rid = av
+                            break
+                    if name and rid and rid in rid_to_target:
+                        if target_sheets is None or name in target_sheets:
+                            member = names_map.get(rid_to_target[rid].lower())
+                            if member:
+                                sheet_members.append((name, member))
+                elem.clear()
+
+        _MERGE_REF_RE = re.compile(rb"<(?:\w+:)?mergeCell\b[^>]*\bref=[\"']([^\"']+)[\"']")
+        _FORMULA_TAG_RE = re.compile(rb"<(?:\w+:)?f(?:\s|>)")
+
+        for sh_name, member in sheet_members:
+            merged: list[str] = []
+            uncached_by_row: dict[int, dict[int, str]] = {}
+            info = zf.getinfo(member)
+            # Fast-path for typical worksheets (<= 32 MiB uncompressed): skip full ElementTree walk
+            # when no <f> formula tags exist (or extract_formulas=False).
+            if info.file_size <= 32 * 1024 * 1024:
+                raw_xml = zf.read(member)
+                if extract_merges and b"mergeCell" in raw_xml:
+                    merged = [m.decode("utf-8", errors="replace") for m in _MERGE_REF_RE.findall(raw_xml)]
+                if not extract_formulas or not _FORMULA_TAG_RE.search(raw_xml):
+                    result[sh_name] = (merged, uncached_by_row)
+                    continue
+                import io
+                xml_stream: Any = io.BytesIO(raw_xml)
+                need_merges_in_iter = False
+            else:
+                xml_stream = zf.open(member)
+                need_merges_in_iter = extract_merges
+
+            cur_row = 0
+            cur_col = 0
+            with xml_stream as sf:
+                for ev, elem in ET.iterparse(sf, events=("start", "end")):
+                    tag = elem.tag.rsplit("}", 1)[-1]
+                    if ev == "start":
+                        if tag == "row":
+                            r_attr = elem.get("r")
+                            cur_row = int(r_attr) if (r_attr and r_attr.isdigit()) else (cur_row + 1)
+                            cur_col = 0
+                        continue
+                    if tag == "c":
+                        cur_col += 1
+                        if extract_formulas and (max_rows is None or cur_row <= max_rows):
+                            f_el = None
+                            v_el = None
+                            for child in elem:
+                                ctag = child.tag.rsplit("}", 1)[-1]
+                                if ctag == "f":
+                                    f_el = child
+                                elif ctag == "v":
+                                    v_el = child
+                            if f_el is not None:
+                                v_text = v_el.text if v_el is not None else None
+                                if v_text is None or v_text == "":
+                                    ref = elem.get("r")
+                                    parsed_ref = _parse_cell_ref(ref) if ref else None
+                                    if parsed_ref is not None:
+                                        r_num, c_num = parsed_ref
+                                        cur_col = c_num
+                                    else:
+                                        r_num, c_num = cur_row, cur_col
+                                    if max_rows is None or r_num <= max_rows:
+                                        uncached_by_row.setdefault(r_num, {})[c_num] = "=" + (f_el.text or "")
+                        elem.clear()
+                    elif tag == "mergeCell":
+                        if need_merges_in_iter:
+                            ref = elem.get("ref")
+                            if ref:
+                                merged.append(ref)
+                        elem.clear()
+                    elif tag in ("row", "mergeCells"):
+                        elem.clear()
+            result[sh_name] = (merged, uncached_by_row)
+    return result
+
+
 def _read_xlsx(path: Path, sheet: str | None, max_rows: int | None) -> list[Sheet]:
     import zipfile
     import openpyxl
@@ -216,43 +354,55 @@ def _read_xlsx(path: Path, sheet: str | None, max_rows: int | None) -> list[Shee
 
     big = path.stat().st_size > BIG_XLSX_BYTES
     wb_v = None
-    wb_f = None
     try:
-        wb_v = openpyxl.load_workbook(path, data_only=True, read_only=big)
-        wb_f = openpyxl.load_workbook(path, data_only=False, read_only=True)
+        xml_meta = _xlsx_xml_metadata(
+            path,
+            target_sheets={sheet} if sheet is not None else None,
+            max_rows=max_rows,
+            extract_formulas=True,
+            extract_merges=not big,
+        )
+        wb_v = openpyxl.load_workbook(path, data_only=True, read_only=True)
         out = []
         for ws in wb_v.worksheets:
             if sheet is not None and ws.title != sheet:
                 continue
             hidden = getattr(ws, "sheet_state", "visible") != "visible"
-            merged = None if big else [str(r) for r in ws.merged_cells.ranges]
+            meta_merged, uncached_by_row = xml_meta.get(ws.title, ([], {}))
+            merged = None if big else meta_merged
             rows: list[list[Cell]] = []
             truncated = False
-            fv = wb_f[ws.title].iter_rows(values_only=True)
-            for i, vals in enumerate(ws.iter_rows(values_only=True)):
+            for i, vals in enumerate(ws.iter_rows(min_row=1, min_col=1, values_only=True)):
                 if max_rows is not None and i >= max_rows:
                     truncated = True
                     break
-                fvals = next(fv, ())
-                row: list[Cell] = []
-                for j, v in enumerate(vals):
-                    f = fvals[j] if j < len(fvals) else None
-                    if v is None and isinstance(f, str) and f.startswith("="):
-                        row.append((f, "formula"))
-                    else:
-                        row.append((v, _kind(v)))
-                rows.append(row)
+                row_formulas = uncached_by_row.get(i + 1)
+                if not row_formulas:
+                    rows.append([(v, _kind(v)) for v in vals])
+                else:
+                    row: list[Cell] = []
+                    for j, v in enumerate(vals):
+                        f_str = row_formulas.get(j + 1)
+                        if v is None and f_str is not None:
+                            row.append((f_str, "formula"))
+                        else:
+                            row.append((v, _kind(v)))
+                    max_f_col = max(row_formulas)
+                    if max_f_col > len(row):
+                        for col_1 in range(len(row) + 1, max_f_col + 1):
+                            f_str = row_formulas.get(col_1)
+                            row.append((f_str, "formula") if f_str is not None else (None, "empty"))
+                    rows.append(row)
             out.append(Sheet(ws.title, hidden, _trim(rows), merged, truncated))
         return out
     except (InvalidFileException, zipfile.BadZipFile, KeyError, ET.ParseError, OSError, EOFError, ValueError) as err:
         raise _err("DATA_FORMAT_UNSUPPORTED", f"无法解析 Excel 文件 {path.name}：{type(err).__name__}: {err}") from err
     finally:
-        for wb in (wb_v, wb_f):
-            if wb is not None:
-                try:
-                    wb.close()
-                except Exception:
-                    pass
+        if wb_v is not None:
+            try:
+                wb_v.close()
+            except Exception:
+                pass
 
 
 def _read_xls(path: Path, sheet: str | None, max_rows: int | None) -> list[Sheet]:
@@ -368,15 +518,51 @@ def _decode(raw: bytes, encoding: str | None = None) -> tuple[str, str]:
     if encoding is not None:
         norm = _validate_encoding(encoding)
         try:
-            return raw.decode(_python_codec(norm)), norm
+            text = raw.decode(_python_codec(norm))
+            if norm in ("utf-16le", "utf-16be") and text.startswith("\ufeff"):
+                text = text[1:]
+            return text, norm
         except (UnicodeDecodeError, LookupError) as error:
             raise _err("DATA_ENCODING_ERROR", f"无法用编码 {norm} 解码文本内容。", field="encoding") from error
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return raw.decode("utf-16"), "utf-16"
+        except UnicodeDecodeError:
+            pass
     for enc in ("utf-8-sig", "gb18030", "big5"):
         try:
             return raw.decode(enc), enc
         except UnicodeDecodeError:
             continue
     return raw.decode("latin-1"), "latin-1"
+
+
+def _sniff_delimited_prefix(head_raw: bytes, has_more: bool, encoding: str | None = None) -> tuple[str, str]:
+    import codecs
+
+    if encoding is not None:
+        norm = _validate_encoding(encoding)
+        try:
+            dec = codecs.getincrementaldecoder(_python_codec(norm))(errors="strict")
+            text = dec.decode(head_raw, final=not has_more)
+            if norm in ("utf-16le", "utf-16be") and text.startswith("\ufeff"):
+                text = text[1:]
+            return text, norm
+        except (UnicodeDecodeError, LookupError) as error:
+            raise _err("DATA_ENCODING_ERROR", f"无法用编码 {norm} 解码文本内容。", field="encoding") from error
+    if head_raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            dec = codecs.getincrementaldecoder("utf-16")(errors="strict")
+            return dec.decode(head_raw, final=not has_more), "utf-16"
+        except UnicodeDecodeError:
+            pass
+    for enc in ("utf-8-sig", "gb18030", "big5"):
+        try:
+            dec = codecs.getincrementaldecoder(enc)(errors="strict")
+            return dec.decode(head_raw, final=not has_more), enc
+        except UnicodeDecodeError:
+            continue
+    return head_raw.decode("latin-1"), "latin-1"
 
 
 def _read_delimited(
@@ -387,6 +573,37 @@ def _read_delimited(
 ) -> tuple[list[Sheet], dict[str, Any]]:
     import csv
     import io
+    import itertools
+
+    if max_rows is not None:
+        with open(path, "rb") as fh:
+            head_raw = fh.read(65536)
+            has_more = bool(fh.read(1))
+        sample_text, enc = _sniff_delimited_prefix(head_raw, has_more, encoding)
+        if fmt == "tsv":
+            delim = "\t"
+        else:
+            sample = sample_text[:20000]
+            try:
+                delim = csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
+            except csv.Error:
+                delim = ","
+        rows: list[list[Cell]] = []
+        truncated = False
+        stream_errors = "strict" if encoding is not None else "replace"
+        try:
+            with open(path, "r", encoding=_python_codec(enc), errors=stream_errors, newline="") as fh:
+                reader = csv.reader(fh, delimiter=delim)
+                for i, rec in enumerate(itertools.islice(reader, max_rows + 1)):
+                    if i >= max_rows:
+                        truncated = True
+                        break
+                    if i == 0 and enc in ("utf-16le", "utf-16be") and rec and rec[0].startswith("\ufeff"):
+                        rec = [rec[0][1:], *rec[1:]]
+                    rows.append([((v if v != "" else None), ("empty" if v == "" else "text")) for v in rec])
+        except UnicodeDecodeError as error:
+            raise _err("DATA_ENCODING_ERROR", f"无法用编码 {enc} 解码文本内容。", field="encoding") from error
+        return [Sheet(path.name, False, _trim(rows), [], truncated)], {"encoding": enc, "delimiter": delim}
 
     raw = path.read_bytes()
     text, enc = _decode(raw) if encoding is None else _decode(raw, encoding)
@@ -398,12 +615,9 @@ def _read_delimited(
             delim = csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
         except csv.Error:
             delim = ","
-    rows: list[list[Cell]] = []
+    rows = []
     truncated = False
-    for i, rec in enumerate(csv.reader(io.StringIO(text), delimiter=delim)):
-        if max_rows is not None and i >= max_rows:
-            truncated = True
-            break
+    for rec in csv.reader(io.StringIO(text), delimiter=delim):
         rows.append([((v if v != "" else None), ("empty" if v == "" else "text")) for v in rec])
     return [Sheet(path.name, False, _trim(rows), [], truncated)], {"encoding": enc, "delimiter": delim}
 
@@ -1170,11 +1384,14 @@ def read_table(
         "encoding": encoding,
         "useValueLabels": use_value_labels,
     }
+    shadow_dir = _shadow_cache_dir()
+    snap_kwargs: dict[str, Any] = {"shadow_only": True} if (row_id_column is not None and shadow_dir is not None) else {}
     with stable_source_copy(str(path)) as snapshot:
         read_path = Path(snapshot)
         df = _read_table_from_snapshot(
             path, read_path, _sha256(read_path), asked, na_markers,
-            cache and row_id_column is None, verbose,
+            cache and (row_id_column is None or shadow_dir is not None), verbose,
+            **snap_kwargs,
         )
         if row_id_column is None:
             return df
@@ -1259,9 +1476,84 @@ def _valid_cached_receipt(receipt: Any, frame: Any, fmt: str, source_sha256: str
             and type(receipt["warnings"]) is list and all(type(w) is str for w in receipt["warnings"]))
 
 
+def _shadow_cache_dir() -> Path | None:
+    raw = os.environ.get("KAUSAL_TABLE_CACHE_DIR", "").strip()
+    if not raw:
+        return None
+    p = Path(raw)
+    if p.is_symlink():
+        return None
+    return p
+
+
+def _try_read_cache_pair(
+    cache_dir: Path,
+    key: str,
+    fmt: str,
+    source_sha256: str,
+    versions: dict[str, str],
+    python_version: str,
+    na: set[str],
+    source_name: str,
+    confirmed: bool,
+) -> tuple[Any | None, bool]:
+    import pandas as pd
+
+    parquet_path, receipt_path = cache_dir / f"{key}.parquet", cache_dir / f"{key}.json"
+    occupied = False
+    try:
+        parquet_exists, receipt_exists = parquet_path.exists(), receipt_path.exists()
+        occupied = parquet_exists or receipt_exists
+        if parquet_exists and receipt_exists and not parquet_path.is_symlink() and not receipt_path.is_symlink():
+            envelope = json.loads(receipt_path.read_text(encoding="utf-8"))
+            if type(envelope) is dict and type(envelope.get("cacheSchema")) is int and envelope["cacheSchema"] == 4:
+                df = pd.read_parquet(parquet_path)
+                receipt = envelope["receipt"]
+                if _valid_cached_receipt(receipt, df, fmt, source_sha256, versions, python_version, na):
+                    receipt["fromCache"] = True
+                    receipt["source"] = source_name
+                    receipt["confirmedByUser"] = confirmed
+                    df.attrs["read_receipt"] = receipt
+                    return df, occupied
+    except Exception:
+        occupied = True  # 坏/不可读pair保原字节，转回稳定源解析，也不写回覆盖。
+    return None, occupied
+
+
+def _try_write_cache_pair(cache_dir: Path, key: str, df: Any, receipt: dict[str, Any]) -> bool:
+    import tempfile
+
+    parquet_path, receipt_path = cache_dir / f"{key}.parquet", cache_dir / f"{key}.json"
+    try:
+        if cache_dir.is_symlink() or parquet_path.exists() or receipt_path.exists():
+            return False
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=cache_dir, prefix=f".{key}-", suffix=".parquet.tmp", delete=False) as fp:
+            tmp_pq = Path(fp.name)
+        with tempfile.NamedTemporaryFile(dir=cache_dir, prefix=f".{key}-", suffix=".json.tmp", delete=False) as fj:
+            tmp_js = Path(fj.name)
+        try:
+            df.to_parquet(tmp_pq, index=False)
+            tmp_js.write_text(json.dumps({"cacheSchema": 4, "receipt": receipt}, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+            if not parquet_path.exists() and not receipt_path.exists():
+                os.replace(tmp_pq, parquet_path)
+                os.replace(tmp_js, receipt_path)
+                return True
+        finally:
+            for tmp_p in (tmp_pq, tmp_js):
+                if tmp_p.exists():
+                    try:
+                        tmp_p.unlink()
+                    except OSError:
+                        pass
+    except Exception:
+        return False
+    return False
+
+
 def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
                               asked: dict[str, Any], na_markers: tuple, cache: bool, verbose: bool,
-                              *, ignore_spec_conflict: bool = False):
+                              *, ignore_spec_conflict: bool = False, shadow_only: bool = False):
     import pandas as pd
 
     fmt = sniff_format(read_path)
@@ -1290,28 +1582,27 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
                           "na": sorted(na), "v": versions, "pythonVersion": python_version,
                           "rules": _READ_RULES}, sort_keys=True, ensure_ascii=False, default=str)
     key = hashlib.sha256(key_src.encode()).hexdigest()[:24]
+    shadow_dir = _shadow_cache_dir()
     cache_dir = Path.cwd() / ".ks-cache"
-    parquet_path, receipt_path = cache_dir / f"{key}.parquet", cache_dir / f"{key}.json"
+    shadow_occupied = False
     cache_occupied = False
     if cache:
-        try:
-            parquet_exists, receipt_exists = parquet_path.exists(), receipt_path.exists()
-            cache_occupied = parquet_exists or receipt_exists
-            if parquet_exists and receipt_exists:
-                envelope = json.loads(receipt_path.read_text(encoding="utf-8"))
-                if type(envelope) is dict and type(envelope.get("cacheSchema")) is int and envelope["cacheSchema"] == 4:
-                    df = pd.read_parquet(parquet_path)
-                    receipt = envelope["receipt"]
-                    if _valid_cached_receipt(receipt, df, fmt, source_sha256, versions, python_version, na):
-                        receipt["fromCache"] = True
-                        receipt["source"] = path.name
-                        receipt["confirmedByUser"] = spec is not None
-                        df.attrs["read_receipt"] = receipt
-                        if verbose:
-                            _print_receipt(receipt)
-                        return df
-        except Exception:
-            cache_occupied = True  # 坏/不可读pair保原字节，转回稳定源解析，也不写回覆盖。
+        if shadow_dir is not None:
+            cached_df, shadow_occupied = _try_read_cache_pair(
+                shadow_dir, key, fmt, source_sha256, versions, python_version, na, path.name, spec is not None
+            )
+            if cached_df is not None:
+                if verbose:
+                    _print_receipt(cached_df.attrs["read_receipt"])
+                return cached_df
+        if not shadow_only:
+            cached_df, cache_occupied = _try_read_cache_pair(
+                cache_dir, key, fmt, source_sha256, versions, python_version, na, path.name, spec is not None
+            )
+            if cached_df is not None:
+                if verbose:
+                    _print_receipt(cached_df.attrs["read_receipt"])
+                return cached_df
 
     if fmt in TABULAR_BINARY_FORMATS:
         if fmt == "dta":
@@ -1373,13 +1664,12 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
             },
         }
         df.attrs["read_receipt"] = receipt
-        if cache and not cache_occupied:
-            try:
-                cache_dir.mkdir(exist_ok=True)
-                df.to_parquet(parquet_path, index=False)
-                receipt_path.write_text(json.dumps({"cacheSchema": 4, "receipt": receipt}, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-            except Exception:
-                pass
+        if cache:
+            wrote_shadow = False
+            if shadow_dir is not None and not shadow_occupied:
+                wrote_shadow = _try_write_cache_pair(shadow_dir, key, df, receipt)
+            if not shadow_only and not wrote_shadow and not cache_occupied:
+                _try_write_cache_pair(cache_dir, key, df, receipt)
         if verbose:
             _print_receipt(receipt)
         return df
@@ -1452,13 +1742,12 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
         data[n], receipt["columns"][n] = _convert(n, cells, n in text_cols, na, receipt)
     df = pd.DataFrame(data)
     df.attrs["read_receipt"] = receipt
-    if cache and not cache_occupied:
-        try:
-            cache_dir.mkdir(exist_ok=True)
-            df.to_parquet(parquet_path, index=False)
-            receipt_path.write_text(json.dumps({"cacheSchema": 4, "receipt": receipt}, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-        except Exception:
-            pass  # 缓存只是加速，失败不影响结果
+    if cache:
+        wrote_shadow = False
+        if shadow_dir is not None and not shadow_occupied:
+            wrote_shadow = _try_write_cache_pair(shadow_dir, key, df, receipt)
+        if not shadow_only and not wrote_shadow and not cache_occupied:
+            _try_write_cache_pair(cache_dir, key, df, receipt)
     if verbose:
         _print_receipt(receipt)
     return df
@@ -1495,6 +1784,24 @@ def _serialize_preview_cell(val: Any) -> Any:
     return str(val)
 
 
+def _slice_preview_columns(
+    cols: list[str],
+    col_offset: int,
+    col_limit: int | None,
+) -> tuple[list[str], list[int], int, int]:
+    total_cols = len(cols)
+    if col_limit is None:
+        sliced_cols = cols[col_offset:]
+        col_indices = list(range(col_offset, total_cols))
+        eff_limit = total_cols
+    else:
+        end = min(col_offset + col_limit, total_cols)
+        sliced_cols = cols[col_offset:end]
+        col_indices = list(range(col_offset, end))
+        eff_limit = col_limit
+    return sliced_cols, col_indices, eff_limit, total_cols
+
+
 def preview_table(
     source: str | os.PathLike[str],
     *,
@@ -1503,11 +1810,17 @@ def preview_table(
     sheet: str | None = None,
     offset: int = 0,
     limit: int = 50,
+    col_offset: int = 0,
+    col_limit: int | None = None,
 ) -> dict[str, Any]:
     if type(offset) is not int or offset < 0:
         raise _err("INVALID_ARGUMENT", "offset 必须是 >= 0 的整数。", field="offset")
     if type(limit) is not int or limit < 1:
         raise _err("INVALID_ARGUMENT", "limit 必须是 >= 1 的整数。", field="limit")
+    if type(col_offset) is not int or col_offset < 0:
+        raise _err("INVALID_ARGUMENT", "col_offset 必须是 >= 0 的整数。", field="col_offset")
+    if col_limit is not None and (type(col_limit) is not int or col_limit < 1):
+        raise _err("INVALID_ARGUMENT", "col_limit 必须是 >= 1 的整数。", field="col_limit")
     clamped_limit = min(limit, MAX_PREVIEW_LIMIT)
     if encoding is not None:
         encoding = _validate_encoding(encoding)
@@ -1540,6 +1853,8 @@ def preview_table(
                 use_value_labels=eff_use_labels,
                 offset=offset,
                 limit=clamped_limit,
+                col_offset=col_offset,
+                col_limit=col_limit,
             )
 
         if fmt in TABULAR_BINARY_FORMATS:
@@ -1549,7 +1864,8 @@ def preview_table(
                 df, extra = _read_sav(read_path, encoding=eff_encoding, use_value_labels=eff_use_labels)
             total_rows = int(len(df))
             sliced = df.iloc[offset: offset + clamped_limit]
-            cols = [str(c) for c in df.columns]
+            all_cols = [str(c) for c in df.columns]
+            cols, _, eff_col_limit, total_cols = _slice_preview_columns(all_cols, col_offset, col_limit)
             rows_out = [
                 {col: _serialize_preview_cell(sliced.iloc[i][col]) for col in cols}
                 for i in range(len(sliced))
@@ -1567,10 +1883,158 @@ def preview_table(
                 "totalRows": total_rows,
                 "offset": offset,
                 "limit": clamped_limit,
+                "colOffset": col_offset,
+                "colLimit": eff_col_limit,
+                "totalCols": total_cols,
                 "columns": cols,
                 **({"variableLabels": var_labels} if var_labels else {}),
                 "rows": rows_out,
             }
+
+        if fmt == "xlsx":
+            import openpyxl
+
+            wb = openpyxl.load_workbook(read_path, data_only=True, read_only=True)
+            try:
+                sheet_names = [ws.title for ws in wb.worksheets]
+                if not sheet_names:
+                    raise _err("DATA_FORMAT_UNSUPPORTED", f"{p.name} 不包含任何工作表。")
+                target_sheet = sheet or (spec.get("sheet") if spec else None)
+                if target_sheet is not None:
+                    if target_sheet not in wb.sheetnames:
+                        raise _err("DATA_SHEET_NOT_FOUND", f"{p.name} 中没有名为「{target_sheet}」的工作表。", field="sheet")
+                    ws = wb[target_sheet]
+                else:
+                    visible = [s for s in wb.worksheets if getattr(s, "sheet_state", "visible") == "visible"]
+                    ws = (visible or wb.worksheets)[0]
+
+                big = read_path.stat().st_size > BIG_XLSX_BYTES
+                if big:
+                    merged_list: list[str] | None = None
+                else:
+                    xml_meta = _xlsx_xml_metadata(
+                        read_path,
+                        target_sheets={ws.title},
+                        extract_formulas=False,
+                        extract_merges=True,
+                    )
+                    merged_list = xml_meta.get(ws.title, ([], {}))[0]
+
+                has_spec = bool(spec and spec.get("sheet") == ws.title and spec.get("headerRows") is not None)
+                row_iter = ws.iter_rows(min_row=1, min_col=1, values_only=True)
+                if has_spec:
+                    hr = int(spec["headerRows"])  # type: ignore[index]
+                    fr = int(spec.get("footerRows") or 0)  # type: ignore[union-attr]
+                    nr = int(spec.get("nameRow") or 1)  # type: ignore[union-attr]
+                    mode = spec.get("namesMode") or "row"  # type: ignore[union-attr]
+                    header: list[list[Cell]] = []
+                    reached_eof = False
+                    for _ in range(hr):
+                        vals = next(row_iter, None)
+                        if vals is None:
+                            reached_eof = True
+                            break
+                        header.append([(v, _kind(v)) for v in vals])
+                    sliced_rows: list[list[Cell]] = []
+                    non_empty_seen = 0
+                    need_rows = offset + clamped_limit
+                    if not reached_eof:
+                        for vals in row_iter:
+                            row_cells = [(v, _kind(v)) for v in vals]
+                            if not any(k != "empty" for _, k in row_cells):
+                                continue
+                            if offset <= non_empty_seen < need_rows:
+                                sliced_rows.append(row_cells)
+                            non_empty_seen += 1
+                            if non_empty_seen >= need_rows and fr == 0:
+                                break
+                        else:
+                            reached_eof = True
+                    if reached_eof and fr > 0:
+                        # Small table / reached EOF with footer rows: trim trailing fr rows
+                        total_rows = max(0, non_empty_seen - fr)
+                        if offset >= total_rows:
+                            sliced_rows = []
+                        elif offset + len(sliced_rows) > total_rows:
+                            sliced_rows = sliced_rows[: max(0, total_rows - offset)]
+                    elif reached_eof:
+                        total_rows = non_empty_seen
+                    else:
+                        est_total = max(0, int(ws.max_row or 0) - hr - fr)
+                        total_rows = max(est_total, non_empty_seen)
+                else:
+                    # Stream only enough rows for layout guess + requested page
+                    sample_cap = max(32, offset + clamped_limit + 20)
+                    buffered: list[list[Cell]] = []
+                    reached_eof = False
+                    for vals in row_iter:
+                        buffered.append([(v, _kind(v)) for v in vals])
+                        if len(buffered) >= sample_cap:
+                            break
+                    else:
+                        reached_eof = True
+                    sh_sample = Sheet(ws.title, getattr(ws, "sheet_state", "visible") != "visible", _trim(buffered), merged_list, not reached_eof)
+                    guess = guess_layout(sh_sample)
+                    hr, fr, nr, mode = int(guess["headerRows"]), int(guess["footerRows"]), int(guess["nameRow"]), guess["namesMode"]
+                    if not reached_eof:
+                        fr = 0
+                    header = buffered[:hr]
+                    body_buf = buffered[hr: len(buffered) - fr if (reached_eof and fr) else None]
+                    kept_buf = [r for r in body_buf if any(k != "empty" for _, k in r)]
+                    need_rows = offset + clamped_limit
+                    non_empty_seen = len(kept_buf)
+                    sliced_rows = kept_buf[offset:need_rows]
+                    if not reached_eof and non_empty_seen < need_rows:
+                        for vals in row_iter:
+                            row_cells = [(v, _kind(v)) for v in vals]
+                            if not any(k != "empty" for _, k in row_cells):
+                                continue
+                            if offset <= non_empty_seen < need_rows:
+                                sliced_rows.append(row_cells)
+                            non_empty_seen += 1
+                            if non_empty_seen >= need_rows:
+                                break
+                        else:
+                            reached_eof = True
+                    if reached_eof:
+                        total_rows = non_empty_seen
+                    else:
+                        total_rows = max(int(ws.max_row or 0) - hr - fr, non_empty_seen)
+
+                header_trimmed = _trim(header)
+                sliced_trimmed = _trim(sliced_rows)
+                ncols = max([len(r) for r in header_trimmed] + [len(r) for r in sliced_trimmed] + [0])
+                names, _ = _names(header_trimmed, ncols, nr, mode, merged_list)
+                sliced_cols, col_indices, eff_col_limit, total_cols = _slice_preview_columns(names, col_offset, col_limit)
+                rows_out = [
+                    {names[j]: (_show(*r[j]) if j < len(r) and r[j][1] != "empty" else None) for j in col_indices}
+                    for r in sliced_trimmed
+                ]
+                return {
+                    "schema": "killstata_input_preview",
+                    "version": 1,
+                    "path": p.name,
+                    "format": fmt,
+                    "encoding": None,
+                    "labels": "raw",
+                    "hasValueLabels": False,
+                    "duckdbBacked": False,
+                    "totalRows": total_rows,
+                    "offset": offset,
+                    "limit": clamped_limit,
+                    "colOffset": col_offset,
+                    "colLimit": eff_col_limit,
+                    "totalCols": total_cols,
+                    "sheet": ws.title,
+                    "sheets": sheet_names,
+                    "columns": sliced_cols,
+                    "rows": rows_out,
+                }
+            finally:
+                try:
+                    wb.close()
+                except Exception:
+                    pass
 
         if fmt in EXCEL_FORMATS:
             _, all_sheets, _ = _load(read_path, sheet=None, max_rows=None)
@@ -1598,10 +2062,11 @@ def preview_table(
             kept = [r for r in body if any(k != "empty" for _, k in r)]
             ncols = max([len(r) for r in header] + [len(r) for r in kept] + [0])
             names, _ = _names(header, ncols, nr, mode, sh.merged)
+            sliced_cols, col_indices, eff_col_limit, total_cols = _slice_preview_columns(names, col_offset, col_limit)
             total_rows = len(kept)
             sliced_rows = kept[offset: offset + clamped_limit]
             rows_out = [
-                {names[j]: (_show(*r[j]) if j < len(r) and r[j][1] != "empty" else None) for j in range(ncols)}
+                {names[j]: (_show(*r[j]) if j < len(r) and r[j][1] != "empty" else None) for j in col_indices}
                 for r in sliced_rows
             ]
             return {
@@ -1616,9 +2081,12 @@ def preview_table(
                 "totalRows": total_rows,
                 "offset": offset,
                 "limit": clamped_limit,
+                "colOffset": col_offset,
+                "colLimit": eff_col_limit,
+                "totalCols": total_cols,
                 "sheet": sh.name,
                 "sheets": sheet_names,
-                "columns": names,
+                "columns": sliced_cols,
                 "rows": rows_out,
             }
 
@@ -1638,7 +2106,8 @@ def preview_table(
             cache=False, verbose=False, ignore_spec_conflict=True,
         )
         receipt = df.attrs["read_receipt"]
-        cols = [str(c) for c in df.columns]
+        all_cols = [str(c) for c in df.columns]
+        cols, _, eff_col_limit, total_cols = _slice_preview_columns(all_cols, col_offset, col_limit)
         total_rows = int(len(df))
         sliced = df.iloc[offset: offset + clamped_limit]
         rows_out = [
@@ -1657,6 +2126,9 @@ def preview_table(
             "totalRows": total_rows,
             "offset": offset,
             "limit": clamped_limit,
+            "colOffset": col_offset,
+            "colLimit": eff_col_limit,
+            "totalCols": total_cols,
             "columns": cols,
             "rows": rows_out,
         }
@@ -1703,6 +2175,8 @@ def main(argv: list[str]) -> int:
         parser.add_argument("--sheet", default=None)
         parser.add_argument("--offset", type=int, default=0)
         parser.add_argument("--limit", type=int, default=50)
+        parser.add_argument("--col-offset", type=int, default=0)
+        parser.add_argument("--col-limit", type=int, default=None)
         try:
             args = parser.parse_args(argv[1:])
             payload = preview_table(
@@ -1712,6 +2186,8 @@ def main(argv: list[str]) -> int:
                 sheet=args.sheet,
                 offset=args.offset,
                 limit=args.limit,
+                col_offset=args.col_offset,
+                col_limit=args.col_limit,
             )
             print(json.dumps(payload, ensure_ascii=False, allow_nan=False))
             return 0

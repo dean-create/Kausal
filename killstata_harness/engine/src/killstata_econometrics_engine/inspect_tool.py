@@ -10,10 +10,11 @@ import json
 import math
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import numpy as np
-import pandas as pd
+if TYPE_CHECKING:
+    import numpy as np
+    import pandas as pd
 
 from .errors import EngineError
 from .research_identity import make_read_identity
@@ -36,7 +37,7 @@ _AUTO_ID_TOKENS = ("省", "市", "地区", "县", "entity", "id", "year", "年",
 
 
 def _read_confirmed_table(path: str) -> tuple[pd.DataFrame, dict[str, Any], str]:
-    df = read_table(path, cache=False, verbose=False, row_id_column=None)
+    df = read_table(path, cache=True, verbose=False, row_id_column=None)
     receipt = df.attrs["read_receipt"]
     if receipt["format"] in EXCEL_FORMATS and receipt["confirmedByUser"] is not True:
         raise EngineError("READ_SPEC_REQUIRED", "Excel 必须先由用户确认读取方式。")
@@ -45,6 +46,8 @@ def _read_confirmed_table(path: str) -> tuple[pd.DataFrame, dict[str, Any], str]
 
 
 def _serialize_cell(value: Any) -> tuple[Any, bool]:
+    import pandas as pd
+
     if value is None:
         return None, False
     try:
@@ -74,6 +77,8 @@ def _serialize_cell(value: Any) -> tuple[Any, bool]:
 
 
 def _dtype_family(series: pd.Series) -> str:
+    import pandas as pd
+
     if pd.api.types.is_bool_dtype(series):
         return "bool"
     if pd.api.types.is_numeric_dtype(series):
@@ -84,6 +89,8 @@ def _dtype_family(series: pd.Series) -> str:
 
 
 def _key_component(value: Any) -> Any:
+    import pandas as pd
+
     if value is None:
         return None
     try:
@@ -294,6 +301,8 @@ def _parse_col_list(raw: str, flag: str, min_items: int, max_items: int) -> list
 
 def _rref_rows(matrix: np.ndarray, tol: float = 1e-10) -> tuple[np.ndarray, list[int]]:
     """对零空间基矩阵做简化行阶梯形（RREF）变换，拆分稀疏线性恒等式。"""
+    import numpy as np
+
     mat = np.array(matrix, dtype=np.float64, copy=True)
     n_rows, n_cols = mat.shape
     pivots: list[int] = []
@@ -325,6 +334,8 @@ def _format_coeff(val: float) -> str:
 
 
 def _svd_summary(mat: np.ndarray, tol_rel: float = 1e-10, *, compute_uv: bool = True) -> tuple[int, float | str | None, np.ndarray, np.ndarray]:
+    import numpy as np
+
     mat = np.asarray(mat, dtype=np.float64)
     if mat.size == 0:
         return 0, None, np.array([], dtype=np.float64), np.empty((0, 0), dtype=np.float64)
@@ -347,6 +358,9 @@ def _svd_summary(mat: np.ndarray, tol_rel: float = 1e-10, *, compute_uv: bool = 
 
 
 def run_collinearity(args: argparse.Namespace) -> dict[str, Any]:
+    import numpy as np
+    import pandas as pd
+
     cols = _parse_col_list(args.columns, "columns", MIN_COLLINEARITY_COLS, MAX_COLLINEARITY_COLS)
     df, receipt, read_hash = _read_confirmed_table(args.input)
     missing = [c for c in cols if c not in df.columns]
@@ -518,6 +532,9 @@ def run_collinearity(args: argparse.Namespace) -> dict[str, Any]:
 
 def check_spec_collinearity(input_path: str | Path, columns: list[str]) -> dict[str, Any]:
     """Deterministically check SVD rank / exact nullspace on candidate spec columns (no raw rows)."""
+    import numpy as np
+    import pandas as pd
+
     cols_req = list(dict.fromkeys(str(c).strip() for c in columns if isinstance(c, str) and c.strip()))
     if len(cols_req) < 2:
         return {"ok": True, "collinear": False, "skipped": True, "rank": len(cols_req), "numCols": len(cols_req)}
@@ -660,6 +677,8 @@ def _auto_detect_id_columns(columns: list[str]) -> list[str]:
 
 
 def run_missing_audit(args: argparse.Namespace) -> dict[str, Any]:
+    import numpy as np
+
     df, receipt, read_hash = _read_confirmed_table(args.input)
     all_cols = list(df.columns)
 
@@ -736,6 +755,8 @@ def _time_sort_key(comp: tuple[str, Any]) -> tuple[int, Any]:
 
 def _binary_treatment_value(value: Any) -> int | None:
     """将 0/1 数值或布尔值规整为 int 0/1；缺失返回 None；非法值返回 -1。"""
+    import pandas as pd
+
     if value is None:
         return None
     try:

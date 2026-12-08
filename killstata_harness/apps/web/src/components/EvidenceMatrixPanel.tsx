@@ -10,7 +10,7 @@ import {
   type ReportPreset,
   type ReportRole,
 } from "../../../../packages/contract/src"
-import { api, isDemoReadOnly } from "../api"
+import { api, isDemoReadOnly, isRevisionConflictError } from "../api"
 import { tidyPaths } from "../hygiene"
 import { getPrefs } from "../prefs"
 import { CredibilityBadge, DeliveryProvenanceBadge } from "./Items"
@@ -60,6 +60,8 @@ export function EvidenceMatrixPanel({
   const [saving, setSaving] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string>()
+  const [conflict, setConflict] = useState(false)
+  const [reloadSeq, setReloadSeq] = useState(0)
   const [notice, setNotice] = useState<string>()
   const [exported, setExported] = useState<EvidenceMatrixReportRecord>()
 
@@ -113,6 +115,7 @@ export function EvidenceMatrixPanel({
     setTitle("论文回归总表")
     setSections([])
     setError(undefined)
+    setConflict(false)
     setNotice(undefined)
     setExported(undefined)
     setSaving(false)
@@ -151,7 +154,7 @@ export function EvidenceMatrixPanel({
       }
     })()
     return () => ctrl.abort()
-  }, [workspaceId, demo])
+  }, [workspaceId, demo, reloadSeq])
 
   if (demo) {
     return <p className="px-1 py-2 text-xs text-mute">演示模式仅供查看。</p>
@@ -209,15 +212,21 @@ export function EvidenceMatrixPanel({
     const targetWs = workspaceId
     setSaving(true)
     setError(undefined)
+    setConflict(false)
     setNotice(undefined)
     try {
-      const saved = await api.saveEvidenceMatrix(targetWs, { title: title.trim(), sections })
+      const saved = await api.saveEvidenceMatrix(targetWs, {
+        title: title.trim(),
+        sections,
+        ...(matrix?.revision !== undefined ? { expectedRevision: matrix.revision } : {}),
+      })
       if (!mountedRef.current || wsRef.current !== targetWs) return
       setMatrix(saved)
       setNotice("表格编排已保存。")
     } catch (e) {
       if (mountedRef.current && wsRef.current === targetWs) {
-        setError(tidyPaths(String((e as Error)?.message ?? e)))
+        if (isRevisionConflictError(e)) setConflict(true)
+        else setError(tidyPaths(String((e as Error)?.message ?? e)))
       }
     } finally {
       if (mountedRef.current && wsRef.current === targetWs) setSaving(false)
@@ -228,9 +237,14 @@ export function EvidenceMatrixPanel({
     const targetWs = workspaceId
     setExporting(true)
     setError(undefined)
+    setConflict(false)
     try {
       if (sections.length > 0 && (!matrix?.sections.length || JSON.stringify(sections) !== JSON.stringify(matrix.sections.map((s) => ({ key: s.key, title: s.title, entries: s.entries.map((e) => ({ deliveryId: e.deliveryId, modelPath: e.modelPath, label: e.label, role: e.role })) }))))) {
-        const saved = await api.saveEvidenceMatrix(targetWs, { title: title.trim() || "论文回归总表", sections })
+        const saved = await api.saveEvidenceMatrix(targetWs, {
+          title: title.trim() || "论文回归总表",
+          sections,
+          ...(matrix?.revision !== undefined ? { expectedRevision: matrix.revision } : {}),
+        })
         if (!mountedRef.current || wsRef.current !== targetWs) return
         setMatrix(saved)
       }
@@ -246,7 +260,8 @@ export function EvidenceMatrixPanel({
       setNotice("论文三线表已导出。")
     } catch (e) {
       if (mountedRef.current && wsRef.current === targetWs) {
-        setError(tidyPaths(String((e as Error)?.message ?? e)))
+        if (isRevisionConflictError(e)) setConflict(true)
+        else setError(tidyPaths(String((e as Error)?.message ?? e)))
       }
     } finally {
       if (mountedRef.current && wsRef.current === targetWs) setExporting(false)
@@ -276,6 +291,18 @@ export function EvidenceMatrixPanel({
       </div>
 
       {loading ? <p role="status" className="text-mute">正在读取表格编排…</p> : null}
+      {conflict ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warn-soft px-2.5 py-2 text-warn">
+          <span>内容已在其他窗口更新，请刷新后重试</span>
+          <button
+            type="button"
+            onClick={() => { setConflict(false); setError(undefined); setReloadSeq((n) => n + 1) }}
+            className="shrink-0 rounded-md border border-warn/40 bg-card px-2 py-0.5 font-medium text-ink hover:bg-hover"
+          >
+            刷新
+          </button>
+        </div>
+      ) : null}
       {error ? <p role="alert" className="rounded-lg bg-danger-soft px-2.5 py-2 text-danger">{error}</p> : null}
       {notice ? <p role="status" className="rounded-lg bg-ok-soft px-2.5 py-2 text-ok">{notice}</p> : null}
 

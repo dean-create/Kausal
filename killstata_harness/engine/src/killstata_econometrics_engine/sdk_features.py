@@ -262,10 +262,38 @@ def _record_flow(
         flow.note(out, reason or default_reason, kind=kind)
 
 
+_DUCKDB_AUTO_THRESHOLD = 100_000
+
+
+def _use_duckdb_engine(df: Any, engine: Literal["auto", "pandas", "duckdb"]) -> bool:
+    if engine not in ("auto", "pandas", "duckdb"):
+        raise EngineError("INVALID_ARGUMENT", "engine 必须是 'auto'、'pandas' 或 'duckdb'。", field="engine")
+    if engine == "duckdb":
+        return True
+    if engine == "pandas":
+        return False
+    return len(df) >= _DUCKDB_AUTO_THRESHOLD
+
+
 def _validate_periods(periods: Any, field: str = "periods") -> int:
     if type(periods) is not int or periods < 1:
         raise EngineError("INVALID_ARGUMENT", f"{field} 必须是大于等于 1 的整数。", field=field)
     return periods
+
+
+def _validate_gap_aware(df: pd.DataFrame, gap_aware: Any, time_col: str | None) -> None:
+    if type(gap_aware) is not bool:
+        raise EngineError("INVALID_ARGUMENT", "gap_aware 必须是布尔值。", field="gap_aware")
+    if gap_aware and time_col is None:
+        raise EngineError("INVALID_ARGUMENT", "启用 gap_aware=True 时必须指定 time 列。", field="time")
+    if gap_aware and time_col is not None:
+        import numpy as np
+        import pandas as pd
+
+        _require_numeric_finite(df, [time_col])
+        t_vals = pd.to_numeric(df[time_col], errors="raise").to_numpy(dtype=np.float64)
+        if not bool(np.all(np.mod(t_vals, 1.0) == 0.0)):
+            raise EngineError("INVALID_ARGUMENT", f"gap_aware=True 要求时间列 {time_col} 为整数编码。", field="time")
 
 
 def _shift_series(
@@ -281,18 +309,11 @@ def _shift_series(
     import numpy as np
     import pandas as pd
 
-    if type(gap_aware) is not bool:
-        raise EngineError("INVALID_ARGUMENT", "gap_aware 必须是布尔值。", field="gap_aware")
-    if gap_aware and time_col is None:
-        raise EngineError("INVALID_ARGUMENT", "启用 gap_aware=True 时必须指定 time 列。", field="time")
+    _validate_gap_aware(df, gap_aware, time_col)
 
     n = len(df)
     if gap_aware and time_col is not None:
-        _require_numeric_finite(df, [time_col])
-        t_vals = pd.to_numeric(df[time_col], errors="raise").to_numpy(dtype=np.float64)
-        if not bool(np.all(np.mod(t_vals, 1.0) == 0.0)):
-            raise EngineError("INVALID_ARGUMENT", f"gap_aware=True 要求时间列 {time_col} 为整数编码。", field="time")
-        t_int = t_vals.astype(np.int64)
+        t_int = pd.to_numeric(df[time_col], errors="raise").to_numpy(dtype=np.float64).astype(np.int64)
         offset = -periods if direction == "lag" else periods
         target_t = t_int + offset
         if by_cols:
@@ -335,72 +356,58 @@ def _shift_series(
     return out_cols
 
 
-def lag(
+def _apply_shift_op(
     df: pd.DataFrame,
     cols: str | Sequence[str],
-    periods: int = 1,
+    periods: int,
     *,
-    by: str | Sequence[str] | None = None,
-    time: str | None = None,
-    gap_aware: bool = False,
-    suffix: str | None = None,
-    overwrite: bool = False,
-    flow: Any = None,
-    reason: str | None = None,
+    direction: Literal["lag", "lead"],
+    by: str | Sequence[str] | None,
+    time: str | None,
+    gap_aware: bool,
+    suffix: str | None,
+    overwrite: bool,
+    flow: Any,
+    reason: str | None,
+    engine: Literal["auto", "pandas", "duckdb"],
 ) -> pd.DataFrame:
+    _validate_df(df)
+    _validate_periods(periods)
+    use_duck = _use_duckdb_engine(df, engine)
+    col_list = _normalize_cols(df, cols, field="cols")
+    by_cols = _normalize_by(df, by, forbid=col_list)
+    _validate_panel_keys(df, by_cols, time)
+    sfx = f"_{direction}{periods}" if suffix is None else suffix
+    if type(sfx) is not str:
+        raise EngineError("INVALID_ARGUMENT", "suffix 必须是字符串。", field="suffix")
+    targets = [f"{c}{sfx}" for c in col_list]
+    out = df.copy(deep=True)
+    _check_targets(out, targets, overwrite=overwrite)
+    if use_duck:
+        from . import duckdb_features as _df
+
+        _validate_gap_aware(out, gap_aware, time)
+        fn = _df.lag if direction == "lag" else _df.lead
+        shifted = fn(out, col_list, periods, by_cols=by_cols, time_col=time, gap_aware=gap_aware)
+    else:
+        shifted = _shift_series(
+            out, col_list, periods, direction=direction, by_cols=by_cols, time_col=time, gap_aware=gap_aware
+        )
+    for col, target in zip(col_list, targets):
+        out[target] = shifted[col]
+    label = "滞后" if direction == "lag" else "前瞻"
+    _record_flow(out, flow, f"构造{label} {periods} 期变量：{', '.join(targets)}", reason)
+    return out
+
+
+def lag(df: pd.DataFrame, cols: str | Sequence[str], periods: int = 1, *, by: str | Sequence[str] | None = None, time: str | None = None, gap_aware: bool = False, suffix: str | None = None, overwrite: bool = False, flow: Any = None, reason: str | None = None, engine: Literal["auto", "pandas", "duckdb"] = "auto") -> pd.DataFrame:
     """滞后算子（Copy-on-Write，严格保留原行序与索引）。"""
-    _validate_df(df)
-    _validate_periods(periods)
-    col_list = _normalize_cols(df, cols, field="cols")
-    by_cols = _normalize_by(df, by, forbid=col_list)
-    _validate_panel_keys(df, by_cols, time)
-    sfx = f"_lag{periods}" if suffix is None else suffix
-    if type(sfx) is not str:
-        raise EngineError("INVALID_ARGUMENT", "suffix 必须是字符串。", field="suffix")
-    targets = [f"{c}{sfx}" for c in col_list]
-    out = df.copy(deep=True)
-    _check_targets(out, targets, overwrite=overwrite)
-    shifted = _shift_series(
-        out, col_list, periods, direction="lag", by_cols=by_cols, time_col=time, gap_aware=gap_aware
-    )
-    for col, target in zip(col_list, targets):
-        out[target] = shifted[col]
-    _record_flow(out, flow, f"构造滞后 {periods} 期变量：{', '.join(targets)}", reason)
-    return out
+    return _apply_shift_op(df, cols, periods, direction="lag", by=by, time=time, gap_aware=gap_aware, suffix=suffix, overwrite=overwrite, flow=flow, reason=reason, engine=engine)
 
 
-def lead(
-    df: pd.DataFrame,
-    cols: str | Sequence[str],
-    periods: int = 1,
-    *,
-    by: str | Sequence[str] | None = None,
-    time: str | None = None,
-    gap_aware: bool = False,
-    suffix: str | None = None,
-    overwrite: bool = False,
-    flow: Any = None,
-    reason: str | None = None,
-) -> pd.DataFrame:
+def lead(df: pd.DataFrame, cols: str | Sequence[str], periods: int = 1, *, by: str | Sequence[str] | None = None, time: str | None = None, gap_aware: bool = False, suffix: str | None = None, overwrite: bool = False, flow: Any = None, reason: str | None = None, engine: Literal["auto", "pandas", "duckdb"] = "auto") -> pd.DataFrame:
     """前瞻算子（Copy-on-Write，严格保留原行序与索引）。"""
-    _validate_df(df)
-    _validate_periods(periods)
-    col_list = _normalize_cols(df, cols, field="cols")
-    by_cols = _normalize_by(df, by, forbid=col_list)
-    _validate_panel_keys(df, by_cols, time)
-    sfx = f"_lead{periods}" if suffix is None else suffix
-    if type(sfx) is not str:
-        raise EngineError("INVALID_ARGUMENT", "suffix 必须是字符串。", field="suffix")
-    targets = [f"{c}{sfx}" for c in col_list]
-    out = df.copy(deep=True)
-    _check_targets(out, targets, overwrite=overwrite)
-    shifted = _shift_series(
-        out, col_list, periods, direction="lead", by_cols=by_cols, time_col=time, gap_aware=gap_aware
-    )
-    for col, target in zip(col_list, targets):
-        out[target] = shifted[col]
-    _record_flow(out, flow, f"构造前瞻 {periods} 期变量：{', '.join(targets)}", reason)
-    return out
+    return _apply_shift_op(df, cols, periods, direction="lead", by=by, time=time, gap_aware=gap_aware, suffix=suffix, overwrite=overwrite, flow=flow, reason=reason, engine=engine)
 
 
 def diff(
@@ -415,6 +422,7 @@ def diff(
     overwrite: bool = False,
     flow: Any = None,
     reason: str | None = None,
+    engine: Literal["auto", "pandas", "duckdb"] = "auto",
 ) -> pd.DataFrame:
     """差分算子 x_t - x_{t-periods}（Copy-on-Write，严格保留原行序与索引）。"""
     import numpy as np
@@ -422,6 +430,7 @@ def diff(
 
     _validate_df(df)
     _validate_periods(periods)
+    use_duck = _use_duckdb_engine(df, engine)
     col_list = _normalize_cols(df, cols, field="cols")
     by_cols = _normalize_by(df, by, forbid=col_list)
     _validate_panel_keys(df, by_cols, time)
@@ -432,13 +441,21 @@ def diff(
     targets = [f"{c}{sfx}" for c in col_list]
     out = df.copy(deep=True)
     _check_targets(out, targets, overwrite=overwrite)
-    shifted = _shift_series(
-        out, col_list, periods, direction="lag", by_cols=by_cols, time_col=time, gap_aware=gap_aware
-    )
-    for col, target in zip(col_list, targets):
-        cur = pd.to_numeric(out[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
-        prv = pd.to_numeric(shifted[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
-        out[target] = pd.Series(cur - prv, index=out.index, dtype="float64")
+    if use_duck:
+        from . import duckdb_features as _df
+
+        _validate_gap_aware(out, gap_aware, time)
+        diffed = _df.diff(out, col_list, periods, by_cols=by_cols, time_col=time, gap_aware=gap_aware)
+        for col, target in zip(col_list, targets):
+            out[target] = diffed[col]
+    else:
+        shifted = _shift_series(
+            out, col_list, periods, direction="lag", by_cols=by_cols, time_col=time, gap_aware=gap_aware
+        )
+        for col, target in zip(col_list, targets):
+            cur = pd.to_numeric(out[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
+            prv = pd.to_numeric(shifted[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
+            out[target] = pd.Series(cur - prv, index=out.index, dtype="float64")
     _record_flow(out, flow, f"构造 {periods} 阶差分变量：{', '.join(targets)}", reason)
     return out
 
@@ -456,6 +473,7 @@ def pct_change(
     overwrite: bool = False,
     flow: Any = None,
     reason: str | None = None,
+    engine: Literal["auto", "pandas", "duckdb"] = "auto",
 ) -> pd.DataFrame:
     """增长率算子 (x_t - x_{t-periods}) / x_{t-periods}，零分母受控拒绝或置 NaN（绝不产 inf）。"""
     import numpy as np
@@ -463,6 +481,7 @@ def pct_change(
 
     _validate_df(df)
     _validate_periods(periods)
+    use_duck = _use_duckdb_engine(df, engine)
     if zero_division not in ("nan", "raise"):
         raise EngineError("INVALID_ARGUMENT", "zero_division 必须是 'nan' 或 'raise'。", field="zero_division")
     col_list = _normalize_cols(df, cols, field="cols")
@@ -475,19 +494,29 @@ def pct_change(
     targets = [f"{c}{sfx}" for c in col_list]
     out = df.copy(deep=True)
     _check_targets(out, targets, overwrite=overwrite)
-    shifted = _shift_series(
-        out, col_list, periods, direction="lag", by_cols=by_cols, time_col=time, gap_aware=gap_aware
-    )
-    for col, target in zip(col_list, targets):
-        cur = pd.to_numeric(out[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
-        prv = pd.to_numeric(shifted[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
-        zero_mask = (~np.isnan(prv)) & (prv == 0.0) & (~np.isnan(cur))
-        if zero_division == "raise" and bool(zero_mask.any()):
-            raise EngineError("INVALID_ARGUMENT", f"列 {col} 在计算增长率时出现滞后基期为 0 的观测。", field=col)
-        res = np.full(len(out), np.nan, dtype=np.float64)
-        valid = (~np.isnan(cur)) & (~np.isnan(prv)) & (prv != 0.0)
-        res[valid] = (cur[valid] - prv[valid]) / prv[valid]
-        out[target] = pd.Series(res, index=out.index, dtype="float64")
+    if use_duck:
+        from . import duckdb_features as _df
+
+        _validate_gap_aware(out, gap_aware, time)
+        pct_map = _df.pct_change(
+            out, col_list, periods, by_cols=by_cols, time_col=time, gap_aware=gap_aware, zero_division=zero_division
+        )
+        for col, target in zip(col_list, targets):
+            out[target] = pct_map[col]
+    else:
+        shifted = _shift_series(
+            out, col_list, periods, direction="lag", by_cols=by_cols, time_col=time, gap_aware=gap_aware
+        )
+        for col, target in zip(col_list, targets):
+            cur = pd.to_numeric(out[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
+            prv = pd.to_numeric(shifted[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
+            zero_mask = (~np.isnan(prv)) & (prv == 0.0) & (~np.isnan(cur))
+            if zero_division == "raise" and bool(zero_mask.any()):
+                raise EngineError("INVALID_ARGUMENT", f"列 {col} 在计算增长率时出现滞后基期为 0 的观测。", field=col)
+            res = np.full(len(out), np.nan, dtype=np.float64)
+            valid = (~np.isnan(cur)) & (~np.isnan(prv)) & (prv != 0.0)
+            res[valid] = (cur[valid] - prv[valid]) / prv[valid]
+            out[target] = pd.Series(res, index=out.index, dtype="float64")
     _record_flow(out, flow, f"构造 {periods} 期增长率变量：{', '.join(targets)}", reason)
     return out
 
@@ -502,12 +531,14 @@ def within_demean(
     drop_na_groups: bool = False,
     flow: Any = None,
     reason: str | None = None,
+    engine: Literal["auto", "pandas", "duckdb"] = "auto",
 ) -> pd.DataFrame:
     """按组去均值中心化（x - mean_g(x)），保留 NaN 位置；支持缺失分组受控过滤并经 SampleFlow 记账。"""
     import numpy as np
     import pandas as pd
 
     _validate_df(df)
+    use_duck = _use_duckdb_engine(df, engine)
     if type(drop_na_groups) is not bool:
         raise EngineError("INVALID_ARGUMENT", "drop_na_groups 必须是布尔值。", field="drop_na_groups")
     if type(suffix) is not str:
@@ -541,12 +572,19 @@ def within_demean(
     else:
         recorded_by_keep = False
 
-    for col, target in zip(col_list, targets):
-        vals = pd.to_numeric(out[col], errors="coerce").astype("float64")
-        g_mean = vals.groupby([out[c] for c in by_cols], sort=False).transform("mean")
-        res = np.array(vals - g_mean, dtype=np.float64, copy=True)
-        res[vals.isna().to_numpy()] = np.nan
-        out[target] = pd.Series(res, index=out.index, dtype="float64")
+    if use_duck:
+        from . import duckdb_features as _df
+
+        demeaned = _df.within_demean(out, col_list, by_cols=by_cols)
+        for col, target in zip(col_list, targets):
+            out[target] = demeaned[col]
+    else:
+        for col, target in zip(col_list, targets):
+            vals = pd.to_numeric(out[col], errors="coerce").astype("float64")
+            g_mean = vals.groupby([out[c] for c in by_cols], sort=False).transform("mean")
+            res = np.array(vals - g_mean, dtype=np.float64, copy=True)
+            res[vals.isna().to_numpy()] = np.nan
+            out[target] = pd.Series(res, index=out.index, dtype="float64")
 
     if not recorded_by_keep:
         _record_flow(out, flow, f"按 {', '.join(by_cols)} 组内去均值：{', '.join(targets)}", reason)
@@ -633,11 +671,13 @@ def winsorize(
     overwrite: bool = False,
     flow: Any = None,
     reason: str | None = None,
+    engine: Literal["auto", "pandas", "duckdb"] = "auto",
 ) -> pd.DataFrame:
     """分位缩尾（与 managed_data.py 100% 一致：linear 分位裁剪，保留 NaN）。"""
     import pandas as pd
 
     _validate_df(df)
+    use_duck = _use_duckdb_engine(df, engine)
     for fname, val in (("lower", lower), ("upper", upper)):
         if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)) or not (0.0 <= float(val) < 0.5):
             raise EngineError("INVALID_ARGUMENT", f"{fname} 必须在 [0, 0.5) 范围内。", field=fname)
@@ -655,19 +695,26 @@ def winsorize(
     lo_q = float(lower)
     hi_q = 1.0 - float(upper)
 
-    def _clip_group(s: pd.Series) -> pd.Series:
-        if s.dropna().empty:
-            return s.astype("float64")
-        lo = s.quantile(lo_q, interpolation="linear")
-        hi = s.quantile(hi_q, interpolation="linear")
-        return s.clip(lower=lo, upper=hi).astype("float64")
+    if use_duck:
+        from . import duckdb_features as _df
 
-    for col, target in zip(col_list, targets):
-        vals = pd.to_numeric(out[col], errors="coerce").astype("float64")
-        if by_cols:
-            out[target] = vals.groupby([out[c] for c in by_cols], sort=False, dropna=False).transform(_clip_group)
-        else:
-            out[target] = _clip_group(vals)
+        clipped = _df.winsorize(out, col_list, lower=lo_q, upper=float(upper), by_cols=by_cols)
+        for col, target in zip(col_list, targets):
+            out[target] = clipped[col]
+    else:
+        def _clip_group(s: pd.Series) -> pd.Series:
+            if s.dropna().empty:
+                return s.astype("float64")
+            lo = s.quantile(lo_q, interpolation="linear")
+            hi = s.quantile(hi_q, interpolation="linear")
+            return s.clip(lower=lo, upper=hi).astype("float64")
+
+        for col, target in zip(col_list, targets):
+            vals = pd.to_numeric(out[col], errors="coerce").astype("float64")
+            if by_cols:
+                out[target] = vals.groupby([out[c] for c in by_cols], sort=False, dropna=False).transform(_clip_group)
+            else:
+                out[target] = _clip_group(vals)
 
     _record_flow(out, flow, f"分位缩尾（{lo_q:.3g}/{hi_q:.3g}）：{', '.join(targets)}", reason, kind="outliers")
     return out
@@ -784,6 +831,7 @@ def bin_quantiles(
     overwrite: bool = False,
     flow: Any = None,
     reason: str | None = None,
+    engine: Literal["auto", "pandas", "duckdb"] = "auto",
 ) -> pd.DataFrame:
     """分位数分箱（全局或分组），返回 0-基可空 Int64 或自定义标签，保留缺失位置。"""
     import math as _math
@@ -791,6 +839,7 @@ def bin_quantiles(
     import pandas as pd
 
     _validate_df(df)
+    use_duck = _use_duckdb_engine(df, engine)
     _validate_col_name(col, "col")
     _normalize_cols(df, [col], field="col")
     _require_numeric_finite(df, [col])
@@ -826,6 +875,13 @@ def bin_quantiles(
     _validate_col_name(target, "name")
     out = df.copy(deep=True)
     _check_targets(out, [target], overwrite=overwrite)
+
+    if use_duck:
+        from . import duckdb_features as _df
+
+        out[target] = _df.bin_quantiles(out, col, q=q_arg, by_cols=by_cols, labels=labels, duplicates=duplicates)
+        _record_flow(out, flow, f"构造分位数分箱 {target}", reason)
+        return out
 
     def _cut(s: pd.Series) -> pd.Series:
         non_na = s.dropna()

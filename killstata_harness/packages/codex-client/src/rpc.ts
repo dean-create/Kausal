@@ -5,8 +5,10 @@ import { StringDecoder } from "node:string_decoder"
 import { codexLauncherPath, codexProcessEnv, parseCodexServerVersion, resolveHarnessRoot } from "./identity"
 export const harnessRoot = resolveHarnessRoot(import.meta.dir)
 export const codexHome = path.join(harnessRoot, ".codex-home")
+export const MAX_HISTORY = 256
 export class CodexRpc {
   child: ChildProcess; notes: any[] = []; serverRequests: any[] = []
+  private readonly maxHistory: number
   private buf = ""; private decoder = new StringDecoder("utf8"); private id = 0
   private waiters = new Map<number, { resolve: (m: any) => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> }>()
   private closed = false
@@ -15,7 +17,8 @@ export class CodexRpc {
   onNotification?: (m: any) => void
   onServerRequest?: (m: any) => void
   onExit?: (code: number | null) => void
-  constructor(env: Record<string, string> = {}, home = codexHome, cwd = harnessRoot) {
+  constructor(env: Record<string, string> = {}, home = codexHome, cwd = harnessRoot, maxHistory = MAX_HISTORY) {
+    this.maxHistory = Number.isSafeInteger(maxHistory) && maxHistory > 0 ? maxHistory : MAX_HISTORY
     this.child = spawn(codexLauncherPath(harnessRoot), ["app-server", "--listen", "stdio://"], {
       env: codexProcessEnv(home, env),
       stdio: ["pipe", "pipe", "inherit"], cwd })
@@ -55,15 +58,20 @@ export class CodexRpc {
       waiter.reject(error)
     }
   }
+  private recordBounded(list: any[], item: any) {
+    list.push(item)
+    const limit = this.maxHistory ?? MAX_HISTORY
+    if (list.length > limit) list.splice(0, list.length - limit)
+  }
   private onMessage(m: any) {
-    if (m.id !== undefined && m.method) { this.serverRequests.push(m); this.onServerRequest?.(m) }
+    if (m.id !== undefined && m.method) { this.recordBounded(this.serverRequests, m); this.onServerRequest?.(m) }
     else if (m.id !== undefined && this.waiters.has(m.id)) {
       const waiter = this.waiters.get(m.id)!
       this.waiters.delete(m.id)
       clearTimeout(waiter.timer)
       waiter.resolve(m)
     }
-    else { this.notes.push(m); this.onNotification?.(m) }
+    else { this.recordBounded(this.notes, m); this.onNotification?.(m) }
   }
   call(method: string, params: any, timeoutMs = 60000) {
     if (this.closed || this.child.exitCode !== null || this.child.signalCode !== null) {

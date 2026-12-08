@@ -754,7 +754,7 @@ describe("store.ts 阶段/门禁状态同步、竞态保护与重置", () => {
     }
 
     await storeMod.openWorkspace(WS_ID, { threadId: THREAD_A })
-    expect(stateCalls).toEqual([undefined, THREAD_A])
+    expect(stateCalls).toEqual([THREAD_A])
     expect(readStoreSnapshot().workflowStage).toBe("estimation")
     expect(readStoreSnapshot().dataQualityGate?.status).toBe("blocked")
     expect(readStoreSnapshot().pendingValidators).toHaveLength(1)

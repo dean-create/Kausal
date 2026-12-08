@@ -196,4 +196,42 @@ describe("skills-registry", () => {
     expect(() => deleteCustomSkill("grill-me", "global", ws, opts)).toThrow(SkillRegistryError)
     expect(() => deleteCustomSkill("learn", "global", ws, opts)).toThrow(SkillRegistryError)
   })
+
+  test("optimistic locking: expectedRevision enforces 409 revision_conflict on toggle and upsert", () => {
+    const opts = { dataDir, skillsDir }
+    const cat0 = listSkillsCatalog("ws1", ws, opts)
+    expect(cat0.revision).toBe(0)
+
+    toggleSkill("research-workflow", { enabled: false, scope: "global", expectedRevision: 0 }, ws, opts)
+    const cat1 = listSkillsCatalog("ws1", ws, opts)
+    expect(cat1.revision).toBe(1)
+
+    let conflict: SkillRegistryError | null = null
+    try {
+      toggleSkill("research-workflow", { enabled: true, scope: "global", expectedRevision: 0 }, ws, opts)
+    } catch (e) {
+      conflict = e as SkillRegistryError
+    }
+    expect(conflict).toBeInstanceOf(SkillRegistryError)
+    expect(conflict?.status).toBe(409)
+    expect(conflict?.code).toBe("revision_conflict")
+    expect(conflict?.currentRevision).toBe(1)
+
+    upsertCustomSkill({ name: "rev-skill", description: "d", body: "# Rev", scope: "global", expectedRevision: 1 }, ws, opts)
+    expect(listSkillsCatalog("ws1", ws, opts).revision).toBe(2)
+
+    let upsertConflict: SkillRegistryError | null = null
+    try {
+      upsertCustomSkill({ name: "rev-skill", description: "d2", body: "# Stale", scope: "global", expectedRevision: 1 }, ws, opts)
+    } catch (e) {
+      upsertConflict = e as SkillRegistryError
+    }
+    expect(upsertConflict?.status).toBe(409)
+    expect(upsertConflict?.code).toBe("revision_conflict")
+    expect(upsertConflict?.currentRevision).toBe(2)
+
+    // Omitting expectedRevision stays backwards-compatible
+    upsertCustomSkill({ name: "rev-skill", description: "d3", body: "# Compat", scope: "global" }, ws, opts)
+    expect(listSkillsCatalog("ws1", ws, opts).revision).toBe(3)
+  })
 })

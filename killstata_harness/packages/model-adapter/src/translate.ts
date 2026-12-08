@@ -30,6 +30,16 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
   if (body.tools !== undefined && !Array.isArray(body.tools)) throw new AdapterRequestError("tools 必须是数组")
   if (typeof body.instructions === "string" && body.instructions) messages.push({ role: "system", content: body.instructions })
 
+  const items: any[] = body?.input ?? []
+  let lastUserInputIndex = -1
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]
+    if (!it || typeof it !== "object") continue
+    const t = it.type ?? (it.role ? "message" : undefined)
+    if (t === "message" && it.role === "user") { lastUserInputIndex = i; break }
+  }
+  let activeTurn = lastUserInputIndex === -1
+
   let pending: { reasoning: string; content: string; calls: any[] } | undefined
   // 工具结果里的图片：Chat 协议的 tool 消息只能是文本，图片要作为 user 消息送达。
   // 同一组并行调用的 tool 消息必须连续，所以图片消息先攒着，等这一组 tool 消息结束后再放出。
@@ -38,17 +48,18 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
   const flush = () => {
     if (!pending) return
     // 只有思考、没有正文也没有工具调用：DeepSeek 会以 400 拒绝这种消息，直接丢弃。
-    // 纯文本答复省略 reasoning_content，仅在包含工具调用且开启推理时附带，保证多轮前缀稳定性。
+    // 纯文本答复及已完成历史轮次省略 reasoning_content，仅在当前活跃轮次包含工具调用且开启推理时附带。
     if (!pending.content && !pending.calls.length) { pending = undefined; return }
     const m: any = { role: "assistant", content: pending.content || null }
-    if (pending.reasoning && pending.calls.length > 0 && opts.reasoningEffort !== "off" && opts.reasoningDialect !== "none") m.reasoning_content = pending.reasoning
+    if (activeTurn && pending.reasoning && pending.calls.length > 0 && opts.reasoningEffort !== "off" && opts.reasoningDialect !== "none") m.reasoning_content = pending.reasoning
     if (pending.calls.length) m.tool_calls = pending.calls
     messages.push(m)
     pending = undefined
   }
   const open = () => (pending ??= { reasoning: "", content: "", calls: [] })
 
-  for (const item of body?.input ?? []) {
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]
     if (!item || typeof item !== "object") throw new AdapterRequestError("输入项格式无效")
     const type = item.type ?? (item.role ? "message" : undefined)
     if (type !== "function_call_output" && type !== "custom_tool_call_output") drainImages()
@@ -75,6 +86,7 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
     } else if (type === "message" && (item.role === "user" || item.role === "developer" || item.role === "system")) {
       flush()
       messages.push({ role: item.role === "user" ? "user" : "system", content: item.role === "user" ? parts(item.content) : textOf(item.content) })
+      if (i === lastUserInputIndex) activeTurn = true
     } else {
       throw new AdapterRequestError(`不支持的 Responses 输入项类型：${String(type)}`)
     }

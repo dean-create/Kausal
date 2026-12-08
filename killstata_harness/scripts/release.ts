@@ -38,6 +38,18 @@ const FORBIDDEN_SEGMENTS = new Set([".git", "eval", "evals"])
 const hash = (b: Uint8Array) => createHash("sha256").update(b).digest("hex")
 const safeRelative = (s: unknown): s is string => typeof s === "string" && s.length > 0 && !s.includes("\\") && !s.includes("\0") && !path.isAbsolute(s) && s.split("/").every((x) => x !== "" && x !== "." && x !== "..")
 
+/** 裁剪 Windows Codex vendor 中不使用的重型副产物（codex-code-mode-host.exe / .pdb / voice 资源）。 */
+export function shouldIncludeWindowsCodexVendorFile(relPosix: string): boolean {
+  const lower = relPosix.toLowerCase().replace(/^\/+/, "")
+  const segs = lower.split("/")
+  const base = segs[segs.length - 1] ?? ""
+  if (base === "codex-code-mode-host.exe" || base.endsWith(".pdb")) return false
+  for (let i = 0; i < segs.length - 1; i++) {
+    if (segs[i] === "voice") return false
+  }
+  return true
+}
+
 export function assertWindowsPeExecutable(filePath: string, expectedArch: TargetArch, label: string): void {
   const st = regular(filePath)
   if (st.size < 64) throw new Error(`Invalid PE executable (${label}): file too small`)
@@ -275,7 +287,12 @@ export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest>
   add(path.join(codexPackage, "package.json"), ".cache/npm-codex/node_modules/@openai/codex/package.json")
   add(path.join(codexPackage, "bin/codex.js"), ".cache/npm-codex/node_modules/@openai/codex/bin/codex.js")
   add(path.join(nativePackage, "package.json"), `.cache/npm-codex/node_modules/${packageName}/package.json`)
-  tree(path.join(nativePackage, "vendor"), `.cache/npm-codex/node_modules/${packageName}/vendor`, () => true)
+  const nativeVendorDir = path.join(nativePackage, "vendor")
+  tree(
+    nativeVendorDir,
+    `.cache/npm-codex/node_modules/${packageName}/vendor`,
+    isWin ? (f) => shouldIncludeWindowsCodexVendorFile(path.relative(nativeVendorDir, f).split(path.sep).join("/")) : () => true,
+  )
   add(path.join(root, "../LICENSE"), "LICENSE")
   const codexLicense = existsSync(path.join(root, "licenses/Codex-LICENSE")) ? path.join(root, "licenses/Codex-LICENSE") : path.join(root, "../codex/LICENSE")
   const codexNotice = existsSync(path.join(root, "licenses/Codex-NOTICE")) ? path.join(root, "licenses/Codex-NOTICE") : path.join(root, "../codex/NOTICE")

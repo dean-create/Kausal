@@ -1,10 +1,11 @@
-import { ChartColumn, Check, Copy, FileText, TriangleAlert } from "lucide-react"
+import { ChartColumn, Check, Copy, FileText, SlidersHorizontal, TriangleAlert } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { Delivery, SavedResult } from "../../../../packages/contract/src"
-import { copyAsWord, resultsToWordHtml } from "../omml"
 import { compareOnly, focusStep, toggleCompare, useStore } from "../store"
 import { ArFResultView } from "./ArFResultView"
+import { DataEditorAuditCard } from "./DataEditorAuditCard"
 import { CredibilityBadge, CrossCheckBadge, DeliveryProvenanceBadge } from "./Items"
+import { SpecCurvePanel } from "./SpecCurvePanel"
 
 /** 数字显示：只做格式化，不加显著性星号、不改口径。 */
 export const fmt = (v: number | null, digits = 3) => {
@@ -277,12 +278,14 @@ export function ResultCard({ r }: { r: SavedResult }) {
 
 /** 画布“结果”页：聚焦当前研究结果；单模型支持“表 / 图”切换，多模型提供紧凑对比栏并排展示三线表。 */
 export function ResultsCompare({ defaultView = "table", results: resultsProp, deliveries: deliveriesProp }: { defaultView?: "table" | "plot"; results?: SavedResult[]; deliveries?: Delivery[] } = {}) {
+  const workspaceId = useStore((s) => s.workspaceId)
   const threadId = useStore((s) => s.threadId)
   const storeAll = useStore((s) => s.results)
   const storeCompare = useStore((s) => s.compare)
   const storeDeliveries = useStore((s) => s.deliveries)
   const [localCompare, setLocalCompare] = useState<string[]>([])
   const [view, setView] = useState<"table" | "plot">(defaultView)
+  const [specCurveOpen, setSpecCurveOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [copiedWord, setCopiedWord] = useState(false)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -312,6 +315,17 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
   const isSingle = cols.length === 1
   const single = isSingle ? cols[0]! : undefined
   const singleDelivery = single ? findDeliveryForResult(allDeliveries, single) : undefined
+  const activeDelivery = singleDelivery ?? cols.map((c) => findDeliveryForResult(allDeliveries, c)).find(Boolean)
+  const primaryModel = single ?? cols[0]
+  const specDefaults = primaryModel
+    ? {
+        y: primaryModel.summary.dependent ?? undefined,
+        treatment: primaryModel.summary.terms[0] ? cleanTermName(primaryModel.summary.terms[0].name) : undefined,
+        controls: primaryModel.summary.terms.slice(1).map((t) => cleanTermName(t.name)),
+        fixedEffects: primaryModel.summary.fixedEffects,
+        clusterVar: primaryModel.summary.clusters.variables[0] ?? null,
+      }
+    : undefined
   const singleHasProvenance = singleDelivery?.reproduction?.status === "reproduced" && (singleDelivery.provenance === "managed" || singleDelivery.provenance === "script_reproduced")
   const allPlotTerms = single ? extractPlottableTerms(single.summary.terms) : []
   const plotTerms = allPlotTerms.slice(0, 8)
@@ -347,6 +361,7 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
   const copyTableWord = async () => {
     if (!cols.length) return
     try {
+      const { copyAsWord, resultsToWordHtml } = await import("../omml")
       await copyAsWord(resultsToWordHtml(cols), buildResultsTsv(cols))
       setCopiedWord(true)
       if (copyWordTimer.current !== undefined) clearTimeout(copyWordTimer.current)
@@ -471,7 +486,26 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
           )}
         </section>
       ) : null}
-      {cols.length ? <p className="text-[11px] text-mute">括号里是标准误，下方为 p 值；仅转述结果文件数值，不作显著性判定。</p> : null}
+      {cols.length ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] text-mute">括号里是标准误，下方为 p 值；仅转述结果文件数值，不作显著性判定。</p>
+          <button
+            type="button"
+            aria-expanded={specCurveOpen}
+            onClick={() => setSpecCurveOpen((v) => !v)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-soft hover:bg-hover hover:text-ink"
+          >
+            <SlidersHorizontal size={11} aria-hidden />
+            <span>规格曲线</span>
+          </button>
+        </div>
+      ) : null}
+      {activeDelivery ? (
+        <DataEditorAuditCard workspaceId={workspaceId} deliveryId={activeDelivery.id} staticView={isStatic} />
+      ) : null}
+      {specCurveOpen && cols.length ? (
+        <SpecCurvePanel workspaceId={workspaceId} defaults={specDefaults} staticView={isStatic} />
+      ) : null}
     </div>
   )
 }

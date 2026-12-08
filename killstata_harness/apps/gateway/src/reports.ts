@@ -4,6 +4,7 @@ import { chmodSync, closeSync, fstatSync, linkSync, lstatSync, mkdirSync, openSy
 import type { Stats } from "node:fs"
 import path from "node:path"
 import { readGlobalTypography } from "./typography"
+import { safeRmSync } from "./lib/file-safety"
 import {
   AR_F_REPORT_FILE_NAMES,
   EVIDENCE_MATRIX_SECTION_KEYS,
@@ -271,6 +272,7 @@ export function validMatrixRecord(w: WorkspacePaths, id: string, value: any): Ev
 }
 
 export async function createReport(w: WorkspacePaths, deliveryId: string, raw: unknown, exec: ManagedExec, isCurrent: () => boolean = () => true, expectedThreadId?: string): Promise<ReportRecord> {
+  let runtimeDir = ""
   try {
     const checkScope = () => need(isCurrent() === true, "report_cancelled")
     checkScope(); const r = request(raw), source = published(w, deliveryId), engine = paths.engine, python = paths.python
@@ -278,6 +280,7 @@ export async function createReport(w: WorkspacePaths, deliveryId: string, raw: u
     const arF = source.value.environment?.ar_f != null, names = arF ? AR_F_REPORT_FILE_NAMES : REPORT_FILE_NAMES
     const checkArF = arF ? checkedArF(w, source, r) : undefined
     need(path.isAbsolute(python)); const id = randomUUID(), inputs = path.join(w.inputs, ".ks-reports"), snapshot = path.join(inputs, id), runtime = path.join(w.repro, "report-" + id), output = path.join(runtime, "files"), root = path.join(w.root, "reports")
+    runtimeDir = runtime
     directory(root); directory(inputs); mkdirSync(snapshot, { mode: 0o700 }); directory(snapshot); directory(w.repro); mkdirSync(runtime, { mode: 0o700 }); directory(runtime)
     const models: ReportRecord["models"] = [], snapshots: { file: string; source: string; sourceStamp: string; savedStamp: string; sha256: string; bytes: number }[] = []
     for (const [index, model] of r.models.entries()) {
@@ -321,6 +324,7 @@ export async function createReport(w: WorkspacePaths, deliveryId: string, raw: u
     validRecord(w, id, record); const recordRaw = Buffer.from(JSON.stringify(record) + "\n"); need(recordRaw.length <= META_LIMIT)
     const recordPath = path.join(privateRoot, "manifest.json"); directories(privateRoot); writeFileSync(recordPath, recordRaw, { flag: "wx", mode: 0o600 }); need(stable(recordPath, META_LIMIT).raw.equals(recordRaw), "report_changed")
     check(); directories(root); linkSync(recordPath, path.join(root, id + ".json"))
+    if (runtimeDir) try { safeRmSync(runtimeDir, { recursive: true, force: true }) } catch {}
     return record
   } catch (error) { if (error instanceof ReportsError) throw error; throw new ReportsError("report_io") }
 }

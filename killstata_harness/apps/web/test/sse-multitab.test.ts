@@ -115,30 +115,44 @@ afterEach(() => {
 })
 
 describe("G1: api.events 多标签页 SSE 管理", () => {
-  test("后台延时关流且不触发 onState(false)，切回前台重连并回调 onResume", async () => {
+  test("后台延时关流（默认 45s 宽限不断流），超时关流不触发 onState(false)，切回前台带 since 重连并回调 onResume", async () => {
     const env = setupMockEnv(false)
     const states: boolean[] = []
     let resumed = 0
 
-    const unsub = api.events("ws-1", () => {}, (open) => states.push(open), () => { resumed++ })
+    // 默认 45s 宽限期：短暂切后台（100ms）不应关闭 SSE
+    const unsubDefault = api.events("ws-default", () => {}, () => {})
+    const defaultEs = MockEventSource.instances[0]!
+    defaultEs.emitOpen()
+    env.setHidden(true)
+    await new Promise((r) => setTimeout(r, 100))
+    expect(defaultEs.closed).toBe(false)
+    env.setHidden(false)
+    unsubDefault()
+
+    // 使用可注入 hideDelayMs 验证后台超时关流与带 since 重连
+    MockEventSource.instances = []
+    const unsub = api.events("ws-1", () => {}, (open) => states.push(open), () => { resumed++ }, { hideDelayMs: 60 })
     expect(MockEventSource.instances.length).toBe(1)
     const firstEs = MockEventSource.instances[0]!
     firstEs.emitOpen()
+    firstEs.onmessage?.({ data: JSON.stringify({ seq: 42, type: "files.changed" }) })
     expect(states).toEqual([true])
     expect(resumed).toBe(0)
 
-    // 切到后台：短时间内不立即关闭，约 800ms 后关闭且不触发 onState(false)
+    // 切到后台：短时间内不立即关闭，超过 hideDelayMs 后关闭且不触发 onState(false)
     env.setHidden(true)
     expect(firstEs.closed).toBe(false)
-    await new Promise((r) => setTimeout(r, 950))
+    await new Promise((r) => setTimeout(r, 120))
     expect(firstEs.closed).toBe(true)
     expect(states).toEqual([true])
 
-    // 切回前台：立即重新连接，打开后回调 onResume
+    // 切回前台：立即带 ?since=42 重新连接，打开后回调 onResume
     env.setHidden(false)
     expect(MockEventSource.instances.length).toBe(2)
     const secondEs = MockEventSource.instances[1]!
     expect(secondEs.closed).toBe(false)
+    expect(secondEs.url).toBe("/api/workspaces/ws-1/events?since=42")
     secondEs.emitOpen()
     expect(states).toEqual([true, true])
     expect(resumed).toBe(1)

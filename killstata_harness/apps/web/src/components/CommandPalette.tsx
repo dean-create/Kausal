@@ -116,7 +116,7 @@ export function CommandPaletteDialog({ onOpenCreateProject }: { onOpenCreateProj
             setSearching(false)
           }
         })
-    }, 120)
+    }, 250)
     return () => {
       clearTimeout(timer)
       controller.abort()

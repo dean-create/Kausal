@@ -14,7 +14,7 @@ export function DataDictionaryProposals({ workspaceId, inputName, active, bindin
   workspaceId: string; inputName: string; active: boolean; binding: DataDictionaryBinding; revision: number; columns: DataDictionaryColumn[]; disabled: boolean
   onAccept(changes: DataDictionaryChange[]): boolean; onRelation(relation: DataDictionaryRelation): boolean
 }) {
-  const filesGeneration = useStore(s => s.filesGeneration), generation = useStore(s => s.dictionaryProposalGenerations[inputName] ?? 0), region = useId()
+  const filesGeneration = useStore(s => s.inputsGeneration ?? s.filesGeneration), generation = useStore(s => s.dictionaryProposalGenerations[inputName] ?? 0), region = useId()
   const [open, setOpen] = useState(false), [reload, setReload] = useState(0), [list, setList] = useState<DataDictionaryProposalsResponse>()
   const [proposal, setProposal] = useState<DataDictionaryProposal>(), [selected, setSelected] = useState<string[]>([]), [error, setError] = useState<string>(), [busy, setBusy] = useState(false), [notice, setNotice] = useState<string>()
   const detailRequest = useRef(0), detailController = useRef<AbortController | undefined>(undefined)

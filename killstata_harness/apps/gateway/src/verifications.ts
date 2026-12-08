@@ -327,7 +327,10 @@ export class VerificationService {
       if (["verification_output_invalid", "verification_output_limit"].includes(error?.code)) throw new VerificationError("verification_output_invalid")
       if (error?.code === "verification_cancelled") throw new VerificationError("verification_cancelled")
       throw new VerificationError("verification_failed")
-    } finally { clearTimeout(timer); options.signal?.removeEventListener("abort", abort); this.running.delete(runId) }
+    } finally {
+      clearTimeout(timer); options.signal?.removeEventListener("abort", abort); this.running.delete(runId)
+      try { safeRmSync(path.join(this.w.repro, "verification-" + id), { recursive: true, force: true }) } catch {}
+    }
   }
 
   private oracleIds() {

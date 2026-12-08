@@ -234,7 +234,7 @@ class TestDataProfile(unittest.TestCase):
         self.assertEqual(len(files), 1)
         with patch.object(m, "read_table", wraps=m.read_table) as reader, patch.object(m, "_compute_profile", side_effect=AssertionError("hot cache must skip statistics")):
             hot = m.profile_table(p)
-            self.assertEqual(reader.call_args.kwargs["cache"], False)
+            self.assertEqual(reader.call_args.kwargs["cache"], True)
             self.assertEqual(reader.call_args.kwargs["row_id_column"], None)
         fresh = m.profile_table(p, cache=False); other = m.profile_table(alias)
         self.assertEqual(canonical(cold), canonical(hot)); self.assertEqual(canonical(cold), canonical(fresh)); self.assertEqual(canonical(cold), canonical(other))
@@ -401,6 +401,8 @@ class TestDataProfile(unittest.TestCase):
         with patch.dict(tables._READ_RULES, {"conversion": "changed-conversion-rule"}):
             m.profile_table(p)
         expected += 1; self.assertEqual(len(self.cache_files()), expected)
+        for f in (Path.cwd() / ".ks-cache").glob("*.parquet"):
+            f.unlink()
         with patch.object(tables, "_decode", side_effect=lambda raw: (raw.decode("utf-8"), "utf-8")):
             changed = m.profile_table(p)
         self.assertEqual(changed["effectiveReadSpec"]["encoding"], "utf-8")

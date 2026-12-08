@@ -117,6 +117,7 @@ export type AnthropicTranslateOptions = {
   maxOutputTokens?: number | null
   defaultMaxTokens?: number
   signatureScope?: string
+  disableCacheControl?: boolean
 }
 
 type AnthropicMessage = { role: "user" | "assistant"; content: any[] }
@@ -125,12 +126,14 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new AdapterRequestError("请求体必须是 JSON 对象")
   if (body.input !== undefined && !Array.isArray(body.input)) throw new AdapterRequestError("input 必须是数组")
   if (body.tools !== undefined && !Array.isArray(body.tools)) throw new AdapterRequestError("tools 必须是数组")
-  const system: Array<{ type: "text"; text: string }> = []
+  const system: Array<{ type: "text"; text: string; cache_control?: { type: "ephemeral" } }> = []
   if (typeof body?.instructions === "string" && body.instructions) {
     system.push({ type: "text", text: body.instructions })
   }
 
   const messages: AnthropicMessage[] = []
+  let seenUserMessage = false
+  let lastHumanUserIdx = -1
   let pendingThinking: Array<{ type: "thinking"; thinking: string; signature: string }> = []
   let pendingAssistantBlocks: any[] = []
 
@@ -215,10 +218,17 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
     if (itemType === "message" || (!itemType && typeof item.role === "string")) {
       const role = item.role
       if (role === "system" || role === "developer") {
-        for (const text of extractTextParts(item.content)) system.push({ type: "text", text })
+        const texts = extractTextParts(item.content)
+        if (!seenUserMessage) {
+          for (const text of texts) system.push({ type: "text", text })
+        } else if (texts.length) {
+          flushAssistant()
+          appendUserBlocks([{ type: "text", text: `<system_update>\n${texts.join("\n")}\n</system_update>` }])
+        }
         continue
       }
       if (role === "user") {
+        seenUserMessage = true
         flushAssistant()
         const blocks: any[] = []
         if (typeof item.content === "string") {
@@ -238,6 +248,7 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
           }
         }
         appendUserBlocks(blocks)
+        if (blocks.length) lastHumanUserIdx = messages.length - 1
         continue
       }
       if (role === "assistant") {
@@ -296,12 +307,23 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
     chat.tool_choice = { type: body?.tool_choice === "none" ? "none" : "auto" }
   }
 
-  const isToolResultOnlyUser = (m: AnthropicMessage) =>
-    m.role === "user" && Array.isArray(m.content) && m.content.length > 0 && m.content.every((b: any) => b?.type === "tool_result")
-  let lastHumanUserIdx = -1
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i]!.role === "user" && !isToolResultOnlyUser(messages[i]!)) { lastHumanUserIdx = i; break }
+  if (!opts.disableCacheControl) {
+    if (tools.length) tools[tools.length - 1].cache_control = { type: "ephemeral" }
+    if (system.length) system[system.length - 1]!.cache_control = { type: "ephemeral" }
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i]!
+      if (msg.role !== "user" || !Array.isArray(msg.content)) continue
+      for (let j = msg.content.length - 1; j >= 0; j--) {
+        const block = msg.content[j]
+        if (block && typeof block === "object" && block.type !== "thinking" && block.type !== "redacted_thinking") {
+          block.cache_control = { type: "ephemeral" }
+          break
+        }
+      }
+      break
+    }
   }
+
   const missingCurrentTurnThinking = messages.slice(lastHumanUserIdx + 1).some((m) =>
     m.role === "assistant"
     && Array.isArray(m.content)

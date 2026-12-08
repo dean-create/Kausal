@@ -132,7 +132,7 @@ export function validateDemoRecording(value: unknown): DemoRecording {
 
 async function readAsset(url: string, limit: number, signal: AbortSignal | undefined, fetcher: typeof fetch): Promise<Uint8Array> {
   signal?.throwIfAborted()
-  const response = await fetcher(url, { signal, redirect: "error", cache: "no-store", credentials: "same-origin" })
+  const response = await fetcher(url, { signal, redirect: "error", cache: "default", credentials: "same-origin" })
   if (!response.ok || !response.body) { await response.body?.cancel().catch(() => {}); throw new Error("演示素材无效：公开文件缺失或不可读") }
   const declared = response.headers.get("content-length")
   if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit)) { await response.body.cancel().catch(() => {}); throw new Error("演示素材无效：公开文件体积过大") }
@@ -157,12 +157,21 @@ async function checkBytes(bytes: Uint8Array, expected: { bytes: number; sha256: 
   need(hash === expected.sha256, "公开文件SHA校验失败")
 }
 
+export async function fetchAndVerifyDemoFile(manifest: DemoManifest, path: string, signal?: AbortSignal, fetcher: typeof fetch = fetch): Promise<Uint8Array> {
+  const url = demoFileURL(manifest, path)
+  const entry = manifest.files.find((f) => f.path === path)
+  need(entry, "文件未在公开清单中声明")
+  const bytes = await readAsset(url, entry.bytes, signal, fetcher)
+  await checkBytes(bytes, entry)
+  signal?.throwIfAborted()
+  return bytes
+}
+
 export async function loadDemo(signal?: AbortSignal, fetcher: typeof fetch = fetch): Promise<{ manifest: DemoManifest; recording: DemoRecording }> {
   const manifest = validateDemoManifest(json(await readAsset(`${DEMO_ROOT}/manifest.json`, MAX_MANIFEST, signal, fetcher)))
   const bytes = await readAsset(`${DEMO_ROOT}/recording.json`, manifest.recording.bytes, signal, fetcher)
   await checkBytes(bytes, manifest.recording)
   const recording = validateDemoRecording(json(bytes))
-  for (const f of manifest.files) await checkBytes(await readAsset(demoFileURL(manifest, f.path), f.bytes, signal, fetcher), f)
   signal?.throwIfAborted()
   return { manifest, recording }
 }

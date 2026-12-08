@@ -43,6 +43,7 @@ export type StagedWindowsAssets = {
 
 export type BuildWindowsOptions = StageWindowsOptions & {
   outDir?: string
+  launcherExePath?: string
   keepUnpacked?: boolean
   dryRun?: boolean
   extraDocs?: { src: string; rel: string }[]
@@ -235,12 +236,12 @@ function ensureCodexWinPackages(root: string, stagingDir: string, offlineOnly: b
     const wrapperTgz = packPkg(`@openai/codex@${codexVersion}`)
     const nativeTgz = packPkg(`@openai/codex@${codexVersion}-win32-x64`)
     const stageMod = path.join(tmpDir, "node_modules")
-    const extractTgz = (tgzPath: string, destDir: string) => {
+    const extractTgz = (tgzPath: string, destDir: string, stripWinVendor = false) => {
       mkdirSync(destDir, { recursive: true })
       execFileSync(py, [
         "-c",
         `import os, pathlib, sys, tarfile
-tgz, dest = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
+tgz, dest, strip = sys.argv[1], pathlib.Path(sys.argv[2]).resolve(), sys.argv[3] == "1"
 with tarfile.open(tgz, "r:gz") as tf:
     for m in tf.getmembers():
         if m.issym() or m.islnk():
@@ -250,7 +251,13 @@ with tarfile.open(tgz, "r:gz") as tf:
         parts = pathlib.PurePosixPath(m.name).parts
         if len(parts) < 2 or parts[0] != "package" or any(p in ("", ".", "..") for p in parts):
             raise RuntimeError(f"Unsafe path in npm tarball: {m.name}")
-        target = dest.joinpath(*parts[1:]).resolve()
+        rel_parts = parts[1:]
+        if strip:
+            lower_parts = [p.lower() for p in rel_parts]
+            base = lower_parts[-1]
+            if base == "codex-code-mode-host.exe" or base.endswith(".pdb") or "voice" in lower_parts[:-1]:
+                continue
+        target = dest.joinpath(*rel_parts).resolve()
         if not str(target).startswith(str(dest) + os.sep):
             raise RuntimeError(f"Path escape in npm tarball: {m.name}")
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -259,10 +266,11 @@ with tarfile.open(tgz, "r:gz") as tf:
         os.chmod(target, 0o755 if (m.mode & 0o111) else 0o644)`,
         tgzPath,
         destDir,
+        stripWinVendor ? "1" : "0",
       ], { stdio: "inherit" })
     }
     extractTgz(wrapperTgz, path.join(stageMod, "@openai/codex"))
-    extractTgz(nativeTgz, path.join(stageMod, "@openai/codex-win32-x64"))
+    extractTgz(nativeTgz, path.join(stageMod, "@openai/codex-win32-x64"), true)
     assertWindowsPeExecutable(path.join(stageMod, "@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"), "x64", "codex.exe")
     rmSync(path.join(stagingDir, "npm-codex"), { recursive: true, force: true })
     mkdirSync(path.join(stagingDir, "npm-codex"), { recursive: true })
@@ -490,7 +498,8 @@ export async function buildWindowsRelease(opts: BuildWindowsOptions = {}) {
       uvBinPath: staged.uvBinPath,
       uvNoticePath: staged.uvNoticePath,
       codexModulesDir: staged.codexModulesDir,
-      buildLauncherExe: true,
+      launcherExePath: opts.launcherExePath,
+      buildLauncherExe: opts.launcherExePath === undefined,
       pythonArchivePath: staged.pythonArchivePath,
       pythonVersion: staged.pythonVersion,
       pythonNoticePath: staged.pythonNoticePath,
@@ -526,7 +535,7 @@ export async function buildWindowsRelease(opts: BuildWindowsOptions = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
   if (args.includes("--help") || args.includes("-h")) {
-    console.log("用法: bun --no-env-file scripts/release-win.ts [--stage-only | --build-only | --dry-run] [--staging-dir <dir>] [--out-dir <dir>]")
+    console.log("用法: bun --no-env-file scripts/release-win.ts [--stage-only | --build-only | --dry-run] [--staging-dir <dir>] [--out-dir <dir>] [--launcher-exe <path>]")
     process.exit(0)
   }
   const stageOnly = args.includes("--stage-only")
@@ -539,12 +548,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const stagingDir = flagValue("--staging-dir")
   const outDir = flagValue("--out-dir")
+  const launcherExePath = flagValue("--launcher-exe")
   try {
     if (stageOnly) {
       const staged = await stageWindowsAssets({ stagingDir })
       console.log(JSON.stringify({ status: "staged", ...staged }, null, 2))
     } else {
-      const result = await buildWindowsRelease({ stagingDir, outDir, offlineOnly: buildOnly, dryRun, keepUnpacked })
+      const result = await buildWindowsRelease({ stagingDir, outDir, launcherExePath, offlineOnly: buildOnly, dryRun, keepUnpacked })
       console.log(JSON.stringify({ status: result.dryRun ? "dry_run_ok" : "built", files: result.manifest.files.length, wheels: result.staged.wheelCount, ...(result.dryRun ? {} : { outDir: result.outDir, zipBytes: result.packed.size }) }, null, 2))
     }
   } catch (error) {

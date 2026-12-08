@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { api, isDemoReadOnly } from "../api"
+import { api, isDemoReadOnly, isRevisionConflictError } from "../api"
 import { tr, useLang } from "../prefs"
 
 /** 只有标题、没有内容的模板：口径由用户自己写，这里不预填任何内容。 */
@@ -12,6 +12,9 @@ export function ConventionsSettings() {
   const readOnly = isDemoReadOnly()
   const area = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState<string>()
+  const [revision, setRevision] = useState<number>()
+  const [conflict, setConflict] = useState(false)
+  const [reloadSeq, setReloadSeq] = useState(0)
   const [max, setMax] = useState(8192)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string }>()
@@ -22,18 +25,20 @@ export function ConventionsSettings() {
       return
     }
     let cancelled = false
+    setConflict(false)
     void api.globalConventions()
       .then((r) => {
         if (cancelled) return
         setText(r.text)
         setMax(r.maxBytes)
+        setRevision(r.revision)
         if (r.corruptError) setMsg({ ok: false, text: r.corruptError })
       })
       .catch((e) => {
         if (!cancelled) setMsg({ ok: false, text: String(e instanceof Error ? e.message : e) })
       })
     return () => { cancelled = true }
-  }, [readOnly])
+  }, [readOnly, reloadSeq])
 
   const used = bytesOf(text ?? "")
   const over = used > max
@@ -42,11 +47,14 @@ export function ConventionsSettings() {
     if (readOnly || busy || text === undefined || over) return
     setBusy(true)
     setMsg(undefined)
+    setConflict(false)
     try {
-      await api.saveGlobalConventions(text)
+      const res = await api.saveGlobalConventions(text, revision)
+      if (typeof res?.revision === "number") setRevision(res.revision)
       setMsg({ ok: true, text: tr(lang, "已保存，下一条消息起生效。", "Saved. Applies starting from your next message.") })
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) })
+      if (isRevisionConflictError(e)) setConflict(true)
+      else setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) })
     } finally {
       setBusy(false)
     }
@@ -97,6 +105,18 @@ export function ConventionsSettings() {
               {(used / 1024).toFixed(1)}KB / {(max / 1024).toFixed(0)}KB{over ? tr(lang, "，超出上限，无法保存", ", exceeds limit") : ""}
             </span>
           </div>
+          {conflict ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[13px] text-warn">
+              <span>{tr(lang, "内容已在其他窗口更新，请刷新后重试", "Updated in another window. Refresh and try again.")}</span>
+              <button
+                type="button"
+                onClick={() => { setConflict(false); setMsg(undefined); setReloadSeq((n) => n + 1) }}
+                className="shrink-0 rounded-lg border border-warn/40 bg-card px-2.5 py-0.5 text-xs font-medium text-ink hover:bg-hover"
+              >
+                {tr(lang, "刷新", "Refresh")}
+              </button>
+            </div>
+          ) : null}
           {msg ? (
             <p role={msg.ok ? "status" : "alert"} className={`text-[13px] ${msg.ok ? "text-ok" : "text-danger"}`}>
               {msg.text}

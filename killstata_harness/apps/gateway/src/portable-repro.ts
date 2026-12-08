@@ -1,9 +1,9 @@
 // 从历史私有完成事实生成固定字节包；只读归档，不重新执行或签发研究完成。
-import { createHash } from "node:crypto"
-import { closeSync, fstatSync, lstatSync, openSync, readSync, readdirSync } from "node:fs"
+import { createHash, randomUUID } from "node:crypto"
+import { closeSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, unlinkSync, writeFileSync, writeSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
-import { zipSync, type Zippable } from "fflate"
+import { Zip, ZipDeflate, zipSync, type Zippable } from "fflate"
 import { PORTABLE_REPRODUCTION_FILES, type PortableReproductionManifest, type PortableReproductionRun, type PortableScriptReproductionManifest } from "../../../packages/contract/src"
 import { paths } from "./config"
 import { readCompletedManagedRun } from "./managed-run"
@@ -41,7 +41,6 @@ function directories(directory: string) {
   }
   return JSON.stringify(identities)
 }
-function optional(file: string) { try { return lstatSync(file) } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error } }
 function strictJSON(raw: Buffer): any {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(raw), stack: (Set<string> | null)[] = []
   for (let i = 0; i < text.length; i++) {
@@ -331,6 +330,108 @@ export function buildScriptPortableBundle(w: WorkspacePaths, deliveryId: string,
     const raw = Buffer.from(zipSync(zip, { level: 6 })); need(raw.length <= LIMIT, "portable_limit"); check()
     return { raw, sha256: sha(raw), bytes: raw.length, assertCurrent: check }
   } catch (error) { if (error instanceof PortableReproductionError) throw error; throw new PortableReproductionError("portable_unavailable") }
+}
+
+/** 使用 fflate.Zip 流式打包 ZIP（避免 600-900MB 全缓冲 zipSync 峰值内存）。 */
+export function streamZipEntries(
+  entries: Iterable<{ name: string; data: Uint8Array; mtime?: Date; os?: number; attrs?: number }>,
+  level: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 = 6,
+): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      const zipper = new Zip((err, chunk, final) => {
+        if (err) {
+          controller.error(err)
+          return
+        }
+        if (chunk && chunk.byteLength > 0) controller.enqueue(chunk)
+        if (final) controller.close()
+      })
+      try {
+        const defaultMtime = new Date(1980, 0, 1, 0, 0, 0)
+        for (const item of entries) {
+          const entry = new ZipDeflate(item.name, { level })
+          entry.mtime = item.mtime ?? defaultMtime
+          if (item.os !== undefined) entry.os = item.os
+          if (item.attrs !== undefined) entry.attrs = item.attrs
+          zipper.add(entry)
+          entry.push(item.data, true)
+        }
+        zipper.end()
+      } catch (err) {
+        controller.error(err)
+      }
+    },
+  })
+}
+
+export type CachedPortableBundle = {
+  filePath: string
+  sha256: string
+  bytes: number
+  etag: string
+  cacheHit: boolean
+}
+
+/** 将交付复现包按 (deliveryId, reportId) 落盘缓存并流式写入，附带强 ETag 供 304 复用。 */
+export function buildPortableBundleCached(
+  w: WorkspacePaths,
+  deliveryId: string,
+  isCurrent: () => boolean = () => true,
+  reportId = "",
+): CachedPortableBundle {
+  need(isCurrent() === true, "portable_cancelled")
+  need(typeof deliveryId === "string" && UUID.test(deliveryId) && path.isAbsolute(w.root) && path.resolve(w.root) === w.root && UUID.test(path.basename(w.root)))
+  const safeReport = reportId && /^[a-zA-Z0-9_-]{1,64}$/.test(reportId) ? reportId : "core"
+  const cacheDir = path.join(w.root, ".ks-portable-cache")
+  const cacheKey = `${deliveryId}.${safeReport}`
+  const zipPath = path.join(cacheDir, `${cacheKey}.zip`)
+  const metaPath = path.join(cacheDir, `${cacheKey}.meta.json`)
+  try {
+    const dirSt = lstatSync(cacheDir)
+    if (dirSt.isDirectory() && !dirSt.isSymbolicLink()) {
+      const zipSt = lstatSync(zipPath)
+      const metaSt = lstatSync(metaPath)
+      if (zipSt.isFile() && !zipSt.isSymbolicLink() && metaSt.isFile() && !metaSt.isSymbolicLink() && metaSt.size <= META) {
+        const meta = JSON.parse(readFileSync(metaPath, "utf8")) as { sha256?: string; bytes?: number }
+        if (typeof meta.sha256 === "string" && /^[a-f0-9]{64}$/.test(meta.sha256) && zipSt.size === meta.bytes) {
+          return { filePath: zipPath, sha256: meta.sha256, bytes: zipSt.size, etag: `"${meta.sha256}"`, cacheHit: true }
+        }
+      }
+    }
+  } catch {}
+  const built = buildPortableBundle(w, deliveryId, isCurrent)
+  let tmpZip = ""
+  let tmpMeta = ""
+  try {
+    mkdirSync(cacheDir, { recursive: true, mode: 0o700 })
+    const dirSt = lstatSync(cacheDir)
+    need(dirSt.isDirectory() && !dirSt.isSymbolicLink())
+    const suffix = `${process.pid}.${randomUUID()}`
+    tmpZip = `${zipPath}.${suffix}.tmp`
+    const fd = openSync(tmpZip, "wx", 0o600)
+    try {
+      let written = 0
+      while (written < built.raw.length) {
+        const n = writeSync(fd, built.raw, written, built.raw.length - written)
+        written += n
+      }
+    } finally {
+      closeSync(fd)
+    }
+    renameSync(tmpZip, zipPath)
+    tmpZip = ""
+    tmpMeta = `${metaPath}.${suffix}.tmp`
+    writeFileSync(tmpMeta, JSON.stringify({ sha256: built.sha256, bytes: built.bytes }) + "\n", { flag: "wx", mode: 0o600 })
+    renameSync(tmpMeta, metaPath)
+    tmpMeta = ""
+    return { filePath: zipPath, sha256: built.sha256, bytes: built.bytes, etag: `"${built.sha256}"`, cacheHit: false }
+  } catch (error) {
+    if (tmpZip) try { unlinkSync(tmpZip) } catch {}
+    if (tmpMeta) try { unlinkSync(tmpMeta) } catch {}
+    if (error instanceof PortableReproductionError) throw error
+    throw new PortableReproductionError("portable_unavailable")
+  }
 }
 
 export function buildPortableBundle(w: WorkspacePaths, deliveryId: string, isCurrent: () => boolean = () => true): { raw: Buffer; sha256: string; bytes: number; assertCurrent: () => void } {

@@ -52,7 +52,7 @@
       },
       "security": {
         "noGlobalEval": "error",
-        "noDangerouslySetInnerHtml": "warn"
+        "noDangerouslySetInnerHtml": "error"
       }
     }
   },

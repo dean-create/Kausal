@@ -9,7 +9,6 @@ import { isDemoReadOnly } from "../api"
 import { commandKind, groupTitle, liveActionText, reasoningPreview, type StepKind } from "../display"
 import { tidyPaths, whereLabel } from "../hygiene"
 import { prepareMathMarkdown } from "../math"
-import { copyMarkdownAsWord } from "../omml"
 import { tr, useLang, usePrefs, type Language } from "../prefs"
 import { clearFocusStep, editAndForkAt, executePlan, forkAt, isSafeImageDataUrl, openCanvas, openEvidenceMatrix, setDraft, setPlanMode, triggerDeliveryMonteCarlo, useStore, type Decision, type Item } from "../store"
 
@@ -518,6 +517,7 @@ function CopyWordButton({ text }: { text: string }) {
   const [done, setDone] = useState(false)
   const copy = async () => {
     try {
+      const { copyMarkdownAsWord } = await import("../omml")
       await copyMarkdownAsWord(text)
       setDone(true)
       setTimeout(() => setDone(false), 1500)

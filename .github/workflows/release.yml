@@ -46,9 +46,58 @@ jobs:
         working-directory: killstata_harness
         run: bun --no-env-file run build:web
 
+      - name: Compile native Win32 C launcher stub (Kausal.exe)
+        working-directory: killstata_harness
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path ".cache/win-staging/stub" | Out-Null
+          $stubOut = Join-Path (Resolve-Path ".cache/win-staging/stub").Path "Kausal.exe"
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vcvars = $null
+          if (Test-Path $vswhere) {
+            $vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+            if ($vsPath) {
+              $candidate = Join-Path $vsPath.Trim() "VC\Auxiliary\Build\vcvars64.bat"
+              if (Test-Path $candidate) { $vcvars = $candidate }
+            }
+          }
+          if ($vcvars) {
+            Write-Host "Compiling Kausal.exe stub with MSVC cl.exe (/MT static CRT, x64)"
+            $objDir = Join-Path (Resolve-Path ".cache/win-staging/stub").Path "obj"
+            New-Item -ItemType Directory -Force -Path $objDir | Out-Null
+            $objOut = Join-Path $objDir "kausal_stub.obj"
+            cmd /c "`"`"$vcvars`" && cl /nologo /O2 /MT /W4 /WX scripts\windows\kausal_stub.c /Fo:`"$objOut`" /Fe:`"$stubOut`" shell32.lib`""
+          } else {
+            $gcc = Get-Command gcc -ErrorAction SilentlyContinue
+            if (-not $gcc) { throw "Neither Visual Studio MSVC (vcvars64.bat) nor gcc found on windows-latest" }
+            Write-Host "Compiling Kausal.exe stub with MinGW gcc (-m64 -static -static-libgcc)"
+            & $gcc.Source -O2 -Wall -Wextra -Werror -m64 -static -static-libgcc -s "scripts/windows/kausal_stub.c" -lshell32 -o $stubOut
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Failed to compile scripts/windows/kausal_stub.c" }
+          $stubSize = (Get-Item $stubOut).Length
+          Write-Host "Compiled native Kausal.exe stub: $stubSize bytes"
+          if ($stubSize -le 0 -or $stubSize -ge 524288) {
+            throw "Kausal.exe stub size ($stubSize bytes) exceeds 512 KB ceiling"
+          }
+          # Verify PE32+ x64 (0x8664) header and ensure no MinGW runtime DLL dependencies leaked into Kausal.exe
+          $env:KAUSAL_STUB_PATH = $stubOut
+          bun --no-env-file -e '
+            import { readFileSync } from "node:fs";
+            import { assertWindowsPeExecutable } from "./scripts/release";
+            const p = process.env.KAUSAL_STUB_PATH!;
+            assertWindowsPeExecutable(p, "x64", "Kausal.exe");
+            const raw = readFileSync(p).toString("latin1").toLowerCase();
+            for (const dll of ["libgcc_s", "libwinpthread", "libstdc++"]) {
+              if (raw.includes(dll)) throw new Error(`Forbidden dynamic MinGW runtime dependency in Kausal.exe: ${dll}`);
+            }
+            console.log("KAUSAL_STUB_PE_X64_STATIC_OK");
+          '
+          if ($LASTEXITCODE -ne 0) { throw "Kausal.exe PE/static-CRT verification failed" }
+
       - name: Build Windows x64 offline release
         working-directory: killstata_harness
-        run: bun --no-env-file scripts/release-win.ts
+        run: bun --no-env-file scripts/release-win.ts --launcher-exe .cache/win-staging/stub/Kausal.exe
 
       - name: Real Windows smoke test (extract, CLI, desktop.ini, launcher tests)
         working-directory: killstata_harness
@@ -62,10 +111,13 @@ jobs:
           $zipAbs = (Resolve-Path ".cache/releases/Kausal-win-x64/Kausal-win-x64.zip").Path
           Expand-Archive -Path $zipAbs -DestinationPath $smokeDir -Force
 
-          # Real Windows Explorer (zipfldr.dll) extraction smoke test on codex-code-mode-host.exe (guards against 0x80004005)
+          # Real Windows Explorer (zipfldr.dll) extraction smoke test on codex.exe (guards against 0x80004005)
           $manifestObj = Get-Content (Join-Path $smokeDir "release-manifest.json") -Raw | ConvertFrom-Json
-          $expectedEntry = $manifestObj.files | Where-Object { $_.path -like "*/codex-code-mode-host.exe" } | Select-Object -First 1
-          if (-not $expectedEntry) { throw "Missing codex-code-mode-host.exe entry in release-manifest.json" }
+          if ($manifestObj.files | Where-Object { $_.path -like "*/codex-code-mode-host.exe" -or $_.path -like "*/voice/*" }) {
+            throw "Stripped Codex artifacts (codex-code-mode-host.exe or voice/) unexpectedly present in release-manifest.json"
+          }
+          $expectedEntry = $manifestObj.files | Where-Object { $_.path -like "*/bin/codex.exe" } | Select-Object -First 1
+          if (-not $expectedEntry) { throw "Missing codex.exe entry in release-manifest.json" }
           $relParentWin = (Split-Path -Path ($expectedEntry.path -replace "/", "\") -Parent)
           $shellSmokeDir = Join-Path $env:TEMP "kausal-win-shell-zipfldr"
           if (Test-Path $shellSmokeDir) { Remove-Item -Recurse -Force $shellSmokeDir }
@@ -73,19 +125,19 @@ jobs:
           $shell = New-Object -ComObject Shell.Application
           $binFolder = $shell.NameSpace("$zipAbs\$relParentWin")
           if (-not $binFolder) { throw "zipfldr.dll failed to open Codex bin folder inside Kausal-win-x64.zip ($relParentWin)" }
-          $hostItem = $binFolder.ParseName("codex-code-mode-host.exe")
-          if (-not $hostItem) { throw "zipfldr.dll failed to locate codex-code-mode-host.exe inside Kausal-win-x64.zip" }
+          $codexItem = $binFolder.ParseName("codex.exe")
+          if (-not $codexItem) { throw "zipfldr.dll failed to locate codex.exe inside Kausal-win-x64.zip" }
           $destNs = $shell.NameSpace($shellSmokeDir)
           # 0x0414 = FOF_SILENT (0x04) | FOF_NOCONFIRMATION (0x10) | FOF_NOERRORUI (0x0400)
-          $destNs.CopyHere($hostItem, 0x0414)
-          $extractedHost = Join-Path $shellSmokeDir "codex-code-mode-host.exe"
+          $destNs.CopyHere($codexItem, 0x0414)
+          $extractedCodex = Join-Path $shellSmokeDir "codex.exe"
           $verified = $false
           $lastHash = ""
           $deadline = (Get-Date).AddSeconds(60)
           while ((Get-Date) -lt $deadline) {
-            if ((Test-Path $extractedHost) -and ((Get-Item $extractedHost).Length -eq $expectedEntry.size)) {
+            if ((Test-Path $extractedCodex) -and ((Get-Item $extractedCodex).Length -eq $expectedEntry.size)) {
               try {
-                $lastHash = (Get-FileHash -Algorithm SHA256 -Path $extractedHost -ErrorAction Stop).Hash.ToLowerInvariant()
+                $lastHash = (Get-FileHash -Algorithm SHA256 -Path $extractedCodex -ErrorAction Stop).Hash.ToLowerInvariant()
                 if ($lastHash -eq $expectedEntry.sha256) { $verified = $true; break }
               } catch {
                 # CopyHere handle still flushing; retry until unlocked
@@ -94,11 +146,18 @@ jobs:
             Start-Sleep -Milliseconds 300
           }
           if (-not $verified) {
-            if (-not (Test-Path $extractedHost)) { throw "Windows Explorer zipfldr.dll failed to extract codex-code-mode-host.exe" }
-            throw "zipfldr.dll extracted codex-code-mode-host.exe hash mismatch or remained locked: $lastHash vs $($expectedEntry.sha256)"
+            if (-not (Test-Path $extractedCodex)) { throw "Windows Explorer zipfldr.dll failed to extract codex.exe" }
+            throw "zipfldr.dll extracted codex.exe hash mismatch or remained locked: $lastHash vs $($expectedEntry.sha256)"
           }
-          Write-Host "Windows Explorer zipfldr.dll extraction verified (codex-code-mode-host.exe SHA-256 match)"
+          Write-Host "Windows Explorer zipfldr.dll extraction verified (codex.exe SHA-256 match)"
           Remove-Item -Recurse -Force $shellSmokeDir -ErrorAction SilentlyContinue
+
+          $codexBin = Join-Path $smokeDir ($expectedEntry.path -replace "/", "\")
+          $codexVer = (& $codexBin --version).Trim()
+          Write-Host "codex.exe --version => $codexVer"
+          if ($LASTEXITCODE -ne 0 -or -not $codexVer) { throw "codex.exe --version failed" }
+          & $codexBin app-server --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "codex.exe app-server --help failed" }
 
           $ver = (& (Join-Path $smokeDir "Kausal.exe") --version).Trim()
           Write-Host "Kausal.exe --version => $ver"
@@ -201,6 +260,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kausal-windows-x64
+          retention-days: 1
           path: |
             killstata_harness/.cache/releases/Kausal-win-x64/Kausal-Setup-x64.exe
             killstata_harness/.cache/releases/Kausal-win-x64/Kausal-win-x64.zip
@@ -300,6 +360,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kausal-macos-arm64
+          retention-days: 1
           path: |
             killstata_harness/.cache/releases/Kausal-macOS-arm64/Kausal-macOS-arm64.dmg
             killstata_harness/.cache/releases/Kausal-macOS-arm64/SHA256SUMS-macos-arm64.txt
@@ -328,6 +389,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kausal-web-dist
+          retention-days: 1
           path: |
             killstata_harness/.cache/releases/web-dist/Kausal-web-dist.zip
             killstata_harness/.cache/releases/web-dist/SHA256SUMS-web-dist.txt

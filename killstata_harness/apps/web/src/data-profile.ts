@@ -48,16 +48,19 @@ function validResponse(r: DataProfileResponse, workspaceId: string, inputName: s
 
 /** 一张卡的一次请求/轮询生命周期；取消客户端等待，不授权限或声称取消后端计算。 */
 export function watchDataProfile(o: {
-  workspaceId: string; inputName: string; jobId?: string; columns?: string[]
+  workspaceId: string; inputName: string; jobId?: string; columns?: string[]; refresh?: boolean
   isCurrent(): boolean; onResponse(response: DataProfileResponse): void; onError(error: unknown): void
 }) {
   const controller = new AbortController()
   let active = true, timer: ReturnType<typeof setTimeout> | undefined, jobId = o.jobId, binding: DataProfileBinding | undefined
+  let shouldRefresh = o.refresh === true
   const current = () => active && o.isCurrent()
   const run = async () => {
     if (!current()) return
     try {
-      const response = await api.dataProfile(o.workspaceId, o.inputName, { ...(jobId ? { jobId } : { refresh: true }), columns: o.columns, signal: controller.signal })
+      const opts = jobId ? { jobId } : shouldRefresh ? { refresh: true } : {}
+      shouldRefresh = false
+      const response = await api.dataProfile(o.workspaceId, o.inputName, { ...opts, columns: o.columns, signal: controller.signal })
       if (!current()) return
       if (!validResponse(response, o.workspaceId, o.inputName) || jobId && response.jobId !== jobId || binding && !sameSource(binding, response.binding)) throw new Error("数据画像已变化，请重新生成。")
       jobId = response.jobId; binding = response.binding

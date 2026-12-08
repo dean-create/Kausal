@@ -4,10 +4,10 @@
 // - 有未确认的 Excel 时，后端拒绝开始研究（不靠提示词）。
 // 引擎的 read_table 读到确认文件就照办；复现时同一份确认文件随输入目录一起可见，并计入输入哈希。
 import { createHash } from "node:crypto"
-import { chmodSync, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs"
+import { closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync } from "node:fs"
 import path from "node:path"
 import type { InputReadState } from "../../../packages/contract/src"
-import { SAFE_READ_OPEN_FLAGS, safeUnlinkSync } from "./lib/file-safety"
+import { atomicWriteFileSync, SAFE_READ_OPEN_FLAGS, safeUnlinkSync } from "./lib/file-safety"
 import type { WorkspacePaths } from "./workspaces"
 
 export const EXCEL_EXT = new Set([".xlsx", ".xlsm", ".xls"])
@@ -55,10 +55,7 @@ function fileSha256Safe(file: string): string | null {
 }
 
 function writeLocked(file: string, value: unknown) {
-  mkdirSync(path.dirname(file), { recursive: true })
-  if (existsSync(file)) chmodSync(file, 0o644)
-  writeFileSync(file, JSON.stringify(value, null, 1))
-  chmodSync(file, 0o444)
+  atomicWriteFileSync(file, JSON.stringify(value, null, 1), { mode: 0o644, finalMode: 0o444 })
 }
 
 export function readProfile(w: WorkspacePaths, name: string): any | undefined {

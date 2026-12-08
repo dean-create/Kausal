@@ -125,4 +125,24 @@ open("result.csv", "w").write(df.to_csv(index=False) + f"bytes,{len(raw)}\\n")
     expect(f.read.status).toBe("failed"); expect(f.read.error).toContain("另存为")
     expect((await turn("开始")).status).toBe(409)
   }, 120000)
+
+  test("宽表列分页预览：支持 colOffset/colLimit 并返回 totalCols，拒绝越界参数", async () => {
+    const header = Array.from({ length: 12 }, (_, i) => `c${i}`).join(",")
+    const row1 = Array.from({ length: 12 }, (_, i) => String(i + 1)).join(",")
+    expect((await upload("wide.csv", `${header}\n${row1}\n`)).status).toBe(201)
+
+    expect((await call("GET", `/api/workspaces/${ws}/inputs/preview?path=wide.csv&colOffset=-1`)).status).toBe(400)
+    expect((await call("GET", `/api/workspaces/${ws}/inputs/preview?path=wide.csv&colLimit=0`)).status).toBe(400)
+    expect((await call("GET", `/api/workspaces/${ws}/inputs/preview?path=wide.csv&colLimit=201`)).status).toBe(400)
+
+    const res = await call("GET", `/api/workspaces/${ws}/inputs/preview?path=wide.csv&colOffset=5&colLimit=4`)
+    expect(res.status).toBe(200)
+    const body = await res.json() as any
+    expect(body.totalCols).toBe(12)
+    expect(body.colOffset).toBe(5)
+    expect(body.colLimit).toBe(4)
+    expect(body.columns).toEqual(["c5", "c6", "c7", "c8"])
+    expect(body.rows).toHaveLength(1)
+    expect(Object.keys(body.rows[0])).toEqual(["c5", "c6", "c7", "c8"])
+  }, 60000)
 })

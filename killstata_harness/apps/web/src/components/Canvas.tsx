@@ -1,20 +1,22 @@
 import { AtSign, ChevronDown, ChevronRight, CircleHelp, Download, Eye, FileSpreadsheet, FileText, Folder, FolderOpen, Image as ImageIcon, Maximize2, Minimize2, PackageOpen, ShieldAlert, Table2, UserCheck, X } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import type { Delivery, FileEntry, LedgerDecision } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
 import { tidyPaths } from "../hygiene"
 import { tr, useLang } from "../prefs"
 import { insertFileMention, setCanvasTab, setMatrixOpen, setPreview, stageSourceFile, useStore, type CanvasTab, type PreviewTarget } from "../store"
 import { DynamicHarnessCard } from "./DynamicHarnessCard"
-import { EvidenceMatrixPanel } from "./EvidenceMatrixPanel"
 import { CredibilityBadge, CrossCheckBadge, deliveryReproBadge, L3MonteCarloControl, REPRO } from "./Items"
-import { Preview, previewKind } from "./Preview"
+import { previewKind } from "./preview-kind"
 import { ReferenceAnchorsPanel } from "./ReferenceAnchorsPanel"
 import { ResultsCompare } from "./Results"
 import { DataProfileCard } from "./DataProfile"
 import { ReportExport } from "./ReportExport"
 import { canDownloadReproductionBundle, ReproductionDownload } from "./ReproductionDownload"
 import { DataQualityGateAlert, visiblePendingValidators, WorkflowAuditCard } from "./WorkflowHealth"
+
+const EvidenceMatrixPanel = lazy(() => import("./EvidenceMatrixPanel").then((m) => ({ default: m.EvidenceMatrixPanel })))
+const Preview = lazy(() => import("./Preview").then((m) => ({ default: m.Preview })))
 
 /** 区分内部协议/机器记录文件与面向研究者的输出产物，用于「产物」页签分层展示。 */
 export function isInternalProtocolFile(relPath: string): boolean {
@@ -468,6 +470,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
   const matrixOpen = useStore((s) => s.matrixOpen)
   const [prevWs, setPrevWs] = useState(ws)
   const [prevThreadId, setPrevThreadId] = useState(threadId)
+  const [visitedTabs, setVisitedTabs] = useState<CanvasTab[]>([])
   if (prevWs !== ws) {
     setPrevWs(ws)
     setOutputFilter("")
@@ -475,6 +478,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
     setCollapsedDirs({})
     setStagingPath(null)
     setStageError("")
+    setVisitedTabs([])
   }
   if (prevThreadId !== threadId) {
     setPrevThreadId(threadId)
@@ -489,7 +493,13 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
 
   const mine = deliveries.filter((d) => d.threadId === threadId)
   const myResults = results.filter((r) => r.threadId === threadId).length
-  if (view) return <Preview title={view.title} url={view.url} downloadUrl={view.download} resources={view.resources} imageWidth={view.imageWidth} previewScope={view.previewScope} workspaceId={view.workspaceId ?? ws} expanded={expanded} onToggleExpand={onToggleExpand} onBack={() => setPreview(undefined)} onClose={onClose} />
+  if (view) {
+    return (
+      <Suspense fallback={<div className="flex h-full items-center justify-center bg-sunk text-xs text-mute">正在加载预览…</div>}>
+        <Preview title={view.title} url={view.url} downloadUrl={view.download} resources={view.resources} imageWidth={view.imageWidth} previewScope={view.previewScope} workspaceId={view.workspaceId ?? ws} expanded={expanded} onToggleExpand={onToggleExpand} onBack={() => setPreview(undefined)} onClose={onClose} />
+      </Suspense>
+    )
+  }
   const sortedOutputs: FileEntry[] = [...outputs].sort((a, b) => b.modifiedAt - a.modifiedAt)
   const researcherOutputs = sortedOutputs.filter((f) => !isInternalProtocolFile(f.path))
   const internalOutputs = sortedOutputs.filter((f) => isInternalProtocolFile(f.path))
@@ -513,6 +523,10 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
     { id: "decisions", label: tr(lang, "审计", "Audit"), count: ledger.length + decisions.length, members: ["decisions", "state"], dot: auditAlert },
   ]
   const activeGroup = groups.find((g) => g.members.includes(tab))?.id ?? "delivery"
+  if (!matrixOpen && !visitedTabs.includes(activeGroup)) {
+    setVisitedTabs([...visitedTabs, activeGroup])
+  }
+  const hasVisited = (id: CanvasTab) => activeGroup === id || visitedTabs.includes(id)
   return (
     <div className="flex h-full flex-col bg-sunk">
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line pr-1.5 pl-2">
@@ -552,11 +566,17 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
       </div>
       <div className="thin-scroll flex-1 space-y-2.5 overflow-y-auto p-3">
         {matrixOpen && ws ? (
-          <EvidenceMatrixPanel workspaceId={ws} deliveries={deliveries} />
-        ) : activeGroup === "results" ? (
-          <ResultsCompare />
-        ) : activeGroup === "delivery" ? (
-          <>
+          <Suspense fallback={<p className="px-1 py-2 text-xs text-mute">正在加载论文三线表…</p>}>
+            <EvidenceMatrixPanel workspaceId={ws} deliveries={deliveries} />
+          </Suspense>
+        ) : null}
+        {hasVisited("results") ? (
+          <div hidden={matrixOpen || activeGroup !== "results"} className="space-y-2.5">
+            <ResultsCompare />
+          </div>
+        ) : null}
+        {hasVisited("delivery") ? (
+          <div hidden={matrixOpen || activeGroup !== "delivery"} className="space-y-2.5">
             {mine.length ? (
               <div className="space-y-2.5">
                 {ws && !isDemoReadOnly() ? (
@@ -613,9 +633,10 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
                 </FoldSection>
               </div>
             ) : null}
-          </>
-        ) : activeGroup === "data" ? (
-          <>
+          </div>
+        ) : null}
+        {hasVisited("data") ? (
+          <div hidden={matrixOpen || activeGroup !== "data"} className="space-y-2.5">
             <DataQualityGateAlert />
             {sourceDir && ws && !isDemoReadOnly() ? (
               <div className="space-y-1.5">
@@ -666,9 +687,10 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
             ) : null}
             {inputs.length ? <div className="space-y-2">{inputs.map((f) => <DataProfileCard key={`${ws}:${f.path}`} workspaceId={ws!} file={f} defaultOpen={inputs.length === 1} />)}</div> : !sourceDir ? empty("还没有数据。把文件拖进窗口，或点输入框 + 添加。") : null}
             {ws && !isDemoReadOnly() && inputs.length > 0 ? <ReferenceAnchorsPanel workspaceId={ws} inputs={inputs} /> : null}
-          </>
-        ) : (
-          <>
+          </div>
+        ) : null}
+        {hasVisited("decisions") ? (
+          <div hidden={matrixOpen || activeGroup !== "decisions"} className="space-y-2.5">
             <DynamicHarnessCard workspaceId={ws} threadId={threadId} deliveries={deliveries} />
             <WorkflowAuditCard />
             {(() => {
@@ -718,8 +740,8 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
                 {decisions.map((d, i) => <li key={i} className="rounded-lg border border-line bg-card px-3 py-2 text-[13px] leading-relaxed"><p className="break-words text-mute">{tidyPaths(d.question)}</p><p className="mt-0.5 break-words font-medium">{tidyPaths(d.answer)}</p></li>)}
               </ol>
             ) : <p className="flex items-start gap-2 px-1 py-2 text-[13px] leading-relaxed text-mute"><CircleHelp size={14} className="mt-0.5 shrink-0" />模型停下来请你确认的选择，会原文记在这里。</p>}
-          </>
-        )}
+          </div>
+        ) : null}
       </div>
     </div>
   )

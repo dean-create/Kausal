@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { closeSync, createReadStream, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
-import { isSecureFileStat, SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
+import { isSecureFileStat, SAFE_READ_OPEN_FLAGS, safeRmSync } from "./lib/file-safety"
 import type { DataProfile, DataProfileBinding, DataProfileFailureCode, DataProfileProjection, DataProfileResponse, DataProfileSection } from "../../../packages/contract/src"
 import type { DataProfileSuspicionCode } from "../../../packages/contract/src/data-profile"
 import { isDataProfileObservedNumber, isDataProfileValue, isDataProfilePrecision } from "../../../packages/contract/src"
@@ -331,6 +331,7 @@ export class DataProfileManager {
       job = this.jobs.get(key)
       if (request.jobId && (!job || job.id !== request.jobId || signature(job.binding) !== signature(binding))) throw stale()
       if (!job || signature(job.binding) !== signature(binding) || request.refresh && job.status !== "pending") {
+        const previousJobId = job?.id
         directory(w.repro)
         const parent = path.join(w.repro, "data-profiles")
         try { mkdirSync(parent, { mode: 0o700 }) } catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error }
@@ -338,6 +339,9 @@ export class DataProfileManager {
         job = { id: randomUUID(), key, workspaceId, binding, inputStamp, status: "pending" }
         const folder = path.join(parent, job.id); mkdirSync(folder, { mode: 0o700 })
         this.jobs.set(key, job); this.active.add(job)
+        if (previousJobId && previousJobId !== job.id) {
+          try { safeRmSync(path.join(parent, previousJobId), { recursive: true, force: true }) } catch {}
+        }
         void this.compute(job, w, folder, execute)
       }
       const base = { schema: "killstata_data_profile_response" as const, version: 1 as const, jobId: job.id, binding: structuredClone(job.binding) }

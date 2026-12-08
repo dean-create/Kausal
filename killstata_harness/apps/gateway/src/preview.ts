@@ -1,12 +1,14 @@
 import { execFile } from "node:child_process"
-import { closeSync, existsSync, fstatSync, lstatSync, openSync, readSync, realpathSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
 import type { StructuredPreviewResponse } from "../../../packages/contract/src"
-import { sanitizedPythonEnv } from "./codex-home"
+import { sanitizedPythonEnv, workspaceTableCacheDir } from "./codex-home"
 import { paths } from "./config"
 import { SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
 import { LocalFileError, resolveSafeSourceFile } from "./local-files"
+import { getSharedReadonlyPythonPool } from "./readonly-python-pool"
 import { redact } from "./redact"
 import { readWorkspaceSourceDir, type WorkspacePaths } from "./workspaces"
 
@@ -14,6 +16,12 @@ const execFileAsync = promisify(execFile)
 
 export const MAX_STRUCTURED_PREVIEW_BYTES = 20 * 1024 * 1024
 const STRUCTURED_PREVIEW_EXTS = new Set([".xlsx", ".xlsm", ".xls", ".docx", ".pdf"])
+const MAX_PREVIEW_CACHE_ENTRIES = 64
+const structuredPreviewCache = new Map<string, { response: StructuredPreviewResponse; etag: string }>()
+
+export function clearStructuredPreviewCache(): void {
+  structuredPreviewCache.clear()
+}
 
 export class StructuredPreviewError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -128,11 +136,11 @@ export function verifyPdfMagic(fullPath: string): void {
   }
 }
 
-export async function buildStructuredPreview(
+export async function buildStructuredPreviewWithEtag(
   workspaceId: string,
   wp: WorkspacePaths,
   options: { path: string; scope: "files" | "inputs" | "source"; sheet?: string; maxRows?: number },
-): Promise<StructuredPreviewResponse> {
+): Promise<{ response: StructuredPreviewResponse; etag: string; cacheHit: boolean }> {
   const { full, rel } = resolveSafePreviewTarget(wp, options.scope, options.path)
   const ext = path.extname(rel).toLowerCase()
   if (!STRUCTURED_PREVIEW_EXTS.has(ext)) {
@@ -143,6 +151,7 @@ export async function buildStructuredPreview(
   }
 
   let fd: number | undefined
+  let fileSha256 = ""
   try {
     fd = openSync(full, SAFE_READ_OPEN_FLAGS)
     const st = fstatSync(fd)
@@ -151,6 +160,16 @@ export async function buildStructuredPreview(
     if (st.size > MAX_STRUCTURED_PREVIEW_BYTES) {
       throw new StructuredPreviewError(413, "preview_too_large", "文件超过 20 MiB 预览上限")
     }
+    const hasher = createHash("sha256")
+    const buf = Buffer.alloc(64 * 1024)
+    let off = 0
+    while (off < st.size) {
+      const n = readSync(fd, buf, 0, Math.min(buf.length, st.size - off), off)
+      if (n <= 0) break
+      hasher.update(buf.subarray(0, n))
+      off += n
+    }
+    fileSha256 = hasher.digest("hex")
   } catch (err) {
     if (err instanceof StructuredPreviewError) throw err
     if ((err as NodeJS.ErrnoException).code === "ELOOP") {
@@ -162,24 +181,38 @@ export async function buildStructuredPreview(
   }
 
   const maxRows = options.maxRows ?? 200
-  const args = ["-P", "-m", "killstata_econometrics_engine.structured_preview", "--file", full, "--max-rows", String(maxRows)]
-  if (options.sheet !== undefined) args.push("--sheet", options.sheet)
+  const cacheKey = `${fileSha256}\0${options.sheet ?? ""}\0${maxRows}`
+  const etag = `"${createHash("sha256").update(cacheKey).digest("hex").slice(0, 32)}"`
+  const cached = structuredPreviewCache.get(cacheKey)
+  if (cached) {
+    // 刷新 PDF 的 workspace/scope inlineUrl（同一文件在不同工作区可能共享内容哈希）
+    if (cached.response.format === "pdf") {
+      const encodedRel = rel.split("/").map((seg) => encodeURIComponent(seg)).join("/")
+      const area = options.scope === "inputs" ? "inputs" : options.scope === "source" ? "source" : "outputs"
+      return {
+        response: { ...cached.response, inlineUrl: `/api/workspaces/${workspaceId}/files/${area}/${encodedRel}?inline=1` },
+        etag,
+        cacheHit: true,
+      }
+    }
+    return { response: cached.response, etag, cacheHit: true }
+  }
 
-  let stdout = ""
-  try {
-    const res = await execFileAsync(paths.python, args, {
-      env: sanitizedPythonEnv(),
-      encoding: "utf8",
-      timeout: 30_000,
-      maxBuffer: 4 * 1024 * 1024,
-    })
-    stdout = res.stdout
-  } catch (err: any) {
-    const rawOut = typeof err?.stdout === "string" ? err.stdout : ""
-    let parsed: any = null
-    try { parsed = JSON.parse(rawOut) } catch {}
-    const code = typeof parsed?.code === "string" ? parsed.code : "PREVIEW_FAILED"
-    const message = redact(typeof parsed?.error === "string" ? parsed.error : "文件无法解析或格式已损坏")
+  const tableCacheDir = workspaceTableCacheDir(wp)
+  try { mkdirSync(tableCacheDir, { recursive: true, mode: 0o700 }) } catch {}
+
+  let parsed: any = null
+  const pooled = await getSharedReadonlyPythonPool().call({
+    op: "structured_preview",
+    args: { file: full, ...(options.sheet !== undefined ? { sheet: options.sheet } : {}), max_rows: maxRows },
+    env: { KAUSAL_TABLE_CACHE_DIR: tableCacheDir },
+    timeoutMs: 30_000,
+  })
+  if (pooled?.ok && pooled.result && typeof pooled.result === "object") {
+    parsed = pooled.result
+  } else if (pooled && !pooled.ok) {
+    const code = pooled.error.code || "PREVIEW_FAILED"
+    const message = redact(pooled.error.message || "文件无法解析或格式已损坏")
     const status = code === "DATA_FILE_NOT_FOUND"
       ? 404
       : code === "DATA_FORMAT_UNSUPPORTED"
@@ -190,16 +223,59 @@ export async function buildStructuredPreview(
     throw new StructuredPreviewError(status, code, message)
   }
 
-  let parsed: any
-  try {
-    parsed = JSON.parse(stdout)
-  } catch {
-    throw new StructuredPreviewError(422, "PREVIEW_FAILED", "预览输出格式无效")
+  if (!parsed) {
+    const args = ["-P", "-m", "killstata_econometrics_engine.structured_preview", "--file", full, "--max-rows", String(maxRows)]
+    if (options.sheet !== undefined) args.push("--sheet", options.sheet)
+
+    let stdout = ""
+    try {
+      const res = await execFileAsync(paths.python, args, {
+        env: { ...sanitizedPythonEnv(), KAUSAL_TABLE_CACHE_DIR: tableCacheDir },
+        encoding: "utf8",
+        timeout: 30_000,
+        maxBuffer: 4 * 1024 * 1024,
+      })
+      stdout = res.stdout
+    } catch (err: any) {
+      const rawOut = typeof err?.stdout === "string" ? err.stdout : ""
+      let errParsed: any = null
+      try { errParsed = JSON.parse(rawOut) } catch {}
+      const code = typeof errParsed?.code === "string" ? errParsed.code : "PREVIEW_FAILED"
+      const message = redact(typeof errParsed?.error === "string" ? errParsed.error : "文件无法解析或格式已损坏")
+      const status = code === "DATA_FILE_NOT_FOUND"
+        ? 404
+        : code === "DATA_FORMAT_UNSUPPORTED"
+          ? 415
+          : code === "DATA_SHEET_NOT_FOUND" || code === "INVALID_ARGUMENT"
+            ? 400
+            : 422
+      throw new StructuredPreviewError(status, code, message)
+    }
+
+    try {
+      parsed = JSON.parse(stdout)
+    } catch {
+      throw new StructuredPreviewError(422, "PREVIEW_FAILED", "预览输出格式无效")
+    }
   }
   if (parsed?.format === "pdf") {
     const encodedRel = rel.split("/").map((seg) => encodeURIComponent(seg)).join("/")
     const area = options.scope === "inputs" ? "inputs" : options.scope === "source" ? "source" : "outputs"
     parsed.inlineUrl = `/api/workspaces/${workspaceId}/files/${area}/${encodedRel}?inline=1`
   }
-  return parsed as StructuredPreviewResponse
+  const response = parsed as StructuredPreviewResponse
+  if (structuredPreviewCache.size >= MAX_PREVIEW_CACHE_ENTRIES) {
+    const oldest = structuredPreviewCache.keys().next().value
+    if (oldest !== undefined) structuredPreviewCache.delete(oldest)
+  }
+  structuredPreviewCache.set(cacheKey, { response, etag })
+  return { response, etag, cacheHit: false }
+}
+
+export async function buildStructuredPreview(
+  workspaceId: string,
+  wp: WorkspacePaths,
+  options: { path: string; scope: "files" | "inputs" | "source"; sheet?: string; maxRows?: number },
+): Promise<StructuredPreviewResponse> {
+  return (await buildStructuredPreviewWithEtag(workspaceId, wp, options)).response
 }

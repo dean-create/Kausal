@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { DEMO_ID, DEMO_ROOT, type DemoManifest, type DemoRecording } from "../src/demo-format"
-import { validateDemoManifest, validateDemoRecording, demoFileURL, loadDemo } from "../src/demo-loader"
+import { validateDemoManifest, validateDemoRecording, demoFileURL, fetchAndVerifyDemoFile, loadDemo } from "../src/demo-loader"
 const encode = (x: unknown) => new TextEncoder().encode(JSON.stringify(x))
 const sha = (x: Uint8Array) => createHash("sha256").update(x).digest("hex")
 const thread = "demo-thread"
@@ -90,20 +90,41 @@ describe("公开演示加载", () => {
       await expect(loadDemo(undefined, f.fetcher)).rejects.toThrow("录制交互说明")
     }
   })
-  test("先核清单、录制和所有公开文件的SHA/字节，再交付播放", async () => {
+  test("初始加载仅核清单与录制（不预先下载 package.zip 等附件），按需下载时校验 SHA/字节并防篡改", async () => {
     const f = fixture()
+    const zipBytes = new TextEncoder().encode("PK\x03\x04synthetic-package")
+    f.manifest.files.push({ path: "outputs/package.zip", sha256: sha(zipBytes), bytes: zipBytes.length, role: "output" })
+    f.responses.set(`${DEMO_ROOT}/manifest.json`, encode(f.manifest))
+    f.responses.set(`${DEMO_ROOT}/outputs/package.zip`, zipBytes)
+
     expect(await loadDemo(undefined, f.fetcher)).toEqual({ manifest: f.manifest, recording: f.rec })
-    expect(f.calls).toEqual([...f.responses.keys()])
+    expect(f.calls).toEqual([`${DEMO_ROOT}/manifest.json`, `${DEMO_ROOT}/recording.json`])
+
+    // 按需下载复现包时触发拉取并校验 SHA-256
+    const verified = await fetchAndVerifyDemoFile(f.manifest, "outputs/package.zip", undefined, f.fetcher)
+    expect(verified).toEqual(zipBytes)
+    expect(f.calls).toEqual([`${DEMO_ROOT}/manifest.json`, `${DEMO_ROOT}/recording.json`, `${DEMO_ROOT}/outputs/package.zip`])
+
+    // 篡改字节或缺失文件在按需下载时被拒
+    f.responses.set(`${DEMO_ROOT}/outputs/package.zip`, new TextEncoder().encode("PK\x03\x04tampered-package!"))
+    await expect(fetchAndVerifyDemoFile(f.manifest, "outputs/package.zip", undefined, f.fetcher)).rejects.toThrow("SHA")
+    f.responses.delete(`${DEMO_ROOT}/outputs/package.zip`)
+    await expect(fetchAndVerifyDemoFile(f.manifest, "outputs/package.zip", undefined, f.fetcher)).rejects.toThrow()
   })
-  test("缺文件返回SPA HTML、坏JSON、错误SHA和不符字节均拒播", async () => {
-    for (const target of ["manifest", "recording", "file", "json", "bytes"]) {
-      const f = fixture(), file = [...f.responses.keys()].at(-1)!
+  test("缺文件返回SPA HTML、坏JSON、错误SHA和不符字节均拒播或拒下载", async () => {
+    for (const target of ["manifest", "recording", "json"]) {
+      const f = fixture()
       if (target === "manifest") f.responses.delete(`${DEMO_ROOT}/manifest.json`)
       if (target === "recording") f.responses.set(`${DEMO_ROOT}/recording.json`, new TextEncoder().encode("tampered"))
-      if (target === "file") f.responses.delete(file)
       if (target === "json") f.responses.set(`${DEMO_ROOT}/manifest.json`, new TextEncoder().encode("{"))
-      if (target === "bytes") { f.manifest.files[0]!.bytes++; f.responses.set(`${DEMO_ROOT}/manifest.json`, encode(f.manifest)) }
       await expect(loadDemo(undefined, f.fetcher)).rejects.toThrow()
+    }
+    for (const target of ["file", "bytes"]) {
+      const f = fixture(), file = [...f.responses.keys()].at(-1)!
+      if (target === "file") f.responses.delete(file)
+      if (target === "bytes") { f.manifest.files[0]!.bytes++; f.responses.set(`${DEMO_ROOT}/manifest.json`, encode(f.manifest)) }
+      const { manifest } = await loadDemo(undefined, f.fetcher)
+      await expect(fetchAndVerifyDemoFile(manifest, "inputs/合成 表.csv", undefined, f.fetcher)).rejects.toThrow()
     }
   })
   test("路径不合法时请求停在清单；取消不继续取素材", async () => {

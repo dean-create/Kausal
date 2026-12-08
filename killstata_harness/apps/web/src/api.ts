@@ -7,7 +7,7 @@ import type { MethodCheckRequest, MethodCheckRecord, MethodChecksResponse, Metho
 import type { CapabilityProbeView, CapabilityProbeStart, CapabilityProbeCancel } from "../../../packages/contract/src"
 import type { DiagnosticsExport, DiagnosticsExportRequest, DiagnosticsView } from "../../../packages/contract/src"
 import type { DecisionReferenceAction, DecisionReferenceIndex, DecisionReferenceSuggestion } from "../../../packages/contract/src"
-import type { BuiltinRMcpUpdateRequest, BuiltinRMcpView, BuiltinRProbeRequest, BuiltinRProbeResult, BuiltinStataMcpUpdateRequest, BuiltinStataMcpView, BuiltinStataProbeRequest, BuiltinStataProbeResult, DefaultApprovalPolicy, McpImportJsonRequest, McpServerUpsertRequest, McpServersResponse, SkillDetailView, SkillImportGithubRequest, SkillImportLocalRequest, SkillToggleRequest, SkillUpsertRequest, SkillsCatalogView, ThreadCompactResponse, TurnMentionRef } from "../../../packages/contract/src"
+import type { BuiltinRMcpUpdateRequest, BuiltinRMcpView, BuiltinRProbeRequest, BuiltinRProbeResult, BuiltinStataMcpUpdateRequest, BuiltinStataMcpView, BuiltinStataProbeRequest, BuiltinStataProbeResult, DataEditorAuditReport, DefaultApprovalPolicy, FastModelSetting, McpImportJsonRequest, McpServerUpsertRequest, McpServersResponse, SkillDetailView, SkillImportGithubRequest, SkillImportLocalRequest, SkillToggleRequest, SkillUpsertRequest, SkillsCatalogView, SpecCurveRequest, SpecCurveResult, ThreadCompactResponse, TurnMentionRef, WorkspaceThreadsSummaryResponse } from "../../../packages/contract/src"
 
 let demoReadOnly = false
 export const setDemoReadOnly = (value: boolean) => { demoReadOnly = value }
@@ -17,12 +17,28 @@ export const isDemoReadOnly = () => {
   return q.has("ks-demo") || q.has("demo")
 }
 const requireLive = () => { if (isDemoReadOnly()) throw new Error("录制演示只供查看，请退出演示后开始研究。") }
+export type ApiError = Error & {
+  code?: string
+  status?: number
+  currentRevision?: number
+}
+export function isRevisionConflictError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false
+  const e = err as { status?: unknown; code?: unknown }
+  return e.status === 409 || e.code === "revision_conflict"
+}
+export type SkillsCatalogResponse = SkillsCatalogView & { revision?: number }
 async function response(path: string, init?: RequestInit): Promise<Response> {
   requireLive()
   const r = await fetch(path, { ...init, headers: init?.body && typeof init.body === "string" ? { "content-type": "application/json" } : undefined })
   if (!r.ok) {
-    const j = (await r.json().catch(() => null)) as { error?: string; code?: string } | null
-    throw Object.assign(new Error(j?.error ?? `请求失败（${r.status}）`), { code: j?.code, status: r.status })
+    const j = (await r.json().catch(() => null)) as { error?: string; code?: string; currentRevision?: number } | null
+    const err: ApiError = Object.assign(new Error(j?.error ?? `请求失败（${r.status}）`), {
+      code: j?.code,
+      status: r.status,
+      ...(typeof j?.currentRevision === "number" ? { currentRevision: j.currentRevision } : {}),
+    })
+    throw err
   }
   return r
 }
@@ -71,6 +87,8 @@ export type SettingsView = {
   maxOutputTokens?: number | null
   modelInfo?: ModelDeclaration
   imageInputEnabled?: boolean
+  fastModel?: FastModelSetting
+  resolvedFastModel?: string | null
   defaultApprovalPolicy?: DefaultApprovalPolicy
   credentialsError?: string
   providers: ProviderView[]
@@ -165,11 +183,13 @@ export const api = {
       `${ws(encodeURIComponent(id))}/deliveries/${encodeURIComponent(deliveryId)}/monte-carlo`,
       { method: "POST", body: JSON.stringify({ reps }), signal },
     ),
-  previewInput: (id: string, opts: { path: string; scope?: "inputs" | "source"; offset?: number; limit?: number; encoding?: string; labels?: "raw" | "labels"; sheet?: string; signal?: AbortSignal }) => {
+  previewInput: (id: string, opts: { path: string; scope?: "inputs" | "source"; offset?: number; limit?: number; colOffset?: number; colLimit?: number; encoding?: string; labels?: "raw" | "labels"; sheet?: string; signal?: AbortSignal }) => {
     const q = new URLSearchParams({ path: opts.path })
     if (opts.scope) q.set("scope", opts.scope)
     if (opts.offset !== undefined) q.set("offset", String(opts.offset))
     if (opts.limit !== undefined) q.set("limit", String(opts.limit))
+    if (opts.colOffset !== undefined) q.set("colOffset", String(opts.colOffset))
+    if (opts.colLimit !== undefined) q.set("colLimit", String(opts.colLimit))
     if (opts.encoding) q.set("encoding", opts.encoding)
     if (opts.labels) q.set("labels", opts.labels)
     if (opts.sheet) q.set("sheet", opts.sheet)
@@ -235,13 +255,15 @@ export const api = {
   unarchiveThread: (id: string, t: string) => post(`${ws(id)}/threads/${t}/unarchive`),
   deleteThread: (id: string, t: string) => del<{ ok: true }>(`${ws(encodeURIComponent(id))}/threads/${encodeURIComponent(t)}`),
   archivedThreads: (id: string) => req<ThreadSummary[]>(`${ws(id)}/threads?archived=1`),
-  globalConventions: () => req<{ text: string; maxBytes: number; corruptError?: string }>("/api/conventions"),
-  saveGlobalConventions: (text: string) => put<{ ok: true }>("/api/conventions", { text }),
+  globalConventions: () => req<{ text: string; maxBytes: number; revision?: number; corruptError?: string }>("/api/conventions"),
+  saveGlobalConventions: (text: string, expectedRevision?: number) =>
+    put<{ ok: true; revision?: number }>("/api/conventions", expectedRevision !== undefined ? { text, expectedRevision } : { text }),
   typography: () => req<{ configured: boolean; typography: { preset: ReportPreset; uncertainty: "se" | "t" | "ci"; precision: number; stars: boolean } }>("/api/typography"),
   saveTypography: (typography: { preset: ReportPreset; uncertainty: "se" | "t" | "ci"; precision: number; stars: boolean }) =>
     put<{ ok: true; typography: { preset: ReportPreset; uncertainty: "se" | "t" | "ci"; precision: number; stars: boolean } }>("/api/typography", typography),
-  conventions: (id: string) => req<{ text: string; maxBytes: number }>(`${ws(id)}/conventions`),
-  saveConventions: (id: string, text: string) => put<{ ok: true }>(`${ws(id)}/conventions`, { text }),
+  conventions: (id: string) => req<{ text: string; maxBytes: number; revision?: number }>(`${ws(id)}/conventions`),
+  saveConventions: (id: string, text: string, expectedRevision?: number) =>
+    put<{ ok: true; revision?: number }>(`${ws(id)}/conventions`, expectedRevision !== undefined ? { text, expectedRevision } : { text }),
   settings: () => req<SettingsView>("/api/settings"),
   saveSettings: (b: unknown) => put<SettingsView>("/api/settings", b),
   createProvider: (b: CustomProviderPayload) => post<SettingsView & { customProvider?: ProviderView }>("/api/settings/providers", b),
@@ -264,6 +286,8 @@ export const api = {
     req<RuntimeEnvironmentView>(`/api/runtime/environment${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { signal }),
   revealStorageRoot: () => post<{ ok: true }>("/api/settings/reveal-storage"),
   workspaces: () => req<WorkspaceInfo[]>("/api/workspaces"),
+  workspaceThreadsSummary: (signal?: AbortSignal) => req<WorkspaceThreadsSummaryResponse>("/api/workspaces/threads-summary", { signal }),
+  copySampleData: (id: string) => post<{ ok: true; path: string; size?: number; alreadyExisted?: boolean }>(`${ws(encodeURIComponent(id))}/sample-data`),
   searchWorkspaces: (q: string, limit?: number, signal?: AbortSignal) => {
     const params = new URLSearchParams({ q })
     if (limit !== undefined) params.set("limit", String(limit))
@@ -290,28 +314,39 @@ export const api = {
   },
   compactThread: (id: string, t: string) => post<ThreadCompactResponse>(`${ws(encodeURIComponent(id))}/threads/${encodeURIComponent(t)}/compact`),
   skills: (workspaceId?: string, signal?: AbortSignal) =>
-    req<SkillsCatalogView>(`/api/skills${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { signal }),
+    req<SkillsCatalogResponse>(`/api/skills${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { signal }),
   skillDetail: (name: string, workspaceId?: string, signal?: AbortSignal) =>
     req<SkillDetailView>(`/api/skills/items/${encodeURIComponent(name)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { signal }),
   toggleSkill: (name: string, body: SkillToggleRequest) =>
-    put<SkillsCatalogView>(`/api/skills/items/${encodeURIComponent(name)}/toggle`, body),
-  setExternalSkillsSync: (syncExternalDirs: boolean, workspaceId?: string) =>
-    put<SkillsCatalogView>(`/api/skills/sync-external${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { syncExternalDirs }),
-  createCustomSkill: (body: SkillUpsertRequest) => post<SkillsCatalogView>("/api/skills/custom", body),
-  updateCustomSkill: (name: string, body: SkillUpsertRequest) => put<SkillsCatalogView>(`/api/skills/custom/${encodeURIComponent(name)}`, body),
-  deleteCustomSkill: (name: string, workspaceId?: string) =>
-    del<SkillsCatalogView>(`/api/skills/custom/${encodeURIComponent(name)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`),
-  importLocalSkill: (body: SkillImportLocalRequest) => post<SkillsCatalogView>("/api/skills/import-local", body),
-  importGithubSkill: (body: SkillImportGithubRequest) => post<SkillsCatalogView>("/api/skills/import-github", body),
+    put<SkillsCatalogResponse>(`/api/skills/items/${encodeURIComponent(name)}/toggle`, body),
+  setExternalSkillsSync: (syncExternalDirs: boolean, workspaceId?: string, expectedRevision?: number) =>
+    put<SkillsCatalogResponse>(
+      `/api/skills/sync-external${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`,
+      expectedRevision !== undefined ? { syncExternalDirs, expectedRevision } : { syncExternalDirs },
+    ),
+  createCustomSkill: (body: SkillUpsertRequest) => post<SkillsCatalogResponse>("/api/skills/custom", body),
+  updateCustomSkill: (name: string, body: SkillUpsertRequest) => put<SkillsCatalogResponse>(`/api/skills/custom/${encodeURIComponent(name)}`, body),
+  deleteCustomSkill: (name: string, workspaceId?: string, expectedRevision?: number) => {
+    const q = new URLSearchParams()
+    if (workspaceId) q.set("workspaceId", workspaceId)
+    if (expectedRevision !== undefined) q.set("expectedRevision", String(expectedRevision))
+    return del<SkillsCatalogResponse>(`/api/skills/custom/${encodeURIComponent(name)}${q.size ? `?${q.toString()}` : ""}`)
+  },
+  importLocalSkill: (body: SkillImportLocalRequest) => post<SkillsCatalogResponse>("/api/skills/import-local", body),
+  importGithubSkill: (body: SkillImportGithubRequest) => post<SkillsCatalogResponse>("/api/skills/import-github", body),
   mcpServers: (workspaceId?: string, signal?: AbortSignal) =>
     req<McpServersResponse>(`/api/mcp${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, { signal }),
   saveMcpServer: (body: McpServerUpsertRequest, workspaceId?: string) =>
     post<McpServersResponse>(`/api/mcp${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, body),
   updateMcpServer: (id: string, body: McpServerUpsertRequest, workspaceId?: string) =>
     put<McpServersResponse>(`/api/mcp/${encodeURIComponent(id)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, body),
-  deleteMcpServer: (id: string, workspaceId?: string) =>
-    del<McpServersResponse>(`/api/mcp/${encodeURIComponent(id)}${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`),
-  importMcpJson: (body: McpImportJsonRequest, workspaceId?: string) =>
+  deleteMcpServer: (id: string, workspaceId?: string, expectedRevision?: number) => {
+    const q = new URLSearchParams()
+    if (workspaceId) q.set("workspaceId", workspaceId)
+    if (expectedRevision !== undefined) q.set("expectedRevision", String(expectedRevision))
+    return del<McpServersResponse>(`/api/mcp/${encodeURIComponent(id)}${q.size ? `?${q.toString()}` : ""}`)
+  },
+  importMcpJson: (body: McpImportJsonRequest & { expectedRevision?: number }, workspaceId?: string) =>
     post<McpServersResponse>(`/api/mcp/import-json${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, body),
   reloadMcpServers: (workspaceId?: string) =>
     post<McpServersResponse>(`/api/mcp/reload${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`),
@@ -356,17 +391,24 @@ export const api = {
   deliveryFileUrl: (id: string, d: string, p: string, inline = false) => `${ws(id)}/deliveries/${d}/files/${p.split("/").map(encodeURIComponent).join("%2F")}${inline ? "?inline=1" : ""}`,
   bundleUrl: (id: string, d: string) => `${ws(id)}/deliveries/${d}/bundle`,
   stataDoUrl: (wsId: string, deliveryId: string) => `${ws(encodeURIComponent(wsId))}/deliveries/${encodeURIComponent(deliveryId)}/stata.do`,
+  runSpecCurve: (workspaceId: string, body: SpecCurveRequest, signal?: AbortSignal) => req<SpecCurveResult>(`${ws(encodeURIComponent(workspaceId))}/spec-curve`, { method: "POST", body: JSON.stringify(body), signal }),
+  latestSpecCurve: (workspaceId: string, signal?: AbortSignal) => req<SpecCurveResult | null>(`${ws(encodeURIComponent(workspaceId))}/spec-curve/latest`, { signal }),
+  dataEditorAudit: (workspaceId: string, deliveryId: string, signal?: AbortSignal) => req<DataEditorAuditReport>(`${ws(encodeURIComponent(workspaceId))}/deliveries/${encodeURIComponent(deliveryId)}/data-editor-audit`, { signal }),
+  reviewHtmlUrl: (workspaceId: string, deliveryId: string) => `${ws(encodeURIComponent(workspaceId))}/deliveries/${encodeURIComponent(deliveryId)}/review.html`,
   outputUrl: (id: string, p: string, inline = false) => `${ws(id)}/files/outputs/${encodeURIComponent(p)}${inline ? "?inline=1" : ""}`,
   sourceFileUrl: (id: string, p: string, inline = false) => `${ws(encodeURIComponent(id))}/files/source/${p.split("/").map(encodeURIComponent).join("/")}${inline ? "?inline=1" : ""}`,
-  events: (id: string, on: (e: GatewayEvent) => void, onState: (open: boolean) => void, onResume?: () => void) => {
+  events: (id: string, on: (e: GatewayEvent) => void, onState: (open: boolean) => void, onResume?: () => void, opts?: { hideDelayMs?: number }) => {
     requireLive()
-    const HIDE_DELAY_MS = 800
+    const HIDE_DELAY_MS = opts?.hideDelayMs ?? 45_000
     const MAX_VISIBLE_SSE = 4
+    const BACKOFF_MS = [1500, 3000, 6000, 15000, 30000] as const
     const tabId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     let startedAt = Date.now()
     let closed = false
     let paused = false
     let needsResume = false
+    let lastSeq: number | undefined
+    let reconnectAttempt = 0
     let timer: ReturnType<typeof setTimeout> | undefined
     let hideTimer: ReturnType<typeof setTimeout> | undefined
     let es: EventSource | undefined
@@ -420,25 +462,37 @@ export const api = {
     }
     const connect = () => {
       if (closed || paused) return
-      const cur = new EventSource(`${ws(id)}/events`)
+      const eventsUrl = lastSeq !== undefined ? `${ws(id)}/events?since=${encodeURIComponent(String(lastSeq))}` : `${ws(id)}/events`
+      const cur = new EventSource(eventsUrl)
       es = cur
       startedAt = Date.now()
       postPool({ type: "claim", tabId, startedAt, focused: isFocused() })
       cur.onopen = () => {
         if (closed || paused || es !== cur) return
+        reconnectAttempt = 0
         onState(true)
         if (needsResume) {
           needsResume = false
           onResume?.()
         }
       }
-      cur.onmessage = (m) => { if (!closed && !paused && es === cur) on(JSON.parse(m.data) as GatewayEvent) }
+      cur.onmessage = (m) => {
+        if (closed || paused || es !== cur) return
+        const ev = JSON.parse(m.data) as GatewayEvent
+        if (typeof ev?.seq === "number" && Number.isFinite(ev.seq)) {
+          lastSeq = lastSeq === undefined ? ev.seq : Math.max(lastSeq, ev.seq)
+        }
+        on(ev)
+      }
       cur.onerror = () => {
         if (closed || paused || es !== cur) return
         onState(false)
         if (cur.readyState === EventSource.CLOSED && !timer) {
           cur.close()
-          timer = setTimeout(() => { timer = undefined; connect() }, 1500)
+          const baseDelay = BACKOFF_MS[Math.min(reconnectAttempt, BACKOFF_MS.length - 1)]!
+          reconnectAttempt++
+          const jitter = Math.round(baseDelay * (0.8 + Math.random() * 0.4))
+          timer = setTimeout(() => { timer = undefined; connect() }, jitter)
         }
       }
     }
