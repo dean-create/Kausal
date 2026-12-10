@@ -5,6 +5,9 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { unzipSync } from "fflate"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.join(tmpdir(), "ks-del-")); const outside = mkdtempSync(path.join(tmpdir(), "ks-del-out-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake-key"; process.env.KILLSTATA_REPRO_TIMEOUT_MS = "60000"
 const sse = (...c: any[]) => c.map((x) => `data: ${x === "[DONE]" ? x : JSON.stringify(x)}\n\n`).join("")
@@ -160,3 +163,4 @@ describe("冻结副本与复现包", () => {
     expect(created.reproduction.status).toBe("not_requested")
   }, 120000)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

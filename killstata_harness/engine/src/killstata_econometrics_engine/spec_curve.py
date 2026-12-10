@@ -14,6 +14,8 @@ import time
 from typing import Any
 
 from .errors import EngineError
+from .parallel_fork import run_parallel_readonly
+from .progress import emit_progress
 
 MAX_ALLOWED_SPECS = 64
 ALLOWED_ESTIMATORS = frozenset({"feols", "ols"})
@@ -310,9 +312,11 @@ def run_spec_curve(
         read_kwargs["sheet"] = sheet
     base_df = read_table(path, **read_kwargs)
 
-    points: list[dict[str, Any]] = []
-    combos = list(itertools.product(fe_list, cl_list, w_list, sub_list, est_list))
-    for idx, (fe, cluster, winsor, subsample, estimator) in enumerate(combos, start=1):
+    combos = list(enumerate(itertools.product(fe_list, cl_list, w_list, sub_list, est_list), start=1))
+    started_at = time.monotonic()
+
+    def _eval_combo(entry: tuple[int, tuple[list[str], str | None, float, dict[str, Any] | None, str]]) -> dict[str, Any]:
+        idx, (fe, cluster, winsor, subsample, estimator) = entry
         dims: dict[str, Any] = {
             "fe": list(fe),
             "cluster": cluster,
@@ -320,7 +324,6 @@ def run_spec_curve(
             "subsample": subsample["label"] if subsample is not None else None,
             "estimator": estimator,
         }
-        is_baseline = idx == 1
         point: dict[str, Any] = {
             "id": f"spec_{idx:02d}",
             "label": _build_spec_label(dims),
@@ -331,7 +334,7 @@ def run_spec_curve(
             "pValue": None,
             "nobs": None,
             "r2": None,
-            "isBaseline": is_baseline,
+            "isBaseline": idx == 1,
             "dimensions": dims,
             "status": "ok",
         }
@@ -351,7 +354,16 @@ def run_spec_curve(
         except Exception as exc:
             point["status"] = "failed"
             point["error"] = f"{type(exc).__name__}: {str(exc)[:240]}"
-        points.append(point)
+        return point
+
+    # 单个规格耗时较短且依赖原生数值库：macOS 避免多线程 BLAS fork 崩溃/倒挂，Linux 仅在批量规格 >= 8 时并行。
+    use_workers = None if (sys.platform != "darwin" and len(combos) >= 8) else 1
+    points = run_parallel_readonly(
+        combos,
+        _eval_combo,
+        max_workers=use_workers,
+        on_progress=lambda done, n: emit_progress("spec_curve", f"规格曲线估计 ({done}/{n})", done, n, started_at=started_at),
+    )
 
     # 按 estimate 升序排列，失败规格排在末尾
     points.sort(key=lambda p: (p["estimate"] is None, p["estimate"] if p["estimate"] is not None else 0.0, p["id"]))

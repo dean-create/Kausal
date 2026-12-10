@@ -30,7 +30,7 @@ test("new thread explicitly chooses legacy history while original permissions, i
   const params = f.calls[0]!.params
   expect(params.historyMode).toBe("legacy"); expect(params.permissions).toBe("research"); expect(params.approvalPolicy).toBe("on-request"); expect(params.cwd).toBe(f.worker.paths.outputs)
   expect(typeof params.baseInstructions).toBe("string"); expect(typeof params.developerInstructions).toBe("string")
-  expect(params.dynamicTools.map((tool: any) => tool.name)).toEqual(["research_deliver", "research_spec"])
+  expect(params.dynamicTools.map((tool: any) => tool.name)).toEqual(["research_deliver", "research_spec", "research_preflight", "research_spec_curve"])
   expect(Object.keys(params).sort()).toEqual(["approvalPolicy", "baseInstructions", "cwd", "developerInstructions", "dynamicTools", "historyMode", "permissions"])
 })
 

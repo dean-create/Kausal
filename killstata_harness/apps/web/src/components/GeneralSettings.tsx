@@ -2,6 +2,7 @@ import { ArrowLeft, Check, ChevronDown, ChevronRight, Globe, Keyboard, Minus, Mo
 import { useEffect, useState } from "react"
 import type { DefaultApprovalPolicy } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
+import { requestDesktopNotifyPermission } from "../lib/turn-notify"
 import {
   DEFAULT_SHORTCUTS,
   FONT_MAX,
@@ -337,6 +338,7 @@ export function GeneralSettings() {
   const fontSize = usePrefs((p) => p.fontSize)
   const steps = usePrefs((p) => p.steps)
   const busySend = usePrefs((p) => p.busySend)
+  const desktopNotify = usePrefs((p) => p.desktopNotify)
   const shortcuts = usePrefs((p) => p.shortcuts)
   const version = useStore((s) => s.health?.version)
   const readOnly = useStore((s) => s.readOnlyDemo) || isDemoReadOnly()
@@ -526,6 +528,25 @@ export function GeneralSettings() {
           options={APPROVAL_POLICY_OPTIONS.map((o) => ({ value: o.id, label: tr(lang, o.zh, o.en) }))}
           onChange={(v) => void handleApprovalChange(v)}
         />
+      </Row>
+
+      <Row
+        title={tr(lang, "桌面提醒", "Desktop notifications")}
+        desc={tr(lang, "切离窗口时，在等待确认或研究完成后提醒。", "Notify when awaiting input or finished while away.")}
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-checked={desktopNotify}
+          aria-label={tr(lang, "桌面提醒", "Desktop notifications")}
+          onClick={() => {
+            if (desktopNotify) { setPrefs({ desktopNotify: false }); return }
+            void requestDesktopNotifyPermission().then((perm) => setPrefs({ desktopNotify: perm === "granted" || perm === "default" }))
+          }}
+          className={`inline-flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors ${desktopNotify ? "border-accent bg-accent" : "border-line bg-sunk"}`}
+        >
+          <span className={`size-5 rounded-full bg-card shadow-card transition-transform ${desktopNotify ? "translate-x-5" : "translate-x-0"}`} />
+        </button>
       </Row>
 
       <div className="pt-4 text-xs text-mute">

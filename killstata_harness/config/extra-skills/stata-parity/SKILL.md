@@ -17,15 +17,27 @@ description: "Python（pyfixest / statspai）与本机 Stata 跨栈对账规范�
 | 断点回归 | `rdrobust y x, c(0) p(1) kernel(triangular)` | `rdrobust.rdrobust(y, x, c=0, p=1, kernel="triangular")` | 核对带宽 `h`/`b`、有效左右样本量与常规/稳健偏差校正 SE |
 | 高维 FE 泊松 | `ppmlhdfe y x c1, absorb(id year) vce(cluster id)` | `pf.fepois("y ~ x + c1 \| id + year", df, vcov={"CRV1": "id"}, fixef_rm="singleton")` | 核对分离观测（separated observations）剔除后样本量 `N` |
 
-## 2. 跨栈对账核查清单
+## 2. Stata 18 ↔ Python 五类数值差异归因框架
 
-1. **样本筛选与缺失值对齐**：先对比两边最终回归样本量 `N`、聚类数 `G` 与被剔除单例数；若 `N` 不一致，先排查字符串缺失、类型转换、日期/面板键编码与 `reghdfe`/`ppmlhdfe` 自动剔除项，再比系数。
+当跨栈对账出现差异时，**严禁简单归咎为“算错了”**，须按以下 5 类顺序逐一排查与定性：
+
+| 差异类别 | 典型表现 | 正确对账与处置方法 |
+|---|---|---|
+| **① 默认统计口径差** | 点估计几乎一致，但 SE、p 值或 `N` 存在系统性微差 | 核对 HC0 vs HC1、`small` 小样本自由度（`k_fixef="nonnested"` / `dfk`）、单/双侧 p 值加倍、频率权重（`fweight`）有效 `N` 计法、核带宽边界与平稳性约束 |
+| **② 数值优化局部最优** | `synth`、`arima`、`garch`、`interactive_fe`、有限混合模型系数略异 | 两端改用多组初值与更严收敛容差，并**同时对比目标函数值 / 对数似然值**（谁的对数似然更高，谁更接近全局最优） |
+| **③ 解不唯一或数值病态** | 分位数回归（`qreg` 多重解）、合成控制权重、近似共线、完全分离（`logit`/`ppml`） | 改比可识别量（目标函数值 / check-loss / 拟合值 / 处理前 RMSPE），而非逐项硬比权重向量 |
+| **④ 蒙特卡洛抽样波动** | 置换检验、`wild_cluster_bootstrap`、自助法置信区间 | 固定随机种子并提高重复次数（≥999）；两端之差在 `3 × 蒙特卡洛标准误` 内判定一致 |
+| **⑤ 第三方库已知实现缺陷** | `statspai==1.47.0` 中 `clogit`/`ologit`/`ivprobit`/`truncreg`/`nbreg`/`tobit`/`garch`/`panel_fgls`/`panel` FD/`xtabond`/`gee` 等 | 遵循 `research_inspect(action="methods")` 返回的 `caveats` 提醒，优先切换至 `pyfixest` / `linearmodels` / `statsmodels` / Kausal 自研 SDK，并在对账表中如实标注 |
+
+## 3. 跨栈对账核查清单
+
+1. **样本筛选与缺失值对齐**：先对比两边最终回归样本量 `N`、聚类数 `G` 与被剔除单例/分离观测数；若 `N` 不一致，先排查字符串缺失、类型转换、日期/面板键编码、`fweight` 计数口径与 `reghdfe`/`ppmlhdfe` 自动剔除项，再比系数。
 2. **点估计与标准误容差区分**：
-   - 点估计（OLS/2SLS/FE/PPML）：在同样本、同公式下应达到数值级一致（通常 `|Δβ| < 1e-6`）。
+   - 点估计（OLS/2SLS/FE/PPML）：在同样本、同公式下应达到数值级一致（通常 `|Δβ| < 1e-6`，`.dta` 浮点存储精度约 `1e-4`）。
    - 标准误：重点核查小样本校正口径差异——`reghdfe` 默认 `k_fixef="nonnested"` + `G/(G-1)`；`xtreg, fe vce(cluster id)` 默认带 `dfk`；`pyfixest` 需显式传 `ssc=pf.ssc(k_adj=True, k_fixef="nonnested", G_adj=True, G_df="min")` 与之对齐。
-3. **跨栈差异如实披露**：若因算法收敛容差、迭代初始值或小样本自由度定义造成细微差异，须在对比表中并列给出 Python 与 Stata 各自的点估计、SE、`N` 与 `G`，并明确写出差异来源。
+3. **跨栈差异如实披露**：若因算法收敛容差、迭代初始值或小样本自由度定义造成细微差异，须在对比表中并列给出 Python 与 Stata 各自的点估计、SE、`N`、`G` 与目标函数/对数似然值，并明确写出差异来源。
 
-## 3. Opt-in 执行与报错诊断纪律
+## 4. Opt-in 执行与报错诊断纪律
 
 - **按需调用**：仅当用户明确要求运行 Stata 或跨栈核对时调用 `stata_*` 工具；不因普通探索任务擅自切到 Stata。
 - **报错如实诊断**：当 Stata 返回错误（如缺少外部 ado 包 `r(199)`、语法/变量不存在 `r(111)`、不收敛或内存限制）时，必须依据工具返回的 `error.kind` 与 `suggestions` 向用户如实说明原因与可行方案，**严禁静默替换估计量、删改控制变量或改变样本范围以绕过报错**。

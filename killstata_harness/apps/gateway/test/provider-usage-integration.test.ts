@@ -4,6 +4,9 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import path from "node:path"
 import type { ThreadUsageSnapshot } from "../../../packages/contract/src"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const root = path.resolve(import.meta.dir, "../../.."), data = mkdtempSync(path.join(root, ".cache/provider-usage-integration-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "synthetic-provider-usage"
 type Reply = { input?: number; output?: number; cache?: number; reasoning?: number; delay?: number }
@@ -98,3 +101,4 @@ test("缺thread时只标观察覆盖不完整，不分摊消费；缺口后的�
   const fresh = await create(); await turn(fresh.ws, fresh.tid, { input: 6, output: 2 })
   expect((await snapshot(fresh.ws, fresh.tid)).consumption).toMatchObject({ source: "provider_reported", complete: true, cumulative: { total: 8 } })
 }, 90000)
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

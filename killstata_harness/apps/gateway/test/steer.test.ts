@@ -4,6 +4,9 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.join(tmpdir(), "ks-steer-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake"
 const sse = (...c: any[]) => c.map((x) => `data: ${x === "[DONE]" ? x : JSON.stringify(x)}\n\n`).join("")
@@ -72,3 +75,4 @@ describe("H3 运行中补充", () => {
     expect((await waitFor((e) => e.type === "turn.completed", from)).status).toBe("completed")
   }, 120000)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

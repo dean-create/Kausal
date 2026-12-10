@@ -17,6 +17,9 @@ import { confirmMainSpec, parseMainSpec } from "../src/ledger"
 import { prepareDataChangePreview } from "../src/data-changes"
 import { runManagedExecution } from "../src/managed-run"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const harness = paths.harnessRoot
 afterEach(() => { paths.harnessRoot = harness })
 const hash = (raw: Buffer | Uint8Array) => createHash("sha256").update(raw).digest("hex")
@@ -319,3 +322,4 @@ test("v3脚本复现透传外部PYTHONPATH扩展依赖、保持code/src优先并
     else process.env.KILLSTATA_DATA_DIR = previousData
   }
 }, 60_000)
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

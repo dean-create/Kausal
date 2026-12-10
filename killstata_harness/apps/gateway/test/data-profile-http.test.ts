@@ -4,6 +4,9 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const ROOT = path.resolve(import.meta.dir, "../../.."), data = mkdtempSync(path.join(ROOT, ".cache/data-profile-http-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "synthetic-profile-key"
 let upstreamRequests = 0
@@ -144,3 +147,4 @@ test("旧exec未返且新job失败时workspace仍409，源删除后迟到完成�
   } finally { Object.defineProperty(WorkspaceWorker.prototype, "profileDataInput", descriptor!); release?.() }
   expect(upstreamRequests).toBe(0)
 }, 120000)
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

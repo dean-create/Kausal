@@ -102,7 +102,7 @@ describe("回合与交互", () => {
     expect(req.interaction.kind).toBe("question")
     expect((await api(`/api/workspaces/${ws}/state`).then((r) => r.json())).pending).toHaveLength(1)
     const url = `/api/workspaces/${ws}/interactions/${req.interaction.id}`
-    expect((await post(url, { kind: "decision", approve: true })).status).toBe(409) // 错误类型
+    expect((await post(url, { kind: "decision", approve: true })).status).toBe(400) // 错误类型（answer_invalid）
     expect((await post(url, { kind: "answers", answers: { q1: ["地区"] } })).status).toBe(200)
     expect((await post(url, { kind: "answers", answers: { q1: ["省份"] } })).status).toBe(409)
     await waitFor((e) => e.type === "turn.completed" && events.indexOf(e) >= from)
@@ -124,6 +124,8 @@ describe("回合与交互", () => {
   }, 60000)
 
   test("执行审批：拒绝后命令不执行，回答发回原请求", async () => {
+    const { readDefaultApprovalPolicy } = await import("../src/approval-policy")
+    expect(readDefaultApprovalPolicy()).toBe("auto")
     const marker = path.join(data, "workspaces", ws, "outputs", "approved.txt")
     script = [call("exec_command", { cmd: `touch ${marker}`, sandbox_permissions: "require_escalated", justification: "需要提权", yield_time_ms: 1000 }), say("已停止")]
     const { from } = await turn("提权")

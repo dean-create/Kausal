@@ -8,7 +8,7 @@
 
 **简体中文** · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.2.7-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.8-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20.dmg-111827?style=flat-square&logo=apple)](https://github.com/dean-create/Kausal/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-x64%20Offline%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
@@ -46,7 +46,7 @@
 
 | 特性 | 说明 |
 | --- | --- |
-| **本地优先，原始数据只读** | 所有数据与计算留在本机；原始输入文件只读保护，绝不篡改源数据；BYOK 自带模型密钥，直连 23 家主流模型服务商或本地 Ollama，零中转。 |
+| **本地优先，原始数据只读** | 所有数据与计算留在本机；原始输入文件只读保护，绝不篡改源数据；BYOK 自带模型密钥，直连 26 家主流模型服务商或本地 Ollama，零中转。 |
 | **专业计量引擎底座** | 内置隔离的 Python 3.12 科学计算与计量环境（`pyfixest`、`linearmodels`、`statsmodels`、`statspai`、`duckdb` 等），覆盖面板固定效应、现代交错 DID、IV/2SLS、RDD、PSM、合成控制、空间计量等 1,000+ 实证方法。 |
 | **可审计、可逐字节重放复现** | 干净目录无网重跑校验、跨表合并样本血缘追踪（`sample_flow.json`）、L1/L2/L3 可信度定级、一键打包可携带复现包 `package.zip` 与静态伴随 Stata `.do` 参考脚本。 |
 | **一键顶刊论文表图** | 直接导出 Word（`.docx`）、LaTeX（`.tex`）、Markdown、Excel 论文三线表与高清系数图，内置《经济研究》《管理世界》、AER、QJE、JPE 排版预设与论文证据矩阵。 |
@@ -109,7 +109,7 @@ bun run start          # 启动本机工作台，在网页「设置 → 模型�
 浏览器（React + KaTeX + 4 标签研究画布）
    │  HTTP / SSE（本机回环 127.0.0.1 + 一次性令牌会话认证）
    ▼
-Gateway（apps/gateway）──▶ codex app-server（JSON-RPC）──▶ Model Adapter ──▶ 23 家模型服务商 / Ollama
+Gateway（apps/gateway）──▶ codex app-server（JSON-RPC）──▶ Model Adapter ──▶ 26 家模型服务商 / Ollama
    │
    └─▶ Python 3.12 计量引擎（原始数据只读 · 干净目录字节重放 · 9 格式表图导出）
 ```
@@ -119,7 +119,7 @@ Gateway（apps/gateway）──▶ codex app-server（JSON-RPC）──▶ Model
 ## 数据格式与模型支持
 
 - **数据与参考格式**：`.csv`（自动编码检测与切换）、`.xlsx` / `.xls`、`.dta`（含 Stata 变量/值标签）、`.sav` / `.zsav`、`.parquet`（DuckDB 大表只读查询）、以及 `.pdf` / `.docx` 研究参考锚点。
-- **模型接入（BYOK）**：内置支持 DeepSeek、OpenAI、Anthropic、Google Gemini、OpenRouter、阿里云百炼、火山方舟、智谱、月之暗面、硅基流动、魔搭社区、超算互联网、Ollama 等 23 家服务商，并支持自定义 OpenAI / Anthropic 兼容端点。
+- **模型接入（BYOK）**：内置支持 DeepSeek、Agnes AI、OpenAI、Anthropic、Google Gemini、OpenRouter、阿里云百炼、火山方舟、智谱、月之暗面、硅基流动、魔搭社区、超算互联网、Ollama 等 26 家服务商，并支持自定义 OpenAI / Anthropic 兼容端点。
 
 ## 重要说明
 

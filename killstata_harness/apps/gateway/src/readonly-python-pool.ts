@@ -16,6 +16,18 @@ export type ReadonlyWorkerOp =
   | "audit_and_scan"
   | "report_export"
   | "ping"
+  | "script_preflight"
+  | "assess_l2"
+  | "assess_l3"
+  | "spec_curve"
+  | "explore_exec"
+  | "plot_export_pdf"
+  | "live_manuscript_export"
+  | "live_manuscript_refresh"
+  | "stata_migrate_analyze"
+  | "stata_migrate_compare"
+  | "pdf_replication_extract"
+  | "pdf_replication_compare"
 
 export type TablesPreviewPoolArgs = {
   file: string
@@ -135,7 +147,7 @@ export class ReadonlyPythonPool {
       try {
         proc = spawn(pythonBin, ["-P", "-m", "killstata_econometrics_engine.readonly_worker"], {
           stdio: ["pipe", "pipe", "ignore"],
-          env: { ...baseEnv, PYTHONPATH: pythonPath },
+          env: { ...baseEnv, PYTHONPATH: pythonPath, PYTHONHASHSEED: baseEnv.PYTHONHASHSEED ?? "0" },
         })
       } catch {
         finish(false)
@@ -259,6 +271,21 @@ export class ReadonlyPythonPool {
         resolve(null)
       }
     })
+  }
+
+  /** 按强类型 op 名称发送一次只读 worker 调用。 */
+  async callOp(
+    op: ReadonlyWorkerOp,
+    args: Record<string, unknown> = {},
+    options?: { cwd?: string; env?: Record<string, string>; timeoutMs?: number },
+  ): Promise<ReadonlyWorkerResponse | null> {
+    return this.call({ op, args, ...options })
+  }
+
+  /** 轻量 ping 探测并触发 Zygote 预热。 */
+  async ping(timeoutMs = 5_000): Promise<boolean> {
+    const res = await this.call({ op: "ping", args: {}, timeoutMs })
+    return res !== null && res.ok
   }
 
   /** 转发宽表行列分页参数给常驻 readonly_worker 的 tables_preview。 */

@@ -4,6 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.join(tmpdir(), "ks-out-")); process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake-key"
 const { appendOutcome, readOutcomes, harnessVersion } = await import("../src/outcomes")
 afterAll(() => rmSync(data, { recursive: true, force: true }))
@@ -50,3 +53,4 @@ describe("可进化层版本", () => {
     expect(() => harnessVersion(path.join(data, "不存在"))).not.toThrow(); expect(harnessVersion().version).toMatch(/^[0-9a-f]{12}$/)
   })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

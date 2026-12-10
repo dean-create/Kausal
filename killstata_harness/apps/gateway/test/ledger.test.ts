@@ -11,6 +11,9 @@ import { actualCalls, policyDirectory, policyExec } from "./fixtures/policy-v2"
 import * as repro from "../src/repro"
 import * as runtime from "../src/env"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const metadata = spyOn(repro, "environmentInfo").mockImplementation(() => ({ harnessVersion: harnessVersion().version, fixture: "metadata-only" }))
 const pythonRoots = spyOn(runtime, "pythonReadRoots").mockImplementation((python = paths.python) => [path.dirname(path.dirname(python))])
 const data = policyDirectory("ledger")
@@ -443,7 +446,7 @@ describe("引擎记账：谁做的决定由 Gateway 判定", () => {
     const raw = readFileSync(path.join(mathRoot, "decisions/ledger/decisions.jsonl"), "utf8")
     const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'"
     script = [tool("exec_command", { cmd: "mkdir -p ledger && printf %s " + quote(raw) + " > ledger/decisions.jsonl", yield_time_ms: 3000 }), say("好")]
-    const t = await turn("请剔除金融业样本，其他你看着办")
+    await turn("请剔除金融业样本，其他你看着办")
     await waitFor(() => events.filter((e) => e.type === "decision.recorded" && e.decision.kind !== "main_spec").length >= 4)
     const led = ((await (await call("GET", `/api/workspaces/${ws}/state`)).json()) as any).ledger[thread] as any[]
     const by = (c: string) => led.find((x) => x.content === c)
@@ -461,3 +464,4 @@ describe("引擎记账：谁做的决定由 Gateway 判定", () => {
     expect(readFileSync(path.join(wsDir(), "ledger", `${thread}.json`), "utf8")).toBe(before)
   }, 120000)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

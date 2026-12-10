@@ -4,6 +4,9 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const originalEnv = new Map<string, string | undefined>()
 for (const k of ["KILLSTATA_DATA_DIR", "UPSTREAM_BASE_URL", "DEEPSEEK_API_KEY", "KILLSTATA_GATE"] as const) {
   originalEnv.set(k, process.env[k])
@@ -208,3 +211,4 @@ test("Anthropic 协议思考完成后，GET /threads/:tid 仍保留 reasoning �
   expect(JSON.stringify(reasonings)).toContain("Anthropic 推理第一行")
   expect(JSON.stringify(reasonings)).toContain("Anthropic 第二行")
 }, 60_000)
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

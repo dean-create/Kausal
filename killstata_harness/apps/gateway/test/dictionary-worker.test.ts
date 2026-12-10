@@ -24,7 +24,7 @@ test("只有已连接的普通Web线程注册字典工具，CLI与probe保原池
     const f = fixture(callback, probe); await f.worker.createThread()
     const tools = f.calls.find(c => c.method === "thread/start")!.params.dynamicTools.map((t: any) => t.name)
     expect(tools.includes("research_dictionary")).toBe(expected)
-    expect(tools).toHaveLength(probe ? 0 : expected ? 3 : 2)
+    expect(tools).toHaveLength(probe ? 0 : expected ? 5 : 4)
   }
 })
 

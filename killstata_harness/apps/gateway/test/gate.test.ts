@@ -1,12 +1,15 @@
 // H2：交付闸门。规则单测 + 真实 Codex（Stop Hook）+ 真实 Gateway + 可控假模型。
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { gateDir } from "../src/gate"
 import { looksLikeRegressionResult } from "../src/gate-rule"
 import { workspacePaths } from "../src/workspaces"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 describe("闸门规则（保守）", () => {
   const T = "| 变量 | 系数 | 标准误 |\n|---|---:|---:|\n| x | 0.123 | 0.045 |"
   test("含系数/标准误列且有数字行的表格 → 触发", () => { expect(looksLikeRegressionResult("结果如下\n\n" + T)).toBe(true) })
@@ -133,3 +136,4 @@ describe("H2 Hook 异常、超时与不可用时回合仍正常结束", () => {
     })
   }, 120000)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

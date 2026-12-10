@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { CONTEXT_WINDOW_PRESETS, type ContextWindowPreset, type ModelDeclaration, type ModelProtocol, type ProviderCategory, type ReasoningEffort } from "../../../../packages/contract/src"
 import { api, type ProviderView, type SettingsView, type TestResult } from "../api"
 import { tr, useLang } from "../prefs"
-import { refreshHealth } from "../store"
+import { clearSettingsFocusProvider, refreshHealth, useStore } from "../store"
+import { AgnesFreeGuideBanner } from "./FreeTrialGuide"
 import { curatedProviderOrder, isCuratedProvider, ProviderBadge, ProviderLogo } from "./ProviderLogos"
 import { InlineAddProviderPanel, InlineProviderEditor } from "./ProvidersSettings"
 
@@ -238,6 +239,35 @@ export function ModelsTab({ view, notice, onUpdate }: {
   const [openModelGroups, setOpenModelGroups] = useState<Record<string, boolean>>({})
   const [modelQueries, setModelQueries] = useState<Record<string, string>>({})
   const [manualOpen, setManualOpen] = useState(false)
+  const [freeGuideDismissed, setFreeGuideDismissed] = useState(false)
+  const focusProviderId = useStore((s) => s.settingsFocusProviderId)
+
+  useEffect(() => {
+    if (!focusProviderId) return
+    const target = view.providers.find((p) => p.id === focusProviderId)
+    if (target) {
+      setQuery("")
+      setCategory("all")
+      setAddOpen(false)
+      setMoreOpen(true)
+      setExpandedId(target.id)
+      setEditingUnconfiguredId(target.configured ? null : target.id)
+      setAutoFocusId(target.id)
+    }
+    clearSettingsFocusProvider()
+  }, [focusProviderId, view.providers])
+
+  const focusAgnes = () => {
+    const target = view.providers.find((p) => p.id === "agnes")
+    if (!target) return
+    setQuery("")
+    setCategory("all")
+    setAddOpen(false)
+    setMoreOpen(true)
+    setExpandedId(target.id)
+    setEditingUnconfiguredId(target.configured ? null : target.id)
+    setAutoFocusId(target.id)
+  }
 
   const connected = useMemo(
     () => view.providers.filter((p) => p.configured).sort((a, b) => (a.id === view.provider ? -1 : b.id === view.provider ? 1 : curatedProviderOrder(a.id) - curatedProviderOrder(b.id))),
@@ -550,6 +580,10 @@ export function ModelsTab({ view, notice, onUpdate }: {
           <CircleAlert size={14} aria-hidden className="mt-0.5 shrink-0" />
           <span className="min-w-0 break-words [overflow-wrap:anywhere]">{view.credentialsError}</span>
         </div>
+      ) : null}
+
+      {connected.length === 0 && !freeGuideDismissed && view.providers.some((p) => p.id === "agnes") ? (
+        <AgnesFreeGuideBanner onGoConfigure={focusAgnes} onDismiss={() => setFreeGuideDismissed(true)} />
       ) : null}
 
       {addOpen ? (

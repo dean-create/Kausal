@@ -7,6 +7,9 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.join(tmpdir(), "ks-inr-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake-key"; process.env.KILLSTATA_REPRO_TIMEOUT_MS = "60000"
 const sse = (...c: any[]) => c.map((x) => `data: ${x === "[DONE]" ? x : JSON.stringify(x)}\n\n`).join("")
@@ -146,3 +149,4 @@ open("result.csv", "w").write(df.to_csv(index=False) + f"bytes,{len(raw)}\\n")
     expect(Object.keys(body.rows[0])).toEqual(["c5", "c6", "c7", "c8"])
   }, 60000)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

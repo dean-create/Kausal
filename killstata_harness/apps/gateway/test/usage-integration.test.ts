@@ -4,6 +4,9 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import path from "node:path"
 import type { ThreadUsageSnapshot } from "../../../packages/contract/src"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const root = path.resolve(import.meta.dir, "../../.."), data = mkdtempSync(path.join(root, ".cache/usage-integration-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "synthetic-usage-integration"
 const delta = (value: any, finish: string | null = null, usage?: any) => ({ choices: [{ index: 0, delta: value, finish_reason: finish }], ...(usage ? { usage } : {}) })
@@ -81,3 +84,4 @@ test("Gateway重建后state恢复已结束快照；Health限额不泄露密钥",
   expect(health.turnLimits).toMatchObject({ schema: "killstata_turn_limits", version: 1, commands: 120 })
   expect(JSON.stringify(health)).not.toContain("synthetic-usage-integration")
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

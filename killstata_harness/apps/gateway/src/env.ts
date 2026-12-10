@@ -68,19 +68,20 @@ export function chromePath(): string | undefined {
   return undefined
 }
 
-let cache: { python: string; roots: string[] } | undefined
+let cache: { python: string; uvDir: string; roots: string[] } | undefined
 /** 沙箱需要只读访问的 Python 目录：venv 本体与解释器所在的基础安装目录。 */
 export function pythonReadRoots(python = pythonBin()): string[] {
-  if (cache?.python === python) return cache.roots
+  const uvDir = uvPythonDir()
+  if (cache?.python === python && cache.uvDir === uvDir) return cache.roots
   const roots = new Set<string>()
   const venv = path.dirname(path.dirname(python))
   if (existsSync(venv)) roots.add(realpathSync(venv))
   // uv 管理的解释器通过符号链接目录引用，沙箱按未解析路径放行，所以整个安装目录都要列入。
-  if (existsSync(uvPythonDir())) roots.add(uvPythonDir())
+  if (existsSync(uvDir)) roots.add(uvDir)
   try {
     const base = execFileSync(python, ["-I", "-c", "import sys;print(sys.base_prefix)"], { encoding: "utf8", timeout: 20000 }).trim()
     if (base && existsSync(base)) roots.add(realpathSync(base))
   } catch { /* 解释器不可用时由 doctor 报告 */ }
-  cache = { python, roots: [...roots] }
+  cache = { python, uvDir, roots: [...roots] }
   return cache.roots
 }

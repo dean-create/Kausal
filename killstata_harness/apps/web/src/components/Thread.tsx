@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, BarChart3, FileSpreadsheet, GitCompare, Settings, Sparkles } from "lucide-react"
+import { ArrowDown, BarChart3, FileSpreadsheet, GitCompare, KeyRound, Settings, Sparkles } from "lucide-react"
 import type { SavedResult, TurnTelemetry } from "../../../../packages/contract/src"
 import { api } from "../api"
 import { WEB_BASE_URL } from "../demo-format"
 import { tr, useLang } from "../prefs"
 import { composerDraftKey, dismissNotice, ensureZeroStateWorkspace, newThread, openCanvas, openSettingsTab, refreshFiles, refreshHealth, retryLast, setDraft, triggerModelPicker, upload, useStore, type Decision } from "../store"
 import { Composer } from "./Composer"
+import { AgnesFreeGuideModal } from "./FreeTrialGuide"
 import { ResearchModeChip, WorkspaceChip } from "./HomeChips"
 import { Logo } from "./Logo"
 import { InteractionCard } from "./Interaction"
@@ -80,6 +81,7 @@ function Empty() {
   const uploading = useStore((s) => s.uploading)
   const [sampleBusy, setSampleBusy] = useState(false)
   const [sampleErr, setSampleErr] = useState<string>()
+  const [freeGuideOpen, setFreeGuideOpen] = useState(false)
   const loadSample = async () => {
     if (sampleBusy) return
     setSampleBusy(true); setSampleErr(undefined)
@@ -125,9 +127,14 @@ function Empty() {
         {sampleErr ? <p role="alert" className="mt-2 text-center text-xs text-danger">{sampleErr}</p> : null}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           {!readOnly && health && !health.modelConfigured ? (
-            <button onClick={() => openSettingsTab("model")} className="inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn-soft px-3 py-1.5 text-xs font-medium text-warn transition-all duration-100 ease-out hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100">
-              <Settings size={13} aria-hidden /><span>{tr(lang, "配置模型密钥", "Configure model key")}</span>
-            </button>
+            <>
+              <button onClick={() => openSettingsTab("model")} className="inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn-soft px-3 py-1.5 text-xs font-medium text-warn transition-all duration-100 ease-out hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100">
+                <Settings size={13} aria-hidden /><span>{tr(lang, "配置模型密钥", "Configure model key")}</span>
+              </button>
+              <button type="button" onClick={() => setFreeGuideOpen(true)} className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent transition-all duration-100 ease-out hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100">
+                <KeyRound size={13} aria-hidden /><span>{tr(lang, "免费试用", "Free trial")}</span>
+              </button>
+            </>
           ) : null}
           {EXAMPLES.map((e) => {
             const label = tr(lang, e.title, e.titleEn)
@@ -143,6 +150,14 @@ function Empty() {
           </button>
         </div>
       </div>
+      <AgnesFreeGuideModal
+        open={freeGuideOpen && !readOnly && !!health && !health.modelConfigured}
+        onClose={() => setFreeGuideOpen(false)}
+        onGoConfigure={() => {
+          setFreeGuideOpen(false)
+          openSettingsTab("model", "agnes")
+        }}
+      />
     </div>
   )
 }

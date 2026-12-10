@@ -36,10 +36,27 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes("node_modules")) return undefined
-          if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(id)) return "react-vendor"
-          if (/\/node_modules\/(?:katex|react-markdown|remark-|rehype-|unified|micromark|mdast-|hast-|unist-|vfile)/.test(id)) {
-            return "markdown-katex"
+          const normalized = id.replaceAll("\\", "/")
+          if (normalized.includes("/node_modules/")) {
+            if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(normalized)) return "react-vendor"
+            if (/\/node_modules\/(?:katex|react-markdown|remark-|rehype-|unified|micromark|mdast-|hast-|unist-|vfile)/.test(normalized)) {
+              return "markdown-katex"
+            }
+            if (/\/node_modules\/lucide-react\//.test(normalized)) return "icons-vendor"
+            return undefined
+          }
+          if (/\/packages\/contract\/src\//.test(normalized)) return "app-core"
+          if (/\/apps\/web\/src\/(?:store|api|prefs|usage|hygiene|focus|display|demo-format)\.ts$/.test(normalized)) {
+            return "app-core"
+          }
+          if (/\/apps\/web\/src\/components\/ProviderLogos\.tsx$/.test(normalized)) return "provider-logos"
+          if (/\/apps\/web\/src\/components\/(?:ProvidersSettings|ModelsSettings|FreeTrialGuide)\.tsx$/.test(normalized)) {
+            return "settings-models"
+          }
+          if (/\/apps\/web\/src\/components\/ModelChip\.tsx$/.test(normalized)) return "model-picker"
+          if (/\/apps\/web\/src\/(?:components\/Items\.tsx|math\.ts)$/.test(normalized)) return "message-items"
+          if (/\/apps\/web\/src\/components\/(?:Results|SpecCurvePanel|DataEditorAuditCard|ArFResultView)\.tsx$/.test(normalized)) {
+            return "results-view"
           }
           return undefined
         },

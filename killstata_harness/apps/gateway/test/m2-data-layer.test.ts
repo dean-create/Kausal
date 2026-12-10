@@ -4,6 +4,9 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, w
 import { spawnSync } from "node:child_process"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const ROOT = path.resolve(import.meta.dir, "../../..")
 mkdirSync(path.join(ROOT, ".cache"), { recursive: true })
 const data = mkdtempSync(path.join(ROOT, ".cache/m2-data-layer-"))
@@ -409,3 +412,4 @@ describe("M2 Gateway 契约、权限边界与引擎集成", () => {
     expect(assessed.ledger.checks.find((c) => c.name === "merge_evidence")).toMatchObject({ ok: false })
   }, 60_000)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

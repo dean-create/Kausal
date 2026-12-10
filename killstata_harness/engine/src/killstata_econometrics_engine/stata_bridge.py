@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-import argparse
 import base64
 import glob
 import importlib.util
-import json
 import os
 from pathlib import Path
 import platform
 import plistlib
 import re
 import shutil
-import sys
 import threading
 import time
 from typing import Any, Callable
@@ -36,7 +33,14 @@ from .external_bridge_core import (
     _is_within_dir as _core_is_within_dir,
     _now_epoch_ms,
     _to_canonical_posix as _core_to_canonical_posix,
-    resolve_workspace_file,
+    bridge_error,
+    build_lint_response,
+    guard_violation_to_dict,
+    read_dta_metadata_pyreadstat,
+    register_graph_artifact,
+    relative_posix_path,
+    run_probe_cli,
+    slice_log_artifact,
     to_posix_path,
     validate_tool_path,
 )
@@ -923,6 +927,8 @@ def _build_error_envelope(
 class StataBridge(WorkspaceBridgeBase):
     """Kausal 内置 Stata MCP 桥接层，封装安全护栏、执行、图表导出与产物分页。"""
 
+    _strip_quotes = staticmethod(_strip_stata_quotes)
+
     def __init__(
         self,
         *,
@@ -955,33 +961,15 @@ class StataBridge(WorkspaceBridgeBase):
             else os.environ.get(ENV_CUSTOM_STATA_PATH)
         )
 
-    def _resolve_allowed_file(self, raw_path: str, *, base_dir: str | None = None) -> tuple[Path | None, str | None]:
-        """校验路径合法且位于允许的工作区目录内。返回 ``(resolved_path, error_message)``。"""
-        effective_base = base_dir or self._default_working_dir()
-        return resolve_workspace_file(
-            raw_path,
-            effective_base=effective_base,
-            allowed_dirs=self._allowed_workspace_dirs(),
-            candidate_bases=self._candidate_bases(effective_base),
-            strip_quotes=_strip_stata_quotes,
-        )
-
     def _scan_command_policy(self, code: str) -> list[dict[str, Any]]:
         """调用 stata_code.core.policy.CommandPolicy(mode='enforce').scan(code)。"""
         enforce_command_policy()
         from stata_code.core.policy import CommandPolicy, DEFAULT_BLOCKED
 
         policy = CommandPolicy(mode="enforce", blocked=DEFAULT_BLOCKED)
-        violations = policy.scan(code)
         return [
-            {
-                "rule": "command-policy",
-                "command": v.command,
-                "line": v.line_number,
-                "line_text": v.line_text,
-                "reason": v.reason,
-            }
-            for v in violations
+            {"rule": "command-policy", "command": v.command, "line": v.line_number, "line_text": v.line_text, "reason": v.reason}
+            for v in policy.scan(code)
         ]
 
     def _scan_all_guards(
@@ -995,9 +983,7 @@ class StataBridge(WorkspaceBridgeBase):
     ) -> list[dict[str, Any]]:
         """同时执行 command policy 扫描、原始数据只读保护扫描与嵌套 do/run 文件扫描。"""
         visited = visited_do_files if visited_do_files is not None else set()
-        findings: list[dict[str, Any]] = []
-        findings.extend(self._scan_command_policy(code))
-
+        findings = self._scan_command_policy(code)
         ro_violations = scan_readonly_violations(
             code,
             protected_dirs=self._protected_dirs(),
@@ -1005,54 +991,28 @@ class StataBridge(WorkspaceBridgeBase):
             initial_loaded_protected=initial_loaded_protected,
             state_out=state_out,
         )
-        for v in ro_violations:
-            findings.append(
-                {
-                    "rule": v.rule,
-                    "command": v.command,
-                    "line": v.line_number,
-                    "line_text": v.line_text,
-                    "target_path": v.target_path,
-                    "reason": v.reason,
-                }
+        findings.extend(guard_violation_to_dict(v) for v in ro_violations)
+        includes = [
+            (lineno, stmt, do_target)
+            for lineno, stmt in _iter_logical_statements(code)
+            for do_target in _extract_do_targets(stmt)
+        ]
+        next_loaded = state_out.get("loaded_protected") if state_out is not None else initial_loaded_protected
+        findings.extend(
+            self._scan_nested_includes(
+                includes,
+                working_dir=working_dir,
+                outside_rule="do-path-outside-workspace",
+                command="do",
+                visited=visited,
+                scan_nested=lambda nested, seen: self._scan_all_guards(
+                    nested,
+                    working_dir=working_dir,
+                    visited_do_files=seen,
+                    initial_loaded_protected=next_loaded,
+                ),
             )
-
-        # 检查内联代码中的 do / run 语句
-        for lineno, stmt in _iter_logical_statements(code):
-            for do_target in _extract_do_targets(stmt):
-                resolved, err = self._resolve_allowed_file(do_target, base_dir=working_dir)
-                if err is not None:
-                    findings.append(
-                        {
-                            "rule": "do-path-outside-workspace",
-                            "command": "do",
-                            "line": lineno,
-                            "line_text": stmt,
-                            "target_path": do_target,
-                            "reason": err,
-                        }
-                    )
-                    continue
-                if resolved is not None and resolved.is_file():
-                    key = str(resolved)
-                    if key not in visited:
-                        visited.add(key)
-                        try:
-                            nested_code = resolved.read_text(encoding="utf-8", errors="replace")
-                            findings.extend(
-                                self._scan_all_guards(
-                                    nested_code,
-                                    working_dir=working_dir,
-                                    visited_do_files=visited,
-                                    initial_loaded_protected=(
-                                        state_out.get("loaded_protected")
-                                        if state_out is not None
-                                        else initial_loaded_protected
-                                    ),
-                                )
-                            )
-                        except OSError:
-                            pass
+        )
         return findings
 
     def _get_runner(self) -> Any:
@@ -1067,16 +1027,7 @@ class StataBridge(WorkspaceBridgeBase):
 
     def stata_info(self) -> dict[str, Any]:
         """纯只读探测本机 Stata 安装状态，不启动 Stata 主进程。"""
-        probe = self._probe_fn(self.custom_stata_path)
-        return {
-            **probe,
-            "policy": "enforce",
-            "workspace": {
-                "inputsConfigured": bool(self.workspace_inputs),
-                "outputsConfigured": bool(self.workspace_outputs),
-                "sourceConfigured": bool(self.workspace_source_dir),
-            },
-        }
+        return self._build_info_payload(self._probe_fn(self.custom_stata_path))
 
     # ── 工具 2: stata_inspect_data ────────────────────────────────────────
 
@@ -1088,48 +1039,26 @@ class StataBridge(WorkspaceBridgeBase):
         include_value_labels: bool = True,
     ) -> dict[str, Any]:
         """只读检查工作区内的 .dta 数据集元信息（变量、类型、标签、值标签），不启动 Stata。"""
-        resolved, err = self._resolve_allowed_file(path)
-        if err is not None:
-            return {
-                "ok": False,
-                "error": {
-                    "kind": "policy_blocked",
-                    "rc": POLICY_RC,
-                    "rc_label": "policy_blocked",
-                    "message": err,
-                    "suggestions": [
-                        {"action": "Specify a dataset path located inside the workspace inputs/outputs/source directory."}
-                    ],
-                },
-            }
+        resolved, err_resp = self._resolve_existing_file(
+            path,
+            outside_suggestion="Specify a dataset path located inside the workspace inputs/outputs/source directory.",
+            not_found_message=f"Dataset file not found: {path}",
+            not_found_suggestions=[{"action": "Check the filename under workspace inputs or outputs."}],
+        )
+        if err_resp is not None:
+            return err_resp
         assert resolved is not None
-        if not resolved.is_file():
-            return {
-                "ok": False,
-                "error": {
-                    "kind": "file_not_found",
-                    "rc": 601,
-                    "rc_label": "file_not_found",
-                    "message": f"Dataset file not found: {path}",
-                    "suggestions": [{"action": "Check the filename under workspace inputs or outputs."}],
-                },
-            }
 
         cap = max(1, min(int(max_vars), 1000))
-        suffix = resolved.suffix.lower()
-        if suffix != ".dta":
-            return {
-                "ok": False,
-                "error": {
-                    "kind": "invalid_request",
-                    "rc": INVALID_REQUEST_RC,
-                    "rc_label": "invalid_request",
-                    "message": f"stata_inspect_data supports .dta files; got {resolved.suffix or '<no extension>'}.",
-                    "suggestions": [
-                        {"action": "Use Kausal's research_inspect tool for Excel/CSV/Parquet files, or pass a .dta file."}
-                    ],
-                },
-            }
+        if resolved.suffix.lower() != ".dta":
+            return bridge_error(
+                "invalid_request",
+                INVALID_REQUEST_RC,
+                f"stata_inspect_data supports .dta files; got {resolved.suffix or '<no extension>'}.",
+                suggestions=[
+                    {"action": "Use Kausal's research_inspect tool for Excel/CSV/Parquet files, or pass a .dta file."}
+                ],
+            )
 
         # 优先使用 stata_code.core.dta_edit.read_metadata（纯 Python，零重依赖）
         try:
@@ -1167,52 +1096,19 @@ class StataBridge(WorkspaceBridgeBase):
         except Exception as dta_exc:
             # 兼容旧版 Stata (<117) .dta：回退到 pyreadstat metadataonly
             try:
-                import pyreadstat  # type: ignore[import-not-found]
-
-                _, pr_meta = pyreadstat.read_dta(str(resolved), metadataonly=True)
-                col_names = list(pr_meta.column_names or [])
-                col_labels = list(pr_meta.column_labels or [])
-                var_types = dict(pr_meta.readstat_variable_types or {})
-                var_vlabels = dict(pr_meta.variable_to_label or {})
-                variables = []
-                for idx, name in enumerate(col_names[:cap]):
-                    variables.append(
-                        {
-                            "name": name,
-                            "type": str(var_types.get(name, "unknown")),
-                            "label": str(col_labels[idx] or "") if idx < len(col_labels) else "",
-                            "value_label": str(var_vlabels.get(name, "")),
-                        }
-                    )
-                out = {
-                    "ok": True,
-                    "path": to_stata_posix_path(resolved),
-                    "format": "dta",
-                    "release": None,
-                    "data_label": str(pr_meta.file_label or ""),
-                    "n_obs": int(pr_meta.number_rows),
-                    "n_vars": len(col_names),
-                    "truncated": len(col_names) > cap,
-                    "variables": variables,
-                    "notes": [],
-                }
-                if include_value_labels:
-                    out["value_labels"] = {
-                        k: {str(code): str(lbl) for code, lbl in table.items()}
-                        for k, table in (pr_meta.value_labels or {}).items()
-                    }
-                return out
+                return read_dta_metadata_pyreadstat(
+                    resolved,
+                    cap=cap,
+                    include_value_labels=include_value_labels,
+                    extra_fields={"release": None, "notes": []},
+                )
             except Exception as exc:
-                return {
-                    "ok": False,
-                    "error": {
-                        "kind": "file_corrupt",
-                        "rc": 612,
-                        "rc_label": "file_corrupt",
-                        "message": f"Failed to read .dta metadata ({dta_exc}; fallback: {exc}).",
-                        "suggestions": [{"action": "Verify the file is a valid Stata .dta dataset."}],
-                    },
-                }
+                return bridge_error(
+                    "file_corrupt",
+                    612,
+                    f"Failed to read .dta metadata ({dta_exc}; fallback: {exc}).",
+                    suggestions=[{"action": "Verify the file is a valid Stata .dta dataset."}],
+                )
 
     # ── 工具 3: stata_lint_do ─────────────────────────────────────────────
 
@@ -1223,87 +1119,27 @@ class StataBridge(WorkspaceBridgeBase):
         do_file: str | None = None,
     ) -> dict[str, Any]:
         """纯静态检查 Stata 代码或 .do 文件（语法 + 安全策略 + 只读保护 + log close _all）。"""
-        if not code and not do_file:
-            return {
-                "ok": False,
-                "error": {
-                    "kind": "invalid_request",
-                    "rc": INVALID_REQUEST_RC,
-                    "rc_label": "invalid_request",
-                    "message": "Provide either `code` or `do_file` to stata_lint_do.",
-                    "suggestions": [],
-                },
-            }
-
-        source = code or ""
-        resolved_do: Path | None = None
-        if do_file:
-            resolved_do, err = self._resolve_allowed_file(do_file)
-            if err is not None:
-                return {
-                    "ok": False,
-                    "error": {
-                        "kind": "policy_blocked",
-                        "rc": POLICY_RC,
-                        "rc_label": "policy_blocked",
-                        "message": err,
-                        "suggestions": [
-                            {"action": "Place the .do file inside workspace inputs, outputs, or sourceDir."}
-                        ],
-                    },
-                }
-            assert resolved_do is not None
-            if not resolved_do.is_file():
-                return {
-                    "ok": False,
-                    "error": {
-                        "kind": "file_not_found",
-                        "rc": 601,
-                        "rc_label": "file_not_found",
-                        "message": f".do file not found: {do_file}",
-                        "suggestions": [],
-                    },
-                }
-            source = resolved_do.read_text(encoding="utf-8", errors="replace")
+        source, resolved_do, err_resp = self._load_lint_source(
+            code=code,
+            file_path=do_file,
+            file_arg_name="do_file",
+            tool_name="stata_lint_do",
+            file_label=".do file",
+            outside_suggestion="Place the .do file inside workspace inputs, outputs, or sourceDir.",
+        )
+        if err_resp is not None:
+            return err_resp
 
         from stata_code.core.lint import lint_code
 
-        findings: list[dict[str, Any]] = [f.to_dict() for f in lint_code(source)]
-
+        findings = [f.to_dict() for f in lint_code(source)]
         guard_hits = self._scan_all_guards(source, working_dir=self._default_working_dir())
-        for hit in guard_hits:
-            findings.append(
-                {
-                    "rule": hit["rule"],
-                    "severity": "error",
-                    "line": hit["line"],
-                    "message": hit["reason"],
-                }
-            )
-
         _, log_warnings = sanitize_log_close_all(source)
-        for w in log_warnings:
-            findings.append(
-                {
-                    "rule": "log-close-all",
-                    "severity": "warning",
-                    "line": int(w.get("line", 1)),
-                    "message": w["message"],
-                }
-            )
-
-        findings.sort(key=lambda item: (int(item.get("line", 0)), str(item.get("rule", ""))))
-        error_count = sum(1 for f in findings if f.get("severity") == "error")
-        warning_count = sum(1 for f in findings if f.get("severity") == "warning")
-        return {
-            "ok": True,
-            "clean": error_count == 0 and warning_count == 0,
-            "path": to_stata_posix_path(resolved_do) if resolved_do else None,
-            "error_count": error_count,
-            "warning_count": warning_count,
-            "policy_violation_count": len(guard_hits),
-            "findings": findings,
-        }
+        extra_findings = [
+            {"rule": "log-close-all", "severity": "warning", "line": int(w.get("line", 1)), "message": w["message"]}
+            for w in log_warnings
+        ]
+        return build_lint_response(findings, guard_hits, resolved_do, extra_findings=extra_findings)
 
     # ── 工具 4: stata_get_artifact ────────────────────────────────────────
 
@@ -1318,16 +1154,7 @@ class StataBridge(WorkspaceBridgeBase):
     ) -> dict[str, Any]:
         """分页拉取缓存的大日志（log://）、大矩阵（matrix://）或图表元信息（graph://）。"""
         if not isinstance(ref, str) or not ref.strip():
-            return {
-                "ok": False,
-                "error": {
-                    "kind": "invalid_request",
-                    "rc": INVALID_REQUEST_RC,
-                    "rc_label": "invalid_request",
-                    "message": "Artifact `ref` must be a non-empty string.",
-                    "suggestions": [],
-                },
-            }
+            return bridge_error("invalid_request", INVALID_REQUEST_RC, "Artifact `ref` must be a non-empty string.")
 
         ref = ref.strip()
         if ref.startswith("log://"):
@@ -1335,44 +1162,19 @@ class StataBridge(WorkspaceBridgeBase):
         if ref.startswith("matrix://"):
             return self._fetch_matrix_artifact(ref, row_start=row_start, max_rows=max_rows)
         if ref.startswith("graph://"):
-            entry = self._artifacts.get(ref)
-            if entry is not None:
-                return {"ok": True, "kind": "graph", "ref": ref, **entry}
-            return {
-                "ok": False,
-                "error": {
-                    "kind": "artifact_not_found",
-                    "rc": ARTIFACT_NOT_FOUND_RC,
-                    "rc_label": "artifact_not_found",
-                    "message": f"Graph artifact not found: {ref}",
-                    "suggestions": [],
-                },
-            }
+            return self._get_graph_artifact(ref)
 
-        return {
-            "ok": False,
-            "error": {
-                "kind": "invalid_request",
-                "rc": INVALID_REQUEST_RC,
-                "rc_label": "invalid_request",
-                "message": f"Unsupported artifact ref scheme: {ref!r} (expected log://, matrix://, or graph://).",
-                "suggestions": [],
-            },
-        }
+        return bridge_error(
+            "invalid_request",
+            INVALID_REQUEST_RC,
+            f"Unsupported artifact ref scheme: {ref!r} (expected log://, matrix://, or graph://).",
+        )
 
     def _fetch_log_artifact(self, ref: str, *, start_line: int, max_lines: int) -> dict[str, Any]:
-        if start_line == 0:
-            return {
-                "ok": False,
-                "error": {
-                    "kind": "invalid_request",
-                    "rc": INVALID_REQUEST_RC,
-                    "rc_label": "invalid_request",
-                    "message": "start_line is 1-based (use 1 for first line or -N for last N lines).",
-                    "suggestions": [],
-                },
-            }
-        limit = max(1, min(int(max_lines), 1000))
+        limit, err_resp = self._validate_log_paging(start_line, max_lines)
+        if err_resp is not None:
+            return err_resp
+        assert limit is not None
         entry = self._artifacts.get(ref)
         if entry is None:
             try:
@@ -1392,38 +1194,9 @@ class StataBridge(WorkspaceBridgeBase):
                     "has_more": bool(data.get("truncated", False)),
                 }
             except Exception:
-                return {
-                    "ok": False,
-                    "error": {
-                        "kind": "artifact_not_found",
-                        "rc": ARTIFACT_NOT_FOUND_RC,
-                        "rc_label": "artifact_not_found",
-                        "message": f"Log artifact not found: {ref}",
-                        "suggestions": [],
-                    },
-                }
+                return bridge_error("artifact_not_found", ARTIFACT_NOT_FOUND_RC, f"Log artifact not found: {ref}")
 
-        full_text = str(entry.get("text", ""))
-        lines = full_text.split("\n") if full_text else []
-        total = len(lines)
-        first = start_line
-        if first < 0:
-            first = max(1, total + first + 1)
-        begin = min(max(0, first - 1), total)
-        end = min(total, begin + limit)
-        chunk = "\n".join(lines[begin:end])
-        return {
-            "ok": True,
-            "kind": "log",
-            "ref": ref,
-            "text": chunk,
-            "start_line": begin + 1,
-            "lines_returned": end - begin,
-            "lines_total": total,
-            "bytes_total": int(entry.get("bytes_total", len(full_text.encode("utf-8")))),
-            "truncated": end < total,
-            "has_more": end < total,
-        }
+        return slice_log_artifact(ref, entry, start_line=start_line, limit=limit)
 
     def _fetch_matrix_artifact(self, ref: str, *, row_start: int, max_rows: int) -> dict[str, Any]:
         start = max(0, int(row_start))
@@ -1435,16 +1208,7 @@ class StataBridge(WorkspaceBridgeBase):
 
                 entry = get_matrix(ref)
             except Exception:
-                return {
-                    "ok": False,
-                    "error": {
-                        "kind": "artifact_not_found",
-                        "rc": ARTIFACT_NOT_FOUND_RC,
-                        "rc_label": "artifact_not_found",
-                        "message": f"Matrix artifact not found: {ref}",
-                        "suggestions": [],
-                    },
-                }
+                return bridge_error("artifact_not_found", ARTIFACT_NOT_FOUND_RC, f"Matrix artifact not found: {ref}")
 
         rows = list(entry.get("rows", []))
         cols = list(entry.get("cols", []))
@@ -1963,31 +1727,18 @@ class StataBridge(WorkspaceBridgeBase):
                 safe_name = _SAFE_FILENAME_RE.sub("_", name).strip("_") or f"graph_{idx}"
                 dest = graphs_dir / f"{idx:02d}_{safe_name}.{ext}"
                 dest.write_bytes(raw_bytes)
-                try:
-                    rel_path = to_stata_posix_path(dest.relative_to(outputs_root))
-                except ValueError:
-                    rel_path = to_stata_posix_path(dest)
+                rel_path = relative_posix_path(dest, outputs_root)
 
-            entry = {
-                "ref": ref,
-                "name": name,
-                "format": ext,
-                "path": rel_path,
-                "width": g.get("width"),
-                "height": g.get("height"),
-            }
-            self._artifacts.put(
-                ref,
-                {
-                    "name": name,
-                    "format": ext,
-                    "mimeType": f"image/{'svg+xml' if ext == 'svg' else ext}",
-                    "path": rel_path,
-                    "width": g.get("width"),
-                    "height": g.get("height"),
-                },
+            exported.append(
+                register_graph_artifact(
+                    self._artifacts,
+                    ref=ref,
+                    name=name,
+                    ext=ext,
+                    rel_path=rel_path,
+                    extra={"width": g.get("width"), "height": g.get("height")},
+                )
             )
-            exported.append(entry)
 
         return exported
 
@@ -1998,31 +1749,16 @@ class StataBridge(WorkspaceBridgeBase):
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
+    return run_probe_cli(
         prog="killstata_econometrics_engine.stata_bridge",
         description="Kausal built-in Stata probe & bridge CLI",
+        probe_help="Run fast read-only local Stata installation probe and emit single-line JSON.",
+        path_flag="--stata-path",
+        path_dest="stata_path",
+        path_help="Optional custom Stata installation directory or executable path.",
+        probe_fn=probe_stata_installation,
+        argv=argv,
     )
-    parser.add_argument(
-        "--probe",
-        action="store_true",
-        help="Run fast read-only local Stata installation probe and emit single-line JSON.",
-    )
-    parser.add_argument(
-        "--stata-path",
-        dest="stata_path",
-        default=None,
-        help="Optional custom Stata installation directory or executable path.",
-    )
-    args = parser.parse_args(argv)
-
-    if args.probe:
-        result = probe_stata_installation(args.stata_path)
-        sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
-        sys.stdout.flush()
-        return 0
-
-    parser.print_help(sys.stderr)
-    return 2
 
 
 if __name__ == "__main__":

@@ -43,7 +43,7 @@ test("probe线程空Domain tools及内置有限指令，ordinary仍原Domain too
   expect(params.dynamicTools).toEqual([]); expect(params.baseInstructions).not.toContain("研究工作台"); expect(params.developerInstructions).not.toContain(SECRET); expect(params.developerInstructions).not.toContain("Excel")
   expect(params.permissions).toBe("research"); expect(params.approvalPolicy).toBe("on-request")
   const ordinary = new WorkspaceWorker(createWorkspace("ordinary").id, adapter()), old = fakeRpc(ordinary); await ordinary.createThread()
-  expect(old.calls[0]!.params.dynamicTools.map((t: any) => t.name)).toEqual(["research_deliver", "research_spec"])
+  expect(old.calls[0]!.params.dynamicTools.map((t: any) => t.name)).toEqual(["research_deliver", "research_spec", "research_preflight", "research_spec_curve"])
 })
 test("probe通知仍投影但不扫描结果/账本或触发未交付闸门", async () => {
   const worker: any = probe(); fakeRpc(worker)

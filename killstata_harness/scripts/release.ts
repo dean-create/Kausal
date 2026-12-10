@@ -280,7 +280,7 @@ export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest>
   const lowCarbonSampleRel = "demos/low-carbon-did-v1/inputs/低碳城市试点企业面板.csv"
   const lowCarbonSampleSrc = path.join(webDist, lowCarbonSampleRel)
   if (existsSync(lowCarbonSampleSrc)) add(lowCarbonSampleSrc, `apps/web/dist/${lowCarbonSampleRel}`)
-  for (const f of ["base-instructions.md", "compact-prompt.md", "model-catalog.template.json", "method-requirements.json", "statspai-catalog.json", "method-self-check.py", "method-run.py", "portable-main.py", "portable-repro.py"]) add(path.join(root, "config", f), `config/${f}`)
+  for (const f of ["base-instructions.md", "compact-prompt.md", "model-catalog.template.json", "method-requirements.json", "statspai-catalog.json", "statspai-caveats.json", "method-self-check.py", "method-run.py", "portable-main.py", "portable-repro.py"]) add(path.join(root, "config", f), `config/${f}`)
   for (const f of ["requirements.lock", "pyproject.toml", "README.md"]) add(path.join(root, "engine", f), `engine/${f}`)
   add(path.join(root, "codex.lock"), "codex.lock")
   add(bunBinSrc, isWin ? "runtime/bun.exe" : "runtime/bun", true)

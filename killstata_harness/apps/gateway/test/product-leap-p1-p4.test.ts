@@ -57,7 +57,7 @@ function makeSampleProfile(overrides: Partial<DataProfile> = {}): DataProfile {
     inputSHA256: "a".repeat(64),
     readSpecHash: "b".repeat(64),
     effectiveReadSpec: { sheet: "PanelMain" },
-    calculator: { version: "1", engineVersion: "0.2.7", pythonVersion: "3.12", libraries: {}, policy: {} },
+    calculator: { version: "1", engineVersion: "0.2.8", pythonVersion: "3.12", libraries: {}, policy: {} },
     evidence: { computation: "owned_reader_call", sourceAuthentication: "unverified" },
     table: { rows: 1200, columns: 8, droppedEmptyRows: 0 },
     scope: { kind: "full", populationRows: 1200, observedRows: 1200, strategy: "all", positionsSha256: "c".repeat(64) },

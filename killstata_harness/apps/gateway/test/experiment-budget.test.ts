@@ -4,6 +4,9 @@ import path from "node:path"
 import { BudgetOwner } from "../../../evals/runner/budget"
 import { endpointId, type AdapterAccounting } from "../../../packages/model-adapter/src/accounting"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const root = path.resolve(import.meta.dir, "../../.."), data = mkdtempSync(path.join(root, ".cache/experiment-gateway-")), control = mkdtempSync(path.join(root, ".cache/experiment-control-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = ""
 const model = "approved-synthetic-model", bodies: any[] = []
@@ -58,3 +61,4 @@ test("可信实验上游/模型/凭据只在后端生效，实际Codex请求全�
   expect(bodies).toHaveLength(1); expect(owner.snapshot().requestCount).toBe(1)
   phase = "done"
 }, 60000)
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

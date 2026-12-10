@@ -7,6 +7,9 @@ import path from "node:path"
 import { summarize } from "../src/results"
 import { classifyNotice, humanizeNotice, PLAN_MODE_INSTRUCTIONS, stripInternalAdapterNoise } from "../src/worker"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.join(tmpdir(), "ks-agent-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake"
 const sse = (...c: any[]) => c.map((x) => `data: ${x === "[DONE]" ? x : JSON.stringify(x)}\n\n`).join("")
@@ -389,3 +392,4 @@ describe("提示文字改写（Codex 英文提示 → 用户可读的中文）",
     expect(notices.some((n) => /Under-development|Reconnecting/.test(n.message))).toBe(false)
   }, 150000)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

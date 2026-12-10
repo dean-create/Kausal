@@ -4,6 +4,9 @@ import { randomUUID } from "node:crypto"
 import { chmodSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const ROOT = path.resolve(import.meta.dir, "../../.."), savedData = process.env.KILLSTATA_DATA_DIR
 process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(ROOT, ".cache/branch-comparison-http-"))
 process.env.DEEPSEEK_API_KEY = "synthetic-only"
@@ -101,3 +104,4 @@ test("comparison GET retains authentication, Host, Origin and exact workspace/th
   expect(readLedger(child, origin.child.threadId)).toEqual([])
   expect(threads).toBe(1); expect(models).toBe(0); expect([...g.workers.values()].every(w => !(w as any).rpc)).toBe(true)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

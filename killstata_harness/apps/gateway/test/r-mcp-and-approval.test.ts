@@ -167,9 +167,10 @@ describe("approval-policy & r-mcp", () => {
 
     // Network command, permissions, and MCP elicitation STILL require manual approval in "auto"
     await (worker as any).onServerRequest({ id: "a-net", method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: "t1", command: "curl https://x", networkApprovalContext: { host: "x" } } })
+    await (worker as any).onServerRequest({ id: "a-fc-root", method: "item/fileChange/requestApproval", params: { threadId: freeId, turnId: "t1", reason: "write outside workspace", grantRoot: "/tmp/other" } })
     await (worker as any).onServerRequest({ id: "a-perm", method: "item/permissions/requestApproval", params: { threadId: freeId, turnId: "t1", permissions: { fs: ["read"] } } })
     await (worker as any).onServerRequest({ id: "a-mcp", method: "mcpServer/elicitation/request", params: { threadId: freeId, turnId: "t1", serverName: "kausal_r", message: "run R?" } })
-    expect(worker.pendingInteractions().map((x) => x.kind)).toEqual(["command", "permissions", "permissions"])
+    expect(worker.pendingInteractions().map((x) => x.kind)).toEqual(["command", "fileChange", "permissions", "permissions"])
     for (const p of [...worker.pendingInteractions()]) worker.reply(p.id, { kind: "decision", approve: false })
 
     // 2) policy = "workspace_auto": same worker-level gates (offline cmd & fileChange auto-accept; net/perm/elicitation prompt)

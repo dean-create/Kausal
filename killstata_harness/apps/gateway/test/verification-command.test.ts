@@ -1,4 +1,4 @@
-import { afterAll, expect, spyOn, test } from "bun:test"
+import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
 import { mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -9,6 +9,7 @@ import { reproEnv } from "../src/codex-home"
 const savedData = process.env.KILLSTATA_DATA_DIR
 const testDataDir = mkdtempSync(path.join(realpathSync(tmpdir()), "ks-verify-cmd-"))
 process.env.KILLSTATA_DATA_DIR = testDataDir
+afterEach(() => mock.restore())
 afterAll(() => { if (savedData === undefined) delete process.env.KILLSTATA_DATA_DIR; else process.env.KILLSTATA_DATA_DIR = savedData; rmSync(testDataDir, { recursive: true, force: true }) })
 function deferred<T>() { let resolve!: (value: T) => void, reject!: (error: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
 const tick = async () => { for (let i = 0; i < 8; i++) await Promise.resolve() }

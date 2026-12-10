@@ -4,6 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.join(tmpdir(), "ks-mgmt-"))
 const outside = mkdtempSync(path.join(tmpdir(), "ks-outside-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake-key"
@@ -151,3 +154,4 @@ describe("下载与删除：路径与符号链接反例", () => {
     expect((await del("inputs", "raw.csv")).status).toBe(200); expect(existsSync(path.join(inp, "raw.csv"))).toBe(false)
   })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

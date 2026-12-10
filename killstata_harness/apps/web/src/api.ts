@@ -55,7 +55,8 @@ export type ProviderView = {
   builtin?: boolean
   aliases?: string[]
   notes: string
-  regions: { id: string; label: string; baseURL: string }[]
+  apiKeyURL?: string
+  regions: { id: string; label: string; baseURL: string; apiKeyURL?: string }[]
   defaultModel: string
   protocols?: ModelProtocol[]
   defaultProtocol?: ModelProtocol

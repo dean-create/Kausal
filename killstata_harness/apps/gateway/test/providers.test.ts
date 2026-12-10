@@ -35,10 +35,10 @@ describe("国产厂商配置", () => {
       for (const [k, v] of Object.entries(want.extra ?? {})) expect(chat[k]).toEqual(v)
     })
   }
-  test("只有 DeepSeek 标为已实测；25 家内置厂商均含分类与合法地址（需密钥厂商以 https 开头，免密钥 Ollama 为本机回环 http），并按协议与站点精确解析", () => {
-    expect(providers).toHaveLength(25)
-    expect(providers.filter((p) => p.status === "tested").map((p) => p.id)).toEqual(["deepseek"])
-    expect(providers.filter((p) => p.category === "official")).toHaveLength(17)
+  test("DeepSeek 与 Agnes AI 标为已实测；26 家内置厂商均含分类与合法地址（需密钥厂商以 https 开头，免密钥 Ollama 为本机回环 http），并按协议与站点精确解析", () => {
+    expect(providers).toHaveLength(26)
+    expect(providers.filter((p) => p.status === "tested").map((p) => p.id)).toEqual(["deepseek", "agnes"])
+    expect(providers.filter((p) => p.category === "official")).toHaveLength(18)
     expect(providers.filter((p) => p.category === "aggregator")).toHaveLength(8)
     for (const p of providers) {
       expect(["official", "aggregator"]).toContain(p.category)

@@ -1,6 +1,8 @@
 """预热只读 Python Worker（NDJSON stdio）：POSIX 下每次请求 os.fork() 共享 CoW 内存且零状态污染，Windows 降级进程内执行。"""
 from __future__ import annotations
 
+from contextlib import suppress
+import importlib
 import io
 import json
 import os
@@ -13,11 +15,30 @@ from .errors import EngineError
 
 _USE_FORK = hasattr(os, "fork") and os.environ.get("KAUSAL_WORKER_NO_FORK") != "1"
 _ACTIVE_CHILD_PID: int | None = None
+_ECON_PREWARMED = False
+_ECON_PREWARM_OPS = frozenset({"script_preflight", "assess_l2", "assess_l3", "spec_curve", "explore_exec"})
+_LAZY_OP_TARGETS: dict[str, tuple[str, str]] = {
+    "assess_l2": ("credibility_checks", "assess_l2"),
+    "assess_l3": ("credibility_l3", "assess_l3"),
+    "explore_exec": ("explore_runner", "run_explore_script"),
+    "plot_export_pdf": ("plot_export", "export_plot_pdf"),
+    "live_manuscript_export": ("live_manuscript", "export_live_manuscript"),
+    "live_manuscript_refresh": ("live_manuscript", "refresh_live_manuscript"),
+    "stata_migrate_analyze": ("stata_migrate", "analyze_stata_project"),
+    "stata_migrate_compare": ("stata_migrate", "compare_stata_python"),
+    "pdf_replication_extract": ("pdf_replication", "extract_pdf_tables"),
+    "pdf_replication_compare": ("pdf_replication", "compare_replication_table"),
+}
 
 
 def _handle_sigterm(_signum: int, _frame: Any) -> None:
     child_pid = _ACTIVE_CHILD_PID
     if child_pid is not None:
+        if hasattr(os, "killpg"):
+            try:
+                os.killpg(child_pid, signal.SIGTERM)
+            except OSError:
+                pass
         try:
             os.kill(child_pid, signal.SIGTERM)
         except OSError:
@@ -25,14 +46,28 @@ def _handle_sigterm(_signum: int, _frame: Any) -> None:
     raise SystemExit(128 + signal.SIGTERM)
 
 
+def _prewarm_econ() -> None:
+    """在 fork() 之前按需加载重型计量库，使后续子进程共享只读内存页（不改动 __init__.py 惰性导入）。"""
+    global _ECON_PREWARMED
+    if _ECON_PREWARMED:
+        return
+    _ECON_PREWARMED = True
+    for mod in ("statsmodels.api", "statspai"):
+        with suppress(Exception):
+            __import__(mod)
+
+
 def _prewarm() -> None:
     """在主进程预加载常用科学计算与引擎模块，供 POSIX fork 子进程通过 CoW 共享。"""
-    for mod in ("numpy", "pandas", "pyarrow", "duckdb"):
+    for mod in ("numpy", "pandas", "scipy", "pyarrow", "duckdb"):
         try:
             __import__(mod)
         except Exception:
             pass
     from . import credibility_checks, data_profile, inspect_tool, report_export, structured_preview, tables  # noqa: F401
+
+    if os.environ.get("KAUSAL_ZYGOTE_PREWARM_ECON") == "1":
+        _prewarm_econ()
 
 
 def _dispatch(op: str, args: dict[str, Any]) -> Any:
@@ -148,6 +183,17 @@ def _dispatch(op: str, args: dict[str, Any]) -> Any:
 
         return run_spec_curve_from_dict(args)
 
+    target = _LAZY_OP_TARGETS.get(op)
+    if target is not None:
+        mod_name, fn_name = target
+        try:
+            mod = importlib.import_module(f".{mod_name}", __package__)
+        except ModuleNotFoundError as err:
+            if err.name in {mod_name, f"{__package__}.{mod_name}"}:
+                raise EngineError("OP_UNAVAILABLE", f"操作 {op} 对应模块尚未就绪：{mod_name}") from err
+            raise
+        return getattr(mod, fn_name)(args)
+
     raise EngineError("INVALID_ARGUMENT", f"不支持的 worker 操作：{op}")
 
 
@@ -212,6 +258,11 @@ def _handle_with_fork(req: dict[str, Any]) -> bytes:
     pid = os.fork()
     if pid == 0:
         _ACTIVE_CHILD_PID = None
+        if hasattr(os, "setpgrp"):
+            try:
+                os.setpgrp()
+            except OSError:
+                pass
         if hasattr(signal, "SIGTERM"):
             signal.signal(signal.SIGTERM, signal.SIG_DFL)
         os.close(r_fd)
@@ -282,6 +333,9 @@ def main() -> int:
             out_buf.write((json.dumps(err_resp, ensure_ascii=False) + "\n").encode("utf-8"))
             out_buf.flush()
             continue
+
+        if req.get("op") in _ECON_PREWARM_OPS and not _ECON_PREWARMED:
+            _prewarm_econ()
 
         if _USE_FORK:
             out_buf.write(_handle_with_fork(req))

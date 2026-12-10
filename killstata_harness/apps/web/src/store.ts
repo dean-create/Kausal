@@ -4,7 +4,8 @@ import type { DataQualityGateSummary, DynamicHarnessSnapshot, LedgerDecision, No
 import type { ResearchBranchRecord, ResearchBranchSource } from "../../../packages/contract/src"
 import { api, isDemoReadOnly, setDemoReadOnly, type ThreadModelSwitchPayload } from "./api"
 import type { DemoRecording } from "./demo-format"
-import { setPrefs, type SettingsTab } from "./prefs"
+import { getPrefs, setPrefs, type SettingsTab } from "./prefs"
+import { maybeSendDesktopNotify, syncDocumentTitle } from "./lib/turn-notify"
 import { beginUsageRequest, emptyUsage, parseTurnLimits, parseTurnTelemetryEntry, receiveUsageEvent, receiveUsageState, type UsageProjection } from "./usage"
 
 export type Item = { id: string; type: string; [k: string]: any }
@@ -24,7 +25,7 @@ export type State = {
   /** 语义说明变化独立于原文件，不触发画像重算。 */
   dictionaryResources: Record<string, { generation: number; revision?: number; digest?: string }>
   dictionaryProposalGenerations: Record<string, number>
-  archived: ThreadSummary[]; connected: boolean; settingsOpen: boolean; commandPaletteOpen: boolean; projectPromptSeq: number; pendingMention?: { seq: number; path: string }; notice?: { level: "warning" | "error"; message: string; retrying?: boolean; retryable?: boolean; meta?: NoticeMeta; networkRestored?: boolean }; loadingThread: boolean; booted: boolean; bootError?: string
+  archived: ThreadSummary[]; connected: boolean; settingsOpen: boolean; settingsFocusProviderId: string | null; commandPaletteOpen: boolean; projectPromptSeq: number; pendingMention?: { seq: number; path: string }; notice?: { level: "warning" | "error"; message: string; retrying?: boolean; retryable?: boolean; meta?: NoticeMeta; networkRestored?: boolean }; loadingThread: boolean; booted: boolean; bootError?: string
   /** 本工作区正在运行的线程，用于在研究列表里标出后台运行。 */
   /** 最终回答像估计结果、却没有交付的回合（交付闸门的标记）。 */
   undelivered: string[]
@@ -37,7 +38,7 @@ export type State = {
   pinnedWorkspaces: string[]
   runningIds: string[]; uploading: string[]; draft?: string
   /** panelOpen 是宽屏侧栏，drawerOpen 是窄屏抽屉：两者分开，窗口缩放时不会突然弹出抽屉。 */
-  panelOpen: boolean; drawerOpen: boolean; matrixOpen: boolean; preview?: PreviewTarget
+  panelOpen: boolean; drawerOpen: boolean; matrixOpen: boolean; pendingRefereeDeliveryId?: string; preview?: PreviewTarget
   /** 画布当前分页。 */
   canvasTab: CanvasTab
   /** save_result 写出的模型结果（全工作区，按线程过滤显示）。 */
@@ -131,7 +132,7 @@ const loadPinnedWorkspaces = (): string[] => {
 }
 const savePinnedWorkspaces = (ids: string[]) => { try { localStorage.setItem(PINNED_WORKSPACES_KEY, JSON.stringify(ids)) } catch { /* 无痕模式下不记忆 */ } }
 export type PreviewTarget = { title: string; url: string; download: string; resources?: Record<string, string>; imageWidth?: number; previewScope?: "files" | "inputs" | "source"; workspaceId?: string }
-const emptyState = (): State => ({ readOnlyDemo: false, usage: emptyUsage(), workspaces: [], threads: [], threadsByWorkspace: {}, items: [], pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: 0, inputsGeneration: 0, outputsGeneration: 0, reportLists: { epoch: 0, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, archived: [], connected: true, settingsOpen: false, commandPaletteOpen: false, projectPromptSeq: 0, pendingMention: undefined, loadingThread: false, booted: false, bootError: undefined, undelivered: [], plans: {}, decisions: {}, pinnedThreads: {}, pinnedWorkspaces: [], runningIds: [], uploading: [], panelOpen: false, drawerOpen: false, matrixOpen: false, canvasTab: "delivery", results: [], ledger: {}, compare: [], planMode: false, pendingThreadProfile: "free", stopped: [], queued: {}, composerImages: [], composerSkills: [], skillsCatalogSeq: 0, skillsCatalog: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+const emptyState = (): State => ({ readOnlyDemo: false, usage: emptyUsage(), workspaces: [], threads: [], threadsByWorkspace: {}, items: [], pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: 0, inputsGeneration: 0, outputsGeneration: 0, reportLists: { epoch: 0, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, archived: [], connected: true, settingsOpen: false, settingsFocusProviderId: null, commandPaletteOpen: false, projectPromptSeq: 0, pendingMention: undefined, loadingThread: false, booted: false, bootError: undefined, undelivered: [], plans: {}, decisions: {}, pinnedThreads: {}, pinnedWorkspaces: [], runningIds: [], uploading: [], panelOpen: false, drawerOpen: false, matrixOpen: false, canvasTab: "delivery", results: [], ledger: {}, compare: [], planMode: false, pendingThreadProfile: "free", stopped: [], queued: {}, composerImages: [], composerSkills: [], skillsCatalogSeq: 0, skillsCatalog: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
 let state: State = { ...emptyState(), decisions: isDemoReadOnly() ? {} : loadDecisions(), pinnedThreads: isDemoReadOnly() ? {} : loadPinnedThreads(), pinnedWorkspaces: isDemoReadOnly() ? [] : loadPinnedWorkspaces() }
 const listeners = new Set<() => void>()
 let frame = 0
@@ -363,7 +364,8 @@ function onEvent(e: GatewayEvent) {
       if (recalledTurnIds.has(e.turnId)) break
       turnEpoch++
       markRunning(e.threadId, true)
-      if (mine(e.threadId)) set({ turnId: e.turnId, notice: undefined }); break
+      if (mine(e.threadId)) set({ turnId: e.turnId, notice: undefined })
+      syncDocumentTitle("Kausal", "idle"); break
     case "turn.completed": {
       const wasRecalled = recalledTurnIds.has(e.turnId)
       turnEpoch++
@@ -374,6 +376,10 @@ function onEvent(e: GatewayEvent) {
       let reconciled = false
       let reconcileDone: Promise<void> = Promise.resolve()
       if (mine(e.threadId)) {
+        if (!wasRecalled && typeof document !== "undefined" && document.hidden) {
+          syncDocumentTitle("Kausal", "completed")
+          maybeSendDesktopNotify({ enabled: getPrefs().desktopNotify, title: "Kausal", body: e.error ? "当前研究已停止，请查看原因。" : "当前研究已完成。", tag: `turn-${e.threadId}` })
+        }
         // 回合正常结束时，之前“正在重试”的提示已经过时，一并清掉；已无损撤回的回合不再打“已停止”。
         if (!wasRecalled && e.status === "interrupted" && !state.stopped.includes(e.turnId)) set({ stopped: [...state.stopped, e.turnId] })
         set({
@@ -425,8 +431,13 @@ function onEvent(e: GatewayEvent) {
         pending: [...state.pending, e.interaction],
         ...(mine(e.interaction.threadId) && state.pendingRecall ? { pendingRecall: undefined } : {}),
       })
+      syncDocumentTitle("Kausal", "waiting_input")
+      maybeSendDesktopNotify({ enabled: getPrefs().desktopNotify, title: "Kausal", body: "有待确认事项，返回窗口即可继续。", tag: `wait-${e.interaction.id}` })
       break
-    case "interaction.resolved": set({ pending: state.pending.filter((p) => p.id !== e.interactionId) }); break
+    case "interaction.resolved":
+      set({ pending: state.pending.filter((p) => p.id !== e.interactionId) })
+      if (state.pending.length === 0) syncDocumentTitle("Kausal", "idle")
+      break
     case "delivery.created":
       set({ deliveries: [e.delivery, ...state.deliveries] })
       void refreshFiles().catch(() => {}); if (!state.readOnlyDemo) void refreshState().catch(() => {}); break
@@ -1508,6 +1519,9 @@ export async function switchThreadModel(threadId: string, patch: ThreadModelSwit
 export const openCanvas = (canvasTab: CanvasTab, preview?: PreviewTarget) => setNow(isWide() ? { panelOpen: true, canvasTab, preview, matrixOpen: false } : { drawerOpen: true, canvasTab, preview, matrixOpen: false })
 export const setMatrixOpen = (matrixOpen: boolean) => setNow({ matrixOpen })
 export const openEvidenceMatrix = () => setNow(isWide() ? { panelOpen: true, matrixOpen: true, preview: undefined } : { drawerOpen: true, matrixOpen: true, preview: undefined })
+export const openDeliveryReferee = (deliveryId: string) => setNow(isWide() ? { panelOpen: true, canvasTab: "delivery", matrixOpen: false, pendingRefereeDeliveryId: deliveryId, preview: undefined } : { drawerOpen: true, canvasTab: "delivery", matrixOpen: false, pendingRefereeDeliveryId: deliveryId, preview: undefined })
+export const clearPendingRefereeDelivery = () => setNow({ pendingRefereeDeliveryId: undefined })
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("focus", () => { if (state.pending.length === 0) syncDocumentTitle("Kausal", "idle") })
 export const setCanvasTab = (canvasTab: CanvasTab) => setNow({ canvasTab, preview: undefined })
 export const toggleCompare = (id: string) => setNow({ compare: state.compare.includes(id) ? state.compare.filter((x) => x !== id) : [...state.compare, id] })
 export const compareOnly = (id: string) => { set({ compare: [id] }); openCanvas("results") }
@@ -1599,12 +1613,13 @@ export async function triggerDeliveryMonteCarlo(deliveryId: string, reps = 50): 
 }
 
 let mentionSeq = 0
-export const openSettings = () => setNow({ settingsOpen: true, commandPaletteOpen: false })
-export const openSettingsTab = (tab?: SettingsTab) => {
+export const openSettings = () => setNow({ settingsOpen: true, settingsFocusProviderId: null, commandPaletteOpen: false })
+export const openSettingsTab = (tab?: SettingsTab, focusProviderId?: string | null) => {
   if (tab) setPrefs({ settingsTab: tab })
-  setNow({ settingsOpen: true, commandPaletteOpen: false })
+  setNow({ settingsOpen: true, settingsFocusProviderId: focusProviderId ?? null, commandPaletteOpen: false })
 }
-export const closeSettings = () => setNow({ settingsOpen: false, skillsCatalogSeq: state.skillsCatalogSeq + 1 })
+export const clearSettingsFocusProvider = () => setNow({ settingsFocusProviderId: null })
+export const closeSettings = () => setNow({ settingsOpen: false, settingsFocusProviderId: null, skillsCatalogSeq: state.skillsCatalogSeq + 1 })
 export const openCommandPalette = () => setNow({ commandPaletteOpen: true, settingsOpen: false })
 export const closeCommandPalette = () => setNow({ commandPaletteOpen: false })
 export const toggleCommandPalette = () => setNow({ commandPaletteOpen: !state.commandPaletteOpen, ...(state.commandPaletteOpen ? {} : { settingsOpen: false }) })

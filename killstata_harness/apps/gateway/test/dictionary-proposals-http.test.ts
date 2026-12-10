@@ -1,11 +1,14 @@
 // 只读HTTP与host服务边界；Native实际协议链由Root唯一执行。
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { proposeDictionary, readDictionary } from "../src/data-dictionary"
 import { DictionaryService } from "../src/dictionary-service"
 import { DataProfileManager } from "../src/data-profile"
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const ROOT = path.resolve(import.meta.dir, "../../.."), data = mkdtempSync(path.join(ROOT, ".cache/dictionary-proposals-http-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "synthetic-proposal-key"
 let modelRequests = 0
@@ -79,3 +82,4 @@ test("host服务await后ctx失效不写proposal，迟到结果不发proposed", a
   await expect(saving).rejects.toBeInstanceOf(Error); expect(emitted).toEqual([])
   expect((await (await call("GET", list(id))).json()).proposals).toEqual([]); expect(modelRequests).toBe(0)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

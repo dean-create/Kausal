@@ -1,15 +1,21 @@
-import { expect, test } from "bun:test"
+import { afterAll, expect, test } from "bun:test"
 import * as fs from "node:fs"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
+import { captureEnvSnapshot, restoreEnvSnapshot } from "../../../scripts/test-env-isolation"
 import { providers } from "../src/providers"
 import { captureProductSnapshot } from "../src/execution-snapshot"
 import { captureWorkspaceInstructions, bindThreadInstructions } from "../src/instruction-snapshots"
 import { projectObservations, isObservationRow } from "../src/observations"
+const __envSnapshot = captureEnvSnapshot()
 const data = path.resolve(import.meta.dir, "../../../.cache/worker-observations-tests")
 process.env.KILLSTATA_DATA_DIR = data
 for (const p of providers) for (const key of p.envKeys) process.env[key] = "SYNTHETIC_ONLY_123456789"
 process.env.UPSTREAM_BASE_URL = "https://synthetic.invalid/v1"
+afterAll(() => {
+  restoreEnvSnapshot(__envSnapshot)
+  fs.rmSync(data, { recursive: true, force: true })
+})
 const { WorkspaceWorker } = await import("../src/worker")
 const { CONFIRM_LABEL } = await import("../src/ledger")
 const { readDiagnostics } = await import("../src/diagnostics")

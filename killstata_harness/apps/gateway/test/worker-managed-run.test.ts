@@ -36,7 +36,7 @@ test("只有注入服务的managed线程注册research_run，free、CLI与probe�
     const tools = f.calls[0]!.params.dynamicTools
     const names = tools.map((t: any) => t.name)
     expect(names.includes("research_run")).toBe(expected)
-    expect(names).toHaveLength(probe ? 0 : expected ? 3 : 2)
+    expect(names).toHaveLength(probe ? 0 : profile === "managed" ? (expected ? 3 : 2) : 4)
     if (!probe) {
       const specTool = tools.find((t: any) => t.name === "research_spec")
       expect("execution" in specTool.inputSchema.properties).toBe(false)

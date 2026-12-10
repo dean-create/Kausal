@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Eye, EyeOff, Search, X } from "lucide-react"
+import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ExternalLink, Eye, EyeOff, Search, X } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import { DEFAULT_CONTEXT_WINDOW_PRESET, type ContextWindowPreset, type ModelProtocol, type ProviderCategory, type ReasoningEffort } from "../../../../packages/contract/src"
 import { api, type ProviderView, type SettingsView, type TestResult } from "../api"
@@ -27,6 +27,19 @@ export function parseMaxOutputTokensInput(raw: string): { ok: true; value: numbe
     return { ok: false, error: "最大输出长度必须是 1 到 2,097,152 之间的整数" }
   }
   return { ok: true, value }
+}
+
+export function resolveSafeProviderKeyURL(p: Pick<ProviderView, "apiKeyURL" | "regions">, regionId: string): string | undefined {
+  const raw = p.regions.find((r) => r.id === regionId)?.apiKeyURL ?? p.apiKeyURL
+  if (typeof raw !== "string") return undefined
+  const trimmed = raw.trim()
+  if (!trimmed) return undefined
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === "https:" ? parsed.href : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** 厂商卡片内部极简内联配置：API 密钥与测连同行、默认模型下拉、低频协议/端点收在折叠区。 */
@@ -115,6 +128,7 @@ export function InlineProviderEditor({ providerId, view, autoFocus = false, onUp
   if (!p) return null
 
   const requiresKey = p.requiresApiKey !== false
+  const apiKeyURL = resolveSafeProviderKeyURL(p, region)
   const currentTest = test?.binding === binding ? test : undefined
   const anyConfigured = view.providers.some((x) => x.configured)
   const customRouteChanged = isCustom && (
@@ -307,10 +321,25 @@ export function InlineProviderEditor({ providerId, view, autoFocus = false, onUp
       ) : null}
 
       <div>
-        <div className="mb-1 flex items-center justify-between gap-2">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <label className="text-[13px] font-medium text-soft" htmlFor={`${uid}-key`}>{requiresKey ? "API 密钥" : "API 密钥（可选）"}</label>
-          {p.configured && p.source === "file" ? (
-            <button type="button" disabled={busy !== ""} onClick={removeKey} className="text-xs text-mute underline underline-offset-2 hover:text-danger disabled:opacity-50">移除密钥</button>
+          {apiKeyURL || (p.configured && p.source === "file") ? (
+            <div className="flex items-center gap-3">
+              {apiKeyURL ? (
+                <a
+                  href={apiKeyURL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-accent underline-offset-2 hover:underline"
+                >
+                  {requiresKey ? "获取密钥" : "下载 Ollama"}
+                  <ExternalLink size={12} aria-hidden />
+                </a>
+              ) : null}
+              {p.configured && p.source === "file" ? (
+                <button type="button" disabled={busy !== ""} onClick={removeKey} className="text-xs text-mute underline underline-offset-2 hover:text-danger disabled:opacity-50">移除密钥</button>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -5,6 +5,9 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { toChatRequest } from "../../../packages/model-adapter/src/translate"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.join(tmpdir(), "ks-ws-")); process.env.KILLSTATA_DATA_DIR = data
 const { renderConfig } = await import("../src/codex-home")
 const { workspacePaths, createWorkspace } = await import("../src/workspaces")
@@ -20,3 +23,4 @@ describe("联网搜索", () => {
     expect(JSON.stringify(chat)).not.toContain("web_search"); expect(droppedTools).toContain("web_search"); expect((chat.tools as any[]).length).toBe(1)
   })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

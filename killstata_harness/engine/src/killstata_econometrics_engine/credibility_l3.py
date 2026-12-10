@@ -1,7 +1,6 @@
 """L3 手写估计量冒烟核验与并行蒙特卡洛自举模块（纯标准库顶层导入）。"""
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor
 import csv
 import math
 import os
@@ -11,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Any
 
 from .credibility_permute import (
@@ -20,6 +20,9 @@ from .credibility_permute import (
     _sync_temp_read_meta,
     _write_table_like,
 )
+
+from .parallel_fork import run_parallel_readonly
+from .progress import emit_progress
 
 _MC_BASE_DF: Any = None
 
@@ -305,16 +308,14 @@ def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
             for r in range(reps)
         ]
         workers = min(4, os.cpu_count() or 2)
-        pool_kwargs: dict[str, Any] = {"max_workers": workers}
-        if hasattr(os, "fork"):
-            import multiprocessing
-
-            try:
-                pool_kwargs["mp_context"] = multiprocessing.get_context("fork")
-            except ValueError:
-                pass
-        with ProcessPoolExecutor(**pool_kwargs) as pool:
-            results = list(pool.map(_mc_bootstrap_worker, tasks))
+        started_at = time.monotonic()
+        results = run_parallel_readonly(
+            tasks,
+            _mc_bootstrap_worker,
+            max_workers=workers,
+            timeout_s=75.0,
+            on_progress=lambda done, total: emit_progress("l3_mc", f"蒙特卡洛自举 ({done}/{total})", done, total, started_at=started_at),
+        )
     finally:
         _MC_BASE_DF = None
         shutil.rmtree(job_dir, ignore_errors=True)

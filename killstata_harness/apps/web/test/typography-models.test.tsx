@@ -254,9 +254,11 @@ describe("ReportExport 与 EvidenceMatrixPanel 全局期刊偏好联动", () => 
   })
 })
 
-describe("ModelsSettings & ProviderLogos 真矢量品牌 Logo 与 17 家精选平铺契约", () => {
-  test("17 家精选厂商均具备离线矢量 Logo，冷门三方不入精选，模型名可兜底推断厂商", () => {
-    expect(CURATED_PROVIDER_IDS.length).toBe(17)
+describe("ModelsSettings & ProviderLogos 真矢量品牌 Logo 与 18 家精选平铺契约", () => {
+  test("18 家精选厂商均具备离线矢量 Logo，Agnes 排在 DeepSeek 后第 2 位，冷门三方不入精选，模型名可兜底推断厂商", () => {
+    expect(CURATED_PROVIDER_IDS.length).toBe(18)
+    expect(CURATED_PROVIDER_IDS[0]).toBe("deepseek")
+    expect(CURATED_PROVIDER_IDS[1]).toBe("agnes")
     for (const id of CURATED_PROVIDER_IDS) {
       expect(isCuratedProvider(id)).toBe(true)
       expect(hasProviderLogo(id)).toBe(true)
@@ -265,6 +267,7 @@ describe("ModelsSettings & ProviderLogos 真矢量品牌 Logo 与 17 家精选�
       expect(isCuratedProvider(niche)).toBe(false)
     }
     expect(inferProviderFromModel("deepseek-flash")).toBe("deepseek")
+    expect(inferProviderFromModel("agnes-3.0-flash")).toBe("agnes")
     expect(inferProviderFromModel("claude-sonnet-4-5")).toBe("anthropic")
     expect(inferProviderFromModel("gpt-4o")).toBe("openai")
     expect(inferProviderFromModel("gemini-2.5-flash")).toBe("gemini")

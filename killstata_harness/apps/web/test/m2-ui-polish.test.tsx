@@ -6,7 +6,9 @@ import type { Delivery, Interaction, ReportRecord } from "../../../packages/cont
 import { api, type SettingsView } from "../src/api"
 import { InteractionCard } from "../src/components/Interaction"
 import { CrossCheckBadge, StepGroup } from "../src/components/Items"
-import { InlineProviderEditor } from "../src/components/ProvidersSettings"
+import { AGNES_CONSOLE_URL, AgnesFreeGuideBanner, AgnesFreeGuideModal } from "../src/components/FreeTrialGuide"
+import { ModelsTab } from "../src/components/ModelsSettings"
+import { InlineProviderEditor, resolveSafeProviderKeyURL } from "../src/components/ProvidersSettings"
 import { ReportExport, ReportLinks } from "../src/components/ReportExport"
 import * as prefsMod from "../src/prefs"
 import * as storeMod from "../src/store"
@@ -306,6 +308,179 @@ describe("M2 UI polish", () => {
     expect(deepseekTestBtn?.props.disabled).toBe(true)
     expect(deepseekSaveBtn?.props.disabled).toBe(true)
     deepseekRender.cleanup()
+  })
+
+  test("InlineProviderEditor renders official console link per region, Ollama download link, and rejects non-https URLs", () => {
+    const view: SettingsView = {
+      provider: "qwen",
+      model: "qwen-plus",
+      region: "intl",
+      providers: [
+        {
+          id: "deepseek",
+          name: "深度求索（DeepSeek）",
+          category: "official",
+          status: "tested",
+          builtin: true,
+          apiKeyURL: "https://platform.deepseek.com/api_keys",
+          notes: "",
+          regions: [{ id: "default", label: "官方", baseURL: "https://api.deepseek.com/v1" }],
+          defaultModel: "deepseek-chat",
+          configured: false,
+          requiresApiKey: true,
+          source: null,
+        },
+        {
+          id: "qwen",
+          name: "阿里云百炼（Qwen）",
+          category: "official",
+          status: "untested",
+          builtin: true,
+          apiKeyURL: "https://bailian.console.aliyun.com/?tab=model#/api-key",
+          notes: "",
+          regions: [
+            { id: "cn", label: "国内（北京）", baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", apiKeyURL: "https://bailian.console.aliyun.com/?tab=model#/api-key" },
+            { id: "intl", label: "国际（新加坡）", baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", apiKeyURL: "https://modelstudio.console.alibabacloud.com/?tab=model#/api-key" },
+          ],
+          defaultModel: "qwen-plus",
+          configured: false,
+          requiresApiKey: true,
+          source: null,
+        },
+        {
+          id: "ollama",
+          name: "Ollama",
+          category: "official",
+          status: "untested",
+          builtin: true,
+          apiKeyURL: "https://ollama.com/download",
+          notes: "",
+          regions: [{ id: "local", label: "本机默认", baseURL: "http://127.0.0.1:11434/v1" }],
+          defaultModel: "qwen2.5:7b",
+          configured: false,
+          requiresApiKey: false,
+          source: null,
+        },
+        {
+          id: "custom-proxy",
+          name: "自定义代理",
+          category: "custom",
+          status: "untested",
+          builtin: false,
+          notes: "",
+          regions: [{ id: "default", label: "默认", baseURL: "https://proxy.example.com/v1" }],
+          defaultModel: "demo",
+          configured: false,
+          requiresApiKey: true,
+          source: null,
+        },
+      ],
+    }
+
+    const ds = renderStateful(() => InlineProviderEditor({ providerId: "deepseek", view, onUpdate: () => {} }))
+    const dsHtml = renderToStaticMarkup(ds.tree())
+    expect(dsHtml).toContain("https://platform.deepseek.com/api_keys")
+    expect(dsHtml).toContain("获取密钥")
+    expect(dsHtml).toContain('target="_blank"')
+    expect(dsHtml).toContain('rel="noopener noreferrer"')
+    ds.cleanup()
+
+    const qwen = renderStateful(() => InlineProviderEditor({ providerId: "qwen", view, onUpdate: () => {} }))
+    const qwenHtml = renderToStaticMarkup(qwen.tree())
+    expect(qwenHtml).toContain("https://modelstudio.console.alibabacloud.com/?tab=model#/api-key")
+    qwen.cleanup()
+
+    const ol = renderStateful(() => InlineProviderEditor({ providerId: "ollama", view, onUpdate: () => {} }))
+    const olHtml = renderToStaticMarkup(ol.tree())
+    expect(olHtml).toContain("https://ollama.com/download")
+    expect(olHtml).toContain("下载 Ollama")
+    ol.cleanup()
+
+    const custom = renderStateful(() => InlineProviderEditor({ providerId: "custom-proxy", view, onUpdate: () => {} }))
+    const customHtml = renderToStaticMarkup(custom.tree())
+    expect(customHtml).not.toContain("获取密钥")
+    expect(customHtml).not.toContain("下载 Ollama")
+    custom.cleanup()
+
+    // 安全校验：必须拒绝 javascript: 与非 https 链接
+    expect(resolveSafeProviderKeyURL({ apiKeyURL: "javascript:alert(1)", regions: [] }, "default")).toBeUndefined()
+    expect(resolveSafeProviderKeyURL({ apiKeyURL: "http://example.com/key", regions: [] }, "default")).toBeUndefined()
+    expect(resolveSafeProviderKeyURL({ apiKeyURL: "not-a-url", regions: [] }, "default")).toBeUndefined()
+  })
+
+  test("AgnesFreeGuideModal & AgnesFreeGuideBanner render 3-step onboarding and ModelsTab hides banner once configured", () => {
+    const modalHtml = renderToStaticMarkup(
+      createElement(AgnesFreeGuideModal, { open: true, onClose: () => {}, onGoConfigure: () => {} }),
+    )
+    expect(modalHtml).toContain("免费试用指南（Agnes AI）")
+    expect(modalHtml).toContain(AGNES_CONSOLE_URL)
+    expect(modalHtml).toContain('target="_blank"')
+    expect(modalHtml).toContain('rel="noopener noreferrer"')
+    expect(modalHtml).toContain("去填入密钥")
+
+    const closedModalHtml = renderToStaticMarkup(
+      createElement(AgnesFreeGuideModal, { open: false, onClose: () => {}, onGoConfigure: () => {} }),
+    )
+    expect(closedModalHtml).toBe("")
+
+    const bannerHtml = renderToStaticMarkup(
+      createElement(AgnesFreeGuideBanner, { onGoConfigure: () => {}, onDismiss: () => {} }),
+    )
+    expect(bannerHtml).toContain("免费体验：Agnes AI（无需充值）")
+    expect(bannerHtml).toContain(AGNES_CONSOLE_URL)
+    expect(bannerHtml).toContain("去填入密钥")
+
+    const baseProviders: SettingsView["providers"] = [
+      {
+        id: "deepseek",
+        name: "深度求索（DeepSeek）",
+        category: "official",
+        status: "tested",
+        builtin: true,
+        apiKeyURL: "https://platform.deepseek.com/api_keys",
+        notes: "",
+        regions: [{ id: "default", label: "官方", baseURL: "https://api.deepseek.com/v1" }],
+        defaultModel: "deepseek-flash",
+        configured: false,
+        requiresApiKey: true,
+        source: null,
+      },
+      {
+        id: "agnes",
+        name: "Agnes AI",
+        category: "official",
+        status: "tested",
+        builtin: true,
+        apiKeyURL: AGNES_CONSOLE_URL,
+        notes: "",
+        regions: [{ id: "default", label: "官方", baseURL: "https://apihub.agnes-ai.com/v1", apiKeyURL: AGNES_CONSOLE_URL }],
+        defaultModel: "agnes-3.0-flash",
+        configured: false,
+        requiresApiKey: true,
+        source: null,
+      },
+    ]
+
+    const unconfiguredHtml = renderToStaticMarkup(
+      createElement(ModelsTab, {
+        view: { provider: "deepseek", model: "deepseek-flash", region: "default", providers: baseProviders },
+        onUpdate: () => {},
+      }),
+    )
+    expect(unconfiguredHtml).toContain("免费体验：Agnes AI（无需充值）")
+
+    const configuredHtml = renderToStaticMarkup(
+      createElement(ModelsTab, {
+        view: {
+          provider: "deepseek",
+          model: "deepseek-flash",
+          region: "default",
+          providers: baseProviders.map((p) => (p.id === "deepseek" ? { ...p, configured: true, source: "file" as const } : p)),
+        },
+        onUpdate: () => {},
+      }),
+    )
+    expect(configuredHtml).not.toContain("免费体验：Agnes AI（无需充值）")
   })
 
   test("ReportLinks & ReportExport render Stata (.do) link with unexecuted disclaimer when delivery exists", async () => {

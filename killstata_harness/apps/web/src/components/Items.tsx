@@ -9,8 +9,9 @@ import { isDemoReadOnly } from "../api"
 import { commandKind, groupTitle, liveActionText, reasoningPreview, type StepKind } from "../display"
 import { tidyPaths, whereLabel } from "../hygiene"
 import { prepareMathMarkdown } from "../math"
+import { parseKsProgress } from "../lib/turn-notify"
 import { tr, useLang, usePrefs, type Language } from "../prefs"
-import { clearFocusStep, editAndForkAt, executePlan, forkAt, isSafeImageDataUrl, openCanvas, openEvidenceMatrix, setDraft, setPlanMode, triggerDeliveryMonteCarlo, useStore, type Decision, type Item } from "../store"
+import { clearFocusStep, editAndForkAt, executePlan, forkAt, isSafeImageDataUrl, openCanvas, openDeliveryReferee, openEvidenceMatrix, setDraft, setPlanMode, triggerDeliveryMonteCarlo, useStore, type Decision, type Item } from "../store"
 
 const remarkPlugins = [remarkGfm, remarkMath]
 const rehypePlugins = [[rehypeKatex, { throwOnError: false, strict: false }]] as any
@@ -853,7 +854,11 @@ export const StepGroup = memo(function StepGroup({ items, live, waiting = false,
   const hidden = effectiveLive && !showAll ? Math.max(0, steps.length - LIVE_TAIL) : 0
   const title = groupTitle(kinds)
   const latestStep = steps.findLast((s) => s.type !== "reasoning")
-  const liveLabel = liveStepActionText(latestStep, kinds.at(-1))
+  const rawProgress = effectiveLive && latestStep ? (typeof latestStep.output === "string" ? latestStep.output : typeof latestStep.aggregatedOutput === "string" ? latestStep.aggregatedOutput : "") : ""
+  const ksProg = rawProgress ? parseKsProgress(rawProgress) : null
+  const liveLabel = ksProg
+    ? `${ksProg.label} · ${ksProg.current} / ${ksProg.total}${ksProg.etaSeconds != null ? `（约 ${Math.ceil(ksProg.etaSeconds)} 秒）` : ""}`
+    : liveStepActionText(latestStep, kinds.at(-1))
   return (
     <div className="-mx-1.5">
       <button aria-expanded={open} onClick={() => setToggled(!open)} className="flex max-w-full min-w-0 items-center gap-2 overflow-hidden rounded-md px-1.5 py-1 text-left text-[13px] text-soft hover:bg-hover hover:text-ink">
@@ -899,7 +904,12 @@ export function DeliverySummaryCard({ delivery }: { delivery: Delivery }) {
             <span>{delivery.files.length} 个文件</span>
           </p>
         </div>
-        <button onClick={() => openCanvas("delivery")} className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium hover:bg-hover">查看结果</button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {!readOnlyDemo ? (
+            <button type="button" onClick={() => openDeliveryReferee(delivery.id)} className="rounded-lg border border-line px-2.5 py-1.5 text-[12.5px] font-medium text-soft hover:bg-hover hover:text-ink">模拟审稿</button>
+          ) : null}
+          <button onClick={() => openCanvas("delivery")} className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium hover:bg-hover">查看结果</button>
+        </div>
       </div>
       <L3MonteCarloControl delivery={delivery} />
       {followUps.length ? (

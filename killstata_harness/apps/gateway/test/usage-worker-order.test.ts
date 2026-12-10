@@ -3,6 +3,9 @@ import { afterAll, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.resolve(import.meta.dir, "../../../.cache/usage-order-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "synthetic-order-no-model"
 const { createWorkspace } = await import("../src/workspaces")
@@ -51,3 +54,4 @@ test("ACK与完成在同次stdio派发，await恢复后不能复活已完成回�
   expect(f.worker.monitor.has(THREAD_ID)).toBe(false)
   expect(f.worker.usageSnapshots()[0].timing.phase).toBe("ended")
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

@@ -14,6 +14,7 @@ import { DataProfileCard } from "./DataProfile"
 import { ReportExport } from "./ReportExport"
 import { canDownloadReproductionBundle, ReproductionDownload } from "./ReproductionDownload"
 import { DataQualityGateAlert, visiblePendingValidators, WorkflowAuditCard } from "./WorkflowHealth"
+import { DataStudioTools, DeliveryDiffTrigger, DeliveryStudioExtras } from "./CanvasStudioControls"
 
 const EvidenceMatrixPanel = lazy(() => import("./EvidenceMatrixPanel").then((m) => ({ default: m.EvidenceMatrixPanel })))
 const Preview = lazy(() => import("./Preview").then((m) => ({ default: m.Preview })))
@@ -173,7 +174,7 @@ function deliveryAlerts(d: Delivery): string[] {
   return out
 }
 
-export function DeliveryPanelCard({ ws, d, staticView }: { ws: string; d: Delivery; staticView?: boolean }) {
+export function DeliveryPanelCard({ ws, d, staticView, allDeliveries }: { ws: string; d: Delivery; staticView?: boolean; allDeliveries?: Delivery[] }) {
   const lang = useLang()
   const r = deliveryReproBadge(d, lang)
   const alerts = deliveryAlerts(d)
@@ -292,6 +293,7 @@ export function DeliveryPanelCard({ ws, d, staticView }: { ws: string; d: Delive
           <div className="mt-2 pb-1">{details}</div>
         </details>
       ) : null}
+      {!staticView && !isDemoReadOnly() ? <DeliveryStudioExtras ws={ws} delivery={d} allDeliveries={allDeliveries ?? []} /> : null}
     </article>
   )
 }
@@ -582,10 +584,13 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
                 {ws && !isDemoReadOnly() ? (
                   <div className="flex items-center justify-between gap-2 px-0.5">
                     <span className="text-[11px] font-medium text-mute">已冻结的交付产物</span>
-                    <RevealDirButton key={`${ws}:deliveries`} workspaceId={ws} target="deliveries" />
+                    <div className="flex items-center gap-1.5">
+                      <DeliveryDiffTrigger ws={ws} deliveries={mine} />
+                      <RevealDirButton key={`${ws}:deliveries`} workspaceId={ws} target="deliveries" />
+                    </div>
                   </div>
                 ) : null}
-                {mine.map((d) => <DeliveryPanelCard key={`${ws}:${d.id}`} ws={ws!} d={d} />)}
+                {mine.map((d) => <DeliveryPanelCard key={`${ws}:${d.id}`} ws={ws!} d={d} allDeliveries={mine} />)}
               </div>
             ) : null}
             {researcherOutputs.length ? (
@@ -687,6 +692,20 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
             ) : null}
             {inputs.length ? <div className="space-y-2">{inputs.map((f) => <DataProfileCard key={`${ws}:${f.path}`} workspaceId={ws!} file={f} defaultOpen={inputs.length === 1} />)}</div> : !sourceDir ? empty("还没有数据。把文件拖进窗口，或点输入框 + 添加。") : null}
             {ws && !isDemoReadOnly() && inputs.length > 0 ? <ReferenceAnchorsPanel workspaceId={ws} inputs={inputs} /> : null}
+            {ws && !isDemoReadOnly() ? (
+              <DataStudioTools
+                key={ws}
+                ws={ws}
+                pdfEntries={[
+                  ...inputs.filter((f) => f.path.toLowerCase().endsWith(".pdf")).map((f) => ({ path: f.path, source: "inputs" as const })),
+                  ...sourceFiles.filter((f) => f.path.toLowerCase().endsWith(".pdf")).map((f) => ({ path: f.path, source: "source" as const })),
+                ]}
+                hasDoFiles={[...inputs, ...sourceFiles].some((f) => f.path.toLowerCase().endsWith(".do"))}
+                hasSourceDir={Boolean(sourceDir)}
+                defaultDoSource={sourceFiles.some((f) => f.path.toLowerCase().endsWith(".do")) ? "source" : "inputs"}
+                deliveries={deliveries}
+              />
+            ) : null}
           </div>
         ) : null}
         {hasVisited("decisions") ? (

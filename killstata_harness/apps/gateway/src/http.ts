@@ -37,6 +37,8 @@ import { createResearchPackagesHandler } from "./research-packages"
 import { createResearchReport } from "./research-report-tool"
 import { ResearchStateService } from "./research-state"
 import { handleAuditReviewRoute } from "./routes/audit-review"
+import { handleMigrationReplicationRoutes } from "./routes/migration-replication"
+import { handleStudioFeatureRoutes } from "./routes/studio-features"
 import { BoundedJsonError, fail, isKeylessProvider, json, KEYLESS_LOCAL_SENTINEL, MAX_UPLOAD, type RouteContext, same, VERSION } from "./routes/context"
 import { handleInputsRoutes } from "./routes/inputs"
 import { handleMcpSkillsRoutes } from "./routes/mcp-skills"
@@ -360,6 +362,10 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
     if (specCurveRes) return specCurveRes
     const auditReviewRes = await handleAuditReviewRoute(req, url, wp)
     if (auditReviewRes) return auditReviewRes
+    const studioRes = await handleStudioFeatureRoutes(req, url, wp, rest)
+    if (studioRes) return studioRes
+    const migrationRes = await handleMigrationReplicationRoutes(req, url, wp, rest)
+    if (migrationRes) return migrationRes
     const reportsRes = await handleReportsRoutes(req, url, wsCtx)
     if (reportsRes) return reportsRes
     const wsCoreRes = await handleWorkspaceCoreRoutes(req, url, wsCtx)

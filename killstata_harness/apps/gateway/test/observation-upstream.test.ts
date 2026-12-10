@@ -4,6 +4,9 @@ import * as fs from "node:fs"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 test("实际sent只传meta，原会计次序保持且迟到terminal仍归原owner", async () => {
   const root = path.resolve(import.meta.dir, "../../.."), before = process.env.KILLSTATA_DATA_DIR
   process.env.KILLSTATA_DATA_DIR = fs.mkdtempSync(path.join(root, ".cache/upstream-observation-"))
@@ -34,3 +37,4 @@ test("实际sent只传meta，原会计次序保持且迟到terminal仍归原owne
     if (before === undefined) delete process.env.KILLSTATA_DATA_DIR; else process.env.KILLSTATA_DATA_DIR = before
   }
 }, 5000)
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

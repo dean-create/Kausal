@@ -4,6 +4,9 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } 
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const logs: string[] = []
 for (const k of ["log", "error", "warn", "info"] as const) { const o = console[k].bind(console); console[k] = (...a: any[]) => { logs.push(a.map(String).join(" ")); o(...a) } }
 const data = mkdtempSync(path.join(tmpdir(), "ks-conv-"))
@@ -144,3 +147,4 @@ describe("H6 研究约定：模型读不到也写不了；内容不外泄", () =
     await put("")
   })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

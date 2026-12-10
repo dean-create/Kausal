@@ -1,11 +1,25 @@
 import { ChartColumn, Check, Copy, FileText, SlidersHorizontal, TriangleAlert } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import type { Delivery, SavedResult } from "../../../../packages/contract/src"
+import { studioApi } from "../lib/studio-api"
 import { compareOnly, focusStep, toggleCompare, useStore } from "../store"
 import { ArFResultView } from "./ArFResultView"
 import { DataEditorAuditCard } from "./DataEditorAuditCard"
 import { CredibilityBadge, CrossCheckBadge, DeliveryProvenanceBadge } from "./Items"
+import type { PlotPoint } from "./PlotStudio"
 import { SpecCurvePanel } from "./SpecCurvePanel"
+
+const PlotStudio = lazy(() => import("./PlotStudio").then((m) => ({ default: m.PlotStudio })))
+const EVENT_PERIOD_RE = /(?:^|[\s_:.[\](])(?:t|rel(?:_?time)?|event(?:_?time)?|k|period)\s*[:=_]?\s*([+\-\u2212]?\d+)(?:$|[\s_:.[\])])/i
+function toPlotPoints(terms: PlottableTerm[]): PlotPoint[] {
+  const parsed = terms.map((t) => {
+    const label = cleanTermName(t.name)
+    const m = EVENT_PERIOD_RE.exec(label)
+    const period = m ? Number(m[1]!.replace("\u2212", "-")) : undefined
+    return { label, estimate: t.est, se: Math.max(0, t.se), ...(Number.isFinite(period) ? { period } : {}), ...(t.se === 0 && t.est === 0 ? { isRef: true } : {}) }
+  })
+  return parsed.length >= 2 && parsed.every((p) => p.period !== undefined) ? parsed : parsed.map(({ period: _p, ...rest }) => rest)
+}
 
 /** 数字显示：只做格式化，不加显著性星号、不改口径。 */
 export const fmt = (v: number | null, digits = 3) => {
@@ -195,6 +209,8 @@ function ResultDeliveryBadges({ delivery, isMain }: { delivery?: Delivery; isMai
 function OrdinaryResultCard({ r, cmd, delivery }: { r: SavedResult; cmd: unknown; delivery?: Delivery }) {
   const s = r.summary
   const [view, setView] = useState<"table" | "plot">("table")
+  const [studioOpen, setStudioOpen] = useState(false)
+  const wsId = useStore((st) => st?.workspaceId)
   const keyStats = (s as { keyStats?: { label: string; value: string }[] }).keyStats
   const facts = [s.dependent ? `因变量 ${s.dependent}` : null, [s.library, s.modelClass].filter(Boolean).join(" "), s.vcovType ? `标准误 ${s.vcovType}` : null,
     s.nobs != null ? `N = ${s.nobs}` : null, clusterText(r) ? `聚类 ${clusterText(r)}` : null, s.fixedEffects.length ? `固定效应 ${s.fixedEffects.join("、")}` : null,
@@ -220,7 +236,25 @@ function OrdinaryResultCard({ r, cmd, delivery }: { r: SavedResult; cmd: unknown
       {facts.length ? <p className="mt-1 px-3.5 text-xs text-mute">{facts.join(" · ")}</p> : null}
       <div className="mt-2.5 overflow-x-auto px-3.5 pb-1">
         {isPlotView ? (
-          <div className="rounded-lg border border-line bg-sunk/40 p-2"><CoefPlot terms={plotTerms} label={title(r)} totalPlottable={allPlottable.length} /></div>
+          <div className="space-y-2">
+            <div className="flex justify-end">
+              <button type="button" aria-expanded={studioOpen} onClick={() => setStudioOpen((v) => !v)} className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-soft hover:bg-hover hover:text-ink">
+                <SlidersHorizontal size={11} aria-hidden /><span>{studioOpen ? "收起精修" : "精修样式"}</span>
+              </button>
+            </div>
+            {studioOpen ? (
+              <Suspense fallback={<p className="text-xs text-mute">正在加载图表精修室…</p>}>
+                <PlotStudio
+                  points={toPlotPoints(allPlottable)}
+                  initialTitle={title(r)}
+                  onExportPdf={wsId ? (payload) => studioApi.exportPlotPdf(wsId, payload) : undefined}
+                  onClose={() => setStudioOpen(false)}
+                />
+              </Suspense>
+            ) : (
+              <div className="rounded-lg border border-line bg-sunk/40 p-2"><CoefPlot terms={plotTerms} label={title(r)} totalPlottable={allPlottable.length} /></div>
+            )}
+          </div>
         ) : (
           <table className="ks-three-line">
             <thead>

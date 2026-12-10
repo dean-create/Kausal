@@ -1,0 +1,126 @@
+import { afterAll, describe, expect, test } from "bun:test"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { paths } from "../src/config"
+import { DataProfileManager } from "../src/data-profile"
+import { inspectFreeStatspai } from "../src/delivery"
+import { planReproduction } from "../src/repro"
+import { ResearchInspectService } from "../src/research-inspect"
+import { buildStatspaiCaveatNotes, getStatspaiCaveatsForFn, loadStatspaiCaveats } from "../src/statspai-caveats"
+import { classifyStatspaiCalls } from "../src/statspai-tiers"
+import { createWorkspace, workspacePaths } from "../src/workspaces"
+
+const ROOT = path.resolve(import.meta.dir, "../../..")
+const originalData = process.env.KILLSTATA_DATA_DIR
+mkdirSync(path.join(ROOT, ".cache"), { recursive: true })
+const tempData = mkdtempSync(path.join(ROOT, ".cache/statspai-caveats-test-"))
+process.env.KILLSTATA_DATA_DIR = tempData
+
+afterAll(() => {
+  rmSync(tempData, { recursive: true, force: true })
+  if (originalData === undefined) delete process.env.KILLSTATA_DATA_DIR
+  else process.env.KILLSTATA_DATA_DIR = originalData
+})
+
+describe("statspai-caveats 软提醒与 1.47.0 实机校准", () => {
+  test("config/statspai-caveats.json 结构完整，且每条 fn 均在本机 statspai==1.47.0 中真实存在", () => {
+    const caveats = loadStatspaiCaveats()
+    expect(caveats).not.toBeNull()
+    expect(caveats!.schema).toBe("kausal_statspai_caveats")
+    expect(caveats!.policy).toBe("soft_advisory_only")
+    expect(caveats!.entries.length).toBeGreaterThanOrEqual(20)
+
+    const pyOut = execFileSync(
+      paths.python,
+      ["-c", "import json, statspai as sp; print(json.dumps(sorted(n for n in dir(sp) if not n.startswith('_') and callable(getattr(sp, n)))))"],
+      { encoding: "utf8", timeout: 15_000 },
+    )
+    const realExports = new Set<string>(JSON.parse(pyOut.trim()) as string[])
+    for (const entry of caveats!.entries) {
+      expect(realExports.has(entry.fn)).toBe(true)
+      expect(entry.summary.length).toBeGreaterThan(5)
+      expect(entry.recommendedAlternative.length).toBeGreaterThan(5)
+    }
+
+    const rawJson = JSON.parse(readFileSync(path.join(ROOT, "config", "statspai-caveats.json"), "utf8")) as {
+      calibrationSummary?: { filteredOutMissingInVersion?: string[] }
+    }
+    const filtered = rawJson.calibrationSummary?.filteredOutMissingInVersion ?? []
+    expect(filtered.length).toBeGreaterThan(0)
+    for (const missingFn of filtered) {
+      expect(realExports.has(missingFn)).toBe(false)
+    }
+  })
+
+  test("损坏或缺失 statspai-caveats.json 时 fail-safe 不崩溃", () => {
+    expect(loadStatspaiCaveats(path.join(tempData, "nonexistent.json"))).toBeNull()
+    const badPath = path.join(tempData, "corrupt-caveats.json")
+    writeFileSync(badPath, "{ broken json", "utf8")
+    expect(loadStatspaiCaveats(badPath)).toBeNull()
+    expect(getStatspaiCaveatsForFn("clogit", null)).toEqual([])
+    expect(buildStatspaiCaveatNotes(["clogit"], null)).toEqual([])
+  })
+
+  test("research_inspect(methods) 为命中缺陷的 statspai 方法附带 caveats，且不污染 SDK 方法", async () => {
+    const ws = createWorkspace("caveats-inspect")
+    const wp = workspacePaths(ws.id)
+    const svc = new ResearchInspectService(ws.id, wp, new DataProfileManager(), async () => ({
+      exitCode: 0,
+      stdout: "",
+      stderr: "",
+      timedOut: false,
+    }))
+    const ctx = { isCurrent: () => true }
+    const noPy = async () => { throw new Error("unexpected python call") }
+
+    const resHit = (await svc.forModel({ action: "methods", query: "clogit", limit: 10 }, ctx, noPy)) as {
+      methods: Array<{ fn: string; caveats?: Array<{ kind: string; summary: string; recommendedAlternative: string }> }>
+    }
+    const clogit = resHit.methods.find((m) => m.fn === "clogit")
+    expect(clogit).toBeDefined()
+    expect(clogit?.caveats?.length).toBeGreaterThanOrEqual(1)
+    expect(clogit?.caveats?.[0]?.kind).toBe("bug")
+    expect(clogit?.caveats?.[0]?.recommendedAlternative).toContain("ConditionalLogit")
+
+    const resSdk = (await svc.forModel({ action: "methods", methodId: "fit_fe" }, ctx, noPy)) as {
+      method: { fn: string; caveats?: unknown }
+    }
+    expect(resSdk.method.fn).toBe("fit_fe")
+    expect(resSdk.method.caveats).toBeUndefined()
+  })
+
+  test("inspectFreeStatspai 纯软提醒：不改动 Tier 分档、不触发审批打断，仅合并去重黄牌 notes", async () => {
+    const ws = createWorkspace("caveats-delivery")
+    const wp = workspacePaths(ws.id)
+    const script = [
+      "import statspai as sp",
+      "def run(df):",
+      "    m1 = sp.callaway_santanna(df, y='y', g='g', t='t', i='i')",
+      "    m2 = sp.clogit(formula='y ~ x', data=df, group='i')",
+      "    return m1, m2",
+    ].join("\n")
+    writeFileSync(path.join(wp.outputs, "analysis.py"), script, "utf8")
+
+    const expectedTier = classifyStatspaiCalls(
+      [
+        { name: "callaway_santanna", line: 3 },
+        { name: "clogit", line: 4 },
+      ],
+      [],
+    )
+    const plan = planReproduction(wp, { entrypoint: "analysis.py" }, ["analysis.py"])!
+    const inspected = await inspectFreeStatspai(wp, plan)
+
+    // 严格遵守纯软提醒：不改动原有 Tier 分档与 unverified 判定
+    expect(inspected.maxTier).toBe(expectedTier.maxTier)
+    expect(inspected.unverified).toEqual(expectedTier.unverified)
+    expect(inspected.notes.some((n) => n.includes("clogit") && n.includes("已知缺陷"))).toBe(true)
+    expect(inspected.notes.some((n) => n.includes("callaway_santanna"))).toBe(true)
+  })
+
+  test("scripts/release.ts 打包白名单包含 statspai-caveats.json", () => {
+    const releaseSrc = readFileSync(path.join(ROOT, "scripts", "release.ts"), "utf8")
+    expect(releaseSrc).toContain('"statspai-caveats.json"')
+  })
+})

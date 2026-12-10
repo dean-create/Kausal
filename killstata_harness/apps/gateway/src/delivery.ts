@@ -17,6 +17,7 @@ import { readCompletedManagedRun } from "./managed-run"
 import { reproduceManaged } from "./managed-repro"
 import { summarize } from "./results"
 import { isManagedThread } from "./thread-profiles"
+import { buildStatspaiCaveatNotes } from "./statspai-caveats"
 import { classifyStatspaiCalls, translateStatspaiViolations, type StatspaiCallEntry, type StatspaiClassification, type StatspaiDynamicEntry } from "./statspai-tiers"
 import type { WorkspacePaths } from "./workspaces"
 
@@ -394,7 +395,9 @@ export async function inspectFreeStatspai(
 ): Promise<StatspaiClassification & { scriptSha256: string; notes: string[] }> {
   const { calls, dynamic, scriptSha256 } = await scanStatspaiCalls(w, plan)
   const classified = classifyStatspaiCalls(calls, dynamic)
-  const notes = extractStatspaiViolationNotes(w, mainResultRel)
+  const violationNotes = extractStatspaiViolationNotes(w, mainResultRel)
+  const caveatNotes = buildStatspaiCaveatNotes(classified.functions)
+  const notes = [...new Set([...violationNotes, ...caveatNotes])].slice(0, 20)
   return { ...classified, scriptSha256, notes }
 }
 

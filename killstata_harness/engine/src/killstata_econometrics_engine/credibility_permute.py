@@ -586,3 +586,12 @@ def _copy_inputs_and_code(
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(code_path, dest)
     return temp_inputs, temp_outputs, str(entry_rel)
+
+
+def permute_inputs_parallel(targets_and_seeds: list[tuple[str | Path, int]], *, force_duckdb: bool = False, max_workers: int | None = None, timeout_s: float = 60.0) -> list[str]:
+    import time
+    from .parallel_fork import run_parallel_readonly
+    from .progress import emit_progress
+    t0 = time.monotonic()
+    items = [(str(t), int(s)) for t, s in targets_and_seeds]
+    return run_parallel_readonly(items, lambda it: (_permute_input_inplace(Path(it[0]), seed=it[1], force_duckdb=force_duckdb), it[0])[1], max_workers=max_workers, timeout_s=timeout_s, on_progress=lambda d, n: emit_progress("l2_permute", f"行重排 ({d}/{n})", d, n, started_at=t0))

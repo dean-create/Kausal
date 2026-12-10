@@ -8,7 +8,7 @@
 
 [简体中文](README.md) · **English**
 
-[![Version](https://img.shields.io/badge/version-v0.2.7-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.8-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20.dmg-111827?style=flat-square&logo=apple)](https://github.com/dean-create/Kausal/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-x64%20Offline%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
@@ -46,7 +46,7 @@
 
 | Capability | Details |
 | --- | --- |
-| **Local-First & Read-Only Raw Data** | Datasets and computations stay on your computer. Original inputs are strictly read-only. Connect directly to 23 built-in model providers (DeepSeek, OpenAI, Anthropic, Gemini, OpenRouter, Ollama, etc.) or any custom compatible endpoint with BYOK. |
+| **Local-First & Read-Only Raw Data** | Datasets and computations stay on your computer. Original inputs are strictly read-only. Connect directly to 26 built-in model providers (DeepSeek, Agnes AI, OpenAI, Anthropic, Gemini, OpenRouter, Ollama, etc.) or any custom compatible endpoint with BYOK. |
 | **Real Econometrics Engine** | Ships with an isolated Python 3.12 scientific stack (`pyfixest`, `linearmodels`, `statsmodels`, `statspai`, `duckdb`, etc.) covering Panel FE, modern staggered DID, IV/2SLS, RDD, PSM, Synthetic Control, Spatial Econometrics, and 1,000+ empirical estimators. |
 | **Auditable Byte-for-Byte Reproduction** | Clean-directory offline replay verification, sample lineage tracking (`sample_flow.json`), L1/L2/L3 credibility grading, portable reproduction bundles (`package.zip`), and companion static Stata `.do` scripts. |
 | **Publication-Ready Tables & Figures** | Export Word (`.docx`), LaTeX (`.tex`), Markdown, and Excel three-line tables plus high-DPI coefficient plots, with built-in journal presets (AER, QJE, JPE, *Economic Research Journal*, *Management World*) and an Evidence Matrix composer. |
@@ -109,7 +109,7 @@ bun run start          # Start local workbench; add your API key in Settings →
 Browser (React + KaTeX + 4-Tab Research Canvas)
    │  HTTP / SSE (127.0.0.1 loopback + one-time launch token session cookie)
    ▼
-Gateway (apps/gateway) ──▶ codex app-server (JSON-RPC) ──▶ Model Adapter ──▶ 23 Providers / Ollama
+Gateway (apps/gateway) ──▶ codex app-server (JSON-RPC) ──▶ Model Adapter ──▶ 26 Providers / Ollama
    │
    └─▶ Python 3.12 Econometrics Engine (read-only raw inputs · clean replay · 9-format export)
 ```
@@ -119,7 +119,7 @@ Thread/turn orchestration is powered by [Codex](https://github.com/openai/codex)
 ## Supported Data Formats & Providers
 
 - **Data & Reference Formats**: `.csv` (automatic encoding detection), `.xlsx` / `.xls`, `.dta` (with Stata variable & value labels), `.sav` / `.zsav`, `.parquet` (DuckDB read-only SQL), plus `.pdf` / `.docx` reference anchors.
-- **Model Providers (BYOK)**: 23 built-in providers including DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and custom OpenAI/Anthropic-compatible endpoints.
+- **Model Providers (BYOK)**: 26 built-in providers including DeepSeek, Agnes AI, OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and custom OpenAI/Anthropic-compatible endpoints.
 
 ## Disclaimer & License
 

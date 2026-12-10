@@ -5,6 +5,9 @@ import { request as httpRequest } from "node:http"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.join(tmpdir(), "ks-rel-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake-key"
 const sse = (...c: any[]) => c.map((x) => `data: ${x === "[DONE]" ? x : JSON.stringify(x)}\n\n`).join("")
@@ -139,3 +142,4 @@ describe("流式上传", () => {
     expect(readFileSync(path.join(inputs, "same.csv")).length).toBe(2000); expect(leftovers()).toEqual([])
   })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

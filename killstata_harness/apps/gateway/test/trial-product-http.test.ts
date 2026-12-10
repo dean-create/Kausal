@@ -4,6 +4,9 @@ import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { captureProductSnapshot } from "../src/execution-snapshot"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 test("trusted Trial product wins over a browser-supplied product without starting a worker", () => {
   const root = path.resolve(import.meta.dir, "../../.."), dir = mkdtempSync(path.join(root, ".cache/trial-product-http-"))
   mkdirSync(path.join(dir, "skills")); mkdirSync(path.join(dir, "control"))
@@ -22,3 +25,4 @@ console.log(JSON.stringify({status:r.status,actualDigest:actual.digest,actualBas
   const result = JSON.parse(child.stdout.trim().split("\n").at(-1)!)
   expect(result).toEqual({ status: 201, actualDigest: product.digest, actualBase: "Synthetic approved instructions.\n", workers: 0, reserves: 0 })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

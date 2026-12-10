@@ -3,6 +3,9 @@ import { expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 test("能力路由沿用本机认证；评测Gateway拒额外探针而不触会计", async () => {
   const root = path.resolve(import.meta.dir, "../../.."), before = process.env.KILLSTATA_DATA_DIR
   process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(root, ".cache/capability-routing-"))
@@ -24,3 +27,4 @@ test("能力路由沿用本机认证；评测Gateway拒额外探针而不触会�
     if (before === undefined) delete process.env.KILLSTATA_DATA_DIR; else process.env.KILLSTATA_DATA_DIR = before
   }
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

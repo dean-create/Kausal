@@ -28,6 +28,7 @@ export type Prefs = {
   settingsTab: SettingsTab
   modelPrefs: Record<string, ModelPref>
   journal: JournalPrefs
+  desktopNotify: boolean
 }
 
 export const FONT_MIN = 12, FONT_MAX = 20
@@ -55,6 +56,7 @@ export const DEFAULTS: Prefs = {
   settingsTab: "model",
   modelPrefs: {},
   journal: { ...DEFAULT_JOURNAL },
+  desktopNotify: false,
 }
 const KEY = "ks.prefs"
 
@@ -235,6 +237,7 @@ export function parsePrefs(raw: unknown): Prefs {
     settingsTab,
     modelPrefs: parseModelPrefs(o.modelPrefs),
     journal: parseJournal(o.journal),
+    desktopNotify: typeof o.desktopNotify === "boolean" ? o.desktopNotify : DEFAULTS.desktopNotify,
   }
 }
 

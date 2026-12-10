@@ -59,6 +59,18 @@ save_result(bjs, "bjs_imputation.json", data=df, label="BJS Imputation")
 save_result(sa, "sa_event.json", data=df, label="Sun-Abraham")
 ```
 
+## 3. 离散选择、面板与时间序列安全路由（避开 `statspai==1.47.0` 已知缺陷）
+
+| Stata 命令 | 首选 Kausal Python 实现 | 避坑与口径要点 |
+|---|---|---|
+| `clogit y x, group(id)` | `statsmodels.discrete.conditional_models.ConditionalLogit` | 避开 `sp.clogit`（1.47.0 仅保留恰有 1 个正结果的分组） |
+| `ologit y x` / `nbreg y x` | `statsmodels` `OrderedModel` / `NegativeBinomial` | 避开 `sp.ologit`（两类拒收）与 `sp.nbreg`（协方差矩阵不完整） |
+| `tobit y x, ll(0)` | `sdk_econometrics.fit_tobit` | 避开 `sp.tobit` 对数似然口径偏差 |
+| `ivprobit` / `truncreg` | 先标准化连续变量 + 控制函数两步法 / `scipy.optimize` MLE | `sp.ivprobit` 量纲悬殊时 SE 有偏；`sp.truncreg` 易不收敛 |
+| `xtreg, fe/re/fd` / `xtgls` / `xtscc` | `pyfixest.feols` 或 `linearmodels.PanelOLS` / `FirstDifferenceOLS` | 避开 `sp.panel_fgls`（忽略 `panels='correlated'`）与 `sp.panel` FD/Hausman 偏差；异方差/聚类下用 Mundlak 回归替代经典 Hausman |
+| `xtgee, corr(unstructured)` | `statsmodels.genmod.generalized_estimating_equations.GEE` | 避开 `sp.gee` 非结构化相关矩阵偏差 |
+| `arima` / `arch` / `qreg` | `statsmodels` `SARIMAX` / `QuantReg`；GARCH 多初值核验 | 优化类对比对数似然值防局部最优；分位数回归多重解时改比 check-loss 与拟合值 |
+
 ## 单例剔除与自由度核对清单
 
 1. **样本量 `N` 与单例（singleton）**：核对 `fixef_rm="singleton"` 后的有效观测数，确认与 `reghdfe` 剔除的单例数一致。

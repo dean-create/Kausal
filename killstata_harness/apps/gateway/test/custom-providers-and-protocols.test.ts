@@ -125,9 +125,10 @@ afterAll(() => {
   }
 })
 
-test("冷启动不落盘任何设置/凭据/自定义厂商文件，内置列表含 25 家国内外主流与本机免密钥厂商且协议完整", () => {
+test("冷启动不落盘任何设置/凭据/自定义厂商文件，内置列表含 26 家国内外主流与本机免密钥厂商且协议完整", () => {
   expect(providersMod.providers.map((p) => p.id)).toEqual([
     "deepseek",
+    "agnes",
     "qwen",
     "volcengine",
     "zhipu",
@@ -154,8 +155,8 @@ test("冷启动不落盘任何设置/凭据/自定义厂商文件，内置列表
     "openrouter",
   ])
   const pub = settingsMod.publicSettings()
-  expect(pub.providers.filter((p) => p.builtin)).toHaveLength(25)
-  expect(pub.providers.filter((p) => p.category === "official")).toHaveLength(17)
+  expect(pub.providers.filter((p) => p.builtin)).toHaveLength(26)
+  expect(pub.providers.filter((p) => p.category === "official")).toHaveLength(18)
   expect(pub.providers.filter((p) => p.category === "aggregator")).toHaveLength(8)
   expect(pub.providers.find((p) => p.id === "ollama")?.requiresApiKey).toBe(false)
   expect(existsSync(path.join(dataDirPath, "settings.json"))).toBe(false)

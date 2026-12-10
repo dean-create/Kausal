@@ -1,6 +1,9 @@
 import { afterAll, expect, test, spyOn } from "bun:test"
 import { mkdtempSync } from "node:fs"
 import path from "node:path"
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.resolve(import.meta.dir, "../../../.cache/interaction-body-http-"))
 process.env.KILLSTATA_DATA_DIR = data
 process.env.DEEPSEEK_API_KEY = "synthetic-local-only"
@@ -17,3 +20,4 @@ test("HTTP rejects oversize and invalid encoding before replying to an interacti
   const value = { kind: "answers", answers: { q: ["  原文😀\n" + "x".repeat(4000)] } }
   expect((await send(JSON.stringify(value))).status).toBe(200); expect(received).toEqual([value])
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

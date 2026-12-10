@@ -921,6 +921,7 @@ export function publicSettings() {
         status: p.status,
         builtin: p.builtin !== false,
         requiresApiKey: p.requiresApiKey !== false,
+        ...(p.apiKeyURL ? { apiKeyURL: p.apiKeyURL } : {}),
         ...(p.aliases?.length ? { aliases: p.aliases } : {}),
         notes: p.notes,
         regions: p.regions,

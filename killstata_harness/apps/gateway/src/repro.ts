@@ -87,18 +87,19 @@ export async function hashInputs(w: WorkspacePaths, opts?: { workdirFiles?: stri
   return out.sort((a, b) => a.path.localeCompare(b.path))
 }
 
-let envCache: Record<string, string> | undefined
+let envCache: { python: string; info: Record<string, string> } | undefined
 export function environmentInfo(w?: WorkspacePaths): Record<string, string> {
-  // 库版本在进程内不变，可以缓存；可进化层的版本（技能、提示词）与工作区扩展包按工作区现算。
-  if (!envCache) {
+  // 库版本随解释器路径在进程内不变，按 python 路径缓存，避免测试切换临时解释器后污染全局缓存。
+  const currentPython = paths.python
+  if (envCache?.python !== currentPython) {
     const info: Record<string, string> = { model: "", platform: `${process.platform}-${process.arch}` }
     try {
       const code = "import sys,importlib.metadata as m\nprint('python',sys.version.split()[0])\nfor n in ['pydantic','pandas','numpy','scipy','statsmodels','linearmodels','pyfixest','rdrobust','statspai','stata-code','matplotlib','scikit-learn','pyarrow','openpyxl','xlrd','python-docx','duckdb','pyreadstat','pypdf','charset-normalizer']:\n    try: print(n,m.version(n))\n    except Exception: pass"
-      for (const line of execFileSync(paths.python, ["-I", "-c", code], { encoding: "utf8", timeout: 20000 }).trim().split(/\r?\n/)) { const [k, v] = line.trim().split(" "); if (k && v) info[k.trim()] = v.trim() }
+      for (const line of execFileSync(currentPython, ["-I", "-c", code], { encoding: "utf8", timeout: 20000 }).trim().split(/\r?\n/)) { const [k, v] = line.trim().split(" "); if (k && v) info[k.trim()] = v.trim() }
     } catch { info.python = "unknown" }
-    envCache = info
+    envCache = { python: currentPython, info }
   }
-  const out: Record<string, string> = { ...envCache, harnessVersion: harnessVersion().version }
+  const out: Record<string, string> = { ...envCache.info, harnessVersion: harnessVersion().version }
   if (w?.root) {
     const pydeps = readWorkspacePydepsManifest(w.root)
     if (pydeps) {

@@ -46,7 +46,7 @@ test("只有新建普通线程注册单个严格research_state，已有工具保
     let count = 0
     const f = fixture(enabled ? async () => { count++; return {} } : undefined, probe)
     const thread = await f.worker.createThread(), tools = f.calls[0]!.params.dynamicTools
-    expect(tools.map((t: any) => t.name)).toEqual(probe ? [] : ["research_deliver", "research_spec", ...(enabled ? ["research_state"] : [])])
+    expect(tools.map((t: any) => t.name)).toEqual(probe ? [] : ["research_deliver", "research_spec", "research_preflight", "research_spec_curve", ...(enabled ? ["research_state"] : [])])
     if (enabled && !probe) {
       const schema = tools.find((t: any) => t.name === "research_state").inputSchema
       expect(schema.type).toBe("object"); expect(schema.additionalProperties).toBe(false)

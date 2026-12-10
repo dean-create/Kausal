@@ -2,7 +2,6 @@ import { expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { paths } from "../src/config"
 import { createWorkspace } from "../src/workspaces"
 import { WorkspaceWorker, type DataChangePreviewToolHandler } from "../src/worker"
 import { assertDataChangePreviewCurrent, prepareDataChangePreview } from "../src/data-changes"
@@ -10,6 +9,9 @@ import { CONFIRM_LABEL, parseMainSpec, readApprovedManagedSpec, readLedger } fro
 import { updateDictionary } from "../src/data-dictionary"
 import { startGateway } from "../src/http"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 test("真实预览和HTTP保存、建议、忘记，语义变化及跨工作区拒绝", async () => {
   const previous = process.env.KILLSTATA_DATA_DIR
   const cache = path.resolve(import.meta.dir, "../../../.cache")
@@ -111,3 +113,4 @@ test("真实预览和HTTP保存、建议、忘记，语义变化及跨工作区�
     if (previous === undefined) delete process.env.KILLSTATA_DATA_DIR; else process.env.KILLSTATA_DATA_DIR = previous
   }
 }, 30_000)
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

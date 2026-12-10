@@ -4,6 +4,9 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const ROOT = path.resolve(import.meta.dir, "../../.."), data = mkdtempSync(path.join(ROOT, ".cache/dictionary-http-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "synthetic-dictionary-key"
 let modelRequests = 0
@@ -220,3 +223,4 @@ test("GET 与 PUT /dictionary 透传一致性告警（consistencyIssues）及跨
   expect(dstPutBody.consistencyIssues?.some((i: any) => i.column === "const_col" && i.code === "role_constant_column")).toBe(true)
   expect(modelRequests).toBe(0)
 }, 120000)
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

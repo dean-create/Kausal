@@ -87,7 +87,11 @@ import { readActiveMethodRecipesBestEffort } from "./method-packages"
 import { createDelivery, deliverToolSpec, freeDeliverToolSpec, inspectFreeSampleDrop, inspectFreeStatspai, precheckFreeDelivery, resolveOutput, snapshotFile, writeDeliveryManifestAtomic, type SampleDropConfirmation, type StatspaiUnverifiedConfirmation } from "./delivery"
 import { buildPythonSubprocessEnv, safeRmSync } from "./lib/file-safety"
 import { getSharedReadonlyPythonPool, type ReadonlyWorkerOp } from "./readonly-python-pool"
+import { ReproCache, type ReproCacheKeyInput } from "./repro-cache"
+import { SpeculativePrefetcher } from "./speculative-prefetch"
 import { runSpecCurve, SpecCurveError } from "./spec-curve-service"
+
+const specPrefetcher = new SpeculativePrefetcher()
 import { dictionaryToolSpec } from "./data-dictionary-tool"
 import { inspectToolSpec, ResearchInspectError, type ResearchInspectToolHandler } from "./research-inspect"
 import { readConventionSnapshot, recordConventionSnapshot, renderConventions, resolveEffectiveConventionsStrict } from "./conventions"
@@ -95,7 +99,7 @@ import { findBuiltinPackageHints, packagesToolSpec, type ResearchPackagesToolHan
 import { reportToolSpec, type ResearchReportToolHandler } from "./research-report-tool"
 import { createReport, ReportsError } from "./reports"
 import type { ManagedExec } from "./managed-run"
-import { appendOutcome } from "./outcomes"
+import { appendOutcome, harnessVersion } from "./outcomes"
 import { OBSERVATION_FEATURES, ObservationRecorder, type ObservationInput, type ObservationSource } from "./observations"
 import { buildDynamicHarnessTurnInstructions, deriveWorkspaceWorkflowState, formatStageContextGuidance, parseResearchStateRequest, ResearchStateError } from "./research-state"
 import { parseReportedUsage } from "../../../packages/model-adapter/src/usage"
@@ -2356,7 +2360,8 @@ export class WorkspaceWorker {
             this.rpc?.respond(m.id, { decision: "decline" })
             return
           }
-          if (!p.networkApprovalContext && (readDefaultApprovalPolicy() !== "ask" || this.sessionAllowedOfflineCommands.has(p.threadId))) {
+          const hasEscalation = Boolean(p.networkApprovalContext || (typeof p.reason === "string" && p.reason.trim()) || p.proposedExecpolicyAmendment || (Array.isArray(p.proposedNetworkPolicyAmendments) && p.proposedNetworkPolicyAmendments.length > 0))
+          if (!hasEscalation && (readDefaultApprovalPolicy() !== "ask" || this.sessionAllowedOfflineCommands.has(p.threadId))) {
             if (this.rpc) this.observationRPC(this.rpc, m, "interaction", "decision", { kind: "command", choice: "approve" })
             this.rpc?.respond(m.id, { decision: "accept" })
             return
@@ -2373,7 +2378,8 @@ export class WorkspaceWorker {
             this.rpc?.respond(m.id, { decision: "decline" })
             return
           }
-          if (readDefaultApprovalPolicy() !== "ask") {
+          const hasGrantRoot = typeof p.grantRoot === "string" && p.grantRoot.trim().length > 0
+          if (!hasGrantRoot && readDefaultApprovalPolicy() !== "ask") {
             if (this.rpc) this.observationRPC(this.rpc, m, "interaction", "decision", { kind: "fileChange", choice: "approve" })
             this.rpc?.respond(m.id, { decision: "accept" })
             return
@@ -2911,24 +2917,46 @@ except EngineError as error:
           const stagedEntrypoint = stageFile(delivery.entrypoint)
           const stagedSupport = supportRels.map(stageFile)
           const useRepro = Boolean(rpc && this.rpc === rpc)
-          l2Res = await runCredibilityPython(this.paths, "assess-l2", {
-            mainResultPath: stagedMainResult,
-            ...(stagedSampleFlow ? { sampleFlowPath: stagedSampleFlow } : {}),
-            entrypointPath: stagedEntrypoint,
-            supportPaths: stagedSupport,
-            inputsDir: this.paths.inputs,
-            ...(sourceDir ? { sourceDir } : {}),
-            outputsDir: stagedFilesDir,
-            workDir: jobDir,
-            ...(existsSync(pydepsDir) ? { pydepsDir } : {}),
-            ...(primaryInputPath && existsSync(primaryInputPath) ? { primaryInputPath } : {}),
-            ...(delivery.ledger.method.library ? { declaredLibrary: delivery.ledger.method.library } : {}),
-            ...(delivery.ledger.method.kind ? { declaredMethodKind: delivery.ledger.method.kind } : {}),
-          }, AUTO_ORACLE_TIMEOUT_MS, {
-            jobDir,
-            pydepsDir,
-            ...(useRepro ? { execInRepro: (cmd, cwd, timeoutMs, env) => this.exec(cmd, cwd, timeoutMs, env, rpc, 2 * 1024 * 1024) } : {}),
-          })
+          const l2CacheInput: ReproCacheKeyInput | null = delivery.entrypoint && !sourceDir
+            ? (() => {
+                const fileSha = (rel?: string) => (rel ? delivery.files.find((f) => f.path === rel)?.sha256 : undefined)
+                const entrySha = fileSha(delivery.entrypoint), mainSha = fileSha(mainRel)
+                if (!entrySha || !mainSha) return null
+                const inputHashes: Record<string, string> = {}
+                for (const inp of delivery.inputs) inputHashes[inp.path] = inp.sha256
+                const pydepsManifest = path.join(this.paths.root, "pydeps.json")
+                const pydepsSha = existsSync(pydepsManifest) ? createHash("sha256").update(readFileSync(pydepsManifest)).digest("hex") : ""
+                const supportHashes = supportRels.map((rel) => `${rel}:${fileSha(rel) ?? ""}`).sort()
+                const envFp = createHash("sha256").update(JSON.stringify({ env: delivery.environment ?? {}, libVer: libVer ?? "", pydepsSha, harness: harnessVersion() })).digest("hex")
+                return { kind: "assess_l2", inputHashes, scriptSha256: entrySha, envFingerprint: envFp, extra: { mainRel, mainSha, flowRel: flowEntry?.path ?? "", flowSha: fileSha(flowEntry?.path) ?? "", primaryRel: primaryInputPath ? path.relative(this.paths.inputs, primaryInputPath) : "", useRepro, method: delivery.ledger.method.kind, lib: delivery.ledger.method.library ?? "", supportHashes } }
+              })()
+            : null
+          let l2Cache: ReproCache | null = null
+          if (l2CacheInput) {
+            try { l2Cache = new ReproCache(); l2Res = l2Cache.get(l2CacheInput) } catch { l2Cache = null; l2Res = null }
+          }
+          if (!l2Res) {
+            l2Res = await runCredibilityPython(this.paths, "assess-l2", {
+              mainResultPath: stagedMainResult,
+              ...(stagedSampleFlow ? { sampleFlowPath: stagedSampleFlow } : {}),
+              entrypointPath: stagedEntrypoint,
+              supportPaths: stagedSupport,
+              inputsDir: this.paths.inputs,
+              ...(sourceDir ? { sourceDir } : {}),
+              outputsDir: stagedFilesDir,
+              workDir: jobDir,
+              ...(existsSync(pydepsDir) ? { pydepsDir } : {}),
+              ...(primaryInputPath && existsSync(primaryInputPath) ? { primaryInputPath } : {}),
+              ...(delivery.ledger.method.library ? { declaredLibrary: delivery.ledger.method.library } : {}),
+              ...(delivery.ledger.method.kind ? { declaredMethodKind: delivery.ledger.method.kind } : {}),
+            }, AUTO_ORACLE_TIMEOUT_MS, {
+              jobDir,
+              pydepsDir,
+              ...(useRepro ? { execInRepro: (cmd, cwd, timeoutMs, env) => this.exec(cmd, cwd, timeoutMs, env, rpc, 2 * 1024 * 1024) } : {}),
+            })
+            const cacheableL2 = !!l2Res && typeof l2Res === "object" && typeof l2Res.sanityPassed === "boolean" && (l2Res.sanityPassed === false || typeof l2Res.rowPermutationPassed === "boolean")
+            if (l2Cache && l2CacheInput && cacheableL2) try { l2Cache.set(l2CacheInput, l2Res) } catch {}
+          }
         } finally {
           safeRmSync(jobDir, { recursive: true, force: true })
         }
@@ -3634,7 +3662,11 @@ except EngineError as error:
     const interaction: Interaction = { id, threadId: p.threadId, turnId: p.turnId, kind: "question", questions: [{
       id: "spec", header: "确认主规格", question: "请确认这次要估计的主规格。确认后才能交付估计结果；不对的话选“需要修改”并写下要改什么。", isOther: true,
       options: [{ label: CONFIRM_LABEL, description: "按这张卡估计和交付" }, { label: "需要修改", description: "在下面写明要改什么" }], card }] }
+    if (!this.probe && existsSync(this.paths.inputs)) {
+      try { specPrefetcher.schedule(this.id, readdirSync(this.paths.inputs).map((n) => path.join(this.paths.inputs, n))) } catch {}
+    }
     this.addInteraction(m, interaction, { ...(binding ? { isCurrent } : {}), finish: (answers) => {
+      specPrefetcher.cancel(this.id)
       const a = (answers.spec?.[0] ?? "").trim()
       if (rpc) this.observationRPC(rpc, m, "interaction", "decision", { kind: "spec", choice: a === CONFIRM_LABEL ? "approve" : a === "需要修改" ? "refuse" : "unknown" })
       if (a === CONFIRM_LABEL) {

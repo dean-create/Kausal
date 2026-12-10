@@ -1,10 +1,13 @@
 import { AlertTriangle, Check, ChevronDown, Globe, Lock, Package, ShieldAlert, ShieldCheck, X } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import type { Interaction, PendingValidator } from "../../../../packages/contract/src"
 import { tidyPaths } from "../hygiene"
+import { studioApi } from "../lib/studio-api"
 import { answer, cancelInteraction, useStore } from "../store"
 import { ThreadModelSwitcher } from "./ModelChip"
 import { visiblePendingValidators } from "./WorkflowHealth"
+
+const CausalDagDrawer = lazy(() => import("./CausalDagDrawer").then((m) => ({ default: m.CausalDagDrawer })))
 
 const btn = "rounded-xl px-3.5 py-1.5 text-[13px] font-medium transition-all duration-100 ease-out active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 motion-reduce:active:scale-100"
 const primary = `${btn} bg-accent text-accent-ink hover:opacity-90`
@@ -95,6 +98,7 @@ function SpecValue({ text }: { text: string }) {
 
 function SpecCardView({ card }: { card: { title: string; rows: { label: string; value: string }[] } }) {
   const gate = useStore((s) => s?.dataQualityGate ?? null)
+  const wsId = useStore((s) => s?.workspaceId)
   const rawValidators = useStore((s) => s?.pendingValidators ?? EMPTY_VALIDATORS)
   const validators = visiblePendingValidators(rawValidators).filter((v) => !(gate && v.kind === "data_quality_gate"))
 
@@ -213,6 +217,18 @@ function SpecCardView({ card }: { card: { title: string; rows: { label: string; 
             </dl>
           </details>
         ) : null}
+        {wsId && dep && dep !== "（无）" && exp && exp !== "（无）" ? (() => {
+          const treatment = (parseListItems(byLabel.get("核心解释变量") ?? "") ?? [])[0] ?? exp
+          const outcome = (parseListItems(byLabel.get("被解释变量") ?? "") ?? [])[0] ?? dep
+          const controls = (parseListItems(byLabel.get("控制变量") ?? "") ?? []).filter((v) => v !== "（无）" && v !== "无" && v !== treatment && v !== outcome)
+          return treatment && outcome && treatment !== outcome ? (
+            <div className="border-t border-line bg-card/60 px-3 py-2">
+              <Suspense fallback={null}>
+                <CausalDagDrawer treatment={treatment} outcome={outcome} initialVariables={controls} initialControls={controls} defaultOpen={false} onAnalyze={(payload) => studioApi.analyzeCausalDag(wsId, payload)} />
+              </Suspense>
+            </div>
+          ) : null
+        })() : null}
       </div>
     </div>
   )
@@ -399,7 +415,12 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
       advanceTimerRef.current = null
     }
   }
-  useEffect(() => () => clearAdvanceTimer(), [])
+  useEffect(() => () => {
+    if (advanceTimerRef.current !== null) {
+      clearTimeout(advanceTimerRef.current)
+      advanceTimerRef.current = null
+    }
+  }, [])
 
   const findNextUnanswered = (fromIdx: number, nextValues: Record<string, string>): number => {
     for (let offset = 1; offset < totalQuestions; offset++) {

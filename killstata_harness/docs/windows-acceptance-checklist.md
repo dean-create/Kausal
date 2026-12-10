@@ -1,6 +1,6 @@
-# Kausal Windows 实机终验清单（0.2.7）
+# Kausal Windows 实机终验清单（0.2.8）
 
-本清单用于规范 **Kausal `0.2.7`** 在 **Windows 10/11 x64 实机** 上的最终开箱验收。受限于当前构建与自动化测试在 macOS arm64 宿主完成，本清单明确区分「已完成跨平台构建与模拟验证」与「必须在 Windows 实机逐项核验」两部分。
+本清单用于规范 **Kausal `0.2.8`** 在 **Windows 10/11 x64 实机** 上的最终开箱验收。受限于当前构建与自动化测试在 macOS arm64 宿主完成，本清单明确区分「已完成跨平台构建与模拟验证」与「必须在 Windows 实机逐项核验」两部分。
 
 ---
 
@@ -43,7 +43,7 @@
   - 直接双击解压目录中的 `Kausal.exe`。
   - **预期结果**：控制台输出中文准备进度（`检查发行物与环境…` → `准备独立Python…` → `安装科学计算依赖…` → `验证Python与引擎…` → `环境已就绪…`），约 10–20 秒内离线解压随包 Python 3.12 并通过 `uv.exe` 从 `runtime\wheelhouse` 安装全部 77 个轮子，生成 `%LOCALAPPDATA%\Kausal\runtime\environments\<envId>\venv\Scripts\python.exe`，期间**无外网请求、无 Winsock `10106` 崩溃**。
 - [ ] **2.2 就绪握手与默认浏览器自动访问 `127.0.0.1:3090`**
-  - **预期结果**：控制台打印 `Kausal 已启动，请打开：http://127.0.0.1:3090/?token=...`，随后 `Kausal.exe` 通过 `rundll32.exe` 自动打开 Windows 默认浏览器访问 `http://127.0.0.1:3090/`；一次性令牌正常兑换为 HttpOnly 会话 Cookie，页面标题显示 `Kausal`，版本为 `0.2.7`，临时 `KAUSAL_READY_FILE` 已清理；刷新页面后界面仍保持可用。
+  - **预期结果**：控制台打印 `Kausal 已启动，请打开：http://127.0.0.1:3090/?token=...`，随后 `Kausal.exe` 通过 `rundll32.exe` 自动打开 Windows 默认浏览器访问 `http://127.0.0.1:3090/`；一次性令牌正常兑换为 HttpOnly 会话 Cookie，页面标题显示 `Kausal`，版本为 `0.2.8`，临时 `KAUSAL_READY_FILE` 已清理；刷新页面后界面仍保持可用。
 - [ ] **2.3 含中文与空格路径启动复核**
   - 在含中文与空格的解压路径（如 `C:\Users\<用户名>\实证 测试\Kausal`）重复运行 `Kausal.exe`，核验 `KAUSAL_APP_ROOT` 解析、Python 运行与网页加载均正常。
 - [ ] **2.4 可选 `--install` 安装模式与快捷方式**

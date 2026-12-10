@@ -5,6 +5,9 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import path from "node:path"
 import type { Delivery } from "../../../packages/contract/src"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const CACHE_DIR = path.resolve(import.meta.dir, "../../../.cache")
 mkdirSync(CACHE_DIR, { recursive: true })
 const TEST_DATA_ROOT = mkdtempSync(path.join(CACHE_DIR, "m3-free-credibility-"))
@@ -1260,3 +1263,4 @@ save_result(fit, "main.json", data=df_model)
     await worker.stopAndWait()
   }
 }, 60_000)
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

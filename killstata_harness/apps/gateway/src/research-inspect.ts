@@ -5,6 +5,7 @@ import path from "node:path"
 import type { DataProfileSection } from "../../../packages/contract/src"
 import type { DataProfileManager } from "./data-profile"
 import { paths } from "./config"
+import { getStatspaiCaveatsForFn, loadStatspaiCaveats } from "./statspai-caveats"
 import { loadStatspaiCatalog, loadUnifiedMethodCatalog, type UnifiedMethodEntry } from "./statspai-tiers"
 import { readState, unconfirmed } from "./inputs-read"
 import { listSourceDirFiles } from "./local-files"
@@ -1012,6 +1013,7 @@ export class ResearchInspectService {
 
       case "methods": {
         const catalog = loadStatspaiCatalog()
+        const caveatsCatalog = loadStatspaiCaveats()
         const unified = loadUnifiedMethodCatalog({ catalog })
         type SearchableMethod = UnifiedMethodEntry & { isSdk: boolean }
         const allMethods: SearchableMethod[] = [
@@ -1026,13 +1028,15 @@ export class ResearchInspectService {
             allMethods.find((m) => m.isSdk && m.fn === mid) ??
             allMethods.find((m) => m.fn === mid)
           if (!hit) throw new ResearchInspectError("inspect_missing", `内置方法不存在：${request.methodId}`)
-          const { isSdk: _isSdk, ...methodDetail } = hit
+          const { isSdk, ...methodDetail } = hit
+          const caveats = isSdk ? [] : getStatspaiCaveatsForFn(hit.fn, caveatsCatalog)
           return {
             schema: "killstata_inspect_methods",
             version: 1,
             method: {
               ...methodDetail,
               runnableSnippet: buildMethodRunnableSnippet(hit),
+              ...(caveats.length ? { caveats } : {}),
             },
           }
         }
@@ -1088,16 +1092,20 @@ export class ResearchInspectService {
           .map((s) => s.m)
 
         const limit = request.limit ?? 12
-        const matched = sorted.slice(0, limit).map((m, idx) => ({
-          id: m.id,
-          fn: m.fn,
-          label: m.label,
-          familyLabel: m.familyLabel,
-          tier: m.tier,
-          preferredImpl: m.preferredImpl,
-          signature: m.signature,
-          ...(idx < 2 ? { runnableSnippet: buildMethodRunnableSnippet(m) } : {}),
-        }))
+        const matched = sorted.slice(0, limit).map((m, idx) => {
+          const caveats = m.isSdk ? [] : getStatspaiCaveatsForFn(m.fn, caveatsCatalog)
+          return {
+            id: m.id,
+            fn: m.fn,
+            label: m.label,
+            familyLabel: m.familyLabel,
+            tier: m.tier,
+            preferredImpl: m.preferredImpl,
+            signature: m.signature,
+            ...(idx < 2 ? { runnableSnippet: buildMethodRunnableSnippet(m) } : {}),
+            ...(caveats.length ? { caveats } : {}),
+          }
+        })
         return {
           schema: "killstata_inspect_methods",
           version: 1,

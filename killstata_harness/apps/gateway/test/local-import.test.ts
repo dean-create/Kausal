@@ -4,6 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = realpathSync(mkdtempSync(path.join(tmpdir(), "ks-imp-data-"))); const src = realpathSync(mkdtempSync(path.join(tmpdir(), "ks-imp-src-")))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake-key"
 const { startGateway } = await import("../src/http")
@@ -126,3 +129,4 @@ describe("导入进工作区", () => {
     expect((await call("POST", "/api/workspaces/from-local-dir", { path: folder }, false)).status).toBeGreaterThanOrEqual(400)
   })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

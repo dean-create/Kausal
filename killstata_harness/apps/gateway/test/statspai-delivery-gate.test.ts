@@ -5,6 +5,9 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import path from "node:path"
 import type { Exec } from "../src/repro"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const CACHE_DIR = path.resolve(import.meta.dir, "../../../.cache")
 mkdirSync(CACHE_DIR, { recursive: true })
 const TEST_DATA_ROOT = mkdtempSync(path.join(CACHE_DIR, "statspai-delivery-gate-"))
@@ -140,9 +143,11 @@ test("cap=2（上游 certified 未准入函数）：不要求人工确认，且 
   expect(delivery.statspai?.maxTier).toBe(2)
   expect(delivery.statspai?.functions).toContain("regress")
   expect(delivery.statspai?.unverifiedConfirmed).toBeUndefined()
-  expect(delivery.statspai?.notes).toEqual([
+  expect(delivery.statspai?.notes).toHaveLength(2)
+  expect(delivery.statspai?.notes?.[0]).toBe(
     "聚类数少于 30，常规聚类标准误可能偏小，建议补充野聚类自助法（wild cluster bootstrap）。",
-  ])
+  )
+  expect(delivery.statspai?.notes?.[1]).toStartWith("[Stata 口径差异 · regress]")
 
   const worker = new WorkspaceWorker(ws.id)
   await (worker as any).autoVerifyDelivery(threadId, delivery, undefined, () => true)
@@ -386,3 +391,4 @@ test("G3-ts ledger 主规格对账同义归一、边界匹配与安全拒收 + G
   const ar3 = assessDelivery(r3.w, r3.threadId, { title: "Swapped Var", summary: "bad", method: { kind: "ols", implementation: "library", library: "statspai.regress" } }, ["main_result.json", "sample_flow.json"])
   expect(ar3.ledger.checks.find(c => c.name === "result_matches_main_spec")?.ok).toBe(false)
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

@@ -6,6 +6,19 @@ import { startGateway } from "../src/http"
 import { createWorkspace, workspacePaths } from "../src/workspaces"
 import { WorkspaceWorker } from "../src/worker"
 import { bindThreadProfile, isManagedThread, MANAGED_THREAD_CONFIG, readThreadProfile, ThreadProfileError } from "../src/thread-profiles"
+import { updateBuiltinRConfig } from "../src/r-mcp"
+import { updateBuiltinStataConfig } from "../src/stata-mcp"
+
+const enableBuiltinMcp = (dataDir: string) => {
+  updateBuiltinStataConfig(
+    { enabled: true, approvalMode: "writes" },
+    { dataDir, probeFn: () => ({ available: true, backend: "console", checkedAt: 1 }) },
+  )
+  updateBuiltinRConfig(
+    { enabled: true, approvalMode: "writes" },
+    { dataDir, probeFn: () => ({ available: true, rscriptPath: "/usr/bin/Rscript", checkedAt: 1 }) },
+  )
+}
 
 const own = path.resolve(import.meta.dir, "../../../.cache/thread-profiles-tests")
 mkdirSync(own, { recursive: true })
@@ -77,27 +90,39 @@ test("Worker 对 managed 线程在 start/resume/fork 传关壳 config 并拒批�
   expect(calls[0]!.method).toBe("thread/start")
   expect(calls[0]!.params.config).toBeUndefined()
 
-  const managedExpectedConfig = {
-    ...MANAGED_THREAD_CONFIG,
-    "mcp_servers.kausal_stata.enabled": false,
-    "mcp_servers.kausal_r.enabled": false,
-  }
+  // 未启用内置 Stata/R MCP 时，config.toml 不存在对应 transport，managed 线程不得注入孤立 enabled override（Codex 会报 invalid transport）
+  const managedDefaultConfig = { ...MANAGED_THREAD_CONFIG }
   const managedId = await worker.createThread({ profile: "managed" })
   expect(calls[1]!.method).toBe("thread/start")
-  expect(calls[1]!.params.config).toEqual(managedExpectedConfig)
+  expect(calls[1]!.params.config).toEqual(managedDefaultConfig)
   expect(calls[1]!.params.developerInstructions).toContain("严格受管模式规则")
 
   // 冷重载 resume
   ;(worker as any).loaded.delete(managedId)
   await (worker as any).load(managedId)
   const resumeCall = calls.find(c => c.method === "thread/resume" && c.params.threadId === managedId)!
-  expect(resumeCall.params.config).toEqual(managedExpectedConfig)
+  expect(resumeCall.params.config).toEqual(managedDefaultConfig)
 
   // 分叉继承 managed 档位
   const forkedId = await worker.fork(managedId)
   const forkCall = calls.find(c => c.method === "thread/fork" && c.params.threadId === managedId)!
-  expect(forkCall.params.config).toEqual(managedExpectedConfig)
+  expect(forkCall.params.config).toEqual(managedDefaultConfig)
   expect(readThreadProfile(w, forkedId)).toBe("managed")
+
+  // 启用内置 Stata/R MCP 后，managed 线程在 start/resume/fork 均强制注入 enabled: false 硬禁用
+  enableBuiltinMcp(process.env.KILLSTATA_DATA_DIR!)
+  const managedExpectedWithMcp = {
+    ...MANAGED_THREAD_CONFIG,
+    "mcp_servers.kausal_stata.enabled": false,
+    "mcp_servers.kausal_r.enabled": false,
+  }
+  const managedMcpId = await worker.createThread({ profile: "managed" })
+  expect(calls.at(-1)!.params.config).toEqual(managedExpectedWithMcp)
+  ;(worker as any).loaded.delete(managedMcpId)
+  await (worker as any).load(managedMcpId)
+  expect(calls.find(c => c.method === "thread/resume" && c.params.threadId === managedMcpId)!.params.config).toEqual(managedExpectedWithMcp)
+  await worker.fork(managedMcpId)
+  expect(calls.find(c => c.method === "thread/fork" && c.params.threadId === managedMcpId)!.params.config).toEqual(managedExpectedWithMcp)
 
   // listThreads 带出 profile
   const list = await worker.listThreads()
@@ -157,6 +182,11 @@ test("HTTP POST /threads 支持 free/managed 档位校验并拒绝非法参数",
   expect(managedRes.status).toBe(201)
   const managedBody = await managedRes.json() as any
   expect(managedBody.profile).toBe("managed")
+  expect(fakeCalls.at(-1).params.config).toEqual({ ...MANAGED_THREAD_CONFIG })
+
+  enableBuiltinMcp(process.env.KILLSTATA_DATA_DIR!)
+  const managedMcpRes = await fetch(`${base}/api/workspaces/${ws.id}/threads`, { method: "POST", headers: headers(), body: JSON.stringify({ profile: "managed" }) })
+  expect(managedMcpRes.status).toBe(201)
   expect(fakeCalls.at(-1).params.config).toEqual({
     ...MANAGED_THREAD_CONFIG,
     "mcp_servers.kausal_stata.enabled": false,

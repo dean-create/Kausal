@@ -45,7 +45,7 @@ export const FILE_SIZE_RATCHET: Record<string, number> = {
   "apps/gateway/src/evidence-matrix.ts": 700,
   "apps/gateway/src/ledger.ts": 1200,
   "apps/gateway/src/managed-run.ts": 700,
-  "apps/gateway/src/method-packages.ts": 8700,
+  "apps/gateway/src/method-packages.ts": 450,
   "apps/gateway/src/reports.ts": 650,
   "apps/gateway/src/research-inspect.ts": 1150,
   "apps/gateway/src/research-packages.ts": 950,
@@ -72,13 +72,13 @@ export const FILE_SIZE_RATCHET: Record<string, number> = {
   "engine/src/killstata_econometrics_engine/inspect_tool.py": 1100,
   "engine/src/killstata_econometrics_engine/managed_data.py": 900,
   "engine/src/killstata_econometrics_engine/preflight.py": 1300,
-  "engine/src/killstata_econometrics_engine/r_bridge.py": 2400,
+  "engine/src/killstata_econometrics_engine/r_bridge.py": 2090,
   "engine/src/killstata_econometrics_engine/regtable.py": 650,
   "engine/src/killstata_econometrics_engine/save_result.py": 2150,
   "engine/src/killstata_econometrics_engine/schemas.py": 800,
   "engine/src/killstata_econometrics_engine/sdk_econometrics.py": 4900,
   "engine/src/killstata_econometrics_engine/sdk_features.py": 1000,
-  "engine/src/killstata_econometrics_engine/stata_bridge.py": 2080,
+  "engine/src/killstata_econometrics_engine/stata_bridge.py": 1820,
   "engine/src/killstata_econometrics_engine/tables.py": 2350,
   "engine/src/killstata_econometrics_engine/verification.py": 750,
   "engine/src/killstata_econometrics_engine/verification_oracles.py": 3450,
@@ -86,6 +86,7 @@ export const FILE_SIZE_RATCHET: Record<string, number> = {
 
 /** 显式豁免不进 Gallery.tsx 的外壳、设置页与受控子组件。 */
 export const GALLERY_EXEMPT_COMPONENTS = new Set([
+  "CanvasStudioControls.tsx",
   "CommandPalette.tsx",
   "Composer.tsx",
   "ConventionsSettings.tsx",

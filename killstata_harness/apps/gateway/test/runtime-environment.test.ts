@@ -3,6 +3,9 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const dataDir = realpathSync(mkdtempSync(path.join(tmpdir(), "ks-runtime-env-")))
 const prevNoOpen = process.env.KILLSTATA_NO_OPEN
 const prevDataDir = process.env.KILLSTATA_DATA_DIR
@@ -59,3 +62,4 @@ describe("GET /api/runtime/environment & POST /api/settings/reveal-storage", () 
     expect(await res.json()).toEqual({ ok: true })
   })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

@@ -1,10 +1,13 @@
 // H5：研究计划（update_plan → turn/plan/updated → plan.updated 事件与 /state 快照）。真实 Codex + 真实 Gateway + 假模型。
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { normalizePlan } from "../src/plans"
 
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 const data = mkdtempSync(path.join(tmpdir(), "ks-plan-"))
 process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake"
 const sse = (...c: any[]) => c.map((x) => `data: ${x === "[DONE]" ? x : JSON.stringify(x)}\n\n`).join("")
@@ -36,7 +39,7 @@ describe("H5 研究计划", () => {
     const t = (await (await post(`/api/workspaces/${ws}/threads`)).json()).id; const n = bodies.length; const from = events.length
     await post(`/api/workspaces/${ws}/threads/${t}/turns`, { text: "你好" }); await waitFor((e) => e.type === "turn.completed", from)
     expect((bodies[n].tools as any[]).map((x) => x.function.name)).toContain("update_plan")
-    expect(JSON.stringify(bodies[n].messages)).toContain("update_plan 给出计划")
+    expect(JSON.stringify(bodies[n].messages)).toContain("`update_plan` 给出计划")
   }, 90000)
   test("两次 update_plan（状态推进）→ 两条 plan.updated，/state 只保留最新一份；没有计划的线程没有快照", async () => {
     script = [plan([["检查数据", "in_progress"], ["基准回归", "pending"], ["交付", "pending"]], "先看数据"), plan([["检查数据", "completed"], ["基准回归", "in_progress"], ["交付", "pending"]]), say("完成")]
@@ -63,3 +66,4 @@ describe("计划快照的清洗", () => {
     expect(normalizePlan({ threadId: "a", plan: Array.from({ length: 80 }, (_, i) => ({ step: "s" + i, status: "pending" })) })!.plan.length).toBe(30)
   })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

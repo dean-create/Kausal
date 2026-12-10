@@ -4,6 +4,9 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import ts from "typescript"
+import { afterAll as __ksAfterAll } from "bun:test"
+import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
+const __ksEnvSnapshot = __ksCaptureEnv()
 process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(tmpdir(), "ks-cov-"))
 import { generate, DOC, SNAPSHOT, type Snapshot } from "../../../scripts/protocol-snapshot"
 import { itemTypes, notifications, renderCoverageDoc, serverRequests } from "../src/protocol-coverage"
@@ -96,3 +99,4 @@ describe("文档与矩阵一致", () => {
     expect(readFileSync(DOC, "utf8")).toBe(renderCoverageDoc(snap.codexRuntime))
   })
 })
+__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))
