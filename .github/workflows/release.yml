@@ -67,7 +67,14 @@ jobs:
             $objDir = Join-Path (Resolve-Path ".cache/win-staging/stub").Path "obj"
             New-Item -ItemType Directory -Force -Path $objDir | Out-Null
             $objOut = Join-Path $objDir "kausal_stub.obj"
-            cmd /c "`"`"$vcvars`" && cl /nologo /O2 /MT /W4 /WX scripts\windows\kausal_stub.c /Fo:`"$objOut`" /Fe:`"$stubOut`" shell32.lib`""
+            $buildCmd = Join-Path $objDir "build_stub.cmd"
+            @(
+              "@echo off"
+              "call `"$vcvars`""
+              "if errorlevel 1 exit /b 1"
+              "cl /nologo /O2 /MT /W4 /WX scripts\windows\kausal_stub.c /Fo`"$objOut`" /Fe`"$stubOut`" shell32.lib"
+            ) | Set-Content -Path $buildCmd -Encoding ASCII
+            & cmd.exe /d /s /c $buildCmd
           } else {
             $gcc = Get-Command gcc -ErrorAction SilentlyContinue
             if (-not $gcc) { throw "Neither Visual Studio MSVC (vcvars64.bat) nor gcc found on windows-latest" }
