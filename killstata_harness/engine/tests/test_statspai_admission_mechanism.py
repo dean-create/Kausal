@@ -45,7 +45,7 @@ def _region_variance(fit: object, name: str) -> float:
 def test_statspai_pinned_version_and_overrides_fragment() -> None:
     import statspai as sp
 
-    assert sp.__version__ == "1.47.0"
+    assert sp.__version__ == "1.50.1"
     reg = set(sp.list_functions())
     frag = json.loads((FIXTURES / "overrides.json").read_text(encoding="utf-8"))
     methods = frag["methods"]
@@ -91,7 +91,7 @@ def test_admission_qreg_matches_r_and_stata_golden() -> None:
         str(v): (float(c), float(s))
         for v, c, s in zip(res.detail["variable"], res.detail["coefficient"], res.detail["se"])
     }
-    for col, key in (("const", "beta_intercept"), ("x1", "beta_x1"), ("x2", "beta_x2")):
+    for col, key in (("Intercept", "beta_intercept"), ("x1", "beta_x1"), ("x2", "beta_x2")):
         est, se = dct[col]
         _assert_rel(est, float(gold_r[key]["estimate"]), 1e-6, f"qreg {col} est vs R")
         _assert_rel(se, float(gold_r[key]["se"]), 1e-6, f"qreg {col} se vs R")

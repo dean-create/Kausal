@@ -55,7 +55,7 @@ _BUILTIN_RULES: dict[str, tuple[str, str, str, str]] = {
     "csdid": ("medium", "CSDID_BSTRAP_WEIGHT", "csdid 默认参数涉及乘子自助法（wboot/bstrap）、对照组（never vs notyet）及加权口径差异。", "在 statspai.callaway_santanna 中优先设 bstrap=False 保证可复现；涉及加权时需核对权重归一化与对照组定义。"),
     "did_imputation": ("info", "DID_IMPUTATION_WEIGHT", "did_imputation（BJS）的未处理期基期筛选与事件期权重依赖首次处理期编码。", "对齐 statspai.did_imputation 或 pyfixest.did2s 时先核对未处理观测数与静态/动态事件期覆盖。"),
     "eventstudyinteract": ("info", "SUN_ABRAHAM_REF", "eventstudyinteract 使用队列交互权重，基准相对期与从不/最晚处理对照队列须与 Python 完全一致。", "使用 killstata_econometrics_engine.staggered_did.sun_abraham_es 或 pyfixest.event_study 并固定控制队列与基期。"),
-    "rdrobust": ("medium", "RDROBUST_BW_CLUSTER", "rdrobust 对带宽选择器（bwselect）、核函数边界及 cluster/nnmatch 参数敏感。", "直接复用官方 rdrobust==2.1.1 并显式传入 c、p、kernel、bwselect 与 cluster。"),
+    "rdrobust": ("medium", "RDROBUST_BW_CLUSTER", "rdrobust 对带宽选择器（bwselect）、核函数边界及 cluster/nnmatch 参数敏感。", "直接复用官方 rdrobust==2.1.2 并显式传入 c、p、kernel、bwselect 与 cluster。"),
 }
 
 

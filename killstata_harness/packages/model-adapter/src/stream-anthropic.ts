@@ -263,6 +263,15 @@ export async function* toAnthropicResponsesEvents(
       return
     }
 
+    if (stopReason === "refusal") {
+      await settleOnce({ outcome: "incomplete", rawUsage, reason: "content_filter" })
+      yield {
+        type: "response.failed",
+        response: { id: responseId, object: "response", status: "failed", model, output: [], error: { code: "content_filter", message: "模型服务已拦截或拒绝本次响应（content_filter）。" } },
+      }
+      return
+    }
+
     let outcome: "completed" | "incomplete"
     if (stopReason === "max_tokens") outcome = "incomplete"
     else if (["end_turn", "tool_use", "stop_sequence", "pause_turn"].includes(stopReason)) outcome = "completed"

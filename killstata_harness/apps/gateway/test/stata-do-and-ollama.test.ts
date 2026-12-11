@@ -120,7 +120,7 @@ test("免密钥 Ollama 预设：settings/test/models/health/turns 无需密钥�
   const healthRes = await gwReq("GET", "/api/health")
   expect(healthRes.status).toBe(200)
   const healthJson = await healthRes.json()
-  expect(healthJson.version).toBe("0.2.8")
+  expect(healthJson.version).toBe("0.2.9")
   expect(healthJson.model).toBe("qwen2.5:7b")
   expect(healthJson.modelConfigured).toBe(true)
 

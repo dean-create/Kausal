@@ -51,7 +51,7 @@ const FALLBACK_CORE_LOCKED_PACKAGES: Readonly<Record<string, string>> = {
   statsmodels: "0.15.0",
   linearmodels: "7.0",
   pyfixest: "0.70.0",
-  rdrobust: "2.1.1",
+  rdrobust: "2.1.2",
   matplotlib: "3.11.1",
   "scikit-learn": "1.9.0",
   openpyxl: "3.1.5",
@@ -62,7 +62,7 @@ const FALLBACK_CORE_LOCKED_PACKAGES: Readonly<Record<string, string>> = {
   pyreadstat: "1.3.8",
   pypdf: "7.2.0",
   "charset-normalizer": "3.5.3",
-  statspai: "1.47.0",
+  statspai: "1.50.1",
   "stata-code": "0.19.0",
 }
 

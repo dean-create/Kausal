@@ -422,15 +422,29 @@ def _preview_docx(path: Path) -> dict[str, Any]:
 
 def _preview_pdf(path: Path) -> dict[str, Any]:
     from pypdf import PdfReader
+    from pypdf.errors import DependencyError, FileNotDecryptedError
 
     with open(path, "rb") as f:
         head = f.read(1024)
     if b"%PDF-" not in head:
         raise EngineError("DATA_FORMAT_UNSUPPORTED", f"{path.name} 不是有效的 .pdf 文件。")
 
+    encrypted_msg = f"PDF {path.name} 已加密，请先解除密码保护后再试。"
     try:
         reader = PdfReader(str(path))
+        if reader.is_encrypted:
+            try:
+                if reader.decrypt("") == 0:
+                    raise EngineError("DATA_FORMAT_UNSUPPORTED", encrypted_msg)
+            except EngineError:
+                raise
+            except (DependencyError, FileNotDecryptedError) as err:
+                raise EngineError("DATA_FORMAT_UNSUPPORTED", encrypted_msg) from err
         page_count = len(reader.pages)
+    except EngineError:
+        raise
+    except (DependencyError, FileNotDecryptedError) as err:
+        raise EngineError("DATA_FORMAT_UNSUPPORTED", encrypted_msg) from err
     except Exception as err:
         raise EngineError("DATA_FORMAT_UNSUPPORTED", f"无法解析 PDF {path.name}：{err}") from err
 
@@ -438,7 +452,12 @@ def _preview_pdf(path: Path) -> dict[str, Any]:
         raise EngineError("DATA_FORMAT_UNSUPPORTED", f"PDF {path.name} 不包含任何有效页面。")
 
     metadata_out: dict[str, str] = {}
-    raw_meta = getattr(reader, "metadata", None) or {}
+    try:
+        raw_meta = getattr(reader, "metadata", None) or {}
+    except (DependencyError, FileNotDecryptedError) as err:
+        raise EngineError("DATA_FORMAT_UNSUPPORTED", encrypted_msg) from err
+    except Exception:
+        raw_meta = {}
     for src_key, dst_key in (("/Title", "title"), ("/Author", "author"), ("/Subject", "subject")):
         val = raw_meta.get(src_key) if hasattr(raw_meta, "get") else None
         if isinstance(val, str) and val.strip():
@@ -450,6 +469,8 @@ def _preview_pdf(path: Path) -> dict[str, Any]:
     for idx in range(min(page_count, MAX_PDF_PAGES)):
         try:
             raw_page_text = reader.pages[idx].extract_text() or ""
+        except (DependencyError, FileNotDecryptedError) as err:
+            raise EngineError("DATA_FORMAT_UNSUPPORTED", encrypted_msg) from err
         except Exception as err:
             raise EngineError("DATA_FORMAT_UNSUPPORTED", f"PDF {path.name} 第 {idx + 1} 页解析失败：{err}") from err
         safe_page_text, _ = sanitize_untrusted_text(raw_page_text, max_chars=MAX_PDF_PAGE_CHARS)

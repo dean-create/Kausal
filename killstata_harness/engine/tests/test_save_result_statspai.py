@@ -31,7 +31,7 @@ def test_save_result_statspai_cs_did_aggte(tmp_path: Path) -> None:
     validate_result_record(rec)
 
     assert rec["library"] == "statspai"
-    assert rec["library_version"] == "1.47.0"
+    assert rec["library_version"] == "1.50.1"
     assert rec["model_class"] == "CausalResult"
     assert rec["nobs"] == 2500
     assert rec["coefficients"]["names"][0] == "ATT"

@@ -23,8 +23,8 @@ afterAll(() => {
   else process.env.KILLSTATA_DATA_DIR = originalData
 })
 
-describe("statspai-caveats 软提醒与 1.47.0 实机校准", () => {
-  test("config/statspai-caveats.json 结构完整，且每条 fn 均在本机 statspai==1.47.0 中真实存在", () => {
+describe("statspai-caveats 软提醒与 1.50.1 实机校准", () => {
+  test("config/statspai-caveats.json 结构完整，且每条 fn 均在本机 statspai==1.50.1 中真实存在", () => {
     const caveats = loadStatspaiCaveats()
     expect(caveats).not.toBeNull()
     expect(caveats!.schema).toBe("kausal_statspai_caveats")
@@ -58,8 +58,8 @@ describe("statspai-caveats 软提醒与 1.47.0 实机校准", () => {
     const badPath = path.join(tempData, "corrupt-caveats.json")
     writeFileSync(badPath, "{ broken json", "utf8")
     expect(loadStatspaiCaveats(badPath)).toBeNull()
-    expect(getStatspaiCaveatsForFn("clogit", null)).toEqual([])
-    expect(buildStatspaiCaveatNotes(["clogit"], null)).toEqual([])
+    expect(getStatspaiCaveatsForFn("gee", null)).toEqual([])
+    expect(buildStatspaiCaveatNotes(["gee"], null)).toEqual([])
   })
 
   test("research_inspect(methods) 为命中缺陷的 statspai 方法附带 caveats，且不污染 SDK 方法", async () => {
@@ -74,14 +74,14 @@ describe("statspai-caveats 软提醒与 1.47.0 实机校准", () => {
     const ctx = { isCurrent: () => true }
     const noPy = async () => { throw new Error("unexpected python call") }
 
-    const resHit = (await svc.forModel({ action: "methods", query: "clogit", limit: 10 }, ctx, noPy)) as {
+    const resHit = (await svc.forModel({ action: "methods", query: "gee", limit: 10 }, ctx, noPy)) as {
       methods: Array<{ fn: string; caveats?: Array<{ kind: string; summary: string; recommendedAlternative: string }> }>
     }
-    const clogit = resHit.methods.find((m) => m.fn === "clogit")
-    expect(clogit).toBeDefined()
-    expect(clogit?.caveats?.length).toBeGreaterThanOrEqual(1)
-    expect(clogit?.caveats?.[0]?.kind).toBe("bug")
-    expect(clogit?.caveats?.[0]?.recommendedAlternative).toContain("ConditionalLogit")
+    const gee = resHit.methods.find((m) => m.fn === "gee")
+    expect(gee).toBeDefined()
+    expect(gee?.caveats?.length).toBeGreaterThanOrEqual(1)
+    expect(gee?.caveats?.[0]?.kind).toBe("bug")
+    expect(gee?.caveats?.[0]?.recommendedAlternative).toContain("GEE")
 
     const resSdk = (await svc.forModel({ action: "methods", methodId: "fit_fe" }, ctx, noPy)) as {
       method: { fn: string; caveats?: unknown }
@@ -97,7 +97,7 @@ describe("statspai-caveats 软提醒与 1.47.0 实机校准", () => {
       "import statspai as sp",
       "def run(df):",
       "    m1 = sp.callaway_santanna(df, y='y', g='g', t='t', i='i')",
-      "    m2 = sp.clogit(formula='y ~ x', data=df, group='i')",
+      "    m2 = sp.gee(formula='y ~ x', data=df, id='i')",
       "    return m1, m2",
     ].join("\n")
     writeFileSync(path.join(wp.outputs, "analysis.py"), script, "utf8")
@@ -105,7 +105,7 @@ describe("statspai-caveats 软提醒与 1.47.0 实机校准", () => {
     const expectedTier = classifyStatspaiCalls(
       [
         { name: "callaway_santanna", line: 3 },
-        { name: "clogit", line: 4 },
+        { name: "gee", line: 4 },
       ],
       [],
     )
@@ -115,7 +115,7 @@ describe("statspai-caveats 软提醒与 1.47.0 实机校准", () => {
     // 严格遵守纯软提醒：不改动原有 Tier 分档与 unverified 判定
     expect(inspected.maxTier).toBe(expectedTier.maxTier)
     expect(inspected.unverified).toEqual(expectedTier.unverified)
-    expect(inspected.notes.some((n) => n.includes("clogit") && n.includes("已知缺陷"))).toBe(true)
+    expect(inspected.notes.some((n) => n.includes("gee") && n.includes("已知缺陷"))).toBe(true)
     expect(inspected.notes.some((n) => n.includes("callaway_santanna"))).toBe(true)
   })
 

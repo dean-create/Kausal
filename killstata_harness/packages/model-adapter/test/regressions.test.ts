@@ -81,3 +81,40 @@ describe("上游畸形 finish_reason（MALFORMED_RESPONSE / MALFORMED_FUNCTION_C
     }
   })
 })
+
+describe("上游安全拒答与内容拦截（content_filter / refusal）", () => {
+  test("OpenAI finish_reason=content_filter 与结构化 delta.refusal 必须发出 content_filter response.failed", async () => {
+    const cases = [
+      `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "半截" }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "content_filter" }] })}\n\ndata: [DONE]\n\n`,
+      `data: ${JSON.stringify({ choices: [{ index: 0, delta: { refusal: "cannot assist" }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+    ]
+    for (const payload of cases) {
+      const blocked = (async () => new Response(payload, { headers: { "content-type": "text/event-stream" } })) as any
+      const a = startAdapter({ upstreamBaseURL: "http://fake/v1", apiKey: () => "k", fetchImpl: blocked })
+      try {
+        const r = await fetch(`http://127.0.0.1:${a.port}/v1/responses`, { method: "POST", body: JSON.stringify({ model: "m", input: [user("你好")], tools: [] }) })
+        const text = await r.text()
+        expect(text).toContain("response.failed")
+        expect(text).toContain("content_filter")
+        expect(text).not.toContain("response.completed")
+      } finally { a.stop(true) }
+    }
+  })
+
+  test("Anthropic stop_reason=refusal 必须发出 content_filter response.failed", async () => {
+    const sse = [
+      `event: message_start\ndata: ${JSON.stringify({ type: "message_start", message: { id: "msg_1", usage: { input_tokens: 5, output_tokens: 0 } } })}`,
+      `event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", delta: { stop_reason: "refusal" }, usage: { output_tokens: 1 } })}`,
+      `event: message_stop\ndata: ${JSON.stringify({ type: "message_stop" })}`,
+    ].join("\n\n") + "\n\n"
+    const blocked = (async () => new Response(sse, { headers: { "content-type": "text/event-stream" } })) as any
+    const a = startAdapter({ resolve: () => ({ protocol: "anthropic-messages", baseURL: "http://fake/anthropic", apiKey: "k", model: "m" }), fetchImpl: blocked })
+    try {
+      const r = await fetch(`http://127.0.0.1:${a.port}/v1/responses`, { method: "POST", body: JSON.stringify({ model: "m", input: [user("你好")], tools: [] }) })
+      const text = await r.text()
+      expect(text).toContain("response.failed")
+      expect(text).toContain("content_filter")
+      expect(text).not.toContain("response.completed")
+    } finally { a.stop(true) }
+  })
+})

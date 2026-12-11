@@ -13,7 +13,7 @@ describe("statspai-tiers 分类与违背诊断翻译", () => {
 
   test("目录可正常加载且包含现代 DID 方法与注册表", () => {
     expect(catalog).not.toBeNull()
-    expect(catalog!.statspaiVersion).toBe("1.47.0")
+    expect(catalog!.statspaiVersion).toBe("1.50.1")
     expect(catalog!.methods.length).toBeGreaterThanOrEqual(5)
     expect(Object.keys(catalog!.registry).length).toBeGreaterThan(1000)
   })

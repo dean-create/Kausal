@@ -27,7 +27,7 @@ description: "Python（pyfixest / statspai）与本机 Stata 跨栈对账规范�
 | **② 数值优化局部最优** | `synth`、`arima`、`garch`、`interactive_fe`、有限混合模型系数略异 | 两端改用多组初值与更严收敛容差，并**同时对比目标函数值 / 对数似然值**（谁的对数似然更高，谁更接近全局最优） |
 | **③ 解不唯一或数值病态** | 分位数回归（`qreg` 多重解）、合成控制权重、近似共线、完全分离（`logit`/`ppml`） | 改比可识别量（目标函数值 / check-loss / 拟合值 / 处理前 RMSPE），而非逐项硬比权重向量 |
 | **④ 蒙特卡洛抽样波动** | 置换检验、`wild_cluster_bootstrap`、自助法置信区间 | 固定随机种子并提高重复次数（≥999）；两端之差在 `3 × 蒙特卡洛标准误` 内判定一致 |
-| **⑤ 第三方库已知实现缺陷** | `statspai==1.47.0` 中 `clogit`/`ologit`/`ivprobit`/`truncreg`/`nbreg`/`tobit`/`garch`/`panel_fgls`/`panel` FD/`xtabond`/`gee` 等 | 遵循 `research_inspect(action="methods")` 返回的 `caveats` 提醒，优先切换至 `pyfixest` / `linearmodels` / `statsmodels` / Kausal 自研 SDK，并在对账表中如实标注 |
+| **⑤ 第三方库已知实现缺陷** | `statspai==1.50.1` 中仍在跟踪的 `panel_probit`（动态 RE）、`comparisons`/`avg_comparisons`/`predictions` 特定组合、`gee` 非结构化相关及非平衡面板多期 DID switcher 计数等（`clogit`/`ologit`/`nbreg`/`tobit`/`panel_fgls` 等旧缺陷已随 `1.48–1.50.1` 修复；`sp.winsor` 请用默认 `"stata"`/`"sas"`，勿传已弃用的 `method="r"`） | 遵循 `research_inspect(action="methods")` 返回的 `caveats` 提醒，优先切换至 `pyfixest` / `linearmodels` / `statsmodels` / Kausal 自研 SDK，并在对账表中如实标注 |
 
 ## 3. 跨栈对账核查清单
 

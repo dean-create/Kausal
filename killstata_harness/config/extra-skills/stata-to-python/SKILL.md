@@ -59,17 +59,17 @@ save_result(bjs, "bjs_imputation.json", data=df, label="BJS Imputation")
 save_result(sa, "sa_event.json", data=df, label="Sun-Abraham")
 ```
 
-## 3. 离散选择、面板与时间序列安全路由（避开 `statspai==1.47.0` 已知缺陷）
+## 3. 离散选择、面板与时间序列安全路由（按 `statspai==1.50.1` 校准）
 
 | Stata 命令 | 首选 Kausal Python 实现 | 避坑与口径要点 |
 |---|---|---|
-| `clogit y x, group(id)` | `statsmodels.discrete.conditional_models.ConditionalLogit` | 避开 `sp.clogit`（1.47.0 仅保留恰有 1 个正结果的分组） |
-| `ologit y x` / `nbreg y x` | `statsmodels` `OrderedModel` / `NegativeBinomial` | 避开 `sp.ologit`（两类拒收）与 `sp.nbreg`（协方差矩阵不完整） |
-| `tobit y x, ll(0)` | `sdk_econometrics.fit_tobit` | 避开 `sp.tobit` 对数似然口径偏差 |
-| `ivprobit` / `truncreg` | 先标准化连续变量 + 控制函数两步法 / `scipy.optimize` MLE | `sp.ivprobit` 量纲悬殊时 SE 有偏；`sp.truncreg` 易不收敛 |
-| `xtreg, fe/re/fd` / `xtgls` / `xtscc` | `pyfixest.feols` 或 `linearmodels.PanelOLS` / `FirstDifferenceOLS` | 避开 `sp.panel_fgls`（忽略 `panels='correlated'`）与 `sp.panel` FD/Hausman 偏差；异方差/聚类下用 Mundlak 回归替代经典 Hausman |
+| `clogit` / `ologit` / `nbreg` | `statsmodels` 或 `statspai>=1.50.1`（按需交叉核对） | `1.48–1.50.1` 已修复 `sp.clogit` 多正组、`sp.ologit` 二分类与 `sp.nbreg` 数值稳定性；仍可与 `statsmodels` 交叉复核 |
+| `xtprobit y L.y x, re` | 静态 RE 可用 `sp.panel_probit`；动态 RE 建议经 Stata MCP 复核 | `sp.panel_probit` 含滞后因变量的动态随机效应易未收敛并出现 `NaN` 标准误 |
+| `margins` / `predict`（`oprobit` / `melogit`） | 手动核对步长与响应概率变换 | `sp.avg_comparisons` 在 `oprobit` 后可能忽略步长；`sp.predictions` 在 `melogit` 后返回线性预测值而非概率 |
+| `xtreg, fe/re/fd` / `xtgls` / `xtscc` | `pyfixest.feols` 或 `linearmodels.PanelOLS` / `FirstDifferenceOLS` | 高维 FE 与多维聚类首选 `pyfixest`/`linearmodels`；异方差/聚类下用 Mundlak 回归替代经典 Hausman |
 | `xtgee, corr(unstructured)` | `statsmodels.genmod.generalized_estimating_equations.GEE` | 避开 `sp.gee` 非结构化相关矩阵偏差 |
-| `arima` / `arch` / `qreg` | `statsmodels` `SARIMAX` / `QuantReg`；GARCH 多初值核验 | 优化类对比对数似然值防局部最优；分位数回归多重解时改比 check-loss 与拟合值 |
+| `arima` / `arch` / `qreg` / `arfima` | `statsmodels` `SARIMAX` / `QuantReg`；`sp.arima(n_starts=...)` 多初值 | 优化类对比对数似然值防局部最优；`arfima` 建议先缩放序列；分位数回归多重解时改比 check-loss 与拟合值 |
+| `winsor2 x, cuts(1 99)` | `sdk_features.winsorize` 或 `sp.winsor(..., method="stata")` | `1.50.0` 起默认 `method="stata"`（等价 `"sas"`），**勿传已弃用的 `method="r"`**（上游后续版本已移除） |
 
 ## 单例剔除与自由度核对清单
 

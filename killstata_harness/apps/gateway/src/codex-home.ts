@@ -549,6 +549,33 @@ export function windowsSandboxToml(platform: NodeJS.Platform = process.platform,
   }
   return ""
 }
+/** 判断两条本地目录路径是否存在相等或祖先/子孙包含重叠（经最近已存在祖先 realpath 归一化）。 */
+export function pathsOverlap(a: string, b: string): boolean {
+  if (!a.trim() || !b.trim()) return false
+  const norm = (p: string) => {
+    let cur = path.resolve(p)
+    const tail: string[] = []
+    while (true) {
+      try {
+        cur = realpathSync(cur)
+        break
+      } catch {
+        const parent = path.dirname(cur)
+        if (parent === cur) break
+        tail.push(path.basename(cur))
+        cur = parent
+      }
+    }
+    const resolved = tail.length ? path.join(cur, ...tail.reverse()) : cur
+    return process.platform === "win32" ? resolved.toLowerCase() : resolved
+  }
+  const na = norm(a), nb = norm(b)
+  const contains = (from: string, to: string) => {
+    const d = path.relative(from, to)
+    return d === "" || (d !== ".." && !d.startsWith(`..${path.sep}`) && !path.isAbsolute(d))
+  }
+  return contains(na, nb) || contains(nb, na)
+}
 export function workspaceCacheRoot(w: WorkspacePaths) {
   return path.join(tmpdir(), `killstata-cache-${process.getuid?.() ?? "u"}`, createHash("sha256").update(w.root).digest("hex").slice(0, 12))
 }
@@ -728,8 +755,10 @@ function renderConfigWithProduct(w: WorkspacePaths, adapterURL: string, options:
   const cacheRoot = workspaceCacheRoot(w)
   const researchCache = resolvedCacheDirs(cacheRoot)
   const reproCache = resolvedCacheDirs(reproCacheRoot())
-  const researchWritableExtra = [...new Set([...((!probe && sourceDir && existsSync(sourceDir)) ? [sourceDir] : []), ...researchCache.writableRoots])]
-  const reproWritableExtra = reproCache.writableRoots
+  const hasSourceDir = !probe && Boolean(sourceDir) && existsSync(sourceDir!)
+  const dropSourceOverlap = (roots: string[]) => hasSourceDir ? roots.filter((root) => !pathsOverlap(sourceDir!, root)) : roots
+  const researchWritableExtra = [...new Set([...(hasSourceDir ? [sourceDir!] : []), ...dropSourceOverlap(researchCache.writableRoots)])]
+  const reproWritableExtra = dropSourceOverlap(reproCache.writableRoots)
   const reproReadonlyExtra = (!probe && sourceDir && existsSync(sourceDir)) ? [...new Set([...readonlyExtra, sourceDir])] : readonlyExtra
   const deniedRoots = [...new Set([paths.data, paths.harnessRoot, runtimeDir(), ...(options.deniedRoots ?? [])])]
   const autoCompact = process.env.KAUSAL_AUTO_COMPACT_TOKENS ?? process.env.KILLSTATA_AUTO_COMPACT_TOKENS

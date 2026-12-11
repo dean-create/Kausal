@@ -1,194 +1,58 @@
 {
   "schema": "kausal_statspai_caveats",
   "version": 1,
-  "statspaiVersion": "1.47.0",
+  "statspaiVersion": "1.50.1",
   "sourceRepo": "brycewang-stanford/awesome-econometric-books-with-code",
-  "sourceCommit": "e4e3546",
+  "sourceCommit": "82e89698",
   "policy": "soft_advisory_only",
   "calibrationSummary": {
     "upstreamBooks": 99,
-    "upstreamComparisons": 19133,
-    "upstreamBugCategoriesCount": 65,
-    "upstreamParityDiffCount": 41,
-    "activeEntriesIn147": 27,
+    "upstreamComparisons": 19757,
+    "upstreamAgreeCount": 19138,
+    "upstreamBugCategoriesCount": 47,
+    "upstreamParityDiffCount": 43,
+    "activeEntriesIn150": 27,
     "filteredOutMissingInVersion": [
-      "sar",
-      "sem",
-      "getis_ord_g",
-      "mprobit",
       "brant_test",
-      "svydesign",
-      "mixed",
-      "melogit",
-      "meologit",
-      "ph_test",
-      "nls",
-      "factor",
-      "did_multiplegt_stat"
+      "ph_test"
     ]
   },
   "entries": [
     {
-      "fn": "clogit",
+      "fn": "panel_probit",
       "kind": "bug",
       "category": "discrete_choice",
       "severity": "high",
-      "summary": "statspai.clogit 仅保留恰有一个正结果的分组，多正结果分组会被错误丢弃。",
-      "recommendedAlternative": "改用 statsmodels.discrete.conditional_models.ConditionalLogit 或在 Stata MCP 中用 clogit 核对。",
-      "sourceBooks": ["microeconometrics-using-stata", "cameron-trivedi"]
+      "summary": "statspai.panel_probit 拟合含滞后因变量的动态随机效应 probit 时易在未收敛处提前停机并产生 NaN 标准误。",
+      "recommendedAlternative": "静态随机效应可核验收敛日志与对数似然；动态随机效应 probit（Wooldridge/Heckman 初值法）建议经 Stata MCP 用 xtprobit, re 复核。",
+      "sourceBooks": ["jones-applied-health-econometrics"]
     },
     {
-      "fn": "ologit",
+      "fn": "comparisons",
       "kind": "bug",
-      "category": "discrete_choice",
+      "category": "marginal_effects",
       "severity": "medium",
-      "summary": "statspai.ologit 在因变量仅含两类取值时会直接拒绝估计。",
-      "recommendedAlternative": "两分类直接改用 statsmodels.discrete.discrete_model.Logit；多分类有序模型可用 statsmodels.miscmodels.ordinal_model.OrderedModel 交叉核对。",
-      "sourceBooks": ["microeconometrics-using-stata"]
+      "summary": "statspai.comparisons 的 'sd'、'iqr' 与 'minmax' 步长取自 newdata 而非估计样本统计量，单因子水平网格可能报错。",
+      "recommendedAlternative": "显式传入数值步长或使用完整估计样本网格，并与 Stata margins / dydx 核对边际对比幅度。",
+      "sourceBooks": ["arel-bundock-model-to-meaning"]
     },
     {
-      "fn": "ivprobit",
+      "fn": "avg_comparisons",
       "kind": "bug",
-      "category": "discrete_choice",
-      "severity": "high",
-      "summary": "statspai.ivprobit 在解释变量量纲悬殊时标准误计算存在显著偏差。",
-      "recommendedAlternative": "先将连续自变量标准化再核验，或使用控制函数两步法配合自举标准误 / Stata ivprobit 对账。",
-      "sourceBooks": ["microeconometrics-using-stata"]
+      "category": "marginal_effects",
+      "severity": "medium",
+      "summary": "在 sp.oprobit 之后调用 statspai.avg_comparisons 时可能忽略指定的变量变化幅度。",
+      "recommendedAlternative": "在有序模型中核对不同步长下的输出是否随变化幅度等比更新，必要时手动基于预测概率差分复算。",
+      "sourceBooks": ["arel-bundock-model-to-meaning"]
     },
     {
-      "fn": "truncreg",
+      "fn": "predictions",
       "kind": "bug",
-      "category": "limited_dependent",
-      "severity": "high",
-      "summary": "statspai.truncreg 在典型实证截断样本上容易出现优化不收敛。",
-      "recommendedAlternative": "检查收敛标志与对数似然值，必要时用 scipy.optimize 自定义截断正态 MLE 或 Stata truncreg 对账。",
-      "sourceBooks": ["microeconometrics-using-stata"]
-    },
-    {
-      "fn": "nbreg",
-      "kind": "bug",
-      "category": "limited_dependent",
-      "severity": "high",
-      "summary": "statspai.nbreg 协方差矩阵不完整，标准误与 Stata nbreg 存在偏差。",
-      "recommendedAlternative": "优先使用 statsmodels.discrete.discrete_model.NegativeBinomial（NB2）或 Kausal 推荐计数模型流程。",
-      "sourceBooks": ["microeconometrics-using-stata", "cameron-trivedi"]
-    },
-    {
-      "fn": "tobit",
-      "kind": "bug",
-      "category": "limited_dependent",
+      "category": "marginal_effects",
       "severity": "medium",
-      "summary": "statspai.tobit 的对数似然值与 Stata tobit 存在口径/计算偏差。",
-      "recommendedAlternative": "若论文需汇报 Tobit 对数似然值或 LR 检验，优先使用 Kausal 自研 sdk_econometrics.fit_tobit 或 Stata tobit 复核。",
-      "sourceBooks": ["wooldridge", "microeconometrics-using-stata"]
-    },
-    {
-      "fn": "garch",
-      "kind": "bug",
-      "category": "time_series",
-      "severity": "high",
-      "summary": "statspai.garch 的观测信息矩阵标准误、平稳性约束口径与局部最优容易偏离 Stata arch。",
-      "recommendedAlternative": "建议多组初值比对对数似然值，或使用 arch 库 / Stata arch 交叉核对标准误。",
-      "sourceBooks": ["becketti-time-series-stata"]
-    },
-    {
-      "fn": "logit",
-      "kind": "parity_diff",
-      "category": "weights_and_se",
-      "severity": "medium",
-      "summary": "带频率权重（fweight）时，statspai.logit 的有效样本量 N 与稳健标准误与 Stata 存在口径差。",
-      "recommendedAlternative": "无权重场景可正常使用；涉及频率/调查权重时优先用 statsmodels GLM/Logit 并显式核对 N 与 HC1/CRV1 口径。",
-      "sourceBooks": ["microeconometrics-using-stata"]
-    },
-    {
-      "fn": "probit",
-      "kind": "parity_diff",
-      "category": "weights_and_se",
-      "severity": "medium",
-      "summary": "带频率权重（fweight）时，statspai.probit 的有效样本量 N 与稳健标准误与 Stata 存在口径差。",
-      "recommendedAlternative": "无权重场景可正常使用；涉及频率/调查权重时优先用 statsmodels.discrete.discrete_model.Probit 并核对 N 与标准误口径。",
-      "sourceBooks": ["microeconometrics-using-stata"]
-    },
-    {
-      "fn": "panel_fgls",
-      "kind": "bug",
-      "category": "panel",
-      "severity": "high",
-      "summary": "statspai.panel_fgls 存在 panels='correlated' 参数被忽略、AR(1) 面板方差算法差异及缺少 lag 选项等缺陷。",
-      "recommendedAlternative": "面板双向固定效应/聚类优先用 pyfixest.feols 或 linearmodels.PanelOLS（支持 Driscoll-Kraay kernel='bartlett'）。",
-      "sourceBooks": ["baltagi-panel-data", "baum-modern-econometrics-stata"]
-    },
-    {
-      "fn": "panel",
-      "kind": "bug",
-      "category": "panel",
-      "severity": "medium",
-      "summary": "statspai.panel 的一阶差分（FD）与内置 Hausman 检验实现与 Stata xtreg/hausman 存在偏差。",
-      "recommendedAlternative": "FE/RE/FD 优先使用 pyfixest.feols 或 linearmodels.PanelOLS / FirstDifferenceOLS，并手动核对自由度与聚类数。",
-      "sourceBooks": ["baltagi-panel-data", "wooldridge"]
-    },
-    {
-      "fn": "hausman",
-      "kind": "parity_diff",
-      "category": "panel",
-      "severity": "medium",
-      "summary": "Hausman 检验在协方差矩阵差非正定或 sigmamore/sigmaless 口径下易与 Stata 统计量偏离。",
-      "recommendedAlternative": "显式核对 sigmamore 选项，或采用 Mundlak 组均值回归（稳健/聚类标准误下的有效 Hausman 替代检验）。",
-      "sourceBooks": ["baltagi-panel-data"]
-    },
-    {
-      "fn": "hausman_test",
-      "kind": "parity_diff",
-      "category": "panel",
-      "severity": "medium",
-      "summary": "statspai.hausman_test 在面板一阶差分或稳健方差下可能与 Stata hausman 口径不一致。",
-      "recommendedAlternative": "在聚类/异方差场景优先采用 Mundlak 组均值 Wald 检验替代经典同方差 Hausman 检验。",
-      "sourceBooks": ["baltagi-panel-data"]
-    },
-    {
-      "fn": "xtabond",
-      "kind": "bug",
-      "category": "dynamic_panel",
-      "severity": "high",
-      "summary": "statspai.xtabond 在系统 GMM 设定下容易遗漏年份虚拟变量，工具矩阵与 Stata xtabond2 存在差异。",
-      "recommendedAlternative": "显式核对工具变量个数、AR(1)/AR(2) 与 Hansen J 检验自由度，必要时经 Stata MCP 用 xtabond2 交叉验证。",
-      "sourceBooks": ["baltagi-panel-data"]
-    },
-    {
-      "fn": "callaway_santanna",
-      "kind": "conditional",
-      "category": "modern_did",
-      "severity": "medium",
-      "summary": "带样本权重（weights）时，statspai.callaway_santanna 的加权口径与 Stata csdid 存在差异。",
-      "recommendedAlternative": "无权重场景已通过准入验证（建议 bstrap=False 保证可复现）；涉及加权 CS-DID 时需核对对照组与权重归一化口径。",
-      "sourceBooks": ["cunningham-causal-inference-mixtape"]
-    },
-    {
-      "fn": "did_multiplegt",
-      "kind": "conditional",
-      "category": "modern_did",
-      "severity": "medium",
-      "summary": "在非平衡面板上，statspai.did_multiplegt 的样本切换口径易与 Stata did_multiplegt_dyn 出现差异。",
-      "recommendedAlternative": "先用 panel_coverage 检查面板平衡度，非平衡面板需显式核对有效切换组数并配合 BJS/DID2S 做稳健性对照。",
-      "sourceBooks": ["de-chaisemartin-dhaultfoeuille"]
-    },
-    {
-      "fn": "did_multiplegt_dyn",
-      "kind": "conditional",
-      "category": "modern_did",
-      "severity": "medium",
-      "summary": "在非平衡面板或缺失期场景下，动态多期 DID 权重与样本计数需与 Stata 口径核对。",
-      "recommendedAlternative": "显式汇报各相对期有效切换单元数，并用 pyfixest.did2s 或 callaway_santanna 做交叉稳健性验证。",
-      "sourceBooks": ["de-chaisemartin-dhaultfoeuille"]
-    },
-    {
-      "fn": "synth",
-      "kind": "conditional",
-      "category": "causal_panel",
-      "severity": "medium",
-      "summary": "合成控制存在预测变量共线与权重不唯一/局部最优风险，直接比对权重向量往往与 Stata synth 不一致。",
-      "recommendedAlternative": "先剔除共线预测变量，对账时应比较处理前 RMSPE、目标函数值与合成反事实拟合轨迹而非单个权重。",
-      "sourceBooks": ["cunningham-causal-inference-mixtape"]
+      "summary": "在 sp.melogit 之后调用 statspai.predictions 返回的是线性预测值而非响应概率。",
+      "recommendedAlternative": "需要混合效应 logit 预测概率时显式做 logistic 变换（1 / (1 + exp(-xb))），并与 Stata predict, mu 核对口径。",
+      "sourceBooks": ["rabe-hesketh-skrondal"]
     },
     {
       "fn": "gee",
@@ -200,12 +64,156 @@
       "sourceBooks": ["cameron-trivedi"]
     },
     {
+      "fn": "psmatch2",
+      "kind": "conditional",
+      "category": "matching",
+      "severity": "medium",
+      "summary": "核匹配窗口内同一对照被重复抽中时，statspai.psmatch2 的自助法标准误口径可能与 Stata psmatch2 存在差异（1.50.0 已对齐 LLR 窗口）。",
+      "recommendedAlternative": "固定随机种子并对比解析/配对稳健标准误，或用 Abadie-Imbens 偏差校正匹配与权重回归做稳健性对照。",
+      "sourceBooks": ["microeconometrics-using-stata"]
+    },
+    {
+      "fn": "callaway_santanna",
+      "kind": "conditional",
+      "category": "modern_did",
+      "severity": "medium",
+      "summary": "带样本权重（weights）或在非平衡面板使用 weights_period='base' 时，statspai.callaway_santanna 口径/适用性与 Stata csdid 存在差异。",
+      "recommendedAlternative": "无权重场景已通过准入验证（建议 bstrap=False 保证可复现）；加权或非平衡基期权重需核对对照组与样本范围。",
+      "sourceBooks": ["cunningham-causal-inference-mixtape"]
+    },
+    {
+      "fn": "did_multiplegt",
+      "kind": "conditional",
+      "category": "modern_did",
+      "severity": "medium",
+      "summary": "在非平衡面板上，晚进入面板的组可能被多计为 switcher，与 Stata did_multiplegt_dyn 的切换样本计数存在差异。",
+      "recommendedAlternative": "先用 panel_coverage 检查面板平衡度，非平衡面板需显式核对有效切换组数并配合 BJS/DID2S 做稳健性对照。",
+      "sourceBooks": ["de-chaisemartin-dhaultfoeuille"]
+    },
+    {
+      "fn": "did_multiplegt_dyn",
+      "kind": "conditional",
+      "category": "modern_did",
+      "severity": "medium",
+      "summary": "在非平衡面板或缺失期场景下，动态多期 DID 的 switcher 计数与权重需与 Stata 口径核对。",
+      "recommendedAlternative": "显式汇报各相对期有效切换单元数，并用 pyfixest.did2s 或 callaway_santanna 做交叉稳健性验证。",
+      "sourceBooks": ["de-chaisemartin-dhaultfoeuille"]
+    },
+    {
+      "fn": "did_multiplegt_stat",
+      "kind": "conditional",
+      "category": "modern_did",
+      "severity": "info",
+      "summary": "statspai.did_multiplegt_stat 在非平衡面板或连续处理切换定义上需与 Stata 原命令核对有效切换样本。",
+      "recommendedAlternative": "核对输出中的切换单元数与对照单元数，并与静态/动态多期 DID 估计量交叉验证。",
+      "sourceBooks": ["de-chaisemartin-dhaultfoeuille"]
+    },
+    {
+      "fn": "garch",
+      "kind": "conditional",
+      "category": "time_series",
+      "severity": "medium",
+      "summary": "1.50.0 已修复 OIM/稳健标准误与正方差约束，但 GARCH(2,2) 等高阶设定仍可能停在较低的局部最优。",
+      "recommendedAlternative": "建议多组初值比对对数似然值，必要时用 Stata arch 交叉核验极值点与平稳性边界。",
+      "sourceBooks": ["becketti-time-series-stata"]
+    },
+    {
+      "fn": "arfima",
+      "kind": "conditional",
+      "category": "time_series",
+      "severity": "medium",
+      "summary": "1.50.0 已按参数尺度调整 Hessian 步长，但极端量纲序列下 statspai.arfima 的标准误仍可能对缩放敏感。",
+      "recommendedAlternative": "拟合前先对目标序列做适度标准化缩放，确认分数阶差分参数 d 与标准化前后一致。",
+      "sourceBooks": ["becketti-time-series-stata"]
+    },
+    {
+      "fn": "arima",
+      "kind": "conditional",
+      "category": "time_series",
+      "severity": "medium",
+      "summary": "ARIMA 极大似然在滚动窗口或高阶模型下易停在局部最优，与 Stata arima 可能收敛到不同极值点。",
+      "recommendedAlternative": "可启用 1.50.0 新增的 n_starts 参数做多初值搜索，或用 statsmodels SARIMAX 对比对数似然值。",
+      "sourceBooks": ["becketti-time-series-stata"]
+    },
+    {
+      "fn": "factor",
+      "kind": "conditional",
+      "category": "multivariate",
+      "severity": "medium",
+      "summary": "statspai.factor 的极大似然/迭代主因子解可能停在较差的 Heywood 局部最优。",
+      "recommendedAlternative": "检查独特性（uniqueness）是否贴近 0，并与多初值或 Stata factor 结果对比对数似然值。",
+      "sourceBooks": ["cameron-trivedi"]
+    },
+    {
+      "fn": "synth",
+      "kind": "conditional",
+      "category": "causal_panel",
+      "severity": "medium",
+      "summary": "合成控制存在预测变量共线与权重不唯一/局部最优风险，直接比对权重向量往往与 Stata synth 不一致。",
+      "recommendedAlternative": "先剔除共线预测变量，对账时应比较处理前 RMSPE、目标函数值与合成反事实拟合轨迹而非单个权重。",
+      "sourceBooks": ["cunningham-causal-inference-mixtape"]
+    },
+    {
+      "fn": "interactive_fe",
+      "kind": "conditional",
+      "category": "panel",
+      "severity": "medium",
+      "summary": "交互固定效应（IFE）的 EM/迭代估计对初值与收敛容差敏感，因子数误设时易出现局部最优。",
+      "recommendedAlternative": "调严 tol 并多初值核验收敛稳定性，同时保留双向固定效应基准回归作为对照。",
+      "sourceBooks": ["bai-2009"]
+    },
+    {
+      "fn": "winsor",
+      "kind": "conditional",
+      "category": "data_prep",
+      "severity": "info",
+      "summary": "statspai.winsor 自 1.50.0 起默认采用 method='stata'（等价 method='sas'）并弃用 method='r'（上游后续版本已移除）。",
+      "recommendedAlternative": "省略 method 参数或显式使用 method='stata' / method='sas'，或优先调用 Kausal 自研 sdk_features.winsorize。",
+      "sourceBooks": ["microeconometrics-using-stata"]
+    },
+    {
+      "fn": "logit",
+      "kind": "parity_diff",
+      "category": "weights_and_se",
+      "severity": "info",
+      "summary": "带频率/调查权重时需显式核对有效样本量 N 与 HC1/CRV1 标准误口径（1.50.0 已对齐 fweight 分类表与 Hosmer-Lemeshow 分组）。",
+      "recommendedAlternative": "涉及权重跨栈对账时与 statsmodels GLM/Logit 并列核对 N 与稳健标准误自由度。",
+      "sourceBooks": ["microeconometrics-using-stata"]
+    },
+    {
+      "fn": "probit",
+      "kind": "parity_diff",
+      "category": "weights_and_se",
+      "severity": "info",
+      "summary": "带频率/调查权重时需显式核对有效样本量 N 与 HC1/CRV1 标准误口径（1.50.0 已对齐 fweight 分类表与 Hosmer-Lemeshow 分组）。",
+      "recommendedAlternative": "涉及权重跨栈对账时与 statsmodels Probit 并列核对 N 与稳健标准误自由度。",
+      "sourceBooks": ["microeconometrics-using-stata"]
+    },
+    {
+      "fn": "hausman",
+      "kind": "parity_diff",
+      "category": "panel",
+      "severity": "info",
+      "summary": "1.49/1.50 已修复多项 logit 常数项识别；在协方差矩阵差非正定或 sigmamore/sigmaless 口径下仍需与 Stata 显式对齐。",
+      "recommendedAlternative": "显式核对 sigmamore 选项，或在异方差/聚类标准误下改用 Mundlak 组均值回归。",
+      "sourceBooks": ["baltagi-panel-data"]
+    },
+    {
+      "fn": "hausman_test",
+      "kind": "parity_diff",
+      "category": "panel",
+      "severity": "info",
+      "summary": "statspai.hausman_test 在面板一阶差分或稳健/聚类方差下可能与 Stata hausman 口径不一致。",
+      "recommendedAlternative": "在聚类/异方差场景优先采用 Mundlak 组均值 Wald 检验替代经典同方差 Hausman 检验。",
+      "sourceBooks": ["baltagi-panel-data"]
+    },
+    {
       "fn": "rdplot",
       "kind": "conditional",
       "category": "rdd",
       "severity": "info",
-      "summary": "statspai.rdplot 缺少 Stata rdplot 的 support 选项，核函数边界与分箱断点可能略有差异。",
-      "recommendedAlternative": "核心断点估计与带宽选择优先使用已锁定的官方 rdrobust==2.1.1 包。",
+      "summary": "1.50.1 已补齐 support 选项，但分箱边界与核函数默认参数仍可能与 Stata rdplot 略有差异。",
+      "recommendedAlternative": "核心断点估计与带宽选择优先使用已锁定的官方 rdrobust==2.1.2 包。",
       "sourceBooks": ["cattaneo-idrobo-titiunik"]
     },
     {
@@ -218,29 +226,11 @@
       "sourceBooks": ["koenker", "microeconometrics-using-stata"]
     },
     {
-      "fn": "arima",
-      "kind": "conditional",
-      "category": "time_series",
-      "severity": "medium",
-      "summary": "ARIMA 极大似然优化易受初值影响停在局部最优，与 Stata arima 可能收敛到不同极值点。",
-      "recommendedAlternative": "建议用 statsmodels.tsa.statespace.sarimax.SARIMAX 交叉核验，并同时对比两边的对数似然值。",
-      "sourceBooks": ["becketti-time-series-stata"]
-    },
-    {
-      "fn": "interactive_fe",
-      "kind": "conditional",
-      "category": "panel",
-      "severity": "medium",
-      "summary": "交互固定效应（IFE）的 EM/迭代估计对初值与收敛容差敏感，因子数误设时易出现局部最优。",
-      "recommendedAlternative": "调严 tol 并多初值核验收敛稳定性，同时保留双向固定效应基准回归作为对照。",
-      "sourceBooks": ["bai-2009"]
-    },
-    {
       "fn": "wild_cluster_bootstrap",
       "kind": "parity_diff",
       "category": "inference",
       "severity": "info",
-      "summary": "Wild Cluster Bootstrap 的置信区间反演与单/双侧 p 值口径及随机种子在不同实现间存在蒙特卡洛差异。",
+      "summary": "Wild Cluster Bootstrap 的置信区间反演、单/双侧 p 值口径及随机种子在不同实现间存在蒙特卡洛差异。",
       "recommendedAlternative": "固定随机种子、增加自助次数（≥999）并优先使用 Kausal 自研 sdk_econometrics.wild_cluster_bootstrap；对账按 3×MC SE 容差判定。",
       "sourceBooks": ["cameron-gelbach-miller"]
     },
@@ -249,7 +239,7 @@
       "kind": "parity_diff",
       "category": "linear_ols",
       "severity": "info",
-      "summary": "线性回归的 HC0/HC1 自由度修正与小样本聚类校正口径需显式与 Stata 对齐。",
+      "summary": "线性回归的 HC0/HC1 自由度修正与多维聚类小样本校正口径需显式与 Stata 对齐（1.50.0 已新增 cluster_df='per_term'）。",
       "recommendedAlternative": "常规 OLS/高维 FE 优先使用 pyfixest.feols 并显式指定 ssc=pf.ssc(k_adj=True, k_fixef='nonnested', G_adj=True, G_df='min')。",
       "sourceBooks": ["wooldridge"]
     },
@@ -258,7 +248,7 @@
       "kind": "parity_diff",
       "category": "iv",
       "severity": "info",
-      "summary": "2SLS 的 small 自由度校正与弱工具变量第一阶段 F 统计量口径需与 Stata ivregress 显式对齐。",
+      "summary": "2SLS 的 small 自由度校正与弱工具变量第一阶段 F 统计量口径需显式与 Stata ivregress 对齐（1.50.0 已支持 robust='hac' 与 HAC KP rk）。",
       "recommendedAlternative": "高维 FE 2SLS 优先使用 pyfixest.feols 或 linearmodels.iv.IV2SLS，并显式汇报 KP rk Wald F 统计量。",
       "sourceBooks": ["wooldridge", "angrist-pischke"]
     },

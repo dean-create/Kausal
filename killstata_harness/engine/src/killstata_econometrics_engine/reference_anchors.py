@@ -118,10 +118,24 @@ def _verify_reference_file(path: Path) -> str:
 
 def _extract_pdf_anchors(path: Path) -> tuple[list[dict[str, Any]], int, bool]:
     from pypdf import PdfReader
+    from pypdf.errors import DependencyError, FileNotDecryptedError
 
+    encrypted_msg = f"PDF {path.name} 已加密，请先解除密码保护后再试。"
     try:
         reader = PdfReader(str(path))
+        if reader.is_encrypted:
+            try:
+                if reader.decrypt("") == 0:
+                    raise EngineError("DATA_FORMAT_UNSUPPORTED", encrypted_msg)
+            except EngineError:
+                raise
+            except (DependencyError, FileNotDecryptedError) as err:
+                raise EngineError("DATA_FORMAT_UNSUPPORTED", encrypted_msg) from err
         page_count = len(reader.pages)
+    except EngineError:
+        raise
+    except (DependencyError, FileNotDecryptedError) as err:
+        raise EngineError("DATA_FORMAT_UNSUPPORTED", encrypted_msg) from err
     except Exception as err:
         raise EngineError("DATA_FORMAT_UNSUPPORTED", f"无法解析 PDF {path.name}：{err}") from err
     if page_count <= 0:
@@ -176,6 +190,8 @@ def _extract_pdf_anchors(path: Path) -> tuple[list[dict[str, Any]], int, bool]:
             break
         try:
             raw_text = reader.pages[idx].extract_text() or ""
+        except (DependencyError, FileNotDecryptedError) as err:
+            raise EngineError("DATA_FORMAT_UNSUPPORTED", encrypted_msg) from err
         except Exception as err:
             raise EngineError("DATA_FORMAT_UNSUPPORTED", f"PDF {path.name} 第 {idx + 1} 页解析失败：{err}") from err
         lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]

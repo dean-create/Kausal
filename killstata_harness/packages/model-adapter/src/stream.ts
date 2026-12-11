@@ -27,7 +27,7 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
   const calls = new Map<number, { idx: number; id: string; call_id: string; name: string; args: string }>()
   let usage: any; let terminalUsage: unknown; let finish: string | undefined; let started = false
   let terminalObserved = false
-  let blockedTool = false, textBytes = 0
+  let blockedTool = false, textBytes = 0, refusal = ""
   let terminalResult: Promise<void> | undefined
   const terminal = (value: UpstreamTerminal): Promise<void> => terminalResult ??= (async () => { terminalObserved = true; await onTerminal?.(value) })()
   const uid = (p: string) => p + "_" + crypto.randomUUID().replaceAll("-", "").slice(0, 20)
@@ -58,7 +58,7 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
       if (Object.hasOwn(chunk, "usage") && (finish || choice?.finish_reason)) terminalUsage = chunk.usage
       if (!choice) continue
       const d = choice.delta ?? {}
-      if (finish && (d.content || d.reasoning_content || d.reasoning || d.reasoning_details?.length || d.tool_calls?.length)) throw new Error("上游在结束标记之后继续输出")
+      if (finish && (d.content || d.refusal || d.reasoning_content || d.reasoning || d.reasoning_details?.length || d.tool_calls?.length)) throw new Error("上游在结束标记之后继续输出")
       if (textOnly && (d.function_call != null || d.tool_calls != null && (!Array.isArray(d.tool_calls) || d.tool_calls.length > 0) || choice.finish_reason === "tool_calls" || choice.finish_reason === "function_call")) blockedTool = true
       if (blockedTool) {
         if (choice.finish_reason) { finish = choice.finish_reason; terminalUsage = chunk.usage }
@@ -67,7 +67,8 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
       const thinking: string = typeof d.reasoning_content === "string" ? d.reasoning_content
         : typeof d.reasoning === "string" ? d.reasoning
         : Array.isArray(d.reasoning_details) ? d.reasoning_details.map((r: any) => (typeof r?.text === "string" ? r.text : "")).join("") : ""
-      if (textOnly && (textBytes += Buffer.byteLength(thinking) + (typeof d.content === "string" ? Buffer.byteLength(d.content) : 0)) > 256 * 1024) throw new Error("文本回复超过限制。")
+      if (textOnly && (textBytes += Buffer.byteLength(thinking) + (typeof d.content === "string" ? Buffer.byteLength(d.content) : 0) + (typeof d.refusal === "string" ? Buffer.byteLength(d.refusal) : 0)) > 256 * 1024) throw new Error("文本回复超过限制。")
+      if (typeof d.refusal === "string" && d.refusal && refusal.length < 1024) refusal += d.refusal.slice(0, 1024 - refusal.length)
       if (thinking) {
         if (!reasoning) {
           reasoning = { idx: output.length, id: uid("rs"), text: "" }; output.push(null)
@@ -115,6 +116,12 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
       const code = blockedTool ? "text_only_tool_call" : "text_only_finish"
       await terminal({ outcome: "incomplete", rawUsage: terminalUsage, reason: code })
       yield { type: "response.failed", response: { id: respId, object: "response", status: "failed", model, output: [], error: { code, message: "文本提案未正常完成。" } } }
+      return
+    }
+    if (finish === "content_filter" || (refusal.trim().length > 0 && !message && calls.size === 0)) {
+      const detail = refusal.trim() ? `：${safeError(refusal.trim()).slice(0, 300)}` : ""
+      await terminal({ outcome: "incomplete", rawUsage: terminalUsage, reason: "content_filter" })
+      yield { type: "response.failed", response: { id: respId, object: "response", status: "failed", model, output: [], error: { code: "content_filter", message: `模型服务已拦截或拒绝本次响应（content_filter）${detail}` } } }
       return
     }
     yield* closeReasoning(); yield* closeMessage()

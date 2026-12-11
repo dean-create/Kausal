@@ -15,7 +15,7 @@ import type { VerificationService } from "../verifications"
 import type { WorkspaceWorker } from "../worker"
 import type { WorkspacePaths } from "../workspaces"
 
-export const VERSION = "0.2.8"
+export const VERSION = "0.2.9"
 export const KEYLESS_LOCAL_SENTINEL = "ks-keyless-local-token"
 export const MAX_UPLOAD = 2 * 1024 ** 3
 export const DEFAULT_JSON_LIMIT = 512 * 1024

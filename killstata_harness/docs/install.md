@@ -1,11 +1,11 @@
-# Kausal 安装与发行指南（0.2.8）
+# Kausal 安装与发行指南（0.2.9）
 
-Kausal 对外正式版（`0.2.8`）提供 Windows x64 向导式安装程序（`Kausal-Setup-x64.exe`）、离线完整发行包（`Kausal-win-x64.zip` / `Kausal.exe`）、macOS Apple Silicon 磁盘映像（`Kausal-macOS-arm64.dmg`）与本机启动器（`kausal`）。`macOS arm64` 已在冻结提交 `3f6cd64e110f224db9721e9ab737c899977a0494` 上完成本地发行构建与干净用户目录全链路验收（本地模拟上游，`realProviderCalls = 0`）；Windows x64 已在 macOS 宿主完成交叉编译、离线资产装配、安全审计与跨平台模拟单测，须在 Windows 实机完成最终开箱核验（见[《Windows 实机终验清单》](windows-acceptance-checklist.md)，不能把 macOS 实测或模拟测试直接等同于 Windows 实机通过）。
+Kausal 对外正式版（`0.2.9`）提供 Windows x64 向导式安装程序（`Kausal-Setup-x64.exe`）、离线完整发行包（`Kausal-win-x64.zip` / `Kausal.exe`）、macOS Apple Silicon 磁盘映像（`Kausal-macOS-arm64.dmg`）与本机启动器（`kausal`）。`macOS arm64` 已在冻结提交 `3f6cd64e110f224db9721e9ab737c899977a0494` 上完成本地发行构建与干净用户目录全链路验收（本地模拟上游，`realProviderCalls = 0`）；Windows x64 已在 macOS 宿主完成交叉编译、离线资产装配、安全审计与跨平台模拟单测，须在 Windows 实机完成最终开箱核验（见[《Windows 实机终验清单》](windows-acceptance-checklist.md)，不能把 macOS 实测或模拟测试直接等同于 Windows 实机通过）。
 
 ## 当前发行产物参考
 
 - **Windows x64 内测离线包**：`Kausal-win-x64.zip`（内置 `Kausal.exe`、`start.bat`、`start.ps1`、`runtime/bun.exe`、`runtime/uv.exe`、免安装 Windows x64 Python 3.12 压缩包与锁定 18 个核心依赖解析出的 77 个 `win_amd64` 离线 wheelhouse、`@openai/codex-win32-x64`、`apps/web/dist`、`engine/`、`skills/`、`config/`、`licenses/`，配套 `SHA256SUMS.txt`；零预装 Python、零科学上网即可断网首启并在本地浏览器打开网页版）
-- **独立 Node 启动器**：`packages/launcher`（CLI 命令 `kausal`，兼容别名 `killstata-harness`，版本 `0.2.8`）
+- **独立 Node 启动器**：`packages/launcher`（CLI 命令 `kausal`，兼容别名 `killstata-harness`，版本 `0.2.9`）
 - **历史 macOS arm64 验收基准（`3f6cd64e`）**：发行目录 `177` 文件（随包 `Bun 1.3.14`、`Codex 0.166.0`、`uv 0.11.26`；`release-manifest.json` SHA-256：`25e73e647e0c883b1a4a4b63211c9b0bc94506b4572075620bab00d8ad1f5103`）、发行 ZIP（`200,138,463` 字节，SHA-256：`3fa6f519c0303313699787e62af43cd0c2b7e0bbfcf8219634f1f1c170a8cb0b`）
 
 ## 使用发行包与启动器

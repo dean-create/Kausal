@@ -37,7 +37,7 @@ def _assert_rel(actual: float, expected: float, rel_tol: float, label: str) -> N
 def test_statspai_pinned_version() -> None:
     import statspai as sp
 
-    assert sp.__version__ == "1.47.0"
+    assert sp.__version__ == "1.50.1"
 
 
 def test_admission_tobit_matches_r_golden() -> None:
@@ -54,7 +54,7 @@ def test_admission_tobit_matches_r_golden() -> None:
         )
     }
 
-    for py_key, r_key in (("const", "beta_intercept"), ("x", "beta_x"), ("sigma", "sigma")):
+    for py_key, r_key in (("Intercept", "beta_intercept"), ("x", "beta_x"), ("sigma", "sigma")):
         est, se = dct[py_key]
         g = gold[r_key]
         _assert_rel(est, float(g["estimate"]), 1e-6, f"tobit {r_key} est")
@@ -77,9 +77,9 @@ def test_admission_heckman_matches_r_golden() -> None:
     }
 
     for py_key, r_key in (
-        ("const", "beta_intercept"),
+        ("Intercept", "beta_intercept"),
         ("x", "beta_x"),
-        ("lambda (IMR)", "lambda_imr"),
+        ("mills:lambda", "lambda_imr"),
     ):
         est, se = dct[py_key]
         g = gold[r_key]
@@ -141,10 +141,11 @@ def test_admission_ivprobit_matches_stata_golden(block: str) -> None:
     ref = stata[block]
 
     res = sp.ivprobit(df, x=["x1", "x2"], **_IVPROBIT_BLOCKS[block])
+    expected_names = [n[:-5] + "Intercept" if n.endswith("_cons") else n for n in ref["names"]]
     if "twostep" in block:
-        assert [n.split(":")[-1] for n in res.params.index] == ref["names"]
+        assert [n.split(":")[-1] for n in res.params.index] == expected_names
     else:
-        assert list(res.params.index) == ref["names"]
+        assert list(res.params.index) == expected_names
 
     np.testing.assert_allclose(res.params.values, ref["b"], rtol=1e-6, atol=1e-9)
     np.testing.assert_allclose(res.std_errors.values, ref["se"], rtol=1e-6, atol=1e-9)

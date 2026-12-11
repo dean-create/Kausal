@@ -240,6 +240,11 @@ export function classifyNotice(
     const text = `模型服务暂时没有响应，正在自动重试（${re[1]}/${re[2]}）`
     return { message: text, meta: { ...baseMeta, category: "upstream_server_error", title: text, retryable: false } }
   }
+  if (/content[_\s-]?filter|已拦截或拒绝本次响应/i.test(m)) {
+    const title = providerName ? `${providerName} 安全策略拦截了本次响应` : "模型服务拦截了本次响应"
+    const detail = "本次输出触发了上游内容安全策略或模型拒答，已停止自动重试。请调整表述或切换其他模型后再试。"
+    return { message: `${title}。${detail}`, meta: { ...baseMeta, category: "general", title, detail, retryable: false } }
+  }
   if (/\b402\b|payment required|insufficient[_\s-]?(?:balance|quota)|account[\s_-]?suspen(?:ded|sion|d)|billing|arrears|overdue|out of credits|余额不足|额度不足|欠费|账号(?:已)?(?:暂停|停用)/i.test(m)) {
     const isSuspended = /account[\s_-]?suspen(?:ded|sion|d)|账号(?:已)?(?:暂停|停用)/i.test(m)
     const title = providerName

@@ -191,6 +191,63 @@ class StructuredPreviewTests(unittest.TestCase):
                 preview_structured_file(p)
             self.assertEqual(ctx.exception.code, "DATA_FORMAT_UNSUPPORTED")
 
+    def test_encrypted_pdf_rejected_with_clear_chinese_error(self) -> None:
+        from pypdf import PdfWriter
+        from killstata_econometrics_engine.reference_anchors import _extract_pdf_anchors
+
+        with tempfile.TemporaryDirectory() as tmp:
+            locked = Path(tmp) / "locked.pdf"
+            w = PdfWriter()
+            w.add_blank_page(width=200, height=200)
+            w.encrypt(user_password="secret", owner_password="owner", algorithm="RC4-128")
+            with open(locked, "wb") as fh:
+                w.write(fh)
+
+            with self.assertRaises(EngineError) as ctx1:
+                preview_structured_file(locked)
+            self.assertEqual(ctx1.exception.code, "DATA_FORMAT_UNSUPPORTED")
+            self.assertIn("已加密", str(ctx1.exception))
+
+            with self.assertRaises(EngineError) as ctx2:
+                _extract_pdf_anchors(locked)
+            self.assertEqual(ctx2.exception.code, "DATA_FORMAT_UNSUPPORTED")
+            self.assertIn("已加密", str(ctx2.exception))
+
+    def test_aes_pdf_dependency_error_converted_to_encrypted_engine_error(self) -> None:
+        from pypdf.errors import DependencyError
+        from killstata_econometrics_engine.reference_anchors import _extract_pdf_anchors
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "aes.pdf"
+            p.write_bytes(b"%PDF-1.7\n%%EOF\n")
+
+            class _FakePage:
+                def extract_text(self) -> str:
+                    raise DependencyError("cryptography>=3.1 is required for AES algorithm")
+
+            class _FakeReader:
+                is_encrypted = True
+                pages = [_FakePage()]
+                outline = []
+
+                def decrypt(self, _pw: str) -> int:
+                    return 1
+
+                @property
+                def metadata(self) -> dict[str, str]:
+                    raise DependencyError("cryptography>=3.1 is required for AES algorithm")
+
+            with mock.patch("pypdf.PdfReader", return_value=_FakeReader()):
+                with self.assertRaises(EngineError) as ctx1:
+                    preview_structured_file(p)
+                self.assertEqual(ctx1.exception.code, "DATA_FORMAT_UNSUPPORTED")
+                self.assertIn("已加密", str(ctx1.exception))
+
+                with self.assertRaises(EngineError) as ctx2:
+                    _extract_pdf_anchors(p)
+                self.assertEqual(ctx2.exception.code, "DATA_FORMAT_UNSUPPORTED")
+                self.assertIn("已加密", str(ctx2.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
