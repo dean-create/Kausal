@@ -221,6 +221,10 @@ describe("ProjectsDataSettings 项目与数据设置页", () => {
       () => closeSpy.mockRestore(),
     )
 
+    const platform = typeof navigator !== "undefined" ? (navigator.platform || navigator.userAgent) : ""
+    const revealFolderLabel = /Mac|iPhone|iPad/i.test(platform) ? "在访达中打开" : /Win/i.test(platform) ? "在资源管理器中打开" : "打开文件夹"
+    const revealStorageLabel = /Mac|iPhone|iPad/i.test(platform) ? "在访达中打开存储目录" : /Win/i.test(platform) ? "在资源管理器中打开存储目录" : "打开存储目录"
+
     const h = renderStateful(() => ProjectsDataSettings())
     try {
       const html = h.draw()
@@ -230,14 +234,14 @@ describe("ProjectsDataSettings 项目与数据设置页", () => {
       expect(html).toContain("/Users/test/data/gf")
       expect(html).toContain("基准回归工作区")
       expect(html).toContain("工作区内置目录")
-      expect(html).toContain("在访达中打开存储目录")
+      expect(html).toContain(revealStorageLabel)
       expect(html).not.toContain("删除所有数据")
       expect(html).not.toContain("清空全部")
 
-      // 触发访达打开：绑定本地目录走 source，内置目录走 inputs
+      // 触发文件管理器打开：绑定本地目录走 source，内置目录走 inputs
       const nodes = collectNodes(h.render())
       const revealButtons = nodes.filter(
-        (n) => n.type === "button" && textOf(n).trim() === "在访达中打开",
+        (n) => n.type === "button" && textOf(n).trim() === revealFolderLabel,
       )
       expect(revealButtons.length).toBe(2)
       await revealButtons[0].props.onClick()
@@ -256,7 +260,7 @@ describe("ProjectsDataSettings 项目与数据设置页", () => {
 
       // 打开本地存储目录
       const storageBtn = nodes.find(
-        (n) => n.type === "button" && textOf(n).trim() === "在访达中打开存储目录",
+        (n) => n.type === "button" && textOf(n).trim() === revealStorageLabel,
       )
       expect(storageBtn).toBeDefined()
       await storageBtn.props.onClick()

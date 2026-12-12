@@ -69,9 +69,29 @@ jobs:
         working-directory: killstata_harness
         run: bun --no-env-file scripts/ui-strings.ts --check
 
-      - name: Run TS unit & property-based tests
+      - name: Run TS unit & property-based tests (public self-contained suite)
         working-directory: killstata_harness
-        run: bun --no-env-file test packages/model-adapter packages/codex-client apps/web/test apps/gateway/test/invariants-property.test.ts scripts/check-arch.test.ts packages/launcher/test
+        run: |
+          bun --no-env-file test \
+            ./apps/web/test \
+            ./packages/model-adapter/test/adapter.test.ts \
+            ./packages/model-adapter/test/anthropic-and-reasoning.test.ts \
+            ./packages/model-adapter/test/cache.test.ts \
+            ./packages/model-adapter/test/incomplete-tools.test.ts \
+            ./packages/model-adapter/test/probe-observe.test.ts \
+            ./packages/model-adapter/test/regressions.test.ts \
+            ./packages/model-adapter/test/text-only.test.ts \
+            ./packages/model-adapter/test/usage.test.ts \
+            ./packages/launcher/test/archive.test.ts \
+            ./packages/launcher/test/args.test.ts \
+            ./packages/launcher/test/cli.test.ts \
+            ./packages/launcher/test/locks.test.ts \
+            ./packages/launcher/test/process-group.test.ts \
+            ./apps/gateway/test/invariants-property.test.ts \
+            ./apps/gateway/test/statspai-tiers.test.ts \
+            ./apps/gateway/test/statspai-caveats.test.ts \
+            ./apps/gateway/test/upstream-guards.test.ts \
+            ./scripts/check-arch.test.ts
 
       - name: Run public Python engine tests
         working-directory: killstata_harness
