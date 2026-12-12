@@ -94,7 +94,7 @@ class ParallelForkTests(unittest.TestCase):
     def test_timeout_kills_and_reaps_child(self) -> None:
         from killstata_econometrics_engine.parallel_fork import _should_use_fork
         if not _should_use_fork(2, 2):
-            self.skipTest("fork disabled in multi-threaded/darwin-native-pool interpreter")
+            self.skipTest("fork disabled in multi-threaded/native-pool interpreter")
         with tempfile.TemporaryDirectory() as td:
             pid_file = Path(td) / "slow.pid"
 
@@ -111,6 +111,17 @@ class ParallelForkTests(unittest.TestCase):
                 child_pid = int(pid_file.read_text(encoding="utf-8").strip())
                 with self.assertRaises(ProcessLookupError):
                     os.kill(child_pid, 0)
+
+    def test_disables_fork_across_posix_when_native_pool_loaded_or_os_threads_exist(self) -> None:
+        from killstata_econometrics_engine import parallel_fork
+
+        with patch.object(parallel_fork.sys, "platform", "linux"), \
+                patch.dict(parallel_fork.sys.modules, {"numba": SimpleNamespace()}):
+            self.assertFalse(parallel_fork._should_use_fork(4, 2))
+        with patch.object(parallel_fork.sys, "platform", "linux"), \
+                patch.object(parallel_fork.os, "listdir", return_value=["100", "101"]):
+            self.assertTrue(parallel_fork._has_native_os_threads())
+            self.assertFalse(parallel_fork._should_use_fork(4, 2))
 
     def test_invalid_arguments_and_worker_error(self) -> None:
         with self.assertRaises(ValueError):

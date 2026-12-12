@@ -356,12 +356,12 @@ def run_spec_curve(
             point["error"] = f"{type(exc).__name__}: {str(exc)[:240]}"
         return point
 
-    # 单个规格耗时较短且依赖原生数值库：macOS 避免多线程 BLAS fork 崩溃/倒挂，Linux 仅在批量规格 >= 8 时并行。
-    use_workers = None if (sys.platform != "darwin" and len(combos) >= 8) else 1
+    # 单个规格耗时较短且进程内已加载 numpy/pandas/pyfixest/statsmodels 原生数值库：
+    # macOS 与 Linux 在原生多线程池初始化后 os.fork() 均存在 SIGSEGV/互斥锁死锁风险，统一顺序执行。
     points = run_parallel_readonly(
         combos,
         _eval_combo,
-        max_workers=use_workers,
+        max_workers=1,
         on_progress=lambda done, n: emit_progress("spec_curve", f"规格曲线估计 ({done}/{n})", done, n, started_at=started_at),
     )
 

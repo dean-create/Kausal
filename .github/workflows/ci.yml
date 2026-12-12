@@ -37,6 +37,7 @@ jobs:
         with:
           version: "0.11.26"
           enable-cache: true
+          cache-dependency-glob: "killstata_harness/engine/requirements.lock"
 
       - name: Install JS dependencies
         working-directory: killstata_harness

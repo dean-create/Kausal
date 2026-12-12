@@ -66,9 +66,17 @@ def _notify_progress(callback: Callable[[int, int], None] | None, done: int, tot
         callback(done, total)
 
 
-# macOS Accelerate/vecLib/OpenBLAS/Arrow/Numba/DuckDB 加载后会初始化原生多线程池，
-# 无法被 threading.active_count() 捕获，os.fork() 易触发 SIGSEGV 或死锁，需自动顺序降级。
-_DARWIN_UNSAFE_FORK_MODULES = ("numba", "duckdb", "numpy", "scipy", "pandas", "pyarrow", "pyfixest", "statsmodels")
+# Accelerate/vecLib/OpenBLAS/OpenMP/Arrow/Numba/DuckDB 在 macOS 与 Linux 加载后均可能初始化原生 C/C++
+# 线程池（无法被 Python threading.active_count() 捕获），此时 os.fork() 易触发 SIGSEGV 或永久互斥锁死锁，
+# 需跨 POSIX 自动降级为顺序执行。
+_UNSAFE_FORK_MODULES = ("numba", "duckdb", "numpy", "scipy", "pandas", "pyarrow", "pyfixest", "statsmodels")
+
+
+def _has_native_os_threads() -> bool:
+    if sys.platform.startswith("linux"):
+        with suppress(OSError):
+            return len(os.listdir("/proc/self/task")) > 1
+    return False
 
 
 def _should_use_fork(total: int, workers: int) -> bool:
@@ -78,9 +86,9 @@ def _should_use_fork(total: int, workers: int) -> bool:
         return False
     if os.environ.get("KAUSAL_DISABLE_FORK_POOL") == "1" or os.environ.get("KAUSAL_WORKER_NO_FORK") == "1":
         return False
-    if threading.active_count() > 1:
+    if threading.active_count() > 1 or _has_native_os_threads():
         return False
-    if sys.platform == "darwin" and any(mod in sys.modules for mod in _DARWIN_UNSAFE_FORK_MODULES):
+    if any(mod in sys.modules for mod in _UNSAFE_FORK_MODULES):
         return False
     return True
 

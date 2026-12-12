@@ -1305,6 +1305,7 @@ def test_tier4_empirical_1_municipal_did_4709_panel_pipeline(tmp_path: Path) -> 
         assert rep["executionOutcome"] == "completed"
         assert all(i["status"] == "matched" for i in rep["items"] if i["scope"] in ("identity", "coefficient", "inference"))
     else:
+        rng = np.random.default_rng(20261212)
         rows = []
         for c in range(1, 279):
             for yr in range(2003, 2020):
@@ -1312,7 +1313,9 @@ def test_tier4_empirical_1_municipal_did_4709_panel_pipeline(tmp_path: Path) -> 
                     break
                 treated = 1 if c <= 140 else 0
                 post = 1 if treated and yr >= 2012 else 0
-                rows.append({"地区": f"city_{c}", "year": yr, "did": post, "经济发展水平": 10.0 + 0.5 * post + (c % 9) * 0.2, "人口规模": 5.0 + (yr - 2003) * 0.05})
+                pop = 5.0 + (yr - 2003) * 0.05 + ((c * 7 + yr) % 11) * 0.08 + float(rng.normal(0.0, 0.15))
+                y_val = 10.0 + 0.5 * post + 0.3 * pop + (c % 9) * 0.2 + float(rng.normal(0.0, 0.25))
+                rows.append({"地区": f"city_{c}", "year": yr, "did": post, "经济发展水平": y_val, "人口规模": pop})
         csv_path = managed / "inputs" / "did_4709.csv"
         pd.DataFrame(rows).to_csv(csv_path, index=False)
         prof = profile_table(csv_path, cache=False)
@@ -1326,12 +1329,21 @@ def test_tier4_empirical_1_municipal_did_4709_panel_pipeline(tmp_path: Path) -> 
             "model": {"engine": "pyfixest.feols@0.60.0", "intercept": True, "weights": None, "vcov": "CRV1", "ssc": {"k_adj": True, "k_fixef": "nonnested", "G_adj": True, "G_df": "min"}, "fixef_rm": "none", "collin_tol": 1e-10},
         }
         prepared, preview = prepare_managed_data_with_preview(manifest, plan)
-        assert prepared is not None and preview["status"] == "ready"
+        assert prepared is not None and preview["status"] == "ready", preview.get("error")
         frame = prepared["data"].copy()
-        frame["row_id"] = frame["__ks_managed_row_a"]
-        bundle = _fit_feols_bundle(frame, dependent="经济发展水平", explanatory=["did", "人口规模"], fixed_effects=["地区", "year"], cluster_by=["地区"], vcov="CRV1")
+        bundle = _fit_feols_bundle(
+            frame,
+            dependent="经济发展水平",
+            explanatory=["did", "人口规模"],
+            fixed_effects=["地区", "year"],
+            cluster_by=["地区"],
+            vcov="CRV1",
+            ssc={"k_adj": True, "k_fixef": "nonnested", "G_adj": True, "G_df": "min"},
+            components=prepared["components"],
+        )
         rep = _verify_frame(*bundle, verification_id=VID, checks=("row_permutation",))
         assert rep["executionOutcome"] == "completed"
+        assert all(i["status"] == "matched" for i in rep["items"] if i["scope"] in ("identity", "coefficient", "inference"))
 
     for p in data_files:
         assert _sha256(p) == before_hashes[p.name]
