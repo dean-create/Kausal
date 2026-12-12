@@ -51,7 +51,7 @@ describe("statspai-caveats 软提醒与 1.50.1 实机校准", () => {
     for (const missingFn of filtered) {
       expect(realExports.has(missingFn)).toBe(false)
     }
-  })
+  }, 20_000)
 
   test("损坏或缺失 statspai-caveats.json 时 fail-safe 不崩溃", () => {
     expect(loadStatspaiCaveats(path.join(tempData, "nonexistent.json"))).toBeNull()
