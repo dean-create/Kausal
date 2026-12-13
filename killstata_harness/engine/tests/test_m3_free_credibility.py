@@ -1453,6 +1453,8 @@ class M3CredibilityChecksTests(unittest.TestCase):
         self.assertEqual(mc["mcReps"], 50)
         self.assertGreaterEqual(mc["convergedRate"], 0.95)
         self.assertAlmostEqual(mc["meanEstimate"], 1.5, places=3)
+        self.assertEqual(mc["resamplingMode"], "iid_row")
+        self.assertIsNone(mc["clusterColumn"])
 
     def test_write_spreadsheetml_scalar_types_and_layout_roundtrip(self) -> None:
         import datetime as _dt
@@ -1857,6 +1859,428 @@ class M3CredibilityChecksTests(unittest.TestCase):
                 self.assertTrue(p.read_bytes().startswith(b"$FL3"))
             re_tbl = read_table(p, cache=False, verbose=False)
             self.assertEqual(list(re_tbl["b"]), ["甲", "乙", "丙"])
+
+    def _run_panel_mc_case(
+        self,
+        *,
+        case_name: str,
+        filename: str,
+        build_fn: Any,
+        script_body: str,
+        flow_doc: dict | None = None,
+        extra_req: dict | None = None,
+        meta_doc: dict | None = None,
+        reps: int = 50,
+    ) -> dict:
+        import hashlib
+
+        case_dir = self.root / case_name
+        inputs_d = case_dir / "inputs"
+        outputs_d = case_dir / "outputs"
+        work_d = case_dir / "work"
+        inputs_d.mkdir(parents=True)
+        outputs_d.mkdir()
+        work_d.mkdir()
+
+        data_path = inputs_d / filename
+        build_fn(data_path)
+        if meta_doc is not None:
+            meta_dir = inputs_d / ".ks-meta"
+            meta_dir.mkdir(parents=True, exist_ok=True)
+            doc = dict(meta_doc)
+            doc["sha256"] = hashlib.sha256(data_path.read_bytes()).hexdigest()
+            doc["size"] = data_path.stat().st_size
+            (meta_dir / f"{filename}.read.json").write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+
+        os.chmod(data_path, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+        self.addCleanup(lambda p=data_path: os.chmod(p, 0o644) if p.exists() else None)
+
+        flow_path = outputs_d / "sample_flow.json"
+        if flow_doc is not None:
+            flow_path.write_text(json.dumps(flow_doc, ensure_ascii=False), encoding="utf-8")
+
+        entry = outputs_d / "panel_est.py"
+        entry.write_text(script_body, encoding="utf-8")
+        src_env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+        proc = subprocess.run([sys.executable, str(entry)], cwd=str(outputs_d), env=src_env, check=False, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, msg=f"{case_name} initial run failed: {proc.stderr}")
+
+        req: dict[str, Any] = {
+            "mainResultPath": str(outputs_d / "panel_res.json"),
+            "entrypointPath": str(entry),
+            "supportPaths": [],
+            "inputsDir": str(inputs_d),
+            "outputsDir": str(outputs_d),
+            "workDir": str(work_d),
+            "primaryInputPath": str(data_path),
+            "reps": reps,
+        }
+        if flow_doc is not None:
+            req["sampleFlowPath"] = str(flow_path)
+        if extra_req:
+            req.update(extra_req)
+        return run_l3_mc(req)
+
+    def test_l3_mc_panel_twfe_numeric_ids_zero_duplicate_key_collision(self) -> None:
+        # 严格校验 (firm_id, year) 唯一键的双向固定效应面板脚本：若按行 i.i.d. 自举必撞键报 ValueError
+        def build_csv(p: Path) -> None:
+            lines = ["firm_id,year,x,y"]
+            for firm in range(1, 21):
+                fe_i = (firm % 5) * 0.7
+                for yr in range(2016, 2021):
+                    fe_t = (yr - 2016) * 0.4
+                    xv = ((firm * 3 + yr * 7) % 11) / 3.0
+                    yv = 1.0 + fe_i + fe_t + 2.0 * xv + (0.04 if (firm + yr) % 2 == 0 else -0.04)
+                    lines.append(f"{firm},{yr},{xv:.4f},{yv:.4f}")
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        script = (
+            "import numpy as np, pandas as pd\n"
+            "from pathlib import Path\n"
+            "from killstata_econometrics_engine.tables import read_table\n"
+            "from killstata_econometrics_engine.research import save_structured_result, smoke_check\n"
+            "df = read_table(Path(__file__).resolve().parent.parent / 'inputs' / 'panel.csv', cache=False, verbose=False)\n"
+            "if df.duplicated(['firm_id', 'year']).any():\n"
+            "    raise ValueError('Duplicate (firm_id, year) panel index!')\n"
+            "# 双向去均值（精确等价平衡面板 TWFE）\n"
+            "x_dm = df['x'] - df.groupby('firm_id')['x'].transform('mean') - df.groupby('year')['x'].transform('mean') + df['x'].mean()\n"
+            "y_dm = df['y'] - df.groupby('firm_id')['y'].transform('mean') - df.groupby('year')['y'].transform('mean') + df['y'].mean()\n"
+            "xv = x_dm.to_numpy(dtype=float)\n"
+            "yv = y_dm.to_numpy(dtype=float)\n"
+            "beta = float(np.dot(xv, yv) / np.dot(xv, xv))\n"
+            "sm = smoke_check(lambda arr: float(arr.mean()), lambda rng: rng.normal(2.0, 0.05, 100), truth=2.0, name='ok')\n"
+            "save_structured_result(\n"
+            "    Path(__file__).resolve().parent / 'panel_res.json',\n"
+            "    terms=['x'], estimates=[beta], std_errors=[0.05],\n"
+            "    ci_lower=[beta - 0.1], ci_upper=[beta + 0.1],\n"
+            "    nobs=len(df), converged=True, library='handwritten', method='PanelTWFE',\n"
+            "    estimand='ATT', dependent='y', fixed_effects=['firm_id', 'year'],\n"
+            "    clusters={'variables': ['firm_id'], 'counts': {'firm_id': int(df['firm_id'].nunique())}, 'note': None},\n"
+            "    extra={'smoke_check': sm},\n"
+            ")\n"
+        )
+        mc = self._run_panel_mc_case(
+            case_name="l3_panel_twfe_num",
+            filename="panel.csv",
+            build_fn=build_csv,
+            script_body=script,
+            flow_doc={"finalRows": 100, "keyCheck": {"key": ["firm_id", "year"], "duplicated_rows": 0, "null_key_rows": 0}},
+        )
+        self.assertEqual(mc["mcStatus"], "passed", msg=mc)
+        self.assertEqual(mc["convergedRate"], 1.0, msg=mc)
+        self.assertEqual(mc["resamplingMode"], "cluster_block", msg=mc)
+        self.assertEqual(mc["clusterColumn"], "firm_id", msg=mc)
+        self.assertAlmostEqual(mc["meanEstimate"], 2.0, delta=0.1)
+
+    def test_l3_mc_nested_cluster_province_rewrites_nested_firm_id(self) -> None:
+        # 嵌套聚类（province 聚类 + firm_id & year 固定效应）：重复抽到同一省时，firm_id 必须同步重写不撞键
+        def build_csv(p: Path) -> None:
+            lines = ["province,firm_id,year,x,y"]
+            for prov in range(1, 9):
+                for f_local in range(1, 4):
+                    firm = prov * 100 + f_local
+                    for yr in range(2018, 2022):
+                        xv = ((firm + yr * 5) % 9) / 2.5
+                        yv = 0.5 + 0.3 * prov + 0.2 * f_local + 1.8 * xv + (0.03 if (firm + yr) % 2 == 0 else -0.03)
+                        lines.append(f"P{prov:02d},{firm},{yr},{xv:.4f},{yv:.4f}")
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        script = (
+            "import numpy as np, pandas as pd\n"
+            "from pathlib import Path\n"
+            "from killstata_econometrics_engine.tables import read_table\n"
+            "from killstata_econometrics_engine.research import save_structured_result, smoke_check\n"
+            "df = read_table(Path(__file__).resolve().parent.parent / 'inputs' / 'nested.csv', cache=False, verbose=False)\n"
+            "if df.duplicated(['firm_id', 'year']).any():\n"
+            "    raise ValueError('Nested firm_id collided on duplicate province draw!')\n"
+            "if int(df.groupby('firm_id')['province'].nunique().max()) != 1:\n"
+            "    raise ValueError('Firm spans multiple provinces!')\n"
+            "x_dm = df['x'] - df.groupby('firm_id')['x'].transform('mean') - df.groupby('year')['x'].transform('mean') + df['x'].mean()\n"
+            "y_dm = df['y'] - df.groupby('firm_id')['y'].transform('mean') - df.groupby('year')['y'].transform('mean') + df['y'].mean()\n"
+            "xv, yv = x_dm.to_numpy(dtype=float), y_dm.to_numpy(dtype=float)\n"
+            "beta = float(np.dot(xv, yv) / np.dot(xv, xv))\n"
+            "sm = smoke_check(lambda arr: float(arr.mean()), lambda rng: rng.normal(1.8, 0.05, 100), truth=1.8, name='ok')\n"
+            "save_structured_result(\n"
+            "    Path(__file__).resolve().parent / 'panel_res.json',\n"
+            "    terms=['x'], estimates=[beta], std_errors=[0.05],\n"
+            "    ci_lower=[beta - 0.1], ci_upper=[beta + 0.1],\n"
+            "    nobs=len(df), converged=True, library='handwritten', method='NestedTWFE',\n"
+            "    estimand='ATT', dependent='y', fixed_effects=['firm_id', 'year'],\n"
+            "    extra={'smoke_check': sm},\n"
+            ")\n"
+        )
+        mc = self._run_panel_mc_case(
+            case_name="l3_nested_province",
+            filename="nested.csv",
+            build_fn=build_csv,
+            script_body=script,
+            extra_req={"clusterColumns": ["province"], "fixedEffects": ["firm_id", "year"]},
+        )
+        self.assertEqual(mc["mcStatus"], "passed", msg=mc)
+        self.assertEqual(mc["convergedRate"], 1.0, msg=mc)
+        self.assertEqual(mc["resamplingMode"], "cluster_block", msg=mc)
+        self.assertEqual(mc["clusterColumn"], "province", msg=mc)
+        self.assertAlmostEqual(mc["meanEstimate"], 1.8, delta=0.1)
+
+    def test_l3_mc_leading_zero_string_entity_ids_preserved(self) -> None:
+        # 前导零股票代码字符串实体 ID（"001", "002", ...）：重复抽中后缀重写且原值保留前导零
+        def build_csv(p: Path) -> None:
+            lines = ["stkcd,year,x,y"]
+            for i in range(1, 16):
+                code = f"{i:03d}"
+                for yr in range(2019, 2023):
+                    xv = ((i * 5 + yr * 3) % 7) / 2.0
+                    yv = 0.8 + 0.2 * i + 2.5 * xv + (0.02 if (i + yr) % 2 == 0 else -0.02)
+                    lines.append(f"{code},{yr},{xv:.4f},{yv:.4f}")
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        script = (
+            "import numpy as np, pandas as pd\n"
+            "from pathlib import Path\n"
+            "from killstata_econometrics_engine.tables import read_table\n"
+            "from killstata_econometrics_engine.research import save_structured_result, smoke_check\n"
+            "df = read_table(Path(__file__).resolve().parent.parent / 'inputs' / 'stk.csv', cache=False, verbose=False)\n"
+            "assert str(df['stkcd'].dtype) == 'string', df['stkcd'].dtype\n"
+            "assert any(s.startswith('00') for s in df['stkcd'].tolist()), df['stkcd'].head().tolist()\n"
+            "if df.duplicated(['stkcd', 'year']).any():\n"
+            "    raise ValueError('Duplicate (stkcd, year)!')\n"
+            "x_dm = df['x'] - df.groupby('stkcd')['x'].transform('mean')\n"
+            "y_dm = df['y'] - df.groupby('stkcd')['y'].transform('mean')\n"
+            "xv, yv = x_dm.to_numpy(dtype=float), y_dm.to_numpy(dtype=float)\n"
+            "beta = float(np.dot(xv, yv) / np.dot(xv, xv))\n"
+            "sm = smoke_check(lambda arr: float(arr.mean()), lambda rng: rng.normal(2.5, 0.05, 100), truth=2.5, name='ok')\n"
+            "save_structured_result(\n"
+            "    Path(__file__).resolve().parent / 'panel_res.json',\n"
+            "    terms=['x'], estimates=[beta], std_errors=[0.05],\n"
+            "    ci_lower=[beta - 0.1], ci_upper=[beta + 0.1],\n"
+            "    nobs=len(df), converged=True, library='handwritten', method='StkFE',\n"
+            "    estimand='ATT', dependent='y', fixed_effects=['stkcd', 'year'],\n"
+            "    extra={'smoke_check': sm},\n"
+            ")\n"
+        )
+        mc = self._run_panel_mc_case(
+            case_name="l3_leading_zero_stk",
+            filename="stk.csv",
+            build_fn=build_csv,
+            script_body=script,
+        )
+        self.assertEqual(mc["mcStatus"], "passed", msg=mc)
+        self.assertEqual(mc["convergedRate"], 1.0, msg=mc)
+        self.assertEqual(mc["resamplingMode"], "cluster_block", msg=mc)
+        self.assertEqual(mc["clusterColumn"], "stkcd", msg=mc)
+        self.assertAlmostEqual(mc["meanEstimate"], 2.5, delta=0.1)
+
+    def test_l3_mc_dataframe_panel_xlsx_and_parquet(self) -> None:
+        import openpyxl
+        import pandas as pd
+
+        rows_data = []
+        for firm in range(1, 16):
+            for yr in range(2018, 2022):
+                xv = ((firm * 7 + yr * 3) % 10) / 3.0
+                yv = 1.2 + 0.4 * firm + 1.6 * xv + (0.03 if (firm + yr) % 2 == 0 else -0.03)
+                rows_data.append({"firm_id": f"F{firm:03d}", "year": yr, "x": xv, "y": yv})
+        base_df = pd.DataFrame(rows_data)
+
+        def build_parquet(p: Path) -> None:
+            base_df.to_parquet(p, index=False)
+
+        def build_xlsx(p: Path) -> None:
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = "Panel"
+            ws.append(["firm_id", "year", "x", "y"])
+            for r in rows_data:
+                ws.append([r["firm_id"], r["year"], r["x"], r["y"]])
+            wb.save(p)
+            wb.close()
+
+        for case_name, fname, build_fn, read_expr, meta_doc in (
+            (
+                "l3_df_parquet",
+                "panel.parquet",
+                build_parquet,
+                "read_table(Path(__file__).resolve().parent.parent / 'inputs' / 'panel.parquet', cache=False, verbose=False)",
+                None,
+            ),
+            (
+                "l3_df_xlsx",
+                "panel.xlsx",
+                build_xlsx,
+                "read_table(Path(__file__).resolve().parent.parent / 'inputs' / 'panel.xlsx', sheet='Panel', header_rows=1, cache=False, verbose=False)",
+                {"sheet": "Panel", "headerRows": 1, "nameRow": 1, "namesMode": "row", "footerRows": 0, "confirmedBy": "user"},
+            ),
+        ):
+            with self.subTest(case=case_name):
+                script = (
+                    "import numpy as np, pandas as pd\n"
+                    "from pathlib import Path\n"
+                    "from killstata_econometrics_engine.tables import read_table\n"
+                    "from killstata_econometrics_engine.research import save_structured_result, smoke_check\n"
+                    f"df = {read_expr}\n"
+                    "if df.duplicated(['firm_id', 'year']).any():\n"
+                    "    raise ValueError('Duplicate (firm_id, year) in DF panel!')\n"
+                    "x_dm = df['x'] - df.groupby('firm_id')['x'].transform('mean')\n"
+                    "y_dm = df['y'] - df.groupby('firm_id')['y'].transform('mean')\n"
+                    "xv, yv = x_dm.to_numpy(dtype=float), y_dm.to_numpy(dtype=float)\n"
+                    "beta = float(np.dot(xv, yv) / np.dot(xv, xv))\n"
+                    "sm = smoke_check(lambda arr: float(arr.mean()), lambda rng: rng.normal(1.6, 0.05, 100), truth=1.6, name='ok')\n"
+                    "save_structured_result(\n"
+                    "    Path(__file__).resolve().parent / 'panel_res.json',\n"
+                    "    terms=['x'], estimates=[beta], std_errors=[0.05],\n"
+                    "    ci_lower=[beta - 0.1], ci_upper=[beta + 0.1],\n"
+                    "    nobs=len(df), converged=True, library='handwritten', method='DfPanelFE',\n"
+                    "    estimand='ATT', dependent='y', extra={'smoke_check': sm},\n"
+                    ")\n"
+                )
+                mc = self._run_panel_mc_case(
+                    case_name=case_name,
+                    filename=fname,
+                    build_fn=build_fn,
+                    script_body=script,
+                    flow_doc={"finalRows": len(rows_data), "keyCheck": {"key": ["firm_id", "year"], "duplicated_rows": 0, "null_key_rows": 0}},
+                    meta_doc=meta_doc,
+                )
+                self.assertEqual(mc["mcStatus"], "passed", msg=mc)
+                self.assertEqual(mc["convergedRate"], 1.0, msg=mc)
+                self.assertEqual(mc["resamplingMode"], "cluster_block", msg=mc)
+                self.assertEqual(mc["clusterColumn"], "firm_id", msg=mc)
+                self.assertAlmostEqual(mc["meanEstimate"], 1.6, delta=0.1)
+
+    def test_l3_panel_plan_unit_categorical_overflow_and_cross_section_guards(self) -> None:
+        import random
+        import pandas as pd
+        from killstata_econometrics_engine.credibility_l3_panel import (
+            build_df_block_plan,
+            sample_df_block,
+        )
+
+        # 1) CategoricalDtype 重写不抛 TypeError，且 (entity, year) 绝不撞键
+        cat_df = pd.DataFrame({
+            "firm_id": pd.Categorical(["001", "001", "002", "002", "003", "003"]),
+            "year": [2020, 2021, 2020, 2021, 2020, 2021],
+            "x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        })
+        plan = build_df_block_plan(cat_df, {"fixed_effects": ["firm_id", "year"]}, None, {})
+        self.assertIsNotNone(plan)
+        assert plan is not None
+        self.assertEqual(plan["blockCol"], "firm_id")
+        for seed in range(20):
+            boot = sample_df_block(cat_df, plan, random.Random(seed))
+            self.assertFalse(boot.duplicated(["firm_id", "year"]).any())
+            self.assertNotIsInstance(boot["firm_id"].dtype, pd.CategoricalDtype)
+
+        # 2) 数值 ID 跨度超过 2**52 安全降级稠密编码且绝不撞键
+        huge_df = pd.DataFrame({
+            "firm_id": [1, 1, 2**51, 2**51, 2**51 + 1, 2**51 + 1],
+            "year": [2020, 2021, 2020, 2021, 2020, 2021],
+            "x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        })
+        huge_plan = build_df_block_plan(huge_df, {"fixed_effects": ["firm_id", "year"]}, None, {})
+        self.assertIsNotNone(huge_plan)
+        assert huge_plan is not None
+        for seed in range(20):
+            boot = sample_df_block(huge_df, huge_plan, random.Random(seed))
+            self.assertFalse(boot.duplicated(["firm_id", "year"]).any())
+            self.assertLessEqual(int(boot["firm_id"].max()), 2**52)
+
+        # 3) 可空 Int64 与 Float64 整数 ID（含 pd.NA 缺失行）重写保持原可空 dtype 且不撞键
+        masked_df = pd.DataFrame({
+            "firm_id": pd.Series([10, 10, 20, 20, 30, 30, pd.NA], dtype="Int64"),
+            "alt_id": pd.Series([1.0, 1.0, 2.0, 2.0, 3.0, 3.0, pd.NA], dtype="Float64"),
+            "year": [2020, 2021, 2020, 2021, 2020, 2021, 2020],
+            "x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0],
+        })
+        m_plan = build_df_block_plan(masked_df, {"clusters": {"variables": ["firm_id"]}, "fixed_effects": ["alt_id", "year"]}, None, {})
+        self.assertIsNotNone(m_plan)
+        assert m_plan is not None
+        for seed in range(20):
+            boot = sample_df_block(masked_df, m_plan, random.Random(seed))
+            self.assertEqual(str(boot["firm_id"].dtype), "Int64")
+            self.assertEqual(str(boot["alt_id"].dtype), "Float64")
+            non_na = boot.dropna(subset=["firm_id"])
+            self.assertFalse(non_na.duplicated(["firm_id", "year"]).any())
+            self.assertFalse(non_na.duplicated(["alt_id", "year"]).any())
+
+        # 4) 时间列（含 fyear/accper/wave）与纯横截面、匿名占位符、2x2 DID（treat/post 或 card==2）均回退 i.i.d.
+        xs_df = pd.DataFrame({"id": [1, 2, 3, 4], "year": [2020, 2020, 2021, 2021], "x": [1.0, 2.0, 3.0, 4.0]})
+        self.assertIsNone(
+            build_df_block_plan(
+                xs_df,
+                {"clusters": {"variables": ["(entity)", "year"]}, "fixed_effects": ["id", "year"]},
+                {"keyCheck": {"key": ["id"]}},
+                {},
+            )
+        )
+        did2x2_df = pd.DataFrame({
+            "treat": [0, 0, 1, 1] * 4,
+            "post": [0, 1, 0, 1] * 4,
+            "prov2": ["NJ", "NJ", "PA", "PA"] * 4,
+            "y": [float(i) for i in range(16)],
+        })
+        self.assertIsNone(build_df_block_plan(did2x2_df, {"fixed_effects": ["treat", "post"]}, None, {}))
+        self.assertIsNone(build_df_block_plan(did2x2_df, {"clusters": {"variables": ["prov2"]}}, None, {}))
+
+        # 5) 更粗粒度非嵌套 FE（firm 聚类 + industry FE）与 Compustat fyear 时间列绝不被误重写
+        coarser_df = pd.DataFrame({
+            "firm_id": [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6],
+            "industry": ["A", "A", "A", "A", "B", "B", "B", "B", "C", "C", "C", "C"],
+            "fyear": [2020, 2021] * 6,
+            "x": [float(i) for i in range(12)],
+        })
+        c_plan = build_df_block_plan(
+            coarser_df,
+            {"clusters": {"variables": ["firm_id"]}, "fixed_effects": ["industry", "fyear"]},
+            None,
+            {},
+        )
+        self.assertIsNotNone(c_plan)
+        assert c_plan is not None
+        self.assertEqual([r["col"] for r in c_plan["rewrites"]], ["firm_id"])
+        for seed in range(15):
+            boot = sample_df_block(coarser_df, c_plan, random.Random(seed))
+            self.assertTrue(set(boot["industry"].unique()).issubset({"A", "B", "C"}))
+            self.assertTrue(set(boot["fyear"].unique()).issubset({2020, 2021}))
+
+        # 6) 全范围 int64（含 -2**63 与 2**63-1）与 uint64（> 2**63-1）零 OverflowError 崩溃
+        extreme_df = pd.DataFrame({
+            "firm_id": pd.Series([-(2**63), -(2**63), 2**63 - 1, 2**63 - 1, 0, 0], dtype="int64"),
+            "year": [2020, 2021, 2020, 2021, 2020, 2021],
+            "x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        })
+        ex_plan = build_df_block_plan(extreme_df, {"fixed_effects": ["firm_id", "year"]}, None, {})
+        self.assertIsNotNone(ex_plan)
+        assert ex_plan is not None
+        for seed in range(15):
+            boot = sample_df_block(extreme_df, ex_plan, random.Random(seed))
+            self.assertEqual(str(boot["firm_id"].dtype), "int64")
+            self.assertFalse(boot.duplicated(["firm_id", "year"]).any())
+
+        uint_df = pd.DataFrame({
+            "firm_id": pd.Series([1, 1, 2**63 + 5, 2**63 + 5, 2**64 - 1, 2**64 - 1], dtype="uint64"),
+            "year": [2020, 2021, 2020, 2021, 2020, 2021],
+            "x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        })
+        u_plan = build_df_block_plan(uint_df, {"fixed_effects": ["firm_id", "year"]}, None, {})
+        self.assertIsNotNone(u_plan)
+        assert u_plan is not None
+        for seed in range(15):
+            boot = sample_df_block(uint_df, u_plan, random.Random(seed))
+            self.assertEqual(str(boot["firm_id"].dtype), "uint64")
+            self.assertFalse(boot.duplicated(["firm_id", "year"]).any())
+
+        # 7) CSV 混写 "1" 与 "2.0" 整数实体 ID 保持 float_int 数值重写而非退化为字符串
+        from killstata_econometrics_engine.credibility_l3_panel import build_csv_block_plan, sample_csv_block
+
+        csv_rows = [["1", "2020", "1.0"], ["1", "2021", "2.0"], ["2.0", "2020", "3.0"], ["2.0", "2021", "4.0"], ["3", "2020", "5.0"], ["3", "2021", "6.0"]]
+        csv_plan = build_csv_block_plan([["firm_id", "year", "y"]], csv_rows, {}, {"fixed_effects": ["firm_id", "year"]}, None, {})
+        self.assertIsNotNone(csv_plan)
+        assert csv_plan is not None
+        self.assertEqual(csv_plan["rewrites"][0]["kind"], "float_int")
+        boot_csv = sample_csv_block(csv_rows, csv_plan, random.Random(7))
+        for row in boot_csv:
+            self.assertNotIn("__b", row[0])
+            float(row[0])
 
 
 if __name__ == "__main__":

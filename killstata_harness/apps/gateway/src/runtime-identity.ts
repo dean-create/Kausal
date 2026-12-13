@@ -11,23 +11,26 @@ import { isPathInside } from "./local-files"
 
 type Reason = "assets_unavailable" | "assets_changed" | "unsupported_platform" | "cli_failed" | "cli_output_invalid" | "cli_output_limit" | "cli_timeout" | "cleanup_unconfirmed"
 export type RuntimeIdentity = { availability: "available"; mode: "dev_source" | "release_bundle"; adapterDigest: string; codexDigest: string; codexVersion: string; bunVersion: string } | { availability: "unavailable"; reasonCode: Reason }
-const DEV = [
+export const DEV = [
   "apps/gateway/src/observations.ts",
+  "apps/gateway/src/lib/builtin-mcp-base.ts",
   "apps/gateway/src/lib/file-safety.ts",
-  "apps/gateway/src/diagnostics.ts", "apps/gateway/src/diagnostics-http.ts", "apps/gateway/src/usage.ts", "packages/contract/src/diagnostics.ts",
+  "apps/gateway/src/diagnostics.ts", "apps/gateway/src/diagnostics-http.ts", "apps/gateway/src/usage.ts",
   ...["capabilities", "capability-controller", "capability-http", "http"].map(n => `apps/gateway/src/${n}.ts`),
+  ...["audit-review", "context", "inputs", "mcp-skills", "migration-replication", "reports", "settings", "spec-curve", "studio-features", "workspaces"].map(n => `apps/gateway/src/routes/${n}.ts`),
   ...["server", "translate", "translate-anthropic", "accounting", "index", "stream", "stream-anthropic", "usage"].map(n => `packages/model-adapter/src/${n}.ts`),
   ...["rpc", "identity", "catalog", "profile"].map(n => `packages/codex-client/src/${n}.ts`),
-  ...["worker", "codex-home", "runtime-identity", "probe-target", "settings", "providers", "gateway-experiment", "workspaces", "probe-worker", "execution-snapshot", "instruction-snapshots", "data-dictionary", "data-dictionary-tool", "execution-plan", "managed-inputs", "managed-approval", "data-changes", "data-change-card", "ledger", "managed-code", "managed-run", "managed-delivery", "managed-repro", "delivery", "repro", "reports", "portable-repro", "report-renderer", "report-portable-repro", "research-state", "answer-receipts", "interaction-body", "data-profile", "dictionary-service", "verifications", "verification-report"].map(n => `apps/gateway/src/${n}.ts`),
+  ...["worker", "worker-notices", "worker-telemetry", "worker-tool-specs", "codex-home", "runtime-identity", "probe-target", "settings", "providers", "gateway-experiment", "workspaces", "probe-worker", "execution-snapshot", "instruction-snapshots", "data-dictionary", "data-dictionary-tool", "execution-plan", "managed-inputs", "managed-approval", "data-changes", "data-change-card", "ledger", "managed-code", "managed-run", "managed-delivery", "managed-repro", "delivery", "repro", "reports", "portable-repro", "report-renderer", "report-portable-repro", "research-state", "answer-receipts", "interaction-body", "data-profile", "dictionary-service", "verifications", "verification-report"].map(n => `apps/gateway/src/${n}.ts`),
   ...["branch-workspace", "branch-source", "research-branches"].map(n => `apps/gateway/src/${n}.ts`),
   ...["prefix-cache", "managed-source", "branch-comparison", "branch-comparison-model", "method-packages", "method-package-service", "method-package-http"].map(n => `apps/gateway/src/${n}.ts`),
   ...["fs-helpers", "scaffold", "secret-expr-mul", "secret-expr-ops", "secret-expr-val", "secret-fstring-stack", "secret-layer-code", "secret-layer-helpers", "secret-layer-scan", "secret-layer-state", "secret-lexical", "secret-rhs-delim", "secret-rhs-eval", "secret-rhs-frames", "secret-rhs-lexer", "secret-rhs-operand", "secret-rhs-reduce", "secret-rhs-reduce-arith", "secret-string-decode", "secret-types", "shared", "win-path-redact"].map(n => `apps/gateway/src/method-packages/${n}.ts`),
-  "packages/contract/src/method-package.ts",
-  "packages/contract/src/arci.ts", "packages/contract/src/execution-plan.ts",
   ...["method-check-worker", "method-check-records", "method-package-checks", "candidate-code", "candidate-run", "arci-comparison"].map(n => `apps/gateway/src/${n}.ts`),
+  ...["approval-policy", "auto-title", "bindings", "causal-dag", "circuit", "config", "conventions", "data-editor-audit", "decision-reference-http", "decision-reference-scope", "decision-references", "delivery-diff", "env", "evidence-matrix", "gate", "gate-rule", "inputs-read", "local-files", "main", "mcp-registry", "method-ar-f-oracle", "outcomes", "plans", "pretool-rule", "preview", "protocol-coverage", "provider-usage", "r-mcp", "readonly-python-pool", "recipe-capsule", "redact", "referee-simulator", "repro-cache", "research-briefing", "research-inspect", "research-packages", "research-report-tool", "results", "script-preflight", "skills-registry", "spec-curve-service", "speculative-prefetch", "stata-mcp", "statspai-caveats", "statspai-tiers", "thread-profiles", "typography", "verifiable-review-html", "workspace-search"].map(n => `apps/gateway/src/${n}.ts`),
+  ...["arci", "data-dictionary", "data-profile", "diagnostics", "execution-plan", "index", "method-package", "portable-repro", "report", "research-branch", "research-state", "verification"].map(n => `packages/contract/src/${n}.ts`),
   "config/method-self-check.py", "config/method-run.py", "engine/src/killstata_econometrics_engine/candidate_input.py",
-  "config/model-catalog.template.json", "config/compact-prompt.md", "packages/contract/src/report.ts", "packages/contract/src/portable-repro.ts", "packages/contract/src/research-state.ts", "packages/contract/src/verification.ts", "packages/contract/src/research-branch.ts", "config/portable-main.py", "config/portable-repro.py",
-]
+  "config/model-catalog.template.json", "config/compact-prompt.md", "config/portable-main.py", "config/portable-repro.py",
+] as const
+const DEV_SET: ReadonlySet<string> = new Set(DEV)
 const LAUNCH = ".cache/npm-codex/node_modules/.bin/codex", JS = ".cache/npm-codex/node_modules/@openai/codex/bin/codex.js", PKG = ".cache/npm-codex/node_modules/@openai/codex/package.json"
 const MAX_ASSET = 1024 ** 3, MAX_MANIFEST = 4 * 1024 ** 2, MAX_META = 1024 ** 2
 class Failure extends Error { constructor(readonly reason: Reason) { super(reason) } }
@@ -219,7 +222,7 @@ export function createRuntimeIdentityProbe(options: { root: string; homeRoot: st
         stage([...DEV, ...chain], process.platform !== "win32")
         for (const name of [...new Set([...DEV, ...chain])].sort()) {
           if (name === LAUNCH && process.platform !== "win32") { launcherLink(codex); continue }
-          const isMeta = metaNames.includes(name), value = asset(name, DEV.includes(name) ? adapter : codex, isMeta, isMeta ? MAX_META : DEV.includes(name) ? 16 * 1024 ** 2 : MAX_ASSET)
+          const isMeta = metaNames.includes(name), inDev = DEV_SET.has(name), value = asset(name, inDev ? adapter : codex, isMeta, isMeta ? MAX_META : inDev ? 16 * 1024 ** 2 : MAX_ASSET)
           if (value.bytes) metadata.set(name, value.bytes)
         }
       }

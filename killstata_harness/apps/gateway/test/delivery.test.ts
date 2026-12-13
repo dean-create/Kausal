@@ -5,18 +5,20 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { unzipSync } from "fflate"
 
-import { afterAll as __ksAfterAll } from "bun:test"
-import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
-const __ksEnvSnapshot = __ksCaptureEnv()
+import { isolateGatewayTestEnv } from "../../../scripts/test-env-isolation"
 const data = mkdtempSync(path.join(tmpdir(), "ks-del-")); const outside = mkdtempSync(path.join(tmpdir(), "ks-del-out-"))
-process.env.KILLSTATA_DATA_DIR = data; process.env.DEEPSEEK_API_KEY = "fake-key"; process.env.KILLSTATA_REPRO_TIMEOUT_MS = "60000"
 const sse = (...c: any[]) => c.map((x) => `data: ${x === "[DONE]" ? x : JSON.stringify(x)}\n\n`).join("")
 const d = (delta: any, f: string | null = null) => ({ choices: [{ index: 0, delta, finish_reason: f }] })
 const deliver = (args: object) => sse(d({ tool_calls: [{ index: 0, id: "c" + Math.random().toString(36).slice(2, 8), type: "function", function: { name: "research_deliver", arguments: JSON.stringify(args) } }] }), d({}, "tool_calls"), "[DONE]")
 const say = (t: string) => sse(d({ content: t }), d({}, "stop"), "[DONE]")
 let script: string[] = []; const bodies: any[] = []
 const upstream = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) { bodies.push(await req.json()); return new Response(script.shift() ?? say("完成"), { headers: { "content-type": "text/event-stream" } }) } })
-process.env.UPSTREAM_BASE_URL = `http://127.0.0.1:${upstream.port}/v1`
+isolateGatewayTestEnv({
+  KILLSTATA_DATA_DIR: data,
+  DEEPSEEK_API_KEY: "fake-key",
+  KILLSTATA_REPRO_TIMEOUT_MS: "60000",
+  UPSTREAM_BASE_URL: `http://127.0.0.1:${upstream.port}/v1`,
+})
 const { startGateway } = await import("../src/http")
 const g = startGateway({ port: 0 })
 const base = `http://127.0.0.1:${g.server.port}`
@@ -43,7 +45,7 @@ beforeAll(async () => {
   ;(async () => { let buf = ""; const dec = new TextDecoder(); try { for await (const c of res.body as any) { buf += dec.decode(c, { stream: true }); let i; while ((i = buf.indexOf("\n\n")) >= 0) { const b = buf.slice(0, i); buf = buf.slice(i + 2); const l = b.split("\n").find((x) => x.startsWith("data: ")); if (l) events.push(JSON.parse(l.slice(6))) } } } catch {} })()
   thread = (await (await call("POST", `/api/workspaces/${ws}/threads`)).json()).id
 })
-afterAll(() => { ctrl.abort(); g.stop(); upstream.stop(true); rmSync(data, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }) })
+afterAll(async () => { ctrl.abort(); await g.stopAndWait(); upstream.stop(true); rmSync(data, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }) })
 
 describe("复现重跑", () => {
   test("成功：确定性脚本在干净目录重跑，结果文件逐字节一致", async () => {
@@ -163,4 +165,3 @@ describe("冻结副本与复现包", () => {
     expect(created.reproduction.status).toBe("not_requested")
   }, 120000)
 })
-__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

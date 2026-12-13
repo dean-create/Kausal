@@ -66,3 +66,6 @@ demo/
 .agents/skills/taste-skill/
 
 think.md
+
+# 独立竞赛子目录（不纳入当前仓库跟踪）
+agentic_web/

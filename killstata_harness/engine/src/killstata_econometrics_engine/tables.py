@@ -967,6 +967,11 @@ def _load(
     return fmt, sheets, extra
 
 
+_CSV_FAST_MIN_BYTES = 16 * 1024
+_ORIG_LOAD = _load
+_ORIG_DECODE = _decode
+
+
 # ---------------------------------------------------------------- 单元格判读
 
 def _show(v: Any, kind: str) -> str:
@@ -1673,6 +1678,42 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
         if verbose:
             _print_receipt(receipt)
         return df
+
+    if (
+        fmt in {"csv", "tsv"}
+        and _load is _ORIG_LOAD
+        and _decode is _ORIG_DECODE
+        and (eff["headerRows"] is None or (type(eff["headerRows"]) is int and eff["headerRows"] == 1))
+        and (eff["footerRows"] is None or (type(eff["footerRows"]) is int and eff["footerRows"] == 0))
+        and (eff["nameRow"] is None or (type(eff["nameRow"]) is int and eff["nameRow"] == 1))
+        and read_path.stat().st_size >= _CSV_FAST_MIN_BYTES
+    ):
+        from .tables_csv_fast import try_read_csv_fast
+
+        fast_res = try_read_csv_fast(
+            path=path,
+            read_path=read_path,
+            fmt=fmt,
+            source_sha256=source_sha256,
+            eff=eff,
+            spec=spec,
+            eff_encoding=eff_encoding,
+            na=na,
+            versions=versions,
+            python_version=python_version,
+        )
+        if fast_res is not None:
+            df, receipt = fast_res
+            df.attrs["read_receipt"] = receipt
+            if cache:
+                wrote_shadow = False
+                if shadow_dir is not None and not shadow_occupied:
+                    wrote_shadow = _try_write_cache_pair(shadow_dir, key, df, receipt)
+                if not shadow_only and not wrote_shadow and not cache_occupied:
+                    _try_write_cache_pair(cache_dir, key, df, receipt)
+            if verbose:
+                _print_receipt(receipt)
+            return df
 
     _, sheets, extra = _load(
         read_path,

@@ -9,16 +9,18 @@ import * as gate from "../src/gate"
 import { startAdapter } from "../../../packages/model-adapter/src/server"
 import { pythonBin } from "../src/env"
 import { CodexRpc, harnessRoot } from "../../../packages/codex-client/src/rpc"
+import { isolateGatewayTestEnv } from "../../../scripts/test-env-isolation"
+isolateGatewayTestEnv()
 const pinned = fs.readFileSync(path.join(harnessRoot, "codex.lock"), "utf8").match(/^runtime=npm:@openai\/codex@([0-9.]+)$/m)![1]!
 const SECRET = "synthetic-probe-refusal-secret"
 const originalInit = CodexRpc.prototype.init, originalClose = CodexRpc.prototype.closeAndWait, originalCall = CodexRpc.prototype.call
 let realRpcs: CodexRpc[], realWorkers: WorkspaceWorker[], services: { stop(force?: boolean): unknown }[], methods: string[]
-let saved: string | undefined, directory: string
-beforeEach(() => { saved = process.env.KILLSTATA_DATA_DIR; directory = fs.mkdtempSync(path.join(harnessRoot, ".cache/probe-worker-")); process.env.KILLSTATA_DATA_DIR = directory; realRpcs = []; realWorkers = []; services = []; methods = []
+let saved: string | undefined, savedKausal: string | undefined, directory: string
+beforeEach(() => { saved = process.env.KILLSTATA_DATA_DIR; savedKausal = process.env.KAUSAL_DATA_DIR; delete process.env.KAUSAL_DATA_DIR; fs.mkdirSync(path.join(harnessRoot, ".cache"), { recursive: true }); directory = fs.mkdtempSync(path.join(harnessRoot, ".cache/probe-worker-")); process.env.KILLSTATA_DATA_DIR = directory; realRpcs = []; realWorkers = []; services = []; methods = []
   spyOn(CodexRpc.prototype, "init").mockImplementation(async function(this: CodexRpc) { realRpcs.push(this); return originalInit.call(this) })
   spyOn(CodexRpc.prototype, "call").mockImplementation(function(this: CodexRpc, method, params, timeout) { methods.push(method); return originalCall.call(this, method, params, Math.min(timeout ?? 10000, 10000)) })
 })
-afterEach(async () => { for (const worker of realWorkers) await worker.stopAndWait(); for (const rpc of realRpcs) await originalClose.call(rpc); for (const service of services) service.stop(true); mock.restore(); if (saved === undefined) delete process.env.KILLSTATA_DATA_DIR; else process.env.KILLSTATA_DATA_DIR = saved })
+afterEach(async () => { for (const worker of realWorkers) await worker.stopAndWait(); for (const rpc of realRpcs) await originalClose.call(rpc); for (const service of services) service.stop(true); mock.restore(); if (saved === undefined) delete process.env.KILLSTATA_DATA_DIR; else process.env.KILLSTATA_DATA_DIR = saved; if (savedKausal === undefined) delete process.env.KAUSAL_DATA_DIR; else process.env.KAUSAL_DATA_DIR = savedKausal; if (directory) fs.rmSync(directory, { recursive: true, force: true }) })
 const adapter = () => ({ url: "http://127.0.0.1:1/v1", token: "synthetic-probe-token", modelId: "probe-model", expectedCodexVersion: pinned })
 const probe = (a: any = adapter()) => new (WorkspaceWorker as any)(randomUUID(), a, { purpose: "probe" }) as WorkspaceWorker
 function fakeRpc(worker: WorkspaceWorker) {

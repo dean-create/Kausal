@@ -1,7 +1,8 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterAll, afterEach, expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { isolateGatewayTestEnv } from "../../../scripts/test-env-isolation"
 import { startGateway } from "../src/http"
 import { createWorkspace, workspacePaths } from "../src/workspaces"
 import { WorkspaceWorker } from "../src/worker"
@@ -20,20 +21,30 @@ const enableBuiltinMcp = (dataDir: string) => {
   )
 }
 
+isolateGatewayTestEnv()
 const own = path.resolve(import.meta.dir, "../../../.cache/thread-profiles-tests")
 mkdirSync(own, { recursive: true })
 const prevData = process.env.KILLSTATA_DATA_DIR
 const prevKey = process.env.DEEPSEEK_API_KEY
-let gw: Awaited<ReturnType<typeof startGateway>> | undefined
+const createdDirs: string[] = []
+let gw: ReturnType<typeof startGateway> | undefined
 
 afterEach(async () => {
-  if (gw) { try { await gw.stop() } catch {} gw = undefined }
+  if (gw) { try { await gw.stopAndWait() } catch {} gw = undefined }
+  delete process.env.KAUSAL_DATA_DIR
   if (prevData === undefined) delete process.env.KILLSTATA_DATA_DIR; else process.env.KILLSTATA_DATA_DIR = prevData
   if (prevKey === undefined) delete process.env.DEEPSEEK_API_KEY; else process.env.DEEPSEEK_API_KEY = prevKey
+  for (const dir of createdDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+afterAll(() => {
+  for (const dir of createdDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 function setupWorkspace() {
-  process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(own, "data-"))
+  const dir = mkdtempSync(path.join(own, "data-"))
+  createdDirs.push(dir)
+  delete process.env.KAUSAL_DATA_DIR
+  process.env.KILLSTATA_DATA_DIR = dir
   return workspacePaths(createWorkspace("受管档位测试").id)
 }
 
@@ -141,9 +152,12 @@ test("Worker 对 managed 线程在 start/resume/fork 传关壳 config 并拒批�
 })
 
 test("HTTP POST /threads 支持 free/managed 档位校验并拒绝非法参数", async () => {
-  process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(own, "http-"))
+  const httpDir = mkdtempSync(path.join(own, "http-"))
+  createdDirs.push(httpDir)
+  delete process.env.KAUSAL_DATA_DIR
+  process.env.KILLSTATA_DATA_DIR = httpDir
   process.env.DEEPSEEK_API_KEY = "sk-synthetic-not-used"
-  gw = await startGateway({ port: 0 })
+  gw = startGateway({ port: 0 })
   const base = `http://127.0.0.1:${gw.server.port}`
   const launch = await fetch(gw.launchUrl, { redirect: "manual" })
   const cookie = (launch.headers.get("set-cookie") ?? "").split(";")[0]!

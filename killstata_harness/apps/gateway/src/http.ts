@@ -487,5 +487,16 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
     closeMethodChecks,
     workers, server, launchUrl: `http://127.0.0.1:${server.port}/?token=${launchToken}`, session, adapter,
     stop() { clearInterval(idleReaper); closeSharedReadonlyPythonPool(); inGatewayDataDir(dataRoot, () => { void closeMethodChecks().catch(() => console.error("本地方法检查清理未确认。")); for (const w of workers.values()) w.stop(); server.stop(true); adapter.stop(true) }) },
+    async stopAndWait() {
+      clearInterval(idleReaper)
+      for (const drop of [...streams]) drop()
+      await inGatewayDataDir(dataRoot, async () => {
+        await closeMethodChecks().catch(() => console.error("本地方法检查清理未确认。"))
+        await Promise.allSettled([...workers.values()].map((w) => w.stopAndWait()))
+        closeSharedReadonlyPythonPool()
+        try { server.stop(true) } catch {}
+        try { adapter.stop(true) } catch {}
+      })
+    },
   }
 }

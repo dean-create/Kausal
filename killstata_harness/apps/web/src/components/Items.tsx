@@ -10,6 +10,7 @@ import { isDemoReadOnly } from "../api"
 import { commandKind, groupTitle, liveActionText, reasoningPreview, type StepKind } from "../display"
 import { tidyPaths, whereLabel } from "../hygiene"
 import { prepareMathMarkdown } from "../math"
+import { splitMarkdownBlocks } from "../lib/markdown-blocks"
 import { parseKsProgress } from "../lib/turn-notify"
 import { tr, useLang, usePrefs, type Language } from "../prefs"
 import { clearFocusStep, editAndForkAt, executePlan, forkAt, isSafeImageDataUrl, openCanvas, openDeliveryReferee, openEvidenceMatrix, setDraft, setPlanMode, triggerDeliveryMonteCarlo, useStore, type Decision, type Item } from "../store"
@@ -88,14 +89,22 @@ const mdReadOnlyComponents = {
   a: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
   img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
 }
-export const Md = memo(({ text, live }: { text: string; live?: boolean }) => {
-  const readOnly = useStore((s) => s.readOnlyDemo)
+export const MdBlock = memo(function MdBlock({ text, readOnly }: { text: string; readOnly: boolean }) {
   const safeMathText = prepareMathMarkdown(text)
   return (
+    <Markdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={readOnly ? mdReadOnlyComponents : mdBaseComponents}>
+      {safeMathText}
+    </Markdown>
+  )
+})
+export const Md = memo(({ text, live }: { text: string; live?: boolean }) => {
+  const readOnly = useStore((s) => s.readOnlyDemo)
+  const blocks = splitMarkdownBlocks(text)
+  return (
     <div className={`prose-ks min-w-0${live ? " live" : ""}`}>
-      <Markdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={readOnly ? mdReadOnlyComponents : mdBaseComponents}>
-        {safeMathText}
-      </Markdown>
+      {blocks.map((block, i) => (
+        <MdBlock key={i} text={block} readOnly={readOnly} />
+      ))}
     </div>
   )
 })

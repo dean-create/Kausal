@@ -537,7 +537,7 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
                 <thead>
                   <tr>
                     <th className="text-left">变量</th>
-                    {cols.map((r) => <th key={r.id} className="text-right whitespace-nowrap">{title(r)}</th>)}
+                    {cols.map((r) => <th key={r.id} className="text-right whitespace-nowrap"><span className="inline-block max-w-[160px] truncate align-bottom" title={title(r)}>{title(r)}</span></th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -563,7 +563,7 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
                   {SUMMARY_ROWS.map(([k, f], idx) => (
                     <tr key={k} className={`${idx === 0 ? "ks-three-line-sep" : ""} text-soft`}>
                       <td className="text-xs text-mute">{k}</td>
-                      {cols.map((r) => <td key={r.id} className="text-right text-xs whitespace-nowrap">{f(r)}</td>)}
+                      {cols.map((r) => <td key={r.id} className="text-right text-xs whitespace-nowrap"><span className="inline-block max-w-[170px] truncate align-bottom" title={f(r)}>{f(r)}</span></td>)}
                     </tr>
                   ))}
                 </tbody>

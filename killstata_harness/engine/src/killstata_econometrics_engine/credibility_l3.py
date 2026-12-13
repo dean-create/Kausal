@@ -14,6 +14,12 @@ import tempfile
 import time
 from typing import Any
 
+from .credibility_l3_panel import (
+    build_csv_block_plan,
+    build_df_block_plan,
+    sample_csv_block,
+    sample_df_block,
+)
 from .credibility_permute import (
     _copy_inputs_and_code,
     _delimited_spec_for_resampling,
@@ -22,7 +28,6 @@ from .credibility_permute import (
     _sync_temp_read_meta,
     _write_table_like,
 )
-
 from .progress import emit_progress
 
 _MC_BASE_DF: Any = None
@@ -136,6 +141,7 @@ def _mc_bootstrap_worker(task: dict[str, Any]) -> tuple[bool, float | None, bool
     csv_delim: str = task.get("csvDelim", ",")
     csv_enc: str = task.get("csvEnc", "utf-8")
     base_parquet_path: str | None = task.get("baseParquetPath")
+    block_plan: dict[str, Any] | None = task.get("blockPlan")
     primary_term: str = task["primaryTerm"]
 
     tmp_dir = Path(tempfile.mkdtemp(prefix=f"l3-mc-{rep}-", dir=str(work_dir)))
@@ -153,8 +159,11 @@ def _mc_bootstrap_worker(task: dict[str, Any]) -> tuple[bool, float | None, bool
         rng = random.Random(20261201 + rep)
         boot_target = (tmp_dir / "workdir" / primary_rel) if primary_in_source else (temp_inputs / primary_rel)
         if csv_rows is not None:
-            n = len(csv_rows)
-            sampled = [csv_rows[rng.randrange(n)] for _ in range(n)]
+            if block_plan is not None and block_plan.get("mode") == "csv":
+                sampled = sample_csv_block(csv_rows, block_plan, rng)
+            else:
+                n = len(csv_rows)
+                sampled = [csv_rows[rng.randrange(n)] for _ in range(n)]
             with open(boot_target, "w", encoding=csv_enc, newline="") as fh:
                 writer = csv.writer(fh, delimiter=csv_delim, lineterminator="\n")
                 if csv_head:
@@ -177,8 +186,11 @@ def _mc_bootstrap_worker(task: dict[str, Any]) -> tuple[bool, float | None, bool
             n = len(df)
             if n <= 0:
                 return False, None, False
-            idx = [rng.randrange(n) for _ in range(n)]
-            _write_table_like(df.iloc[idx].reset_index(drop=True), boot_target)
+            if block_plan is not None and block_plan.get("mode") == "df":
+                _write_table_like(sample_df_block(df, block_plan, rng), boot_target)
+            else:
+                idx = [rng.randrange(n) for _ in range(n)]
+                _write_table_like(df.iloc[idx].reset_index(drop=True), boot_target)
         _cc._chmod_readonly_tree(temp_inputs)
         if primary_in_source:
             try:
@@ -271,10 +283,11 @@ def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
     csv_tail: list[list[str]] = []
     csv_delim = ","
     csv_enc = "utf-8"
+    csv_meta: dict[str, Any] = {}
     if primary_src.suffix.lower() in (".csv", ".tsv"):
-        meta = _read_temp_meta(primary_src) or {}
-        header_rows = max(0, int(meta["headerRows"])) if meta.get("headerRows") is not None else 1
-        footer_rows = max(0, int(meta["footerRows"])) if meta.get("footerRows") is not None else 0
+        csv_meta = _read_temp_meta(primary_src) or {}
+        header_rows = max(0, int(csv_meta["headerRows"])) if csv_meta.get("headerRows") is not None else 1
+        footer_rows = max(0, int(csv_meta["footerRows"])) if csv_meta.get("footerRows") is not None else 0
         csv_enc, csv_delim = _delimited_spec_for_resampling(primary_src)
         with open(primary_src, "r", encoding=csv_enc, newline="") as fh:
             all_rows = list(csv.reader(fh, delimiter=csv_delim))
@@ -297,6 +310,16 @@ def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
         except Exception:
             _MC_BASE_DF = None
             base_parquet_path = None
+
+    block_plan: dict[str, Any] | None = None
+    if csv_rows is not None:
+        block_plan = build_csv_block_plan(csv_head, csv_rows, csv_meta, orig_doc, flow_doc, req)
+    elif _MC_BASE_DF is not None:
+        block_plan = build_df_block_plan(_MC_BASE_DF, orig_doc, flow_doc, req)
+
+    resampling_mode = "cluster_block" if block_plan is not None else "iid_row"
+    cluster_col = block_plan["blockCol"] if block_plan is not None else None
+
     try:
         tasks = [
             {
@@ -317,6 +340,7 @@ def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
                 "csvDelim": csv_delim,
                 "csvEnc": csv_enc,
                 "baseParquetPath": base_parquet_path,
+                "blockPlan": block_plan,
                 "primaryTerm": primary_term,
             }
             for r in range(reps)
@@ -351,6 +375,8 @@ def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
             "sd": None,
             "bias": None,
             "convergedRate": converged_rate,
+            "resamplingMode": resampling_mode,
+            "clusterColumn": cluster_col,
         }
 
     mean_est = math.fsum(ests) / len(ests)
@@ -371,4 +397,6 @@ def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
         "sd": sd,
         "bias": bias,
         "convergedRate": converged_rate,
+        "resamplingMode": resampling_mode,
+        "clusterColumn": cluster_col,
     }

@@ -1,28 +1,22 @@
-import { afterEach, expect, mock, spyOn, test } from "bun:test"
+import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
 import { createHash } from "node:crypto"
 import * as fs from "node:fs"
 import path from "node:path"
-import { createRuntimeIdentityProbe, runtimeIdentityAssetsFor } from "../src/runtime-identity"
+import { createRuntimeIdentityProbe, DEV, runtimeIdentityAssetsFor } from "../src/runtime-identity"
 import { processGroupRunning } from "../../../packages/launcher/src/process-group"
 
 const ROOT = path.resolve(import.meta.dir, "../../..")
-const DEV = [
-  "apps/gateway/src/observations.ts",
-  "apps/gateway/src/lib/file-safety.ts",
-  "apps/gateway/src/diagnostics.ts", "apps/gateway/src/diagnostics-http.ts", "apps/gateway/src/usage.ts", "packages/contract/src/diagnostics.ts",
-  ...["capabilities", "capability-controller", "capability-http", "http"].map(n => `apps/gateway/src/${n}.ts`),
-  ...["server", "translate", "translate-anthropic", "accounting", "index", "stream", "stream-anthropic", "usage"].map(n => `packages/model-adapter/src/${n}.ts`),
-  ...["rpc", "identity", "catalog", "profile"].map(n => `packages/codex-client/src/${n}.ts`),
-  ...["worker", "codex-home", "runtime-identity", "probe-target", "settings", "providers", "gateway-experiment", "workspaces", "probe-worker", "execution-snapshot", "instruction-snapshots", "data-dictionary", "data-dictionary-tool", "execution-plan", "managed-inputs", "managed-approval", "data-changes", "data-change-card", "ledger", "managed-code", "managed-run", "managed-delivery", "managed-repro", "delivery", "repro", "reports", "portable-repro", "report-renderer", "report-portable-repro", "research-state", "answer-receipts", "interaction-body", "data-profile", "dictionary-service", "verifications", "verification-report"].map(n => `apps/gateway/src/${n}.ts`),
-  ...["branch-workspace", "branch-source", "research-branches"].map(n => `apps/gateway/src/${n}.ts`),
-  ...["prefix-cache", "managed-source", "branch-comparison", "branch-comparison-model", "method-packages", "method-package-service", "method-package-http"].map(n => `apps/gateway/src/${n}.ts`),
-  ...["fs-helpers", "scaffold", "secret-expr-mul", "secret-expr-ops", "secret-expr-val", "secret-fstring-stack", "secret-layer-code", "secret-layer-helpers", "secret-layer-scan", "secret-layer-state", "secret-lexical", "secret-rhs-delim", "secret-rhs-eval", "secret-rhs-frames", "secret-rhs-lexer", "secret-rhs-operand", "secret-rhs-reduce", "secret-rhs-reduce-arith", "secret-string-decode", "secret-types", "shared", "win-path-redact"].map(n => `apps/gateway/src/method-packages/${n}.ts`),
-  "packages/contract/src/method-package.ts",
-  "packages/contract/src/arci.ts", "packages/contract/src/execution-plan.ts",
-  ...["method-check-worker", "method-check-records", "method-package-checks", "candidate-code", "candidate-run", "arci-comparison"].map(n => `apps/gateway/src/${n}.ts`),
-  "config/method-self-check.py", "config/method-run.py", "engine/src/killstata_econometrics_engine/candidate_input.py",
-  "config/model-catalog.template.json", "config/compact-prompt.md", "packages/contract/src/report.ts", "packages/contract/src/portable-repro.ts", "packages/contract/src/research-state.ts", "packages/contract/src/verification.ts", "packages/contract/src/research-branch.ts", "config/portable-main.py", "config/portable-repro.py",
-]
+const createdFixtures: string[] = []
+afterEach(() => {
+  for (const dir of createdFixtures.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+afterAll(() => {
+  for (const dir of createdFixtures.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 test("B1观察来源改写使身份失效", async () => {
   const f = fixture()
@@ -58,7 +52,9 @@ const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex")
 afterEach(() => mock.restore())
 
 function fixture(mode: "dev" | "release" = "dev", body = 'printf "codex-cli 0.166.0\\n"') {
+  fs.mkdirSync(path.join(ROOT, ".cache"), { recursive: true })
   const base = fs.mkdtempSync(path.join(ROOT, ".cache/runtime-identity-test-")), root = path.join(base, "app"), homeRoot = path.join(base, "homes")
+  createdFixtures.push(base)
   fs.mkdirSync(root); fs.mkdirSync(homeRoot)
   const write = (rel: string, value: string, executable = false) => {
     const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, value, { mode: executable ? 0o755 : 0o644 })
@@ -305,4 +301,51 @@ test("DEV 包含 file-safety.ts 且 home() 拒绝 homeRoot 位于 root 之内", 
   fs.mkdirSync(nestedHome, { recursive: true })
   const badProbe = createRuntimeIdentityProbe({ root: f.root, homeRoot: nestedHome })
   expect(await badProbe.read()).toEqual({ availability: "unavailable", reasonCode: "assets_unavailable" })
+})
+
+test("DEV 清单零漂移：完整登记 gateway 与核心 packages 全部活跃源码且无幽灵条目", () => {
+  const walkTs = (relDir: string): string[] => {
+    const absDir = path.join(ROOT, relDir)
+    const out: string[] = []
+    for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
+      const nextRel = path.posix.join(relDir, entry.name)
+      if (entry.isDirectory()) out.push(...walkTs(nextRel))
+      else if (entry.isFile() && entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) out.push(nextRel)
+    }
+    return out
+  }
+  const trackedRoots = [
+    "apps/gateway/src",
+    "packages/contract/src",
+    "packages/codex-client/src",
+    "packages/model-adapter/src",
+  ]
+  const activeSources = trackedRoots.flatMap(walkTs).sort()
+  const devSet = new Set<string>(DEV)
+
+  // 无重复登记
+  expect(devSet.size).toBe(DEV.length)
+
+  // (a) 磁盘上每个活跃源码文件都必须已登记在 DEV 中
+  const unregistered = activeSources.filter((rel) => !devSet.has(rel))
+  expect(unregistered).toEqual([])
+
+  // (b) DEV 中登记的每个文件都必须在磁盘上作为常规文件真实存在
+  const missingOnDisk = DEV.filter((rel) => {
+    try {
+      const st = fs.lstatSync(path.join(ROOT, rel))
+      return !st.isFile() || st.isSymbolicLink()
+    } catch {
+      return true
+    }
+  })
+  expect(missingOnDisk).toEqual([])
+})
+
+for (const rel of ["apps/gateway/src/routes/reports.ts", "apps/gateway/src/lib/builtin-mcp-base.ts", "apps/gateway/src/env.ts", "packages/contract/src/index.ts"]) test(`补齐的活跃源码${rel}改写使运行身份失效`, async () => {
+  const f = fixture()
+  expect((await f.probe.read()).availability).toBe("available")
+  f.write(rel, "// changed registered source\n")
+  expect(f.probe.checkCurrent()).toBe(false)
+  expect(await f.probe.read()).toEqual({ availability: "unavailable", reasonCode: "assets_changed" })
 })

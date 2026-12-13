@@ -2,11 +2,12 @@
 import { createHash, randomUUID } from "node:crypto"
 import { cpSync, existsSync, mkdirSync, statSync } from "node:fs"
 import path from "node:path"
-import type { Delivery } from "../../../../packages/contract/src"
+import type { Delivery, MainSpec } from "../../../../packages/contract/src"
 import { sanitizedPythonEnv } from "../codex-home"
 import { paths } from "../config"
 import { deliveryById, snapshotFile, writeDeliveryManifestAtomic } from "../delivery"
 import { EvidenceMatrixError, exportEvidenceMatrix, getEvidenceMatrix, putEvidenceMatrix } from "../evidence-matrix"
+import { currentMainSpec } from "../ledger"
 import { atomicWriteFileSync, safeRmSync } from "../lib/file-safety"
 import { buildPortableBundleCached, PortableReproductionError, streamZipEntries } from "../portable-repro"
 import { StructuredPreviewError, verifyPdfMagic } from "../preview"
@@ -14,7 +15,7 @@ import { redact } from "../redact"
 import { buildReportPortableBundle, ReportPortableReproductionError } from "../report-portable-repro"
 import { buildStataDoForThread, buildStataDoScript, createReport, listReportCandidates, listReports, readReport, readReportFile, ReportsError } from "../reports"
 import { readWorkspacePydepsManifest } from "../research-packages"
-import { readWorkspaceSourceDir, workspaceExists } from "../workspaces"
+import { readWorkspaceSourceDir, workspaceExists, type WorkspacePaths } from "../workspaces"
 import { DEFAULT_JSON_LIMIT, fail, INLINE_PDF_CSP, json, readBoundedJson, type WorkspaceRouteContext } from "./context"
 
 function reproReadme(d: Delivery, workspaceRoot?: string) {
@@ -46,6 +47,40 @@ ${d.ledger?.managed ? "受管结果引用研究工作区保留的固定输入与
 4. 把生成文件的 SHA-256 与 \`files\` 中的哈希比较。
 注意：程序里读取原始数据的路径可能是绝对路径，需要按你的环境修改。` : "这次交付没有提供入口脚本。"}
 ${pydepsSection}`
+}
+
+export function extractMonteCarloSpecHints(wp: WorkspacePaths, d: Delivery): { clusterColumns?: string[]; fixedEffects?: string[] } {
+  const cleanStrings = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? [...new Set(value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))]
+      : []
+
+  const decisions = Array.isArray(d.ledger?.decisions) ? d.ledger.decisions : []
+  let mainSpec: MainSpec | undefined
+  if (d.ledger?.mainSpecId) {
+    mainSpec = decisions.find((item) => item.id === d.ledger?.mainSpecId && item.spec)?.spec
+  }
+  if (!mainSpec) {
+    mainSpec = [...decisions]
+      .filter((item) => item.kind === "main_spec" && item.decidedBy === "user" && item.spec)
+      .reverse()
+      .sort((a, b) => b.at - a.at)[0]?.spec
+  }
+  if (!mainSpec && typeof d.threadId === "string" && d.threadId) {
+    try {
+      mainSpec = currentMainSpec(wp, d.threadId)?.spec
+    } catch {
+      mainSpec = undefined
+    }
+  }
+  if (!mainSpec) return {}
+  const rawCluster = mainSpec.clusterBy ?? (mainSpec as Record<string, unknown>).clusters
+  const clusterColumns = cleanStrings(rawCluster)
+  const fixedEffects = cleanStrings(mainSpec.fixedEffects)
+  return {
+    ...(clusterColumns.length > 0 ? { clusterColumns } : {}),
+    ...(fixedEffects.length > 0 ? { fixedEffects } : {}),
+  }
 }
 
 export async function handleReportsRoutes(req: Request, url: URL, wsCtx: WorkspaceRouteContext): Promise<Response | null> {
@@ -171,6 +206,7 @@ export async function handleReportsRoutes(req: Request, url: URL, wsCtx: Workspa
 
       const reqPath = path.join(jobDir, "request.json")
       const mcSourceDir = readWorkspaceSourceDir(wp)
+      const mcSpecHints = extractMonteCarloSpecHints(wp, d)
       atomicWriteFileSync(reqPath, JSON.stringify({
         mainResultPath: stagedMainResult,
         ...(stagedSampleFlow ? { sampleFlowPath: stagedSampleFlow } : {}),
@@ -181,6 +217,8 @@ export async function handleReportsRoutes(req: Request, url: URL, wsCtx: Workspa
         outputsDir: stagedFilesDir,
         workDir: jobDir,
         ...(existsSync(pydepsDir) ? { pydepsDir } : {}),
+        ...(mcSpecHints.clusterColumns ? { clusterColumns: mcSpecHints.clusterColumns, clusterBy: mcSpecHints.clusterColumns } : {}),
+        ...(mcSpecHints.fixedEffects ? { fixedEffects: mcSpecHints.fixedEffects } : {}),
         reps,
       }), { encoding: "utf8" })
       const cmdArgs = ["-P", "-m", "killstata_econometrics_engine.credibility_checks", "run-l3-mc", "--request", reqPath]

@@ -1,13 +1,13 @@
 // 协议覆盖：Codex 会发的每一种通知/请求/条目类型，都必须在矩阵里登记；矩阵里写的处理方式必须和代码一致。
-import { describe, expect, test } from "bun:test"
-import { existsSync, mkdtempSync, readFileSync } from "node:fs"
+import { afterAll, describe, expect, test } from "bun:test"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import ts from "typescript"
-import { afterAll as __ksAfterAll } from "bun:test"
-import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
-const __ksEnvSnapshot = __ksCaptureEnv()
-process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(tmpdir(), "ks-cov-"))
+import { isolateGatewayTestEnv } from "../../../scripts/test-env-isolation"
+const covDataDir = mkdtempSync(path.join(tmpdir(), "ks-cov-"))
+isolateGatewayTestEnv({ KILLSTATA_DATA_DIR: covDataDir })
+afterAll(() => rmSync(covDataDir, { recursive: true, force: true }))
 import { generate, DOC, SNAPSHOT, type Snapshot } from "../../../scripts/protocol-snapshot"
 import { itemTypes, notifications, renderCoverageDoc, serverRequests } from "../src/protocol-coverage"
 import { renderConfig } from "../src/codex-home"
@@ -99,4 +99,3 @@ describe("文档与矩阵一致", () => {
     expect(readFileSync(DOC, "utf8")).toBe(renderCoverageDoc(snap.codexRuntime))
   })
 })
-__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))

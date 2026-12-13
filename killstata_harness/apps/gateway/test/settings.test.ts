@@ -4,12 +4,11 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSyn
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { providers } from "../src/providers"
+import { isolateGatewayTestEnv } from "../../../scripts/test-env-isolation"
 
-const envNames = ["KILLSTATA_DATA_DIR", "UPSTREAM_BASE_URL", "KILLSTATA_MODEL", ...providers.flatMap(p => p.envKeys)]
-const savedEnv = Object.fromEntries(envNames.map(k => [k, process.env[k]]))
+const envNames = ["KAUSAL_DATA_DIR", "KILLSTATA_DATA_DIR", "UPSTREAM_BASE_URL", "KAUSAL_MODEL", "KILLSTATA_MODEL", ...providers.flatMap(p => p.envKeys)]
 const data = mkdtempSync(path.join(realpathSync(tmpdir()), "ks-set-"))
-for (const k of envNames) delete process.env[k]
-process.env.KILLSTATA_DATA_DIR = data
+isolateGatewayTestEnv({ KILLSTATA_DATA_DIR: data }, { clearKeys: envNames })
 const SECRET_FILE = "sk-FILE-SECRET-1234567890"; const SECRET_ENV = "sk-ENV-SECRET-0987654321"
 const sse = (...c: any[]) => c.map((x) => `data: ${x === "[DONE]" ? x : JSON.stringify(x)}\n\n`).join("")
 const d = (delta: any, f: string | null = null) => ({ choices: [{ index: 0, delta, finish_reason: f }] })
@@ -47,9 +46,8 @@ beforeAll(async () => {
   const res = await fetch(`${base}/api/workspaces/${ws}/events`, { headers, signal: ctrl.signal })
   ;(async () => { let buf = ""; const dec = new TextDecoder(); try { for await (const c of res.body as any) { const chunk = dec.decode(c, { stream: true }); bodies.push(chunk); buf += chunk; let i; while ((i = buf.indexOf("\n\n")) >= 0) { const b = buf.slice(0, i); buf = buf.slice(i + 2); const l = b.split("\n").find((x) => x.startsWith("data: ")); if (l) events.push(JSON.parse(l.slice(6))) } } } catch {} })()
 })
-afterAll(() => {
-  console.log = origLog; console.error = origErr; ctrl.abort(); g.stop(); fake.stop(true); rmSync(data, { recursive: true, force: true })
-  for (const k of envNames) { if (savedEnv[k] === undefined) delete process.env[k]; else process.env[k] = savedEnv[k] }
+afterAll(async () => {
+  console.log = origLog; console.error = origErr; ctrl.abort(); await g.stopAndWait(); fake.stop(true); rmSync(data, { recursive: true, force: true })
 })
 
 describe("凭据存储", () => {
@@ -105,16 +103,22 @@ describe("连通测试与模型列表", () => {
 describe("切换厂商与模型：无需重启，支持已有研究无缝续聊", () => {
   let first: string
   test("在 DeepSeek 下创建研究后切换到 Kimi：新研究使用 Kimi 的密钥、模型与字段", async () => {
+    const prevDeepseekKey = process.env.DEEPSEEK_API_KEY
     process.env.DEEPSEEK_API_KEY = SECRET_ENV
-    await call("PUT", "/api/settings", { provider: "deepseek", model: "ds-x", baseURL: fakeBase })
-    const cr = await call("POST", `/api/workspaces/${ws}/threads`); if (cr.status !== 201) throw new Error("创建线程失败 " + cr.status + " " + cr.text); first = cr.json().id
-    const t1 = await turn(first, "你好"); expect(t1.status).toBe(202); await waitFor((e) => e.type === "turn.completed", t1.from)
-    expect(seen.at(-1)!.auth).toBe(`Bearer ${SECRET_ENV}`); expect(seen.at(-1)!.body.model).toBe("ds-x")
-    await call("PUT", "/api/settings", { provider: "moonshot", model: "kimi-x", baseURL: fakeBase, modelInfo: { contextWindow: 131072, images: false } })
-    await Bun.sleep(300)
-    const second = (await call("POST", `/api/workspaces/${ws}/threads`)).json().id
-    const t2 = await turn(second, "你好"); expect(t2.status).toBe(202); await waitFor((e) => e.type === "turn.completed", t2.from)
-    expect(seen.at(-1)!.auth).toBe(`Bearer ${SECRET_FILE}`); expect(seen.at(-1)!.body.model).toBe("kimi-x")
+    try {
+      await call("PUT", "/api/settings", { provider: "deepseek", model: "ds-x", baseURL: fakeBase })
+      const cr = await call("POST", `/api/workspaces/${ws}/threads`); if (cr.status !== 201) throw new Error("创建线程失败 " + cr.status + " " + cr.text); first = cr.json().id
+      const t1 = await turn(first, "你好"); expect(t1.status).toBe(202); await waitFor((e) => e.type === "turn.completed", t1.from)
+      expect(seen.at(-1)!.auth).toBe(`Bearer ${SECRET_ENV}`); expect(seen.at(-1)!.body.model).toBe("ds-x")
+      await call("PUT", "/api/settings", { provider: "moonshot", model: "kimi-x", baseURL: fakeBase, modelInfo: { contextWindow: 131072, images: false } })
+      await Bun.sleep(300)
+      const second = (await call("POST", `/api/workspaces/${ws}/threads`)).json().id
+      const t2 = await turn(second, "你好"); expect(t2.status).toBe(202); await waitFor((e) => e.type === "turn.completed", t2.from)
+      expect(seen.at(-1)!.auth).toBe(`Bearer ${SECRET_FILE}`); expect(seen.at(-1)!.body.model).toBe("kimi-x")
+    } finally {
+      if (prevDeepseekKey === undefined) delete process.env.DEEPSEEK_API_KEY
+      else process.env.DEEPSEEK_API_KEY = prevDeepseekKey
+    }
   }, 120000)
   test("切换到通义千问、智谱、MiniMax：各自新研究的请求带对应密钥与模型；只有 MiniMax 带 reasoning_split", async () => {
     for (const id of ["qwen", "zhipu", "minimax"]) {

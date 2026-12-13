@@ -5,14 +5,10 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import path from "node:path"
 import type { Delivery } from "../../../packages/contract/src"
 
-import { afterAll as __ksAfterAll } from "bun:test"
-import { captureEnvSnapshot as __ksCaptureEnv, restoreEnvSnapshot as __ksRestoreEnv } from "../../../scripts/test-env-isolation"
-const __ksEnvSnapshot = __ksCaptureEnv()
+import { isolateGatewayTestEnv } from "../../../scripts/test-env-isolation"
 const CACHE_DIR = path.resolve(import.meta.dir, "../../../.cache")
 mkdirSync(CACHE_DIR, { recursive: true })
 const TEST_DATA_ROOT = mkdtempSync(path.join(CACHE_DIR, "m3-free-credibility-"))
-process.env.KILLSTATA_DATA_DIR = TEST_DATA_ROOT
-process.env.DEEPSEEK_API_KEY = "synthetic-only"
 
 const upstream = Bun.serve({
   hostname: "127.0.0.1",
@@ -21,9 +17,14 @@ const upstream = Bun.serve({
     return Response.json({ error: "unexpected model request" }, { status: 500 })
   },
 })
-process.env.UPSTREAM_BASE_URL = `http://127.0.0.1:${upstream.port}/v1`
+isolateGatewayTestEnv({
+  KILLSTATA_DATA_DIR: TEST_DATA_ROOT,
+  DEEPSEEK_API_KEY: "synthetic-only",
+  UPSTREAM_BASE_URL: `http://127.0.0.1:${upstream.port}/v1`,
+})
 
 const { startGateway } = await import("../src/http")
+const { extractMonteCarloSpecHints } = await import("../src/routes/reports")
 const { reproEnv } = await import("../src/codex-home")
 const { assessDelivery, confirmMainSpec, parseMainSpec, specCard } = await import("../src/ledger")
 const { createDelivery, deliveryById, inspectFreeSampleDrop, writeDeliveryManifestAtomic } = await import("../src/delivery")
@@ -56,9 +57,7 @@ const realPythonExec: Exec = async (command, cwd, timeoutMs, env = {}) => {
 }
 
 afterAll(async () => {
-  for (const worker of gateway.workers.values()) await worker.stopAndWait()
-  gateway.dropEventStreams()
-  gateway.stop()
+  await gateway.stopAndWait()
   upstream.stop(true)
   try {
     rmSync(TEST_DATA_ROOT, { recursive: true, force: true })
@@ -1263,4 +1262,169 @@ save_result(fit, "main.json", data=df_model)
     await worker.stopAndWait()
   }
 }, 60_000)
-__ksAfterAll(() => __ksRestoreEnv(__ksEnvSnapshot))
+
+test("run-l3-mc 透传已确认主规格中的 clusterColumns / fixedEffects，并在为空或缺失时省略以保持向后兼容", async () => {
+  const ws = createWorkspace("M3 MC Spec Hints")
+  const w = workspacePaths(ws.id)
+  const tid = randomUUID()
+  seedReadonlyCsv(w.inputs, "mc.csv", 20)
+
+  const panelSpec = parseMainSpec({
+    dependent: "y",
+    explanatory: ["x"],
+    controls: [],
+    sample: "N=20",
+    fixedEffects: ["firm_id", "year"],
+    clusterBy: ["firm_id"],
+    inference: "企业层面聚类标准误",
+    identification: "TWFE",
+  })
+  const confirmedDecision = confirmMainSpec(w, tid, "turn-panel", panelSpec)
+
+  const baseDelivery = (overrides: Partial<Delivery>): Delivery => ({
+    id: randomUUID(),
+    threadId: tid,
+    title: "Panel L3",
+    summary: "panel",
+    createdAt: Date.now(),
+    files: [
+      { path: "custom.json", size: 10, sha256: "a".repeat(64), role: "result" },
+      { path: "custom.py", size: 10, sha256: "b".repeat(64), role: "code" },
+    ],
+    verification: "unverified",
+    provenance: "script_reproduced",
+    entrypoint: "custom.py",
+    reproduction: { status: "reproduced", reason: "ok", files: [], note: "ok" },
+    inputs: [],
+    environment: {},
+    credibilityTier: "L3",
+    ledger: {
+      estimation: true,
+      decisions: [confirmedDecision],
+      mainSpecId: confirmedDecision.id,
+      mainResult: "custom.json",
+      method: { kind: "did", label: "DID", implementation: "handwritten", diagnostics: [], strictness: "flag" },
+      checks: [],
+    },
+    ...overrides,
+  })
+
+  // 1) 从冻结账本主规格提取
+  expect(extractMonteCarloSpecHints(w, baseDelivery({}))).toEqual({
+    clusterColumns: ["firm_id"],
+    fixedEffects: ["firm_id", "year"],
+  })
+
+  // 2) 冻结 decisions 缺失时回退读取工作区当前主规格
+  expect(
+    extractMonteCarloSpecHints(
+      w,
+      baseDelivery({
+        ledger: {
+          estimation: true,
+          decisions: [],
+          mainResult: "custom.json",
+          method: { kind: "did", label: "DID", implementation: "handwritten", diagnostics: [], strictness: "flag" },
+          checks: [],
+        },
+      }),
+    ),
+  ).toEqual({
+    clusterColumns: ["firm_id"],
+    fixedEffects: ["firm_id", "year"],
+  })
+
+  // 3) 空聚类/空固定效应时省略两字段，保持向后兼容
+  const tidEmpty = randomUUID()
+  confirmMainSpec(
+    w,
+    tidEmpty,
+    "turn-empty",
+    parseMainSpec({
+      dependent: "y",
+      explanatory: ["x"],
+      controls: [],
+      sample: "N=20",
+      fixedEffects: [],
+      clusterBy: [],
+      inference: "HC1",
+      identification: "OLS",
+    }),
+  )
+  expect(extractMonteCarloSpecHints(w, baseDelivery({ threadId: tidEmpty, ledger: undefined }))).toEqual({})
+
+  // 4) HTTP POST /monte-carlo 端到端验证 request.json 确实写入 clusterColumns/clusterBy/fixedEffects
+  const panelDid = randomUUID()
+  const panelFilesDir = path.join(w.deliveries, panelDid, "files")
+  mkdirSync(panelFilesDir, { recursive: true })
+  writeFileSync(path.join(panelFilesDir, "custom.json"), JSON.stringify(makeBaseV2Result()))
+  writeFileSync(path.join(panelFilesDir, "custom.py"), "print('ok')\n")
+  writeDeliveryManifestAtomic(w, baseDelivery({ id: panelDid }))
+
+  const plainDid = randomUUID()
+  const plainFilesDir = path.join(w.deliveries, plainDid, "files")
+  mkdirSync(plainFilesDir, { recursive: true })
+  writeFileSync(path.join(plainFilesDir, "custom.json"), JSON.stringify(makeBaseV2Result()))
+  writeFileSync(path.join(plainFilesDir, "custom.py"), "print('ok')\n")
+  writeDeliveryManifestAtomic(
+    w,
+    baseDelivery({
+      id: plainDid,
+      threadId: tidEmpty,
+      ledger: {
+        estimation: true,
+        decisions: [],
+        mainResult: "custom.json",
+        method: { kind: "ols", label: "OLS", implementation: "handwritten", diagnostics: [], strictness: "flag" },
+        checks: [],
+      },
+    }),
+  )
+
+  const capturedRequests: Record<string, unknown>[] = []
+  // 先触发一次健康/状态访问确保 worker entry 存在，再仅在本次用例内拦截 execInRepro 捕获 request.json
+  await fetch(`${baseUrl}/api/workspaces/${ws.id}/state`, { headers })
+  const wk = gateway.workers.get(ws.id)! as any
+  const origEnsure = wk.ensure.bind(wk)
+  const origExecInRepro = wk.execInRepro.bind(wk)
+  wk.ensure = async () => {}
+  wk.execInRepro = async (cmd: string[]) => {
+    const reqIdx = cmd.indexOf("--request")
+    if (reqIdx >= 0 && cmd[reqIdx + 1]) {
+      capturedRequests.push(JSON.parse(readFileSync(cmd[reqIdx + 1]!, "utf8")))
+    }
+    return {
+      exitCode: 0,
+      stdout: JSON.stringify({ mcStatus: "passed", mcReps: 50, mcSummary: "ok", meanEstimate: 1.5, sd: 0.05, bias: 0.0, convergedRate: 1.0 }),
+      stderr: "",
+      timedOut: false,
+    }
+  }
+  try {
+    const panelRes = await fetch(`${baseUrl}/api/workspaces/${ws.id}/deliveries/${panelDid}/monte-carlo`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ reps: 50 }),
+    })
+    expect(panelRes.status).toBe(200)
+    expect(capturedRequests[0]).toMatchObject({
+      clusterColumns: ["firm_id"],
+      clusterBy: ["firm_id"],
+      fixedEffects: ["firm_id", "year"],
+      reps: 50,
+    })
+
+    const plainRes = await fetch(`${baseUrl}/api/workspaces/${ws.id}/deliveries/${plainDid}/monte-carlo`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ reps: 50 }),
+    })
+    expect(plainRes.status).toBe(200)
+    expect(capturedRequests[1]).not.toHaveProperty("clusterColumns")
+    expect(capturedRequests[1]).not.toHaveProperty("clusterBy")
+    expect(capturedRequests[1]).not.toHaveProperty("fixedEffects")
+  } finally {
+    wk.ensure = origEnsure
+    wk.execInRepro = origExecInRepro
+  }
+})
