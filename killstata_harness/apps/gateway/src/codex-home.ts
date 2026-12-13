@@ -595,27 +595,33 @@ function isOwnedNonSymlinkDir(dir: string): boolean {
     return false
   }
 }
-function ensureCacheDirs(cacheRoot: string) {
+function ensureCacheDirs(cacheRoot: string, isolated = false) {
   const parent = path.dirname(cacheRoot)
   mkdirSync(parent, { recursive: true, mode: 0o700 })
   mkdirSync(cacheRoot, { recursive: true, mode: 0o700 })
-  const mpl = path.join(cacheRoot, "mpl"), xdg = path.join(cacheRoot, "xdg"), numba = sharedNumbaCacheDir()
+  const mpl = path.join(cacheRoot, "mpl"), xdg = path.join(cacheRoot, "xdg")
+  const numba = isolated ? path.join(cacheRoot, "numba") : sharedNumbaCacheDir()
+  const tmp = isolated ? path.join(cacheRoot, "tmp") : undefined
   mkdirSync(mpl, { recursive: true, mode: 0o700 })
   mkdirSync(xdg, { recursive: true, mode: 0o700 })
   mkdirSync(numba, { recursive: true, mode: 0o700 })
-  return { mpl, xdg, numba }
+  if (tmp) mkdirSync(tmp, { recursive: true, mode: 0o700 })
+  return { mpl, xdg, numba, tmp }
 }
 function reproCacheRoot() {
   return path.join(tmpdir(), `killstata-cache-${process.getuid?.() ?? "u"}`, "repro")
 }
-function resolvedCacheDirs(cacheRoot: string): { mpl: string; xdg: string; numba: string; writableRoots: string[] } {
-  const dirs = ensureCacheDirs(cacheRoot)
+function resolvedCacheDirs(cacheRoot: string, isolated = false): { mpl: string; xdg: string; numba: string; tmp?: string; writableRoots: string[] } {
+  const dirs = ensureCacheDirs(cacheRoot, isolated)
   const parent = path.dirname(cacheRoot)
   if (!isOwnedNonSymlinkDir(parent) || !isOwnedNonSymlinkDir(cacheRoot)) {
     return { ...dirs, writableRoots: [] }
   }
   let real = cacheRoot
   try { real = realpathSync(cacheRoot) } catch {}
+  if (isolated) {
+    return { mpl: path.join(real, "mpl"), xdg: path.join(real, "xdg"), numba: path.join(real, "numba"), tmp: path.join(real, "tmp"), writableRoots: [...new Set([cacheRoot, real])] }
+  }
   let realNumba = dirs.numba
   try { realNumba = realpathSync(dirs.numba) } catch {}
   return {
@@ -625,7 +631,7 @@ function resolvedCacheDirs(cacheRoot: string): { mpl: string; xdg: string; numba
     writableRoots: [...new Set([cacheRoot, real, dirs.numba, realNumba])],
   }
 }
-const SOURCE_RAW_DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xls", ".dta", ".sav", ".zsav", ".parquet"])
+const SOURCE_RAW_DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq"])
 const SOURCE_AI_GENERATED_FILE = "source-ai-generated.json"
 const normalizeRelSourcePath = (raw: unknown): string | null => {
   if (typeof raw !== "string") return null
@@ -754,13 +760,15 @@ function renderConfigWithProduct(w: WorkspacePaths, adapterURL: string, options:
   const readonlyExtra = [...new Set([...pythonReadRoots(paths.python), ...(probe ? [] : [...systemFontDirs(), paths.engine, path.join(paths.harnessRoot, "runtime", bunName), path.join(w.codexHome, "skills"), ...(pydepsDir ? [pydepsDir] : []), ...(tableCacheDir ? [tableCacheDir] : []), ...sourceRawDataReadonly])])].filter(existsSync)
   const cacheRoot = workspaceCacheRoot(w)
   const researchCache = resolvedCacheDirs(cacheRoot)
-  const reproCache = resolvedCacheDirs(reproCacheRoot())
+  const reproCache = resolvedCacheDirs(reproCacheRoot(), true)
   const hasSourceDir = !probe && Boolean(sourceDir) && existsSync(sourceDir!)
   const dropSourceOverlap = (roots: string[]) => hasSourceDir ? roots.filter((root) => !pathsOverlap(sourceDir!, root)) : roots
   const researchWritableExtra = [...new Set([...(hasSourceDir ? [sourceDir!] : []), ...dropSourceOverlap(researchCache.writableRoots)])]
   const reproWritableExtra = dropSourceOverlap(reproCache.writableRoots)
   const reproReadonlyExtra = (!probe && sourceDir && existsSync(sourceDir)) ? [...new Set([...readonlyExtra, sourceDir])] : readonlyExtra
   const deniedRoots = [...new Set([paths.data, paths.harnessRoot, runtimeDir(), ...(options.deniedRoots ?? [])])]
+  const researchDeniedRoots = [...new Set([...deniedRoots, ...dropSourceOverlap(reproCache.writableRoots)])]
+  const reproDeniedRoots = [...new Set([...deniedRoots, ...dropSourceOverlap(researchCache.writableRoots)])]
   const autoCompact = process.env.KAUSAL_AUTO_COMPACT_TOKENS ?? process.env.KILLSTATA_AUTO_COMPACT_TOKENS
   const pyDelimiter = process.platform === "win32" ? ";" : ":"
   const env = {
@@ -781,8 +789,8 @@ ${!probe && autoCompact ? `model_auto_compact_token_limit = ${Number(autoCompact
 compact_prompt = ${q(probe ? PROBE_INSTRUCTIONS : product?.compactPrompt ?? readFileSync(paths.compactPrompt, "utf8"))}
 tool_output_token_limit = ${TOOL_OUTPUT_TOKEN_LIMIT}
 web_search = "disabled"
-${probe ? "" : "show_raw_agent_reasoning = true\n"}${probe ? `default_permissions = "research"\nproject_doc_max_bytes = 0\n${profileTable({ inputs: w.inputs, outputs: w.outputs, readonlyExtra, writableExtra: researchCache.writableRoots, deniedRoots }, "research", "Kausal 自检：合成输入只读，输出可写，无网络")}` : researchProfileToml({ inputs: w.inputs, outputs: w.outputs, readonlyExtra, writableExtra: researchWritableExtra, deniedRoots })}
-${profileTable({ inputs: w.inputs, outputs: w.repro, readonlyExtra: reproReadonlyExtra, writableExtra: reproWritableExtra, deniedRoots }, "repro", probe ? "Kausal 自检复现：合成输入只读，仅复现目录可写，无网络" : "Kausal 复现重跑：输入与项目目录只读，仅复现目录可写，无网络")}
+${probe ? "" : "show_raw_agent_reasoning = true\n"}${probe ? `default_permissions = "research"\nproject_doc_max_bytes = 0\n${profileTable({ inputs: w.inputs, outputs: w.outputs, readonlyExtra, writableExtra: researchCache.writableRoots, deniedRoots: researchDeniedRoots }, "research", "Kausal 自检：合成输入只读，输出可写，无网络")}` : researchProfileToml({ inputs: w.inputs, outputs: w.outputs, readonlyExtra, writableExtra: researchWritableExtra, deniedRoots: researchDeniedRoots })}
+${profileTable({ inputs: w.inputs, outputs: w.repro, readonlyExtra: reproReadonlyExtra, writableExtra: reproWritableExtra, deniedRoots: reproDeniedRoots, allowTmpdir: false }, "repro", probe ? "Kausal 自检复现：合成输入只读，仅复现目录可写，无网络" : "Kausal 复现重跑：输入与项目目录只读，仅复现目录可写，无网络")}
 [shell_environment_policy]
 inherit = "core"
 set = { ${Object.entries(env).map(([k, v]) => `${k} = ${q(v)}`).join(", ")} }
@@ -877,18 +885,24 @@ export function captureThreadInstructions(w: WorkspacePaths, options: { profile?
 }
 
 export const reproEnv = (platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, options?: { pydepsDir?: string }): Record<string, string> => {
-  const { mpl, xdg, numba } = resolvedCacheDirs(reproCacheRoot())
+  const { mpl, xdg, numba, tmp } = resolvedCacheDirs(reproCacheRoot(), true)
   const winCore: Record<string, string> = {}
   if (platform === "win32") {
-    for (const key of ["SystemRoot", "WINDIR", "ComSpec", "PATHEXT", "TEMP", "TMP"]) {
+    for (const key of ["SystemRoot", "WINDIR", "ComSpec", "PATHEXT"]) {
       const match = Object.entries(env).find(([k, v]) => v !== undefined && k.toLowerCase() === key.toLowerCase())
       if (match?.[1] !== undefined) winCore[key] = match[1]
     }
+    const pickWinEnv = (k: string) => Object.entries(env).find(([ek, v]) => v !== undefined && ek.toLowerCase() === k)?.[1]
+    const winTemp = tmp || pickWinEnv("temp")
+    const winTmp = tmp || pickWinEnv("tmp")
+    if (winTemp !== undefined) winCore.TEMP = winTemp
+    if (winTmp !== undefined) winCore.TMP = winTmp
   }
   const pyDelimiter = platform === "win32" ? ";" : ":"
   const pythonPath = [path.join(paths.engine, "src"), ...(options?.pydepsDir ? [options.pydepsDir] : [])].join(pyDelimiter)
   return {
     ...winCore,
+    ...(platform !== "win32" && tmp ? { TMPDIR: tmp, TEMP: tmp, TMP: tmp } : {}),
     PATH: buildExecutionPath(paths.python, platform, env),
     PYTHONPATH: pythonPath,
     KILLSTATA_ENGINE_METHOD_ROOT: path.join(paths.engine, "python"),

@@ -1049,7 +1049,7 @@ save_structured_result(
   )
   const worker = new WorkspaceWorker(wsSpoof.id, { url: "http://127.0.0.1:1/v1", token: "synthetic", modelId: "synthetic", expectedCodexVersion: "0.166.0" }, () => {})
   const fakeRpc = { async request() { return {} }, respond() {} } as any
-  await (worker as any).autoVerifyDelivery(tidSpoof, spoofDelivery, fakeRpc, () => true)
+  await (worker as any).autoVerifyDelivery(tidSpoof, spoofDelivery, fakeRpc, () => true, realPythonExec)
   const updatedSpoof = deliveryById(wSpoof, spoofDelivery.id)
   expect(updatedSpoof?.credibilityTier).toBeUndefined()
   expect(updatedSpoof?.credibilityDetails?.rowPermutationPassed).toBe(false)

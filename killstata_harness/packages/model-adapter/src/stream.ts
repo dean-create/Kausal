@@ -2,20 +2,59 @@
 import type { UpstreamTerminal } from "./accounting"
 type Ev = { type: string; [k: string]: unknown }
 
-export async function* parseSse(body: ReadableStream<Uint8Array>, maxEventBytes?: number): AsyncGenerator<string> {
+export const DEFAULT_MAX_SSE_EVENT_BYTES = 8 * 1024 * 1024
+export const DEFAULT_SSE_CHUNK_IDLE_TIMEOUT_MS = 180_000
+
+export type ParseSseOptions = {
+  maxEventBytes?: number
+  chunkIdleTimeoutMs?: number
+}
+
+function resolveDefaultChunkIdleTimeoutMs(): number {
+  const raw = Number(process.env.KAUSAL_UPSTREAM_STREAM_IDLE_TIMEOUT_MS)
+  return Number.isFinite(raw) && raw >= 1000 ? raw : DEFAULT_SSE_CHUNK_IDLE_TIMEOUT_MS
+}
+
+export async function* parseSse(
+  body: ReadableStream<Uint8Array>,
+  maxEventBytesOrOpts?: number | ParseSseOptions,
+): AsyncGenerator<string> {
+  const maxEventBytes = typeof maxEventBytesOrOpts === "number"
+    ? maxEventBytesOrOpts
+    : (maxEventBytesOrOpts?.maxEventBytes ?? DEFAULT_MAX_SSE_EVENT_BYTES)
+  const chunkIdleTimeoutMs = typeof maxEventBytesOrOpts === "object" && maxEventBytesOrOpts !== null && maxEventBytesOrOpts.chunkIdleTimeoutMs !== undefined
+    ? maxEventBytesOrOpts.chunkIdleTimeoutMs
+    : resolveDefaultChunkIdleTimeoutMs()
+
   const reader = body.getReader(); const dec = new TextDecoder(); let buf = ""
+  const readChunk = async () => {
+    if (!Number.isFinite(chunkIdleTimeoutMs) || chunkIdleTimeoutMs <= 0) return reader.read()
+    const pending = reader.read()
+    void pending.catch(() => {})
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        pending,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("上游流式响应空闲超时。")), chunkIdleTimeoutMs)
+        }),
+      ])
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
+  }
   try { while (true) {
-    const { value, done } = await reader.read()
+    const { value, done } = await readChunk()
     if (done) break
     buf += dec.decode(value, { stream: true })
     let i
     while ((i = buf.search(/\r?\n\r?\n/)) >= 0) {
       const block = buf.slice(0, i); buf = buf.slice(i + (buf[i] === "\r" ? 4 : 2))
-      if (maxEventBytes !== undefined && Buffer.byteLength(block) > maxEventBytes) throw new Error("文本事件超过限制。")
+      if (Buffer.byteLength(block) > maxEventBytes) throw new Error("文本事件超过限制。")
       const data = block.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trimStart()).join("\n")
       if (data) yield data
     }
-    if (maxEventBytes !== undefined && Buffer.byteLength(buf) > maxEventBytes) throw new Error("文本事件超过限制。")
+    if (Buffer.byteLength(buf) > maxEventBytes) throw new Error("文本事件超过限制。")
   } } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
 }
 

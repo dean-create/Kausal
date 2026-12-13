@@ -288,7 +288,7 @@ const setWorkspaceThreads = (ws: string, threads: ThreadSummary[]) => {
   const visible = recalledArchivedThreads.size ? threads.filter((t) => !recalledArchivedThreads.has(t.id)) : threads
   set({ threadsByWorkspace: { ...state.threadsByWorkspace, [ws]: visible }, ...(state.workspaceId === ws ? { threads: visible } : {}) })
 }
-const refreshThreads = async () => { const id = state.workspaceId, epoch = workspaceEpoch; if (id) { const threads = await api.threads(id); if (sameWorkspace(id, epoch)) setWorkspaceThreads(id, threads) } }
+export const refreshThreads = async () => { const id = state.workspaceId, epoch = workspaceEpoch; if (id) { const threads = await api.threads(id); if (sameWorkspace(id, epoch)) setWorkspaceThreads(id, threads) } }
 type StateHealthProjection = Pick<Awaited<ReturnType<typeof api.state>>, "workflowStage" | "dataQualityGate" | "qualityGate" | "pendingValidators" | "dynamicHarness">
 const workflowHealthPatch = (s: StateHealthProjection) => ({
   workflowStage: s.workflowStage,

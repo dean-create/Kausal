@@ -414,7 +414,7 @@ export function RuntimeMethodsSettings() {
             <FlaskConical size={15} aria-hidden className="shrink-0 text-soft" />
             <span className="text-[14px] font-semibold text-ink">方法库</span>
           </span>
-          <span className="num shrink-0 text-xs text-mute">方法库 · {totalMethods} 个方法</span>
+          <span className="num shrink-0 text-xs text-mute">{totalMethods} 个方法</span>
         </button>
 
         {methodsOpen ? (
@@ -573,7 +573,7 @@ export function RuntimeMethodsSettings() {
             <Package size={15} aria-hidden className="shrink-0 text-soft" />
             <span className="text-[14px] font-semibold text-ink">分析流程模板</span>
           </span>
-          <span className="num shrink-0 text-xs text-mute">分析流程模板 · {packages.length} 个</span>
+          <span className="num shrink-0 text-xs text-mute">{packages.length} 个</span>
         </button>
 
         {templatesOpen ? (

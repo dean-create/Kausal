@@ -447,6 +447,7 @@ export async function handleInputsRoutes(req: Request, url: URL, wsCtx: Workspac
       if (existsSync(target)) throw new UploadError(409, "同名文件已存在；原始数据不可覆盖")
       renameSync(tmp, target); chmodSync(target, 0o444)
       if (needsConfirmation(name)) ensureProfile(wp, name, (p) => w.profileInput(p), () => w.filesChanged())
+      w.filesChanged()
       return json({ path: name, size: written, read: readState(wp, name) }, 201)
     } catch (e) {
       try { await out.end() } catch {}
@@ -483,10 +484,12 @@ export async function handleInputsRoutes(req: Request, url: URL, wsCtx: Workspac
 
   if (rest.startsWith("/files/inputs/") && m === "DELETE") {
     let name: string
-    try { name = safeUploadName(decodeURIComponent(rest.slice("/files/inputs/".length))) } catch (e) { return fail(400, (e as Error).message) }
+    try { name = safeInputRelName(decodeURIComponent(rest.slice("/files/inputs/".length))) } catch (e) { return fail(400, (e as Error).message) }
     const full = path.join(wp.inputs, name)
     if (!existsSync(full) || lstatSync(full).isSymbolicLink() || !lstatSync(full).isFile()) return fail(404, "文件不存在")
-    trashFile(wp, full); removeReadMeta(wp, name); dataProfiles.invalidate(id, name); w.filesChanged(); return json({ ok: true })
+    const resolved = resolveSafeInputFile(wp.inputs, name)
+    if ("error" in resolved) return fail(resolved.status, resolved.error)
+    trashFile(wp, resolved.full); removeReadMeta(wp, name); dataProfiles.invalidate(id, name); w.filesChanged(); return json({ ok: true })
   }
 
   if (rest.startsWith("/files/outputs/") && m === "GET") {

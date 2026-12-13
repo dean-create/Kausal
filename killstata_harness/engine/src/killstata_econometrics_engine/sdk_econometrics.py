@@ -1734,13 +1734,14 @@ def fit_psm_aipw(
     if outside_support > 0:
         warn_list.append(f"有 {outside_support} 条观测的倾向得分超出重叠区间 [{lo_b}, {hi_b}]。")
 
-    def _run_nn_matching(y_v: np.ndarray, t_v: np.ndarray, ps_v: np.ndarray) -> tuple[float, float, dict[str, Any]]:
+    def _run_nn_matching(y_v: np.ndarray, t_v: np.ndarray, ps_v: np.ndarray) -> tuple[float, float, float | None, dict[str, Any]]:
         logits = np.log(ps_v / (1.0 - ps_v))
         caliper = float(caliper_sd) * float(np.std(logits, ddof=1))
         ctrl_i = np.flatnonzero(t_v == 0.0)
         trt_i = np.flatnonzero(t_v == 1.0)
         c_logs = logits[ctrl_i]
         c_w = np.zeros(len(ctrl_i), dtype=float)
+        c_w2 = np.zeros(len(ctrl_i), dtype=float)
         effs: list[float] = []
         matched_t: list[int] = []
         for idx in trt_i:
@@ -1749,11 +1750,36 @@ def fit_psm_aipw(
             if nearest > caliper:
                 continue
             ties = np.flatnonzero(np.isclose(dists, nearest, rtol=0.0, atol=1e-12))
-            c_w[ties] += 1.0 / len(ties)
+            w_tie = 1.0 / len(ties)
+            c_w[ties] += w_tie
+            c_w2[ties] += w_tie * w_tie
             matched_t.append(int(idx))
             effs.append(float(y_v[idx]) - float(np.mean(y_v[ctrl_i[ties]])))
         if not effs:
             raise EngineError("METHOD_EXECUTION_FAILED", "卡尺内没有任何成功匹配的处理组观测。", field="caliper_sd")
+        eff_arr = np.asarray(effs, dtype=np.float64)
+        est_att = float(np.mean(eff_arr))
+        n_m = len(eff_arr)
+        # Abadie-Imbens (2006) 解析方差：处理效应方差 + 对照组重复使用方差修正，退化时回退保守 Neyman 方差
+        v_het = float(np.sum((eff_arr - est_att) ** 2)) / (n_m * n_m) if n_m >= 2 else 0.0
+        reuse = np.maximum(c_w * c_w - c_w2, 0.0)
+        v_reuse = 0.0
+        if len(ctrl_i) >= 2 and bool(np.any(reuse > 0.0)):
+            ord_c = np.argsort(c_logs, kind="mergesort")
+            s_logs, s_y = c_logs[ord_c], y_v[ctrl_i[ord_c]]
+            nb_idx = np.empty(len(ord_c), dtype=np.int64)
+            nb_idx[0], nb_idx[-1] = 1, len(ord_c) - 2
+            if len(ord_c) > 2:
+                d_prev = np.abs(s_logs[1:-1] - s_logs[:-2])
+                d_next = np.abs(s_logs[2:] - s_logs[1:-1])
+                nb_idx[1:-1] = np.where(d_prev <= d_next, np.arange(0, len(ord_c) - 2), np.arange(2, len(ord_c)))
+            sigma2_c = np.empty(len(ord_c), dtype=np.float64)
+            sigma2_c[ord_c] = 0.5 * (s_y - s_y[nb_idx]) ** 2
+            v_reuse = float(np.sum(reuse * sigma2_c)) / (n_m * n_m)
+        ai_var = v_het + v_reuse
+        if ai_var <= 0.0 and len(trt_i) >= 2 and len(ctrl_i) >= 2:
+            ai_var = float(np.var(y_v[trt_i], ddof=1) / len(trt_i) + np.var(y_v[ctrl_i], ddof=1) / len(ctrl_i))
+        ai_se = float(math.sqrt(ai_var)) if ai_var > 0.0 else None
         post_smd: dict[str, float] = {}
         for j, col in enumerate(cov_cols):
             t_col, c_col = x_raw[trt_mask, j], x_raw[ctrl_mask, j]
@@ -1762,7 +1788,7 @@ def fit_psm_aipw(
             wc_mean = float(np.average(x_raw[ctrl_i, j], weights=c_w))
             post_smd[col] = float((m_mean - wc_mean) / pooled) if pooled > 0 else 0.0
         post_max = float(max(abs(v) for v in post_smd.values())) if post_smd else 0.0
-        return float(np.mean(effs)), post_max, {
+        return est_att, post_max, ai_se, {
             "matched_treated": len(matched_t),
             "unmatched_treated": int(len(trt_i) - len(matched_t)),
             "caliper": caliper,
@@ -1775,9 +1801,10 @@ def fit_psm_aipw(
     p_val: float | None = None
     ci_lo: float | None = None
     ci_hi: float | None = None
+    nn_vcov_label = "Abadie-Imbens"
 
     if estimator == "nn_matching":
-        est_val, post_max_smd, extra_diag = _run_nn_matching(y_arr, t_arr, ps)
+        est_val, post_max_smd, ai_se, extra_diag = _run_nn_matching(y_arr, t_arr, ps)
         if n_boot >= 50:
             rng = np.random.default_rng(seed)
             boot_ests: list[float] = []
@@ -1792,12 +1819,15 @@ def fit_psm_aipw(
                     b_ps = np.asarray(b_logit.predict(x_design[b_idx]), dtype=np.float64)
                     if not np.all((b_ps > 0.0) & (b_ps < 1.0)):
                         continue
-                    b_eff, _, _ = _run_nn_matching(y_arr[b_idx], bt, b_ps)
+                    b_eff, _, _, _ = _run_nn_matching(y_arr[b_idx], bt, b_ps)
                     boot_ests.append(b_eff)
                 except Exception:  # noqa: BLE001
                     continue
             if len(boot_ests) >= 20:
                 se_val = float(np.std(boot_ests, ddof=1))
+                nn_vcov_label = "Bootstrap"
+        if se_val is None and ai_se is not None:
+            se_val = ai_se
         if se_val is not None and se_val > 0.0:
             t_stat = est_val / se_val
             p_val = float(2.0 * stats.norm.sf(abs(t_stat)))
@@ -1824,8 +1854,8 @@ def fit_psm_aipw(
             post_smd[col] = float((wt_m - wc_m) / pooled) if pooled > 0 else 0.0
         post_max_smd = float(max(abs(v) for v in post_smd.values())) if post_smd else 0.0
     elif estimator == "ra":
-        m1_fit = sm.OLS(y_arr[trt_mask], x_design[trt_mask]).fit()
-        m0_fit = sm.OLS(y_arr[ctrl_mask], x_design[ctrl_mask]).fit()
+        m1_fit = sm.OLS(y_arr[trt_mask], x_design[trt_mask]).fit(cov_type="HC1")
+        m0_fit = sm.OLS(y_arr[ctrl_mask], x_design[ctrl_mask]).fit(cov_type="HC1")
         mu1 = x_design @ np.asarray(m1_fit.params, dtype=np.float64)
         mu0 = x_design @ np.asarray(m0_fit.params, dtype=np.float64)
         if estimand == "ATE":
@@ -1897,7 +1927,7 @@ def fit_psm_aipw(
         nobs=int(len(work)),
         sample_mask=mask,
         converged=converged,
-        vcov_type="Bootstrap" if estimator == "nn_matching" else ("Influence" if estimator == "aipw" else "HC1"),
+        vcov_type=nn_vcov_label if estimator == "nn_matching" else ("Influence" if estimator == "aipw" else "HC1"),
         diagnostics=diag,
         warnings=warn_list,
         model=None,
@@ -2371,7 +2401,6 @@ def fit_panel(
     diag: dict[str, Any] = {"dropped_missing_rows": dropped_missing}
 
     if hausman:
-        x_no_c = pwork[regressors].astype(np.float64)
         fe_h_cols = [entity] + ([time] if time_effects else [])
         _, fe_h_kept = _detect_fe_absorbed_cols(swork, regressors, fe_h_cols)
         if not fe_h_kept:
@@ -2395,7 +2424,15 @@ def fit_panel(
                     "面板模型 Hausman 检验中所有解释变量均被固定效应完全吸收。",
                     field="x",
                 )
-            re_h = RandomEffects(y_s, sm.add_constant(x_no_c, has_constant="add")).fit(cov_type="unadjusted")
+            re_cols = regressors
+            if time_effects:
+                _, re_cols = _detect_fe_absorbed_cols(swork, regressors, [time])
+            re_x = sm.add_constant(pwork[re_cols].astype(np.float64), has_constant="add")
+            if time_effects:
+                t_dum = pd.get_dummies(pwork[time], prefix=_fresh_internal_col(re_x, "_ks_ht"), drop_first=True, dtype=np.float64)
+                if t_dum.shape[1] > 0:
+                    re_x = pd.concat([re_x, t_dum], axis=1)
+            re_h = RandomEffects(y_s, re_x).fit(cov_type="unadjusted")
         except ValueError as exc:
             if _is_rank_or_collinearity_value_error(exc):
                 raise EngineError(
@@ -2407,12 +2444,19 @@ def fit_panel(
         common = [c for c in regressors if c in fe_h.params.index and c in re_h.params.index]
         if common:
             diff_b = (fe_h.params[common] - re_h.params[common]).to_numpy(dtype=np.float64)
-            v_diff = fe_h.cov.loc[common, common].to_numpy(dtype=np.float64) - re_h.cov.loc[common, common].to_numpy(dtype=np.float64)
-            eigvals, eigvecs = np.linalg.eigh(v_diff)
-            pos = eigvals > 1e-8
+            fe_cov = fe_h.cov.loc[common, common].to_numpy(dtype=np.float64)
+            re_cov = re_h.cov.loc[common, common].to_numpy(dtype=np.float64)
+            v_diff = 0.5 * ((fe_cov - re_cov) + (fe_cov - re_cov).T)
+            scale = np.sqrt(np.maximum.reduce([np.abs(np.diag(fe_cov)), np.abs(np.diag(re_cov)), np.abs(np.diag(v_diff))]))
+            scale = np.where(scale > 0.0, scale, 1.0)
+            v_norm = v_diff / np.outer(scale, scale)
+            d_norm = diff_b / scale
+            eigvals, eigvecs = np.linalg.eigh(v_norm)
+            max_eig = float(np.max(eigvals)) if eigvals.size else 0.0
+            pos = eigvals > 1e-12 * max(1.0, max_eig)
             if bool(pos.any()):
-                proj = eigvecs[:, pos].T @ diff_b
-                h_stat = float(proj @ np.diag(1.0 / eigvals[pos]) @ proj)
+                proj = eigvecs[:, pos].T @ d_norm
+                h_stat = float(np.sum((proj * proj) / eigvals[pos]))
                 h_df = int(pos.sum())
                 diag["hausman"] = {
                     "applicable": True,
@@ -4045,8 +4089,9 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
             b0 = np.linalg.lstsq(x0, y0, rcond=None)[0]
             mu1, mu0 = x_d @ b1, x_d @ b0
             r1, r0 = y1 - x1 @ b1, y0 - x0 @ b0
-            cov1 = (float(r1 @ r1) / float(len(y1) - x_d.shape[1])) * np.linalg.inv(x1.T @ x1)
-            cov0 = (float(r0 @ r0) / float(len(y0) - x_d.shape[1])) * np.linalg.inv(x0.T @ x0)
+            b1_inv, b0_inv = np.linalg.inv(x1.T @ x1), np.linalg.inv(x0.T @ x0)
+            cov1 = (len(y1) / float(len(y1) - x_d.shape[1])) * (b1_inv @ (x1.T @ ((r1 * r1)[:, None] * x1)) @ b1_inv)
+            cov0 = (len(y0) / float(len(y0) - x_d.shape[1])) * (b0_inv @ (x0.T @ ((r0 * r0)[:, None] * x0)) @ b0_inv)
             if ctx.get("estimand") == "ATE":
                 diff_hat = mu1 - mu0
                 est_o = float(np.mean(diff_hat))
@@ -4671,14 +4716,19 @@ def wild_cluster_bootstrap(
 
     fe_df_absorbed = 0
     if fe_cols:
+        from .verification_oracles import _is_nested
+
         fe_codes_list: list[np.ndarray] = []
         fe_counts_list: list[np.ndarray] = []
-        for idx_fe, fe_c in enumerate(fe_cols):
+        nonnested_levels: list[int] = []
+        for fe_c in fe_cols:
             _, codes = np.unique(work[fe_c].astype(str).to_numpy(), return_inverse=True)
             counts = np.bincount(codes)
             fe_codes_list.append(codes)
             fe_counts_list.append(counts)
-            fe_df_absorbed += int(len(counts) - (0 if idx_fe == 0 else 1))
+            if not _is_nested(codes, len(counts), g_codes):
+                nonnested_levels.append(int(len(counts)))
+        fe_df_absorbed = 1 + sum(lvl - 1 for lvl in nonnested_levels)
         combined = np.column_stack([y_raw, x_raw])
         demeaned = _demean_fe_alternating(combined, fe_codes_list, fe_counts_list, tol=1e-14, max_iter=5000)
         y_vec = demeaned[:, 0]
@@ -4701,7 +4751,7 @@ def wild_cluster_bootstrap(
     _check_design_full_rank(x_mat, label="Wild Cluster Bootstrap 设计矩阵")
 
     k = int(x_mat.shape[1])
-    df_resid = max(1, n_obs - k - max(0, fe_df_absorbed - (1 if not fe_cols else 0)))
+    df_resid = max(1, n_obs - k - fe_df_absorbed)
     xtx = x_mat.T @ x_mat
     bread = np.linalg.pinv(xtx, rcond=1e-12)
     beta_hat = bread @ (x_mat.T @ y_vec)

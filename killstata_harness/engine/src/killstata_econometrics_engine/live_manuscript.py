@@ -5,6 +5,7 @@ import base64
 import binascii
 from collections import Counter
 from datetime import datetime
+import hashlib
 import io
 import json
 import math
@@ -17,21 +18,13 @@ from .regtable_office import _fixed_zip
 
 __all__ = ["build_manuscript_slots", "export_live_manuscript", "refresh_live_manuscript"]
 
-_MIME_TYPES = {
-    "md": "text/markdown; charset=utf-8",
-    "tex": "application/x-tex; charset=utf-8",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-}
-_FIXED_TIME = datetime(2000, 1, 1)
-_MAX_INPUT_BYTES = 20 * 1024 * 1024
-_MAX_DOCX_UNCOMPRESSED = 64 * 1024 * 1024
-_MAX_DOCX_MEMBERS = 4096
+_MIME_TYPES = {"md": "text/markdown; charset=utf-8", "tex": "application/x-tex; charset=utf-8", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+_FIXED_TIME, _MAX_INPUT_BYTES, _MAX_DOCX_UNCOMPRESSED, _MAX_DOCX_MEMBERS = datetime(2000, 1, 1), 20 * 1024 * 1024, 64 * 1024 * 1024, 4096
 _XML_XXE_RE = re.compile(rb"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 _BAD_XML_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 _SLUG_RE = re.compile(r"[^A-Za-z0-9_]+")
-_MD_ANY_SLOT_RE = re.compile(
-    r"<!--\s*ks:([A-Za-z0-9_.-]+)\s*-->([\s\S]*?)<!--\s*/ks:\1\s*-->|\{\{ks:([A-Za-z0-9_.-]+)\}\}"
-)
+_UNSAFE_FNAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
+_MD_ANY_SLOT_RE = re.compile(r"<!--\s*ks:([A-Za-z0-9_.-]+)\s*-->([\s\S]*?)<!--\s*/ks:\1\s*-->|\{\{ks:([A-Za-z0-9_.-]+)\}\}")
 _TEX_MACROS_RE = re.compile(r"(% KS_MACROS_BEGIN\r?\n)([\s\S]*?)(% KS_MACROS_END)")
 _TEX_DEF_LINE_RE = re.compile(r"^\\ksdef\{([A-Za-z0-9_.-]+)\}\{(.*)\}$")
 _TEX_VAL_RE = re.compile(r"\\ksval\{([A-Za-z0-9_.-]+)\}")
@@ -60,10 +53,21 @@ def _unescape_latex(text: str) -> str:
     return _LATEX_UNESC_RE.sub(lambda m: _LATEX_UNESC_MAP[m.group(0)], text)
 
 def _unique_slug(raw: Any, fallback: str, used: set[str] | None = None, idx: int = 0) -> str:
-    base = _SLUG_RE.sub("_", str(raw).strip() if raw is not None else "").strip("_")[:64] or fallback
+    text = str(raw).strip() if raw is not None else ""
+    if not text:
+        base = fallback
+    else:
+        cleaned = _SLUG_RE.sub("_", text).strip("_")
+        if _SLUG_RE.search(text) or len(text) > 64 or not text.isascii():
+            h = hashlib.sha256(text.encode("utf-8")).hexdigest()[:10]
+            base = f"{cleaned[:53]}_{h}" if cleaned else f"u_{h}"
+        else:
+            base = cleaned
     if used is None:
         return base
-    key = base if base not in used else f"{base}_{idx + 1}"
+    key, suffix = base, max(2, idx + 1)
+    while key in used:
+        key, suffix = f"{base}_{suffix}", suffix + 1
     used.add(key)
     return key
 
@@ -196,8 +200,7 @@ def _md_wrap(key: str, value: str) -> str:
     return f"<!-- ks:{key} -->\n{value}\n<!-- /ks:{key} -->" if key.startswith("table.") else f"<!-- ks:{key} -->{value}<!-- /ks:{key} -->"
 
 def _render_md(norm: dict[str, Any], slots: dict[str, str], title: str, language: str) -> str:
-    zh = language == "zh"
-    w = lambda k: _md_wrap(k, slots[k])  # noqa: E731
+    zh, w = language == "zh", lambda k: _md_wrap(k, slots[k])  # noqa: E731
     meta = f"> 交付编号：{w('meta.delivery_id')} ｜ 复现包摘要：{w('meta.package_sha256')} ｜ 更新时间：{w('meta.updated_at')}" if zh else f"> Delivery: {w('meta.delivery_id')} | SHA-256: {w('meta.package_sha256')} | Updated: {w('meta.updated_at')}"
     lines = [f"# {title}", "", meta, "", *([norm["summary"], ""] if norm["summary"] else [])]
     for m in norm["models"]:
@@ -205,10 +208,7 @@ def _render_md(norm: dict[str, Any], slots: dict[str, str], title: str, language
         lines.extend([f"## {m['label']}", ""])
         for c in m["coefficients"]:
             p = f"{mid}.{c['key']}"
-            lines.append(
-                f"- **{c['name']}** 的估计系数为 {w(p + '.coef_stars')}（标准误 {w(p + '.se')}，p = {w(p + '.p')}），表现为{w(p + '.direction_zh')}。"
-                if zh else f"- **{c['name']}**: {w(p + '.coef_stars')} (SE = {w(p + '.se')}, p = {w(p + '.p')})."
-            )
+            lines.append(f"- **{c['name']}** 的估计系数为 {w(p + '.coef_stars')}（标准误 {w(p + '.se')}，p = {w(p + '.p')}），表现为{w(p + '.direction_zh')}。" if zh else f"- **{c['name']}**: {w(p + '.coef_stars')} (SE = {w(p + '.se')}, p = {w(p + '.p')}).")
         stat = f"样本量 N = {w(mid + '.nobs')}，R² = {w(mid + '.r2')}。" if zh else f"Observations N = {w(mid + '.nobs')}, R² = {w(mid + '.r2')}."
         lines.extend(["", stat, "", w(f"table.{mid}"), ""])
     return "\n".join(lines)
@@ -390,10 +390,10 @@ def _refresh_tex(text: str, norm: dict[str, Any], slots: dict[str, str], labels:
             if dm:
                 old_defs[dm.group(1)] = _unescape_latex(dm.group(2))
     refs = Counter(_TEX_VAL_RE.findall(text))
-    missing = {k for k in (*refs, *old_defs) if k not in slots}
-    for key in (*old_defs, *(k for k in slots if not k.startswith("table.") and k not in old_defs)):
-        if key in slots:
-            records.append((key, old_defs.get(key, ""), slots[key], max(1, refs[key])))
+    missing = {k for k in refs if k not in slots}
+    for key, count in refs.items():
+        if key in slots and count > 0:
+            records.append((key, old_defs.get(key, ""), slots[key], count))
     block = _tex_macro_block(slots)
     updated = _TEX_MACROS_RE.sub(lambda _: block, text, count=1) if macro_match else f"{block}\n\n{text}"
 
@@ -467,7 +467,15 @@ def _update_sdt_node(sdt: Any, model_map: dict[str, Any], slots: dict[str, str],
     seen_sha = old_val.strip() if key == "meta.package_sha256" else None
     if key not in slots:
         return None, key, seen_sha
-    target = t_nodes[0] if t_nodes else etree.SubElement(etree.SubElement(content, f"{_W}r"), f"{_W}t")
+    if t_nodes:
+        target = t_nodes[0]
+    else:
+        parent = sdt.getparent()
+        is_block = parent is not None and (parent.tag in (f"{_W}body", f"{_W}tc", f"{_W}hdr", f"{_W}ftr") or any(ch.tag == f"{_W}p" for ch in parent))
+        run_parent = content.find(f"{_W}p")
+        if run_parent is None:
+            run_parent = etree.SubElement(content, f"{_W}p") if is_block else content
+        target = etree.SubElement(etree.SubElement(run_parent, f"{_W}r"), f"{_W}t")
     new_val = _xml_safe(slots[key])
     target.set(_SPACE_ATTR, "preserve")
     target.text = new_val
@@ -538,6 +546,17 @@ def export_live_manuscript(params: dict[str, Any]) -> dict[str, Any]:
         raw = _render_docx(ctx["norm"], ctx["slots"], ctx["title"], ctx["language"], ctx["decimals"])
     return {"ok": True, "contentBase64": base64.b64encode(raw).decode("ascii"), "mimeType": _MIME_TYPES[fmt], "filename": ctx["filename"], "format": fmt, "deliveryId": ctx["norm"]["deliveryId"], "packageSha256": ctx["norm"]["packageSha256"], "slotCount": len(ctx["slots"])}
 
+def _sanitize_refresh_filename(raw: Any, delivery_id: str, fmt: str) -> str:
+    fallback = f"refreshed-{_unique_slug(delivery_id, 'manuscript')}.{fmt}"
+    if not isinstance(raw, str) or not raw.strip():
+        return fallback
+    base = _UNSAFE_FNAME_RE.sub("_", _xml_safe(raw.strip()).replace("\\", "/").rsplit("/", 1)[-1]).strip(" .")
+    if not base or ".." in base:
+        return fallback
+    suffix = f".{fmt}"
+    stem = (base[: -len(suffix)] if base.lower().endswith(suffix) else base).strip(" .")[:120]
+    return f"{stem}{suffix}" if stem else fallback
+
 def refresh_live_manuscript(params: dict[str, Any]) -> dict[str, Any]:
     """根据新交付无损刷新旧草稿槽位并返回变动审计单。"""
     ctx, err = _parse_common(params)
@@ -558,7 +577,7 @@ def refresh_live_manuscript(params: dict[str, Any]) -> dict[str, Any]:
         out_bytes, audit, d_err = _refresh_docx(raw_bytes, ctx["norm"], ctx["slots"], ctx["labels"], ctx["language"], ctx["decimals"])
         if d_err or out_bytes is None or audit is None:
             return _err("INVALID_DOCX", d_err or "无法刷新 .docx 文件。")
-    return {"ok": True, "contentBase64": base64.b64encode(out_bytes).decode("ascii"), "mimeType": _MIME_TYPES[fmt], "filename": ctx["filename"], "audit": audit}
+    return {"ok": True, "contentBase64": base64.b64encode(out_bytes).decode("ascii"), "mimeType": _MIME_TYPES[fmt], "filename": _sanitize_refresh_filename(params.get("filename"), ctx["norm"]["deliveryId"], fmt), "audit": audit}
 
 def _main() -> int:
     raw = sys.stdin.read().strip()

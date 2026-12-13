@@ -68,17 +68,20 @@ export class SpeculativePrefetcher {
   }
 
   /** 为指定 workspaceId 调度一次后台只读预热；若该 workspaceId 已有在途预热则直接去重跳过。 */
-  schedule(workspaceId: string, inputPaths: readonly string[] = []): boolean {
+  schedule(workspaceId: string, inputPaths: readonly string[] = [], options?: { tableCacheDir?: string }): boolean {
     try {
       const id = typeof workspaceId === "string" ? workspaceId.trim() : ""
       if (!id || this.active.has(id)) return false
 
       const controller = new AbortController()
       const files = Array.isArray(inputPaths) ? selectSafeTabularPaths(inputPaths, this.maxFiles) : []
+      const explicitShadowDir = typeof options?.tableCacheDir === "string" && options.tableCacheDir.trim() && !options.tableCacheDir.includes("\0")
+        ? path.resolve(options.tableCacheDir)
+        : undefined
 
       const entry: ActivePrefetch = {
         controller,
-        promise: Promise.resolve().then(() => this.run(id, files, controller.signal)),
+        promise: Promise.resolve().then(() => this.run(id, files, controller.signal, explicitShadowDir)),
       }
       entry.promise = entry.promise
         .catch(() => {})
@@ -128,7 +131,7 @@ export class SpeculativePrefetcher {
     } catch {}
   }
 
-  private async run(workspaceId: string, files: readonly string[], signal: AbortSignal): Promise<void> {
+  private async run(workspaceId: string, files: readonly string[], signal: AbortSignal, explicitShadowDir?: string): Promise<void> {
     if (signal.aborted) return
     let pool: PrefetchPoolLike
     try {
@@ -143,7 +146,7 @@ export class SpeculativePrefetcher {
       return
     }
 
-    const shadowDir = this.resolveShadowDir(workspaceId)
+    const shadowDir = explicitShadowDir ?? this.resolveShadowDir(workspaceId)
     for (const file of files) {
       if (signal.aborted) return
       try {

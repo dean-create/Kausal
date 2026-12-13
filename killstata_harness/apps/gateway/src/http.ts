@@ -244,7 +244,12 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
   const sse = (w: WorkspaceWorker, req: Request) => {
     const enc = new TextEncoder()
     const parsedUrl = new URL(req.url)
-    const last = req.headers.get("last-event-id") ?? parsedUrl.searchParams.get("last") ?? parsedUrl.searchParams.get("lastEventId") ?? parsedUrl.searchParams.get("since")
+    const last =
+      req.headers.get("last-event-id")?.trim() ||
+      parsedUrl.searchParams.get("last")?.trim() ||
+      parsedUrl.searchParams.get("lastEventId")?.trim() ||
+      parsedUrl.searchParams.get("since")?.trim() ||
+      null
     let unsub = () => {}; let beat: ReturnType<typeof setInterval> | undefined; let closed = false; let drop = () => {}
     const stream = new ReadableStream({
       start(c) {

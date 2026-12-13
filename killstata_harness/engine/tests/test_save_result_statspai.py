@@ -534,5 +534,43 @@ def test_save_result_accepts_kausal_econometric_result_directly(tmp_path: Path) 
     assert res.fixed_effects == []
 
 
+def test_save_result_statspai_cluster_vcov_not_nonrobust_and_spreg_square_vm(tmp_path: Path) -> None:
+    import numpy as np
+    import pandas as pd
+    import statspai as sp
+    from killstata_econometrics_engine.save_result import _from_spreg
+
+    rng = np.random.default_rng(2026)
+    df = pd.DataFrame({
+        "id": np.repeat(np.arange(15), 8),
+        "x": rng.normal(0.0, 1.0, 120),
+    })
+    df["y"] = 1.2 * df["x"] + rng.normal(0.0, 0.5, 120)
+    fit = sp.regress("y ~ x", data=df, cluster="id")
+    rec = save_result(fit, tmp_path / "sp_cluster.json", data=df)
+    validate_result_record(rec)
+    assert rec["clusters"]["variables"] == ["id"]
+    assert rec["clusters"]["counts"] == {"id": 15}
+    assert rec["vcov"]["type"] != "nonrobust"
+    assert rec["vcov"]["type"] == "CRV1"
+
+    # _from_spreg 对多出冗余空间参数行列的 vm 必须同时裁剪行与列为方阵
+    class _FakeSpreg:
+        __module__ = "spreg.ml_lag"
+        betas = np.array([[1.0], [2.0]])
+        std_err = np.array([0.1, 0.2])
+        z_stat = [(10.0, 0.0), (10.0, 0.0)]
+        vm = np.array([[0.01, 0.001, 0.002], [0.001, 0.04, 0.003], [0.002, 0.003, 0.09]])
+        n = 50
+        name_x = ["CONSTANT", "x"]
+        name_y = "y"
+        pr2 = 0.5
+
+    sp_rec, _ = _from_spreg(_FakeSpreg(), None, None)
+    assert len(sp_rec["vcov"]["matrix"]) == 2
+    assert all(len(row) == 2 for row in sp_rec["vcov"]["matrix"])
+
+
+
 
 

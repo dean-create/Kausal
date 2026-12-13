@@ -2,9 +2,14 @@ import { DEMO_ID, WEB_BASE_URL } from "./demo-format"
 import { isLocalRuntime, KAUSAL_RELEASES_URL } from "./demo-showcase-data"
 
 export const WELCOME_KEY = "ks.onboarding.v1"
+const FREE_TRIAL_URL = "https://platform.agnes-ai.com/"
 export function enterApp() {
   try { localStorage.setItem(WELCOME_KEY, "1") } catch { /* 浏览器不允许保存偏好时仍可进入。 */ }
   window.location.assign(`${WEB_BASE_URL}?ks-start=1`)
+}
+export function enterAppWithTrial() {
+  try { localStorage.setItem(WELCOME_KEY, "1") } catch { /* 浏览器不允许保存偏好时仍可进入。 */ }
+  window.location.assign(`${WEB_BASE_URL}?ks-start=1&ks-trial=1`)
 }
 
 export default function Welcome() {
@@ -23,7 +28,18 @@ export default function Welcome() {
             <a href={KAUSAL_RELEASES_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center rounded-xl border border-line bg-card px-4 py-3 text-[14px] font-medium hover:bg-hover">下载桌面版</a>
           )}
         </div>
-        <p className="mt-4 text-xs leading-relaxed text-mute">演示无需密钥。计算在本机执行；真实研究会把消息和工具输出发送到你配置的模型服务。</p>
+        <div className="mt-3">
+          {localHost ? (
+            <button type="button" onClick={enterAppWithTrial} className="text-xs font-medium text-accent underline-offset-2 hover:underline">
+              免费领额度试用
+            </button>
+          ) : (
+            <a href={FREE_TRIAL_URL} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-accent underline-offset-2 hover:underline">
+              免费领额度试用
+            </a>
+          )}
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-mute">演示无需密钥。计算在本机执行；真实研究会把消息和工具输出发送到你配置的模型服务。</p>
       </div>
     </main>
   )

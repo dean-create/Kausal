@@ -6,7 +6,7 @@ import { useModalFocus } from "../focus"
 import { setPrefs, tr, useLang, usePrefs, type Theme } from "../prefs"
 import { closeCommandPalette, loadAllWorkspaceThreads, newThread, openCanvas, openSettingsTab, openThread, openWorkspace, togglePanel, useStore, type PreviewTarget } from "../store"
 import { CreateProjectDialog } from "./LocalImport"
-import { previewKind } from "./Preview"
+import { previewKind } from "./preview-kind"
 
 const NEXT_THEME: Record<Theme, Theme> = { light: "dark", dark: "system", system: "light" }
 const DATA_FILE_RE = /\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq)$/i

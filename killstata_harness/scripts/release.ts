@@ -279,7 +279,7 @@ export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest>
   tree(webDist, "apps/web/dist", (f) => !f.startsWith(path.join(webDist, "demos") + path.sep) && /\.(html|js|css|png|svg|ico|woff2?)$/i.test(f))
   const lowCarbonSampleRel = "demos/low-carbon-did-v1/inputs/低碳城市试点企业面板.csv"
   const lowCarbonSampleSrc = path.join(webDist, lowCarbonSampleRel)
-  if (existsSync(lowCarbonSampleSrc)) add(lowCarbonSampleSrc, `apps/web/dist/${lowCarbonSampleRel}`)
+  add(lowCarbonSampleSrc, `apps/web/dist/${lowCarbonSampleRel}`)
   for (const f of ["base-instructions.md", "compact-prompt.md", "model-catalog.template.json", "method-requirements.json", "statspai-catalog.json", "statspai-caveats.json", "method-self-check.py", "method-run.py", "portable-main.py", "portable-repro.py"]) add(path.join(root, "config", f), `config/${f}`)
   for (const f of ["requirements.lock", "pyproject.toml", "README.md"]) add(path.join(root, "engine", f), `engine/${f}`)
   add(path.join(root, "codex.lock"), "codex.lock")
@@ -395,16 +395,20 @@ export async function buildRelease(opts: BuildOptions): Promise<ReleaseManifest>
         "chcp 65001 >nul",
         'set "ROOT=%~dp0"',
         'if "%ROOT:~-1%"=="\\" set "ROOT=%ROOT:~0,-1%"',
-        'if exist "%ROOT%\\Kausal.exe" (',
-        '  "%ROOT%\\Kausal.exe" %*',
-        ") else (",
-        '  "%ROOT%\\runtime\\bun.exe" --no-env-file "%ROOT%\\apps\\launcher\\cli.js" %*',
-        ")",
-        "if errorlevel 1 (",
-        "  echo.",
-        "  echo [Kausal] 启动异常退出（错误码 %errorlevel%），请查看上方提示。",
-        "  pause",
-        ")",
+        'if exist "%ROOT%\\Kausal.exe" goto :run_exe',
+        '"%ROOT%\\runtime\\bun.exe" --no-env-file "%ROOT%\\apps\\launcher\\cli.js" %*',
+        "goto :check_exit",
+        ":run_exe",
+        '"%ROOT%\\Kausal.exe" %*',
+        ":check_exit",
+        'set "RC=%errorlevel%"',
+        'if not "%RC%"=="0" goto :failed',
+        "exit /b 0",
+        ":failed",
+        "echo.",
+        "echo [Kausal] 启动异常退出（错误码 %RC%），请查看上方提示。",
+        'if not "%KAUSAL_NO_PAUSE%"=="1" pause',
+        "exit /b %RC%",
         "",
       ].join("\r\n"),
     )

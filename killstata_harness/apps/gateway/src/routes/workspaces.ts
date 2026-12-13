@@ -24,9 +24,10 @@ import { listPlans } from "../plans"
 import { readResearchBranchOrigin, readResearchBranchOriginDetails, ResearchBranchError } from "../research-branches"
 import { deriveDynamicHarnessState, deriveWorkspaceWorkflowState, ResearchStateError } from "../research-state"
 import { listResults } from "../results"
-import { readApiKeyFor, resolveProviderById, saveSettings } from "../settings"
+import { providerDefaultProtocol, providerExtraBody } from "../providers"
+import { readApiKeyFor, resolveEffectiveMaxOutputTokens, resolveProviderById, resolveThreadSettingsPatch, upstreamRuntimeFields } from "../settings"
 import { VerificationError } from "../verifications"
-import { ForkError, SteerError, TurnInProgressError, type WorkspaceWorker } from "../worker"
+import { cancelWorkspacePrefetch, ForkError, SteerError, TurnInProgressError, type WorkerUpstreamSnapshot, type WorkspaceWorker } from "../worker"
 import { listWorkspaceThreadsFromDisk, searchWorkspaces, WorkspaceSearchError } from "../workspace-search"
 import { cleanName, createWorkspace, listWorkspaces, renameWorkspace, trashWorkspaceWithTarget, workspaceExists, workspacePaths } from "../workspaces"
 import {
@@ -35,6 +36,7 @@ import {
   fail,
   isKeylessProvider,
   json,
+  KEYLESS_LOCAL_SENTINEL,
   MAX_TURN_IMAGES_TOTAL_CHARS,
   parseTurnImages,
   readBoundedJson,
@@ -120,6 +122,7 @@ export async function handleWorkspaceCoreRoutes(req: Request, url: URL, wsCtx: W
     if (verifications.get(id)?.hasPending()) return json({ error: "独立复算正在进行，完成或取消后再删除工作区。", code: "verification_running" }, 409)
     if (researchBranches.get(id)?.hasPending()) return json({ error: "研究分支正在创建，完成或取消后再删除父工作区。", code: "branch_running" }, 409)
     if ([...runningMonteCarlo].some((k) => k.startsWith(`${id}:`))) return json({ error: "蒙特卡洛验证正在进行，完成后再删除工作区。", code: "monte_carlo_running" }, 409)
+    cancelWorkspacePrefetch(id)
     await w.stopAndWait(); workers.delete(id)
     dataProfiles.invalidate(id); verifications.delete(id); researchBranches.delete(id)
     const mc = methodChecks.get(id); methodChecks.delete(id); if (mc) await mc.close().catch(() => {})
@@ -353,9 +356,9 @@ export async function handleWorkspaceCoreRoutes(req: Request, url: URL, wsCtx: W
       }
       if (w.isThreadActivelyRunning(tid)) return json({ error: "当前研究回合正在执行，请等待完成或进入等待确认后再切换模型", code: "turn_in_progress" }, 409)
       const b = body as Record<string, any>
-      let saved
+      let resolved
       try {
-        saved = saveSettings({
+        resolved = resolveThreadSettingsPatch({
           ...(Object.hasOwn(b, "provider") ? { provider: b.provider } : {}),
           ...(Object.hasOwn(b, "model") ? { model: b.model } : {}),
           ...(Object.hasOwn(b, "modelName") ? { modelName: b.modelName } : {}),
@@ -366,16 +369,38 @@ export async function handleWorkspaceCoreRoutes(req: Request, url: URL, wsCtx: W
           ...(Object.hasOwn(b, "maxOutputTokens") ? { maxOutputTokens: b.maxOutputTokens } : {}),
           ...(Object.hasOwn(b, "modelInfo") ? { modelInfo: b.modelInfo } : {}),
           ...(Object.hasOwn(b, "imageInputEnabled") ? { imageInputEnabled: b.imageInputEnabled } : {}),
-        })
+        }, w.threadStoredSettings(tid))
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === "ERR_INVALID_URL") return fail(400, "地址必须是有效的 http(s) URL")
         if ((e as NodeJS.ErrnoException).code) throw e
         return fail(400, (e as Error).message)
       }
-      try { w.applyThreadSwitch(tid) } catch (e) { if (e instanceof TurnInProgressError) return json({ error: e.message, code: "turn_in_progress" }, 409); throw e }
-      for (const [otherId, otherWorker] of workers) { if (otherId !== id) otherWorker.markConfigChanged() }
-      bind(id, tid, w.activeBinding(tid) ?? { provider: saved.provider, model: saved.model })
-      return json({ ok: true, provider: saved.provider, model: saved.model, reasoningEffort: saved.reasoningEffort ?? null, maxOutputTokens: saved.maxOutputTokens ?? null })
+      const proto = resolved.settings.protocol ?? providerDefaultProtocol(resolved.provider)
+      const apiKey = resolved.apiKey || (isKeylessProvider(resolved.provider) ? KEYLESS_LOCAL_SENTINEL : undefined)
+      const maxOutputTokens = resolveEffectiveMaxOutputTokens(resolved)
+      const snapshot: WorkerUpstreamSnapshot = {
+        upstream: {
+          baseURL: resolved.baseURL,
+          apiKey,
+          model: resolved.settings.model,
+          imageInput: resolved.images,
+          maxTokensField: resolved.provider.maxTokensField,
+          ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+          extraBody: providerExtraBody(resolved.provider, proto),
+          ...upstreamRuntimeFields(resolved),
+        },
+        binding: { provider: resolved.provider.id, model: resolved.settings.model },
+        storedSettings: resolved.stored,
+      }
+      try { w.applyThreadSwitch(tid, snapshot) } catch (e) { if (e instanceof TurnInProgressError) return json({ error: e.message, code: "turn_in_progress" }, 409); throw e }
+      bind(id, tid, w.activeBinding(tid) ?? snapshot.binding)
+      return json({
+        ok: true,
+        provider: resolved.settings.provider,
+        model: resolved.settings.model,
+        reasoningEffort: resolved.settings.reasoningEffort ?? null,
+        maxOutputTokens: resolved.settings.maxOutputTokens ?? null,
+      })
     }
     if (sub === "/steer" && m === "POST") {
       const body = (await readBoundedJson(req, MAX_TURN_IMAGES_TOTAL_CHARS + DEFAULT_JSON_LIMIT).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })) as any

@@ -1,6 +1,7 @@
 """L3 手写估计量冒烟核验与并行蒙特卡洛自举模块（纯标准库顶层导入）。"""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import math
 import os
@@ -17,11 +18,11 @@ from .credibility_permute import (
     _copy_inputs_and_code,
     _delimited_spec_for_resampling,
     _locate_primary_input,
+    _read_temp_meta,
     _sync_temp_read_meta,
     _write_table_like,
 )
 
-from .parallel_fork import run_parallel_readonly
 from .progress import emit_progress
 
 _MC_BASE_DF: Any = None
@@ -127,8 +128,11 @@ def _mc_bootstrap_worker(task: dict[str, Any]) -> tuple[bool, float | None, bool
     source_dir = Path(task["sourceDir"]) if task.get("sourceDir") else None
     result_rel = Path(task["resultRel"])
     pydeps_dir = task.get("pydepsDir")
-    csv_header: list[str] | None = task.get("csvHeader")
+    csv_head: list[list[str]] | None = task.get("csvHead")
+    if csv_head is None and task.get("csvHeader") is not None:
+        csv_head = [task["csvHeader"]]
     csv_rows: list[list[str]] | None = task.get("csvRows")
+    csv_tail: list[list[str]] = task.get("csvTail") or []
     csv_delim: str = task.get("csvDelim", ",")
     csv_enc: str = task.get("csvEnc", "utf-8")
     base_parquet_path: str | None = task.get("baseParquetPath")
@@ -148,13 +152,16 @@ def _mc_bootstrap_worker(task: dict[str, Any]) -> tuple[bool, float | None, bool
         )
         rng = random.Random(20261201 + rep)
         boot_target = (tmp_dir / "workdir" / primary_rel) if primary_in_source else (temp_inputs / primary_rel)
-        if csv_header is not None and csv_rows is not None:
+        if csv_rows is not None:
             n = len(csv_rows)
             sampled = [csv_rows[rng.randrange(n)] for _ in range(n)]
             with open(boot_target, "w", encoding=csv_enc, newline="") as fh:
                 writer = csv.writer(fh, delimiter=csv_delim, lineterminator="\n")
-                writer.writerow(csv_header)
+                if csv_head:
+                    writer.writerows(csv_head)
                 writer.writerows(sampled)
+                if csv_tail:
+                    writer.writerows(csv_tail)
             _sync_temp_read_meta(boot_target)
         else:
             if _MC_BASE_DF is not None:
@@ -179,12 +186,16 @@ def _mc_bootstrap_worker(task: dict[str, Any]) -> tuple[bool, float | None, bool
             except OSError:
                 pass
 
+        env = _cc._build_sandbox_env(pydeps_dir)
+        env["PYTHONUTF8"] = "1"
         proc = subprocess.run(
             [sys.executable, entry_rel],
             cwd=str(temp_outputs),
-            env=_cc._build_sandbox_env(pydeps_dir),
+            env=env,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=60,
             check=False,
         )
@@ -255,32 +266,34 @@ def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
         else:
             raise
     result_rel = str(main_result_path.relative_to(outputs_root_src))
-    csv_header: list[str] | None = None
+    csv_head: list[list[str]] | None = None
     csv_rows: list[list[str]] | None = None
+    csv_tail: list[list[str]] = []
     csv_delim = ","
     csv_enc = "utf-8"
     if primary_src.suffix.lower() in (".csv", ".tsv"):
+        meta = _read_temp_meta(primary_src) or {}
+        header_rows = max(0, int(meta["headerRows"])) if meta.get("headerRows") is not None else 1
+        footer_rows = max(0, int(meta["footerRows"])) if meta.get("footerRows") is not None else 0
         csv_enc, csv_delim = _delimited_spec_for_resampling(primary_src)
         with open(primary_src, "r", encoding=csv_enc, newline="") as fh:
             all_rows = list(csv.reader(fh, delimiter=csv_delim))
-        if len(all_rows) < 3:
+        end = len(all_rows) - footer_rows
+        if end - header_rows < 2:
             raise ValueError("主输入样本行数过少，无法执行蒙特卡洛自举")
-        csv_header = all_rows[0]
-        csv_rows = all_rows[1:]
+        csv_head = all_rows[:header_rows]
+        csv_rows = all_rows[header_rows:end]
+        csv_tail = all_rows[end:]
 
     work_dir.mkdir(parents=True, exist_ok=True)
     job_dir = Path(tempfile.mkdtemp(prefix="l3-mc-job-", dir=str(work_dir)))
     global _MC_BASE_DF
     base_parquet_path: str | None = None
-    if csv_header is None:
+    if csv_rows is None:
         try:
             from .tables import read_table
 
             _MC_BASE_DF = read_table(primary_src, cache=True, verbose=False)
-            if not hasattr(os, "fork"):
-                pq_tmp = job_dir / "_mc_base.parquet"
-                _MC_BASE_DF.to_parquet(pq_tmp, index=False)
-                base_parquet_path = str(pq_tmp)
         except Exception:
             _MC_BASE_DF = None
             base_parquet_path = None
@@ -298,8 +311,9 @@ def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
                 "primaryInSource": primary_in_source,
                 "resultRel": result_rel,
                 "pydepsDir": pydeps_dir,
-                "csvHeader": csv_header,
+                "csvHead": csv_head,
                 "csvRows": csv_rows,
+                "csvTail": csv_tail,
                 "csvDelim": csv_delim,
                 "csvEnc": csv_enc,
                 "baseParquetPath": base_parquet_path,
@@ -309,13 +323,18 @@ def run_l3_mc(req: dict[str, Any]) -> dict[str, Any]:
         ]
         workers = min(4, os.cpu_count() or 2)
         started_at = time.monotonic()
-        results = run_parallel_readonly(
-            tasks,
-            _mc_bootstrap_worker,
-            max_workers=workers,
-            timeout_s=75.0,
-            on_progress=lambda done, total: emit_progress("l3_mc", f"蒙特卡洛自举 ({done}/{total})", done, total, started_at=started_at),
-        )
+        results: list[tuple[bool, float | None, bool]] = [(False, None, False)] * reps
+        done_count = 0
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            fut_to_idx = {pool.submit(_mc_bootstrap_worker, task): idx for idx, task in enumerate(tasks)}
+            for fut in as_completed(fut_to_idx):
+                idx = fut_to_idx[fut]
+                try:
+                    results[idx] = fut.result()
+                except Exception:
+                    results[idx] = (False, None, False)
+                done_count += 1
+                emit_progress("l3_mc", f"蒙特卡洛自举 ({done_count}/{reps})", done_count, reps, started_at=started_at)
     finally:
         _MC_BASE_DF = None
         shutil.rmtree(job_dir, ignore_errors=True)

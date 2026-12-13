@@ -4,7 +4,7 @@ import type { Delivery, FileEntry, LedgerDecision } from "../../../../packages/c
 import { api, isDemoReadOnly } from "../api"
 import { tidyPaths } from "../hygiene"
 import { tr, useLang } from "../prefs"
-import { insertFileMention, setCanvasTab, setMatrixOpen, setPreview, stageSourceFile, useStore, type CanvasTab, type PreviewTarget } from "../store"
+import { closeDrawer, insertFileMention, setCanvasTab, setDraft, setMatrixOpen, setPreview, stageSourceFile, useStore, type CanvasTab, type PreviewTarget } from "../store"
 import { DynamicHarnessCard } from "./DynamicHarnessCard"
 import { CredibilityBadge, CrossCheckBadge, deliveryReproBadge, L3MonteCarloControl, REPRO } from "./Items"
 import { previewKind } from "./preview-kind"
@@ -174,7 +174,7 @@ function deliveryAlerts(d: Delivery): string[] {
   return out
 }
 
-export function DeliveryPanelCard({ ws, d, staticView, allDeliveries }: { ws: string; d: Delivery; staticView?: boolean; allDeliveries?: Delivery[] }) {
+export function DeliveryPanelCard({ ws, d, staticView, allDeliveries, currentThreadId, onFillPrompt }: { ws: string; d: Delivery; staticView?: boolean; allDeliveries?: Delivery[]; currentThreadId?: string; onFillPrompt?: (prompt: string) => void }) {
   const lang = useLang()
   const r = deliveryReproBadge(d, lang)
   const alerts = deliveryAlerts(d)
@@ -293,7 +293,9 @@ export function DeliveryPanelCard({ ws, d, staticView, allDeliveries }: { ws: st
           <div className="mt-2 pb-1">{details}</div>
         </details>
       ) : null}
-      {!staticView && !isDemoReadOnly() ? <DeliveryStudioExtras ws={ws} delivery={d} allDeliveries={allDeliveries ?? []} /> : null}
+      {!staticView && !isDemoReadOnly() ? (
+        <DeliveryStudioExtras ws={ws} delivery={d} allDeliveries={allDeliveries ?? []} currentThreadId={currentThreadId} onFillPrompt={onFillPrompt} />
+      ) : null}
     </article>
   )
 }
@@ -493,7 +495,9 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
     : sourceFiles
   const sourceTree = buildFileTree(filteredSourceFiles)
 
+  const fillPromptAndFocusThread = (prompt: string) => { setDraft(prompt); closeDrawer(); if (expanded && onToggleExpand) onToggleExpand() }
   const mine = deliveries.filter((d) => d.threadId === threadId)
+  const workspaceDeliveries = [...deliveries].sort((a, b) => Number(a.threadId !== threadId) - Number(b.threadId !== threadId) || (b.createdAt ?? 0) - (a.createdAt ?? 0))
   const myResults = results.filter((r) => r.threadId === threadId).length
   if (view) {
     return (
@@ -531,7 +535,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
   const hasVisited = (id: CanvasTab) => activeGroup === id || visitedTabs.includes(id)
   return (
     <div className="flex h-full flex-col bg-sunk">
-      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line pr-1.5 pl-2">
+      <div className="@container flex h-11 shrink-0 items-center gap-1 border-b border-line pr-1.5 pl-2">
         <div role="tablist" aria-label={tr(lang, "画布", "Canvas")} className="grid min-w-0 flex-1 grid-cols-4 gap-1">
           {groups.map((g) => {
             const selected = !matrixOpen && activeGroup === g.id
@@ -549,13 +553,14 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
         {ws && !isDemoReadOnly() ? (
           <button
             type="button"
+            aria-label={tr(lang, "论文三线表", "Regression tables")}
             aria-pressed={Boolean(matrixOpen)}
             onClick={() => setMatrixOpen(!matrixOpen)}
             title={tr(lang, "论文三线表", "Regression tables")}
-            className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 text-[11.5px] font-medium whitespace-nowrap transition-colors ${matrixOpen ? "border-accent/40 bg-accent-soft text-accent" : "border-line bg-card text-soft hover:bg-hover hover:text-ink"}`}
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center gap-1 rounded-full border text-[11.5px] font-medium whitespace-nowrap transition-colors @[420px]:w-auto @[420px]:px-2 ${matrixOpen ? "border-accent/40 bg-accent-soft text-accent" : "border-line bg-card text-soft hover:bg-hover hover:text-ink"}`}
           >
             <Table2 size={12} aria-hidden />
-            <span>{tr(lang, "论文三线表", "Tables")}</span>
+            <span className="hidden @[420px]:inline">{tr(lang, "论文三线表", "Tables")}</span>
           </button>
         ) : null}
         {onToggleExpand ? (
@@ -585,12 +590,12 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
                   <div className="flex items-center justify-between gap-2 px-0.5">
                     <span className="text-[11px] font-medium text-mute">已冻结的交付产物</span>
                     <div className="flex items-center gap-1.5">
-                      <DeliveryDiffTrigger ws={ws} deliveries={mine} />
+                      <DeliveryDiffTrigger ws={ws} deliveries={workspaceDeliveries} currentThreadId={threadId} />
                       <RevealDirButton key={`${ws}:deliveries`} workspaceId={ws} target="deliveries" />
                     </div>
                   </div>
                 ) : null}
-                {mine.map((d) => <DeliveryPanelCard key={`${ws}:${d.id}`} ws={ws!} d={d} allDeliveries={mine} />)}
+                {mine.map((d) => <DeliveryPanelCard key={`${ws}:${d.id}`} ws={ws!} d={d} allDeliveries={workspaceDeliveries} currentThreadId={threadId} onFillPrompt={fillPromptAndFocusThread} />)}
               </div>
             ) : null}
             {researcherOutputs.length ? (
@@ -702,8 +707,11 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
                 ]}
                 hasDoFiles={[...inputs, ...sourceFiles].some((f) => f.path.toLowerCase().endsWith(".do"))}
                 hasSourceDir={Boolean(sourceDir)}
-                defaultDoSource={sourceFiles.some((f) => f.path.toLowerCase().endsWith(".do")) ? "source" : "inputs"}
-                deliveries={deliveries}
+                defaultDoSource={sourceFiles.some((f) => f.path.toLowerCase().endsWith(".do")) ? "source" : inputs.some((f) => f.path.toLowerCase().endsWith(".do")) ? "inputs" : sourceDir ? "source" : "inputs"}
+                deliveries={workspaceDeliveries}
+                results={results}
+                inputs={inputs}
+                onFillPrompt={fillPromptAndFocusThread}
               />
             ) : null}
           </div>

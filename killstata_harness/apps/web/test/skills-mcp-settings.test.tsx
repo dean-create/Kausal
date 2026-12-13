@@ -429,7 +429,7 @@ describe("McpSettings", () => {
     const html = renderToStaticMarkup(host.render())
     expect(html).toContain("连接失败")
     expect(html).toContain("spawn nonexistent-bin ENOENT")
-    expect(html).toContain("text-red-600")
+    expect(html).toContain("text-danger")
     host.unmount()
   })
 })
@@ -1119,7 +1119,7 @@ describe("GeneralSettings default approval policy", () => {
     html = renderToStaticMarkup(el)
     expect(savedBodies[0]).toEqual({ defaultApprovalPolicy: "auto" })
     expect(findApprovalPill(el).props.value).toBe("auto")
-    expect(html).toContain("工作区常规离线计算自动放行，联网、装包与写入类 MCP 仍询问")
+    expect(html).toContain("工作区常规离线计算自动放行，联网、装包与外部工具写入操作仍询问")
 
     // Switch to workspace_auto
     findApprovalPill(el).props.onChange("workspace_auto")

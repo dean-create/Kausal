@@ -7,6 +7,77 @@
 #include <stdio.h>
 #include <wchar.h>
 
+static CRITICAL_SECTION g_child_lock;
+static HANDLE g_child_process = NULL;
+static DWORD g_child_pid = 0;
+static volatile LONG g_ctrl_signaled = 0;
+
+static BOOL WINAPI console_ctrl_handler(DWORD ctrlType) {
+    switch (ctrlType) {
+        case CTRL_C_EVENT:
+        case CTRL_BREAK_EVENT:
+        case CTRL_CLOSE_EVENT:
+        case CTRL_LOGOFF_EVENT:
+        case CTRL_SHUTDOWN_EVENT:
+            break;
+        default:
+            return FALSE;
+    }
+
+    DWORD childPid = 0;
+    HANDLE waitHandle = NULL;
+    EnterCriticalSection(&g_child_lock);
+    if (g_child_process != NULL && g_child_pid != 0) {
+        childPid = g_child_pid;
+        DuplicateHandle(
+            GetCurrentProcess(),
+            g_child_process,
+            GetCurrentProcess(),
+            &waitHandle,
+            SYNCHRONIZE,
+            FALSE,
+            0
+        );
+    }
+    LeaveCriticalSection(&g_child_lock);
+
+    if (childPid != 0 && InterlockedExchange(&g_ctrl_signaled, 1) == 0) {
+        GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, childPid);
+    }
+
+    if (waitHandle != NULL) {
+        WaitForSingleObject(waitHandle, 4500);
+        CloseHandle(waitHandle);
+    }
+    return TRUE;
+}
+
+static int should_pause_on_error(void) {
+    wchar_t no_pause[16];
+    DWORD len = GetEnvironmentVariableW(
+        L"KAUSAL_NO_PAUSE",
+        no_pause,
+        (DWORD)(sizeof(no_pause) / sizeof(no_pause[0]))
+    );
+    if (len == 1 && no_pause[0] == L'1') return 0;
+    HANDLE hIn = GetStdHandle(STD_INPUT_HANDLE);
+    if (hIn == NULL || hIn == INVALID_HANDLE_VALUE) return 0;
+    DWORD mode = 0;
+    return GetConsoleMode(hIn, &mode) ? 1 : 0;
+}
+
+static void pause_console_if_interactive(void) {
+    if (!should_pause_on_error()) return;
+    fwprintf(stderr, L"\n[Kausal] Press Enter to close this window...\n");
+    fflush(stderr);
+    HANDLE hIn = GetStdHandle(STD_INPUT_HANDLE);
+    wchar_t ch = 0;
+    DWORD read = 0;
+    while (ReadConsoleW(hIn, &ch, 1, &read, NULL) && read == 1) {
+        if (ch == L'\r' || ch == L'\n') break;
+    }
+}
+
 typedef struct {
     wchar_t *data;
     size_t len;
@@ -92,10 +163,12 @@ static wchar_t *get_self_dir(void) {
 }
 
 int main(void) {
+    InitializeCriticalSection(&g_child_lock);
     HANDLE heap = GetProcessHeap();
     wchar_t *dir = get_self_dir();
     if (!dir) {
         fwprintf(stderr, L"[Kausal] Failed to resolve executable directory.\n");
+        pause_console_if_interactive();
         return 1;
     }
 
@@ -125,14 +198,28 @@ int main(void) {
     ZeroMemory(&pi, sizeof(pi));
     si.cb = sizeof(si);
 
-    if (!CreateProcessW(bun.data, cmd.data, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
+    if (!CreateProcessW(bun.data, cmd.data, NULL, NULL, TRUE, CREATE_NEW_PROCESS_GROUP, NULL, NULL, &si, &pi)) {
         fwprintf(stderr, L"[Kausal] Failed to launch %ls (Win32 error %lu).\n", bun.data, GetLastError());
+        pause_console_if_interactive();
         goto cleanup;
     }
 
-    /* Let the child process handle Ctrl+C and release its lock cleanly before the stub exits. */
-    SetConsoleCtrlHandler(NULL, TRUE);
+    /* Forward Ctrl+C/Break/Close/Shutdown to the child process group and wait up to 4500ms
+     * so cli.js can stop Gateway cleanly and release .run.lock before Windows tears down the console. */
+    EnterCriticalSection(&g_child_lock);
+    g_child_process = pi.hProcess;
+    g_child_pid = pi.dwProcessId;
+    LeaveCriticalSection(&g_child_lock);
+
+    SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
     WaitForSingleObject(pi.hProcess, INFINITE);
+    SetConsoleCtrlHandler(console_ctrl_handler, FALSE);
+
+    EnterCriticalSection(&g_child_lock);
+    g_child_process = NULL;
+    g_child_pid = 0;
+    LeaveCriticalSection(&g_child_lock);
+
     DWORD exitCode = 1;
     if (GetExitCodeProcess(pi.hProcess, &exitCode)) rc = (int)exitCode;
     CloseHandle(pi.hThread);

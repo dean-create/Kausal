@@ -230,6 +230,32 @@ class ResultV2WriterTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), b"original-json")
                 self.assertEqual(path.with_suffix(".csv").read_bytes(), b"original-csv")
 
+    def test_pyfixest_feiv_and_fepois_inference_metadata_supported(self):
+        rng = np.random.default_rng(202605)
+        n = 80
+        d = pd.DataFrame({
+            "g": np.repeat(np.arange(10), 8),
+            "z": rng.normal(0.0, 1.0, n),
+            "x_cnt": rng.normal(0.0, 1.0, n),
+            "y_cnt": rng.poisson(2.5, n),
+        })
+        d["x_endog"] = 0.8 * d["z"] + rng.normal(0.0, 0.4, n)
+        d["y_iv"] = 1.5 * d["x_endog"] + rng.normal(0.0, 0.5, n)
+
+        m_iv = pf.feols("y_iv ~ 1 + [x_endog ~ z]", data=d, vcov={"CRV1": "g"})
+        rec_iv = self.saved(m_iv, d, "feiv")
+        self.assertEqual(rec_iv["inference"]["distribution"], "t")
+        self.assertEqual(rec_iv["inference"]["df"], 9)
+        self.assertEqual(rec_iv["inference"]["ci_level"], 0.95)
+        self.assertTrue(rec_iv["inference"]["library_config"]["is_iv"])
+
+        m_pois = pf.fepois("y_cnt ~ x_cnt", data=d)
+        rec_pois = self.saved(m_pois, d, "fepois")
+        self.assertEqual(rec_pois["inference"]["distribution"], "normal")
+        self.assertIsNone(rec_pois["inference"]["df"])
+        self.assertEqual(rec_pois["inference"]["ci_level"], 0.95)
+        self.assertEqual(rec_pois["inference"]["library_config"]["method"], "fepois")
+
 
 if __name__ == "__main__":
     unittest.main()

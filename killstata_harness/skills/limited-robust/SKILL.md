@@ -76,19 +76,20 @@ save_structured_result(
     extra={"censoring_share_check": float((~pos).mean()), "latent_vs_observed_scale": True, "smoke_check": smoke},
 )
 ```
-- **Heckman 样本选择两步法**：第一阶段用 `sm.Probit(selected, Z)`（含排他性约束变量）计算线性预测 $\hat{\gamma}'z$ 与逆 Mills 比 $\lambda = \phi(\hat{\gamma}'z)/\Phi(\hat{\gamma}'z)$；第二阶段在观测子样本上将 `imr` 放入结果方程 OLS 并做两步渐近方差校正，报告主方程系数、`imr` 系数及排他性强度，并经 `save_structured_result(..., converged=..., extra={"smoke_check": smoke_check(...), "exclusion_restriction_strength": ..., "imr_significance": ...})` 落盘。
-- **合成控制（SCM）**：用 `scipy.optimize.minimize(..., method="SLSQP", bounds=[(0,1)]*J, constraints={"type":"eq","fun": lambda w: w.sum()-1})` 最小化处理前均方预测误差，报告 `pre_rmspe`、单纯形权重与处理后平均处理效应 `post_att`，并经 `save_structured_result(..., converged=..., extra={"smoke_check": smoke_check(...), "donor_weights_simplex": ..., "pre_treatment_fit_rmspe": ...})` 落盘。
+- **Heckman 样本选择两步法**：第一阶段用 `sm.Probit(selected, Z)`（含排他性约束变量）计算线性预测 $\hat{\gamma}'z$ 与逆 Mills 比 $\lambda = \phi(\hat{\gamma}'z)/\Phi(\hat{\gamma}'z)$；第二阶段在观测子样本上将 `imr` 放入结果方程 OLS 并做两步渐近方差校正，报告主方程系数、`imr` 系数及排他性强度，并经 `save_structured_result(..., converged=..., extra={"smoke_check": smoke_check(...), "imr_check": ..., "exclusion_restriction": ...})` 落盘，交付时 `method.kind` 使用 `sample_selection` 并附 `imr_check` 诊断文件。
+- **合成控制（SCM）**：用 `scipy.optimize.minimize(..., method="SLSQP", bounds=[(0,1)]*J, constraints={"type":"eq","fun": lambda w: w.sum()-1})` 最小化处理前均方预测误差，报告 `pre_rmspe`、单纯形权重与处理后平均处理效应 `post_att`，并经 `save_structured_result(..., converged=..., extra={"smoke_check": smoke_check(...), "pre_fit": {"pre_rmspe": ...}, "donor_weights": ...})` 落盘，交付时 `method.kind` 使用 `synth` 并附 `pre_fit` 诊断文件。
 
-## 方法卡（交付时的 method.kind：other，并在报告/method 说明中写明 wls / quantile / rlm / tobit / heckman / ordered_logit / scm）
-- **必做诊断**：Tobit 报告 `censoring_share_check` 与 `latent_vs_observed_scale`；Heckman 报告 `exclusion_restriction_strength` 与 `imr_significance`；有序 Logit 报告 `threshold_ordering_check` 与 `proportional_odds_awareness`；SCM 报告 `donor_weights_simplex` 与 `pre_treatment_fit_rmspe`。
+## 方法卡与 `method.kind` 对齐（严格对应 `config/method-requirements.json`）
+- **专属 `method.kind` 映射（优先使用）**：
+  - `synth`（合成控制 SCM / SDID）：必做 `pre_fit`（含 `pre_rmspe`/`rmspe`）；建议 `placebo_inference`、`donor_weights`、`factor_selection`。
+  - `sample_selection`（Heckman 样本选择）：必做 `imr_check`（含 `imr`/`lambda`/`p`）；建议 `exclusion_restriction`。
+  - `quantile`（分位数回归 QuantReg / 分解）：必做无；建议 `quantile_slope`。
+  - `other`（WLS / Huber RLM / 左删失 Tobit / 有序 Logit）：在报告与 `method.summary` 中写明具体模型，并分别报告对应诊断（Tobit 报告 `censoring_share_check` 与 `latent_vs_observed_scale`；有序 Logit 报告 `threshold_ordering_check` 与 `proportional_odds_awareness`）。
 - **StatsPAI 已准入扩展**：Tobit / Heckman 优先调用 `sp.tobit(data, y, x, ll=0)` / `sp.heckman(data, y, x, select=..., z=...)` 经 `save_result` 落盘；分位数回归优先 `sp.qreg(data=df, y=..., x=[...], quantile=0.5, vce="nid")`；少聚类稳健推断优先自研 `wild_cluster_bootstrap`（可用 `sp.wild_cluster_bootstrap` 复核）；有序 Logit 优先 `fit_discrete_count(..., model_type="ordered_logit")`，可用 `sp.ologit` 交叉复核（注意 `OrderedModel` 第 2+ 截点为对数增量）；合成控制（`sp.sdid`/`sp.gsynth`/`sp.synth`）详见 `research_inspect methods`。
 
-## 扩展高级方法族 `method.kind` 与必做/建议诊断键名速查
-- `synth`（合成控制 / SDID）：必做 `pre_fit`；建议 `placebo_inference`、`donor_weights`、`factor_selection`。
+## 其余扩展高级方法族 `method.kind` 与必做/建议诊断键名速查
 - `spatial`（空间计量 SDM/SAR/SEM）：必做 `spatial_autocorrelation`；建议 `model_selection_lm`。
 - `dynamic_panel`（动态面板 GMM）：必做 `ar_test`、`hansen_j`；建议 `instrument_count`。
 - `threshold`（面板门槛模型）：必做 `threshold_lr`；建议 `threshold_ci`。
-- `sample_selection`（Heckman 样本选择）：必做 `imr_check`；建议 `exclusion_restriction`。
 - `mediation`（因果中介）：建议 `mediation_sensitivity`。
 - `dml`（双重机器学习 / 因果森林）：建议 `cross_fit_check`。
-- `quantile`（分位数回归 / 分解）：建议 `quantile_slope`。

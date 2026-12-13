@@ -15,23 +15,22 @@ from .fs_safety import safe_open_read_flags
 
 __all__ = ["analyze_stata_project", "compare_stata_python"]
 
-MAX_DO_FILES = 100
-MAX_DO_BYTES = 512 * 1024
-MAX_COMPARE_ROWS = 5000
-MAX_CYCLES = 16
+MAX_DO_FILES, MAX_DO_BYTES, MAX_COMPARE_ROWS, MAX_CYCLES = 100, 512 * 1024, 5000, 16
 
 _PREFIX_RE = re.compile(r"^(?:(?:quietly|qui|capture|cap|noisily|noi)\s+|(?:bysort|bys|by)\s+[^:]+:\s*)", re.IGNORECASE)
 _DEP_RE = re.compile(r"^(do|run|include)\s+(?:\"([^\"]+)\"|([^\s,]+))", re.IGNORECASE)
 _MACRO_RE = re.compile(r"^(global|local)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.*))?$", re.IGNORECASE)
-_IMPORT_RE = re.compile(r"^import\s+(delimited|excel)\s+(.+)$", re.IGNORECASE)
-_EXPORT_RE = re.compile(r"^export\s+(delimited|excel)\s+(.+)$", re.IGNORECASE)
+_IO_RE = re.compile(r"^(import|export)\s+(delimited|excel)\s+(.+)$", re.IGNORECASE)
 _DATA_OP_RE = re.compile(r"^(use|merge|append|save|saveold|outsheet)\s+(.+)$", re.IGNORECASE)
 _USING_RE = re.compile(r"\busing\s+(?:\"([^\"]+)\"|([^\s,]+))", re.IGNORECASE)
 _FIRST_PATH_RE = re.compile(r"^(?:\"([^\"]+)\"|([^\s,]+))")
 _CMD_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\b(.*)$")
 _OPT_ABSORB_RE = re.compile(r"\b(?:absorb|a)\(([^)]+)\)", re.IGNORECASE)
 _OPT_CLUSTER_RE = re.compile(r"\b(?:vce\(\s*cl(?:uster)?\s+([^)]+)\)|cl(?:uster)?\(([^)]+)\))", re.IGNORECASE)
-_OPT_ROBUST_RE = re.compile(r"\b(?:vce\(\s*r(?:ob(?:ust)?)?\s*\)|r|rob|robust)\b", re.IGNORECASE)
+_VCE_ROBUST_RE = re.compile(r"\bvce\(\s*r(?:ob(?:ust)?)?\s*\)", re.IGNORECASE)
+_OPT_ROBUST_RE = re.compile(r"\b(?:r|rob|robust)\b", re.IGNORECASE)
+_DELIMIT_RE = re.compile(r"^#\s*d(?:el(?:imit)?)?\s*(;|cr\b)", re.IGNORECASE)
+_XTSET_RE = re.compile(r"^xtset\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+([A-Za-z_][A-Za-z0-9_]*))?", re.IGNORECASE)
 _WEIGHT_RE = re.compile(r"\[(?:fw|fweight|pw|pweight|aw|aweight|iw|iweight)\s*=", re.IGNORECASE)
 _FE_OPT_RE = re.compile(r"\bfe\b", re.IGNORECASE)
 _WS_RE = re.compile(r"\s+")
@@ -116,11 +115,7 @@ def _read_regular_file(path: str, real_root: str) -> tuple[str | None, str | Non
 
 def _scan_do_files(root_dir: str) -> tuple[str, list[tuple[str, str]], list[str], list[dict[str, str]], bool]:
     real_root = os.path.realpath(root_dir)
-    collected: list[tuple[str, str]] = []
-    rejected_symlinks: list[str] = []
-    skipped: list[dict[str, str]] = []
-    truncated = False
-    stack = [real_root]
+    collected, rejected_symlinks, skipped, truncated, stack = [], [], [], False, [real_root]
     while stack:
         current = stack.pop()
         try:
@@ -159,86 +154,150 @@ def _scan_do_files(root_dir: str) -> tuple[str, list[tuple[str, str]], list[str]
 
 
 def _strip_block_comments(source: str) -> str:
-    out: list[str] = []
-    i, n = 0, len(source)
-    depth = 0
-    in_quote = False
+    out, i, n, depth, in_q, cd = [], 0, len(source), 0, False, 0
     while i < n:
-        ch = source[i]
-        nxt = source[i + 1] if i + 1 < n else ""
+        ch, nxt = source[i], source[i + 1] if i + 1 < n else ""
         if depth > 0:
             if ch == "/" and nxt == "*":
-                depth += 1
-                i += 2
+                depth, i = depth + 1, i + 2
             elif ch == "*" and nxt == "/":
-                depth -= 1
-                i += 2
-            elif ch == "\n":
-                out.append("\n")
-                i += 1
+                depth, i = depth - 1, i + 2
             else:
+                if ch == "\n":
+                    out.append("\n")
                 i += 1
-            continue
-        if ch == '"' and (i == 0 or source[i - 1] != "\\"):
-            in_quote = not in_quote
+        elif cd > 0:
+            if ch == "`" and nxt == '"':
+                cd, i = cd + 1, i + 2
+                out.append('`"')
+            elif ch == '"' and nxt == "'":
+                cd, i = cd - 1, i + 2
+                out.append('"\'')
+            else:
+                out.append(ch)
+                i += 1
+        elif in_q:
             out.append(ch)
+            in_q = ch not in ('"', "\n")
             i += 1
-        elif not in_quote and ch == "/" and nxt == "*":
-            depth = 1
-            i += 2
+        elif ch == "`" and nxt == '"':
+            cd, i = 1, i + 2
+            out.append('`"')
+        elif ch == '"':
+            in_q, i = True, i + 1
+            out.append(ch)
+        elif ch == "/" and nxt == "*":
+            depth, i = 1, i + 2
         else:
             out.append(ch)
             i += 1
     return "".join(out)
 
+def _iter_stata_unquoted(text: str):
+    in_q, cd, i, n = False, 0, 0, len(text)
+    while i < n:
+        ch, nxt = text[i], text[i + 1] if i + 1 < n else ""
+        if cd > 0:
+            if ch == "`" and nxt == '"':
+                cd, i = cd + 1, i + 2
+            elif ch == '"' and nxt == "'":
+                cd, i = cd - 1, i + 2
+            else:
+                i += 1
+        elif in_q:
+            in_q, i = (ch != '"'), i + 1
+        elif ch == "`" and nxt == '"':
+            cd, i = 1, i + 2
+        elif ch == '"':
+            in_q, i = True, i + 1
+        else:
+            yield i, ch, nxt
+            i += 1
 
 def _strip_line_comment(line: str) -> tuple[str, bool]:
-    stripped = line.lstrip()
-    if stripped.startswith("*"):
+    if line.lstrip().startswith("*"):
         return "", False
-    in_quote = False
-    i, n = 0, len(line)
-    while i < n:
-        ch = line[i]
-        if ch == '"' and (i == 0 or line[i - 1] != "\\"):
-            in_quote = not in_quote
-        elif not in_quote and ch == "/" and i + 1 < n and line[i + 1] == "/":
-            if i == 0 or line[i - 1].isspace():
-                is_cont = i + 2 < n and line[i + 2] == "/"
-                return line[:i].rstrip(), is_cont
-        i += 1
+    for i, ch, nxt in _iter_stata_unquoted(line):
+        if ch == "/" and nxt == "/" and (i == 0 or line[i - 1].isspace()):
+            return line[:i].rstrip(), (i + 2 < len(line) and line[i + 2] == "/")
     return line.rstrip(), False
 
+def _split_stata(text: str, sep: str, *, maxsplit: int = -1, parens: bool = False) -> list[str]:
+    parts, start, pdepth = [], 0, 0
+    for i, ch, _ in _iter_stata_unquoted(text):
+        if parens and ch in "([":
+            pdepth += 1
+        elif parens and ch in ")]" and pdepth > 0:
+            pdepth -= 1
+        elif ch == sep and pdepth == 0 and (maxsplit < 0 or len(parts) < maxsplit):
+            parts.append(text[start:i])
+            start = i + 1
+    parts.append(text[start:])
+    return parts
+
+def _split_cmd_options(stmt: str) -> tuple[str, str]:
+    parts = _split_stata(stmt, ",", maxsplit=1, parens=True)
+    return (parts[0], parts[1]) if len(parts) == 2 else (parts[0], "")
+
+def _has_robust_opt(opts: str) -> bool:
+    if _VCE_ROBUST_RE.search(opts):
+        return True
+    out, pdepth = [], 0
+    for _, ch, _ in _iter_stata_unquoted(opts):
+        if ch in "([":
+            pdepth += 1
+        elif ch in ")]" and pdepth > 0:
+            pdepth -= 1
+        elif pdepth == 0:
+            out.append(ch)
+    return bool(_OPT_ROBUST_RE.search("".join(out)))
 
 def _logical_statements(source: str) -> list[tuple[int, str]]:
     cleaned = _strip_block_comments(source.replace("\r\n", "\n").replace("\r", "\n"))
     stmts: list[tuple[int, str]] = []
     buf: list[str] = []
-    start_line = 0
-    continuing = False
+    start_line, continuing, semi_mode = 0, False, False
+
+    def _flush() -> None:
+        nonlocal continuing
+        joined = " ".join(buf).strip()
+        if joined:
+            stmts.append((start_line, joined))
+        buf.clear()
+        continuing = False
+
     for lineno, raw_line in enumerate(cleaned.split("\n"), start=1):
+        dm = _DELIMIT_RE.match(raw_line.strip())
+        if dm:
+            _flush()
+            semi_mode = dm.group(1) == ";"
+            continue
         part, has_cont = _strip_line_comment(raw_line)
+        if semi_mode:
+            segs = _split_stata(part, ";")
+            for seg_idx, seg in enumerate(segs):
+                s = seg.strip()
+                if s:
+                    if not buf:
+                        start_line = lineno
+                    buf.append(s)
+                if seg_idx < len(segs) - 1:
+                    _flush()
+            continue
         if continuing:
             if part.strip():
                 buf.append(part.strip())
             if not has_cont:
-                joined = " ".join(buf).strip()
-                if joined:
-                    stmts.append((start_line, joined))
-                buf, continuing = [], False
+                _flush()
             continue
         if not part.strip():
             continue
         start_line = lineno
         if has_cont:
-            buf = [part.strip()]
-            continuing = True
+            buf, continuing = [part.strip()], True
         else:
             stmts.append((lineno, part.strip()))
-    if buf:
-        joined = " ".join(buf).strip()
-        if joined:
-            stmts.append((start_line, joined))
+    _flush()
     return stmts
 
 
@@ -261,10 +320,7 @@ def _find_cycles(nodes: list[str], edges: list[dict[str, Any]]) -> list[list[str
     for e in edges:
         if e["resolved"] and e["from"] in adj:
             adj[e["from"]].append(e["to"])
-    state: dict[str, int] = {}
-    stack: list[str] = []
-    cycles: list[list[str]] = []
-    seen: set[tuple[str, ...]] = set()
+    state, stack, cycles, seen = {}, [], [], set()
 
     def dfs(u: str) -> None:
         if len(cycles) >= MAX_CYCLES:
@@ -274,11 +330,9 @@ def _find_cycles(nodes: list[str], edges: list[dict[str, Any]]) -> list[list[str
         for v in adj.get(u, ()):
             st = state.get(v, 0)
             if st == 1:
-                idx = stack.index(v)
-                cyc = stack[idx:] + [v]
-                sig = tuple(cyc)
-                if sig not in seen:
-                    seen.add(sig)
+                cyc = stack[stack.index(v):] + [v]
+                if tuple(cyc) not in seen:
+                    seen.add(tuple(cyc))
                     cycles.append(cyc)
             elif st == 0:
                 dfs(v)
@@ -294,15 +348,15 @@ def _find_cycles(nodes: list[str], edges: list[dict[str, Any]]) -> list[list[str
 def _command_warnings(rel: str, line: int, cmd: str, stmt: str, caveats: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     low = cmd.lower()
-    opts = stmt.split(",", 1)[1] if "," in stmt else ""
+    _, opts = _split_cmd_options(stmt)
     def add_warn(sev: str, code: str, msg: str, sug: str, source: str = "builtin") -> None:
         out.append({"file": rel, "line": line, "command": low, "severity": sev, "code": code, "message": msg, "suggestion": sug, "source": source})
 
     if low in ("reg", "regress"):
-        if _OPT_ROBUST_RE.search(opts):
-            add_warn("medium", "ROBUST_HC1_VS_HC0", "Stata regress, robust 默认采用 HC1 小样本校正，而 statsmodels 默认 HC0。", "在 pyfixest.feols 中使用 vcov='hetero' 或 statsmodels 中显式指定 cov_type='HC1'。")
-        elif _OPT_CLUSTER_RE.search(opts):
+        if _OPT_CLUSTER_RE.search(opts):
             add_warn("medium", "CLUSTER_CRV1", "Stata 聚类标准误采用 CRV1（G/(G-1) * (N-1)/(N-k)）小样本校正。", "使用 pyfixest.feols(..., vcov={'CRV1': 'cluster_var'}, ssc=pf.ssc(k_adj=True, G_adj=True))。")
+        elif _has_robust_opt(opts):
+            add_warn("medium", "ROBUST_HC1_VS_HC0", "Stata regress, robust 默认采用 HC1 小样本校正，而 statsmodels 默认 HC0。", "在 pyfixest.feols 中使用 vcov='hetero' 或 statsmodels 中显式指定 cov_type='HC1'。")
     elif low == "xtreg" and _FE_OPT_RE.search(opts):
         add_warn("medium", "XTREG_FE_CLUSTER_DF", "xtreg, fe 配合聚类/稳健标准误时与普通 OLS/reghdfe 的 dfk 与自由度口径存在差异。", "使用 pyfixest.feols('y ~ x | id', vcov={'CRV1': 'id'}, ssc=pf.ssc(k_adj=True, k_fixef='nonnested')) 并核对 df_r 与 G。")
     elif low in _BUILTIN_RULES:
@@ -319,7 +373,7 @@ def _command_warnings(rel: str, line: int, cmd: str, stmt: str, caveats: dict[st
     return out
 
 
-def _translate_skeleton(commands: list[dict[str, Any]]) -> str:
+def _translate_skeleton(commands: list[dict[str, Any]], panel_ids: dict[int, str | None] | None = None) -> str:
     lines = [
         "# 由 Kausal 确定性静态分析生成的迁移骨架（运行前请核对变量名、样本筛选与权重口径）",
         "import pyfixest as pf",
@@ -332,14 +386,13 @@ def _translate_skeleton(commands: list[dict[str, Any]]) -> str:
         lines.append("# 未在 .do 文件中识别到核心估计命令。")
         return "\n".join(lines)
     idx = 0
-    for item in commands:
+    for c_pos, item in enumerate(commands):
         if item["kind"] != "estimate":
             lines.append(f"# {item['file']}:{item['line']} (table) | {item['raw']}")
             continue
         idx += 1
-        cmd = item["command"]
-        raw = item["raw"]
-        main, opts = (raw.split(",", 1) + [""])[:2]
+        cmd, raw = item["command"], item["raw"]
+        main, opts = _split_cmd_options(raw)
         raw_tokens = re.sub(r"\[[^\]]*\]", "", main).split()[1:]
         cut = next((i for i, t in enumerate(raw_tokens) if t in ("if", "in")), len(raw_tokens))
         vars_part = raw_tokens[:cut]
@@ -349,10 +402,18 @@ def _translate_skeleton(commands: list[dict[str, Any]]) -> str:
         fe = " + ".join(abs_m.group(1).split()) if abs_m else ""
         cl_m = _OPT_CLUSTER_RE.search(opts)
         cluster = (cl_m.group(1) or cl_m.group(2)).strip().split()[0] if cl_m else ""
-        vcov = f"{{'CRV1': {cluster!r}}}" if cluster else ("'hetero'" if _OPT_ROBUST_RE.search(opts) else "'iid'")
+        vcov = f"{{'CRV1': {cluster!r}}}" if cluster else ("'hetero'" if _has_robust_opt(opts) else "'iid'")
         formula = f"{y} ~ {rhs} | {fe}" if fe else f"{y} ~ {rhs}"
         lines.append(f"# {item['file']}:{item['line']} | {raw}")
-        if cmd in ("reg", "regress", "areg", "reghdfe", "xtreg"):
+        if cmd == "xtreg":
+            if _FE_OPT_RE.search(opts):
+                pid = (panel_ids or {}).get(c_pos)
+                xt_fml = f"{y} ~ {rhs} | {pid or 'panel_id'}"
+                todo = "" if pid else "# TODO: specify panel FE（未检测到 xtset 面板个体变量，请将 panel_id 替换为实际个体列）\n"
+                lines.append(f"{todo}m{idx} = pf.feols({xt_fml!r}, data=df, vcov={vcov}, ssc=SSC_STATA, fixef_rm='singleton')")
+            else:
+                lines.append(f"# TODO: xtreg 随机效应请改用 linearmodels.RandomEffects 或 fit_panel(..., model_type='re')（参考公式：{formula}）")
+        elif cmd in ("reg", "regress", "areg", "reghdfe"):
             lines.append(f"m{idx} = pf.feols({formula!r}, data=df, vcov={vcov}, ssc=SSC_STATA, fixef_rm='singleton')")
         elif cmd in ("ivreghdfe", "ivreg2"):
             lines.append(f"# TODO: 核对工具变量语法 [endog ~ z1 + z2]\nm{idx} = pf.feols({formula!r}, data=df, vcov={vcov}, ssc=SSC_STATA)")
@@ -401,62 +462,48 @@ def analyze_stata_project(params: dict[str, Any]) -> dict[str, Any]:
         return _err("INVALID_ROOT_DIR", "rootDir 必须是普通目录。")
 
     real_root, file_items, rejected_symlinks, skipped, truncated = _scan_do_files(root_dir)
-    files = [rel for rel, _ in file_items]
+    files, caveats = [rel for rel, _ in file_items], _load_statspai_caveats()
     known = set(files)
-    caveats = _load_statspai_caveats()
-    edges: list[dict[str, Any]] = []
-    macros: list[dict[str, Any]] = []
-    data_deps: list[dict[str, Any]] = []
-    commands: list[dict[str, Any]] = []
-    warnings: list[dict[str, Any]] = []
+    edges, macros, data_deps, commands, warnings = [], [], [], [], []
+    panel_ids: dict[int, str | None] = {}
+    project_panel_id: str | None = None
 
     for rel, content in file_items:
+        file_panel_id: str | None = None
         for line, raw_stmt in _logical_statements(content):
             stmt = raw_stmt
-            while True:
-                nxt = _PREFIX_RE.sub("", stmt, count=1).strip()
-                if nxt == stmt:
-                    break
+            while (nxt := _PREFIX_RE.sub("", stmt, count=1).strip()) != stmt:
                 stmt = nxt
             if not stmt:
                 continue
-            dep_m = _DEP_RE.match(stmt)
-            if dep_m:
-                target_raw = dep_m.group(2) or dep_m.group(3) or ""
-                target, resolved = _resolve_do_target(rel, target_raw, known)
+            if xt_m := _XTSET_RE.match(stmt):
+                file_panel_id = project_panel_id = xt_m.group(1)
+                continue
+            if dep_m := _DEP_RE.match(stmt):
+                target, resolved = _resolve_do_target(rel, dep_m.group(2) or dep_m.group(3) or "", known)
                 edges.append({"from": rel, "to": target, "kind": dep_m.group(1).lower(), "line": line, "resolved": resolved})
                 continue
-            mac_m = _MACRO_RE.match(stmt)
-            if mac_m:
+            if mac_m := _MACRO_RE.match(stmt):
                 macros.append({"file": rel, "line": line, "scope": mac_m.group(1).lower(), "name": mac_m.group(2), "value": (mac_m.group(3) or "").strip()[:200]})
                 continue
-            imp_m = _IMPORT_RE.match(stmt)
-            if imp_m:
-                rest = imp_m.group(2).strip()
+            if io_m := _IO_RE.match(stmt):
+                rest = io_m.group(3).strip()
                 um = _USING_RE.search(rest) or _FIRST_PATH_RE.match(rest)
                 target = (um.group(1) or um.group(2)) if um else rest[:120]
-                data_deps.append({"file": rel, "line": line, "op": f"import {imp_m.group(1).lower()}", "target": target[:200]})
+                data_deps.append({"file": rel, "line": line, "op": f"{io_m.group(1).lower()} {io_m.group(2).lower()}", "target": target[:200]})
                 continue
-            exp_m = _EXPORT_RE.match(stmt)
-            if exp_m:
-                rest = exp_m.group(2).strip()
-                um = _USING_RE.search(rest) or _FIRST_PATH_RE.match(rest)
-                target = (um.group(1) or um.group(2)) if um else rest[:120]
-                data_deps.append({"file": rel, "line": line, "op": f"export {exp_m.group(1).lower()}", "target": target[:200]})
-                continue
-            dat_m = _DATA_OP_RE.match(stmt)
-            if dat_m:
-                op = dat_m.group(1).lower()
-                rest = dat_m.group(2).strip()
+            if dat_m := _DATA_OP_RE.match(stmt):
+                op, rest = dat_m.group(1).lower(), dat_m.group(2).strip()
                 um = _USING_RE.search(rest) if op in ("merge", "append", "outsheet") else (_USING_RE.search(rest) or _FIRST_PATH_RE.match(rest))
                 if um:
                     data_deps.append({"file": rel, "line": line, "op": op, "target": (um.group(1) or um.group(2))[:200]})
                 continue
-            cmd_m = _CMD_RE.match(stmt)
-            if not cmd_m:
+            if not (cmd_m := _CMD_RE.match(stmt)):
                 continue
             cmd = cmd_m.group(1).lower()
             if cmd in _EST_COMMANDS:
+                if cmd == "xtreg":
+                    panel_ids[len(commands)] = file_panel_id or project_panel_id
                 commands.append({"file": rel, "line": line, "command": cmd, "raw": stmt[:300], "kind": "estimate"})
                 warnings.extend(_command_warnings(rel, line, cmd, stmt, caveats))
             elif cmd in _TABLE_COMMANDS:
@@ -468,13 +515,9 @@ def analyze_stata_project(params: dict[str, Any]) -> dict[str, Any]:
         "hasCycle": bool(cycles), "cycles": cycles, "macros": macros, "dataDeps": data_deps,
         "commands": commands, "warnings": warnings, "rejectedSymlinks": rejected_symlinks,
         "skippedFiles": skipped, "truncated": truncated,
-        "pythonSkeleton": _translate_skeleton(commands),
+        "pythonSkeleton": _translate_skeleton(commands, panel_ids=panel_ids),
         "agentPrompt": _build_agent_prompt(len(files), len(commands), len(warnings), bool(cycles)),
     }
-
-
-def _norm_var(name: str) -> str:
-    return _WS_RE.sub(" ", name.strip()).lower()
 
 
 def _index_rows(raw_rows: Any, field: str) -> tuple[list[tuple[str, dict[str, Any]]] | None, str | None]:
@@ -487,11 +530,10 @@ def _index_rows(raw_rows: Any, field: str) -> tuple[list[tuple[str, dict[str, An
         raw_name = row.get("name") if "name" in row else row.get("variable")
         if not isinstance(raw_name, str) or not raw_name.strip():
             return None, f"{field}[{idx}].name 必须是非空字符串。"
-        est = row.get("estimate")
-        se = row.get("se")
+        est, se = row.get("estimate"), row.get("se")
         est_f = float(est) if type(est) in (int, float) and math.isfinite(float(est)) else None
         se_f = float(se) if type(se) in (int, float) and math.isfinite(float(se)) else None
-        out.append((_norm_var(raw_name), {"name": raw_name.strip(), "estimate": est_f, "se": se_f}))
+        out.append((_WS_RE.sub(" ", raw_name.strip()).lower(), {"name": raw_name.strip(), "estimate": est_f, "se": se_f}))
     return out, None
 
 
@@ -509,40 +551,24 @@ def compare_stata_python(params: dict[str, Any]) -> dict[str, Any]:
     py_list, err = _index_rows(params.get("pythonRows"), "pythonRows")
     if err or py_list is None:
         return _err("INVALID_COMPARE_INPUT", err or "pythonRows 无效。")
-
-    st_map = {k: v for k, v in st_list}
-    py_map = {k: v for k, v in py_list}
-    order = list(st_map.keys()) + [k for k in py_map if k not in st_map]
-    counts = {"green": 0, "yellow": 0, "red": 0, "missing": 0}
-    rows: list[dict[str, Any]] = []
+    st_map, py_map = dict(st_list), dict(py_list)
+    order = list(st_map) + [k for k in py_map if k not in st_map]
+    counts, rows = {"green": 0, "yellow": 0, "red": 0, "missing": 0}, []
     for key in order:
-        s_row = st_map.get(key)
-        p_row = py_map.get(key)
-        s_est = s_row["estimate"] if s_row else None
-        p_est = p_row["estimate"] if p_row else None
-        s_se = s_row["se"] if s_row else None
-        p_se = p_row["se"] if p_row else None
+        s_row, p_row = st_map.get(key), py_map.get(key)
+        s_est, p_est = (s_row["estimate"] if s_row else None), (p_row["estimate"] if p_row else None)
+        s_se, p_se = (s_row["se"] if s_row else None), (p_row["se"] if p_row else None)
         diff: float | None = None
         if s_est is None or p_est is None:
             status = "missing"
         else:
             diff = abs(p_est - s_est)
             same_sign = (s_est > 0 and p_est > 0) or (s_est < 0 and p_est < 0) or (s_est == 0 and p_est == 0)
-            if diff < tol_f:
-                status = "green"
-            elif same_sign and diff < 1e-2:
-                status = "yellow"
-            else:
-                status = "red"
+            status = "green" if diff < tol_f else ("yellow" if same_sign and diff < 1e-2 else "red")
         counts[status] += 1
         rows.append({
-            "name": (s_row or p_row)["name"],
-            "stataEstimate": s_est,
-            "pythonEstimate": p_est,
-            "diff": diff,
-            "stataSe": s_se,
-            "pythonSe": p_se,
-            "seDiff": abs(p_se - s_se) if s_se is not None and p_se is not None else None,
+            "name": (s_row or p_row)["name"], "stataEstimate": s_est, "pythonEstimate": p_est, "diff": diff,
+            "stataSe": s_se, "pythonSe": p_se, "seDiff": abs(p_se - s_se) if s_se is not None and p_se is not None else None,
             "status": status,
         })
     return {"ok": True, "tol": tol_f, "rows": rows, "summary": {"total": len(rows), **counts}}
@@ -558,13 +584,9 @@ def _main() -> int:
     except ValueError as exc:
         print(json.dumps(_err("INVALID_REQUEST", f"JSON 解析失败：{exc}"), ensure_ascii=False))
         return 0
+    handlers = {"analyze_stata_project": analyze_stata_project, "compare_stata_python": compare_stata_python}
     op = req.get("op") if isinstance(req, dict) else None
-    if op == "analyze_stata_project":
-        res = analyze_stata_project(req.get("params"))
-    elif op == "compare_stata_python":
-        res = compare_stata_python(req.get("params"))
-    else:
-        res = _err("UNKNOWN_OP", f"不支持的操作：{op!r}。")
+    res = handlers[op](req.get("params")) if op in handlers else _err("UNKNOWN_OP", f"不支持的操作：{op!r}。")
     print(json.dumps(res, ensure_ascii=False, allow_nan=False))
     return 0
 

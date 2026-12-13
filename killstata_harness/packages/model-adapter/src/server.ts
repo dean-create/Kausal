@@ -185,7 +185,7 @@ export function startAdapter(o: AdapterOptions) {
           try {
             pending = doFetch(endpointURL, {
               method: "POST", headers: upstreamHeaders,
-              body: bodyStr, signal: abort.signal, ...(policy ? { redirect: "manual" as const } : {}),
+              body: bodyStr, signal: abort.signal, redirect: "manual",
             })
           } finally { notifyProbe(() => o.probeObserve?.sent({ ...meta }, bodyStr)) }
           return await pending
@@ -209,14 +209,7 @@ export function startAdapter(o: AdapterOptions) {
           translated.chat[field] = fallbackCap
           const retryEncoded = JSON.stringify(translated.chat)
           try {
-            let retryPending: Promise<Response>
-            try {
-              retryPending = doFetch(endpointURL, {
-                method: "POST", headers: upstreamHeaders,
-                body: retryEncoded, signal: abort.signal,
-              })
-            } finally { notifyProbe(() => o.probeObserve?.sent({ ...meta }, retryEncoded)) }
-            upstream = await retryPending
+            upstream = await fetchWithConnectTimeout(retryEncoded)
           } catch (error) { upstream = error instanceof Error ? error : new Error("上游请求失败") }
         } else if (sentCacheControl && isCacheControlError(firstText)) {
           if (!targetCurrent()) {
@@ -244,6 +237,12 @@ export function startAdapter(o: AdapterOptions) {
         req.signal.removeEventListener("abort", disconnected)
         try { await terminal({ outcome: "unknown", reason: "fetch_failed" }) } catch { return err(409, "实验预算结算失败，已停止新增实验请求。", "experiment_budget_blocked") }
         return err(502, "无法连接模型服务：" + safeError(upstream.message), "upstream_unreachable")
+      }
+      if (upstream.type === "opaqueredirect" || (upstream.status >= 300 && upstream.status < 400)) {
+        const redirectStatus = upstream.status >= 300 && upstream.status < 400 ? upstream.status : 302
+        req.signal.removeEventListener("abort", disconnected)
+        try { await terminal({ outcome: "unknown", reason: `http_${redirectStatus}` }) } catch { return err(409, "实验预算结算失败，已停止新增实验请求。", "experiment_budget_blocked") }
+        return err(policy ? redirectStatus : 502, `模型服务返回重定向（HTTP ${redirectStatus}），为保护凭据已拒绝自动跳转。`, "upstream_redirect")
       }
       if (!upstream.ok || !upstream.body) {
         const text = await upstream.text().catch(() => "")

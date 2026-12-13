@@ -104,6 +104,120 @@ class TestScriptPreflight(unittest.TestCase):
             self.assertGreaterEqual(res["elapsedMs"], 1)
             self.assertEqual(_sha256_tree(inputs), before)
 
+    def test_preflight_removes_no_proxy_and_sets_pythonutf8(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            inputs, outputs = self._make_workspace(Path(td))
+            script = outputs / "env_check.py"
+            script.write_text(
+                "import os\n"
+                "assert 'NO_PROXY' not in os.environ and 'no_proxy' not in os.environ\n"
+                "assert os.environ.get('HTTP_PROXY') == 'http://127.0.0.1:0'\n"
+                "assert os.environ.get('HTTPS_PROXY') == 'http://127.0.0.1:0'\n"
+                "assert os.environ.get('PYTHONUTF8') == '1'\n"
+                "print('中文UTF8正常')\n",
+                encoding="utf-8",
+            )
+            res = preflight_script(script, outputs, inputs, sample_rows=20)
+            self.assertTrue(res["ok"], res)
+
+    def test_detect_text_encoding_incremental_64kb_and_stage_overlay_fallback(self) -> None:
+        import os
+        from unittest.mock import patch
+        from killstata_econometrics_engine.credibility_permute import _detect_text_encoding, _stage_workdir_overlay
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # 1. 超过 64KB 且第 65536 字节恰好截断一个 3 字节 UTF-8 中文字符，仍应识别为 utf-8 而非退回 latin-1
+            p = root / "big_utf8.csv"
+            prefix = b"a" * 65535 + "中".encode("utf-8") + b"\n" + b"b" * 1024
+            p.write_bytes(prefix)
+            self.assertEqual(_detect_text_encoding(p), "utf-8")
+
+            # 2. 模拟 Windows (os.name == 'nt') 或无 symlink 权限 (OSError)：_stage_workdir_overlay 回退复制不崩溃
+            src = root / "src_workdir"
+            (src / "sub").mkdir(parents=True)
+            (src / "keep.txt").write_text("ok", encoding="utf-8")
+            (src / "sub" / "target.csv").write_text("x\n1\n", encoding="utf-8")
+
+            tmp1 = root / "tmp1"
+            tmp1.mkdir()
+            with patch.object(os, "symlink", side_effect=OSError("WinError 1314")):
+                wd1 = _stage_workdir_overlay(src, tmp1, copy_target_rel=None)
+            self.assertFalse(wd1.is_symlink())
+            self.assertEqual((wd1 / "keep.txt").read_text(encoding="utf-8"), "ok")
+
+            tmp2 = root / "tmp2"
+            tmp2.mkdir()
+            with patch.object(os, "symlink", side_effect=OSError("WinError 1314")):
+                wd2 = _stage_workdir_overlay(src, tmp2, copy_target_rel=Path("sub/target.csv"))
+            self.assertEqual((wd2 / "keep.txt").read_text(encoding="utf-8"), "ok")
+            self.assertEqual((wd2 / "sub" / "target.csv").read_text(encoding="utf-8"), "x\n1\n")
+
+    def test_run_l3_mc_csv_respects_ks_meta_header_and_footer_rows(self) -> None:
+        import json
+        import subprocess
+        import sys
+        from killstata_econometrics_engine.credibility_l3 import run_l3_mc
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            inputs_d = root / "inputs"
+            outputs_d = root / "outputs"
+            work_d = root / "work"
+            (inputs_d / ".ks-meta").mkdir(parents=True)
+            outputs_d.mkdir()
+            work_d.mkdir()
+
+            # 2 行表头 + 40 行数据 + 1 行尾注，验证 run_l3_mc 绝不把表头/尾注混入自举抽样行
+            csv_path = inputs_d / "panel_meta.csv"
+            rows = ["表题：多表头样本", "x,y"]
+            for i in range(40):
+                xv = (i - 20) / 5.0
+                yv = 1.0 + 2.0 * xv + (0.05 if i % 2 == 0 else -0.05)
+                rows.append(f"{xv:.4f},{yv:.4f}")
+            rows.append("注：来源测试统计局")
+            csv_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            (inputs_d / ".ks-meta" / "panel_meta.csv.read.json").write_text(
+                json.dumps({"headerRows": 2, "footerRows": 1, "encoding": "utf-8"}),
+                encoding="utf-8",
+            )
+
+            entry = outputs_d / "est.py"
+            entry.write_text(
+                "import csv, json, math\n"
+                "from pathlib import Path\n"
+                "with open('../inputs/panel_meta.csv', 'r', encoding='utf-8', newline='') as fh:\n"
+                "    all_r = list(csv.reader(fh))\n"
+                "assert all_r[0][0] == '表题：多表头样本', all_r[0]\n"
+                "assert all_r[1] == ['x', 'y'], all_r[1]\n"
+                "assert all_r[-1][0] == '注：来源测试统计局', all_r[-1]\n"
+                "body = [(float(r[0]), float(r[1])) for r in all_r[2:-1]]\n"
+                "n = len(body)\n"
+                "mx = sum(a for a, _ in body) / n\n"
+                "my = sum(b for _, b in body) / n\n"
+                "sxx = sum((a - mx) ** 2 for a, _ in body)\n"
+                "sxy = sum((a - mx) * (b - my) for a, b in body)\n"
+                "beta = sxy / sxx\n"
+                "Path('main.json').write_text(json.dumps({'converged': True, 'nobs': n, 'coefficients': {'names': ['x'], 'estimate': [beta], 'std_error': [0.05]}}), encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            proc = subprocess.run([sys.executable, str(entry)], cwd=str(outputs_d), capture_output=True, text=True, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+
+            mc = run_l3_mc({
+                "reps": 50,
+                "mainResultPath": str(outputs_d / "main.json"),
+                "entrypointPath": str(entry),
+                "supportPaths": [],
+                "inputsDir": str(inputs_d),
+                "outputsDir": str(outputs_d),
+                "workDir": str(work_d),
+                "primaryInputPath": str(csv_path),
+            })
+            self.assertEqual(mc["mcStatus"], "passed", mc)
+            self.assertEqual(mc["convergedRate"], 1.0)
+            self.assertAlmostEqual(mc["meanEstimate"], 2.0, delta=0.1)
+
 
 if __name__ == "__main__":
     unittest.main()

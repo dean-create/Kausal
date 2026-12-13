@@ -399,8 +399,8 @@ function storedSettings(): StoredSettings {
     declarationBinding,
   }
 }
-export function getSettings(): Settings {
-  const { declarationBinding, modelName: storedDisplayName, reasoningEffort, contextWindowLimit, maxOutputTokens, ...s } = storedSettings()
+function effectiveSettingsFromStored(stored: StoredSettings): Settings {
+  const { declarationBinding, modelName: storedDisplayName, reasoningEffort, contextWindowLimit, maxOutputTokens, ...s } = stored
   // 环境覆盖是运行配置；不能继承另一model/endpoint的旧声明、显示名和默认启用。
   const p = resolveProviderById(s.provider)!
   const proto = s.protocol ?? providerDefaultProtocol(p)
@@ -419,9 +419,12 @@ export function getSettings(): Settings {
     ...(changed ? { modelInfo: unknownInfo(), imageInputEnabled: true } : {}),
   }
 }
-export function saveSettings(patch: Partial<Settings>): Settings {
+export function getSettings(): Settings {
+  return effectiveSettingsFromStored(storedSettings())
+}
+function computePatchedSettings(patch: Partial<Settings>, baseStored?: StoredSettings): StoredSettings {
   if (!object(patch)) throw new Error("设置必须是对象")
-  const { declarationBinding: previousBinding, ...cur } = storedSettings(), provider = patch.provider === undefined ? cur.provider : patch.provider
+  const { declarationBinding: previousBinding, ...cur } = baseStored ?? storedSettings(), provider = patch.provider === undefined ? cur.provider : patch.provider
   const p = typeof provider === "string" ? resolveProviderById(provider) : undefined; if (!p) throw new Error("未知厂商")
   const changedProvider = provider !== cur.provider
   const model = modelName(patch.model === undefined ? changedProvider ? p.defaultModel : cur.model : patch.model)
@@ -493,7 +496,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
     if (!isValidMaxOutputTokens(patch.maxOutputTokens)) throw new Error(`最大输出 Token 上限必须是 1–${MAX_OUTPUT_TOKENS} 的整数或 null`)
     maxOutputTokens = patch.maxOutputTokens
   }
-  writeJson("settings.json", {
+  return {
     provider,
     model,
     ...(displayName ? { modelName: displayName } : {}),
@@ -507,7 +510,10 @@ export function saveSettings(patch: Partial<Settings>): Settings {
     modelInfo,
     imageInputEnabled,
     declarationBinding,
-  }, 0o600)
+  }
+}
+export function saveSettings(patch: Partial<Settings>): Settings {
+  writeJson("settings.json", computePatchedSettings(patch), 0o600)
   return getSettings()
 }
 
@@ -852,8 +858,8 @@ export function deleteApiKey(providerId: string) {
   removeStoredApiKey(providerId)
 }
 
-export function resolveUpstreamConfig() {
-  const s = getSettings(); const p = resolveProviderById(s.provider)!
+function resolveUpstreamFromSettings(s: Settings) {
+  const p = resolveProviderById(s.provider)!
   const proto = s.protocol ?? providerDefaultProtocol(p)
   const regionBase = providerBaseURL(p, proto, s.region)
   const baseURL = s.baseURL ?? regionBase
@@ -869,9 +875,23 @@ export function resolveUpstreamConfig() {
     images: image === undefined ? s.imageInputEnabled : image === "1" || image === "true" }
 }
 
+export function resolveUpstreamConfig() {
+  return resolveUpstreamFromSettings(getSettings())
+}
+
 export function resolveUpstream() {
   const u = resolveUpstreamConfig()
   return { provider: u.provider, settings: u.settings, baseURL: u.baseURL, apiKey: apiKeyFor(u.provider).key,
+    contextWindow: u.contextWindow, images: u.images }
+}
+
+export type ThreadStoredSettings = StoredSettings
+
+/** 校验并解析单线程模型切换补丁，绝不写入或覆写全局 settings.json；支持基于该线程已有覆写叠加局部补丁。 */
+export function resolveThreadSettingsPatch(patch: Partial<Settings>, baseStored?: ThreadStoredSettings) {
+  const stored = computePatchedSettings(patch, baseStored)
+  const u = resolveUpstreamFromSettings(effectiveSettingsFromStored(stored))
+  return { provider: u.provider, settings: u.settings, stored, baseURL: u.baseURL, apiKey: apiKeyFor(u.provider).key,
     contextWindow: u.contextWindow, images: u.images }
 }
 

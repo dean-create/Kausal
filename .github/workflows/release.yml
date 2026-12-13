@@ -62,16 +62,35 @@ jobs:
               if (Test-Path $candidate) { $vcvars = $candidate }
             }
           }
+          $objDir = Join-Path (Resolve-Path ".cache/win-staging/stub").Path "obj"
+          New-Item -ItemType Directory -Force -Path $objDir | Out-Null
+          $pkg = Get-Content "packages/launcher/package.json" -Raw | ConvertFrom-Json
+          $verMatch = [regex]::Match("$($pkg.version)".Trim(), '^(\d+)\.(\d+)\.(\d+)')
+          $vMaj = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { "0" }
+          $vMin = if ($verMatch.Success) { $verMatch.Groups[2].Value } else { "2" }
+          $vPat = if ($verMatch.Success) { $verMatch.Groups[3].Value } else { "9" }
+          @(
+            "#define KAUSAL_VER_MAJOR $vMaj"
+            "#define KAUSAL_VER_MINOR $vMin"
+            "#define KAUSAL_VER_PATCH $vPat"
+            "#define KAUSAL_VER_STR `"$vMaj.$vMin.$vPat.0`""
+          ) | Set-Content -Path (Join-Path $objDir "kausal_version.h") -Encoding ASCII
           if ($vcvars) {
             Write-Host "Compiling Kausal.exe stub with MSVC cl.exe (/MT static CRT, x64)"
-            $objDir = Join-Path (Resolve-Path ".cache/win-staging/stub").Path "obj"
-            New-Item -ItemType Directory -Force -Path $objDir | Out-Null
             $objOut = Join-Path $objDir "kausal_stub.obj"
+            $resOut = Join-Path $objDir "kausal_stub.res"
             $buildCmd = Join-Path $objDir "build_stub.cmd"
             @(
               "@echo off"
               "call `"$vcvars`""
               "if errorlevel 1 exit /b 1"
+              "where rc >nul 2>nul"
+              "if errorlevel 1 goto :compile_no_res"
+              "rc /nologo /DKAUSAL_GENERATED_VERSION /i `"$objDir`" /i scripts\windows /fo `"$resOut`" scripts\windows\kausal_stub.rc"
+              "if errorlevel 1 exit /b 1"
+              "cl /nologo /O2 /MT /W4 /WX scripts\windows\kausal_stub.c `"$resOut`" /Fo`"$objOut`" /Fe`"$stubOut`" shell32.lib"
+              "exit /b %errorlevel%"
+              ":compile_no_res"
               "cl /nologo /O2 /MT /W4 /WX scripts\windows\kausal_stub.c /Fo`"$objOut`" /Fe`"$stubOut`" shell32.lib"
             ) | Set-Content -Path $buildCmd -Encoding ASCII
             & cmd.exe /d /s /c $buildCmd
@@ -79,7 +98,17 @@ jobs:
             $gcc = Get-Command gcc -ErrorAction SilentlyContinue
             if (-not $gcc) { throw "Neither Visual Studio MSVC (vcvars64.bat) nor gcc found on windows-latest" }
             Write-Host "Compiling Kausal.exe stub with MinGW gcc (-m64 -static -static-libgcc)"
-            & $gcc.Source -O2 -Wall -Wextra -Werror -m64 -static -static-libgcc -s "scripts/windows/kausal_stub.c" -lshell32 -o $stubOut
+            $resOut = Join-Path $objDir "kausal_stub.res.o"
+            $windres = Get-Command windres -ErrorAction SilentlyContinue
+            $gccArgs = @("-O2", "-Wall", "-Wextra", "-Werror", "-m64", "-static", "-static-libgcc", "-s", "scripts/windows/kausal_stub.c")
+            if ($windres) {
+              Write-Host "Compiling scripts/windows/kausal_stub.rc with MinGW windres"
+              & $windres.Source -DKAUSAL_GENERATED_VERSION -I $objDir -I "scripts/windows" "scripts/windows/kausal_stub.rc" -O coff -o $resOut
+              if ($LASTEXITCODE -ne 0) { throw "Failed to compile scripts/windows/kausal_stub.rc with windres" }
+              $gccArgs += $resOut
+            }
+            $gccArgs += @("-lshell32", "-o", $stubOut)
+            & $gcc.Source @gccArgs
           }
           if ($LASTEXITCODE -ne 0) { throw "Failed to compile scripts/windows/kausal_stub.c" }
           $stubSize = (Get-Item $stubOut).Length
@@ -251,6 +280,18 @@ jobs:
 
           bun --no-env-file scripts/release.ts verify $installTestDir | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "verifyRelease failed on installed directory" }
+
+          # Simulate a stale asset from an older version and verify silent in-place upgrade cleans it
+          $staleDir = Join-Path $installTestDir "apps\web\dist\assets"
+          New-Item -ItemType Directory -Force -Path $staleDir | Out-Null
+          $staleAsset = Join-Path $staleDir "old-stale-upgrade-test.js"
+          Set-Content -Path $staleAsset -Value "// simulated stale asset from previous Kausal version"
+          $upgradeProc = Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$installTestDir`"" -Wait -PassThru
+          if ($upgradeProc.ExitCode -ne 0) { throw "Kausal-Setup-x64.exe silent in-place upgrade failed with exit code $($upgradeProc.ExitCode)" }
+          if (Test-Path $staleAsset) { throw "Stale asset survived in-place upgrade: $staleAsset" }
+          bun --no-env-file scripts/release.ts verify $installTestDir | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "verifyRelease failed after in-place upgrade" }
+          Write-Host "In-place upgrade smoke test verified (stale asset removed, verifyRelease passed)"
 
           $uninstaller = Join-Path $installTestDir "unins000.exe"
           if (-not (Test-Path $uninstaller)) { throw "Uninstaller unins000.exe not found" }

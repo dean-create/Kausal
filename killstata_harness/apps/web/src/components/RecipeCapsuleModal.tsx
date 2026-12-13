@@ -30,6 +30,7 @@ export type RecipeCapsuleModalProps = {
   open: boolean
   mode: "export" | "import"
   deliveryId?: string
+  defaultTitle?: string
   availableColumns?: string[]
   initialRecipe?: RecipeCapsuleData | null
   onExport?: (title: string) => Promise<void>
@@ -141,6 +142,7 @@ export function parseRecipeFileText(
 
 function RecipeCapsuleDialog({
   mode,
+  defaultTitle,
   availableColumns,
   initialRecipe = null,
   onExport,
@@ -148,7 +150,7 @@ function RecipeCapsuleDialog({
   onFillPrompt,
   onClose,
 }: Omit<RecipeCapsuleModalProps, "open">) {
-  const [title, setTitle] = useState(initialRecipe?.title ?? "")
+  const [title, setTitle] = useState(initialRecipe?.title ?? defaultTitle ?? "")
   const [recipe, setRecipe] = useState<RecipeCapsuleData | null>(initialRecipe)
   const [mapping, setMapping] = useState<RecipeSlotMapping>(EMPTY_MAPPING)
   const [busy, setBusy] = useState(false)
@@ -260,7 +262,7 @@ function RecipeCapsuleDialog({
             }}
             className="mt-3 space-y-3"
           >
-            <p className="text-xs text-mute">导出的 `.kausal-recipe.json` 不含原始数据与本地路径。</p>
+            <p className="text-xs text-mute">导出的研究配方不含原始数据与本机路径。</p>
             <label htmlFor={titleId} className="block text-[13px] font-medium text-soft">
               配方标题
               <input

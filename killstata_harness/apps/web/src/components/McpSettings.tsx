@@ -86,8 +86,19 @@ export function McpSettings() {
         setAddMenuOpen(false)
       }
     }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault()
+        e.stopPropagation()
+        setAddMenuOpen(false)
+      }
+    }
     document.addEventListener("mousedown", onDown)
-    return () => document.removeEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey, true)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("keydown", onKey, true)
+    }
   }, [addMenuOpen])
 
   const openCreateForm = () => {
@@ -386,7 +397,7 @@ export function McpSettings() {
       ) : null}
 
       {error ? (
-        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
           {error}
         </p>
       ) : null}
@@ -444,7 +455,7 @@ export function McpSettings() {
                           <span>{st.label}</span>
                         </span>
                         {server.status === "failed" && server.statusError ? (
-                          <span title={server.statusError} className="mt-1 block truncate text-[12px] text-red-600 dark:text-red-400">
+                          <span title={server.statusError} className="mt-1 block truncate text-[12px] text-danger">
                             {server.statusError}
                           </span>
                         ) : null}
@@ -473,7 +484,7 @@ export function McpSettings() {
                     <button type="button" disabled={readOnly} aria-label={tr(lang, `编辑 ${server.name}`, `Edit ${server.name}`)} onClick={() => openEditForm(server)} className="rounded-lg p-1.5 text-mute hover:bg-hover hover:text-ink disabled:opacity-45">
                       <Pencil size={14} aria-hidden />
                     </button>
-                    <button type="button" disabled={readOnly || busyKey === `delete:${server.id}`} aria-label={tr(lang, `删除 ${server.name}`, `Delete ${server.name}`)} onClick={() => void handleDelete(server)} className="rounded-lg p-1.5 text-mute hover:bg-hover hover:text-red-600 disabled:opacity-45 dark:hover:text-red-400">
+                    <button type="button" disabled={readOnly || busyKey === `delete:${server.id}`} aria-label={tr(lang, `删除 ${server.name}`, `Delete ${server.name}`)} onClick={() => void handleDelete(server)} className="rounded-lg p-1.5 text-mute hover:bg-hover hover:text-danger disabled:opacity-45">
                       <Trash2 size={14} aria-hidden />
                     </button>
                   </div>
@@ -492,25 +503,50 @@ export function McpSettings() {
         )}
       </div>
 
-      {McpServerForm({
-        open: formOpen, lang, editingServer, busy: busyKey === "save-form", conflict,
-        name, onNameChange: setName, transport, onTransportChange: setTransport,
-        approvalMode, onApprovalModeChange: setApprovalMode,
-        command, onCommandChange: setCommand, argsText, onArgsTextChange: setArgsText,
-        envRows, onEnvRowsChange: setEnvRows, url, onUrlChange: setUrl,
-        bearerToken, onBearerTokenChange: setBearerToken, headerRows, onHeaderRowsChange: setHeaderRows,
-        onSubmit: (e) => void handleSaveForm(e),
-        onClose: () => setFormOpen(false),
-        onRefreshConflict: () => { setConflict(false); setError(""); setFormOpen(false); setReloadSeq((n) => n + 1) },
-      })}
+      {formOpen ? (
+        <McpServerForm
+          open={formOpen}
+          lang={lang}
+          editingServer={editingServer}
+          busy={busyKey === "save-form"}
+          conflict={conflict}
+          name={name}
+          onNameChange={setName}
+          transport={transport}
+          onTransportChange={setTransport}
+          approvalMode={approvalMode}
+          onApprovalModeChange={setApprovalMode}
+          command={command}
+          onCommandChange={setCommand}
+          argsText={argsText}
+          onArgsTextChange={setArgsText}
+          envRows={envRows}
+          onEnvRowsChange={setEnvRows}
+          url={url}
+          onUrlChange={setUrl}
+          bearerToken={bearerToken}
+          onBearerTokenChange={setBearerToken}
+          headerRows={headerRows}
+          onHeaderRowsChange={setHeaderRows}
+          onSubmit={(e) => void handleSaveForm(e)}
+          onClose={() => setFormOpen(false)}
+          onRefreshConflict={() => { setConflict(false); setError(""); setFormOpen(false); setReloadSeq((n) => n + 1) }}
+        />
+      ) : null}
 
-      {McpJsonImport({
-        open: jsonModalOpen, lang, busy: busyKey === "import-json", conflict,
-        jsonText, onJsonTextChange: setJsonText,
-        onSubmit: (e) => void handleImportJson(e),
-        onClose: () => setJsonModalOpen(false),
-        onRefreshConflict: () => { setConflict(false); setError(""); setJsonModalOpen(false); setReloadSeq((n) => n + 1) },
-      })}
+      {jsonModalOpen ? (
+        <McpJsonImport
+          open={jsonModalOpen}
+          lang={lang}
+          busy={busyKey === "import-json"}
+          conflict={conflict}
+          jsonText={jsonText}
+          onJsonTextChange={setJsonText}
+          onSubmit={(e) => void handleImportJson(e)}
+          onClose={() => setJsonModalOpen(false)}
+          onRefreshConflict={() => { setConflict(false); setError(""); setJsonModalOpen(false); setReloadSeq((n) => n + 1) }}
+        />
+      ) : null}
     </div>
   )
 }

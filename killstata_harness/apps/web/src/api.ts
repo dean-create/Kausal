@@ -393,7 +393,15 @@ export const api = {
   bundleUrl: (id: string, d: string) => `${ws(id)}/deliveries/${d}/bundle`,
   stataDoUrl: (wsId: string, deliveryId: string) => `${ws(encodeURIComponent(wsId))}/deliveries/${encodeURIComponent(deliveryId)}/stata.do`,
   runSpecCurve: (workspaceId: string, body: SpecCurveRequest, signal?: AbortSignal) => req<SpecCurveResult>(`${ws(encodeURIComponent(workspaceId))}/spec-curve`, { method: "POST", body: JSON.stringify(body), signal }),
-  latestSpecCurve: (workspaceId: string, signal?: AbortSignal) => req<SpecCurveResult | null>(`${ws(encodeURIComponent(workspaceId))}/spec-curve/latest`, { signal }),
+  latestSpecCurve: async (workspaceId: string, signal?: AbortSignal): Promise<SpecCurveResult | null> => {
+    try {
+      return await req<SpecCurveResult | null>(`${ws(encodeURIComponent(workspaceId))}/spec-curve/latest`, { signal })
+    } catch (err) {
+      const e = err as ApiError
+      if (e?.status === 404 || e?.code === "spec_curve_not_found") return null
+      throw err
+    }
+  },
   dataEditorAudit: (workspaceId: string, deliveryId: string, signal?: AbortSignal) => req<DataEditorAuditReport>(`${ws(encodeURIComponent(workspaceId))}/deliveries/${encodeURIComponent(deliveryId)}/data-editor-audit`, { signal }),
   reviewHtmlUrl: (workspaceId: string, deliveryId: string) => `${ws(encodeURIComponent(workspaceId))}/deliveries/${encodeURIComponent(deliveryId)}/review.html`,
   outputUrl: (id: string, p: string, inline = false) => `${ws(id)}/files/outputs/${encodeURIComponent(p)}${inline ? "?inline=1" : ""}`,
@@ -408,6 +416,7 @@ export const api = {
     let closed = false
     let paused = false
     let needsResume = false
+    let lastEventId: string | undefined
     let lastSeq: number | undefined
     let reconnectAttempt = 0
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -463,7 +472,11 @@ export const api = {
     }
     const connect = () => {
       if (closed || paused) return
-      const eventsUrl = lastSeq !== undefined ? `${ws(id)}/events?since=${encodeURIComponent(String(lastSeq))}` : `${ws(id)}/events`
+      const eventsUrl = lastEventId
+        ? `${ws(id)}/events?last=${encodeURIComponent(lastEventId)}`
+        : lastSeq !== undefined
+          ? `${ws(id)}/events?since=${encodeURIComponent(String(lastSeq))}`
+          : `${ws(id)}/events`
       const cur = new EventSource(eventsUrl)
       es = cur
       startedAt = Date.now()
@@ -480,8 +493,16 @@ export const api = {
       cur.onmessage = (m) => {
         if (closed || paused || es !== cur) return
         const ev = JSON.parse(m.data) as GatewayEvent
-        if (typeof ev?.seq === "number" && Number.isFinite(ev.seq)) {
-          lastSeq = lastSeq === undefined ? ev.seq : Math.max(lastSeq, ev.seq)
+        if (ev?.type === "resync") {
+          lastEventId = undefined
+          lastSeq = undefined
+        } else {
+          if (typeof m.lastEventId === "string" && m.lastEventId.trim()) {
+            lastEventId = m.lastEventId.trim()
+          }
+          if (typeof ev?.seq === "number" && Number.isFinite(ev.seq)) {
+            lastSeq = lastSeq === undefined ? ev.seq : Math.max(lastSeq, ev.seq)
+          }
         }
         on(ev)
       }

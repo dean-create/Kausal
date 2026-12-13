@@ -42,15 +42,25 @@ from killstata_econometrics_engine.research import (
     wild_cluster_bootstrap,
 )
 
-# 1) 样本流与聚类数核查
+# 1) 样本流与聚类数核查（遵循 SampleFlow v1 协议）
 n_raw = int(len(df))
 d_clean = df.dropna(subset=["y", "x", "c1", "entity", "year"]).copy()
 n_clusters = int(d_clean["entity"].nunique())
 sample_flow = {
-    "n_raw": n_raw,
-    "n_clean": int(len(d_clean)),
-    "drop_rate": round(1.0 - len(d_clean) / max(n_raw, 1), 4),
-    "n_clusters": n_clusters,
+    "schema": "sample_flow",
+    "version": 1,
+    "name": "referee_audit",
+    "startRows": n_raw,
+    "finalRows": int(len(d_clean)),
+    "steps": [
+        {
+            "reason": "删除关键变量缺失观测",
+            "kind": "missing_handling",
+            "before": n_raw,
+            "after": int(len(d_clean)),
+            "dropped": n_raw - int(len(d_clean)),
+        }
+    ],
 }
 with open("sample_flow.json", "w", encoding="utf-8") as f:
     json.dump(sample_flow, f, ensure_ascii=False, indent=2)

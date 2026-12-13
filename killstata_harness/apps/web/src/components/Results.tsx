@@ -31,6 +31,20 @@ export const fmt = (v: number | null, digits = 3) => {
 const fmtP = (p: number | null) => (p === null || !Number.isFinite(p) ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3))
 const fmtPLabel = (p: number | null) => (p === null || !Number.isFinite(p) ? "p —" : p < 0.001 ? "p <0.001" : `p = ${p.toFixed(3)}`)
 const cleanTermName = (name: string) => name.length >= 2 && name.startsWith('"') && name.endsWith('"') ? name.slice(1, -1) : name
+const INTERCEPT_TERM_RE = /^(?:intercept|\(intercept\)|const|_cons|截距)$/i
+export const isInterceptTerm = (name: string) => INTERCEPT_TERM_RE.test(cleanTermName(name).trim())
+export function extractSpecCurveDefaults(model: SavedResult) {
+  const y = model.summary.dependent ?? undefined
+  const nonIntercept = [...new Set(model.summary.terms.map((t) => cleanTermName(t.name).trim()).filter((n) => Boolean(n) && !isInterceptTerm(n)))]
+  const treatment = nonIntercept[0]
+  return {
+    y,
+    treatment,
+    controls: nonIntercept.slice(1).filter((c) => c !== y && c !== treatment),
+    fixedEffects: model.summary.fixedEffects,
+    clusterVar: model.summary.clusters.variables[0] ?? null,
+  }
+}
 const title = (r: SavedResult) => r.summary.label || r.path.split("/").pop()!.replace(/\.json$/i, "")
 const clusterText = (r: SavedResult) => {
   const c = r.summary.clusters
@@ -319,6 +333,7 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
   const storeDeliveries = useStore((s) => s.deliveries)
   const [localCompare, setLocalCompare] = useState<string[]>([])
   const [view, setView] = useState<"table" | "plot">(defaultView)
+  const [studioOpen, setStudioOpen] = useState(false)
   const [specCurveOpen, setSpecCurveOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [copiedWord, setCopiedWord] = useState(false)
@@ -338,7 +353,29 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
     [isStatic, resultsProp, storeAll, threadId],
   )
   const compare = isStatic ? localCompare : storeCompare
-  if (!related.length) return <p className="px-1 py-2 text-[13px] leading-relaxed text-mute">模型保存结果后，会在这里以三线表和系数图呈现。</p>
+  if (!related.length) {
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-2">
+          <p className="text-[13px] leading-relaxed text-mute">模型保存结果后，会在这里以三线表和系数图呈现。</p>
+          {!isStatic && workspaceId ? (
+            <button
+              type="button"
+              aria-expanded={specCurveOpen}
+              onClick={() => setSpecCurveOpen((v) => !v)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-soft hover:bg-hover hover:text-ink"
+            >
+              <SlidersHorizontal size={11} aria-hidden />
+              <span>规格曲线</span>
+            </button>
+          ) : null}
+        </div>
+        {specCurveOpen && !isStatic && workspaceId ? (
+          <SpecCurvePanel workspaceId={workspaceId} staticView={false} />
+        ) : null}
+      </div>
+    )
+  }
   const picked = related.filter((r) => compare.includes(r.id))
   const selected = picked.length ? picked : related.slice(-1)
   const arFResults = selected.filter((r) => r.summary.arF)
@@ -351,19 +388,12 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
   const singleDelivery = single ? findDeliveryForResult(allDeliveries, single) : undefined
   const activeDelivery = singleDelivery ?? cols.map((c) => findDeliveryForResult(allDeliveries, c)).find(Boolean)
   const primaryModel = single ?? cols[0]
-  const specDefaults = primaryModel
-    ? {
-        y: primaryModel.summary.dependent ?? undefined,
-        treatment: primaryModel.summary.terms[0] ? cleanTermName(primaryModel.summary.terms[0].name) : undefined,
-        controls: primaryModel.summary.terms.slice(1).map((t) => cleanTermName(t.name)),
-        fixedEffects: primaryModel.summary.fixedEffects,
-        clusterVar: primaryModel.summary.clusters.variables[0] ?? null,
-      }
-    : undefined
+  const specDefaults = primaryModel ? extractSpecCurveDefaults(primaryModel) : undefined
   const singleHasProvenance = singleDelivery?.reproduction?.status === "reproduced" && (singleDelivery.provenance === "managed" || singleDelivery.provenance === "script_reproduced")
   const allPlotTerms = single ? extractPlottableTerms(single.summary.terms) : []
   const plotTerms = allPlotTerms.slice(0, 8)
   const showPlot = isSingle && view === "plot" && plotTerms.length > 0
+  const showStudio = showPlot && studioOpen
 
   const toggleId = (id: string) => {
     if (isStatic) setLocalCompare((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -469,16 +499,38 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
                   </button>
                 </>
               ) : null}
+              {showPlot ? (
+                <button
+                  type="button"
+                  aria-expanded={showStudio}
+                  onClick={() => setStudioOpen((v) => !v)}
+                  className="inline-flex items-center rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-soft hover:bg-hover hover:text-ink"
+                >
+                  {showStudio ? "收起精修" : "精修样式"}
+                </button>
+              ) : null}
               {single && plotTerms.length ? (
                 <div className="inline-flex shrink-0 rounded-md border border-line bg-sunk p-0.5 text-[11px]">
-                  <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")} className={`rounded px-1.5 py-0.5 ${view === "table" ? "bg-card font-medium text-ink shadow-card" : "text-mute hover:text-ink"}`}>表</button>
+                  <button type="button" aria-pressed={view === "table"} onClick={() => { setView("table"); setStudioOpen(false) }} className={`rounded px-1.5 py-0.5 ${view === "table" ? "bg-card font-medium text-ink shadow-card" : "text-mute hover:text-ink"}`}>表</button>
                   <button type="button" aria-pressed={view === "plot"} onClick={() => setView("plot")} className={`rounded px-1.5 py-0.5 ${view === "plot" ? "bg-card font-medium text-ink shadow-card" : "text-mute hover:text-ink"}`}>图</button>
                 </div>
               ) : null}
             </div>
           </div>
           {showPlot ? (
-            <CoefPlot terms={plotTerms} label={title(single!)} totalPlottable={allPlotTerms.length} />
+            showStudio ? (
+              <Suspense fallback={<p className="text-xs text-mute">正在加载图表精修室…</p>}>
+                <PlotStudio
+                  key={single!.id}
+                  points={toPlotPoints(allPlotTerms)}
+                  initialTitle={title(single!)}
+                  onExportPdf={workspaceId && !isStatic ? (payload) => studioApi.exportPlotPdf(workspaceId, payload) : undefined}
+                  onClose={() => setStudioOpen(false)}
+                />
+              </Suspense>
+            ) : (
+              <CoefPlot terms={plotTerms} label={title(single!)} totalPlottable={allPlotTerms.length} />
+            )
           ) : (
             <div className="thin-scroll overflow-x-auto">
               <table className="ks-three-line">

@@ -1,6 +1,7 @@
 """L2/L3 输入定位、重采样写回、大表 DuckDB 行打乱与临时沙箱 overlay 准备（纯标准库顶层导入）。"""
 from __future__ import annotations
 
+import codecs
 from contextlib import suppress
 import csv
 import json
@@ -13,13 +14,10 @@ import tempfile
 from typing import Any
 
 _DATA_EXTS = {".csv", ".tsv", ".xlsx", ".xls", ".parquet", ".pq", ".dta", ".sav", ".zsav"}
-MAX_L2_INMEMORY_BYTES = 64 * 1024 * 1024
-MAX_L2_DUCKDB_BYTES = 500 * 1024 * 1024
+MAX_L2_INMEMORY_BYTES, MAX_L2_DUCKDB_BYTES = 64 * 1024 * 1024, 500 * 1024 * 1024
 _L2_DUCKDB_STREAM_THRESHOLD_BYTES = 20 * 1024 * 1024
 _DUCKDB_SHUFFLE_EXTS = frozenset({".csv", ".tsv", ".parquet", ".pq", ".dta"})
-_KS_COPY_IGNORE = shutil.ignore_patterns(
-    ".ks-managed", ".ks-reports", ".ks-verifications", ".ks-cache", ".ks-table-cache"
-)
+_KS_COPY_IGNORE = shutil.ignore_patterns(".ks-managed", ".ks-reports", ".ks-verifications", ".ks-cache", ".ks-table-cache")
 
 
 def _locate_primary_input(
@@ -77,7 +75,6 @@ def _locate_primary_input(
         pass
     return candidates[0]
 
-
 def _read_temp_meta(target: Path) -> dict[str, Any] | None:
     meta_path = target.parent / ".ks-meta" / f"{target.name}.read.json"
     if not meta_path.is_file():
@@ -121,18 +118,19 @@ def _excel_layout_from_meta(target: Path) -> tuple[str, int, int | None, int]:
 
 
 def _detect_text_encoding(path: Path) -> str:
-    raw = path.read_bytes()
+    with open(path, "rb") as fh:
+        chunk = fh.read(65537)
+    is_eof, raw = len(chunk) <= 65536, chunk[:65536]
     if raw.startswith(b"\xef\xbb\xbf"):
         return "utf-8-sig"
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         return "utf-16"
     for enc in ("utf-8", "gbk", "gb18030", "big5"):
         with suppress(UnicodeDecodeError):
-            raw.decode(enc, errors="strict")
+            codecs.getincrementaldecoder(enc)(errors="strict").decode(raw, final=is_eof)
             return enc
     with suppress(Exception):
         from charset_normalizer import from_bytes
-
         best = from_bytes(raw).best()
         if best is not None and best.encoding:
             return best.encoding
@@ -254,7 +252,6 @@ def _write_table_like(df: Any, dest: Path) -> None:
         _sync_temp_read_meta(dest)
     elif ext == ".xlsx":
         import pandas as pd
-
         chosen_sheet, header_rows, name_row, footer_rows = _excel_layout_from_meta(dest)
         writer_kwargs: dict[str, Any] = {"engine": "openpyxl", "mode": "w"}
         if dest.exists() and dest.stat().st_size > 0:
@@ -276,14 +273,12 @@ def _write_table_like(df: Any, dest: Path) -> None:
     elif ext == ".dta":
         try:
             import pyreadstat
-
             pyreadstat.write_dta(df, str(dest))
         except Exception:
             df.to_stata(dest, write_index=False, version=118)
         _sync_temp_read_meta(dest, encoding="utf-8")
     elif ext in (".sav", ".zsav"):
         import pyreadstat
-
         pyreadstat.write_sav(df, str(dest), compress=(ext == ".zsav"))
         _sync_temp_read_meta(dest, encoding="utf-8")
     else:
@@ -334,10 +329,8 @@ def _duckdb_sql_str(value: str) -> str:
         raise ValueError("SQL string argument contains NUL byte")
     return "'" + value.replace("'", "''") + "'"
 
-
 def _open_duckdb_shuffle_conn(temp_dir: str | Path) -> Any:
     import duckdb
-
     con = duckdb.connect(":memory:")
     con.execute("SET memory_limit = '512MB'")
     con.execute("SET threads = 1")
@@ -530,10 +523,18 @@ def _permute_input_inplace(target: Path, seed: int = 20261201, *, force_duckdb: 
     _write_table_like(df.iloc[indices].reset_index(drop=True), target)
 
 
+def _link_or_copy(src: Path, dst: Path) -> None:
+    if os.name != "nt":
+        with suppress(OSError):
+            os.symlink(src, dst, target_is_directory=src.is_dir())
+            return
+    shutil.copytree(src, dst, symlinks=False, ignore=_KS_COPY_IGNORE) if src.is_dir() else shutil.copy2(src, dst)
+
+
 def _stage_workdir_overlay(source_dir: Path, temp_root: Path, copy_target_rel: Path | None = None) -> Path:
     temp_workdir = temp_root / "workdir"
     if copy_target_rel is None:
-        os.symlink(source_dir, temp_workdir, target_is_directory=True)
+        _link_or_copy(source_dir, temp_workdir)
         return temp_workdir
     temp_workdir.mkdir(parents=True, exist_ok=True)
     parts = copy_target_rel.parts
@@ -544,7 +545,7 @@ def _stage_workdir_overlay(source_dir: Path, temp_root: Path, copy_target_rel: P
                 continue
             dst_entry = dst_cur / entry.name
             if not dst_entry.exists() and not dst_entry.is_symlink():
-                os.symlink(entry, dst_entry, target_is_directory=entry.is_dir())
+                _link_or_copy(entry, dst_entry)
         src_next, dst_next = src_cur / part, dst_cur / part
         if idx < len(parts) - 1:
             dst_next.mkdir(parents=True, exist_ok=True)
@@ -575,7 +576,6 @@ def _copy_inputs_and_code(
 
     shutil.copytree(inputs_dir, temp_inputs, symlinks=False, ignore=_KS_COPY_IGNORE, copy_function=_copy_or_link)
     from .credibility_checks import _chmod_writable_tree
-
     _chmod_writable_tree(temp_inputs)
     if source_dir is not None and source_dir.is_dir():
         _stage_workdir_overlay(source_dir, temp_root, copy_target_rel=workdir_copy_rel)

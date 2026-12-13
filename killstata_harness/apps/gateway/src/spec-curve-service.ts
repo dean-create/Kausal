@@ -6,9 +6,10 @@ import type { SpecCurveRequest, SpecCurveResult, SpecCurveSubsampleRule } from "
 import { sanitizedPythonEnv } from "./codex-home"
 import { paths } from "./config"
 import { atomicWriteFileSync, buildPythonSubprocessEnv } from "./lib/file-safety"
+import { LocalFileError, resolveSafeSourceFile } from "./local-files"
 import { getSharedReadonlyPythonPool, type ReadonlyWorkerOp } from "./readonly-python-pool"
 import { redact } from "./redact"
-import type { WorkspacePaths } from "./workspaces"
+import { readWorkspaceSourceDir, type WorkspacePaths } from "./workspaces"
 
 const ALLOWED_SUBSAMPLE_OPS = new Set<SpecCurveSubsampleRule["op"]>(["==", "!=", ">", ">=", "<", "<=", "in", "notin"])
 const ALLOWED_ESTIMATORS = new Set<"feols" | "ols">(["feols", "ols"])
@@ -36,35 +37,49 @@ function assertCleanToken(val: unknown, field: string, maxLen = 128): string {
   return trimmed
 }
 
-/** 校验 inputName 必须位于 workspace/inputs 内的常规只读文件，拒绝穿越与符号链接。 */
+/** 校验 inputName 必须位于 workspace/inputs 或绑定 sourceDir 内的常规只读文件，拒绝穿越与符号链接。 */
 export function resolveReadonlyInput(w: WorkspacePaths, inputName: unknown): { inputName: string; fullPath: string } {
   const name = assertCleanToken(inputName, "inputName", 200)
-  if (name.startsWith(".") || name.includes("/") || name.includes("\\") || name.includes("..")) {
+  if (name.startsWith(".") || name.startsWith("/") || name.includes("\\") || name.includes("..") || /^[A-Za-z]:/.test(name)) {
+    throw new SpecCurveError("spec_curve_invalid", "inputName 必须是安全相对路径，禁止路径穿越。")
+  }
+  const singleSegment = !name.includes("/")
+  if (singleSegment && existsSync(w.inputs)) {
+    const root = realpathSync(w.inputs)
+    const full = path.resolve(root, name)
+    if (!full.startsWith(root + path.sep)) {
+      throw new SpecCurveError("spec_curve_invalid", "inputName 超出输入目录范围。")
+    }
+    if (existsSync(full)) {
+      let cursor = full
+      while (cursor !== root) {
+        if (lstatSync(cursor).isSymbolicLink()) {
+          throw new SpecCurveError("spec_curve_invalid", "输入文件不允许为符号链接。")
+        }
+        cursor = path.dirname(cursor)
+      }
+      if (!lstatSync(full).isFile()) {
+        throw new SpecCurveError("spec_curve_input_missing", `输入路径不是普通文件：${name}`)
+      }
+      return { inputName: name, fullPath: full }
+    }
+  }
+  const sourceDir = readWorkspaceSourceDir(w)
+  if (sourceDir) {
+    try {
+      const resolved = resolveSafeSourceFile(sourceDir, name, { extraDenied: [paths.harnessRoot] })
+      return { inputName: resolved.rel, fullPath: resolved.full }
+    } catch (err) {
+      if (err instanceof LocalFileError) {
+        throw new SpecCurveError(err.status === 404 ? "spec_curve_input_missing" : "spec_curve_invalid", err.message)
+      }
+      throw err
+    }
+  }
+  if (!singleSegment) {
     throw new SpecCurveError("spec_curve_invalid", "inputName 必须是 inputs/ 下的安全文件名，禁止路径穿越。")
   }
-  if (!existsSync(w.inputs)) {
-    throw new SpecCurveError("spec_curve_input_missing", `输入文件不存在：${name}`)
-  }
-  const root = realpathSync(w.inputs)
-  const full = path.resolve(root, name)
-  if (!full.startsWith(root + path.sep)) {
-    throw new SpecCurveError("spec_curve_invalid", "inputName 超出输入目录范围。")
-  }
-  if (!existsSync(full)) {
-    throw new SpecCurveError("spec_curve_input_missing", `输入文件不存在：${name}`)
-  }
-  let cursor = full
-  while (cursor !== root) {
-    if (lstatSync(cursor).isSymbolicLink()) {
-      throw new SpecCurveError("spec_curve_invalid", "输入文件不允许为符号链接。")
-    }
-    cursor = path.dirname(cursor)
-  }
-  const st = lstatSync(full)
-  if (!st.isFile()) {
-    throw new SpecCurveError("spec_curve_input_missing", `输入路径不是普通文件：${name}`)
-  }
-  return { inputName: name, fullPath: full }
+  throw new SpecCurveError("spec_curve_input_missing", `输入文件不存在：${name}`)
 }
 
 function validateSubsampleRule(item: unknown, idx: number): SpecCurveSubsampleRule | null {

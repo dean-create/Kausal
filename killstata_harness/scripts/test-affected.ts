@@ -6,6 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { pythonBin } from "../apps/gateway/src/env"
 
 export type DependencyGraph = {
   files: Set<string>
@@ -279,6 +280,22 @@ function parseCliArgs(argv: string[]) {
   return { files, run: run && !dryRun, dryRun, asJson }
 }
 
+export function resolveAffectedPythonBin(harnessRoot: string): string {
+  const managed = pythonBin()
+  if (existsSync(managed)) return managed
+  const venvPy = path.join(harnessRoot, "engine", ".venv", process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python")
+  if (existsSync(venvPy)) return venvPy
+  return "python3"
+}
+
+export function buildAffectedPythonEnv(harnessRoot: string, baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const engineSrc = path.join(harnessRoot, "engine/src")
+  return {
+    ...baseEnv,
+    PYTHONPATH: baseEnv.PYTHONPATH ? `${engineSrc}${path.delimiter}${baseEnv.PYTHONPATH}` : engineSrc,
+  }
+}
+
 function runAffected(result: AffectedTestsResult, harnessRoot: string): number {
   let exitCode = 0
   if (result.tsTests.length > 0) {
@@ -289,10 +306,10 @@ function runAffected(result: AffectedTestsResult, harnessRoot: string): number {
     if ((r.status ?? 1) !== 0) exitCode = r.status ?? 1
   }
   if (result.pyTests.length > 0) {
-    const venvPy = path.join(harnessRoot, "engine", ".venv", process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python")
-    const pyBin = existsSync(venvPy) ? venvPy : "python3"
+    const pyBin = resolveAffectedPythonBin(harnessRoot)
     const r = spawnSync(pyBin, ["-m", "pytest", ...result.pyTests], {
       cwd: harnessRoot,
+      env: buildAffectedPythonEnv(harnessRoot),
       stdio: "inherit",
     })
     if ((r.status ?? 1) !== 0) exitCode = r.status ?? 1

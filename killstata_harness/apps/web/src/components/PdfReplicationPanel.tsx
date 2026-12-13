@@ -172,7 +172,16 @@ export function PdfReplicationPanel({
   }, [initialError])
 
   useEffect(() => {
-    if (!selectedPdf && pdfFiles[0]) setSelectedPdf(pdfFiles[0])
+    if (selectedPdf && !pdfFiles.includes(selectedPdf)) {
+      setSelectedPdf(pdfFiles[0] ?? "")
+      setTables([])
+      setEditedTable(null)
+      setComparison(null)
+      setExtractedEmpty(false)
+      setError(null)
+    } else if (!selectedPdf && pdfFiles[0]) {
+      setSelectedPdf(pdfFiles[0])
+    }
   }, [pdfFiles, selectedPdf])
 
   const selectTable = (nextTables: PdfExtractedTable[], idx: number) => {

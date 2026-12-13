@@ -1,13 +1,16 @@
-import { beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate"
 
 const root = path.resolve(import.meta.dir, "../../.."), cache = path.join(root, ".cache")
 mkdirSync(cache, { recursive: true })
 const base = mkdtempSync(path.join(cache, "archive-test-")), source = path.join(base, "source")
-const evidence = path.join(root, "evals/report-evidence/s01-archive-20261113"); mkdirSync(evidence, { recursive: true })
+afterAll(() => {
+  try { chmodSync(path.join(base, "ro-outside.txt"), 0o644) } catch {}
+  rmSync(base, { recursive: true, force: true })
+})
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex")
 let manifestBytes: Buffer, manifestSha: string
 const subject = async () => { expect(existsSync(path.join(root, "packages/launcher/src/archive.ts")), "archive module is missing").toBe(true); return import("../src/archive") }

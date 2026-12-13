@@ -218,7 +218,7 @@ export function McpToolList({ tools, lang }: { tools: McpToolSummary[]; lang: "z
                 <span className="rounded bg-sunk px-1.5 py-0.5 text-[10.5px] text-mute">{tr(lang, "只读", "Read-only")}</span>
               ) : null}
               {tool.destructive ? (
-                <span className="rounded bg-red-500/10 px-1.5 py-0.5 text-[10.5px] text-red-600 dark:text-red-400">{tr(lang, "高危", "Destructive")}</span>
+                <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[10.5px] text-danger">{tr(lang, "高危", "Destructive")}</span>
               ) : null}
             </div>
             {tool.description ? <p className="mt-0.5 text-mute">{tool.description}</p> : null}
@@ -261,7 +261,7 @@ function renderBuiltinRuntimeCard(opts: RuntimeCardOpts) {
                 <span className="truncate">{opts.statusInfo.label}</span>
               </span>
               {opts.status === "failed" && opts.statusError ? (
-                <span title={opts.statusError} className="mt-1 block truncate text-[12px] text-red-600 dark:text-red-400">
+                <span title={opts.statusError} className="mt-1 block truncate text-[12px] text-danger">
                   {opts.statusError}
                 </span>
               ) : null}
@@ -282,7 +282,7 @@ function renderBuiltinRuntimeCard(opts: RuntimeCardOpts) {
                 <span className="truncate">{opts.statusInfo.label}</span>
               </div>
               {opts.status === "failed" && opts.statusError ? (
-                <div title={opts.statusError} className="mt-1 truncate text-[12px] text-red-600 dark:text-red-400">
+                <div title={opts.statusError} className="mt-1 truncate text-[12px] text-danger">
                   {opts.statusError}
                 </div>
               ) : null}
@@ -369,7 +369,7 @@ function renderBuiltinRuntimeCard(opts: RuntimeCardOpts) {
       ) : null}
 
       {opts.feedback ? (
-        <p role="status" className="mt-2 text-[12px] text-red-600 dark:text-red-400">
+        <p role="status" className="mt-2 text-[12px] text-danger">
           {opts.feedback}
         </p>
       ) : null}

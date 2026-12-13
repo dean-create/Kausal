@@ -92,6 +92,18 @@ jobs:
             ./apps/gateway/test/statspai-tiers.test.ts \
             ./apps/gateway/test/statspai-caveats.test.ts \
             ./apps/gateway/test/upstream-guards.test.ts \
+            ./apps/gateway/test/causal-dag-and-diff.test.ts \
+            ./apps/gateway/test/referee-and-recipe.test.ts \
+            ./apps/gateway/test/skills-registry.test.ts \
+            ./apps/gateway/test/evidence-matrix.test.ts \
+            ./apps/gateway/test/conventions-migration.test.ts \
+            ./apps/gateway/test/r-mcp-and-approval.test.ts \
+            ./apps/gateway/test/stata-mcp.test.ts \
+            ./apps/gateway/test/env-win.test.ts \
+            ./apps/gateway/test/gate-win.test.ts \
+            ./apps/gateway/test/codex-home-win.test.ts \
+            ./scripts/windows-setup.test.ts \
+            ./scripts/test-affected.test.ts \
             ./scripts/check-arch.test.ts
 
       - name: Run public Python engine tests

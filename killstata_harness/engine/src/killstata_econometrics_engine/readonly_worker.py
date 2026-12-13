@@ -12,9 +12,10 @@ import sys
 from typing import Any
 
 from .errors import EngineError
+from .parallel_fork import _should_use_fork
 
-_USE_FORK = hasattr(os, "fork") and os.environ.get("KAUSAL_WORKER_NO_FORK") != "1"
 _ACTIVE_CHILD_PID: int | None = None
+_IN_WORKER_LOOP = False
 _ECON_PREWARMED = False
 _ECON_PREWARM_OPS = frozenset({"script_preflight", "assess_l2", "assess_l3", "spec_curve", "explore_exec"})
 _LAZY_OP_TARGETS: dict[str, tuple[str, str]] = {
@@ -250,12 +251,26 @@ def _execute_request(req: dict[str, Any]) -> dict[str, Any]:
                 os.environ[k] = old_v
 
 
+def _can_use_fork() -> bool:
+    """仅在单线程且未加载多线程原生数值库时允许 fork；预热后默认进程内执行（由 Gateway 池隔离）。"""
+    return _should_use_fork(2, 2)
+
+
 def _handle_with_fork(req: dict[str, Any]) -> bytes:
     global _ACTIVE_CHILD_PID
     r_fd, w_fd = os.pipe()
-    sys.stdout.flush()
-    sys.stderr.flush()
-    pid = os.fork()
+    with suppress(OSError, ValueError):
+        sys.stdout.flush()
+    with suppress(OSError, ValueError):
+        sys.stderr.flush()
+    try:
+        pid = os.fork()
+    except OSError:
+        with suppress(OSError):
+            os.close(r_fd)
+        with suppress(OSError):
+            os.close(w_fd)
+        raise
     if pid == 0:
         _ACTIVE_CHILD_PID = None
         if hasattr(os, "setpgrp"):
@@ -280,25 +295,40 @@ def _handle_with_fork(req: dict[str, Any]) -> bytes:
             view = memoryview(payload)
             written = 0
             while written < len(view):
-                written += os.write(w_fd, view[written:])
+                try:
+                    n = os.write(w_fd, view[written:])
+                except InterruptedError:
+                    continue
+                if n <= 0:
+                    break
+                written += n
         finally:
-            os.close(w_fd)
+            with suppress(OSError):
+                os.close(w_fd)
             os._exit(0)
     _ACTIVE_CHILD_PID = pid
     os.close(w_fd)
     chunks: list[bytes] = []
     try:
         while True:
-            chunk = os.read(r_fd, 65536)
+            try:
+                chunk = os.read(r_fd, 65536)
+            except InterruptedError:
+                continue
             if not chunk:
                 break
             chunks.append(chunk)
     finally:
-        os.close(r_fd)
-        try:
-            os.waitpid(pid, 0)
-        except ChildProcessError:
-            pass
+        with suppress(OSError):
+            os.close(r_fd)
+        while True:
+            try:
+                os.waitpid(pid, 0)
+                break
+            except InterruptedError:
+                continue
+            except ChildProcessError:
+                break
         _ACTIVE_CHILD_PID = None
     raw = b"".join(chunks)
     if not raw:
@@ -312,38 +342,44 @@ def _handle_with_fork(req: dict[str, Any]) -> bytes:
 
 
 def main() -> int:
+    global _IN_WORKER_LOOP
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _handle_sigterm)
     _prewarm()
-    ready_line = json.dumps({"ready": True, "pid": os.getpid(), "fork": _USE_FORK}, ensure_ascii=False)
-    sys.stdout.write(ready_line + "\n")
-    sys.stdout.flush()
-
+    in_buf = sys.stdin.buffer
     out_buf = sys.stdout.buffer
-    for raw_line in sys.stdin:
-        line = raw_line.strip()
-        if not line:
-            continue
-        try:
-            req = json.loads(line)
-            if not isinstance(req, dict):
-                raise ValueError("request must be a JSON object")
-        except Exception as err:
-            err_resp = {"id": None, "ok": False, "error": {"code": "INVALID_JSON", "message": str(err)[:200]}}
-            out_buf.write((json.dumps(err_resp, ensure_ascii=False) + "\n").encode("utf-8"))
-            out_buf.flush()
-            continue
+    ready_line = json.dumps({"ready": True, "pid": os.getpid(), "fork": _can_use_fork()}, ensure_ascii=False)
+    out_buf.write((ready_line + "\n").encode("utf-8"))
+    out_buf.flush()
 
-        if req.get("op") in _ECON_PREWARM_OPS and not _ECON_PREWARMED:
-            _prewarm_econ()
+    _IN_WORKER_LOOP = True
+    try:
+        for raw_bytes in in_buf:
+            line = raw_bytes.decode("utf-8", errors="replace").strip()
+            if not line:
+                continue
+            try:
+                req = json.loads(line)
+                if not isinstance(req, dict):
+                    raise ValueError("request must be a JSON object")
+            except Exception as err:
+                err_resp = {"id": None, "ok": False, "error": {"code": "INVALID_JSON", "message": str(err)[:200]}}
+                out_buf.write((json.dumps(err_resp, ensure_ascii=False) + "\n").encode("utf-8"))
+                out_buf.flush()
+                continue
 
-        if _USE_FORK:
-            out_buf.write(_handle_with_fork(req))
-            out_buf.flush()
-        else:
-            resp = _execute_request(req)
-            out_buf.write((json.dumps(resp, ensure_ascii=False, allow_nan=False, default=str) + "\n").encode("utf-8"))
-            out_buf.flush()
+            if req.get("op") in _ECON_PREWARM_OPS and not _ECON_PREWARMED:
+                _prewarm_econ()
+
+            if _can_use_fork():
+                out_buf.write(_handle_with_fork(req))
+                out_buf.flush()
+            else:
+                resp = _execute_request(req)
+                out_buf.write((json.dumps(resp, ensure_ascii=False, allow_nan=False, default=str) + "\n").encode("utf-8"))
+                out_buf.flush()
+    finally:
+        _IN_WORKER_LOOP = False
     return 0
 
 

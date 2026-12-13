@@ -31,6 +31,8 @@ export type RefereeReviewRecord = {
   providerName: string
   model: string
   journal: RefereeJournal
+  overallDecision?: string
+  summary?: string
   comments: RefereeComment[]
 }
 
@@ -58,6 +60,13 @@ const JOURNALS: ReadonlyArray<{ id: RefereeJournal; label: string }> = [
 
 function candidateKey(c: Pick<RefereeCandidate, "providerId" | "model">): string {
   return JSON.stringify([c.providerId, c.model])
+}
+
+const DECISION_LABELS: Record<string, { label: string; cls: string }> = {
+  accept: { label: "建议接收", cls: "bg-ok-soft text-ok" },
+  minor_revision: { label: "小修", cls: "bg-accent-soft text-accent" },
+  major_revision: { label: "大修", cls: "bg-warn-soft text-warn" },
+  reject: { label: "拒稿", cls: "bg-danger-soft text-danger" },
 }
 
 function journalLabel(id: RefereeJournal): string {
@@ -233,11 +242,23 @@ export function RefereePanel({
       {review ? (
         <div className="mt-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-mute">
-            <span className="truncate font-mono">
-              {journalLabel(review.journal)} · {review.providerName} · {review.model}
-            </span>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {review.overallDecision ? (() => {
+                const dec = DECISION_LABELS[review.overallDecision] ?? { label: review.overallDecision, cls: "bg-sunk text-soft" }
+                return <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-medium ${dec.cls}`}>{dec.label}</span>
+              })() : null}
+              <span className="truncate font-mono">
+                {journalLabel(review.journal)} · {review.providerName} · {review.model}
+              </span>
+            </div>
             <span className="num shrink-0">主要 {majorCount} · 次要 {minorCount}</span>
           </div>
+
+          {review.summary ? (
+            <p className="rounded-lg border border-line bg-sunk/50 px-2.5 py-2 text-xs leading-relaxed text-soft">
+              {review.summary}
+            </p>
+          ) : null}
 
           {review.comments.length === 0 ? (
             <p className="py-3 text-center text-xs text-mute">暂无审稿意见。</p>

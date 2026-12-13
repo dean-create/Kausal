@@ -2,6 +2,7 @@ import { AlertTriangle, Check, ChevronDown, Globe, Lock, Package, ShieldAlert, S
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import type { Interaction, PendingValidator } from "../../../../packages/contract/src"
 import { tidyPaths } from "../hygiene"
+import { getCachedWorkspaceColumns } from "../data-profile"
 import { studioApi } from "../lib/studio-api"
 import { answer, cancelInteraction, useStore } from "../store"
 import { ThreadModelSwitcher } from "./ModelChip"
@@ -96,9 +97,10 @@ function SpecValue({ text }: { text: string }) {
   )
 }
 
-function SpecCardView({ card }: { card: { title: string; rows: { label: string; value: string }[] } }) {
+function SpecCardView({ card, onApplyDagAdjustment }: { card: { title: string; rows: { label: string; value: string }[] }; onApplyDagAdjustment?: (adjSet: string[]) => void }) {
   const gate = useStore((s) => s?.dataQualityGate ?? null)
   const wsId = useStore((s) => s?.workspaceId)
+  const availableColumns = getCachedWorkspaceColumns(wsId)
   const rawValidators = useStore((s) => s?.pendingValidators ?? EMPTY_VALIDATORS)
   const validators = visiblePendingValidators(rawValidators).filter((v) => !(gate && v.kind === "data_quality_gate"))
 
@@ -224,7 +226,7 @@ function SpecCardView({ card }: { card: { title: string; rows: { label: string; 
           return treatment && outcome && treatment !== outcome ? (
             <div className="border-t border-line bg-card/60 px-3 py-2">
               <Suspense fallback={null}>
-                <CausalDagDrawer treatment={treatment} outcome={outcome} initialVariables={controls} initialControls={controls} defaultOpen={false} onAnalyze={(payload) => studioApi.analyzeCausalDag(wsId, payload)} />
+                <CausalDagDrawer treatment={treatment} outcome={outcome} initialVariables={controls} availableColumns={availableColumns} initialControls={controls} defaultOpen={false} onAnalyze={(payload) => studioApi.analyzeCausalDag(wsId, payload)} onApplyToSpec={onApplyDagAdjustment} />
               </Suspense>
             </div>
           ) : null
@@ -309,7 +311,7 @@ function Approval({ i }: { i: Exclude<Interaction, { kind: "question" }> }) {
   const permissionItems = i.kind === "permissions" ? parsePermissionDetails(i.detail) : []
 
   return (
-    <div className="rise rounded-2xl border border-warn/40 bg-card p-4 shadow-pop">
+    <div className="rise thin-scroll max-h-[58vh] overflow-y-auto rounded-2xl border border-warn/40 bg-card p-4 shadow-pop">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
           <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-warn-soft text-warn">
@@ -516,8 +518,19 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
   const matchesPreset = activeQ.options.some((o) => o.label === currentVal)
   const isOtherSelected = activeQ.isOther !== false && (!!otherActive[activeQ.id] || (!matchesPreset && !!currentVal))
 
+  const applyDagAdjustmentToSpec = (adjSet: string[]) => {
+    if (!activeQ) return
+    const note = adjSet.length ? `按因果图建议调整控制变量为：${adjSet.join("、")}` : "按因果图建议不纳入额外控制变量（空调整集）"
+    clearAdvanceTimer(); setSubmitError(null); setOtherActive((prev) => ({ ...prev, [activeQ.id]: true }))
+    setValues((prev) => {
+      const cur = prev[activeQ.id]?.trim() ?? ""
+      if (!cur || activeQ.options.some((o) => o.label === cur)) return { ...prev, [activeQ.id]: note }
+      return cur.includes(note) ? prev : { ...prev, [activeQ.id]: `${cur}；${note}` }
+    })
+  }
+
   return (
-    <div ref={box} className="rise flex max-h-[68vh] flex-col rounded-2xl border border-line bg-card shadow-pop">
+    <div ref={box} className="rise flex max-h-[58vh] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-pop">
       <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 pt-2.5 pb-0">
         {totalQuestions > 1 ? (
           <div role="tablist" aria-label="待回答问题" className="thin-scroll flex min-w-0 flex-1 items-center gap-4 overflow-x-auto">
@@ -585,7 +598,7 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
 
               {activeQ.card ? (
                 isSpecCard ? (
-                  <SpecCardView card={activeQ.card} />
+                  <SpecCardView card={activeQ.card} onApplyDagAdjustment={activeQ.isOther !== false ? applyDagAdjustmentToSpec : undefined} />
                 ) : isPackageCard ? (
                   <PackageInstallCard card={activeQ.card} />
                 ) : isSampleDropCard ? (

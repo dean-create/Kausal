@@ -1,9 +1,7 @@
 // 交付、论文表图报告、证据矩阵、便携复现包、L3 蒙特卡洛与 Stata .do 导出路由。
-import { execFile } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
 import { cpSync, existsSync, mkdirSync, statSync } from "node:fs"
 import path from "node:path"
-import { promisify } from "node:util"
 import type { Delivery } from "../../../../packages/contract/src"
 import { sanitizedPythonEnv } from "../codex-home"
 import { paths } from "../config"
@@ -18,8 +16,6 @@ import { buildStataDoForThread, buildStataDoScript, createReport, listReportCand
 import { readWorkspacePydepsManifest } from "../research-packages"
 import { readWorkspaceSourceDir, workspaceExists } from "../workspaces"
 import { DEFAULT_JSON_LIMIT, fail, INLINE_PDF_CSP, json, readBoundedJson, type WorkspaceRouteContext } from "./context"
-
-const execFileAsync = promisify(execFile)
 
 function reproReadme(d: Delivery, workspaceRoot?: string) {
   const r = d.reproduction
@@ -191,17 +187,11 @@ export async function handleReportsRoutes(req: Request, url: URL, wsCtx: Workspa
       const activePydeps = existsSync(pydepsDir) ? pydepsDir : undefined
       let stdout: string
       try {
-        if (w.isRunning()) {
-          const extraEnv = activePydeps ? { PYTHONPATH: sanitizedPythonEnv(activePydeps, jobDir).PYTHONPATH! } : {}
-          const r = await w.execInRepro([paths.python, ...cmdArgs], jobDir, 180_000, extraEnv, 2 * 1024 * 1024)
-          if (r.exitCode !== 0 || r.timedOut) throw new Error(r.stderr || `蒙特卡洛验证失败（退出码 ${r.exitCode}）`)
-          stdout = r.stdout
-        } else {
-          const res = await execFileAsync(paths.python, cmdArgs, {
-            cwd: jobDir, env: sanitizedPythonEnv(activePydeps, jobDir), encoding: "utf8", timeout: 180_000, maxBuffer: 2 * 1024 * 1024,
-          })
-          stdout = res.stdout
-        }
+        await w.ensure()
+        const extraEnv = activePydeps ? { PYTHONPATH: sanitizedPythonEnv(activePydeps, jobDir).PYTHONPATH! } : {}
+        const r = await w.execInRepro([paths.python, ...cmdArgs], jobDir, 180_000, extraEnv, 2 * 1024 * 1024)
+        if (r.exitCode !== 0 || r.timedOut) throw new Error(r.stderr || `蒙特卡洛验证失败（退出码 ${r.exitCode}）`)
+        stdout = r.stdout
         const mcRes = JSON.parse(stdout)
         const mcStatus = mcRes.mcStatus === "passed" ? ("passed" as const) : ("failed" as const)
         const updatedDetails = {

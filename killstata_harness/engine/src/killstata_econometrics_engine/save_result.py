@@ -183,18 +183,27 @@ def _inference_metadata(model: Any, rec: dict) -> dict:
         return inference
     flag = None; df = None
     if library == "pyfixest":
+        from pyfixest.estimation.models.feiv_ import Feiv
         from pyfixest.estimation.models.feols_ import Feols
+        from pyfixest.estimation.models.fepois_ import Fepois
         model_desc = getattr(model, "model", None)
         opts = getattr(model, "options", None)
         obs_w = getattr(model, "observation_weights", None)
         vcov_obj = getattr(model, "variance_covariance", None)
         vcov_spec = getattr(vcov_obj, "spec", None)
-        if type(model) is not Feols or getattr(model_desc, "method", None) != "feols" or getattr(model_desc, "is_iv", None) is not False:
+        method_name = getattr(model_desc, "method", None)
+        is_iv = getattr(model_desc, "is_iv", None)
+        if type(model) is Feols and method_name == "feols" and is_iv is False:
+            flag = True; df = _positive_df(getattr(vcov_obj, "df_t", None))
+        elif type(model) is Feiv and method_name == "feols" and is_iv is True:
+            flag = True; df = _positive_df(getattr(vcov_obj, "df_t", None))
+        elif type(model) is Fepois and method_name == "fepois" and is_iv is False:
+            flag = False; df = None
+        else:
             return inference
-        flag = True; df = _positive_df(getattr(vcov_obj, "df_t", None))
         ssc_raw = getattr(opts, "ssc", None)
         ssc = asdict(ssc_raw) if is_dataclass(ssc_raw) else ssc_raw
-        inference["library_config"] = {"method": "feols", "is_iv": False,
+        inference["library_config"] = {"method": method_name, "is_iv": is_iv,
             "has_weights": bool(getattr(obs_w, "is_weighted", False)),
             "vcov_type": _metadata_value(getattr(vcov_spec, "vcov_type", None)),
             "vcov_detail": _metadata_value(getattr(vcov_spec, "vcov_type_detail", None)),
@@ -798,7 +807,7 @@ def _from_spreg(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
             "ci_low": ci_lo,
             "ci_high": ci_hi,
         },
-        "vcov": {"names": names, "matrix": _matrix(vm)[:len(est)], "type": "spatial", "detail": None},
+        "vcov": {"names": names, "matrix": [row[:len(est)] for row in _matrix(vm)[:len(est)]], "type": "spatial", "detail": None},
         "nobs": int(n_obs),
         "df": {"k": len(names)},
         "fixed_effects": [],
@@ -1285,6 +1294,8 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
         clusters = {"variables": [cname], "counts": {cname: n_clust}, "note": "聚类标准误（来自 statspai 模型元数据）。"}
     else:
         clusters = {"variables": [], "counts": {}, "note": "非聚类标准误"}
+    if clusters["variables"] and (vcov_type is None or vcov_type.strip().lower() in ("nonrobust", "iid")):
+        vcov_type = "CRV1"
 
     violations_list: list[Any] = []
     viol_fn = getattr(r, "violations", None)

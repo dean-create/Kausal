@@ -71,6 +71,9 @@ async function prepareWorkspace(runtimeRoot: string, python: string, configName:
       for (;;) { const i = buf.indexOf("\n\n"); if (i < 0) break; const block = buf.slice(0, i); buf = buf.slice(i + 2); const line = block.split("\n").find((l) => l.startsWith("data: ")); if (line) events.push(JSON.parse(line.slice(6))) }
     } } catch {}
   })()
+  // Worker starts lazily on first thread/turn request; create a thread to trigger codex-home config generation.
+  const threadRes = await fetch(`${origin}/api/workspaces/${id}/threads`, { method: "POST", headers, body: "{}" })
+  expect(threadRes.status).toBe(201)
   const generated = await wait(() => existsSync(path.join(home, "config.toml")) ? readFileSync(path.join(home, "config.toml"), "utf8") : undefined, "generated config")
   if (evidence) writeFileSync(path.join(evidence, configName), generated)
   Bun.TOML.parse(generated)
@@ -97,7 +100,8 @@ beforeAll(async () => {
     writeFileSync(path.join(evidence, "source-pins.json"), JSON.stringify(Object.fromEntries(files.map((f) => [f, createHash("sha256").update(readFileSync(path.join(root, f))).digest("hex")])), null, 2) + "\n")
   }
   const { buildRelease, verifyRelease } = await import("../../../scripts/release")
-  await buildRelease({ sourceRoot: root, outDir: path.join(base, "built"), bunNoticePath: path.join(root, "evals/report-evidence/s01-release-layout-20261113/inputs", `bun-v${Bun.version}-LICENSE.md`) })
+  const { resolveBunNoticePath } = await import("../../../scripts/release-win")
+  await buildRelease({ sourceRoot: root, outDir: path.join(base, "built"), bunNoticePath: resolveBunNoticePath(root) })
   cpSync(path.join(base, "built"), app, { recursive: true }); await verifyRelease(app)
   // 复用实际 RPC 客户端；测试专用 bundle 的相对层级保持不变，使其启动搬移后的 Codex。
   client = path.join(app, "packages/codex-client/src/rpc.js")

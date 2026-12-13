@@ -124,7 +124,7 @@ const BACKTICK = "\u0060"
 const MENTION_TRIGGER_RE = /(?:^|[\s([{\u3000])@([^\s@\u0060]*)$/
 const SLASH_TRIGGER_RE = /(?:^|[\s\u3000])\/([A-Za-z0-9_\u4e00-\u9fa5-]*)$/
 const DATA_TABLE_RE = /\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq)$/i
-const IMPORT_EXTS_RE = /\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq|pdf|docx|txt|json)$/i
+const IMPORT_EXTS_RE = /\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq|pdf|docx|txt|json|do)$/i
 const INLINE_MENTION_TOKEN_RE = /(?:^|[\s([{\u3000])@(?:`([^`]+)`|([^\s@`]+))/g
 
 const SKILL_SOURCE_LABEL: Record<SkillSourceKind, string> = {
@@ -376,7 +376,7 @@ function FailedReadDialog({ path, error, lang, onClose }: { path: string; error?
   )
 }
 
-export function Composer({ autoFocus }: { autoFocus?: boolean }) {
+export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onRequireKey?: () => void }) {
   const workspaceId = useStore((s) => s.workspaceId)
   const hasWorkspaces = useStore((s) => (s.workspaces?.length ?? 0) > 0)
   const threadId = useStore((s) => s.threadId)
@@ -690,6 +690,10 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
     if (!ready) { requestProjectSelection(); return }
     if (!running && modelConfigured === false) {
       if (rawT) saveComposerDraft(draftKey, rawT)
+      if (onRequireKey) {
+        onRequireKey()
+        return
+      }
       fail(new Error("当前模型尚未配置密钥，请先填写 API Key 或切换已配置模型"))
       openSettingsTab("model")
       return
@@ -1118,7 +1122,7 @@ export function Composer({ autoFocus }: { autoFocus?: boolean }) {
         }}
         className="ks-composer-input block w-full resize-none bg-transparent px-4 pt-3 pb-1.5 text-[15px] leading-relaxed outline-none placeholder:text-mute" />
       <div className="relative flex items-center gap-1 px-2 pb-2">
-        <input ref={file} type="file" multiple hidden accept=".csv,.tsv,.xlsx,.xlsm,.xls,.dta,.sav,.zsav,.parquet,.pq,.pdf,.docx,.txt,.json,.png,.jpg,.jpeg,.webp,.gif" onChange={(e) => { const picked = [...(e.target.files ?? [])]; e.currentTarget.value = ""; if (picked.length) handleFiles(picked) }} />
+        <input ref={file} type="file" multiple hidden accept=".csv,.tsv,.xlsx,.xlsm,.xls,.dta,.sav,.zsav,.parquet,.pq,.pdf,.docx,.txt,.json,.do,.png,.jpg,.jpeg,.webp,.gif" onChange={(e) => { const picked = [...(e.target.files ?? [])]; e.currentTarget.value = ""; if (picked.length) handleFiles(picked) }} />
         <button aria-label={tr(lang, "上传数据", "Upload data")} title={tr(lang, "添加数据或图片（也可以拖进窗口或直接粘贴截图）", "Add data or images (drag & drop or paste)")} onClick={() => { if (!ready && hasWorkspaces) { requestProjectSelection(); return } file.current?.click() }} className="grid size-8 place-items-center rounded-lg text-soft hover:bg-hover hover:text-ink"><Plus size={17} /></button>
         {compactingHere ? (
           <span role="status" className="inline-flex items-center gap-1 text-xs text-mute">

@@ -1,0 +1,52 @@
+#include <winver.h>
+
+#ifndef VS_VERSION_INFO
+#define VS_VERSION_INFO 1
+#endif
+
+#ifdef KAUSAL_GENERATED_VERSION
+#include "kausal_version.h"
+#endif
+
+#ifndef KAUSAL_VER_MAJOR
+#define KAUSAL_VER_MAJOR 0
+#endif
+#ifndef KAUSAL_VER_MINOR
+#define KAUSAL_VER_MINOR 2
+#endif
+#ifndef KAUSAL_VER_PATCH
+#define KAUSAL_VER_PATCH 10
+#endif
+#ifndef KAUSAL_VER_STR
+#define KAUSAL_VER_STR "0.2.10.0"
+#endif
+
+1 ICON "../../apps/web/public/favicon.ico"
+
+VS_VERSION_INFO VERSIONINFO
+  FILEVERSION     KAUSAL_VER_MAJOR,KAUSAL_VER_MINOR,KAUSAL_VER_PATCH,0
+  PRODUCTVERSION  KAUSAL_VER_MAJOR,KAUSAL_VER_MINOR,KAUSAL_VER_PATCH,0
+  FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+  FILEFLAGS       0x0L
+  FILEOS          VOS_NT_WINDOWS32
+  FILETYPE        VFT_APP
+  FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName",      "Kausal Open Source"
+      VALUE "FileDescription",  "Kausal Local Empirical Research Workbench"
+      VALUE "FileVersion",      KAUSAL_VER_STR
+      VALUE "InternalName",     "Kausal"
+      VALUE "OriginalFilename", "Kausal.exe"
+      VALUE "ProductName",      "Kausal"
+      VALUE "ProductVersion",   KAUSAL_VER_STR
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 0x04B0
+  END
+END

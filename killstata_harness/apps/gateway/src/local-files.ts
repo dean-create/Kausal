@@ -14,7 +14,7 @@ import type { WorkspacePaths } from "./workspaces"
 export class LocalFileError extends Error { constructor(readonly status: number, message: string) { super(message) } }
 export type LocalRoots = { home: string; denied: string[] }
 /** 和网页“上传数据/参考资料”能选的类型一致。 */
-export const IMPORT_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pdf", ".docx", ".txt", ".json"])
+export const IMPORT_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq", ".do", ".pdf", ".docx", ".txt", ".json"])
 const MAX_ENTRIES = 500
 
 export function defaultRootsFor(opts: {
@@ -270,7 +270,7 @@ export async function copyIntoInputs(inputsDir: string, src: string, opts: { lim
   if (l.isSymbolicLink()) throw new LocalFileError(400, "不能导入符号链接")
   if (!l.isFile()) throw new LocalFileError(400, "不是文件")
   const name = path.basename(file)
-  if (name.startsWith(".") || !IMPORT_EXTS.has(path.extname(name).toLowerCase())) throw new LocalFileError(400, "只能导入数据文件或参考资料（csv、tsv、xlsx、xls、dta、sav、zsav、parquet、pdf、docx、txt、json）")
+  if (name.startsWith(".") || !IMPORT_EXTS.has(path.extname(name).toLowerCase())) throw new LocalFileError(400, "只能导入数据文件、Stata 脚本或参考资料（csv、tsv、xlsx、xlsm、xls、dta、sav、zsav、parquet、pq、do、pdf、docx、txt、json）")
   if (denied(real(file), roots)) throw new LocalFileError(403, "这个位置的文件不能导入")
   if (l.size > opts.limit) throw new LocalFileError(413, `文件超过上限 ${opts.limit} 字节`)
   const target = path.join(inputsDir, name)

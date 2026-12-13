@@ -3,7 +3,9 @@ import { EventEmitter } from "node:events"
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
-const root = path.resolve(import.meta.dir, "../../.."), base = mkdtempSync(path.join(root, ".cache/cli-consumer-"))
+const root = path.resolve(import.meta.dir, "../../..")
+mkdirSync(path.join(root, ".cache"), { recursive: true })
+const base = mkdtempSync(path.join(root, ".cache/cli-consumer-"))
 const bundle = path.join(base, "launcher.mjs")
 beforeAll(() => {
   const entry = path.join(root, "packages/launcher/src/cli.ts")
@@ -26,7 +28,7 @@ test("Node消费端无全局Bun仍可显示帮助与版本", () => {
   expect(helpText).not.toContain("KillStata")
   expect(helpText).not.toContain("开发预览")
   expect(helpText).not.toContain("此本地包未发布")
-  const version = run(["--version"]); expect(version.exitCode).toBe(0); expect(version.stdout.toString().trim()).toBe("0.2.9")
+  const version = run(["--version"]); expect(version.exitCode).toBe(0); expect(version.stdout.toString().trim()).toBe("0.2.10")
 })
 test("坏输入在创建目录前拒绝且错误不泄露环境密钥", () => {
   const install = path.join(base, "not-created")
@@ -185,6 +187,83 @@ test("resolveAdjacentReleaseDir 支持发行目录根与 runtime/bun 两种便�
     expect(resolveAdjacentReleaseDir(path.join(rtDir, "bun.exe"))).toBe(dir)
     expect(resolveAdjacentReleaseDir(path.join(rtDir, "bun"))).toBe(dir)
     expect(resolveAdjacentReleaseDir(path.join(base, "no-manifest", "Kausal.exe"))).toBeUndefined()
+  } finally {
+    if (prevFlag === undefined) delete process.env.KAUSAL_CLI_TEST_IMPORT
+    else process.env.KAUSAL_CLI_TEST_IMPORT = prevFlag
+  }
+})
+
+test("win32 便携安装目录与默认 installRoot 重合时自动重定向到兄弟 state 目录，repair 同步清理重定向与旧目录锁", async () => {
+  const prevFlag = process.env.KAUSAL_CLI_TEST_IMPORT
+  process.env.KAUSAL_CLI_TEST_IMPORT = "1"
+  try {
+    const { runLauncher, resolvePortableStateInstallRoot } = await import("../src/cli")
+    const caseDir = mkdtempSync(path.join(base, "portable-collision-"))
+    const localAppData = path.join(caseDir, "LocalAppData")
+    const userHome = path.join(caseDir, "UserProfile")
+    const releaseDir = path.join(localAppData, "Kausal")
+    const legacyRoot = path.join(userHome, ".kausal-app")
+    mkdirSync(releaseDir, { recursive: true })
+    mkdirSync(legacyRoot, { recursive: true })
+    writeFileSync(path.join(releaseDir, "release-manifest.json"), '{"schema":"killstata_release"}')
+    writeFileSync(path.join(releaseDir, "Kausal.exe"), "stub")
+
+    const expectedStateRoot = resolvePortableStateInstallRoot(releaseDir)
+    expect(expectedStateRoot).toBe(path.join(localAppData, "Kausal-state"))
+
+    let prepareOpts: any
+    await runLauncher(["--no-open"], {
+      platform: "win32",
+      execPath: path.join(releaseDir, "Kausal.exe"),
+      env: { LOCALAPPDATA: localAppData, USERPROFILE: userHome, APPDATA: path.join(caseDir, "Roaming") },
+      log: () => {},
+      errorLog: () => {},
+      verifyRelease: async () => ({} as any),
+      currentRelease: () => null,
+      prepareLocalRelease: async (_src, opts) => {
+        prepareOpts = opts
+        return {
+          status: "runtime_ready",
+          release: { id: "a".repeat(64), directory: releaseDir, status: "assets_installed", manifest: {} as any },
+          environmentId: "b".repeat(64),
+          environmentDir: path.join(opts.runtimeRoot!, "environments", "b".repeat(64)),
+          runtimeRoot: opts.runtimeRoot!,
+          python: path.join(opts.runtimeRoot!, "environments", "b".repeat(64), "venv", "Scripts", "python.exe"),
+        }
+      },
+      startPreparedRelease: async () => ({
+        origin: "http://127.0.0.1:3090",
+        launchUrl: "http://127.0.0.1:3090/?token=collision_tok_1",
+        pid: 4243,
+        exited: Promise.resolve({ code: 0, signal: null }),
+        stop: async () => {},
+      }),
+    })
+
+    // Release dir must remain unpolluted (no .killstata-install.json), while sibling state dir owns lock & runtime
+    expect(existsSync(path.join(releaseDir, ".killstata-install.json"))).toBe(false)
+    expect(existsSync(path.join(expectedStateRoot, ".killstata-install.json"))).toBe(true)
+    expect(prepareOpts.installRoot).toBe(expectedStateRoot)
+    expect(prepareOpts.runtimeRoot).toBe(path.join(expectedStateRoot, "runtime"))
+
+    // Repair cleans locks in both redirected Kausal-state and legacy %USERPROFILE%\.kausal-app
+    writeFileSync(path.join(legacyRoot, ".killstata-install.json"), '{"schema":"killstata_install_root","version":1}\n')
+    const recoveredDirs: string[] = []
+    const repairLogs: string[] = []
+    await runLauncher(["repair"], {
+      platform: "win32",
+      execPath: path.join(releaseDir, "Kausal.exe"),
+      env: { LOCALAPPDATA: localAppData, USERPROFILE: userHome, APPDATA: path.join(caseDir, "Roaming") },
+      log: (m) => repairLogs.push(m),
+      errorLog: () => {},
+      recoverInterruptedPreparation: (dir) => {
+        recoveredDirs.push(dir)
+        return [".run.lock"]
+      },
+    })
+    expect(recoveredDirs).toContain(expectedStateRoot)
+    expect(recoveredDirs).toContain(legacyRoot)
+    expect(repairLogs.some((l) => l.includes("已清理 2 个"))).toBe(true)
   } finally {
     if (prevFlag === undefined) delete process.env.KAUSAL_CLI_TEST_IMPORT
     else process.env.KAUSAL_CLI_TEST_IMPORT = prevFlag

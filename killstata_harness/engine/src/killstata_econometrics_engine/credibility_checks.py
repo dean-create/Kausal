@@ -2296,6 +2296,7 @@ def _build_sandbox_env(pydeps_dir: str | None) -> dict[str, str]:
     env["MKL_NUM_THREADS"] = "1"
     env["NUMEXPR_NUM_THREADS"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONUTF8"] = "1"
     pp = [_ENGINE_SRC_DIR]
     if pydeps_dir and os.path.isdir(pydeps_dir):
         pp.append(pydeps_dir)
@@ -2459,6 +2460,8 @@ def assess_l2(req: dict[str, Any]) -> dict[str, Any]:
             env=_build_sandbox_env(pydeps_dir),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=120,
             check=False,
         )

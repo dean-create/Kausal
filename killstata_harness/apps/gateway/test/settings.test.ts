@@ -368,7 +368,7 @@ describe("maxOutputTokens 校验、模型上限截断与等待交互期切模", 
     }
   }, 120000)
 
-  test("并发活跃线程锁旧上游时等待线程切模：旧线程全循环保持原样，完成后同线程下一轮与新线程均持久生效", async () => {
+  test("并发活跃线程锁旧上游时等待线程切模：旧线程全循环保持原样，同线程下一轮保持新模型，且不覆写全局 settings.json 或影响新线程", async () => {
     await call("PUT", "/api/settings/credentials", { provider: "deepseek", apiKey: SECRET_FILE })
     await call("PUT", "/api/settings", {
       provider: "deepseek",
@@ -377,6 +377,8 @@ describe("maxOutputTokens 校验、模型上限截断与等待交互期切模", 
       reasoningEffort: "low",
       maxOutputTokens: 1024,
     })
+    const settingsFile = path.join(data, "settings.json")
+    const settingsBeforeSwitch = readFileSync(settingsFile, "utf8")
     const t2 = (await call("POST", `/api/workspaces/${ws}/threads`)).json().id as string
     const t1 = (await call("POST", `/api/workspaces/${ws}/threads`)).json().id as string
 
@@ -462,11 +464,13 @@ describe("maxOutputTokens 校验、模型上限截断与等待交互期切模", 
       await waitFor((e) => e.type === "turn.completed" && e.threadId === t2, rT2Next.from)
       expect(seen.at(-1)!.body).toMatchObject({ model: "deepseek-reasoner", max_tokens: 2048, reasoning_effort: "high" })
 
+      expect(readFileSync(settingsFile, "utf8")).toBe(settingsBeforeSwitch)
+
       const t3 = (await call("POST", `/api/workspaces/${ws}/threads`)).json().id as string
-      const rT3 = await turn(t3, "T3 新线程应使用新模型")
+      const rT3 = await turn(t3, "T3 新线程应保持全局默认模型")
       expect(rT3.status).toBe(202)
       await waitFor((e) => e.type === "turn.completed" && e.threadId === t3, rT3.from)
-      expect(seen.at(-1)!.body).toMatchObject({ model: "deepseek-reasoner", max_tokens: 2048, reasoning_effort: "high" })
+      expect(seen.at(-1)!.body).toMatchObject({ model: "deepseek-chat", max_tokens: 1024, reasoning_effort: "low" })
     } finally {
       chatResponder = undefined
     }

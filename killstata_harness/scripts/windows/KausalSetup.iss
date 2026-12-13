@@ -5,7 +5,7 @@
 ; and clean silent install/uninstall smoke testing on Windows CI.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.2.2"
+  #define MyAppVersion "0.2.10"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\.cache\releases\Kausal-win-x64\extracted"
@@ -71,10 +71,21 @@ FinishedLabel=[name] 已成功安装到您的电脑。您可以通过桌面或�
 CreateDesktopIcon=创建桌面快捷方式（推荐）
 LaunchAfterInstall=安装完成后立即启动 Kausal
 StartMenuFallback=Kausal（备用终端启动）
+StartMenuRepair=修复启动锁
 UninstallLink=卸载 Kausal
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "附加任务："
+
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\apps"
+Type: filesandordirs; Name: "{app}\config"
+Type: filesandordirs; Name: "{app}\engine"
+Type: filesandordirs; Name: "{app}\skills"
+Type: filesandordirs; Name: "{app}\licenses"
+Type: filesandordirs; Name: "{app}\runtime"
+Type: filesandordirs; Name: "{app}\.cache"
+Type: files; Name: "{app}\release-manifest.json"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -82,6 +93,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"
 Name: "{autoprograms}\{#MyAppName}\{cm:StartMenuFallback}"; Filename: "{app}\start.bat"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{autoprograms}\{#MyAppName}\{cm:StartMenuRepair}"; Filename: "{app}\{#MyAppExeName}"; Parameters: "repair"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"
 Name: "{autoprograms}\{#MyAppName}\{cm:UninstallLink}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 

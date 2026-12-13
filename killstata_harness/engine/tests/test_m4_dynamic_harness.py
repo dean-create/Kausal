@@ -304,11 +304,19 @@ def test_wild_cluster_bootstrap_non_nested_fe_matches_explicit_dummies_oracle() 
                 seed=42,
             )
             assert abs(r_twfe["estimate"] - r_ex["estimate"]) < 1e-12
-            assert abs(r_twfe["se"] - r_ex["se"]) < 1e-12
-            assert abs(r_twfe["t_stat"] - r_ex["t_stat"]) < 1e-12
             assert abs(r_twfe["boot_p_value"] - r_ex["boot_p_value"]) < 1e-12
             assert abs(r_twfe["ci_low"] - r_ex["ci_low"]) < 1e-12
             assert abs(r_twfe["ci_high"] - r_ex["ci_high"]) < 1e-12
+
+    # Verify non-nested FE CRV1 SE & t_stat align exactly with pyfixest.feols (k_fixef="nonnested")
+    import pyfixest as pf
+
+    pf_twfe = pf.feols("y ~ x1 | g + t", data=df_twfe, vcov={"CRV1": "g"})
+    r_twfe_ref = wild_cluster_bootstrap(
+        df_twfe, y="y", x=["x1"], cluster="g", test_var="x1", fixed_effects=["g", "t"], n_boot=99, seed=42
+    )
+    assert abs(r_twfe_ref["se"] - float(pf_twfe.se().iloc[0])) < 1e-12
+    assert abs(r_twfe_ref["t_stat"] - float(pf_twfe.tstat().iloc[0])) < 1e-12
 
     # 2. Unbalanced TWFE with 2 regressors + non-zero null_value + 1-way non-nested FE
     rg_u = np.random.default_rng(777)

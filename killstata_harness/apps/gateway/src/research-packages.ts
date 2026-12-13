@@ -1,5 +1,5 @@
 // 工作区隔离 Python 扩展包管理：严格白名单 + 用户审批 + uv 两步隔离安装（绝不修改或遮蔽基础 venv 锁定依赖）。
-import { spawn } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
 import {
   closeSync,
@@ -31,6 +31,36 @@ import {
   safeRmSync,
 } from "./lib/file-safety"
 import type { WorkspacePaths } from "./workspaces"
+
+const pythonAbiCache = new Map<string, { sig: string; abi: string }>()
+
+/** 探测目标 Python 解释器的主次版本与平台 ABI 指纹（按真实路径与文件元数据缓存，防 Python 升级后误复用旧 ABI wheel）。 */
+export function probePythonAbiFingerprint(pythonBin: string): string {
+  let sig = pythonBin
+  try {
+    const resolved = realpathSync(pythonBin)
+    const st = lstatSync(resolved)
+    sig = `${resolved}:${st.size}:${Math.trunc(st.mtimeMs)}`
+  } catch {}
+  const cached = pythonAbiCache.get(pythonBin)
+  if (cached && cached.sig === sig) return cached.abi
+  let abi = `unknown:${process.platform}:${process.arch}`
+  try {
+    const code = "import sys,sysconfig,platform; print(f'{sys.version_info[0]}.{sys.version_info[1]}:{sysconfig.get_config_var(\"SOABI\") or sys.implementation.cache_tag or \"\"}:{sys.platform}:{platform.machine()}')"
+    const out = execFileSync(pythonBin, ["-I", "-c", code], { encoding: "utf8", timeout: 5_000 }).trim()
+    if (out) abi = out
+  } catch {}
+  pythonAbiCache.set(pythonBin, { sig, abi })
+  return abi
+}
+
+/** 计算 .pydeps-cas 内容寻址键：同时绑定 Python 版本/ABI、平台架构与锁定依赖列表。 */
+export function computePydepsCasKey(pythonBin: string, pins: readonly string[], abiOverride?: string): string {
+  const abi = abiOverride ?? probePythonAbiFingerprint(pythonBin)
+  return createHash("sha256")
+    .update(JSON.stringify({ py: pythonBin, abi, platform: process.platform, arch: process.arch, pins: [...pins].sort() }))
+    .digest("hex")
+}
 
 export const PACKAGE_MIRRORS = [
   "https://pypi.tuna.tsinghua.edu.cn/simple",
@@ -755,9 +785,7 @@ export function createResearchPackagesHandler(opts: {
 
       // 4. Install filtered pins with --no-deps --only-binary=:all: into staging
       const casRoot = path.join(path.dirname(w.root), ".pydeps-cas")
-      const casKey = createHash("sha256")
-        .update(JSON.stringify({ py: opts.pythonBin, pins: targetPins.map((p) => p.raw).sort() }))
-        .digest("hex")
+      const casKey = computePydepsCasKey(opts.pythonBin, targetPins.map((p) => p.raw))
       const casEntry = path.join(casRoot, casKey)
       let casHit = false
       if (existsSync(path.join(casEntry, ".ready"))) {

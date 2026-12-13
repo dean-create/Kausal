@@ -1,6 +1,7 @@
 import { BadgeCheck, Check, ChevronRight, CircleCheck, CircleX, Copy, FileEdit, FileText, GitBranch, ListChecks, LoaderCircle, Package, Pencil, Play, Plug, ShieldCheck, Terminal, TriangleAlert, X, Zap } from "lucide-react"
 import { isValidElement, memo, useEffect, useId, useRef, useState } from "react"
 import Markdown from "react-markdown"
+import "katex/dist/katex.min.css"
 import rehypeKatex from "rehype-katex"
 import remarkGfm from "remark-gfm"
 import remarkMath from "remark-math"

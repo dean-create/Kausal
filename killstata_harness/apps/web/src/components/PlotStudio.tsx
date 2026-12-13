@@ -202,10 +202,12 @@ export function PlotStudio({
     return { min: rawMin - pad, max: rawMax + pad }
   }, [validPoints, refLine, refValue])
 
+  const denseEventLabels = isEventStudy && validPoints.length > 8
+  const labelStep = isEventStudy && validPoints.length > 14 ? Math.ceil(validPoints.length / 10) : 1
   const W = 560
-  const H = isEventStudy ? 300 : Math.max(220, 96 + validPoints.length * 36)
+  const H = isEventStudy ? (denseEventLabels ? 320 : 300) : Math.max(220, 96 + validPoints.length * 36)
   const padTop = title.trim() ? 42 : 22
-  const padBottom = xLabel.trim() ? 48 : 32
+  const padBottom = denseEventLabels ? (xLabel.trim() ? 66 : 50) : (xLabel.trim() ? 48 : 32)
   const padLeft = isEventStudy ? (yLabel.trim() ? 66 : 52) : 132
   const padRight = isEventStudy ? 24 : 36
   const plotW = W - padLeft - padRight
@@ -268,7 +270,7 @@ export function PlotStudio({
     : ""
 
   return (
-    <section aria-label="图表精修" className="min-w-0 max-w-full rounded-xl border border-line bg-card p-3 shadow-card">
+    <section aria-label="图表精修" className="@container min-w-0 max-w-full rounded-xl border border-line bg-card p-3 shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-ink">图表精修</h3>
         {onClose ? (
@@ -286,7 +288,7 @@ export function PlotStudio({
       {!validPoints.length ? (
         <p className="py-6 text-center text-xs text-mute">暂无可绘制的系数。</p>
       ) : (
-        <div className="mt-2.5 grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_232px]">
+        <div className="mt-2.5 grid min-w-0 grid-cols-1 gap-3 @[680px]:grid-cols-[minmax(0,1fr)_232px]">
           <div className="min-w-0 space-y-2">
             {activePoint ? (
               <div
@@ -396,9 +398,11 @@ export function PlotStudio({
                             </>
                           ) : null}
                           <circle cx={x} cy={yEst} r={active ? 4.8 : 4} fill={p.isRef ? "#ffffff" : palette.point} stroke={palette.point} strokeWidth={1.8} />
-                          <text x={x} y={padTop + plotH + 15} textAnchor="middle" fill="#334155" fontSize={10} style={{ fontFamily: FONT_MONO }}>
-                            {p.label}
-                          </text>
+                          {(!denseEventLabels || labelStep === 1 || i % labelStep === 0 || i === 0 || i === validPoints.length - 1 || p.isRef) ? (
+                            <text x={x} y={padTop + plotH + (denseEventLabels ? 14 : 15)} textAnchor={denseEventLabels ? "end" : "middle"} transform={denseEventLabels ? `rotate(-35 ${x.toFixed(1)} ${(padTop + plotH + 14).toFixed(1)})` : undefined} fill="#334155" fontSize={denseEventLabels ? 9.5 : 10} style={{ fontFamily: FONT_MONO }}>
+                              {p.label}
+                            </text>
+                          ) : null}
                         </g>
                       )
                     })}

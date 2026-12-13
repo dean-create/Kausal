@@ -12,7 +12,7 @@ import {
   Upload,
   X,
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type {
   SkillDetailView,
   SkillScope,
@@ -20,8 +20,33 @@ import type {
   SkillSummary,
 } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly, isRevisionConflictError, type SkillsCatalogResponse } from "../api"
+import { useModalFocus } from "../focus"
 import { tr, useLang } from "../prefs"
 import { useStore } from "../store"
+
+function SkillSubModal({
+  label,
+  maxWidth = "max-w-lg",
+  onClose,
+  children,
+}: {
+  label: string
+  maxWidth?: "max-w-md" | "max-w-lg"
+  onClose: () => void
+  children: ReactNode
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  useModalFocus(box, onClose)
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>("input:not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled])")?.focus()
+  }, [])
+  return (
+    <div role="dialog" aria-modal="true" aria-label={label} className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button type="button" aria-label="关闭" tabIndex={-1} className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div ref={box} className={`rise relative w-full ${maxWidth}`}>{children}</div>
+    </div>
+  )
+}
 
 type SourceFilter = "all" | "builtin" | "curated" | "custom" | "github" | "external"
 type ScopeFilter = "all" | "global" | "workspace"
@@ -180,13 +205,11 @@ export function SkillsSettings() {
 
   useEffect(() => {
     if (!addMenuOpen) return
-    const onDown = (e: MouseEvent) => {
-      if (addMenuRef.current && !addMenuRef.current.contains(e.target as Node)) {
-        setAddMenuOpen(false)
-      }
-    }
+    const onDown = (e: MouseEvent) => { if (addMenuRef.current && !addMenuRef.current.contains(e.target as Node)) setAddMenuOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAddMenuOpen(false) } }
     document.addEventListener("mousedown", onDown)
-    return () => document.removeEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey, true)
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey, true) }
   }, [addMenuOpen])
 
   const filtered = useMemo(
@@ -499,7 +522,7 @@ export function SkillsSettings() {
       ) : null}
 
       {error ? (
-        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
           {error}
         </p>
       ) : null}
@@ -594,7 +617,7 @@ export function SkillsSettings() {
                               type="button"
                               disabled={readOnly || busyKey === `delete:${skill.name}`}
                               onClick={() => void handleDeleteSkill(skill)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2 py-1 text-[12px] text-red-600 hover:bg-hover disabled:opacity-45 dark:text-red-400"
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2 py-1 text-[12px] text-danger hover:bg-hover disabled:opacity-45"
                             >
                               <Trash2 size={12} aria-hidden />
                               <span>{tr(lang, "删除", "Delete")}</span>
@@ -620,8 +643,11 @@ export function SkillsSettings() {
 
       {/* Create / Edit custom skill modal */}
       {editorMode ? (
-        <div role="dialog" aria-modal="true" aria-label={editorMode.kind === "create" ? tr(lang, "新建自定义技能", "New custom skill") : tr(lang, "编辑自定义技能", "Edit custom skill")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <form onSubmit={(e) => void handleSaveSkill(e)} className="w-full max-w-lg space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
+        <SkillSubModal
+          label={editorMode.kind === "create" ? tr(lang, "新建自定义技能", "New custom skill") : tr(lang, "编辑自定义技能", "Edit custom skill")}
+          onClose={() => setEditorMode(null)}
+        >
+          <form onSubmit={(e) => void handleSaveSkill(e)} className="w-full space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-semibold text-ink">
                 {editorMode.kind === "create" ? tr(lang, "新建自定义技能", "New custom skill") : tr(lang, "编辑自定义技能", "Edit custom skill")}
@@ -689,18 +715,18 @@ export function SkillsSettings() {
               <button type="button" onClick={() => setEditorMode(null)} className="h-9 rounded-xl border border-line px-3.5 text-[13px] text-soft hover:bg-hover">
                 {tr(lang, "取消", "Cancel")}
               </button>
-              <button type="submit" disabled={busyKey === "save-skill"} className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-45">
+              <button type="submit" disabled={busyKey === "save-skill"} className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90 disabled:opacity-45">
                 {tr(lang, "保存", "Save")}
               </button>
             </div>
           </form>
-        </div>
+        </SkillSubModal>
       ) : null}
 
       {/* Import local modal */}
       {localModalOpen ? (
-        <div role="dialog" aria-modal="true" aria-label={tr(lang, "从本地导入技能", "Import local skill")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <form onSubmit={(e) => void handleImportLocal(e)} className="w-full max-w-md space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
+        <SkillSubModal label={tr(lang, "从本地导入技能", "Import local skill")} maxWidth="max-w-md" onClose={() => setLocalModalOpen(false)}>
+          <form onSubmit={(e) => void handleImportLocal(e)} className="w-full space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-semibold text-ink">{tr(lang, "从本地导入", "Import local")}</h3>
               <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={() => setLocalModalOpen(false)} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
@@ -749,19 +775,19 @@ export function SkillsSettings() {
               <button
                 type="submit"
                 disabled={busyKey === "import-local" || (!localFiles.length && !localPath.trim())}
-                className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-45"
+                className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90 disabled:opacity-45"
               >
                 {tr(lang, "导入", "Import")}
               </button>
             </div>
           </form>
-        </div>
+        </SkillSubModal>
       ) : null}
 
       {/* Import GitHub modal */}
       {githubModalOpen ? (
-        <div role="dialog" aria-modal="true" aria-label={tr(lang, "从 GitHub 导入技能", "Import skill from GitHub")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <form onSubmit={(e) => void handleImportGithub(e)} className="w-full max-w-md space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
+        <SkillSubModal label={tr(lang, "从 GitHub 导入技能", "Import skill from GitHub")} maxWidth="max-w-md" onClose={() => setGithubModalOpen(false)}>
+          <form onSubmit={(e) => void handleImportGithub(e)} className="w-full space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-semibold text-ink">{tr(lang, "从 GitHub 导入", "Import from GitHub")}</h3>
               <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={() => setGithubModalOpen(false)} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
@@ -799,13 +825,13 @@ export function SkillsSettings() {
               <button
                 type="submit"
                 disabled={busyKey === "import-github" || !githubUrl.trim()}
-                className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-45"
+                className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90 disabled:opacity-45"
               >
                 {tr(lang, "导入", "Import")}
               </button>
             </div>
           </form>
-        </div>
+        </SkillSubModal>
       ) : null}
     </div>
   )

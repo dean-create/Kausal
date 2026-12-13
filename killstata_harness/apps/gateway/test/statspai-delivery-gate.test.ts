@@ -150,7 +150,7 @@ test("cap=2（上游 certified 未准入函数）：不要求人工确认，且 
   expect(delivery.statspai?.notes?.[1]).toStartWith("[Stata 口径差异 · regress]")
 
   const worker = new WorkspaceWorker(ws.id)
-  await (worker as any).autoVerifyDelivery(threadId, delivery, undefined, () => true)
+  await (worker as any).autoVerifyDelivery(threadId, delivery, undefined, () => true, realPythonExec)
   expect(delivery.credibilityTier).toBe("L2")
 
   // 确认 ResearchStateService 严格白名单接受含 statspai 字段的交付清单（P0 回归守卫）
@@ -207,7 +207,7 @@ test("cap=3（暂无对数记录的方法）：未确认拒收、脚本哈希漂
   expect(delivery.ledger?.checks.some(c => c.name === "statspai_unverified_confirmed" && c.ok)).toBe(true)
 
   const worker = new WorkspaceWorker(ws.id)
-  await (worker as any).autoVerifyDelivery(threadId, delivery, undefined, () => true)
+  await (worker as any).autoVerifyDelivery(threadId, delivery, undefined, () => true, realPythonExec)
   expect(delivery.credibilityTier).toBe("L3")
   expect(delivery.credibilityLabel).toBe("该方法暂无与 Stata/R 的对数记录，建议核对后再写进论文")
 }, 30_000)

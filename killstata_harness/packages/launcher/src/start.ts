@@ -22,6 +22,12 @@ export type StartOptions = {
 }
 export type StartedRelease = { origin: string; launchUrl: string; pid: number; exited: Promise<ProcessExit>; stop(): Promise<void> }
 const MAX_READY_BYTES = 64 * 1024, READY_TIMEOUT_MS = 15000
+const TRANSIENT_READY_FILE_CODES = new Set(["EBUSY", "EACCES", "EPERM", "ENOENT"])
+
+export function isTransientReadyFileError(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  return typeof code === "string" && TRANSIENT_READY_FILE_CODES.has(code)
+}
 
 export function inside(file: string, directory: string, platform: NodeJS.Platform = process.platform): boolean {
   const fold = platform === "darwin" || platform === "win32"
@@ -169,7 +175,8 @@ export async function startPreparedRelease(ready: ReadyRelease, options: StartOp
           const message = readyMessage(bytes, child.pid, port)
           settled = true; cleanup()
           resolve({ ...message, pid: child.pid, exited, stop })
-        } catch {
+        } catch (error) {
+          if (isTransientReadyFileError(error)) return
           fail(new Error("Invalid Gateway ready protocol"))
         }
       }

@@ -321,7 +321,7 @@ export function DataDictionary({ workspaceId, inputName, active, profileReady, i
             {currentRelations.map((r, i) => <div key={i} className="space-y-1 rounded-md bg-sunk p-2">
               <p className="break-all">{r.columns.join(" + ")} → {r.other.inputName}：{r.otherColumns.join(" + ")}</p>
               <p>{meanings.find(([v]) => v === r.meaning)?.[1]}</p>{r.note ? <p className="break-words">{r.note}</p> : null}
-              <p className="break-all text-mute">记录时的文件版本 {r.other.inputSHA256.slice(0, 12)}、读法 {r.other.readSpecHash.slice(0, 12)}；需核对另一表当前版本。</p>
+              <p title={`文件版本 ${r.other.inputSHA256.slice(0, 12)} · 读法 ${r.other.readSpecHash.slice(0, 12)}`} className="text-mute">已绑定记录时的文件版本与读法，使用前请核对另一表当前版本。</p>
               <div className="flex flex-wrap gap-2"><button type="button" disabled={stale || saving} className={action} onClick={() => beginRelation(i)}>重新核对关系 {i + 1}</button><button type="button" disabled={stale || saving} className={action} onClick={() => { setRelationsChecked(currentRelations.filter((_, n) => n !== i)); setSaved(false) }}>移除关系 {i + 1}</button></div>
             </div>)}
             {!editor ? <button type="button" disabled={stale || saving || currentRelations.length >= 12} className={action} onClick={() => beginRelation()}>添加关系</button> : <fieldset disabled={stale || saving} className="min-w-0 space-y-2">

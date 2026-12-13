@@ -144,6 +144,74 @@ class TestSpecCurve(unittest.TestCase):
             self.assertEqual(out["schema"], "killstata_spec_curve")
             self.assertEqual(out["summary"]["convergedSpecs"], 1)
 
+    def test_binary_treatment_and_dummy_not_winsorized_and_dropna_before_winsor(self) -> None:
+        rng = np.random.default_rng(20261212)
+        n = 400
+        # 仅 5% 处理组（二元 0/1）与 4% 二元控制虚拟变量：winsor=0.05 绝不能截断二元变量
+        treat = np.zeros(n, dtype=float)
+        treat[:20] = 1.0
+        rng.shuffle(treat)
+        dummy_ctrl = np.zeros(n, dtype=float)
+        dummy_ctrl[:16] = 1.0
+        rng.shuffle(dummy_ctrl)
+        x_cont = rng.normal(0.0, 2.5, size=n)
+        eps = rng.normal(0.0, 0.25, size=n)
+        y = 1.0 + 2.0 * treat + 1.5 * dummy_ctrl + 2.0 * x_cont + eps
+
+        df = pd.DataFrame({
+            "firm": [f"F{i % 40:02d}" for i in range(n)],
+            "y": y,
+            "treat": treat,
+            "dummy_ctrl": dummy_ctrl,
+            "x_cont": x_cont,
+        })
+        # 追加含缺失控制变量且 y 极端偏大的行，验证 dropna 发生在 winsor 分位计算之前
+        extra_na = pd.DataFrame({
+            "firm": [f"F{i % 40:02d}" for i in range(40)],
+            "y": [1e6] * 40,
+            "treat": [0.0] * 40,
+            "dummy_ctrl": [0.0] * 40,
+            "x_cont": [np.nan] * 40,
+        })
+        df_full = pd.concat([df, extra_na], ignore_index=True)
+
+        with tempfile.TemporaryDirectory() as td:
+            csv_path = Path(td) / "binary_treat.csv"
+            df_full.to_csv(csv_path, index=False)
+            res = run_spec_curve(
+                csv_path,
+                y="y",
+                treatment="treat",
+                controls=["dummy_ctrl", "x_cont"],
+                fe_sets=[[]],
+                cluster_vars=[None],
+                winsor_levels=[0.0, 0.05],
+                estimators=["feols"],
+            )
+            self.assertEqual(res["summary"]["convergedSpecs"], 2, res)
+            by_w = {p["dimensions"]["winsor"]: p for p in res["points"]}
+            self.assertEqual(by_w[0.0]["status"], "ok")
+            self.assertEqual(by_w[0.05]["status"], "ok")
+            # 真值 beta = 2.0：winsor=0.05 必须准确恢复 ~2.0，绝不因截断二元 treat 而膨胀 3x-20x 或崩溃
+            self.assertAlmostEqual(by_w[0.0]["estimate"], 2.0, delta=0.2)
+            self.assertAlmostEqual(by_w[0.05]["estimate"], 2.0, delta=0.25)
+            self.assertEqual(by_w[0.05]["nobs"], n)
+
+            # 对比删除 NaN 行后的纯干净样本：若 dropna 在 winsor 之前，两者 winsor=0.05 估计必须完全一致
+            clean_path = Path(td) / "binary_treat_clean.csv"
+            df.to_csv(clean_path, index=False)
+            res_clean = run_spec_curve(
+                clean_path,
+                y="y",
+                treatment="treat",
+                controls=["dummy_ctrl", "x_cont"],
+                fe_sets=[[]],
+                cluster_vars=[None],
+                winsor_levels=[0.05],
+                estimators=["feols"],
+            )
+            self.assertAlmostEqual(by_w[0.05]["estimate"], res_clean["points"][0]["estimate"], places=12)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { buildDependencyGraph, findAffectedTests } from "./test-affected"
+import { buildAffectedPythonEnv, buildDependencyGraph, findAffectedTests, resolveAffectedPythonBin } from "./test-affected"
 
 const tempDirs: string[] = []
 
@@ -87,5 +87,28 @@ describe("test-affected dependency graph & selector", () => {
     expect(parsed.tsTests).toContain("apps/gateway/test/stata-mcp.test.ts")
     expect(parsed.tsTests).toContain("apps/gateway/test/r-mcp-and-approval.test.ts")
     expect(parsed.pyTests).toEqual([])
+  })
+
+  it("resolves Python binary via env/managed runtime and injects engine/src into PYTHONPATH", () => {
+    const root = makeTempHarness()
+    const fakePy = path.join(root, "fake-python")
+    writeFileSync(fakePy, "#!/bin/sh\n", "utf8")
+    const prevKausal = process.env.KAUSAL_PYTHON
+    const prevKill = process.env.KILLSTATA_PYTHON
+    try {
+      delete process.env.KAUSAL_PYTHON
+      process.env.KILLSTATA_PYTHON = fakePy
+      expect(resolveAffectedPythonBin(root)).toBe(fakePy)
+    } finally {
+      if (prevKausal === undefined) delete process.env.KAUSAL_PYTHON
+      else process.env.KAUSAL_PYTHON = prevKausal
+      if (prevKill === undefined) delete process.env.KILLSTATA_PYTHON
+      else process.env.KILLSTATA_PYTHON = prevKill
+    }
+
+    const env1 = buildAffectedPythonEnv(root, {})
+    expect(env1.PYTHONPATH).toBe(path.join(root, "engine/src"))
+    const env2 = buildAffectedPythonEnv(root, { PYTHONPATH: "/existing/path" })
+    expect(env2.PYTHONPATH).toBe(`${path.join(root, "engine/src")}${path.delimiter}/existing/path`)
   })
 })

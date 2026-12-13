@@ -306,10 +306,53 @@ class ExploreRunnerAndWorkerTests(unittest.TestCase):
                 resp = json.loads(proc.stdout.readline())
                 self.assertTrue(resp["ok"], resp)
                 self.assertEqual(resp["result"]["stdout"].strip(), "5")
+
+                # 预热加载科学计算库后严禁 fork，且 UTF-8 中文 NDJSON 往返不乱码
+                self.assertFalse(ready["fork"])
+                proc.stdin.write(json.dumps({"id": "zh1", "op": "explore_exec", "args": {"cwd": td, "code": "print('计量引擎测试')"}}, ensure_ascii=False) + "\n")
+                proc.stdin.flush()
+                zh_resp = json.loads(proc.stdout.readline())
+                self.assertTrue(zh_resp["ok"], zh_resp)
+                self.assertEqual(zh_resp["result"]["stdout"].strip(), "计量引擎测试")
+                self.assertFalse(zh_resp["result"]["forked"])
             finally:
                 if proc.stdin:
                     proc.stdin.close()
                 proc.wait(timeout=15)
+
+    def test_explore_runner_skips_fork_when_multithreaded_or_unsafe_modules_loaded(self) -> None:
+        import threading
+        import warnings
+
+        with tempfile.TemporaryDirectory() as td:
+            # 1. 多线程下不调用 os.fork 且零 DeprecationWarning
+            gate = threading.Event()
+            t = threading.Thread(target=gate.wait, args=(5.0,), daemon=True)
+            t.start()
+            try:
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always", DeprecationWarning)
+                    res = run_explore_script({"cwd": td, "code": "print('mt_safe')"})
+            finally:
+                gate.set()
+                t.join(timeout=2.0)
+            self.assertTrue(res["ok"], res)
+            self.assertFalse(res["forked"])
+            self.assertEqual(res["stdout"].strip(), "mt_safe")
+            fork_warns = [w for w in caught if "fork()" in str(w.message)]
+            self.assertEqual(fork_warns, [])
+
+            # 2. _UNSAFE_FORK_MODULES 存在时跳过 fork
+            with patch.dict(sys.modules, {"numpy": SimpleNamespace()}):
+                res2 = run_explore_script({"cwd": td, "code": "print('np_safe')"})
+            self.assertTrue(res2["ok"], res2)
+            self.assertFalse(res2["forked"])
+            self.assertEqual(res2["stdout"].strip(), "np_safe")
+
+            # 3. readonly_worker 在 fork 异常时关闭管道不泄漏 fd
+            with patch.object(os, "fork", side_effect=OSError("fork denied")):
+                with self.assertRaises(OSError):
+                    readonly_worker._handle_with_fork({"id": "1", "op": "ping", "args": {}})
 
     def test_permute_inputs_parallel_deterministic(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -304,6 +304,12 @@ function checkApiHttpRoutes(harnessRoot: string): ArchViolation[] {
     for (const name of readdirSync(gatewaySrc)) {
       if (name.endsWith("-http.ts")) httpFiles.push(path.join(gatewaySrc, name))
     }
+    const routesDir = path.join(gatewaySrc, "routes")
+    if (existsSync(routesDir)) {
+      for (const file of walkFiles(routesDir, [".ts"])) {
+        if (!file.endsWith(".test.ts")) httpFiles.push(file)
+      }
+    }
   }
   const registered = new Set<string>()
   for (const f of httpFiles) {

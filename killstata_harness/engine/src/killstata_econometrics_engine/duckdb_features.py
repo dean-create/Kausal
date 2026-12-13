@@ -308,6 +308,7 @@ def bin_quantiles(
         return pd.Series([], index=df.index, dtype="Int64" if labels is None else "object")
 
     probs = [i / q for i in range(q + 1)] if isinstance(q, int) else [float(v) for v in q]
+    lbl_list = list(labels) if labels is not None else None
     by_list = list(by_cols or [])
     needed = list(dict.fromkeys([*by_list, col]))
     reg_df = pd.DataFrame(_prep_key_series(df, needed))
@@ -323,7 +324,8 @@ def bin_quantiles(
             ).df()
             join_on = " AND ".join(f"s.{quote_ident(b)} IS NOT DISTINCT FROM b.{quote_ident(b)}" for b in by_list)
             # 为每行附带所属分组的整数 gid
-            bounds_df["__ks_gid__"] = np.arange(len(bounds_df), dtype=np.int64)
+            n_groups = len(bounds_df)
+            bounds_df["__ks_gid__"] = np.arange(n_groups, dtype=np.int64)
             con.register("__ks_b__", bounds_df[[*by_list, "__ks_gid__"]])
             row_df = con.execute(
                 f"SELECT b.\"__ks_gid__\", {clean} AS \"__val__\" "
@@ -333,22 +335,39 @@ def bin_quantiles(
             vals = row_df["__val__"].to_numpy(dtype=np.float64, na_value=np.nan)
             gids = row_df["__ks_gid__"].to_numpy(dtype=np.int64)
             out_codes = np.full(len(df), -1, dtype=np.int64)
-            for gid in range(len(bounds_df)):
-                edges = np.array([bounds_df.at[gid, f"__q_{i}"] for i in range(len(probs))], dtype=np.float64)
-                mask = (gids == gid) & (~np.isnan(vals))
-                if not bool(mask.any()) or bool(np.isnan(edges).any()):
+            edges_mat = bounds_df[[f"__q_{i}" for i in range(len(probs))]].to_numpy(dtype=np.float64)
+            order = np.argsort(gids, kind="mergesort")
+            g_counts = np.bincount(gids, minlength=n_groups)
+            starts = np.empty(n_groups + 1, dtype=np.int64)
+            starts[0] = 0
+            np.cumsum(g_counts, out=starts[1:])
+            for gid in range(n_groups):
+                s_idx, e_idx = int(starts[gid]), int(starts[gid + 1])
+                if s_idx == e_idx:
+                    continue
+                grp_pos = order[s_idx:e_idx]
+                grp_vals = vals[grp_pos]
+                valid_m = ~np.isnan(grp_vals)
+                edges = edges_mat[gid]
+                if not bool(valid_m.any()) or bool(np.isnan(edges).any()):
                     continue
                 uniq_edges = np.unique(edges)
                 if len(uniq_edges) < len(edges):
                     if duplicates == "raise":
                         raise EngineError("INVALID_ARGUMENT", "分位分箱失败（可能存在过多重复值）：Bin edges must be unique", field="q")
                     edges = uniq_edges
+                if lbl_list is not None and len(edges) - 1 != len(lbl_list):
+                    raise EngineError(
+                        "INVALID_ARGUMENT",
+                        f"分位分箱后有效箱数({max(0, len(edges) - 1)})与 labels 长度({len(lbl_list)})不匹配。",
+                        field="labels",
+                    )
                 if len(edges) < 2:
                     continue
-                inner = edges[1:-1]
                 # pd.qcut 左开右闭：仅闭合区间 [edges[0], edges[-1]] 落入箱内，越界值置缺失（-1 -> pd.NA）
-                in_range = mask & (vals >= edges[0]) & (vals <= edges[-1])
-                out_codes[in_range] = np.searchsorted(inner, vals[in_range], side="left")
+                in_range = valid_m & (grp_vals >= edges[0]) & (grp_vals <= edges[-1])
+                if bool(in_range.any()):
+                    out_codes[grp_pos[in_range]] = np.searchsorted(edges[1:-1], grp_vals[in_range], side="left")
         else:
             row = con.execute(f"SELECT {q_exprs} FROM \"__ks_src__\"").fetchone()
             edges = np.array([float("nan") if v is None else float(v) for v in (row or ())], dtype=np.float64)
@@ -361,6 +380,12 @@ def bin_quantiles(
                     if duplicates == "raise":
                         raise EngineError("INVALID_ARGUMENT", "分位分箱失败（可能存在过多重复值）：Bin edges must be unique", field="q")
                     edges = uniq_edges
+                if lbl_list is not None and len(edges) - 1 != len(lbl_list):
+                    raise EngineError(
+                        "INVALID_ARGUMENT",
+                        f"分位分箱后有效箱数({max(0, len(edges) - 1)})与 labels 长度({len(lbl_list)})不匹配。",
+                        field="labels",
+                    )
                 if len(edges) >= 2:
                     in_range = valid & (vals >= edges[0]) & (vals <= edges[-1])
                     out_codes[in_range] = np.searchsorted(edges[1:-1], vals[in_range], side="left")
@@ -368,9 +393,8 @@ def bin_quantiles(
         with suppress(Exception):
             con.close()
 
-    if labels is None:
+    if lbl_list is None:
         return pd.Series([pd.NA if c < 0 else int(c) for c in out_codes], index=df.index, dtype="Int64")
-    lbl_list = list(labels)
     if any(c >= len(lbl_list) for c in out_codes if c >= 0):
         raise EngineError("INVALID_ARGUMENT", "分位分箱后箱数与 labels 不匹配。", field="labels")
     return pd.Series([np.nan if c < 0 else lbl_list[int(c)] for c in out_codes], index=df.index)

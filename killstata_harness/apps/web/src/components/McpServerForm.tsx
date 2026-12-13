@@ -1,11 +1,12 @@
 import { X } from "lucide-react"
-import type { FormEvent } from "react"
+import { useEffect, useRef, type FormEvent } from "react"
 import type {
   McpApprovalMode,
   McpServerUpsertRequest,
   McpServerView,
   McpTransportKind,
 } from "../../../../packages/contract/src"
+import { useModalFocus } from "../focus"
 import { tr } from "../prefs"
 
 export const MASKED_SECRET = "••••••••"
@@ -219,16 +220,21 @@ export type McpServerFormProps = {
   onRefreshConflict: () => void
 }
 
-export function McpServerForm(p: McpServerFormProps) {
-  if (!p.open) return null
+function McpServerFormDialog(p: Omit<McpServerFormProps, "open">) {
   const { lang } = p
+  const box = useRef<HTMLFormElement>(null)
+  useModalFocus(box, p.onClose)
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>("input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])")?.focus()
+  }, [])
   const title = p.editingServer
     ? tr(lang, "编辑 MCP 服务", "Edit MCP server")
     : tr(lang, "添加 MCP 服务", "Add MCP server")
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={p.onSubmit} className="thin-scroll max-h-[85vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl border border-line bg-card p-5 shadow-pop">
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button type="button" aria-label={tr(lang, "关闭", "Close")} tabIndex={-1} className="absolute inset-0 bg-black/40" onClick={p.onClose} />
+      <form ref={box} onSubmit={p.onSubmit} className="rise thin-scroll relative max-h-[85vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl border border-line bg-card p-5 shadow-pop">
         <div className="flex items-center justify-between">
           <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
           <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={p.onClose} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
@@ -355,11 +361,16 @@ export function McpServerForm(p: McpServerFormProps) {
           <button type="button" onClick={p.onClose} className="h-9 rounded-xl border border-line px-3.5 text-[13px] text-soft hover:bg-hover">
             {tr(lang, "取消", "Cancel")}
           </button>
-          <button type="submit" disabled={p.busy} className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-45">
+          <button type="submit" disabled={p.busy} className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90 disabled:opacity-45">
             {tr(lang, "保存", "Save")}
           </button>
         </div>
       </form>
     </div>
   )
+}
+
+export function McpServerForm(p: McpServerFormProps) {
+  if (!p.open) return null
+  return <McpServerFormDialog {...p} />
 }

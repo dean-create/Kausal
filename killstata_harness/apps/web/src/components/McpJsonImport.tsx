@@ -1,5 +1,6 @@
 import { X } from "lucide-react"
-import type { FormEvent } from "react"
+import { useEffect, useRef, type FormEvent } from "react"
+import { useModalFocus } from "../focus"
 import { tr } from "../prefs"
 
 export type McpJsonImportProps = {
@@ -14,12 +15,17 @@ export type McpJsonImportProps = {
   onRefreshConflict: () => void
 }
 
-export function McpJsonImport(p: McpJsonImportProps) {
-  if (!p.open) return null
+function McpJsonImportDialog(p: Omit<McpJsonImportProps, "open">) {
   const { lang } = p
+  const box = useRef<HTMLFormElement>(null)
+  useModalFocus(box, p.onClose)
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>("textarea:not([disabled]),input:not([disabled]),button:not([disabled])")?.focus()
+  }, [])
   return (
-    <div role="dialog" aria-modal="true" aria-label={tr(lang, "粘贴 JSON 导入 MCP", "Import MCP from JSON")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form onSubmit={p.onSubmit} className="w-full max-w-lg space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
+    <div role="dialog" aria-modal="true" aria-label={tr(lang, "粘贴 JSON 导入 MCP", "Import MCP from JSON")} className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button type="button" aria-label={tr(lang, "关闭", "Close")} tabIndex={-1} className="absolute inset-0 bg-black/40" onClick={p.onClose} />
+      <form ref={box} onSubmit={p.onSubmit} className="rise relative w-full max-w-lg space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
         <div className="flex items-center justify-between">
           <h3 className="text-[15px] font-semibold text-ink">{tr(lang, "粘贴 JSON 导入", "Import from JSON")}</h3>
           <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={p.onClose} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
@@ -49,11 +55,16 @@ export function McpJsonImport(p: McpJsonImportProps) {
           <button type="button" onClick={p.onClose} className="h-9 rounded-xl border border-line px-3.5 text-[13px] text-soft hover:bg-hover">
             {tr(lang, "取消", "Cancel")}
           </button>
-          <button type="submit" disabled={p.busy || !p.jsonText.trim()} className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-45">
+          <button type="submit" disabled={p.busy || !p.jsonText.trim()} className="h-9 rounded-xl bg-accent px-4 text-[13px] font-medium text-accent-ink hover:opacity-90 disabled:opacity-45">
             {tr(lang, "导入", "Import")}
           </button>
         </div>
       </form>
     </div>
   )
+}
+
+export function McpJsonImport(p: McpJsonImportProps) {
+  if (!p.open) return null
+  return <McpJsonImportDialog {...p} />
 }

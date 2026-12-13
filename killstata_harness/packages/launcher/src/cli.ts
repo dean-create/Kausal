@@ -1,17 +1,17 @@
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdtempSync, readFileSync, readSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, readSync, realpathSync, rmSync } from "node:fs"
 import path from "node:path"
 import { verifyRelease } from "../../../scripts/release-manifest"
 import { activatePreparedRelease, currentRelease } from "./activation"
-import { browserOpenerSpec, defaultLauncherDirs, parseArguments, WINDOWS_SHORTCUT_PS_SCRIPT, windowsShortcutPaths } from "./args"
+import { browserOpenerSpec, defaultLauncherDirs, knownLauncherInstallRoots, parseArguments, WINDOWS_SHORTCUT_PS_SCRIPT, windowsShortcutPaths } from "./args"
 import { downloadArchive, extractReleaseArchive, makeWritableBeforeRemove } from "./archive"
 import { installLocalRelease, prepareInstallRoot } from "./install"
 import { acquireLauncherLock, recoverInterruptedPreparation } from "./locks"
 import { prepareLocalRelease, type PreparationPhase } from "./runtime"
 import { startPreparedRelease, type StartedRelease } from "./start"
 
-const help = `Kausal 本地Web启动器（0.2.9）
+const help = `Kausal 本地Web启动器（0.2.10）
   kausal run --from <发行目录> --manifest-sha <可信SHA256>
   kausal run --archive <ZIP路径或HTTPS地址> --archive-sha <可信SHA256> --manifest-sha <可信SHA256>
   kausal run       启动当前已安装版本（Windows 发行目录内直接双击启动便携版）
@@ -57,6 +57,23 @@ export function resolveAdjacentReleaseDir(execPath: string): string | undefined 
   return undefined
 }
 
+function sameDir(a: string, b: string, platform: NodeJS.Platform): boolean {
+  const norm = (p: string) => {
+    let resolved = path.resolve(p)
+    try { if (existsSync(resolved)) resolved = realpathSync(resolved) } catch {}
+    resolved = resolved.replace(/[\\/]+$/, "")
+    return platform === "win32" || platform === "darwin" ? resolved.toLowerCase() : resolved
+  }
+  return norm(a) === norm(b)
+}
+
+export function resolvePortableStateInstallRoot(installRoot: string): string {
+  const resolved = path.resolve(installRoot)
+  const parent = path.dirname(resolved)
+  const base = path.basename(resolved)
+  return base ? path.join(parent, `${base}-state`) : path.join(resolved, ".kausal-state")
+}
+
 export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<void> {
   const platform = deps.platform ?? process.platform
   const execPath = deps.execPath ?? process.execPath
@@ -80,15 +97,52 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
 
   const args = parseArguments(argv, { platform, env })
   if (args.command === "help") { log(help); return }
-  if (args.command === "version") { log("0.2.9"); return }
+  if (args.command === "version") { log("0.2.10"); return }
   if (!["darwin", "linux", "win32"].includes(platform)) throw new Error("Kausal 启动器当前尚未支持此操作系统")
   const options = { installRoot: path.resolve(args.installRoot), dataRoot: path.resolve(args.dataRoot) }
-  if (args.command === "repair") { log(`已清理 ${doRecover(options.installRoot).length} 个已退出进程的锁；研究与环境文件保持原样。`); return }
-
   const adjacentReleaseDir = resolveAdjacentReleaseDir(execPath)
   const hasAdjacentRelease = adjacentReleaseDir !== undefined
   const adjacentManifest = adjacentReleaseDir ? path.join(adjacentReleaseDir, "release-manifest.json") : ""
   const portableMode = args.command === "run" && !args.from && !args.archive && !args.install && !args.installDirExplicit && hasAdjacentRelease
+  const installRootIsReleaseDir = !args.installDirExplicit && (
+    (hasAdjacentRelease && sameDir(adjacentReleaseDir!, options.installRoot, platform))
+    || (existsSync(path.join(options.installRoot, "release-manifest.json")) && !existsSync(path.join(options.installRoot, ".killstata-install.json")))
+  )
+  if ((portableMode || args.command === "repair") && installRootIsReleaseDir) {
+    options.installRoot = resolvePortableStateInstallRoot(options.installRoot)
+  }
+  if (args.command === "repair") {
+    if (args.installDirExplicit) {
+      log(`已清理 ${doRecover(options.installRoot).length} 个已退出进程的锁；研究与环境文件保持原样。`)
+      return
+    }
+    const targets: string[] = []
+    const seen = new Set<string>()
+    const addIfOwned = (dir: string) => {
+      const resolved = path.resolve(dir)
+      const key = platform === "win32" || platform === "darwin" ? resolved.toLowerCase() : resolved
+      if (seen.has(key)) return
+      if (existsSync(path.join(resolved, ".killstata-install.json"))) {
+        seen.add(key)
+        targets.push(resolved)
+      }
+    }
+    addIfOwned(options.installRoot)
+    for (const candidate of knownLauncherInstallRoots({ platform, env })) addIfOwned(candidate)
+    if (targets.length === 0) {
+      log(`已清理 ${doRecover(options.installRoot).length} 个已退出进程的锁；研究与环境文件保持原样。`)
+      return
+    }
+    const extraRuntimeRoots = platform === "win32"
+      ? [path.resolve(defaultLauncherDirs({ platform, env, exists: () => false }).runtimeRoot)]
+      : []
+    let removed = 0
+    for (const target of targets) {
+      removed += (extraRuntimeRoots.length ? doRecover(target, { extraRuntimeRoots }) : doRecover(target)).length
+    }
+    log(`已清理 ${removed} 个已退出进程的锁；研究与环境文件保持原样。`)
+    return
+  }
 
   let source = args.from ? path.resolve(args.from) : undefined, expected = args.manifestSha256
   if (source) {
@@ -136,8 +190,7 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
       source = path.join(root, "versions", selected.releaseId); expected = selected.releaseId
     }
     let statusSeen = false
-    const defaults = defaultLauncherDirs({ platform, env })
-    const runtimeOverride = portableMode ? (args.installDirExplicit ? path.join(options.installRoot, "runtime") : defaults.runtimeRoot) : undefined
+    const runtimeOverride = portableMode ? path.join(options.installRoot, "runtime") : undefined
     const ready = await doPrepareRuntime(source, {
       ...options,
       expectedManifestSha256: expected!,

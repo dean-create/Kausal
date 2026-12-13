@@ -5,11 +5,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { pythonBin, runtimeDir } from "../apps/gateway/src/env"
-import type { UvProvisioner, UvTarget } from "./release-manifest"
+import { UV_VERSION, type UvProvisioner, type UvTarget } from "./release-manifest"
 
 const root = path.resolve(import.meta.dir, "..")
 mkdirSync(path.join(root, ".cache"), { recursive: true })
 const base = mkdtempSync(path.join(root, ".cache/release-layout-"))
+afterAll(() => rmSync(base, { recursive: true, force: true }))
 const evidence = path.join(base, "evidence"); mkdirSync(evidence, { recursive: true })
 const notice = path.join(root, "licenses", `Bun-v${Bun.version}-LICENSE.md`)
 writeFileSync(path.join(base, "credentials.json"), "synthetic-release-private-secret")
@@ -122,10 +123,21 @@ describe("local release directory", () => {
 })
 
 describe("bundled uv provisioner", () => {
-  const uvBin = Bun.which("uv")!
-  const uvNotice = path.join(root, "licenses/uv-v0.11.26-NOTICE.md")
+  const uvNotice = path.join(root, "licenses", `uv-v${UV_VERSION}-NOTICE.md`)
   const target: UvTarget = process.platform === "darwin" ? `${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin` : `${process.arch === "arm64" ? "aarch64" : "x86_64"}-unknown-linux-gnu`
-  const provisioner: UvProvisioner = { kind: "uv", path: "runtime/uv", version: "0.11.26", target, notice: "licenses/uv-NOTICE.md" }
+  const uvBin = (() => {
+    const candidate = Bun.which("uv")
+    if (candidate) {
+      const probe = Bun.spawnSync([candidate, "--no-config", "--version"], { stdout: "pipe", stderr: "pipe" })
+      const outText = probe.stdout.toString().trim()
+      if (probe.exitCode === 0 && outText.startsWith(`uv ${UV_VERSION} `) && outText.includes(target)) return candidate
+    }
+    const shim = path.join(base, "pinned-uv")
+    writeFileSync(shim, `#!/bin/sh\necho 'uv ${UV_VERSION} (test 2026-01-01 ${target})'\n`)
+    chmodSync(shim, 0o755)
+    return shim
+  })()
+  const provisioner: UvProvisioner = { kind: "uv", path: "runtime/uv", version: UV_VERSION, target, notice: "licenses/uv-NOTICE.md" }
   test("binary and license inputs must be paired", async () => {
     const { buildRelease } = await builder()
     await expect(buildRelease({ sourceRoot: root, outDir: path.join(base, "uv-binary-only"), bunNoticePath: notice, uvBinPath: uvBin })).rejects.toThrow(/uv.*pair|uv.*together/i)
@@ -145,6 +157,7 @@ describe("bundled uv provisioner", () => {
     original = readFileSync(path.join(out, "release-manifest.json"), "utf8")
   })
   afterAll(async () => {
+    if (!existsSync(out)) return
     const { verifyRelease } = await builder(); const m = await verifyRelease(out)
     writeFileSync(path.join(evidence, "uv-artifact.json"), JSON.stringify({ directory: path.relative(root, out), manifestSha256: createHash("sha256").update(readFileSync(path.join(out, "release-manifest.json"))).digest("hex"), provisioner: m.python.provisioner }, null, 2) + "\n")
   })
@@ -395,7 +408,11 @@ describe("win32 cross-build and release manifest contract", () => {
     expect(built.files.some((f) => f.path === "Kausal.exe")).toBe(true)
     expect(built.files.some((f) => f.path === "apps/launcher/cli.js")).toBe(true)
     expect(built.files.some((f) => f.path === "start.bat")).toBe(true)
-    expect(readFileSync(path.join(winOut, "start.bat"), "utf8")).toContain("apps\\launcher\\cli.js")
+    const startBat = readFileSync(path.join(winOut, "start.bat"), "utf8")
+    expect(startBat).toContain("apps\\launcher\\cli.js")
+    expect(startBat).toContain('if exist "%ROOT%\\Kausal.exe" goto :run_exe')
+    expect(startBat).not.toMatch(/if exist[^\r\n]*\(/)
+    expect(built.files.some((f) => f.path === "apps/web/dist/demos/low-carbon-did-v1/inputs/低碳城市试点企业面板.csv")).toBe(true)
     expect(built.files.some((f) => f.path === "start.ps1")).toBe(true)
     expect(built.files.some((f) => f.path === "licenses/PSF-Python-LICENSE.txt")).toBe(true)
     expect(built.files.some((f) => f.path === "start.sh")).toBe(false)

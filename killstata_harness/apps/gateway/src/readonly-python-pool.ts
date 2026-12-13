@@ -1,11 +1,14 @@
-// POSIX 常驻只读 Python Worker 池：通过 NDJSON stdio 复用预热的 pandas/numpy/pyarrow/duckdb 进程（按请求 os.fork() CoW 零状态泄漏），
-// 在 Windows 或异常时自动透明回退到标准短生命周期子进程。
+// POSIX 常驻只读 Python Worker 池：有界多槽位（默认 maxSlots=3，惰性拉起 + 空闲回收），
+// 单槽超时或异常仅销毁当前槽位而不影响兄弟工作区；Windows 或异常时自动透明回退到标准短生命周期子进程。
 import { spawn, type ChildProcess } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import path from "node:path"
 import { StringDecoder } from "node:string_decoder"
 import { sanitizedPythonEnv } from "./codex-home"
 import { paths } from "./config"
+
+export const DEFAULT_READONLY_POOL_MAX_SLOTS = 3
+export const DEFAULT_READONLY_POOL_MAX_BUFFER_BYTES = 32 * 1024 * 1024
 
 export type ReadonlyWorkerOp =
   | "tables_preview"
@@ -60,19 +63,33 @@ export type ReadonlyWorkerResponse =
   | { ok: false; error: ReadonlyWorkerError }
 
 type PendingCall = {
-  resolve: (value: ReadonlyWorkerResponse) => void
-  reject: (err: Error) => void
+  id: string
+  resolve: (value: ReadonlyWorkerResponse | null) => void
+  timer: ReturnType<typeof setTimeout>
+}
+
+type WorkerSlot = {
+  child: ChildProcess | null
+  readyPromise: Promise<boolean> | null
+  ready: boolean
+  busy: boolean
+  dead: boolean
+  buf: string
+  pending: PendingCall | null
+  lastUsedAt: number
+}
+
+type SlotWaiter = {
+  resolve: (slot: WorkerSlot | null) => void
   timer: ReturnType<typeof setTimeout>
 }
 
 export class ReadonlyPythonPool {
-  private child: ChildProcess | null = null
-  private readyPromise: Promise<boolean> | null = null
-  private ready = false
-  private buf = ""
-  private pending = new Map<string, PendingCall>()
+  private readonly maxSlots: number
+  private readonly maxBufferBytes: number
+  private readonly slots: WorkerSlot[] = []
+  private readonly waiters: SlotWaiter[] = []
   private closed = false
-  private lastUsedAt = Date.now()
   private idleTimer: ReturnType<typeof setInterval> | null = null
 
   constructor(
@@ -82,8 +99,18 @@ export class ReadonlyPythonPool {
       startupTimeoutMs?: number
       idleTimeoutMs?: number
       allowOnWindows?: boolean
+      maxSlots?: number
+      maxBufferBytes?: number
+      spawnWorker?: () => ChildProcess
     } = {},
-  ) {}
+  ) {
+    this.maxSlots = Number.isSafeInteger(opts.maxSlots) && opts.maxSlots! > 0
+      ? opts.maxSlots!
+      : DEFAULT_READONLY_POOL_MAX_SLOTS
+    this.maxBufferBytes = Number.isSafeInteger(opts.maxBufferBytes) && opts.maxBufferBytes! > 0
+      ? opts.maxBufferBytes!
+      : DEFAULT_READONLY_POOL_MAX_BUFFER_BYTES
+  }
 
   isSupported(): boolean {
     if (process.env.KAUSAL_DISABLE_READONLY_POOL === "1") return false
@@ -91,71 +118,173 @@ export class ReadonlyPythonPool {
     return true
   }
 
-  private rejectAll(reason: string): void {
-    for (const [id, entry] of this.pending) {
-      clearTimeout(entry.timer)
-      this.pending.delete(id)
-      entry.reject(new Error(reason))
-    }
+  get slotCount(): number {
+    return this.slots.length
   }
 
-  private teardown(): void {
-    const c = this.child
-    this.child = null
-    this.ready = false
-    this.readyPromise = null
-    this.buf = ""
-    if (this.idleTimer) {
+  private ensureIdleTimer(): void {
+    const idleTimeoutMs = this.opts.idleTimeoutMs ?? 5 * 60 * 1000
+    if (idleTimeoutMs <= 0 || this.idleTimer || this.closed) return
+    const intervalMs = Math.max(50, Math.min(30_000, Math.floor(idleTimeoutMs / 2)))
+    this.idleTimer = setInterval(() => {
+      const now = Date.now()
+      for (const slot of [...this.slots]) {
+        if (!slot.busy && !slot.pending && now - slot.lastUsedAt >= idleTimeoutMs) {
+          this.teardownSlot(slot)
+        }
+      }
+      this.maybeClearIdleTimer()
+    }, intervalMs)
+    if (typeof this.idleTimer.unref === "function") this.idleTimer.unref()
+  }
+
+  private maybeClearIdleTimer(): void {
+    if (this.slots.length === 0 && this.idleTimer) {
       clearInterval(this.idleTimer)
       this.idleTimer = null
     }
+  }
+
+  private createSlot(): WorkerSlot {
+    const slot: WorkerSlot = {
+      child: null,
+      readyPromise: null,
+      ready: false,
+      busy: true,
+      dead: false,
+      buf: "",
+      pending: null,
+      lastUsedAt: Date.now(),
+    }
+    this.slots.push(slot)
+    this.ensureIdleTimer()
+    return slot
+  }
+
+  private takeFreeSlot(): WorkerSlot | null {
+    const readyIdle = this.slots.find((s) => !s.busy && !s.dead && s.ready && s.child && !s.child.killed)
+    if (readyIdle) {
+      readyIdle.busy = true
+      return readyIdle
+    }
+    const anyIdle = this.slots.find((s) => !s.busy && !s.dead)
+    if (anyIdle) {
+      anyIdle.busy = true
+      return anyIdle
+    }
+    if (this.slots.length < this.maxSlots) {
+      return this.createSlot()
+    }
+    return null
+  }
+
+  private acquireSlot(timeoutMs: number): Promise<WorkerSlot | null> {
+    if (this.closed) return Promise.resolve(null)
+    const immediate = this.takeFreeSlot()
+    if (immediate) return Promise.resolve(immediate)
+
+    return new Promise<WorkerSlot | null>((resolve) => {
+      const waiter: SlotWaiter = {
+        resolve,
+        timer: setTimeout(() => {
+          const idx = this.waiters.indexOf(waiter)
+          if (idx >= 0) this.waiters.splice(idx, 1)
+          resolve(null)
+        }, Math.max(1, timeoutMs)),
+      }
+      this.waiters.push(waiter)
+    })
+  }
+
+  private dispatchWaiters(): void {
+    while (this.waiters.length > 0 && !this.closed) {
+      const slot = this.takeFreeSlot()
+      if (!slot) break
+      const waiter = this.waiters.shift()!
+      clearTimeout(waiter.timer)
+      waiter.resolve(slot)
+    }
+  }
+
+  private releaseSlot(slot: WorkerSlot): void {
+    if (slot.dead) {
+      const idx = this.slots.indexOf(slot)
+      if (idx >= 0) this.slots.splice(idx, 1)
+    } else {
+      slot.busy = false
+      slot.lastUsedAt = Date.now()
+    }
+    this.maybeClearIdleTimer()
+    this.dispatchWaiters()
+  }
+
+  private teardownSlot(slot: WorkerSlot): void {
+    const idx = this.slots.indexOf(slot)
+    if (idx >= 0) this.slots.splice(idx, 1)
+    slot.dead = true
+    slot.ready = false
+    slot.readyPromise = null
+    slot.buf = ""
+    const pending = slot.pending
+    slot.pending = null
+    if (pending) {
+      clearTimeout(pending.timer)
+      pending.resolve(null)
+    }
+    const c = slot.child
+    slot.child = null
     if (c) {
       try { c.kill() } catch {}
     }
-    this.rejectAll("readonly_worker_exited")
+    this.maybeClearIdleTimer()
+    this.dispatchWaiters()
   }
 
-  private ensureStarted(): Promise<boolean> {
-    if (this.closed || !this.isSupported()) return Promise.resolve(false)
-    if (this.ready && this.child && !this.child.killed) return Promise.resolve(true)
-    if (this.readyPromise) return this.readyPromise
-
-    const startupTimeoutMs = this.opts.startupTimeoutMs ?? 8_000
-    const idleTimeoutMs = this.opts.idleTimeoutMs ?? 5 * 60 * 1000
+  private spawnSlotProcess(): ChildProcess {
+    if (this.opts.spawnWorker) return this.opts.spawnWorker()
     const pythonBin = this.opts.pythonBin ?? paths.python
     const engineDir = this.opts.engineDir ?? paths.engine
+    const baseEnv = sanitizedPythonEnv()
+    const srcDir = path.join(engineDir, "src")
+    const pyDelim = process.platform === "win32" ? ";" : ":"
+    const pythonPath = baseEnv.PYTHONPATH && !baseEnv.PYTHONPATH.split(pyDelim).includes(srcDir)
+      ? `${srcDir}${pyDelim}${baseEnv.PYTHONPATH}`
+      : (baseEnv.PYTHONPATH || srcDir)
+    return spawn(pythonBin, ["-P", "-m", "killstata_econometrics_engine.readonly_worker"], {
+      stdio: ["pipe", "pipe", "ignore"],
+      env: { ...baseEnv, PYTHONPATH: pythonPath, PYTHONHASHSEED: baseEnv.PYTHONHASHSEED ?? "0" },
+    })
+  }
 
-    this.readyPromise = new Promise<boolean>((resolve) => {
+  private ensureSlotStarted(slot: WorkerSlot): Promise<boolean> {
+    if (this.closed || slot.dead || !this.isSupported()) return Promise.resolve(false)
+    if (slot.ready && slot.child && !slot.child.killed) return Promise.resolve(true)
+    if (slot.readyPromise) return slot.readyPromise
+
+    const startupTimeoutMs = this.opts.startupTimeoutMs ?? 8_000
+
+    slot.readyPromise = new Promise<boolean>((resolve) => {
       let settled = false
       const finish = (ok: boolean) => {
         if (settled) return
         settled = true
         clearTimeout(startupTimer)
-        if (!ok) this.teardown()
+        if (!ok) this.teardownSlot(slot)
         resolve(ok)
       }
 
       const startupTimer = setTimeout(() => finish(false), startupTimeoutMs)
-      const baseEnv = sanitizedPythonEnv()
-      const srcDir = path.join(engineDir, "src")
-      const pyDelim = process.platform === "win32" ? ";" : ":"
-      const pythonPath = baseEnv.PYTHONPATH && !baseEnv.PYTHONPATH.split(pyDelim).includes(srcDir)
-        ? `${srcDir}${pyDelim}${baseEnv.PYTHONPATH}`
-        : (baseEnv.PYTHONPATH || srcDir)
 
       let proc: ChildProcess
       try {
-        proc = spawn(pythonBin, ["-P", "-m", "killstata_econometrics_engine.readonly_worker"], {
-          stdio: ["pipe", "pipe", "ignore"],
-          env: { ...baseEnv, PYTHONPATH: pythonPath, PYTHONHASHSEED: baseEnv.PYTHONHASHSEED ?? "0" },
-        })
+        proc = this.spawnSlotProcess()
       } catch {
         finish(false)
         return
       }
 
-      this.child = proc
-      this.buf = ""
+      slot.child = proc
+      slot.buf = ""
       const decoder = new StringDecoder("utf8")
 
       const onLine = (line: string) => {
@@ -167,25 +296,17 @@ export class ReadonlyPythonPool {
         } catch {
           return
         }
-        if (!this.ready && msg.ready === true) {
-          this.ready = true
-          this.lastUsedAt = Date.now()
-          if (idleTimeoutMs > 0) {
-            this.idleTimer = setInterval(() => {
-              if (this.pending.size === 0 && Date.now() - this.lastUsedAt >= idleTimeoutMs) {
-                this.teardown()
-              }
-            }, Math.max(500, Math.min(30_000, Math.floor(idleTimeoutMs / 2))))
-            if (typeof this.idleTimer.unref === "function") this.idleTimer.unref()
-          }
+        if (!slot.ready && msg.ready === true) {
+          slot.ready = true
+          slot.lastUsedAt = Date.now()
           finish(true)
           return
         }
-        if (typeof msg.id === "string") {
-          const entry = this.pending.get(msg.id)
-          if (!entry) return
+        if (typeof msg.id === "string" && slot.pending && slot.pending.id === msg.id) {
+          const entry = slot.pending
+          slot.pending = null
           clearTimeout(entry.timer)
-          this.pending.delete(msg.id)
+          slot.lastUsedAt = Date.now()
           if (msg.ok === true) {
             entry.resolve({ ok: true, result: msg.result })
           } else {
@@ -201,76 +322,112 @@ export class ReadonlyPythonPool {
         }
       }
 
+      proc.stdin?.on("error", () => {
+        if (!settled) finish(false)
+        else if (slot.child === proc) this.teardownSlot(slot)
+      })
+
       proc.stdout?.on("data", (chunk: Buffer | string) => {
-        this.buf += typeof chunk === "string" ? chunk : decoder.write(chunk)
+        if (slot.dead) return
+        slot.buf += typeof chunk === "string" ? chunk : decoder.write(chunk)
         let idx: number
-        while ((idx = this.buf.indexOf("\n")) >= 0) {
-          const line = this.buf.slice(0, idx)
-          this.buf = this.buf.slice(idx + 1)
+        while ((idx = slot.buf.indexOf("\n")) >= 0) {
+          const line = slot.buf.slice(0, idx)
+          slot.buf = slot.buf.slice(idx + 1)
+          if (Buffer.byteLength(line, "utf8") > this.maxBufferBytes) {
+            if (!settled) finish(false)
+            else this.teardownSlot(slot)
+            return
+          }
           onLine(line)
+          if (slot.dead) return
+        }
+        if (slot.buf.length > 0 && Buffer.byteLength(slot.buf, "utf8") > this.maxBufferBytes) {
+          if (!settled) finish(false)
+          else this.teardownSlot(slot)
         }
       })
 
       proc.on("error", () => finish(false))
       proc.on("exit", () => {
         if (!settled) finish(false)
-        else if (this.child === proc) this.teardown()
+        else if (slot.child === proc) this.teardownSlot(slot)
       })
     })
 
-    return this.readyPromise
+    return slot.readyPromise
   }
 
-  /** 向常驻 worker 发送一次只读调用；若池不可用、超时或进程崩溃返回 null，调用方透明回退到标准子进程。 */
+  /** 向有界只读 worker 槽位池发送一次调用；若池不可用、超时或单槽崩溃返回 null，调用方透明回退到标准子进程。 */
   async call(req: ReadonlyWorkerRequest): Promise<ReadonlyWorkerResponse | null> {
     if (this.closed || !this.isSupported()) return null
-    const ok = await this.ensureStarted()
-    if (!ok || !this.child?.stdin?.writable) return null
-
-    const id = randomUUID()
     const timeoutMs = req.timeoutMs ?? 30_000
-    this.lastUsedAt = Date.now()
+    const deadline = Date.now() + timeoutMs
+    const slot = await this.acquireSlot(timeoutMs)
+    if (!slot) return null
 
-    return await new Promise<ReadonlyWorkerResponse | null>((resolve) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id)
-        this.teardown()
-        resolve(null)
-      }, timeoutMs)
-
-      this.pending.set(id, {
-        resolve: (res) => {
-          this.lastUsedAt = Date.now()
-          resolve(res)
-        },
-        reject: () => resolve(null),
-        timer,
-      })
-
-      const payload = JSON.stringify({
-        id,
-        op: req.op,
-        args: req.args,
-        ...(req.cwd ? { cwd: req.cwd } : {}),
-        ...(req.env ? { env: req.env } : {}),
-      }) + "\n"
-
-      try {
-        this.child!.stdin!.write(payload, (err) => {
-          if (err) {
-            clearTimeout(timer)
-            this.pending.delete(id)
-            this.teardown()
-            resolve(null)
-          }
-        })
-      } catch {
-        clearTimeout(timer)
-        this.pending.delete(id)
-        this.teardown()
-        resolve(null)
+    try {
+      if (this.closed || slot.dead) return null
+      const ok = await this.ensureSlotStarted(slot)
+      const remainingMs = deadline - Date.now()
+      if (!ok || this.closed || slot.dead || remainingMs <= 0 || !slot.child?.stdin || slot.child.stdin.destroyed || !slot.child.stdin.writable) {
+        if (!slot.dead) this.teardownSlot(slot)
+        return null
       }
-    })
+
+      const id = randomUUID()
+      slot.lastUsedAt = Date.now()
+
+      return await new Promise<ReadonlyWorkerResponse | null>((resolve) => {
+        let done = false
+        const settle = (value: ReadonlyWorkerResponse | null) => {
+          if (done) return
+          done = true
+          resolve(value)
+        }
+
+        const timer = setTimeout(() => {
+          if (slot.pending?.id === id) slot.pending = null
+          this.teardownSlot(slot)
+          settle(null)
+        }, Math.max(1, remainingMs))
+
+        slot.pending = {
+          id,
+          resolve: (res) => {
+            clearTimeout(timer)
+            settle(res)
+          },
+          timer,
+        }
+
+        const payload = JSON.stringify({
+          id,
+          op: req.op,
+          args: req.args,
+          ...(req.cwd ? { cwd: req.cwd } : {}),
+          ...(req.env ? { env: req.env } : {}),
+        }) + "\n"
+
+        try {
+          slot.child!.stdin!.write(payload, (err) => {
+            if (err) {
+              clearTimeout(timer)
+              if (slot.pending?.id === id) slot.pending = null
+              this.teardownSlot(slot)
+              settle(null)
+            }
+          })
+        } catch {
+          clearTimeout(timer)
+          if (slot.pending?.id === id) slot.pending = null
+          this.teardownSlot(slot)
+          settle(null)
+        }
+      })
+    } finally {
+      this.releaseSlot(slot)
+    }
   }
 
   /** 按强类型 op 名称发送一次只读 worker 调用。 */
@@ -314,7 +471,22 @@ export class ReadonlyPythonPool {
 
   close(): void {
     this.closed = true
-    this.teardown()
+    if (this.idleTimer) {
+      clearInterval(this.idleTimer)
+      this.idleTimer = null
+    }
+    while (this.waiters.length > 0) {
+      const waiter = this.waiters.shift()!
+      clearTimeout(waiter.timer)
+      waiter.resolve(null)
+    }
+    for (const slot of [...this.slots]) {
+      this.teardownSlot(slot)
+    }
+  }
+
+  stop(): void {
+    this.close()
   }
 }
 

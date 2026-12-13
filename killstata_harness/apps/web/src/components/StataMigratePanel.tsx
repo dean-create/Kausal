@@ -47,11 +47,25 @@ export type StataCompareResult = {
   rows: StataCompareRow[]
 }
 
+export type StataCompareInputRow = {
+  name: string
+  estimate: number | null
+  se?: number | null
+}
+
+export type StataPythonResultOption = {
+  id: string
+  label: string
+  rows: StataCompareInputRow[]
+}
+
 export type StataMigratePanelProps = {
   sourceLabel?: string
   initialAnalysis?: StataMigrateAnalysis | null
   initialComparison?: StataCompareResult | null
+  pythonResultOptions?: StataPythonResultOption[]
   onAnalyze: (relDir?: string) => Promise<StataMigrateAnalysis>
+  onCompare?: (payload: { stataRows: StataCompareInputRow[]; pythonRows: StataCompareInputRow[]; tol?: number }) => Promise<StataCompareResult>
   onFillPrompt: (prompt: string) => void
   onClose?: () => void
 }
@@ -81,17 +95,77 @@ function buildFallbackPrompt(analysis: StataMigrateAnalysis, relDir: string): st
   return `请将${scope}中的 ${analysis.fileCount} 个 Stata .do 脚本按依赖顺序迁移为可复现的 Python 脚本，重点核对 ${analysis.warnings.length} 条口径差异警示，并输出估计结果对照表。`
 }
 
+const STATA_NUM_RE = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/
+
+function parseNumToken(raw: string | undefined): number | null {
+  if (!raw) return null
+  const cleaned = raw.trim().replace(/[−–—]/g, "-").replace(/[,*†‡()]/g, "")
+  if (!STATA_NUM_RE.test(cleaned)) return null
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? n : null
+}
+
+/** 解析粘贴的 Stata 系数文本（JSON 数组或 Stata 回归表行 / 空白或逗号分隔行）。 */
+export function parseStataCoeffText(raw: string): StataCompareInputRow[] {
+  const trimmed = raw.trim()
+  if (!trimmed) return []
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed)
+      if (Array.isArray(parsed)) {
+        return parsed.flatMap((item) => {
+          if (!item || typeof item !== "object" || Array.isArray(item)) return []
+          const rec = item as Record<string, unknown>
+          const name = String(rec.name ?? rec.variable ?? "").trim()
+          const est = typeof rec.estimate === "number" && Number.isFinite(rec.estimate) ? rec.estimate : parseNumToken(String(rec.estimate ?? ""))
+          if (!name || est === null) return []
+          const se = typeof rec.se === "number" && Number.isFinite(rec.se) ? rec.se : parseNumToken(String(rec.se ?? rec.stdError ?? ""))
+          return [{ name, estimate: est, ...(se !== null ? { se } : {}) }]
+        })
+      }
+    } catch { /* 回退到逐行解析 */ }
+  }
+  const rows: StataCompareInputRow[] = []
+  for (const rawLine of trimmed.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || /^[-+=|_.\s]+$/.test(line)) continue
+    const pipeIdx = line.indexOf("|")
+    if (pipeIdx > 0) {
+      const name = line.slice(0, pipeIdx).trim()
+      const nums = line.slice(pipeIdx + 1).trim().split(/\s+/).map(parseNumToken).filter((n): n is number => n !== null)
+      if (name && nums.length > 0) rows.push({ name, estimate: nums[0]!, ...(nums[1] !== undefined ? { se: nums[1] } : {}) })
+      continue
+    }
+    const parts = line.replace(/\s*=\s*/, " ").split(/[\t,]+|\s+/).filter(Boolean)
+    if (parts.length < 2) continue
+    const est = parseNumToken(parts[1])
+    if (est === null) continue
+    const se = parseNumToken(parts[2])
+    rows.push({ name: parts[0]!, estimate: est, ...(se !== null ? { se } : {}) })
+  }
+  return rows
+}
+
 /** Stata .do 项目扫描、口径差警示、Python 骨架预览与数值对账面板。 */
 export function StataMigratePanel({
   sourceLabel,
   initialAnalysis = null,
   initialComparison = null,
+  pythonResultOptions = [],
   onAnalyze,
+  onCompare,
   onFillPrompt,
   onClose,
 }: StataMigratePanelProps) {
   const [relDir, setRelDir] = useState("")
   const [analysis, setAnalysis] = useState<StataMigrateAnalysis | null>(initialAnalysis)
+  const [comparison, setComparison] = useState<StataCompareResult | null>(initialComparison)
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [selectedPyId, setSelectedPyId] = useState(pythonResultOptions[0]?.id ?? "")
+  const [stataText, setStataText] = useState("")
+  const [tol, setTol] = useState(1e-8)
+  const [comparing, setComparing] = useState(false)
+  const [compareError, setCompareError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [skeletonOpen, setSkeletonOpen] = useState(false)
@@ -103,6 +177,18 @@ export function StataMigratePanel({
   useEffect(() => {
     setAnalysis(initialAnalysis)
   }, [initialAnalysis])
+
+  useEffect(() => {
+    setComparison(initialComparison)
+  }, [initialComparison])
+
+  useEffect(() => {
+    if (pythonResultOptions.length === 0) {
+      if (selectedPyId) setSelectedPyId("")
+    } else if (!pythonResultOptions.some((o) => o.id === selectedPyId)) {
+      setSelectedPyId(pythonResultOptions[0]!.id)
+    }
+  }, [pythonResultOptions, selectedPyId])
 
   useEffect(() => {
     return () => {
@@ -146,9 +232,32 @@ export function StataMigratePanel({
     onFillPrompt(prompt)
   }
 
+  const runCompare = async () => {
+    if (!onCompare || comparing) return
+    const pyOpt = pythonResultOptions.find((o) => o.id === selectedPyId)
+    const stataRows = parseStataCoeffText(stataText)
+    if (!pyOpt || pyOpt.rows.length === 0) {
+      setCompareError("请先选择一个已保存的 Python 模型结果。")
+      return
+    }
+    if (stataRows.length === 0) {
+      setCompareError("请输入至少一行 Stata 系数或合法 JSON 数组。")
+      return
+    }
+    setComparing(true)
+    setCompareError(null)
+    try {
+      const next = await onCompare({ stataRows, pythonRows: pyOpt.rows, tol })
+      setComparison(next)
+    } catch (err) {
+      setCompareError(tidyPaths(err instanceof Error ? err.message : String(err)))
+    } finally {
+      setComparing(false)
+    }
+  }
+
   const skeletonText = analysis ? tidyPaths(analysis.pythonSkeleton) : ""
   const skeletonLines = skeletonText ? skeletonText.split(/\r?\n/).length : 0
-  const comparison = initialComparison
 
   return (
     <section aria-label="Stata 项目迁移" className="min-w-0 space-y-3 rounded-2xl border border-line bg-card p-4 shadow-card">
@@ -328,6 +437,74 @@ export function StataMigratePanel({
               填入迁移任务
             </button>
           </div>
+        </div>
+      ) : null}
+
+      {onCompare ? (
+        <div className="rounded-xl border border-line bg-sunk/60">
+          <button
+            type="button"
+            aria-expanded={compareOpen}
+            onClick={() => setCompareOpen((v) => !v)}
+            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-ink hover:text-accent"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              {compareOpen ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
+              <span>数值对账</span>
+            </span>
+            <span className="text-[11px] text-mute">{compareOpen ? "收起" : "粘贴 Stata 系数比对"}</span>
+          </button>
+          {compareOpen ? (
+            <div className="space-y-2 border-t border-line p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Python 对比结果"
+                  value={selectedPyId}
+                  onChange={(e) => setSelectedPyId(e.target.value)}
+                  disabled={pythonResultOptions.length === 0 || comparing}
+                  className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-card px-2 text-xs text-ink disabled:opacity-55"
+                >
+                  {pythonResultOptions.length === 0 ? (
+                    <option value="">暂无已保存的 Python 模型结果</option>
+                  ) : (
+                    pythonResultOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>{opt.label}</option>
+                    ))
+                  )}
+                </select>
+                <select
+                  aria-label="对账容差"
+                  value={String(tol)}
+                  onChange={(e) => setTol(Number(e.target.value))}
+                  disabled={comparing}
+                  className="h-8 shrink-0 rounded-lg border border-line bg-card px-2 font-mono text-xs text-ink"
+                >
+                  <option value="1e-8">1e-8</option>
+                  <option value="1e-6">1e-6</option>
+                  <option value="1e-4">1e-4</option>
+                </select>
+              </div>
+              <textarea
+                aria-label="Stata 系数输入"
+                rows={3}
+                value={stataText}
+                onChange={(e) => { setStataText(e.target.value); setCompareError(null) }}
+                placeholder={"粘贴 Stata 回归行或 JSON，例如：\ntreat | .4213  .0512"}
+                className="w-full rounded-lg border border-line bg-card p-2 font-mono text-xs text-ink placeholder:font-sans placeholder:text-mute focus:border-accent"
+              />
+              {compareError ? <p role="alert" className="text-xs text-danger">{compareError}</p> : null}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={comparing || !selectedPyId || !stataText.trim()}
+                  onClick={() => void runCompare()}
+                  className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:opacity-95 disabled:opacity-45"
+                >
+                  {comparing ? "比对中…" : "开始对账"}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

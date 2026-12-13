@@ -348,7 +348,9 @@ def preflight_script(
         env = _build_sandbox_env(pydeps_dir)
         env["KAUSAL_OFFLINE"] = "1"
         env["KAUSAL_PREFLIGHT"] = "1"
-        env["NO_PROXY"] = "*"
+        env["PYTHONUTF8"] = "1"
+        env.pop("NO_PROXY", None)
+        env.pop("no_proxy", None)
         env["HTTP_PROXY"] = "http://127.0.0.1:0"
         env["HTTPS_PROXY"] = "http://127.0.0.1:0"
         env["ALL_PROXY"] = "http://127.0.0.1:0"
@@ -359,6 +361,8 @@ def preflight_script(
             "stdout": subprocess.PIPE,
             "stderr": subprocess.PIPE,
             "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
         }
         if os.name != "nt":
             popen_kwargs["start_new_session"] = True

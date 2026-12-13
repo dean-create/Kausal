@@ -14,54 +14,19 @@ export type DagNodeRole =
   | "ancestor_of_outcome"
   | "other"
 
-export type DagNode = {
-  id: string
-  label?: string
-  x?: number
-  y?: number
-}
-
-export type DagEdge = {
-  from: string
-  to: string
-  kind: DagEdgeKind
-}
-
-export type DagWarning = {
-  code?: string
-  severity: "danger" | "warn" | "info"
-  nodeId?: string
-  message: string
-}
-
+export type DagNode = { id: string; label?: string; x?: number; y?: number }
+export type DagEdge = { from: string; to: string; kind: DagEdgeKind }
+export type DagWarning = { code?: string; severity: "danger" | "warn" | "info"; nodeId?: string; message: string }
 export type DagAnalysisResult = {
-  valid: boolean
-  error?: string
-  roles: Record<string, DagNodeRole>
-  warnings: DagWarning[]
-  currentControlsValid: boolean
-  openBiasPaths: string[][]
-  minimalAdjustmentSets: string[][]
-  truncated?: boolean
+  valid: boolean; code?: string; cycleNodes?: string[]; error?: string
+  roles: Record<string, DagNodeRole>; warnings: DagWarning[]
+  currentControlsValid: boolean; openBiasPaths: string[][]; minimalAdjustmentSets: string[][]; truncated?: boolean
 }
-
-export type CausalDagPayload = {
-  treatment: string
-  outcome: string
-  nodes: DagNode[]
-  edges: DagEdge[]
-  controls: string[]
-}
-
+export type CausalDagPayload = { treatment: string; outcome: string; nodes: DagNode[]; edges: DagEdge[]; controls: string[] }
 export type CausalDagDrawerProps = {
-  treatment: string
-  outcome: string
-  initialVariables: string[]
-  initialControls?: string[]
-  initialEdges?: DagEdge[]
-  initialAnalysis?: DagAnalysisResult | null
-  onAnalyze: (payload: CausalDagPayload) => Promise<DagAnalysisResult>
-  defaultOpen?: boolean
+  treatment: string; outcome: string; initialVariables: string[]; availableColumns?: string[]
+  initialControls?: string[]; initialEdges?: DagEdge[]; initialAnalysis?: DagAnalysisResult | null
+  onAnalyze: (payload: CausalDagPayload) => Promise<DagAnalysisResult>; onApplyToSpec?: (adjSet: string[]) => void; defaultOpen?: boolean
 }
 
 const NODE_W = 92
@@ -176,10 +141,12 @@ export function CausalDagDrawer({
   treatment,
   outcome,
   initialVariables,
+  availableColumns = [],
   initialControls = [],
   initialEdges = [],
   initialAnalysis = null,
   onAnalyze,
+  onApplyToSpec,
   defaultOpen = false,
 }: CausalDagDrawerProps) {
   const rawUid = useId()
@@ -187,10 +154,19 @@ export function CausalDagDrawer({
   const arrowId = `ks-dag-arrow-${uid}`
   const biStartId = `ks-dag-bistart-${uid}`
   const biEndId = `ks-dag-biend-${uid}`
+  const colListId = `ks-dag-cols-${uid}`
 
+  const [extraVars, setExtraVars] = useState<string[]>([])
+  const [newNodeText, setNewNodeText] = useState("")
+  const [appliedSpecNote, setAppliedSpecNote] = useState(false)
   const nodes = useMemo(
-    () => buildNodes(treatment, outcome, initialVariables, initialControls),
-    [treatment, outcome, initialVariables, initialControls],
+    () => buildNodes(treatment, outcome, [...initialVariables, ...extraVars], initialControls),
+    [treatment, outcome, initialVariables, extraVars, initialControls],
+  )
+  const existingNodeIds = useMemo(() => new Set(nodes.map((n) => n.id)), [nodes])
+  const pickableColumns = useMemo(
+    () => [...new Set(availableColumns.map((c) => c.trim()).filter((c) => Boolean(c) && !existingNodeIds.has(c) && !c.startsWith("__U_")))],
+    [availableColumns, existingNodeIds],
   )
   const [open, setOpen] = useState(defaultOpen)
   const [edges, setEdges] = useState<DagEdge[]>(initialEdges)
@@ -198,6 +174,7 @@ export function CausalDagDrawer({
     [...new Set(initialControls.filter((c) => c !== treatment && c !== outcome))],
   )
   const [analysis, setAnalysis] = useState<DagAnalysisResult | null>(initialAnalysis)
+  const [selectedAdjIdx, setSelectedAdjIdx] = useState(0)
   const [fromId, setFromId] = useState(nodes[0]?.id ?? "")
   const [toId, setToId] = useState(nodes[1]?.id ?? nodes[0]?.id ?? "")
   const [kind, setKind] = useState<DagEdgeKind>("directed")
@@ -223,6 +200,7 @@ export function CausalDagDrawer({
 
   const dangerNodes = useMemo(() => {
     const set = new Set<string>()
+    for (const id of analysis?.cycleNodes ?? []) set.add(id)
     for (const w of analysis?.warnings ?? []) {
       if (w.severity === "danger" && w.nodeId) set.add(w.nodeId)
     }
@@ -236,18 +214,42 @@ export function CausalDagDrawer({
   const hasColliderBias = controls.some((id) => roles[id] === "collider" || roles[id] === "descendant_of_collider")
   const hasOvercontrol = controls.some((id) => roles[id] === "mediator")
 
-  const runAnalyze = async (nextEdges: DagEdge[], nextControls: string[]) => {
+  const runAnalyze = async (nextEdges: DagEdge[], nextControls: string[], nextNodes = nodes, nextSelectedAdjIdx = 0) => {
     const seq = ++reqSeq.current
     setBusy(true)
     setError("")
     try {
-      const result = await onAnalyze({ treatment, outcome, nodes, edges: nextEdges, controls: nextControls })
-      if (reqSeq.current === seq) setAnalysis(result)
+      const result = await onAnalyze({ treatment, outcome, nodes: nextNodes, edges: nextEdges, controls: nextControls })
+      if (reqSeq.current === seq) {
+        setAnalysis(result)
+        setSelectedAdjIdx(result.minimalAdjustmentSets.length ? Math.min(Math.max(0, nextSelectedAdjIdx), result.minimalAdjustmentSets.length - 1) : 0)
+      }
     } catch (e: unknown) {
       if (reqSeq.current === seq) setError(e instanceof Error ? e.message : "因果图分析失败")
     } finally {
       if (reqSeq.current === seq) setBusy(false)
     }
+  }
+
+  const addCustomNode = (rawName: string) => {
+    const id = rawName.trim()
+    if (!id || id.startsWith("__U_") || existingNodeIds.has(id) || nodes.length >= 32) return
+    const nextExtra = [...extraVars, id]
+    setExtraVars(nextExtra)
+    setNewNodeText("")
+    setFromId(id)
+    if (edges.length > 0) {
+      void runAnalyze(edges, controls, buildNodes(treatment, outcome, [...initialVariables, ...nextExtra], initialControls))
+    }
+  }
+
+  const nextLatentName = () => {
+    if (!existingNodeIds.has("U")) return "U"
+    for (let k = 1; k <= 20; k++) {
+      const name = `U${k}`
+      if (!existingNodeIds.has(name)) return name
+    }
+    return ""
   }
 
   const toggleControl = (id: string) => {
@@ -274,10 +276,22 @@ export function CausalDagDrawer({
     void runAnalyze(next, controls)
   }
 
-  const handleApplyAdjustmentSet = (adj: string[]) => {
+  const handleApplyAdjustmentSet = (adj: string[], idx = 0) => {
     const next = [...new Set(adj.filter((id) => id !== treatment && id !== outcome))]
+    setSelectedAdjIdx(idx)
+    setAppliedSpecNote(false)
     setControls(next)
-    void runAnalyze(edges, next)
+    void runAnalyze(edges, next, nodes, idx)
+  }
+
+  const handleAdoptToSpec = () => {
+    if (!onApplyToSpec || !analysis?.valid) return
+    const picked = analysis.minimalAdjustmentSets[selectedAdjIdx] ?? analysis.minimalAdjustmentSets[0] ?? controls
+    const next = [...new Set(picked.filter((id) => id !== treatment && id !== outcome))]
+    setControls(next)
+    onApplyToSpec(next)
+    setAppliedSpecNote(true)
+    void runAnalyze(edges, next, nodes, selectedAdjIdx)
   }
 
   return (
@@ -429,6 +443,13 @@ export function CausalDagDrawer({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <input type="text" aria-label="新增因果图节点" value={newNodeText} list={pickableColumns.length > 0 ? colListId : undefined} onChange={(e) => setNewNodeText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addCustomNode(newNodeText) } }} placeholder="新增变量或未观测 U" maxLength={64} className="h-7 min-w-0 flex-1 basis-32 rounded-md border border-line bg-card px-2 font-mono text-[11px] text-ink placeholder:font-sans placeholder:text-mute" />
+            {pickableColumns.length > 0 ? <datalist id={colListId}>{pickableColumns.map((col) => <option key={col} value={col} />)}</datalist> : null}
+            <button type="button" disabled={!newNodeText.trim() || existingNodeIds.has(newNodeText.trim()) || nodes.length >= 32} onClick={() => addCustomNode(newNodeText)} className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-sunk px-2 text-[11px] font-medium text-ink hover:bg-hover disabled:opacity-45"><Plus size={11} aria-hidden /><span>添加节点</span></button>
+            {nextLatentName() && nodes.length < 32 ? <button type="button" onClick={() => addCustomNode(nextLatentName())} className="inline-flex h-7 items-center rounded-md border border-line bg-card px-2 font-mono text-[11px] text-soft hover:bg-hover hover:text-ink">+ {nextLatentName()}</button> : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <select aria-label="连边起点" value={fromId} onChange={(e) => setFromId(e.target.value)} className="h-7 min-w-0 rounded-md border border-line bg-card px-2 font-mono text-[11px] text-ink">
               {nodes.map((n) => <option key={n.id} value={n.id}>{n.label || n.id}</option>)}
             </select>
@@ -467,6 +488,7 @@ export function CausalDagDrawer({
           {analysis && !analysis.valid ? (
             <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-2.5 py-1.5 text-xs text-danger">
               {analysis.error || "因果图存在环路或无效边，请调整连边。"}
+              {analysis.cycleNodes?.length ? `（环路：${analysis.cycleNodes.join(" → ")}）` : ""}
             </p>
           ) : null}
 
@@ -505,12 +527,23 @@ export function CausalDagDrawer({
                 <button
                   key={set.join(",") || `empty-${i}`}
                   type="button"
-                  onClick={() => handleApplyAdjustmentSet(set)}
-                  className="inline-flex items-center gap-1 rounded-md border border-line bg-sunk px-2 py-0.5 font-mono text-ink hover:border-accent hover:bg-accent-soft hover:text-accent"
+                  aria-pressed={i === selectedAdjIdx}
+                  onClick={() => handleApplyAdjustmentSet(set, i)}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono ${i === selectedAdjIdx ? "border-accent bg-accent-soft text-accent" : "border-line bg-sunk text-ink hover:border-accent hover:bg-accent-soft hover:text-accent"}`}
                 >
                   <span>{set.length ? `{${set.join(", ")}}` : "空集"}</span>
                 </button>
               ))}
+              {onApplyToSpec ? (
+                <button
+                  type="button"
+                  onClick={handleAdoptToSpec}
+                  className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 font-medium text-accent-ink hover:opacity-90"
+                >
+                  采用建议调整集
+                </button>
+              ) : null}
+              {appliedSpecNote ? <span role="status" className="text-ok">已写入修改意见</span> : null}
             </div>
           ) : null}
         </div>

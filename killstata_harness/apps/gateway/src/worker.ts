@@ -3,7 +3,7 @@ import { execFile } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
 import { isDeepStrictEqual, promisify } from "node:util"
 import { isPromise } from "node:util/types"
-import type { CredibilityDetails, DataQualityGateSummary, Delivery, ExecutionBinding, ForkThreadResponse, GatewayEvent, GatewayEventBody, Interaction, InteractionQuestion, InteractionReply, MainSpec, McpConnectionState, McpToolSummary, ReportRecord, ReportRequest, ResearchStateRequest, ScriptPreflightResult, ThreadProfile, ThreadSummary, TurnMentionRef, TurnMode, VerificationReport } from "../../../packages/contract/src"
+import type { CredibilityDetails, DataQualityGateSummary, Delivery, ExecutionBinding, ForkThreadResponse, GatewayEvent, GatewayEventBody, Interaction, InteractionQuestion, InteractionReply, MainSpec, McpConnectionState, McpToolSummary, ReportRecord, ReportRequest, ResearchStateRequest, ThreadProfile, ThreadSummary, TurnMentionRef, TurnMode, VerificationReport } from "../../../packages/contract/src"
 import {
   collaborationMode,
   DEFAULT_MODE_INSTRUCTIONS,
@@ -84,14 +84,18 @@ import { BUILTIN_STATA_MCP_ID, builtinStataRoutingGuidance, isBuiltinStataEnable
 import { isSkillEnabledForContext, listSkillsCatalog, SKILL_NAME_RE, upsertCustomSkill } from "./skills-registry"
 import { readReadyDataProfileSnapshots } from "./data-profile"
 import { readActiveMethodRecipesBestEffort } from "./method-packages"
-import { createDelivery, deliverToolSpec, freeDeliverToolSpec, inspectFreeSampleDrop, inspectFreeStatspai, precheckFreeDelivery, resolveOutput, snapshotFile, writeDeliveryManifestAtomic, type SampleDropConfirmation, type StatspaiUnverifiedConfirmation } from "./delivery"
-import { buildPythonSubprocessEnv, safeRmSync } from "./lib/file-safety"
-import { getSharedReadonlyPythonPool, type ReadonlyWorkerOp } from "./readonly-python-pool"
+import { createDelivery, deliverToolSpec, freeDeliverToolSpec, inspectFreeSampleDrop, inspectFreeStatspai, precheckFreeDelivery, snapshotFile, writeDeliveryManifestAtomic, type SampleDropConfirmation, type StatspaiUnverifiedConfirmation } from "./delivery"
+import { atomicWriteFileSync, safeRmSync } from "./lib/file-safety"
 import { ReproCache, type ReproCacheKeyInput } from "./repro-cache"
+import { runScriptPreflight } from "./script-preflight"
 import { SpeculativePrefetcher } from "./speculative-prefetch"
 import { runSpecCurve, SpecCurveError } from "./spec-curve-service"
 
+export { runScriptPreflight }
 const specPrefetcher = new SpeculativePrefetcher()
+export function cancelWorkspacePrefetch(workspaceId: string): boolean {
+  return specPrefetcher.cancel(workspaceId)
+}
 import { dictionaryToolSpec } from "./data-dictionary-tool"
 import { inspectToolSpec, ResearchInspectError, type ResearchInspectToolHandler } from "./research-inspect"
 import { readConventionSnapshot, recordConventionSnapshot, renderConventions, resolveEffectiveConventionsStrict } from "./conventions"
@@ -117,74 +121,16 @@ import { UsageStore } from "./usage"
 import { bindThreadInstructions, InstructionSnapshotError, readThreadInstructions, readWorkspaceInstructions, type ThreadInstructions, type ThreadInstructionInput } from "./instruction-snapshots"
 import { bindThreadProfile, isManagedThread, MANAGED_THREAD_CONFIG, readThreadProfile } from "./thread-profiles"
 import { generateThreadTitle, shouldAutoTitle } from "./auto-title"
-import { getSettings, resolveFastModel } from "./settings"
+import { getSettings, resolveFastModel, type ThreadStoredSettings } from "./settings"
 import type { UpstreamRequestMeta, UpstreamTerminal } from "../../../packages/model-adapter/src/accounting"
 import type { Upstream } from "../../../packages/model-adapter/src/server"
 import type { ExecResult } from "./repro"
-export type WorkerUpstreamSnapshot = { upstream: Upstream; binding: { provider: string; model: string } }
+export type WorkerUpstreamSnapshot = { upstream: Upstream; binding: { provider: string; model: string }; storedSettings?: ThreadStoredSettings }
 import type { DataChangePreview, DataChangePreviewReceipt, DataQualityGateOptions } from "./data-changes"
 import { VerificationService, type RuntimeOracleMethod } from "./verifications"
 
 const AUTO_ORACLE_TIMEOUT_MS = 60_000
 const ORACLE_DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xls", ".parquet", ".pq", ".dta", ".sav", ".zsav"])
-
-/** 标准模式脚本预检：校验 scriptPath 位于 outputs/ 内且为安全 .py 文件，走常驻只读池或 CLI 回退调用 script_preflight。 */
-export async function runScriptPreflight(
-  w: WorkspacePaths,
-  rawArgs: unknown,
-  options?: { runner?: (args: { scriptPath: string; resolvedPath: string; sampleRows: number }) => Promise<ScriptPreflightResult> },
-): Promise<ScriptPreflightResult> {
-  if (!rawArgs || typeof rawArgs !== "object" || Array.isArray(rawArgs)) {
-    throw new Error("research_preflight 参数必须为 JSON 对象。")
-  }
-  const obj = rawArgs as Record<string, unknown>
-  const rawScript = obj.scriptPath
-  if (typeof rawScript !== "string" || !rawScript.trim() || rawScript.includes("\0")) {
-    throw new Error("scriptPath 必须为 outputs/ 内的非空相对 .py 路径。")
-  }
-  const scriptPath = rawScript.trim().replaceAll("\\", "/")
-  if (path.isAbsolute(scriptPath) || scriptPath.split("/").some((part) => !part || part === "." || part === "..")) {
-    throw new Error(`scriptPath 不允许绝对路径或路径穿越：${scriptPath}`)
-  }
-  if (!/\.py$/i.test(scriptPath)) {
-    throw new Error(`scriptPath 必须为 .py 脚本：${scriptPath}`)
-  }
-  let sampleRows = 200
-  if (obj.sampleRows !== undefined) {
-    if (typeof obj.sampleRows !== "number" || !Number.isSafeInteger(obj.sampleRows) || obj.sampleRows < 10 || obj.sampleRows > 2000) {
-      throw new Error("sampleRows 必须为 10–2000 的整数。")
-    }
-    sampleRows = obj.sampleRows
-  }
-  const resolvedPath = resolveOutput(w, scriptPath)
-  if (!/\.py$/i.test(resolvedPath)) {
-    throw new Error(`scriptPath 必须指向 .py 文件：${scriptPath}`)
-  }
-  if (options?.runner) {
-    return await options.runner({ scriptPath, resolvedPath, sampleRows })
-  }
-  const pool = getSharedReadonlyPythonPool()
-  const pooled = await pool.call({
-    op: "script_preflight" as ReadonlyWorkerOp,
-    args: { script_path: resolvedPath, workdir: w.outputs, inputs_dir: w.inputs, sample_rows: sampleRows },
-    cwd: w.outputs,
-    timeoutMs: 15_000,
-  })
-  if (pooled && pooled.ok && pooled.result && typeof pooled.result === "object" && (pooled.result as { schema?: unknown }).schema === "killstata_script_preflight") {
-    return { ...(pooled.result as ScriptPreflightResult), scriptPath }
-  }
-  const env = buildPythonSubprocessEnv(paths.python, sanitizedPythonEnv())
-  const { stdout } = await execFileAsync(
-    paths.python,
-    ["-P", "-m", "killstata_econometrics_engine.script_preflight", "--script", resolvedPath, "--workdir", w.outputs, "--inputs-dir", w.inputs, "--sample-rows", String(sampleRows)],
-    { cwd: w.outputs, env, timeout: 15_000, maxBuffer: 4 * 1024 * 1024, encoding: "utf8" },
-  )
-  const parsed = JSON.parse(stdout.trim()) as ScriptPreflightResult
-  if (!parsed || parsed.schema !== "killstata_script_preflight") {
-    throw new Error("script_preflight 返回格式无效。")
-  }
-  return { ...parsed, scriptPath }
-}
 
 /** 为交付中的候选结果 JSON 构造默认论文三线表报告请求（供 research_deliver autoReport=true 使用）。 */
 export function buildAutoReportRequest(w: WorkspacePaths, delivery: Delivery): ReportRequest | null {
@@ -582,6 +528,9 @@ async function runCredibilityPython(
       if (r.exitCode !== 0 || r.timedOut) throw new Error(r.stderr || `exitCode=${r.exitCode}`)
       return JSON.parse(r.stdout)
     }
+    if (subcommand === "assess-l2") {
+      throw new Error("assess-l2 必须在 Codex repro 沙箱中执行。")
+    }
     const pydepsDir = options?.pydepsDir && existsSync(options.pydepsDir) ? options.pydepsDir : undefined
     const { stdout } = await execFileAsync(
       paths.python,
@@ -937,14 +886,17 @@ export class WorkspaceWorker {
     if (!lastId) return []
     let after: number
     if (lastId.includes(":")) {
-      const [boot, s] = lastId.split(":")
-      after = Number(s)
-      if (boot !== this.bootId || !Number.isInteger(after) || after < 0) return undefined
+      const parts = lastId.split(":")
+      if (parts.length !== 2 || parts[0] !== this.bootId || !/^(?:0|[1-9][0-9]*)$/.test(parts[1] ?? "")) return undefined
+      after = Number(parts[1])
+      if (!Number.isSafeInteger(after) || after < 0) return undefined
     } else {
+      if (!/^(?:0|[1-9][0-9]*)$/.test(lastId)) return undefined
       after = Number(lastId)
-      if (!Number.isInteger(after) || after < 0) return undefined
+      if (!Number.isSafeInteger(after) || after < 0) return undefined
     }
-    if (after >= this.seq) return []
+    if (after > this.seq) return undefined
+    if (after === this.seq) return []
     const first = this.ringSize > 0 ? this.ring[this.ringHead]!.seq : this.seq + 1
     if (first > after + 1) return undefined
     const startOffset = Math.max(0, (after + 1) - first)
@@ -1054,6 +1006,7 @@ export class WorkspaceWorker {
   private active = new Map<string, string>()
   private configDirty = false
   private threadUpstreams = new Map<string, WorkerUpstreamSnapshot>()
+  private threadModelOverrides = new Map<string, WorkerUpstreamSnapshot>()
   private threadFastUpstream = new Map<string, Upstream>()
   private threadSwitchPending = new Set<string>()
   private lastFetchFailedThreads = new Set<string>()
@@ -1074,6 +1027,8 @@ export class WorkspaceWorker {
       if (fast) return fast
       const pinned = this.threadUpstreams.get(threadId)?.upstream
       if (pinned) return pinned
+      const override = this.threadModelOverrides.get(threadId)?.upstream
+      if (override) return override
     }
     return this.pinnedUpstream?.upstream
   }
@@ -1086,11 +1041,24 @@ export class WorkspaceWorker {
     return { ...base, model: fastId, ...(opts?.disableReasoning ? { reasoningEffort: "off" as const } : {}) }
   }
   activeBinding(threadId?: string | null): { provider: string; model: string } | undefined {
-    return (threadId ? this.threadUpstreams.get(threadId)?.binding : undefined) ?? this.pinnedUpstream?.binding
+    return (threadId ? (this.threadUpstreams.get(threadId)?.binding ?? this.threadModelOverrides.get(threadId)?.binding) : undefined) ?? this.pinnedUpstream?.binding
+  }
+  threadStoredSettings(threadId?: string | null): ThreadStoredSettings | undefined {
+    return threadId ? this.threadModelOverrides.get(threadId)?.storedSettings : undefined
   }
   private refreshThreadUpstream(threadId: string, snapshot?: WorkerUpstreamSnapshot): WorkerUpstreamSnapshot | undefined {
     this.threadSwitchPending.delete(threadId)
-    const next = snapshot ?? this.captureUpstream?.()
+    if (snapshot) {
+      this.threadModelOverrides.set(threadId, snapshot)
+      this.threadUpstreams.set(threadId, snapshot)
+      return snapshot
+    }
+    const existingOverride = this.threadModelOverrides.get(threadId)
+    if (existingOverride) {
+      this.threadUpstreams.set(threadId, existingOverride)
+      return existingOverride
+    }
+    const next = this.captureUpstream?.()
     if (!next) return undefined
     this.threadUpstreams.set(threadId, next)
     const otherActivelyRunning = [...this.active.keys()].some((id) => id !== threadId && !this.waiting(id))
@@ -1103,13 +1071,12 @@ export class WorkspaceWorker {
     if (next && existsSync(this.paths.codexHome)) {
       try {
         const modelId = next.binding.model || model.id
-        writeFileSync(
-          path.join(this.paths.codexHome, "model-catalog.json"),
-          JSON.stringify(buildCatalog([{ id: modelId, contextWindow: model.contextWindow, images: next.upstream.imageInput ?? model.images }])),
-        )
+        const entries = [{ id: modelId, contextWindow: model.contextWindow, images: next.upstream.imageInput ?? model.images }]
+        if (model.id && model.id !== modelId) entries.push({ id: model.id, contextWindow: model.contextWindow, images: model.images })
+        atomicWriteFileSync(path.join(this.paths.codexHome, "model-catalog.json"), JSON.stringify(buildCatalog(entries)))
       } catch { /* catalog 更新失败不阻断单线程切模。 */ }
     }
-    if (this.rpc || this.starting) this.configDirty = true
+    if (!snapshot && (this.rpc || this.starting)) this.configDirty = true
     return next
   }
   /** 标记模型或接入配置已变更：只记录脏标记，在安全空闲点串行排空短时 RPC 后再重启以加载新配置；等待交互的线程在回复时立即生效。 */
@@ -1199,10 +1166,12 @@ export class WorkspaceWorker {
   }
   /** 立即摘掉引用，后续请求会拉起新进程，不会发给正在退出的旧进程。 */
   stop() {
+    specPrefetcher.cancel(this.id)
     this.startSeq++
     this.starting = undefined
     this.pinnedUpstream = undefined
     this.threadUpstreams.clear()
+    this.threadModelOverrides.clear()
     this.threadSwitchPending.clear()
     this.lastFetchFailedThreads.clear()
     this.networkHaltedTurns.clear()
@@ -1215,10 +1184,12 @@ export class WorkspaceWorker {
   }
   /** 与 stop 相同，但等进程真正退出后再返回。 */
   async stopAndWait() {
+    specPrefetcher.cancel(this.id)
     this.startSeq++
     this.starting = undefined
     this.pinnedUpstream = undefined
     this.threadUpstreams.clear()
+    this.threadModelOverrides.clear()
     this.threadSwitchPending.clear()
     this.lastFetchFailedThreads.clear()
     this.networkHaltedTurns.clear()
@@ -1660,7 +1631,7 @@ export class WorkspaceWorker {
         }
       }
       await this.load(threadId)
-      const turnUpstream = (this.configDirty ? this.captureUpstream?.() : undefined) ?? this.threadUpstreams.get(threadId) ?? this.pinnedUpstream
+      const turnUpstream = this.threadModelOverrides.get(threadId) ?? (this.configDirty ? this.captureUpstream?.() : undefined) ?? this.threadUpstreams.get(threadId) ?? this.pinnedUpstream
       if (turnUpstream) this.threadUpstreams.set(threadId, turnUpstream)
       const threadProfile: ThreadProfile = this.probe ? "free" : readThreadProfile(this.paths, threadId)
       const explicitSkills = !this.probe && Array.isArray(options?.skills)
@@ -2078,6 +2049,7 @@ export class WorkspaceWorker {
       if (!rpc) throw researchStateError("state_changed")
       await rpc.request("thread/delete", { threadId })
       this.loaded.delete(threadId)
+      this.threadModelOverrides.delete(threadId)
       this.activeSkillSelections.delete(threadId)
       this.lastQueries.delete(threadId)
       this.userNamedThreads.delete(threadId)
@@ -2103,6 +2075,7 @@ export class WorkspaceWorker {
     })
   }
   async interrupt(threadId: string, turnId: string) {
+    specPrefetcher.cancel(this.id)
     if (!this.rpc) throw new Error("工作区未运行")
     this.observation({ threadId, turnId, source: { kind: "turn", id: turnId }, event: "cancel", phase: "requested", payload: {} })
     if (this.active.get(threadId) === turnId) this.managedCancellation.set(threadId, turnId)
@@ -2530,7 +2503,6 @@ export class WorkspaceWorker {
     if ("error" in r) return { exitCode: null, stdout: "", stderr: String(r.error), timedOut: /timeout/i.test(String(r.error)) }
     return { exitCode: r.exitCode as number, stdout: String(r.stdout ?? ""), stderr: String(r.stderr ?? ""), timedOut: false }
   }
-  isRunning() { return !!this.rpc }
   async execInRepro(command: string[], cwd: string, timeoutMs: number, env: Record<string, string> = {}, outputBytesCap = 2 * 1024 * 1024): Promise<ExecResult> {
     return this.exec(command, cwd, timeoutMs, env, this.rpc, outputBytesCap)
   }
@@ -2738,7 +2710,13 @@ except EngineError as error:
     }
   }
   /** 交付后自动触发独立跨库 Oracle (L1) / 专业库复现 (L2) / 手写估计量冒烟 (L3) 不可伪造分级。 */
-  private async autoVerifyDelivery(threadId: string, delivery: Delivery, rpc: CodexRpc, isCurrent: () => boolean) {
+  private async autoVerifyDelivery(
+    threadId: string,
+    delivery: Delivery,
+    rpc: CodexRpc,
+    isCurrent: () => boolean,
+    reproExecOverride?: (command: string[], cwd: string, timeoutMs: number, env: Record<string, string>) => Promise<ExecResult>,
+  ) {
     if (delivery.reproduction.status !== "reproduced" || delivery.ledger?.estimation !== true) return
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), AUTO_ORACLE_TIMEOUT_MS)
@@ -2916,7 +2894,11 @@ except EngineError as error:
           const stagedSampleFlow = flowEntry ? stageFile(flowEntry.path) : undefined
           const stagedEntrypoint = stageFile(delivery.entrypoint)
           const stagedSupport = supportRels.map(stageFile)
-          const useRepro = Boolean(rpc && this.rpc === rpc)
+          const l2ReproExec = reproExecOverride ?? (rpc && this.rpc === rpc
+            ? (cmd: string[], cwd: string, timeoutMs: number, env: Record<string, string>) => this.exec(cmd, cwd, timeoutMs, env, rpc, 2 * 1024 * 1024)
+            : undefined)
+          if (!l2ReproExec) return
+          const useRepro = true
           const l2CacheInput: ReproCacheKeyInput | null = delivery.entrypoint && !sourceDir
             ? (() => {
                 const fileSha = (rel?: string) => (rel ? delivery.files.find((f) => f.path === rel)?.sha256 : undefined)
@@ -2952,7 +2934,7 @@ except EngineError as error:
             }, AUTO_ORACLE_TIMEOUT_MS, {
               jobDir,
               pydepsDir,
-              ...(useRepro ? { execInRepro: (cmd, cwd, timeoutMs, env) => this.exec(cmd, cwd, timeoutMs, env, rpc, 2 * 1024 * 1024) } : {}),
+              execInRepro: l2ReproExec,
             })
             const cacheableL2 = !!l2Res && typeof l2Res === "object" && typeof l2Res.sanityPassed === "boolean" && (l2Res.sanityPassed === false || typeof l2Res.rowPermutationPassed === "boolean")
             if (l2Cache && l2CacheInput && cacheableL2) try { l2Cache.set(l2CacheInput, l2Res) } catch {}
@@ -3249,17 +3231,37 @@ except EngineError as error:
       },
     })
   }
+  private freeToolGuard(rpc: CodexRpc, p: any, toolName: string, planLabel: string) {
+    const isCurrent = () =>
+      !!rpc && this.rpc === rpc && typeof p.threadId === "string" && !!p.threadId
+      && typeof p.turnId === "string" && !!p.turnId && p.turnId !== "pending"
+      && this.active.get(p.threadId) === p.turnId && this.managedCancellation.get(p.threadId) !== p.turnId
+    if (!isCurrent()) return { isCurrent, denied: { ok: false, code: "turn_not_current", error: "当前回合已结束或取消。" } }
+    let managed = false
+    try { managed = isManagedThread(this.paths, p.threadId) } catch { managed = true }
+    if (this.probe || managed) return { isCurrent, denied: { ok: false, error: `受管模式禁止调用 ${toolName}。` } }
+    const mode = this.managedTurnContexts.get(p.threadId)?.mode ?? this.modes()[p.threadId] ?? "default"
+    if (mode === "plan") return { isCurrent, denied: { ok: false, code: "plan_mode_forbidden", error: `方案模式（plan）下禁止执行${planLabel}，请先确认方案并切换到执行模式。` } }
+    return { isCurrent, denied: null }
+  }
   private async onPreflightTool(m: any) {
     const rpc = this.rpc, p = m.params ?? {}
     if (!rpc) return
     const respond = (success: boolean, value: unknown) => {
       if (this.rpc === rpc) try { this.observedToolResponse(rpc, m, { contentItems: [{ type: "inputText", text: JSON.stringify(value) }], success }) } catch {}
     }
-    if (this.probe || isManagedThread(this.paths, p.threadId)) {
-      return respond(false, { ok: false, error: "受管模式禁止调用 research_preflight。" })
-    }
+    const { isCurrent, denied } = this.freeToolGuard(rpc, p, "research_preflight", "脚本预检")
+    if (denied) return respond(false, denied)
     try {
-      const result = await runScriptPreflight(this.paths, p.arguments)
+      const result = await runScriptPreflight(this.paths, p.arguments, {
+        execInRepro: async (cmd, cwd, timeoutMs, env = {}) => {
+          if (!isCurrent()) throw new Error("当前回合已结束或取消。")
+          await this.ensure()
+          if (!isCurrent()) throw new Error("当前回合已结束或取消。")
+          return this.execInRepro(cmd, cwd, timeoutMs, env, 4 * 1024 * 1024)
+        },
+      })
+      if (!isCurrent()) return respond(false, { ok: false, code: "turn_not_current", error: "当前回合已结束或取消。" })
       return respond(true, result)
     } catch (err) {
       return respond(false, { ok: false, error: redact(err instanceof Error ? err.message : "脚本预检失败。") })
@@ -3271,11 +3273,11 @@ except EngineError as error:
     const respond = (success: boolean, value: unknown) => {
       if (this.rpc === rpc) try { this.observedToolResponse(rpc, m, { contentItems: [{ type: "inputText", text: JSON.stringify(value) }], success }) } catch {}
     }
-    if (this.probe || isManagedThread(this.paths, p.threadId)) {
-      return respond(false, { ok: false, error: "受管模式禁止调用 research_spec_curve。" })
-    }
+    const { isCurrent, denied } = this.freeToolGuard(rpc, p, "research_spec_curve", "规格曲线计算")
+    if (denied) return respond(false, denied)
     try {
       const result = await runSpecCurve(this.paths, p.arguments)
+      if (!isCurrent()) return respond(false, { ok: false, code: "turn_not_current", error: "当前回合已结束或取消。" })
       return respond(true, result)
     } catch (err) {
       const code = err instanceof SpecCurveError ? err.code : "spec_curve_failed"
@@ -3663,7 +3665,13 @@ except EngineError as error:
       id: "spec", header: "确认主规格", question: "请确认这次要估计的主规格。确认后才能交付估计结果；不对的话选“需要修改”并写下要改什么。", isOther: true,
       options: [{ label: CONFIRM_LABEL, description: "按这张卡估计和交付" }, { label: "需要修改", description: "在下面写明要改什么" }], card }] }
     if (!this.probe && existsSync(this.paths.inputs)) {
-      try { specPrefetcher.schedule(this.id, readdirSync(this.paths.inputs).map((n) => path.join(this.paths.inputs, n))) } catch {}
+      try {
+        specPrefetcher.schedule(
+          this.id,
+          readdirSync(this.paths.inputs).map((n) => path.join(this.paths.inputs, n)),
+          { tableCacheDir: workspaceTableCacheDir(this.paths) },
+        )
+      } catch {}
     }
     this.addInteraction(m, interaction, { ...(binding ? { isCurrent } : {}), finish: (answers) => {
       specPrefetcher.cancel(this.id)
@@ -3678,7 +3686,7 @@ except EngineError as error:
           this.emit({ type: "decision.recorded", threadId: p.threadId, decision: d })
           const note = binding
             ? "用户已确认主规格卡。请直接将此 specId 传给 research_run 执行受管估计并调用 research_deliver 交付。"
-            : "用户已确认主规格卡。若使用不熟悉的 statspai 方法，先调用 research_inspect(action=\"methods\", query=...) 获取精确签名与示例（严禁用 inspect.getsource 翻大段源码）。请编写单一可复现脚本（如 analysis.py）从 ../inputs/ 读取原始数据并按此规格完成估计，用 save_result 保存主结果 JSON 及 SampleFlow 生成 sample_flow.json，随后调用 research_deliver（必须提供 entrypoint、mainResult 与 method，由后端在干净目录逐字节重跑校验通过后发布正式交付）并调用 research_report 生成标准论文表图。交付与出表完成后立即简明中文总结收尾，不再追加额外命令。要改设定须先重新提交主规格卡确认。"
+            : "用户已确认主规格卡。若使用不熟悉的 statspai 方法，先调用 research_inspect(action=\"methods\", query=...) 获取精确签名与示例（严禁用 inspect.getsource 翻大段源码）。请编写单一可复现脚本（如 analysis.py）从 ../inputs/ 读取原始数据并按此规格完成估计，用 save_result 保存主结果 JSON 及 SampleFlow 生成 sample_flow.json；按标准流水线「脚本跑通 → research_preflight 预检 → research_deliver（必须提供 entrypoint、mainResult 与 method，由后端在干净目录逐字节重跑校验后正式交付）→ research_report 生成标准论文表图」推进（多规格敏感性扫描可调 research_spec_curve）。交付与出表完成后立即简明中文总结收尾，不再追加额外命令。要改设定须先重新提交主规格卡确认。"
           return result(true, { confirmed: true, specId: d.id, ...(mergePreview ? { mergePreview } : {}), note })
         } catch (error) { return result(false, { confirmed: false, error: redact((error as Error).message) }) }
       }

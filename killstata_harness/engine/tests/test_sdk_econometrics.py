@@ -2340,6 +2340,119 @@ class SdkEconometricsTest(unittest.TestCase):
             fit_staggered_did(df_vary_g, "y", "firm", "year", estimator="sun_abraham", cohort="cohort", cluster="firm")
         self.assertEqual(ctx_g.exception.code, "INVALID_ARGUMENT")
 
+    def test_wcb_short_panel_nonnested_fe_matches_pyfixest_crv1(self):
+        import pyfixest as pf
+        from killstata_econometrics_engine.sdk_econometrics import wild_cluster_bootstrap
+
+        rng = np.random.default_rng(20261212)
+        n_units, n_periods = 100, 2
+        df = pd.DataFrame({
+            "id": np.repeat(np.arange(n_units), n_periods),
+            "t": np.tile(np.arange(n_periods), n_units),
+            "x": rng.normal(0.0, 1.0, size=n_units * n_periods),
+        })
+        df["y"] = 2.0 * df["x"] + np.repeat(rng.normal(0.0, 1.5, n_units), n_periods) + rng.normal(0.0, 0.7, len(df))
+
+        for fe_cols, formula in ((["id"], "y ~ x | id"), (["id", "t"], "y ~ x | id + t")):
+            with self.subTest(fe=fe_cols):
+                pf_m = pf.feols(formula, data=df, vcov={"CRV1": "id"})
+                wcb = wild_cluster_bootstrap(df, y="y", x=["x"], cluster="id", fixed_effects=fe_cols, n_boot=99, seed=7)
+                self.assertAlmostEqual(wcb["estimate"], float(pf_m.coef().iloc[0]), places=11)
+                self.assertAlmostEqual(wcb["se"], float(pf_m.se().iloc[0]), places=11)
+                self.assertAlmostEqual(wcb["t_stat"], float(pf_m.tstat().iloc[0]), places=10)
+
+    def test_fit_panel_hausman_scale_invariant_and_twoway_time_dummies(self):
+        rng = np.random.default_rng(20260401)
+        n_ent, n_t = 40, 6
+        ent_eff = np.repeat(rng.normal(0.0, 1.5, n_ent), n_t)
+        time_eff = np.tile(np.array([0.0, 1.2, -0.8, 2.5, 0.4, 3.0]), n_ent)
+        x1 = rng.normal(0.0, 1.0, n_ent * n_t) + 0.4 * ent_eff + 0.6 * time_eff
+        x2 = rng.normal(0.0, 1.0, n_ent * n_t)
+        y = 1.5 * x1 - 0.7 * x2 + ent_eff + time_eff + rng.normal(0.0, 0.5, n_ent * n_t)
+        df = pd.DataFrame({
+            "firm": np.repeat(np.arange(n_ent), n_t),
+            "year": np.tile(np.arange(2015, 2015 + n_t), n_ent),
+            "y": y,
+            "x1": x1,
+            "x2": x2,
+        })
+        df_scaled = df.assign(x1=df["x1"] * 1e6, x2=df["x2"] * 1e6)
+        df_mixed = df.assign(x1=df["x1"] * 1e6)
+
+        r_raw = fit_panel(df, "y", ["x1", "x2"], entity="firm", time="year", model_type="fe", time_effects=False, hausman=True)
+        r_scl = fit_panel(df_scaled, "y", ["x1", "x2"], entity="firm", time="year", model_type="fe", time_effects=False, hausman=True)
+        r_mix = fit_panel(df_mixed, "y", ["x1", "x2"], entity="firm", time="year", model_type="fe", time_effects=False, hausman=True)
+        for res in (r_raw, r_scl, r_mix):
+            self.assertTrue(res.diagnostics["hausman"]["applicable"], res.diagnostics["hausman"])
+        self.assertAlmostEqual(r_raw.diagnostics["hausman"]["statistic"], r_scl.diagnostics["hausman"]["statistic"], places=6)
+        self.assertAlmostEqual(r_raw.diagnostics["hausman"]["p_value"], r_scl.diagnostics["hausman"]["p_value"], places=6)
+        self.assertAlmostEqual(r_raw.diagnostics["hausman"]["statistic"], r_mix.diagnostics["hausman"]["statistic"], places=6)
+        self.assertEqual(r_raw.diagnostics["hausman"]["df"], r_scl.diagnostics["hausman"]["df"])
+
+        # 双向 FE（entity_effects=True, time_effects=True）：RE 必须加入时间虚拟变量才可比
+        # 构造满足 RE 假设（x 与个体效应独立，但与强时间趋势高度相关）的面板
+        rng2 = np.random.default_rng(20260402)
+        ent_u = np.repeat(rng2.normal(0.0, 1.2, n_ent), n_t)
+        t_shock = np.tile(np.linspace(0.0, 10.0, n_t), n_ent)
+        x_t = 0.8 * t_shock + rng2.normal(0.0, 1.0, n_ent * n_t)
+        y_t = 1.0 * x_t + ent_u + 5.0 * t_shock + rng2.normal(0.0, 0.5, n_ent * n_t)
+        df_tw = pd.DataFrame({
+            "firm": np.repeat(np.arange(n_ent), n_t),
+            "year": np.tile(np.arange(2015, 2015 + n_t), n_ent),
+            "y": y_t,
+            "x": x_t,
+        })
+        r_tw = fit_panel(df_tw, "y", ["x"], entity="firm", time="year", model_type="fe", time_effects=True, hausman=True)
+        self.assertTrue(r_tw.diagnostics["hausman"]["applicable"], r_tw.diagnostics["hausman"])
+        # 因为 x 与个体效应独立、时间冲击已被 RE 时间虚拟变量吸收，双向 Hausman 不应误拒 RE（p > 0.05）
+        self.assertGreater(r_tw.diagnostics["hausman"]["p_value"], 0.05)
+
+    def test_fit_psm_ra_hc1_and_nn_matching_default_se_saves_out_of_box(self):
+        import math
+        import statsmodels.api as sm
+        from killstata_econometrics_engine.result_schema import validate_result_record
+        from killstata_econometrics_engine.save_result import save_result
+
+        rng = np.random.default_rng(77)
+        n = 300
+        x1 = rng.normal(0.0, 1.0, size=n)
+        x2 = rng.normal(0.0, 1.0, size=n)
+        ps = 1.0 / (1.0 + np.exp(-(-0.2 + 0.8 * x1 - 0.5 * x2)))
+        treat = rng.binomial(1, ps)
+        # 强异方差噪声，使 HC1 与同方差 OLS 标准误明显不同
+        noise = rng.normal(0.0, 0.2 + 1.5 * np.abs(x1), size=n)
+        y = 1.0 + 1.5 * treat + 0.9 * x1 - 0.4 * x2 + noise
+        df = pd.DataFrame({"unit": np.arange(n), "y": y, "treat": treat, "x1": x1, "x2": x2})
+
+        # 1. RA estimator uses HC1 covariance matching declared vcov_type="HC1"
+        ra = fit_psm_aipw(df, "y", "treat", ["x1", "x2"], estimator="ra", estimand="ATE", cross_check=True)
+        self.assertEqual(ra.vcov_type, "HC1")
+        self.assertTrue(ra.cross_check_report["verified"])
+        xd = sm.add_constant(df[["x1", "x2"]].to_numpy(dtype=float), has_constant="add")
+        m1_hc1 = sm.OLS(y[treat == 1], xd[treat == 1]).fit(cov_type="HC1")
+        m0_hc1 = sm.OLS(y[treat == 0], xd[treat == 0]).fit(cov_type="HC1")
+        m1_iid = sm.OLS(y[treat == 1], xd[treat == 1]).fit()
+        m0_iid = sm.OLS(y[treat == 0], xd[treat == 0]).fit()
+        xbar = np.mean(xd, axis=0)
+        diff_hat = xd @ (m1_hc1.params - m0_hc1.params)
+        se_hc1 = math.sqrt(float(xbar @ (m1_hc1.cov_params() + m0_hc1.cov_params()) @ xbar) + float(np.var(diff_hat, ddof=1) / n))
+        se_iid = math.sqrt(float(xbar @ (m1_iid.cov_params() + m0_iid.cov_params()) @ xbar) + float(np.var(diff_hat, ddof=1) / n))
+        self.assertAlmostEqual(ra.std_errors[0], se_hc1, places=10)
+        self.assertGreater(abs(se_hc1 - se_iid), 1e-3)
+
+        # 2. Default nn_matching (n_boot=0) yields valid Abadie-Imbens SE > 0 and saves cleanly via save_result()
+        nn = fit_psm_aipw(df, "y", "treat", ["x1", "x2"], estimator="nn_matching", estimand="ATT", unit="unit", cross_check=True)
+        self.assertEqual(nn.vcov_type, "Abadie-Imbens")
+        self.assertIsNotNone(nn.std_errors[0])
+        self.assertGreater(nn.std_errors[0], 0.0)
+        self.assertIsNotNone(nn.p_values[0])
+        self.assertIsNotNone(nn.ci_low[0])
+        self.assertIsNotNone(nn.ci_high[0])
+        with tempfile.TemporaryDirectory() as td:
+            rec = save_result(nn, Path(td) / "nn.json", data=df)
+            validate_result_record(rec)
+            self.assertGreater(rec["coefficients"]["std_error"][0], 0.0)
+
 
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONHASHSEED", "0")

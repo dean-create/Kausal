@@ -1,8 +1,23 @@
-import { ChevronDown, ChevronRight, Play, SlidersHorizontal } from "lucide-react"
+import { ChevronDown, ChevronRight, Play, SlidersHorizontal, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import type { SpecCurvePoint, SpecCurveRequest, SpecCurveResult } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
 import { useStore } from "../store"
+
+const DATA_TABLE_RE = /\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq)$/i
+
+function cleanControlList(controls: readonly string[] | undefined, y?: string, treatment?: string): string[] {
+  const excluded = new Set([y?.trim() ?? "", treatment?.trim() ?? ""].filter(Boolean))
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of controls ?? []) {
+    const c = raw.trim()
+    if (!c || excluded.has(c) || seen.has(c)) continue
+    seen.add(c)
+    out.push(c)
+  }
+  return out
+}
 
 export type SpecCurveDefaults = {
   inputName?: string
@@ -153,9 +168,21 @@ export function SpecCurvePanel({
 }: SpecCurvePanelProps) {
   const storeWsId = useStore((s) => s.workspaceId)
   const storeInputs = useStore((s) => s.files?.inputs)
+  const storeSourceFiles = useStore((s) => s.files?.sourceFiles)
   const readOnly = useStore((s) => s.readOnlyDemo) || isDemoReadOnly()
   const wsId = workspaceId ?? storeWsId
-  const inputList = availableInputs ?? (storeInputs?.map((f) => f.path) ?? [])
+  const inputList = useMemo(() => {
+    if (availableInputs) return availableInputs
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const f of storeInputs ?? []) {
+      if (!seen.has(f.path)) { seen.add(f.path); out.push(f.path) }
+    }
+    for (const f of storeSourceFiles ?? []) {
+      if (DATA_TABLE_RE.test(f.path) && !seen.has(f.path)) { seen.add(f.path); out.push(f.path) }
+    }
+    return out
+  }, [availableInputs, storeInputs, storeSourceFiles])
 
   const [result, setResult] = useState<SpecCurveResult | null>(initialResult ?? null)
   const [loading, setLoading] = useState(!staticView && initialResult === undefined && Boolean(wsId))
@@ -167,18 +194,27 @@ export function SpecCurvePanel({
   const [inputName, setInputName] = useState(defaults?.inputName ?? inputList[0] ?? "")
   const [yVar, setYVar] = useState(defaults?.y ?? "")
   const [treatment, setTreatment] = useState(defaults?.treatment ?? "")
+  const [controls, setControls] = useState<string[]>(() => cleanControlList(defaults?.controls, defaults?.y, defaults?.treatment))
   const [winsors, setWinsors] = useState<number[]>([0, 0.01, 0.025])
   const [includeNoFe, setIncludeNoFe] = useState(true)
   const [includeDefaultFe, setIncludeDefaultFe] = useState(Boolean(defaults?.fixedEffects?.length))
   const [includeNoCluster, setIncludeNoCluster] = useState(true)
   const [includeDefaultCluster, setIncludeDefaultCluster] = useState(Boolean(defaults?.clusterVar))
 
+  const defaultsKey = `${wsId ?? ""}\0${defaults?.inputName ?? ""}\0${defaults?.y ?? ""}\0${defaults?.treatment ?? ""}\0${(defaults?.controls ?? []).join(",")}\0${(defaults?.fixedEffects ?? []).join(",")}\0${defaults?.clusterVar ?? ""}`
   useEffect(() => {
-    if (defaults?.y) setYVar((prev) => prev || defaults.y || "")
-    if (defaults?.treatment) setTreatment((prev) => prev || defaults.treatment || "")
-    if (defaults?.inputName) setInputName((prev) => prev || defaults.inputName || "")
-    else if (inputList[0]) setInputName((prev) => prev || inputList[0] || "")
-  }, [defaults?.y, defaults?.treatment, defaults?.inputName, inputList])
+    setYVar(defaults?.y ?? "")
+    setTreatment(defaults?.treatment ?? "")
+    setControls(cleanControlList(defaults?.controls, defaults?.y, defaults?.treatment))
+    setIncludeDefaultFe(Boolean(defaults?.fixedEffects?.length))
+    setIncludeDefaultCluster(Boolean(defaults?.clusterVar))
+    setInputName(defaults?.inputName ?? inputList[0] ?? "")
+  }, [defaultsKey])
+
+  useEffect(() => {
+    if (!inputList.length) return
+    setInputName((prev) => (prev && inputList.includes(prev) ? prev : (defaults?.inputName && inputList.includes(defaults.inputName) ? defaults.inputName : inputList[0]!)))
+  }, [inputList, defaults?.inputName])
 
   useEffect(() => {
     if (staticView || initialResult !== undefined || !wsId) {
@@ -192,9 +228,9 @@ export function SpecCurvePanel({
     setLoading(true)
     void api.latestSpecCurve(wsId, controller.signal)
       .then((res) => {
-        if (!controller.signal.aborted && res) {
-          setResult(res)
-          setConfigOpen(false)
+        if (!controller.signal.aborted) {
+          setResult(res ?? null)
+          setConfigOpen(!res)
         }
       })
       .catch(() => {
@@ -242,11 +278,12 @@ export function SpecCurvePanel({
     if (includeDefaultCluster && defaults?.clusterVar) clusterVars.push(defaults.clusterVar)
     if (!clusterVars.length) clusterVars.push(defaults?.clusterVar ?? null)
 
+    const submittedControls = cleanControlList(controls, y, trt)
     const body: SpecCurveRequest = {
       inputName: inp,
       y,
       treatment: trt,
-      ...(defaults?.controls?.length ? { controls: defaults.controls } : {}),
+      ...(submittedControls.length ? { controls: submittedControls } : {}),
       feSets,
       clusterVars,
       winsorLevels: winsors,
@@ -410,6 +447,29 @@ export function SpecCurvePanel({
             ) : null}
           </div>
 
+          {(() => {
+            const visibleControls = cleanControlList(controls, yVar, treatment)
+            if (!visibleControls.length) return null
+            return (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-soft">控制变量</span>
+                {visibleControls.map((ctrl) => (
+                  <span key={ctrl} className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-1.5 py-0.5 font-mono text-ink">
+                    <span>{ctrl}</span>
+                    <button
+                      type="button"
+                      aria-label={`移除控制变量 ${ctrl}`}
+                      onClick={() => setControls((prev) => prev.filter((item) => item !== ctrl))}
+                      className="rounded text-mute hover:text-ink"
+                    >
+                      <X size={10} aria-hidden />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )
+          })()}
+
           {error ? <p role="alert" className="text-xs text-danger">{error}</p> : null}
 
           <div className="flex justify-end">
@@ -417,7 +477,7 @@ export function SpecCurvePanel({
               type="button"
               disabled={!canRun || running}
               onClick={() => void handleRun()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-medium text-white hover:opacity-90 disabled:opacity-45"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-medium text-accent-ink hover:opacity-90 disabled:opacity-45"
             >
               <Play size={12} aria-hidden />
               <span>{running ? "计算中…" : "运行规格曲线"}</span>

@@ -81,7 +81,18 @@ function Empty() {
   const uploading = useStore((s) => s.uploading)
   const [sampleBusy, setSampleBusy] = useState(false)
   const [sampleErr, setSampleErr] = useState<string>()
-  const [freeGuideOpen, setFreeGuideOpen] = useState(false)
+  const [sampleNeedsKey, setSampleNeedsKey] = useState(false)
+  const [freeGuideOpen, setFreeGuideOpen] = useState(() => {
+    if (typeof window === "undefined") return false
+    const q = new URLSearchParams(window.location.search)
+    if (!q.has("ks-trial")) return false
+    q.delete("ks-trial")
+    const nextSearch = q.toString()
+    try { window.history.replaceState(null, "", `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`) } catch { /* ignore */ }
+    return true
+  })
+  const needsKey = !readOnly && Boolean(health && !health.modelConfigured)
+  const noFallbackNeedsKey = needsKey && !health?.fallbackConfiguredProvider
   const loadSample = async () => {
     if (sampleBusy) return
     setSampleBusy(true); setSampleErr(undefined)
@@ -111,6 +122,7 @@ function Empty() {
       }
       openCanvas("data")
       setDraft(samplePrompt)
+      if (needsKey) setSampleNeedsKey(true)
     } catch (e) { setSampleErr(e instanceof Error ? e.message : tr(lang, "示例数据加载失败", "Failed to load sample dataset")) }
     finally { setSampleBusy(false) }
   }
@@ -121,21 +133,22 @@ function Empty() {
         <div className="mb-6 flex items-center justify-center gap-2.5"><Logo size={34} className="shrink-0" /><h2 className="text-2xl font-semibold tracking-tight">{tr(lang, "今天研究什么？", "What are we researching today?")}</h2></div>
         <div className="rounded-3xl bg-sunk/75 p-1.5 ring-1 ring-line/80">
           <div className="relative flex flex-wrap items-center gap-1.5 px-2 pt-0.5 pb-1.5"><WorkspaceChip /><ResearchModeChip /></div>
-          <Composer key={composerDraftKey(workspaceId, undefined)} autoFocus />
+          <Composer key={composerDraftKey(workspaceId, undefined)} autoFocus onRequireKey={noFallbackNeedsKey ? () => setFreeGuideOpen(true) : undefined} />
         </div>
+        {noFallbackNeedsKey ? (
+          <div role="status" className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl border border-line bg-sunk/60 px-3.5 py-2 text-xs text-soft">
+            <span>{sampleNeedsKey ? tr(lang, "示例数据已载入 · 尚未配置模型密钥", "Sample data loaded · Model key not configured") : tr(lang, "尚未配置模型密钥", "Model key not configured")}</span>
+            <button type="button" onClick={() => setFreeGuideOpen(true)} className="inline-flex items-center gap-1 font-medium text-accent underline-offset-2 hover:underline">
+              <KeyRound size={12} aria-hidden /><span>{tr(lang, "免费试用", "Free trial")}</span>
+            </button>
+            <button type="button" onClick={() => openSettingsTab("model")} className="inline-flex items-center gap-1 font-medium text-ink underline-offset-2 hover:underline">
+              <Settings size={12} aria-hidden /><span>{tr(lang, "去配置", "Configure")}</span>
+            </button>
+          </div>
+        ) : null}
         <div className="mt-3"><Notice /></div>
         {sampleErr ? <p role="alert" className="mt-2 text-center text-xs text-danger">{sampleErr}</p> : null}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-          {!readOnly && health && !health.modelConfigured ? (
-            <>
-              <button onClick={() => openSettingsTab("model")} className="inline-flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn-soft px-3 py-1.5 text-xs font-medium text-warn transition-all duration-100 ease-out hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100">
-                <Settings size={13} aria-hidden /><span>{tr(lang, "配置模型密钥", "Configure model key")}</span>
-              </button>
-              <button type="button" onClick={() => setFreeGuideOpen(true)} className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent transition-all duration-100 ease-out hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100">
-                <KeyRound size={13} aria-hidden /><span>{tr(lang, "免费试用", "Free trial")}</span>
-              </button>
-            </>
-          ) : null}
           {EXAMPLES.map((e) => {
             const label = tr(lang, e.title, e.titleEn)
             const prompt = tr(lang, e.text, e.textEn)
@@ -342,7 +355,7 @@ export function Thread() {
       <h1 className="sr-only">{empty ? "Kausal 研究助手" : "研究对话"}</h1>
       {!connected ? (
         <div className="bg-warn-soft px-4 py-1.5 text-center text-[13px] text-warn">与本地服务的连接已断开，正在重连</div>
-      ) : !readOnly && health && !health.modelConfigured ? (
+      ) : !readOnly && health && !health.modelConfigured && (!empty || Boolean(health.fallbackConfiguredProvider)) ? (
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warn-soft px-4 py-1.5 text-[13px] text-warn">
           {health.fallbackConfiguredProvider ? (
             <>
@@ -398,7 +411,7 @@ export function Thread() {
                       {b.kind === "steps" ? <StepGroup items={b.items} live={running && isLast} waiting={waitingHere && isLast} unrecoveredFailed={b.unrecoveredFailed} />
                         : b.kind === "delivery" ? <DeliveryCard item={b.item} index={b.index} />
                         : <><ItemView item={b.item} latest={b.item.id === latestPlan} live={running && !waitingHere && isLast} telemetry={itemTelemetry} isFinalAnswer={isFinalAnswer} />{flagged.has(b.item.id) ? <UndeliveredNote /> : null}</>}
-                      {b.turnId && stopped.includes(b.turnId) && blocks.findLast((x) => x.turnId === b.turnId)?.id === b.id ? <StoppedMark /> : null}
+                      {b.turnId && stopped.includes(b.turnId) && lastBlockIdByTurn.get(b.turnId) === b.id ? <StoppedMark /> : null}
                       {a ? (
                         <div className="mt-3 space-y-2.5">
                           {groupDecisionBatches(a.decisions).map((batch, i) => <DecisionCard key={batch[0]?.batchId ?? i} decisions={batch} />)}
@@ -431,7 +444,11 @@ export function Thread() {
             ) : null}
           </div>
           <div onWheel={onDockWheel} className="mx-auto w-full max-w-3xl space-y-2 px-4 pb-4">
-            {shown.length ? <div className="thin-scroll max-h-[58vh] space-y-2 overflow-y-auto">{shown.map((p) => <InteractionCard key={p.id} i={p} keyboard={p.id === firstQuestionId} />)}</div> : null}
+            {shown.length === 1 ? (
+              <div className="flex flex-col">{shown.map((p) => <InteractionCard key={p.id} i={p} keyboard={p.id === firstQuestionId} />)}</div>
+            ) : shown.length > 1 ? (
+              <div className="thin-scroll max-h-[58vh] space-y-2 overflow-y-auto">{shown.map((p) => <InteractionCard key={p.id} i={p} keyboard={p.id === firstQuestionId} />)}</div>
+            ) : null}
             <PlanPanel key={`plan:${threadId ?? "none"}`} /><Notice />{!readOnly ? <Composer key={`composer:${composerDraftKey(workspaceId, threadId)}`} /> : <p className="text-xs text-mute">预录过程只供查看，问题与确认使用录制时的预设回答。</p>}
           </div>
         </>

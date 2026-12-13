@@ -2,20 +2,17 @@
 import path from "node:path"
 import { readLatestSpecCurve, runSpecCurve, SpecCurveError } from "../spec-curve-service"
 import type { WorkspacePaths } from "../workspaces"
+import { BoundedJsonError, readBoundedJson } from "./context"
 
 const MAX_BODY_BYTES = 64 * 1024
 
 async function readJsonBody(req: Request): Promise<unknown> {
   if (!req.body) throw new SpecCurveError("spec_curve_invalid", "请求体不能为空。")
-  const buf = Buffer.from(await req.arrayBuffer())
-  if (buf.byteLength === 0) throw new SpecCurveError("spec_curve_invalid", "请求体不能为空。")
-  if (buf.byteLength > MAX_BODY_BYTES) throw new SpecCurveError("spec_curve_invalid", "规格曲线请求体超过 64 KiB 限制。")
-  try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(buf)
-    return JSON.parse(text)
-  } catch {
-    throw new SpecCurveError("spec_curve_invalid", "请求体不是有效的 UTF-8 JSON。")
+  const declared = Number(req.headers.get("content-length") ?? NaN)
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    throw new BoundedJsonError(413, "规格曲线请求体超过 64 KiB 限制。")
   }
+  return await readBoundedJson(req, MAX_BODY_BYTES)
 }
 
 export async function handleSpecCurveRoute(req: Request, url: URL, wp: WorkspacePaths): Promise<Response | null> {
@@ -47,6 +44,10 @@ export async function handleSpecCurveRoute(req: Request, url: URL, wp: Workspace
     const result = await runSpecCurve(wp, body)
     return Response.json(result, { headers: { "cache-control": "no-store" } })
   } catch (err) {
+    if (err instanceof BoundedJsonError) {
+      const msg = err.status === 413 ? "规格曲线请求体超过 64 KiB 限制。" : err.message
+      return Response.json({ error: msg, code: "spec_curve_invalid" }, { status: err.status })
+    }
     if (err instanceof SpecCurveError) {
       return Response.json({ error: err.message, code: err.code }, { status: err.status })
     }

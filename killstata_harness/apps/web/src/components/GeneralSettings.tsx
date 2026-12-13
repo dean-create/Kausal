@@ -93,7 +93,7 @@ const APPROVAL_POLICY_OPTIONS: {
     id: "auto",
     zh: "自动审批",
     en: "Auto",
-    descZh: "工作区常规离线计算自动放行，联网、装包与写入类 MCP 仍询问",
+    descZh: "工作区常规离线计算自动放行，联网、装包与外部工具写入操作仍询问",
     descEn: "Auto-approve offline workspace runs; still ask for network, packages, and write MCP tools",
   },
   {
@@ -127,7 +127,7 @@ function Row({ title, desc, error, htmlFor, children, stack }: { title: string; 
           <p className="text-[13.5px] leading-5 font-medium text-ink">{title}</p>
         )}
         {desc ? <p id={htmlFor ? `${htmlFor}-desc` : undefined} className="mt-0.5 text-xs leading-[18px] text-mute">{desc}</p> : null}
-        {error ? <p role="alert" className="mt-1 text-xs leading-[18px] text-red-600 dark:text-red-400">{error}</p> : null}
+        {error ? <p role="alert" className="mt-1 text-xs leading-[18px] text-danger">{error}</p> : null}
       </div>
       {children}
     </div>
@@ -346,6 +346,7 @@ export function GeneralSettings() {
   const [approvalPolicy, setApprovalPolicy] = useState<DefaultApprovalPolicy>("auto")
   const [approvalSaving, setApprovalSaving] = useState(false)
   const [approvalError, setApprovalError] = useState("")
+  const [notifyNotice, setNotifyNotice] = useState("")
 
   useEffect(() => {
     if (readOnly) return
@@ -533,6 +534,7 @@ export function GeneralSettings() {
       <Row
         title={tr(lang, "桌面提醒", "Desktop notifications")}
         desc={tr(lang, "切离窗口时，在等待确认或研究完成后提醒。", "Notify when awaiting input or finished while away.")}
+        error={notifyNotice || undefined}
       >
         <button
           type="button"
@@ -540,8 +542,19 @@ export function GeneralSettings() {
           aria-checked={desktopNotify}
           aria-label={tr(lang, "桌面提醒", "Desktop notifications")}
           onClick={() => {
-            if (desktopNotify) { setPrefs({ desktopNotify: false }); return }
-            void requestDesktopNotifyPermission().then((perm) => setPrefs({ desktopNotify: perm === "granted" || perm === "default" }))
+            if (desktopNotify) { setNotifyNotice(""); setPrefs({ desktopNotify: false }); return }
+            setNotifyNotice("")
+            void requestDesktopNotifyPermission().then((perm) => {
+              if (perm === "granted") { setPrefs({ desktopNotify: true }); return }
+              setPrefs({ desktopNotify: false })
+              setNotifyNotice(
+                perm === "denied"
+                  ? tr(lang, "浏览器已拦截通知权限，请在站点设置中开启后重试。", "Notification permission is blocked in browser settings.")
+                  : perm === "unsupported"
+                    ? tr(lang, "当前环境不支持桌面提醒。", "Desktop notifications are not supported here.")
+                    : tr(lang, "未获得通知授权，桌面提醒未开启。", "Notification permission was not granted."),
+              )
+            })
           }}
           className={`inline-flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors ${desktopNotify ? "border-accent bg-accent" : "border-line bg-sunk"}`}
         >

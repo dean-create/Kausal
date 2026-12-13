@@ -14,7 +14,7 @@ import {
   formatContextWindow,
   pickModelDeclaration,
   resolveDefaultContextForModel,
-} from "./ModelsSettings"
+} from "../lib/model-utils"
 
 type ChipMenuModel = NonNullable<TestResult["models"]>[number]
 type SubmenuKind = "effort" | "context" | null
@@ -513,7 +513,7 @@ export function ModelChip() {
       if (waiting && threadId && patch.contextWindowLimit === undefined) {
         const eff = patch.reasoningEffort !== undefined ? patch.reasoningEffort : resolveEffortFor(p, item, false)
         const sw = sameModel
-          ? await switchThreadModel(threadId, { reasoningEffort: eff })
+          ? await switchThreadModel(threadId, { provider: p.id, model: item.id, reasoningEffort: eff })
           : await switchThreadModel(threadId, {
               provider: p.id,
               model: item.id,
@@ -1003,10 +1003,15 @@ export function ThreadModelSwitcher({ threadId }: { threadId: string }) {
     const gen = ++reqGen.current
     setSaving(true); setError("")
     try {
-      const sw = await switchThreadModel(threadId, { reasoningEffort: effort })
+      const sw = await switchThreadModel(threadId, { provider: view.provider, model: view.model, reasoningEffort: effort })
       saveModelPref(`${view.provider}:${view.model}`, { reasoningEffort: effort })
       if (aliveRef.current && gen === reqGen.current) {
-        setView({ ...view, reasoningEffort: sw?.reasoningEffort ?? effort })
+        setView({
+          ...view,
+          provider: sw?.provider ?? view.provider,
+          model: sw?.model ?? view.model,
+          reasoningEffort: sw?.reasoningEffort ?? effort,
+        })
       }
     } catch (e) {
       if (!aliveRef.current) fail(e)

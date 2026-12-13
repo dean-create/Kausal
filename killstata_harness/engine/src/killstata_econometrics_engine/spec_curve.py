@@ -155,6 +155,14 @@ def _winsor_series_linear(s: Any, level: float) -> Any:
     return num.clip(lower=lo, upper=hi).astype("float64")
 
 
+def _should_winsorize_series(s: Any) -> bool:
+    """仅对连续数值变量做缩尾，绝不截断二元/虚拟变量或常数列。"""
+    uniq = s.dropna().unique()
+    if len(uniq) <= 2:
+        return False
+    return not set(uniq.tolist()).issubset({0.0, 1.0})
+
+
 def _fit_single_spec(
     base_df: Any,
     *,
@@ -194,15 +202,20 @@ def _fit_single_spec(
     for col in needed_cols:
         alias = alias_map[col]
         if col in num_cols and col not in cat_cols:
-            sub_df[alias] = _winsor_series_linear(work[col], winsor)
-        elif col in num_cols:
-            sub_df[alias] = _winsor_series_linear(work[col], winsor)
+            sub_df[alias] = pd.to_numeric(work[col], errors="coerce").astype("float64")
         else:
             sub_df[alias] = work[col]
 
     sub_df = sub_df.dropna(subset=[alias_map[c] for c in needed_cols]).reset_index(drop=True)
     if len(sub_df) < 5:
         raise ValueError(f"有效样本量不足（N={len(sub_df)}）")
+
+    if winsor > 0.0:
+        for col in needed_cols:
+            if col in num_cols and col not in cat_cols:
+                alias = alias_map[col]
+                if _should_winsorize_series(sub_df[alias]):
+                    sub_df[alias] = _winsor_series_linear(sub_df[alias], winsor)
 
     fe_aliases = [alias_map[c] for c in fe]
     cl_alias = alias_map[cluster] if cluster else None

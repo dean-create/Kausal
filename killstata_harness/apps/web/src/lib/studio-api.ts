@@ -7,7 +7,7 @@ import type { PlotPdfPayload } from "../components/PlotStudio"
 import type { PdfExtractedTable, PdfReplicationComparison } from "../components/PdfReplicationPanel"
 import type { RecipeCapsuleData, RecipeSlotMapping } from "../components/RecipeCapsuleModal"
 import type { RefereeCandidate, RefereeJournal, RefereeReviewRecord } from "../components/RefereePanel"
-import type { StataMigrateAnalysis } from "../components/StataMigratePanel"
+import type { StataCompareInputRow, StataCompareResult, StataMigrateAnalysis } from "../components/StataMigratePanel"
 
 function basePath(workspaceId: string, suffix: string): string {
   return `/api/workspaces/${encodeURIComponent(workspaceId)}${suffix}`
@@ -60,6 +60,12 @@ export async function fileToBase64(file: File): Promise<string> {
 
 function normalizeReview(raw: Record<string, unknown>): RefereeReviewRecord {
   const created = raw.createdAt
+  const overallDecision = typeof raw.overallDecision === "string" && raw.overallDecision.trim()
+    ? raw.overallDecision.trim()
+    : undefined
+  const summary = typeof raw.summary === "string" && raw.summary.trim()
+    ? raw.summary.trim()
+    : undefined
   return {
     id: String(raw.id ?? ""),
     deliveryId: typeof raw.deliveryId === "string" ? raw.deliveryId : undefined,
@@ -69,6 +75,8 @@ function normalizeReview(raw: Record<string, unknown>): RefereeReviewRecord {
     providerName: String(raw.providerName ?? ""),
     model: String(raw.model ?? ""),
     journal: raw.journal === "aer" || raw.journal === "qje" ? raw.journal : "economic_research",
+    ...(overallDecision ? { overallDecision } : {}),
+    ...(summary ? { summary } : {}),
     comments: Array.isArray(raw.comments) ? (raw.comments as RefereeReviewRecord["comments"]) : [],
   }
 }
@@ -165,6 +173,10 @@ export const studioApi = {
     if (!res.ok) {
       return {
         valid: false,
+        ...(typeof res.data.code === "string" ? { code: res.data.code } : {}),
+        ...(Array.isArray(res.data.cycleNodes)
+          ? { cycleNodes: res.data.cycleNodes.filter((n: unknown): n is string => typeof n === "string") }
+          : {}),
         error: res.data.message ?? res.data.error ?? "因果图输入无效。",
         roles: {},
         warnings: [],
@@ -244,6 +256,37 @@ export const studioApi = {
         : [],
       pythonSkeleton: String(raw.pythonSkeleton ?? ""),
       agentPrompt: String(raw.agentPrompt ?? ""),
+    }
+  },
+
+  async compareStata(
+    workspaceId: string,
+    payload: { stataRows: StataCompareInputRow[]; pythonRows: StataCompareInputRow[]; tol?: number },
+  ): Promise<StataCompareResult> {
+    const raw = await postJson<Record<string, any>>(basePath(workspaceId, "/stata-migrate/compare"), payload)
+    const summaryRaw = (raw.summary ?? {}) as Record<string, unknown>
+    return {
+      tol: typeof raw.tol === "number" ? raw.tol : payload.tol,
+      summary: {
+        green: Number(summaryRaw.green ?? 0),
+        yellow: Number(summaryRaw.yellow ?? 0),
+        red: Number(summaryRaw.red ?? 0),
+        missing: Number(summaryRaw.missing ?? 0),
+      },
+      rows: Array.isArray(raw.rows)
+        ? raw.rows.map((r: Record<string, any>) => ({
+            variable: String(r.variable ?? r.name ?? ""),
+            stataEstimate: typeof r.stataEstimate === "number" ? r.stataEstimate : null,
+            pythonEstimate: typeof r.pythonEstimate === "number" ? r.pythonEstimate : null,
+            delta: typeof r.delta === "number" ? r.delta : typeof r.diff === "number" ? r.diff : null,
+            status: r.status === "green" || r.status === "yellow" || r.status === "red" ? r.status : "missing",
+            note: typeof r.note === "string"
+              ? r.note
+              : typeof r.seDiff === "number" && Number.isFinite(r.seDiff)
+                ? `SE 差 ${r.seDiff.toExponential(2)}`
+                : undefined,
+          }))
+        : [],
     }
   },
 

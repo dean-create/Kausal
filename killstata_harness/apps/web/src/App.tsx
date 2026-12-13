@@ -1,8 +1,27 @@
 import { GitBranch, Menu, PanelLeft, PanelRight } from "lucide-react"
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Canvas } from "./components/Canvas"
-import { CommandPalette } from "./components/CommandPalette"
+type CanvasComponent = typeof import("./components/Canvas")["Canvas"]
+let resolvedCanvas: CanvasComponent | null = null
+let canvasPromise: Promise<{ default: CanvasComponent }> | null = null
+const loadCanvas = () => (canvasPromise ??= import("./components/Canvas").then((m) => {
+  resolvedCanvas = m.Canvas
+  return { default: m.Canvas }
+}))
+const LazyCanvas = lazy(loadCanvas)
+const CommandPalette = lazy(() => import("./components/CommandPalette").then((m) => ({ default: m.CommandPalette })))
 const SettingsDialog = lazy(() => import("./components/Settings").then((m) => ({ default: m.SettingsDialog })))
+
+function CanvasSlot(props: React.ComponentProps<CanvasComponent>) {
+  if (resolvedCanvas) {
+    const SyncCanvas = resolvedCanvas
+    return <SyncCanvas {...props} />
+  }
+  return (
+    <Suspense fallback={<div className="grid h-full place-items-center bg-sunk text-xs text-mute">正在加载画布…</div>}>
+      <LazyCanvas {...props} />
+    </Suspense>
+  )
+}
 import { getPrefs, matchShortcut } from "./prefs"
 import { Sidebar } from "./components/Sidebar"
 import { Thread } from "./components/Thread"
@@ -62,7 +81,7 @@ function useXl() {
 function CanvasButton({ open }: { open: boolean }) {
   const count = useStore((s) => s.threadId ? s.deliveries.filter((d) => d.threadId === s.threadId).length + s.results.filter((r) => r.threadId === s.threadId).length : s.files.inputs.length + (s.files.sourceFiles?.length ?? 0))
   return (
-    <button aria-label={open ? "收起交付与文件" : "打开交付与文件"} aria-expanded={open} title="查看数据、结果、产物与审计" onClick={togglePanel}
+    <button aria-label={open ? "收起交付与文件" : "打开交付与文件"} aria-expanded={open} title="查看数据、结果、产物与审计" onClick={togglePanel} onMouseEnter={() => void loadCanvas()} onFocus={() => void loadCanvas()}
       className={`flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] ${open ? "bg-hover text-ink" : "text-soft hover:bg-hover hover:text-ink"}`}>
       <PanelRight size={16} />
       {count ? <span className="num rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-medium text-accent-ink">{count}</span> : null}
@@ -138,8 +157,16 @@ export function App() {
     }
   }, [wide, xl, panelOpen])
   useEffect(() => { void boot() }, [])
+  useEffect(() => {
+    if (!booted) return
+    const timer = setTimeout(() => { void loadCanvas() }, 250)
+    return () => clearTimeout(timer)
+  }, [booted])
 
   const settingsOpen = useStore((s) => s.settingsOpen)
+  const commandPaletteOpen = useStore((s) => s.commandPaletteOpen)
+  const [paletteLoaded, setPaletteLoaded] = useState(false)
+  useEffect(() => { if (commandPaletteOpen) setPaletteLoaded(true) }, [commandPaletteOpen])
   const readOnlyDemo = useStore((s) => s.readOnlyDemo)
   const runningTurnId = useStore((s) => s?.turnId)
   const runningIds = useStore((s) => s?.runningIds)
@@ -299,13 +326,17 @@ export function App() {
               <span className={`w-0.5 transition-colors ${resizingCanvas ? "bg-accent" : "bg-transparent group-hover:bg-accent/50"}`} />
             </div>
           ) : null}
-          <Canvas onClose={closePanel} expanded={canvasExpanded} onToggleExpand={() => setCanvasExpanded((v) => !v)} />
+          <CanvasSlot onClose={closePanel} expanded={canvasExpanded} onToggleExpand={() => setCanvasExpanded((v) => !v)} />
         </aside>
       ) : null}
-      <CommandPalette />
+      {commandPaletteOpen || paletteLoaded ? <Suspense fallback={null}><CommandPalette /></Suspense> : null}
       {settingsOpen ? <Suspense fallback={null}><SettingsDialog /></Suspense> : null}
       {left ? <Drawer side="left" label="研究列表" onClose={() => setLeft(false)}><Sidebar onPick={() => setLeft(false)} onClose={() => setLeft(false)} /></Drawer> : null}
-      {!wide && drawerOpen ? <Drawer side="right" label="交付与文件" wide onClose={closePanel}><Canvas onClose={closePanel} /></Drawer> : null}
+      {!wide && drawerOpen ? (
+        <Drawer side="right" label="交付与文件" wide onClose={closePanel}>
+          <CanvasSlot onClose={closePanel} />
+        </Drawer>
+      ) : null}
       {drag ? <div className="pointer-events-none absolute inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-bg/90 text-sm font-medium text-accent">松开以上传到输入目录（原始数据只读）</div> : null}
     </div>
   )

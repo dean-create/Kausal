@@ -126,8 +126,19 @@ describe("check-arch 10 deterministic guards", () => {
     expect(hits).toHaveLength(2)
   })
 
-  test("guard 6 catches unregistered /api prefix in apps/web/src/api.ts", () => {
+  test("guard 6 catches unregistered /api prefix in apps/web/src/api.ts and scans apps/gateway/src/routes/*.ts", () => {
     const { repoRoot, ksh } = makeCleanWorkspace()
+    mkdirSync(path.join(ksh, "apps/gateway/src/routes"), { recursive: true })
+    writeFileSync(
+      path.join(ksh, "apps/gateway/src/routes/custom.ts"),
+      'export function handle(p: string) { return p.startsWith("/api/custom-route") }\n',
+    )
+    writeFileSync(
+      path.join(ksh, "apps/web/src/api.ts"),
+      'export const ping = () => fetch("/api/health")\nexport const custom = () => fetch("/api/custom-route/run")\n',
+    )
+    expect(runArchChecks({ harnessRoot: ksh, repoRoot, checkGitFrozen: false }).ok).toBe(true)
+
     writeFileSync(
       path.join(ksh, "apps/web/src/api.ts"),
       'export const ping = () => fetch("/api/health")\nexport const ghost = () => fetch("/api/ghost-route/list")\n',

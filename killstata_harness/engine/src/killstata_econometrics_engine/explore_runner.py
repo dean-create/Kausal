@@ -19,6 +19,7 @@ import traceback
 from typing import Any
 
 from .errors import EngineError
+from .parallel_fork import _should_use_fork
 
 MAX_OUTPUT_BYTES = 64 * 1024
 MAX_CODE_BYTES = 512 * 1024
@@ -276,7 +277,13 @@ def _run_forked(
             view = memoryview(payload)
             written = 0
             while written < len(view):
-                written += os.write(w_fd, view[written:])
+                try:
+                    n = os.write(w_fd, view[written:])
+                except InterruptedError:
+                    continue
+                if n <= 0:
+                    break
+                written += n
         finally:
             with suppress(OSError):
                 os.close(w_fd)
@@ -297,7 +304,10 @@ def _run_forked(
             if remaining <= 0:
                 timed_out = True
                 break
-            events = selector.select(timeout=remaining)
+            try:
+                events = selector.select(timeout=remaining)
+            except InterruptedError:
+                continue
             if not events:
                 timed_out = True
                 break
@@ -306,6 +316,8 @@ def _run_forked(
                     chunk = os.read(r_fd, 65536)
                 except BlockingIOError:
                     break
+                except InterruptedError:
+                    continue
                 if not chunk:
                     eof = True
                     break
@@ -385,13 +397,14 @@ def _run_subprocess_fallback(
     driver = (
         "import json, sys; from pathlib import Path; "
         "from killstata_econometrics_engine.explore_runner import _exec_in_current_process; "
-        "p = json.loads(sys.stdin.read()); "
+        "p = json.loads(sys.stdin.buffer.read().decode('utf-8')); "
         "out = _exec_in_current_process(p['code'], p['filename'], Path(p['cwd']), "
         "tuple(p['protectedRoots']), Path(p['shadowDir']) if p['shadowDir'] else None, forked=False); "
-        "sys.__stdout__.write(json.dumps(out, ensure_ascii=False)); sys.__stdout__.flush()"
+        "sys.__stdout__.buffer.write(json.dumps(out, ensure_ascii=False).encode('utf-8')); sys.__stdout__.buffer.flush()"
     )
     env = dict(os.environ)
     env["PYTHONHASHSEED"] = "0"
+    env["PYTHONUTF8"] = "1"
     env["KAUSAL_EXPLORE"] = "1"
     if shadow_real is not None:
         env["KAUSAL_PARQUET_SHADOW_DIR"] = str(shadow_real)
@@ -407,6 +420,8 @@ def _run_subprocess_fallback(
             env=env,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout_s,
             check=False,
         )
@@ -509,7 +524,9 @@ def run_explore_script(params: dict[str, Any]) -> dict[str, Any]:
     raw_inputs = params.get("inputs_dir", params.get("inputsDir"))
     protected_roots = _resolve_inputs_guards(cwd_real, raw_inputs, shadow_real)
 
-    use_fork = hasattr(os, "fork") and os.environ.get("KAUSAL_DISABLE_FORK_POOL") != "1"
+    worker_mod = sys.modules.get("killstata_econometrics_engine.readonly_worker")
+    in_worker = bool(getattr(worker_mod, "_IN_WORKER_LOOP", False)) if worker_mod is not None else False
+    use_fork = (not in_worker) and _should_use_fork(2, 2)
     if use_fork:
         return _run_forked(code, filename, cwd_real, protected_roots, shadow_real, timeout_s)
     return _run_subprocess_fallback(code, filename, cwd_real, protected_roots, shadow_real, timeout_s)

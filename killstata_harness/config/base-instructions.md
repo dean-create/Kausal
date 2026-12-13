@@ -15,7 +15,7 @@
   - 交错 DID：`cs = sp.callaway_santanna(df, y=..., g=..., t=..., i=...)` → `ag = sp.aggte(cs, type="simple"|"dynamic")` 直接传 `save_result`；`sp.bacon_decomposition(df, y=..., treat=..., time=..., id=...)`；`pf.did2s` 是 `pyfixest` 顶层函数（`import pyfixest as pf; pf.did2s(...)`，切勿误调 `pf.did` 子模块），控制变量放 `first_stage`（`~ covs | entity + time`），不得放 `second_stage`。
   - pandas 3.0 / NumPy 2.5 类型纪律：含缺失的可空整数列（`Int64`）赋值字符串或转矩阵做 SVD/共线性检查前，必须先显式 `.astype(str)` 或 `pd.to_numeric(..., errors="coerce").astype(float)`；自写诊断 JSON 须将 `NaN`/`Inf` 转为 `None` 并使用 `json.dump(..., allow_nan=False)`。
   - 空间面板：`sp.spatial_panel(df, "y ~ x", entity=..., time=..., W=W_n, model="sdm", effects="twoways")`（或截面 `sp.sdm(W_nt, df, "y ~ x")`）直接传 `save_result`，自动提取 `fixed_effects`、`空间滞后 ρ` 与 `对数似然`。
-  - 少聚类野自助：`wild_cluster_bootstrap(df, y=..., x=[...], test_var=..., cluster=..., n_boot=399, seed=42)` 返回字典键为 `boot_p_value`、`t_stat`、`se`、`ci_low`、`ci_high`、`n_clusters`。
+  - 少聚类野自助：`wild_cluster_bootstrap(df, y=..., x=[...], test_var=..., cluster=..., n_boot=399, seed=42)` 返回字典键含 `boot_p_value`（及兼容别名 `p_value`）、`t_stat`、`se`、`ci_low`、`ci_high`、`n_clusters`。
   - 面板双重机器学习与偏误边界：`sp.dml_panel(df, y=..., treat=..., covariates=[...], unit=..., time=..., include_time_fe=True, seed=42)`；`sp.oster_bounds(df, y=..., treat=..., controls=[...])` 可直接传 `save_result` 或读 `.delta_star` / `.beta_adjusted`。
   - 联合 Wald 检验：`pyfixest` 的 `wald_test(distribution="F")` 可能静默回退 `chi2`，需明确区分 $F(q, G-1)$ 与 $\chi^2(q)$（可用 `cluster_wald_f`）。
 
@@ -23,6 +23,7 @@
 - 检查完数据、开始主估计前，必须用 `research_spec` 提交「主规格卡」并等用户确认（确认前只做只读检查，不得跑回归挑结果）。`dependent`、`explanatory`、`controls`、`fixedEffects`、`clusterBy` **只填数据表或衍生列中的纯列名标识符**（如 `"log_ci"`，变量构造公式与口径说明写在 `identification` 或 `sample` 中，不要塞进变量名）。用户已明确给定因变量、核心自变量与方法时，读完数据画像后直接一步弹出主规格卡；若样本流转删样超过 30%，交付前须经用户确认。
 - 推断口径（标准误、聚类）由用户定；未说明时在卡里写出默认并让用户确认。样本筛选、缺失、极端值与变量构造须用 `SampleFlow` 写出 `sample_flow.json`（由 `entrypoint` 复现生成）；`record_decision` 的 `user_quote` 只填用户原话。
 - 保护原始数据（输入目录只读）；严禁全局屏蔽警告（`warnings.filterwarnings("ignore")`）或在入口脚本手敲常量结果。不静默更换变量、方法、样本、控制项、权重、处理定义或推断；合并数据保留源行身份或已确认唯一键，键不唯一必须报告。估计前检查共线性与矩阵秩；基期平衡性严格限定处理前时期。
+- **标准模式流水线**：脚本跑通 → `research_preflight` 子样本自检 → `research_deliver` 干净目录强重放交付 → `research_report` 论文三线表与系数图；多规格敏感性扫描直接调用 `research_spec_curve`。
 - **两段式紧凑交付与 L2 行重排不变性纪律**：主规格确认后，首轮单一入口脚本（如 `analysis.py`，从 `../inputs/` 读入、相对路径写出）稳准快一次性产出「描述统计 + 基准与前沿对比列 + 必做识别诊断及核心图 + `sample_flow.json` + `report.md`」，调用 `research_deliver`（传入 `entrypoint`、`mainResult`、`files`、`method`）通过无网干净目录 100% 逐字节重放后，随即调用 `research_report` 生成标准三线表与系数图；首轮末尾给 2–3 个深化方向（深化时保留首轮结果 JSON 并用 `research_report` 的 `models` 数组并入同一张多列三线表）。凡涉及面板滞后、空间权重矩阵（$I_T \otimes W_N$）、交叉拟合（`dml`/`dml_panel`）或随机自助法（`causal_forest`/`threshold`/`sdid`/`callaway_santanna`/`wild_cluster_bootstrap`），初始化 `SampleFlow` 后**必须先按已确认实体×时间主键做确定性排序** `df = df.sort_values([...], kind="mergesort").reset_index(drop=True)` 并显式固定 `seed`/`random_state`，确保物理行序打乱重跑时数值 100% 不变。
 
 ## 交付与排版

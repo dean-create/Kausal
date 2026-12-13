@@ -93,7 +93,7 @@ test("--install 与 --no-shortcut 参数解析及 win32 默认路径与快捷方
     runtimeRoot: "C:\\Users\\alice\\AppData\\Local\\Kausal\\runtime",
   })
 
-  // 旧 .killstata-harness 回退
+  // 旧 .killstata-harness 与 .kausal-app 回退时 runtimeRoot 须与 installRoot 对齐
   const legacyWinDirs = defaultLauncherDirs({
     platform: "win32",
     env: { LOCALAPPDATA: "C:\\Users\\alice\\AppData\\Local", USERPROFILE: "C:\\Users\\alice" },
@@ -102,7 +102,18 @@ test("--install 与 --no-shortcut 参数解析及 win32 默认路径与快捷方
   expect(legacyWinDirs).toEqual({
     installRoot: "C:\\Users\\alice\\.killstata-harness-app",
     dataRoot: "C:\\Users\\alice\\.killstata-harness",
-    runtimeRoot: "C:\\Users\\alice\\AppData\\Local\\Kausal\\runtime",
+    runtimeRoot: "C:\\Users\\alice\\.killstata-harness-app\\runtime",
+  })
+
+  const legacyKausalWinDirs = defaultLauncherDirs({
+    platform: "win32",
+    env: { LOCALAPPDATA: "C:\\Users\\alice\\AppData\\Local", USERPROFILE: "C:\\Users\\alice" },
+    exists: (p) => p === "C:\\Users\\alice\\.kausal-app",
+  })
+  expect(legacyKausalWinDirs).toEqual({
+    installRoot: "C:\\Users\\alice\\.kausal-app",
+    dataRoot: "C:\\Users\\alice\\.kausal",
+    runtimeRoot: "C:\\Users\\alice\\.kausal-app\\runtime",
   })
 
   const winOpener = browserOpenerSpec("http://127.0.0.1:3090/?token=abc_123", "win32")

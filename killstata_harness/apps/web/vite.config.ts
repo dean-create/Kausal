@@ -37,6 +37,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalized = id.replaceAll("\\", "/")
+          if (normalized.includes("vite/preload-helper") || normalized.includes("commonjsHelpers")) {
+            return "react-vendor"
+          }
           if (normalized.includes("/node_modules/")) {
             if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(normalized)) return "react-vendor"
             if (/\/node_modules\/(?:katex|react-markdown|remark-|rehype-|unified|micromark|mdast-|hast-|unist-|vfile)/.test(normalized)) {
@@ -50,9 +53,10 @@ export default defineConfig({
             return "app-core"
           }
           if (/\/apps\/web\/src\/components\/ProviderLogos\.tsx$/.test(normalized)) return "provider-logos"
-          if (/\/apps\/web\/src\/components\/(?:ProvidersSettings|ModelsSettings|FreeTrialGuide)\.tsx$/.test(normalized)) {
+          if (/\/apps\/web\/src\/components\/(?:ProvidersSettings|ModelsSettings)\.tsx$/.test(normalized)) {
             return "settings-models"
           }
+          if (/\/apps\/web\/src\/components\/FreeTrialGuide\.tsx$/.test(normalized)) return "free-trial"
           if (/\/apps\/web\/src\/components\/ModelChip\.tsx$/.test(normalized)) return "model-picker"
           if (/\/apps\/web\/src\/(?:components\/Items\.tsx|math\.ts)$/.test(normalized)) return "message-items"
           if (/\/apps\/web\/src\/components\/(?:Results|SpecCurvePanel|DataEditorAuditCard|ArFResultView)\.tsx$/.test(normalized)) {

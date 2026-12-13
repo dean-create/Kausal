@@ -8,7 +8,7 @@ import {
   pickAllowedPreset,
   pickModelDeclaration,
   PROTOCOL_LABELS,
-} from "./ModelsSettings"
+} from "../lib/model-utils"
 import { isCuratedProvider, ProviderBadge } from "./ProviderLogos"
 
 const field = "w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus:border-accent placeholder:text-mute"

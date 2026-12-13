@@ -367,11 +367,24 @@ export async function handleStudioFeatureRoutes(
       if (isRefresh && (typeof parsed.body.contentBase64 !== "string" || !parsed.body.contentBase64.trim())) {
         return errorJson(400, "INVALID_MANUSCRIPT_CONTENT", "contentBase64 必须为非空字符串。")
       }
+      let filename: string | undefined
+      if (isRefresh && parsed.body.filename !== undefined) {
+        if (
+          typeof parsed.body.filename !== "string" ||
+          !parsed.body.filename.trim() ||
+          parsed.body.filename.length > 200 ||
+          /[\x00-\x1f\x7f/\\]/.test(parsed.body.filename) ||
+          parsed.body.filename.includes("..")
+        ) {
+          return errorJson(400, "invalid_filename", "filename 必须为不含路径分隔符或控制字符的有效文件名（≤ 200 字）。")
+        }
+        filename = parsed.body.filename.trim()
+      }
       const delivery = buildDeliveryManuscriptPayload(wp, parsed.body.deliveryId)
       const params: Record<string, unknown> = {
         delivery,
         ...opts,
-        ...(isRefresh ? { contentBase64: parsed.body.contentBase64 } : {}),
+        ...(isRefresh ? { contentBase64: parsed.body.contentBase64, ...(filename ? { filename } : {}) } : {}),
       }
       return sendEngineResult(
         await callEngineModule(

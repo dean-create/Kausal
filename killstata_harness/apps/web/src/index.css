@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
  * 视觉系统：中性灰阶 + 一个强调色（靛蓝），语义色只用于状态。浅色与深色各自调色，不靠反相。

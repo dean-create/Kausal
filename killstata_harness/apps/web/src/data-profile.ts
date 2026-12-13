@@ -46,6 +46,29 @@ function validResponse(r: DataProfileResponse, workspaceId: string, inputName: s
     (p.suspicions ?? []).every(s => s && typeof s.column === "string" && SUSPICION_CODES.includes(s.code))
 }
 
+const cachedColumnsByWorkspace = new Map<string, Map<string, string[]>>()
+
+export function recordWorkspaceProfileColumns(workspaceId: string, inputName: string, columns: readonly string[]): void {
+  if (!workspaceId || !inputName || !columns.length) return
+  let byFile = cachedColumnsByWorkspace.get(workspaceId)
+  if (!byFile) {
+    byFile = new Map()
+    cachedColumnsByWorkspace.set(workspaceId, byFile)
+  }
+  byFile.set(inputName, [...new Set(columns.map((c) => c.trim()).filter(Boolean))])
+}
+
+export function getCachedWorkspaceColumns(workspaceId?: string): string[] {
+  if (!workspaceId) return []
+  const byFile = cachedColumnsByWorkspace.get(workspaceId)
+  if (!byFile) return []
+  const seen = new Set<string>()
+  for (const cols of byFile.values()) {
+    for (const col of cols) seen.add(col)
+  }
+  return [...seen]
+}
+
 /** 一张卡的一次请求/轮询生命周期；取消客户端等待，不授权限或声称取消后端计算。 */
 export function watchDataProfile(o: {
   workspaceId: string; inputName: string; jobId?: string; columns?: string[]; refresh?: boolean
@@ -64,6 +87,9 @@ export function watchDataProfile(o: {
       if (!current()) return
       if (!validResponse(response, o.workspaceId, o.inputName) || jobId && response.jobId !== jobId || binding && !sameSource(binding, response.binding)) throw new Error("数据画像已变化，请重新生成。")
       jobId = response.jobId; binding = response.binding
+      if (response.status === "ready" && response.profile.columns?.length) {
+        recordWorkspaceProfileColumns(o.workspaceId, o.inputName, response.profile.columns.map((c) => c.name))
+      }
       o.onResponse(response)
       if (response.status === "pending" && current()) timer = setTimeout(() => { timer = undefined; void run() }, 1000)
     } catch (error) { if (current()) o.onError(error) }

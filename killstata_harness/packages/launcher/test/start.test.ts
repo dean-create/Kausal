@@ -239,3 +239,31 @@ setInterval(() => {}, 1000);
   )
   await runNode(badFileFixture, `await assert.rejects(start({readyMode:'file'}),{message:'Invalid Gateway ready protocol'});`)
 }, 30_000)
+
+test("readyMode='file' 遇到瞬态文件锁错误（EBUSY/EACCES/EPERM/ENOENT）时重试直至就绪", async () => {
+  const { isTransientReadyFileError } = await import("../src/start")
+  for (const code of ["EBUSY", "EACCES", "EPERM", "ENOENT"]) {
+    expect(isTransientReadyFileError(Object.assign(new Error(code), { code }))).toBe(true)
+  }
+  expect(isTransientReadyFileError(new Error("Invalid Gateway ready protocol"))).toBe(false)
+  expect(isTransientReadyFileError(Object.assign(new Error("EINVAL"), { code: "EINVAL" }))).toBe(false)
+
+  // End-to-end transient EACCES retry: create readyFile unreadable (0o000), unlock after 100ms
+  const transientFixture = await fixture(
+    `import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+const readyFile = process.env.KAUSAL_READY_FILE;
+const origin = 'http://127.0.0.1:23457';
+const payload = JSON.stringify({ schema: 'killstata_gateway_ready', version: 1, pid: process.pid, origin, launchUrl: origin + '/?token=win_retry_tok_1' }) + '\\n';
+mkdirSync(path.dirname(readyFile), { recursive: true });
+writeFileSync(readyFile, payload, { mode: 0o000 });
+chmodSync(readyFile, 0o000);
+setTimeout(() => { try { chmodSync(readyFile, 0o600); } catch {} }, 100);
+setInterval(() => {}, 1000);
+`,
+  )
+  await runNode(
+    transientFixture,
+    `const service=await start({readyMode:'file'});assert.equal(service.origin,'http://127.0.0.1:23457');await service.stop();`,
+  )
+}, 30_000)

@@ -10,15 +10,48 @@ import { assertWindowsPeExecutable, assertZipHasNoSymlinks, buildRelease, verify
 import { UV_VERSION } from "./release-manifest"
 
 const harnessRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const PYTHON_VERSION = "3.12.13"
-const PYTHON_BUILD_TAG = "20260623"
+export const PYTHON_VERSION = "3.12.13"
+export const PYTHON_BUILD_TAG = "20260623"
 const PYTHON_ARCHIVE_NAME = "python-3.12-win32-x64.zip"
-const PYTHON_TARBALL_URLS = [
-  `https://registry.npmmirror.com/-/binary/python-build-standalone/${PYTHON_BUILD_TAG}/cpython-${PYTHON_VERSION}%2B${PYTHON_BUILD_TAG}-x86_64-pc-windows-msvc-install_only_stripped.tar.gz`,
-  `https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_BUILD_TAG}/cpython-${PYTHON_VERSION}%2B${PYTHON_BUILD_TAG}-x86_64-pc-windows-msvc-install_only_stripped.tar.gz`,
-]
 const UV_ZIP_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-pc-windows-msvc.zip`
 const BUN_ZIP_URL = (version: string) => `https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-windows-x64-baseline.zip`
+
+export function resolveMirrorUrls(env: NodeJS.ProcessEnv = process.env): {
+  pythonTarballUrls: string[]
+  npmRegistries: string[]
+  pypiIndices: string[]
+} {
+  const preferOfficial = env.GITHUB_ACTIONS === "true"
+  const pythonOfficial = `https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_BUILD_TAG}/cpython-${PYTHON_VERSION}%2B${PYTHON_BUILD_TAG}-x86_64-pc-windows-msvc-install_only_stripped.tar.gz`
+  const pythonMirror = `https://registry.npmmirror.com/-/binary/python-build-standalone/${PYTHON_BUILD_TAG}/cpython-${PYTHON_VERSION}%2B${PYTHON_BUILD_TAG}-x86_64-pc-windows-msvc-install_only_stripped.tar.gz`
+  const npmOfficial = "https://registry.npmjs.org"
+  const npmMirror = "https://registry.npmmirror.com"
+  const pypiOfficial = "https://pypi.org/simple"
+  const pypiMirror = "https://pypi.tuna.tsinghua.edu.cn/simple"
+  return {
+    pythonTarballUrls: preferOfficial ? [pythonOfficial, pythonMirror] : [pythonMirror, pythonOfficial],
+    npmRegistries: preferOfficial ? [npmOfficial, npmMirror] : [npmMirror, npmOfficial],
+    pypiIndices: preferOfficial ? [pypiOfficial, pypiMirror] : [pypiMirror, pypiOfficial],
+  }
+}
+
+export function isStagingMetaMatch(metaPath: string, expected: Record<string, string>): boolean {
+  if (!existsSync(metaPath)) return false
+  try {
+    const raw = JSON.parse(readFileSync(metaPath, "utf8")) as Record<string, unknown>
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false
+    return Object.entries(expected).every(([k, v]) => raw[k] === v)
+  } catch {
+    return false
+  }
+}
+
+function writeStagingMeta(metaPath: string, fields: Record<string, string>): void {
+  mkdirSync(path.dirname(metaPath), { recursive: true })
+  const tmp = `${metaPath}.tmp-${process.pid}`
+  writeFileSync(tmp, JSON.stringify({ ...fields, updatedAt: new Date().toISOString() }, null, 2) + "\n")
+  renameSync(tmp, metaPath)
+}
 
 export type StageWindowsOptions = {
   sourceRoot?: string
@@ -122,9 +155,19 @@ function assertZipFileMagic(filePath: string): void {
 
 async function ensureBunWinExe(stagingDir: string, offlineOnly: boolean): Promise<string> {
   const dest = path.join(stagingDir, "bun/bun.exe")
+  const metaPath = path.join(stagingDir, "bun/.meta.json")
+  const expectedMeta = { bunVersion: Bun.version }
   if (existsSync(dest)) {
-    assertWindowsPeExecutable(dest, "x64", "bun.exe")
-    return dest
+    if (isStagingMetaMatch(metaPath, expectedMeta)) {
+      assertWindowsPeExecutable(dest, "x64", "bun.exe")
+      return dest
+    }
+    if (offlineOnly) {
+      throw new Error(`离线模式缓存的 bun.exe 版本不匹配或缺少元数据（期望 ${Bun.version}）：${dest}`)
+    }
+    console.log(`[release-win] bun.exe 缓存版本过期或缺少元数据，自动失效重建（期望 ${Bun.version}）`)
+    rmSync(dest, { force: true })
+    rmSync(metaPath, { force: true })
   }
   const localCache = path.join(homedir(), ".bun/install/cache", `bun-windows-x64-baseline-v${Bun.version}`)
   mkdirSync(path.dirname(dest), { recursive: true })
@@ -133,6 +176,7 @@ async function ensureBunWinExe(stagingDir: string, offlineOnly: boolean): Promis
     copyFileSync(localCache, tmp)
     assertWindowsPeExecutable(tmp, "x64", "bun.exe")
     renameSync(tmp, dest)
+    writeStagingMeta(metaPath, expectedMeta)
     console.log(`[release-win] 复用本机 Bun 缓存：${localCache}`)
     return dest
   }
@@ -142,6 +186,7 @@ async function ensureBunWinExe(stagingDir: string, offlineOnly: boolean): Promis
   mkdirSync(tmpDir, { recursive: true })
   try {
     const zipPath = path.join(tmpDir, "bun-windows-x64.zip")
+    const tmpBin = `${dest}.tmp-${process.pid}`
     await downloadFileWithFallback([BUN_ZIP_URL(Bun.version)], zipPath, `bun-windows-x64 v${Bun.version}`)
     assertZipHasNoSymlinks(zipPath)
     const py = findZipPython()
@@ -153,9 +198,11 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
     assert hits, "bun.exe not found in archive"
     pathlib.Path(sys.argv[2]).write_bytes(zf.read(hits[0]))`,
       zipPath,
-      dest,
+      tmpBin,
     ], { stdio: "inherit" })
-    assertWindowsPeExecutable(dest, "x64", "bun.exe")
+    assertWindowsPeExecutable(tmpBin, "x64", "bun.exe")
+    renameSync(tmpBin, dest)
+    writeStagingMeta(metaPath, expectedMeta)
     return dest
   } finally {
     rmSync(tmpDir, { recursive: true, force: true })
@@ -164,9 +211,19 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
 
 async function ensureUvWinExe(stagingDir: string, offlineOnly: boolean): Promise<string> {
   const dest = path.join(stagingDir, "uv/uv.exe")
+  const metaPath = path.join(stagingDir, "uv/.meta.json")
+  const expectedMeta = { uvVersion: UV_VERSION }
   if (existsSync(dest)) {
-    assertWindowsPeExecutable(dest, "x64", "uv.exe")
-    return dest
+    if (isStagingMetaMatch(metaPath, expectedMeta)) {
+      assertWindowsPeExecutable(dest, "x64", "uv.exe")
+      return dest
+    }
+    if (offlineOnly) {
+      throw new Error(`离线模式缓存的 uv.exe 版本不匹配或缺少元数据（期望 ${UV_VERSION}）：${dest}`)
+    }
+    console.log(`[release-win] uv.exe 缓存版本过期或缺少元数据，自动失效重建（期望 ${UV_VERSION}）`)
+    rmSync(dest, { force: true })
+    rmSync(metaPath, { force: true })
   }
   if (offlineOnly) throw new Error(`离线模式缺少已缓存的 uv.exe：${dest}`)
   const tmpDir = path.join(stagingDir, ".tmp/uv")
@@ -175,6 +232,7 @@ async function ensureUvWinExe(stagingDir: string, offlineOnly: boolean): Promise
   mkdirSync(path.dirname(dest), { recursive: true })
   try {
     const zipPath = path.join(tmpDir, "uv-x86_64-pc-windows-msvc.zip")
+    const tmpBin = `${dest}.tmp-${process.pid}`
     await downloadFileWithFallback([UV_ZIP_URL], zipPath, `uv ${UV_VERSION} win-x64`)
     assertZipHasNoSymlinks(zipPath)
     const py = findZipPython()
@@ -186,9 +244,11 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
     assert hits, "uv.exe not found in archive"
     pathlib.Path(sys.argv[2]).write_bytes(zf.read(hits[0]))`,
       zipPath,
-      dest,
+      tmpBin,
     ], { stdio: "inherit" })
-    assertWindowsPeExecutable(dest, "x64", "uv.exe")
+    assertWindowsPeExecutable(tmpBin, "x64", "uv.exe")
+    renameSync(tmpBin, dest)
+    writeStagingMeta(metaPath, expectedMeta)
     return dest
   } finally {
     rmSync(tmpDir, { recursive: true, force: true })
@@ -220,7 +280,7 @@ function ensureCodexWinPackages(root: string, stagingDir: string, offlineOnly: b
   mkdirSync(tmpDir, { recursive: true })
   try {
     const packPkg = (spec: string) => {
-      const registries = ["https://registry.npmmirror.com", "https://registry.npmjs.org"]
+      const registries = resolveMirrorUrls().npmRegistries
       let lastErr: unknown
       for (const reg of registries) {
         try {
@@ -283,8 +343,10 @@ with tarfile.open(tgz, "r:gz") as tf:
 
 async function ensurePythonWinArchive(stagingDir: string, offlineOnly: boolean): Promise<string> {
   const pyDir = path.join(stagingDir, "python")
-  const tarPath = path.join(pyDir, `cpython-${PYTHON_VERSION}-win32-x64.tar.gz`)
+  const tarPath = path.join(pyDir, `cpython-${PYTHON_VERSION}+${PYTHON_BUILD_TAG}-win32-x64.tar.gz`)
   const zipPath = path.join(pyDir, PYTHON_ARCHIVE_NAME)
+  const metaPath = path.join(pyDir, ".meta.json")
+  const expectedMeta = { pythonVersion: PYTHON_VERSION, pythonBuildTag: PYTHON_BUILD_TAG }
   const py = findZipPython()
   const verifyZip = (candidate: string) => {
     assertZipHasNoSymlinks(candidate)
@@ -300,14 +362,22 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
     if (!Number(out)) throw new Error("Python ZIP 为空")
   }
   if (existsSync(zipPath)) {
-    verifyZip(zipPath)
-    return zipPath
+    if (isStagingMetaMatch(metaPath, expectedMeta)) {
+      verifyZip(zipPath)
+      return zipPath
+    }
+    if (offlineOnly) {
+      throw new Error(`离线模式缓存的 Windows Python 压缩包版本不匹配或缺少元数据（期望 ${PYTHON_VERSION}+${PYTHON_BUILD_TAG}）：${zipPath}`)
+    }
+    console.log(`[release-win] ${PYTHON_ARCHIVE_NAME} 缓存版本过期或缺少元数据，自动失效重建（期望 ${PYTHON_VERSION}+${PYTHON_BUILD_TAG}）`)
+    rmSync(zipPath, { force: true })
+    rmSync(metaPath, { force: true })
   }
   mkdirSync(pyDir, { recursive: true })
   if (!existsSync(tarPath)) {
     if (offlineOnly) throw new Error(`离线模式缺少已缓存的 Windows Python 压缩包：${zipPath}`)
     const tmpTar = `${tarPath}.tmp-${process.pid}`
-    await downloadFileWithFallback(PYTHON_TARBALL_URLS, tmpTar, `CPython ${PYTHON_VERSION} win-x64`)
+    await downloadFileWithFallback(resolveMirrorUrls().pythonTarballUrls, tmpTar, `CPython ${PYTHON_VERSION} win-x64`)
     renameSync(tmpTar, tarPath)
   }
   const tmpZip = `${zipPath}.tmp-${process.pid}`
@@ -342,6 +412,7 @@ with tarfile.open(tar_path, "r:gz") as tf, zipfile.ZipFile(zip_path, "w", compre
   ], { stdio: "inherit" })
   verifyZip(tmpZip)
   renameSync(tmpZip, zipPath)
+  writeStagingMeta(metaPath, expectedMeta)
   return zipPath
 }
 
@@ -385,7 +456,7 @@ function ensureWheelhouse(root: string, stagingDir: string, offlineOnly: boolean
     if (lockEntries.length === 0) throw new Error("win-requirements.lock 为空")
     const tmpWheels = path.join(tmpDir, "wheels")
     mkdirSync(tmpWheels, { recursive: true })
-    const indices = ["https://pypi.tuna.tsinghua.edu.cn/simple", "https://pypi.org/simple"]
+    const indices = resolveMirrorUrls().pypiIndices
     let downloaded = false
     for (const indexUrl of indices) {
       try {

@@ -124,3 +124,27 @@ test("state=starting 锁在宽限期内或进程仍存活时拒绝恢复，进�
   expect(f.recoverInterruptedPreparation(f.dir, { startingLockStaleMs: 1_000 })).toEqual([".run.lock"])
   expect(existsSync(runLock)).toBe(false)
 })
+
+test("recoverInterruptedPreparation 支持通过 extraRuntimeRoots 清理历史分体 runtime 中的死准备锁并忽略非自有目录", async () => {
+  const f = await fixture()
+  const dead = spawn(Bun.which("node")!, ["-e", ""], { stdio: "ignore" })
+  await new Promise((resolve) => dead.once("close", resolve))
+
+  const extraRt = mkdtempSync(path.join(root, ".cache/launcher-extra-rt-"))
+  dirs.push(extraRt)
+  const key = "c".repeat(64)
+  const envDir = path.join(extraRt, "environments", key)
+  mkdirSync(envDir, { recursive: true })
+  const prepLock = path.join(envDir, ".prepare.lock")
+  writeFileSync(prepLock, JSON.stringify({ schema: "killstata_preparation_lock", version: 1, pid: dead.pid, environmentId: key, state: "idle" }))
+
+  // Missing runtime-root.json marker -> ignored safely
+  expect(f.recoverInterruptedPreparation(f.dir, { extraRuntimeRoots: [extraRt] })).toEqual([])
+  expect(existsSync(prepLock)).toBe(true)
+
+  // Valid runtime-root.json marker -> dead .prepare.lock cleaned
+  writeFileSync(path.join(extraRt, "runtime-root.json"), JSON.stringify({ schema: "killstata_runtime_root", version: 1 }))
+  const repaired = f.recoverInterruptedPreparation(f.dir, { extraRuntimeRoots: [extraRt] })
+  expect(repaired).toHaveLength(1)
+  expect(existsSync(prepLock)).toBe(false)
+})

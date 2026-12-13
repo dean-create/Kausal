@@ -9,6 +9,7 @@ export const STARTING_LOCK_STALE_MS = 30_000
 export type RecoverOptions = {
   startingLockStaleMs?: number
   nowMs?: number
+  extraRuntimeRoots?: string[]
 }
 
 const readWithStat = (file: string) => {
@@ -94,18 +95,43 @@ export function recoverInterruptedPreparation(installRoot: string, opts?: Recove
   }
   const { release } = acquire(repair, "killstata_repair_lock")
   try {
-    const candidates: [string, string, string?][] = [[".run.lock", "killstata_launcher_lock"], [".activation.lock", "killstata_activation_lock"]]
-    const environments = path.join(root, "runtime/environments")
-    if (existsSync(environments)) {
+    const candidates: { fullPath: string; label: string; schema: string; environmentId?: string }[] = [
+      { fullPath: path.join(root, ".run.lock"), label: ".run.lock", schema: "killstata_launcher_lock" },
+      { fullPath: path.join(root, ".activation.lock"), label: ".activation.lock", schema: "killstata_activation_lock" },
+    ]
+    const seenRuntimeRoots = new Set<string>()
+    const normKey = (p: string) => (process.platform === "win32" || process.platform === "darwin" ? path.resolve(p).toLowerCase() : path.resolve(p))
+    const addRuntimeEnvironments = (rtRoot: string, isPrimary: boolean) => {
+      const key = normKey(rtRoot)
+      if (seenRuntimeRoots.has(key)) return
+      seenRuntimeRoots.add(key)
+      if (!existsSync(rtRoot)) return
+      if (!isPrimary) {
+        const markerPath = path.join(rtRoot, "runtime-root.json")
+        if (!existsSync(markerPath)) return
+        const marker = JSON.parse(read(markerPath).toString())
+        if (marker.schema !== "killstata_runtime_root" || marker.version !== 1) return
+      }
+      const environments = path.join(rtRoot, "environments")
+      if (!existsSync(environments)) return
       safeTarget(environments)
       for (const id of readdirSync(environments).filter((s) => /^[a-f0-9]{64}$/.test(s))) {
         safeTarget(path.join(environments, id))
-        candidates.push([`runtime/environments/${id}/.prepare.lock`, "killstata_preparation_lock", id])
+        candidates.push({
+          fullPath: path.join(environments, id, ".prepare.lock"),
+          label: isPrimary ? `runtime/environments/${id}/.prepare.lock` : path.join(environments, id, ".prepare.lock"),
+          schema: "killstata_preparation_lock",
+          environmentId: id,
+        })
       }
     }
-    const stale = candidates.filter(([file]) => existsSync(path.join(root, file))).map(([file, schema, id]) => ({ file, bytes: deadLock(path.join(root, file), schema, id, opts) }))
-    for (const item of stale) if (!read(path.join(root, item.file)).equals(item.bytes)) throw new Error("Preparation lock changed; nothing removed")
-    for (const item of stale) unlinkSync(path.join(root, item.file))
-    return stale.map((item) => item.file)
+    addRuntimeEnvironments(path.join(root, "runtime"), true)
+    for (const extraRt of opts?.extraRuntimeRoots ?? []) addRuntimeEnvironments(extraRt, false)
+    const stale = candidates
+      .filter((c) => existsSync(c.fullPath))
+      .map((c) => ({ ...c, bytes: deadLock(c.fullPath, c.schema, c.environmentId, opts) }))
+    for (const item of stale) if (!read(item.fullPath).equals(item.bytes)) throw new Error("Preparation lock changed; nothing removed")
+    for (const item of stale) unlinkSync(item.fullPath)
+    return stale.map((item) => item.label)
   } finally { release() }
 }

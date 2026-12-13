@@ -160,6 +160,29 @@ class TestDuckdbFeatures(unittest.TestCase):
         with self.assertRaises(EngineError):
             diff(df, "x", 1, by="firm", time="t", gap_aware=True, engine="duckdb")
 
+    def test_bin_quantiles_duplicates_drop_validates_labels_and_high_cardinality_groups(self) -> None:
+        # 1. duplicates="drop" 缩减箱数后与 labels 长度不一致时，DuckDB 必须与 pandas 一致抛 EngineError
+        df_dup = pd.DataFrame({"x": [0.0, 0.0, 0.0, 0.0, 1.0, 2.0], "g": ["A"] * 6})
+        for by_arg in (None, "g"):
+            with self.assertRaises(EngineError):
+                bin_quantiles(df_dup, "x", q=4, by=by_arg, labels=["L1", "L2", "L3", "L4"], duplicates="drop", engine="pandas")
+            with self.assertRaises(EngineError):
+                bin_quantiles(df_dup, "x", q=4, by=by_arg, labels=["L1", "L2", "L3", "L4"], duplicates="drop", engine="duckdb")
+
+        # 2. 高基数分组（G=2000, N=40000）走 O(N log N) 分片实现，与 pandas 完全一致且高效完成
+        rng = np.random.default_rng(202612)
+        n_rows = 40_000
+        df_hi = pd.DataFrame({
+            "g": rng.integers(0, 2000, size=n_rows),
+            "x": rng.normal(0.0, 1.0, size=n_rows),
+        })
+        t0 = time.perf_counter()
+        dk_hi = bin_quantiles(df_hi, "x", q=4, by="g", engine="duckdb")["x_q4"]
+        elapsed = time.perf_counter() - t0
+        pd_hi = bin_quantiles(df_hi, "x", q=4, by="g", engine="pandas")["x_q4"]
+        self.assertTrue(pd_hi.equals(dk_hi))
+        self.assertLess(elapsed, 5.0)
+
 
 if __name__ == "__main__":
     unittest.main()

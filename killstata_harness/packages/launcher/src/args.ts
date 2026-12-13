@@ -33,13 +33,34 @@ export function defaultLauncherDirs(options: DefaultsOptions = {}): { installRoo
     const installRoot = pickExisting([kausalApp, pHome.join(home, ".kausal-app"), pHome.join(home, ".killstata-harness-app")], kausalApp, exists)
     const kausalData = pHome.join(home, ".kausal")
     const dataRoot = pickExisting([kausalData, pHome.join(home, ".killstata-harness")], kausalData, exists)
-    return { installRoot, dataRoot, runtimeRoot: pLocal.join(kausalApp, "runtime") }
+    return { installRoot, dataRoot, runtimeRoot: pathFor(installRoot, platform).join(installRoot, "runtime") }
   }
   const kausalApp = path.join(home, ".kausal-app")
   const installRoot = pickExisting([kausalApp, path.join(home, ".killstata-harness-app")], kausalApp, exists)
   const kausalData = path.join(home, ".kausal")
   const dataRoot = pickExisting([kausalData, path.join(home, ".killstata-harness")], kausalData, exists)
   return { installRoot, dataRoot, runtimeRoot: path.join(installRoot, "runtime") }
+}
+
+export function knownLauncherInstallRoots(options: DefaultsOptions = {}): string[] {
+  const platform = options.platform ?? process.platform
+  const env = options.env ?? process.env
+  const home = options.home ?? (platform === "win32" ? env.USERPROFILE?.trim() || homedir() : homedir())
+  if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA?.trim() || pathFor(home, platform).join(home, "AppData", "Local")
+    const pLocal = pathFor(localAppData, platform)
+    const pHome = pathFor(home, platform)
+    return [
+      pLocal.join(localAppData, "Kausal"),
+      pLocal.join(localAppData, "Kausal-state"),
+      pHome.join(home, ".kausal-app"),
+      pHome.join(home, ".killstata-harness-app"),
+    ]
+  }
+  return [
+    path.join(home, ".kausal-app"),
+    path.join(home, ".killstata-harness-app"),
+  ]
 }
 
 export function browserOpenerSpec(launchUrl: string, platform: NodeJS.Platform = process.platform): { file: string; args: string[]; windowsHide?: boolean } {
