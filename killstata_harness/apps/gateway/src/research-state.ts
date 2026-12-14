@@ -890,7 +890,7 @@ function readThreadWorkflowState(
     return {
       workflowStage: "data_audit",
       dataQualityGate: null,
-      pendingValidators: computePendingValidators({ unconfirmedInputs: unconfirmedExcel, dataProfiles, promptHint: cached?.promptHint ?? null }),
+      pendingValidators: computePendingValidators({ unconfirmedInputs: unconfirmedExcel, dataProfiles, promptHint: cached?.promptHint ?? null, inputFileCount: inputNames.length, inputNames }),
     }
   }
   const decisions = (() => { try { return readLedger(w, threadId) } catch { return [] } })()
@@ -950,6 +950,8 @@ function readThreadWorkflowState(
     verifications: threadVerifications,
     dataProfiles,
     promptHint: cached?.promptHint ?? null,
+    inputFileCount: inputNames.length,
+    inputNames,
   })
   const workflowStage = deriveWorkflowStage({
     inputCount: inputNames.length,

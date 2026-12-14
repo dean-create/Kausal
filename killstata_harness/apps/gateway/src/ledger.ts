@@ -9,6 +9,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import path from "node:path"
 import type { DataChecksSummary, DataProfile, DataQualityGateSummary, DecisionBy, Delivery, EvidenceItem, ExecutionBinding, PendingValidator, Reproduction, DecisionKind, DeliveryLedger, ManagedDeliveryEvidence, LedgerDecision, MainSpec, MethodSummary, QuestionCard, ResultSummary, SampleFlow } from "../../../packages/contract/src"
 import { readReadyDataProfileSnapshots } from "./data-profile"
+import { collectFormulaTokens, selectActiveDataProfiles } from "./lib/dynamic-profile-match"
 import { looksLikeRegressionResult } from "./gate-rule"
 import { resolveOutput } from "./delivery"
 import { paths } from "./config"
@@ -611,14 +612,22 @@ export function deriveDynamicDataValidators(input: {
   results?: ResultSummary[]
   methodKind?: string | null
   promptHint?: string | null
+  inputFileCount?: number
+  inputNames?: string[]
 }): DynamicDataValidatorSpec[] {
   const allProfiles = input.dataProfiles ?? []
   if (!allProfiles.length) return []
-  const sampleText = String(input.spec?.sample ?? "").toLowerCase()
-  const matchedProfiles = sampleText
-    ? allProfiles.filter((p) => sampleText.includes(p.inputName.toLowerCase()))
-    : []
-  const activeProfiles = matchedProfiles.length > 0 ? matchedProfiles : allProfiles
+  const promptLower = String(input.promptHint ?? "").toLowerCase()
+  const activeProfiles = selectActiveDataProfiles({
+    allProfiles,
+    spec: input.spec,
+    results: input.results,
+    promptLower,
+    inputFileCount: input.inputFileCount,
+    inputNames: input.inputNames,
+    normalize: base,
+  })
+  if (!activeProfiles.length) return []
 
   const out: DynamicDataValidatorSpec[] = []
   const seen = new Set<string>()
@@ -631,10 +640,9 @@ export function deriveDynamicDataValidators(input: {
   const targetDep = input.spec?.dependent?.trim() || input.results?.find((r) => r.dependent)?.dependent?.trim() || null
   const specClusters = (input.spec?.clusterBy ?? []).map((c) => base(c))
   const specFes = (input.spec?.fixedEffects ?? []).map((c) => base(c))
-  const specTerms = new Set([...(input.spec?.explanatory ?? []), ...(input.spec?.controls ?? [])].map((c) => base(c)))
+  const specTerms = collectFormulaTokens([...(input.spec?.explanatory ?? []), ...(input.spec?.controls ?? [])], base)
   const resultClusterVars = new Set((input.results ?? []).flatMap((r) => r.clusters.variables.filter((v) => !v.startsWith("("))).map((c) => base(c)))
   const methodKind = input.methodKind ?? input.spec?.methodKind ?? null
-  const promptLower = String(input.promptHint ?? "").toLowerCase()
 
   for (const { inputName, profile } of activeProfiles) {
     const traits = profile.dynamicTraits
@@ -733,6 +741,8 @@ export function computePendingValidators(input: {
   verifications?: { verificationId: string; runId: string; executionOutcome: string; differentCount: number }[]
   dataProfiles?: Array<{ inputName: string; profile: DataProfile }>
   promptHint?: string | null
+  inputFileCount?: number
+  inputNames?: string[]
 }): PendingValidator[] {
   const out: PendingValidator[] = []
   const clipDetail = (s: string) => [...s].slice(0, 160).join("")
@@ -792,6 +802,8 @@ export function computePendingValidators(input: {
     results: input.results,
     methodKind: delivery?.ledger?.method?.kind ?? inferred ?? input.spec?.methodKind ?? null,
     promptHint: input.promptHint,
+    inputFileCount: input.inputFileCount,
+    inputNames: input.inputNames,
   })
   for (const dyn of dynamicSpecs) {
     const namesToCheck = [dyn.name, ...(dyn.alternatives ?? [])]
@@ -969,7 +981,8 @@ export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summ
     add("data_checks_valid", cp.length === 0, cp.length ? cp.join("；") : `数据校验：${(checksDoc.merges ?? []).length} 次合并、${(checksDoc.variables ?? []).length} 个变量、${(checksDoc.periods ?? []).length} 个日期列`, `数据校验文件有问题：${cp.join("；")}。用引擎的 DataChecks 重新生成。`)
     if (!cp.length) ledger.dataChecks = summarizeDataChecks(checksDoc)
   }
-  let dataFiles = 0; try { dataFiles = readdirSync(w.inputs, { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith(".") && DATA_EXT.test(e.name)).length } catch {}
+  let dataFileNames: string[] = []; try { dataFileNames = readdirSync(w.inputs, { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith(".") && DATA_EXT.test(e.name)).map((e) => e.name) } catch {}
+  const dataFiles = dataFileNames.length
   if (!managed && dataFiles >= 2 && !(checksDoc?.merges ?? []).length) add("merge_evidence", false, `输入目录有 ${dataFiles} 个数据文件，但交付里没有合并校验记录（引擎的 checked_merge）。如果这些表确实合并过，请补上；没合并就忽略这条提示。`)
 
   // 方法声明：估计结果的交付必须声明方法；必做诊断缺失按严格程度标出或拒绝；手写估计量必须附验证文件，否则一律拒绝。
@@ -1003,6 +1016,8 @@ export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summ
       spec,
       results: results.map((r) => r.sum),
       methodKind: m.kind,
+      inputFileCount: dataFiles,
+      inputNames: dataFileNames,
     })
     for (const dyn of dynValidators) {
       if (dyn.severity !== "required") continue

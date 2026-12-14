@@ -25,7 +25,7 @@ describe("Windows Inno Setup 安装向导脚本校验", () => {
     expect(raw[2]).toBe(0xbf)
 
     const text = raw.toString("utf8")
-    expect(text).toContain('#define MyAppVersion "0.2.11"')
+    expect(text).toContain('#define MyAppVersion "0.2.12"')
     expect(text).toContain("OutputBaseFilename=Kausal-Setup-x64")
     expect(text).toContain("DisableDirPage=no")
     expect(text).toContain("UsePreviousAppDir=yes")

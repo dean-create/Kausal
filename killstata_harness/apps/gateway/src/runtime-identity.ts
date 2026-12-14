@@ -14,6 +14,7 @@ export type RuntimeIdentity = { availability: "available"; mode: "dev_source" | 
 export const DEV = [
   "apps/gateway/src/observations.ts",
   "apps/gateway/src/lib/builtin-mcp-base.ts",
+  "apps/gateway/src/lib/dynamic-profile-match.ts",
   "apps/gateway/src/lib/file-safety.ts",
   "apps/gateway/src/diagnostics.ts", "apps/gateway/src/diagnostics-http.ts", "apps/gateway/src/usage.ts",
   ...["capabilities", "capability-controller", "capability-http", "http"].map(n => `apps/gateway/src/${n}.ts`),

@@ -530,3 +530,257 @@ test("Mechanism 3: scaffoldMethodDraft extracts cleaningWorkflow.steps on free s
     spy.mockRestore()
   }
 })
+
+test("Multi-file workspace filters dynamic validators to active target table (no cross-file warning bleed)", () => {
+  const ws = createWorkspace("m1 multi-file validator isolation")
+  const w = workspacePaths(ws.id)
+  const didProfile = writeSignedProfileSnapshot(
+    ws.id,
+    w,
+    "did.xlsx",
+    {
+      staggeredTreatment: { treatmentColumn: "did", entityColumn: "省份", timeColumn: "年份", cohortCount: 3, treatedUnits: 12, neverTreatedUnits: 14, cohorts: [2015, 2017, 2019] },
+      clusterCandidates: [{ column: "省份", distinctCount: 26 }],
+      collinearPairs: [{ colA: "高质量发展指数", colB: "生产性服务业占比", r: 0.9878 }],
+    },
+    [
+      makeNumericCol(0, "年份", 260, 10),
+      makeNumericCol(1, "省份", 260, 26),
+      makeNumericCol(2, "did", 260, 2),
+      makeNumericCol(3, "高质量发展指数", 260, 250),
+      makeNumericCol(4, "生产性服务业占比", 260, 250),
+    ],
+  )
+  const panelProfile = writeSignedProfileSnapshot(
+    ws.id,
+    w,
+    "panel_50k.csv",
+    {
+      clusterCandidates: [{ column: "province", distinctCount: 10 }],
+    },
+    [
+      makeNumericCol(0, "stkcd", 50000, 5000),
+      makeNumericCol(1, "year", 50000, 10),
+      makeNumericCol(2, "province", 50000, 10),
+      makeNumericCol(3, "treat", 50000, 2),
+      makeNumericCol(4, "post", 50000, 2),
+      makeNumericCol(5, "y", 50000, 49000),
+      makeNumericCol(6, "size", 50000, 500),
+      makeNumericCol(7, "lev", 50000, 200),
+    ],
+  )
+  const panelSpec = {
+    dependent: "y",
+    explanatory: ["treat*post"],
+    controls: ["size", "lev"],
+    sample: "50000 观测，5000 个 stkcd × 10 年（2014–2023）",
+    fixedEffects: ["stkcd", "year"],
+    clusterBy: ["province"],
+    inference: "按 province 聚类稳健标准误",
+    identification: "TWFE DID",
+    methodKind: "did",
+  }
+
+  // 1) 两表均已画像、但 sample 未写文件名时，按变量列重叠只命中 panel_50k.csv，绝不混入 did.xlsx 警告
+  const pendingBoth = computePendingValidators({
+    dataProfiles: [
+      { inputName: "did.xlsx", profile: didProfile },
+      { inputName: "panel_50k.csv", profile: panelProfile },
+    ],
+    spec: panelSpec,
+  })
+  expect(pendingBoth.some((v) => v.detail.includes("did.xlsx"))).toBe(false)
+  expect(pendingBoth.some((v) => v.id === "diag:wild_cluster_bootstrap_if_few_clusters" && v.detail.includes("panel_50k.csv"))).toBe(true)
+
+  // 2) 目标文件 panel_50k.csv 尚未完成画像、仅 did.xlsx 已有画像时，也不把 did.xlsx 警告张冠李戴到 panelSpec 上
+  const pendingOnlyOther = computePendingValidators({
+    dataProfiles: [{ inputName: "did.xlsx", profile: didProfile }],
+    spec: panelSpec,
+    promptHint: "请使用 panel_50k.csv 做 TWFE DID 回归",
+  })
+  expect(pendingOnlyOther.some((v) => v.detail.includes("did.xlsx"))).toBe(false)
+
+  // 3) 跨表合并主规格（同时引用两表变量）保留两表有效警告
+  const mergedSpec = {
+    dependent: "y",
+    explanatory: ["did"],
+    controls: ["size"],
+    sample: "2014-2023",
+    fixedEffects: ["省份", "year"],
+    clusterBy: ["province"],
+    inference: "CRV1",
+    identification: "TWFE DID",
+    methodKind: "did",
+  }
+  const pendingMerged = computePendingValidators({
+    dataProfiles: [
+      { inputName: "did.xlsx", profile: didProfile },
+      { inputName: "panel_50k.csv", profile: panelProfile },
+    ],
+    spec: mergedSpec,
+  })
+  expect(pendingMerged.some((v) => v.detail.includes("did.xlsx"))).toBe(true)
+  expect(pendingMerged.some((v) => v.detail.includes("panel_50k.csv"))).toBe(true)
+
+  // 4) [P1-1] 单文件工作区使用派生/中英重命名变量公式（0 列重合）绝不静默丢弃唯一数据表的动态验证器
+  const derivedSingleFile = computePendingValidators({
+    dataProfiles: [{ inputName: "did.xlsx", profile: didProfile }],
+    spec: {
+      dependent: "ln_y",
+      explanatory: ["d_x"],
+      controls: ["ctrl_a"],
+      sample: "2014-2023",
+      fixedEffects: ["fe_id"],
+      clusterBy: ["fe_id"],
+      inference: "CRV1",
+      identification: "TWFE DID",
+      methodKind: "did",
+    },
+    inputFileCount: 1,
+  })
+  expect(derivedSingleFile.some((v) => v.id === "diag:heterogeneity_robust_estimator" && v.detail.includes("did.xlsx"))).toBe(true)
+
+  // 5) [P1-2] 前后子串文件名（did.csv vs staggered_did.csv、did.xls vs did.xlsx、数据.csv vs 面板数据.csv）绝不误匹配
+  const shortCsv = writeSignedProfileSnapshot(ws.id, w, "did.csv", {
+    staggeredTreatment: { treatmentColumn: "d0", entityColumn: "u0", timeColumn: "t0", cohortCount: 3, treatedUnits: 5, neverTreatedUnits: 5, cohorts: [2016, 2018] },
+  }, [makeNumericCol(0, "d0", 50, 2), makeNumericCol(1, "u0", 50, 10), makeNumericCol(2, "t0", 50, 5)])
+  const longCsv = writeSignedProfileSnapshot(ws.id, w, "staggered_did.csv", {
+    clusterCandidates: [{ column: "city", distinctCount: 12 }],
+  }, [makeNumericCol(0, "y", 50, 50), makeNumericCol(1, "treat", 50, 2), makeNumericCol(2, "city", 50, 12)])
+  const byLongName = computePendingValidators({
+    dataProfiles: [{ inputName: "did.csv", profile: shortCsv }, { inputName: "staggered_did.csv", profile: longCsv }],
+    spec: { dependent: "y", explanatory: ["treat"], controls: [], sample: "请使用 staggered_did.csv 样本", fixedEffects: ["city"], clusterBy: ["city"], inference: "CRV1", identification: "TWFE", methodKind: "did" },
+  })
+  expect(byLongName.some((v) => v.detail.startsWith("did.csv "))).toBe(false)
+  expect(byLongName.some((v) => v.id === "diag:heterogeneity_robust_estimator")).toBe(false)
+  expect(byLongName.some((v) => v.detail.startsWith("staggered_did.csv "))).toBe(true)
+
+  // 仅 did.csv 已画像、prompt 点名尚未画像的 staggered_did.csv 时也不得误命中 did.csv
+  const unprofiledLong = computePendingValidators({
+    dataProfiles: [{ inputName: "did.csv", profile: shortCsv }],
+    spec: { dependent: "y", explanatory: ["treat"], controls: [], sample: "2015-2020", fixedEffects: ["city"], clusterBy: ["city"], inference: "CRV1", identification: "TWFE", methodKind: "did" },
+    promptHint: "请用 staggered_did.csv 跑回归",
+    inputFileCount: 2,
+  })
+  expect(unprofiledLong.some((v) => v.detail.includes("did.csv"))).toBe(false)
+
+  // 中文子串文件名：数据.csv 不得在 面板数据.csv 中误命中；did.xls 不得在 did.xlsx 中误命中
+  const shortCn = writeSignedProfileSnapshot(ws.id, w, "数据.csv", {
+    staggeredTreatment: { treatmentColumn: "d0", entityColumn: "u0", timeColumn: "t0", cohortCount: 3, treatedUnits: 5, neverTreatedUnits: 5, cohorts: [2016, 2018] },
+  }, [makeNumericCol(0, "d0", 50, 2), makeNumericCol(1, "u0", 50, 10), makeNumericCol(2, "t0", 50, 5)])
+  const cnUnprofiled = computePendingValidators({
+    dataProfiles: [{ inputName: "数据.csv", profile: shortCn }],
+    spec: panelSpec,
+    promptHint: "请分析面板数据.csv的政策效应",
+    inputFileCount: 2,
+    inputNames: ["数据.csv", "面板数据.csv"],
+  })
+  expect(cnUnprofiled.some((v) => v.detail.includes("数据.csv"))).toBe(false)
+
+  const xlsShort = writeSignedProfileSnapshot(ws.id, w, "did.xls", {
+    staggeredTreatment: { treatmentColumn: "d0", entityColumn: "u0", timeColumn: "t0", cohortCount: 3, treatedUnits: 5, neverTreatedUnits: 5, cohorts: [2016, 2018] },
+  }, [makeNumericCol(0, "d0", 50, 2), makeNumericCol(1, "u0", 50, 10), makeNumericCol(2, "t0", 50, 5)])
+  const xlsxMatch = computePendingValidators({
+    dataProfiles: [{ inputName: "did.xls", profile: xlsShort }, { inputName: "did.xlsx", profile: didProfile }],
+    spec: { dependent: "高质量发展指数", explanatory: ["did"], controls: [], sample: "did.xlsx", fixedEffects: ["省份", "年份"], clusterBy: ["省份"], inference: "CRV1", identification: "TWFE", methodKind: "did" },
+  })
+  expect(xlsxMatch.some((v) => v.detail.includes("did.xls "))).toBe(false)
+  expect(xlsxMatch.some((v) => v.detail.includes("did.xlsx"))).toBe(true)
+
+  // 6) [P1-3] i(year, treat, ref=-1) 与 C(province) 公式函数名/关键字不误匹配含单字母列 i/c/ref 的无关表
+  const macroProfile = writeSignedProfileSnapshot(ws.id, w, "macro.csv", {
+    staggeredTreatment: { treatmentColumn: "i", entityColumn: "c", timeColumn: "ref", cohortCount: 3, treatedUnits: 5, neverTreatedUnits: 5, cohorts: [2016, 2018] },
+    collinearPairs: [{ colA: "c", colB: "i", r: 0.995 }],
+  }, [makeNumericCol(0, "i", 50, 20), makeNumericCol(1, "c", 50, 20), makeNumericCol(2, "ref", 50, 10)])
+  const formulaCallRes = computePendingValidators({
+    dataProfiles: [{ inputName: "macro.csv", profile: macroProfile }, { inputName: "panel_50k.csv", profile: panelProfile }],
+    spec: {
+      dependent: "y",
+      explanatory: ["i(year, treat, ref=-1)"],
+      controls: ["C(province)"],
+      sample: "2014-2023",
+      fixedEffects: ["stkcd", "year"],
+      clusterBy: ["province"],
+      inference: "CRV1",
+      identification: "TWFE DID",
+      methodKind: "did",
+    },
+  })
+  expect(formulaCallRes.some((v) => v.detail.includes("macro.csv"))).toBe(false)
+  expect(formulaCallRes.some((v) => v.detail.includes("panel_50k.csv"))).toBe(true)
+
+  // 单变量公式 C(treat) 不得因把函数名 "c" 误算入 specTerms 而触发 colA="c", colB="treat" 误报
+  const singleVarProfile = writeSignedProfileSnapshot(ws.id, w, "single_var.csv", {
+    collinearPairs: [{ colA: "c", colB: "treat", r: 0.998 }],
+  }, [makeNumericCol(0, "y", 50, 50), makeNumericCol(1, "treat", 50, 2), makeNumericCol(2, "c", 50, 20)])
+  const singleVarRes = computePendingValidators({
+    dataProfiles: [{ inputName: "single_var.csv", profile: singleVarProfile }],
+    spec: { dependent: "y", explanatory: ["C(treat)"], controls: [], sample: "single_var.csv", fixedEffects: [], clusterBy: [], inference: "HC1", identification: "OLS", methodKind: "ols" },
+  })
+  expect(singleVarRes.some((v) => v.id === "diag:collinearity_precheck")).toBe(true) // specTerms.size === 1 (<2) 走全表共线提示，但不把 "c" 误混入 specTerms
+  const singleVarRes2 = computePendingValidators({
+    dataProfiles: [{ inputName: "single_var.csv", profile: singleVarProfile }],
+    spec: { dependent: "y", explanatory: ["C(treat)"], controls: ["y"], sample: "single_var.csv", fixedEffects: [], clusterBy: [], inference: "HC1", identification: "OLS", methodKind: "ols" },
+  })
+  expect(singleVarRes2.some((v) => v.id === "diag:collinearity_precheck")).toBe(false)
+
+  // 7) [P1-R1] 中文无空格紧贴文件名（单文件/内置中文样例/多文件合并/派生变量）全部精准命中绝不误清空
+  const cjkTightSingle = computePendingValidators({
+    dataProfiles: [{ inputName: "did.xlsx", profile: didProfile }],
+    promptHint: "请用did.xlsx做交错did分析",
+    inputNames: ["did.xlsx"],
+  })
+  expect(cjkTightSingle.some((v) => v.detail.includes("did.xlsx"))).toBe(true)
+
+  const builtinSampleProfile = writeSignedProfileSnapshot(ws.id, w, "低碳城市试点企业面板.csv", {
+    staggeredTreatment: { treatmentColumn: "did", entityColumn: "firm_id", timeColumn: "year", cohortCount: 3, treatedUnits: 30, neverTreatedUnits: 30, cohorts: [2015, 2017] },
+  }, [makeNumericCol(0, "did", 600, 2), makeNumericCol(1, "firm_id", 600, 60), makeNumericCol(2, "year", 600, 10)])
+  const cjkBuiltinHit = computePendingValidators({
+    dataProfiles: [{ inputName: "低碳城市试点企业面板.csv", profile: builtinSampleProfile }],
+    promptHint: "请分析低碳城市试点企业面板.csv",
+    inputNames: ["低碳城市试点企业面板.csv"],
+  })
+  expect(cjkBuiltinHit.some((v) => v.detail.includes("低碳城市试点企业面板.csv"))).toBe(true)
+
+  const cjkTightDerived = computePendingValidators({
+    dataProfiles: [{ inputName: "did.xlsx", profile: didProfile }],
+    spec: { dependent: "ln_y", explanatory: ["d_x"], controls: ["ctrl_a"], sample: "基于did.xlsx的2014-2023样本", fixedEffects: ["fe_id"], clusterBy: ["fe_id"], inference: "CRV1", identification: "TWFE DID", methodKind: "did" },
+    inputFileCount: 1,
+    inputNames: ["did.xlsx"],
+  })
+  expect(cjkTightDerived.some((v) => v.detail.includes("did.xlsx"))).toBe(true)
+
+  const cjkTightMerge = computePendingValidators({
+    dataProfiles: [{ inputName: "did.xlsx", profile: didProfile }, { inputName: "panel_50k.csv", profile: panelProfile }],
+    promptHint: "请合并did.xlsx和panel_50k.csv",
+    inputNames: ["did.xlsx", "panel_50k.csv"],
+  })
+  expect(cjkTightMerge.some((v) => v.detail.includes("did.xlsx"))).toBe(true)
+  expect(cjkTightMerge.some((v) => v.detail.includes("panel_50k.csv"))).toBe(true)
+
+  // 8) [P1-R2] 带括号单位的真实列名（人均GDP(元)、GDP(USD)）可按列精准命中目标表而不被误删
+  const unitColsProfile = writeSignedProfileSnapshot(ws.id, w, "yearbook.csv", {
+    clusterCandidates: [{ column: "城市", distinctCount: 18 }],
+  }, [
+    makeNumericCol(0, "人均GDP(元)", 180, 180),
+    makeNumericCol(1, "GDP(USD)", 180, 180),
+    makeNumericCol(2, "城市", 180, 18),
+  ])
+  const unitColHit = computePendingValidators({
+    dataProfiles: [{ inputName: "did.xlsx", profile: didProfile }, { inputName: "yearbook.csv", profile: unitColsProfile }],
+    spec: {
+      dependent: "GDP(USD)",
+      explanatory: ["人均GDP(元)"],
+      controls: [],
+      sample: "2015-2022",
+      fixedEffects: ["城市"],
+      clusterBy: ["城市"],
+      inference: "CRV1",
+      identification: "TWFE",
+      methodKind: "panel_fe",
+    },
+    inputNames: ["did.xlsx", "yearbook.csv"],
+  })
+  expect(unitColHit.some((v) => v.detail.includes("did.xlsx"))).toBe(false)
+  expect(unitColHit.some((v) => v.detail.includes("yearbook.csv"))).toBe(true)
+})

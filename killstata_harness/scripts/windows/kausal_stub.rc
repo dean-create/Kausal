@@ -15,10 +15,10 @@
 #define KAUSAL_VER_MINOR 2
 #endif
 #ifndef KAUSAL_VER_PATCH
-#define KAUSAL_VER_PATCH 11
+#define KAUSAL_VER_PATCH 12
 #endif
 #ifndef KAUSAL_VER_STR
-#define KAUSAL_VER_STR "0.2.11.0"
+#define KAUSAL_VER_STR "0.2.12.0"
 #endif
 
 1 ICON "../../apps/web/public/favicon.ico"

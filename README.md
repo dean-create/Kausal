@@ -8,10 +8,10 @@
 
 **简体中文** · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.2.11-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.12-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20.dmg-111827?style=flat-square&logo=apple)](https://github.com/dean-create/Kausal/releases/latest)
-[![Windows](https://img.shields.io/badge/Windows-x64%20Offline%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-x64%20Setup%20.exe%20%2F%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
 [![Online Demo](https://img.shields.io/badge/Online%20Demo-免安装在线体验-7c3aed?style=flat-square)](https://dean-create.github.io/Kausal/?demo=1)
 
 [在线交互演示（免安装）](https://dean-create.github.io/Kausal/?demo=1) · [下载安装包（macOS / Windows）](https://github.com/dean-create/Kausal/releases/latest) · [快速开始](#快速开始) · [从源码运行](#从源码运行)
@@ -46,32 +46,42 @@
 
 | 特性 | 说明 |
 | --- | --- |
-| **本地优先，原始数据只读** | 所有数据与计算留在本机；原始输入文件只读保护，绝不篡改源数据；BYOK 自带模型密钥，直连 26 家主流模型服务商或本地 Ollama，零中转。 |
-| **专业计量引擎底座** | 内置隔离的 Python 3.12 科学计算与计量环境（`pyfixest`、`linearmodels`、`statsmodels`、`statspai`、`duckdb` 等），覆盖面板固定效应、现代交错 DID、IV/2SLS、RDD、PSM、合成控制、空间计量等 1,000+ 实证方法。 |
-| **可审计、可逐字节重放复现** | 干净目录无网重跑校验、跨表合并样本血缘追踪（`sample_flow.json`）、L1/L2/L3 可信度定级、一键打包可携带复现包 `package.zip` 与静态伴随 Stata `.do` 参考脚本。 |
-| **一键顶刊论文表图** | 直接导出 Word（`.docx`）、LaTeX（`.tex`）、Markdown、Excel 论文三线表与高清系数图，内置《经济研究》《管理世界》、AER、QJE、JPE 排版预设与论文证据矩阵。 |
+| **本地优先，原始数据只读** | 所有数据与计算留在本机，原始输入文件只读保护；BYOK 直连 **26 家**内置厂商（DeepSeek、Agnes AI、OpenAI、Anthropic、Gemini、OpenRouter、阿里云百炼、火山方舟、Ollama 等），内嵌免费额度快速入口与各厂商 API Key 直达链接，零中转。 |
+| **专业计量引擎底座** | 内置隔离 Python 3.12 计量栈（`pyfixest`、`linearmodels`、`statsmodels`、`statspai`、`rdrobust`、`duckdb`、`pyarrow` 等），覆盖面板固定效应、现代交错 DID、IV/2SLS、RDD、PSM、合成控制、空间计量等 1,000+ 方法；10 万行面板 CSV 矢量化快路径读取提速 **13–23×**；可选内置 Stata / R MCP 跨栈对账。 |
+| **10× 学者精修工作室** | **零 Token 图表精修室（PlotStudio）** 16ms 实时切换顶刊配色/置信水平/基准线并导出 600 DPI PNG / SVG / 矢量 PDF；**活论文草稿**绑定 Word / LaTeX 槽位，重跑回归一键刷新全文数字并出具红绿《变动审计单》；内置**交互因果 DAG**（确定性 d-separation 标红碰撞与坏控制）、**独立匿名审稿模拟**、祖传 Stata `.do` 反向迁徙与论文 PDF 复现矩阵。 |
+| **可审计、可逐字节重放复现** | 干净目录无网重跑校验、样本筛选血缘追踪（`sample_flow.json`）、L1 / L2 / L3（含面板/嵌套聚类块自举）可信度定级、6 大顶刊体例三线表（《经济研究》《管理世界》、AER、QJE、JPE）与可脱离主程序独立重跑的 `package.zip`。 |
 
 ## 界面一览
 
 <table>
   <tr>
     <td width="50%">
-      <img src="assets/readme/workbench-light.png" alt="浅色研究工作台与数据画像" />
-      <p align="center"><sub>浅色工作台 · 示例数据与自动数据画像</sub></p>
+      <img src="assets/readme/feature-demo-result.png" alt="双向固定效应交付与干净目录复现校验" />
+      <p align="center"><sub><b>结构化实证交付</b> · 论文三线表与干净目录 4/4 逐字节复现校验</sub></p>
     </td>
     <td width="50%">
-      <img src="assets/readme/workbench-dark.png" alt="深色研究工作台" />
-      <p align="center"><sub>深色工作台 · 沉浸式长周期实证分析</sub></p>
+      <img src="assets/readme/feature-plot-studio.png" alt="零 Token 顶刊图表精修室 PlotStudio" />
+      <p align="center"><sub><b>零 Token 图表精修室</b> · 实时调配色/置信水平，导出 600 DPI PNG / SVG / PDF</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="assets/readme/feature-demo-result.png" alt="双向固定效应交付与复现校验" />
-      <p align="center"><sub>结构化实证交付 · 三线表与干净目录复现校验</sub></p>
+      <img src="assets/readme/feature-causal-dag.png" alt="交互因果 DAG 与碰撞变量拦截" />
+      <p align="center"><sub><b>交互因果 DAG</b> · 本地确定性 d-separation 标红碰撞偏误与过度控制</sub></p>
     </td>
     <td width="50%">
+      <img src="assets/readme/feature-live-manuscript.png" alt="活论文草稿与红绿变动审计单" />
+      <p align="center"><sub><b>活论文草稿</b> · Word / LaTeX 槽位同步刷新与红绿《变动审计单》</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
       <img src="assets/readme/feature-journal-settings.png" alt="顶刊排版预设与实时三线表预览" />
-      <p align="center"><sub>期刊排版中心 · 顶刊体例预设与 KaTeX 实时预览</sub></p>
+      <p align="center"><sub><b>期刊排版中心</b> · 《经济研究》/ AER / QJE / JPE 体例与实时三线表预览</sub></p>
+    </td>
+    <td width="50%">
+      <img src="assets/readme/feature-models-free.png" alt="26 家模型直连与 Agnes AI 免费体验入口" />
+      <p align="center"><sub><b>零门槛模型接入</b> · 内置 Agnes AI 免费体验引导与 26 家厂商 Key 直达链接</sub></p>
     </td>
   </tr>
 </table>
@@ -88,6 +98,24 @@
 
 - **macOS（Apple Silicon `arm64`）**：下载 `Kausal-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 **Kausal** 启动（常驻顶部菜单栏，首次启动自动配置独立 Python 3.12 环境并打开本机工作台）。
 - **Windows（x64 图形安装向导，推荐）**：下载 `Kausal-Setup-x64.exe`（内置免安装 Python 3.12 与离线科学计算轮子，无需预装 Python/Node）→ 双击按向导自由选择安装到 C 盘/D 盘等任意目录，自动创建桌面快捷方式并支持常规卸载；另提供绿色便携版 `Kausal-win-x64.zip`（完整解压后双击 `Kausal.exe` 或 `start.bat` 启动）。
+
+<details>
+<summary><b>首次打开如遇 macOS / Windows「未知开发者」安全提示（10 秒放行指南）</b></summary>
+
+开源项目初期桌面安装包尚未购买商业 EV 代码签名证书，首次打开可能触发系统常规拦截，按以下两步即可放行：
+
+- **macOS（提示“无法验证开发者”或“已损坏”）**：
+  1. **图形方式**：先点击「取消」→ 打开「系统设置 → 隐私与安全性」→ 向下滚动找到 **“仍要打开”** 按钮并确认；
+  2. **终端一键方式**（拖入应用程序后执行）：
+     ```bash
+     xattr -cr /Applications/Kausal.app
+     ```
+- **Windows（蓝屏 SmartScreen 提示“Windows 已保护你的电脑”）**：
+  - 点击弹窗左侧的 **「更多信息」** → 点击右下角出现的 **「仍要运行」** 即可进入安装向导。
+
+> 所有发行包均在公开 GitHub Actions 流水线原生构建并附带 `SHA256SUMS.txt`，可在安装前核验文件哈希。
+
+</details>
 
 > 详细安装与校验说明见 [killstata_harness/docs/install.md](killstata_harness/docs/install.md)。
 

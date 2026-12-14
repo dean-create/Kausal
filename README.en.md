@@ -8,10 +8,10 @@
 
 [简体中文](README.md) · **English**
 
-[![Version](https://img.shields.io/badge/version-v0.2.11-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.12-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20.dmg-111827?style=flat-square&logo=apple)](https://github.com/dean-create/Kausal/releases/latest)
-[![Windows](https://img.shields.io/badge/Windows-x64%20Offline%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-x64%20Setup%20.exe%20%2F%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
 [![Online Demo](https://img.shields.io/badge/Online%20Demo-Try%20Without%20Install-7c3aed?style=flat-square)](https://dean-create.github.io/Kausal/?demo=1)
 
 [Try Online Demo](https://dean-create.github.io/Kausal/?demo=1) · [Download (macOS / Windows)](https://github.com/dean-create/Kausal/releases/latest) · [Quick Start](#quick-start) · [Run from Source](#run-from-source)
@@ -46,32 +46,42 @@
 
 | Capability | Details |
 | --- | --- |
-| **Local-First & Read-Only Raw Data** | Datasets and computations stay on your computer. Original inputs are strictly read-only. Connect directly to 26 built-in model providers (DeepSeek, Agnes AI, OpenAI, Anthropic, Gemini, OpenRouter, Ollama, etc.) or any custom compatible endpoint with BYOK. |
-| **Real Econometrics Engine** | Ships with an isolated Python 3.12 scientific stack (`pyfixest`, `linearmodels`, `statsmodels`, `statspai`, `duckdb`, etc.) covering Panel FE, modern staggered DID, IV/2SLS, RDD, PSM, Synthetic Control, Spatial Econometrics, and 1,000+ empirical estimators. |
-| **Auditable Byte-for-Byte Reproduction** | Clean-directory offline replay verification, sample lineage tracking (`sample_flow.json`), L1/L2/L3 credibility grading, portable reproduction bundles (`package.zip`), and companion static Stata `.do` scripts. |
-| **Publication-Ready Tables & Figures** | Export Word (`.docx`), LaTeX (`.tex`), Markdown, and Excel three-line tables plus high-DPI coefficient plots, with built-in journal presets (AER, QJE, JPE, *Economic Research Journal*, *Management World*) and an Evidence Matrix composer. |
+| **Local-First & Zero-Friction Onboarding** | Datasets and computations stay 100% on your machine with read-only raw inputs. Connect directly (BYOK) to **26 built-in providers** (DeepSeek, Agnes AI, OpenAI, Anthropic, Gemini, OpenRouter, Ollama, etc.) with one-click API key portal links and an in-app **Agnes AI free-tier quickstart**. |
+| **Production Econometrics Engine** | Bundles an isolated Python 3.12 stack (`pyfixest`, `linearmodels`, `statsmodels`, `statspai`, `rdrobust`, `duckdb`, `pyarrow`) covering Panel FE, staggered DID, IV/2SLS, RDD, PSM, Synthetic Control, Spatial Econometrics, and 1,000+ estimators — plus **13–23× faster** vectorized CSV ingestion and optional built-in Stata / R MCP parity bridges. |
+| **10× Research Studio** | **Zero-Token Plot Studio** (16ms live journal palettes, CI/baseline styling, 600 DPI PNG / SVG / vector PDF); **Live Manuscript** (Word/LaTeX slot binding with red/green change audit diffs); **Interactive Causal DAG** (deterministic Bayes-Ball d-separation flagging colliders & bad controls); **Blind Referee Simulator**, Stata `.do` migration, and PDF replication matrix. |
+| **Auditable Byte-for-Byte Reproduction** | Clean-directory offline replay, sample lineage (`sample_flow.json`), L1/L2/L3 credibility grading (with panel/cluster block bootstrap), 6 top-journal table presets (AER, QJE, JPE, *Economic Research Journal*, *Management World*), and standalone `package.zip` bundles. |
 
 ## Screenshots
 
 <table>
   <tr>
     <td width="50%">
-      <img src="assets/readme/workbench-light.png" alt="Light Workbench & Data Profile" />
-      <p align="center"><sub>Light Workbench · Sample Data & Automatic Data Profile</sub></p>
+      <img src="assets/readme/feature-demo-result.png" alt="Two-Way FE Delivery & Clean Replay Check" />
+      <p align="center"><sub><b>Structured Delivery</b> · Three-Line Table & 4/4 Byte-Identical Replay Verification</sub></p>
     </td>
     <td width="50%">
-      <img src="assets/readme/workbench-dark.png" alt="Dark Workbench" />
-      <p align="center"><sub>Dark Workbench · Focused Empirical Research</sub></p>
+      <img src="assets/readme/feature-plot-studio.png" alt="Zero-Token Plot Studio" />
+      <p align="center"><sub><b>Zero-Token Plot Studio</b> · Live Journal Styling & 600 DPI PNG / SVG / PDF Export</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="assets/readme/feature-demo-result.png" alt="Two-Way FE Delivery & Reproduction Check" />
-      <p align="center"><sub>Structured Delivery · Three-Line Table & Clean Replay Verification</sub></p>
+      <img src="assets/readme/feature-causal-dag.png" alt="Interactive Causal DAG & Collider Detection" />
+      <p align="center"><sub><b>Interactive Causal DAG</b> · Offline d-Separation Flagging Colliders & Bad Controls</sub></p>
     </td>
     <td width="50%">
-      <img src="assets/readme/feature-journal-settings.png" alt="Journal Formatting & Live KaTeX Preview" />
-      <p align="center"><sub>Journal Formatting · Top-Journal Presets & Live KaTeX Preview</sub></p>
+      <img src="assets/readme/feature-live-manuscript.png" alt="Live Manuscript & Change Audit Diff" />
+      <p align="center"><sub><b>Live Manuscript</b> · Word/LaTeX Slot Refresh & Red/Green Change Audit</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="assets/readme/feature-journal-settings.png" alt="Journal Formatting & Live Three-Line Table Preview" />
+      <p align="center"><sub><b>Journal Formatting</b> · Top-Journal Presets & Live Three-Line Table Preview</sub></p>
+    </td>
+    <td width="50%">
+      <img src="assets/readme/feature-models-free.png" alt="26 Model Providers & Agnes AI Free-Tier Quickstart" />
+      <p align="center"><sub><b>26 Built-In Providers</b> · Agnes AI Free-Tier Quickstart & Direct API Key Links</sub></p>
     </td>
   </tr>
 </table>
@@ -88,6 +98,24 @@ Visit [GitHub Releases](https://github.com/dean-create/Kausal/releases/latest):
 
 - **macOS (Apple Silicon `arm64`)**: Download `Kausal-macOS-arm64.dmg` → drag **Kausal** to Applications → double-click to launch (runs quietly in the menu bar, bootstraps an isolated Python 3.12 runtime on first launch, and opens the local workbench).
 - **Windows (x64 Setup Wizard, Recommended)**: Download `Kausal-Setup-x64.exe` (bundles standalone Python 3.12 and offline scientific wheels — no pre-installed Python or Node required) → run the wizard to choose any install drive/folder (C:, D:, etc.) with Desktop/Start Menu shortcuts and standard uninstall; portable `Kausal-win-x64.zip` is also provided.
+
+<details>
+<summary><b>First-Launch OS Security Prompt Guide (macOS Gatekeeper / Windows SmartScreen, 10s)</b></summary>
+
+Early open-source desktop builds do not yet carry a commercial EV code-signing certificate, so macOS or Windows may show a standard first-launch warning:
+
+- **macOS ("Unidentified Developer" / Gatekeeper)**:
+  1. **GUI**: Click **Cancel** → open **System Settings → Privacy & Security** → scroll down and click **Open Anyway**;
+  2. **Terminal one-liner** (after dragging to Applications):
+     ```bash
+     xattr -cr /Applications/Kausal.app
+     ```
+- **Windows (SmartScreen "Windows protected your PC")**:
+  - Click **More info** → click **Run anyway** to start the installer.
+
+> Every release binary is built publicly on GitHub Actions with verifiable checksums in `SHA256SUMS.txt`.
+
+</details>
 
 > See [killstata_harness/docs/install.md](killstata_harness/docs/install.md) for detailed installation and checksum instructions.
 
