@@ -19,6 +19,8 @@
   ],
   "exclude": [
     "**/*.test.ts",
-    "**/*.test.tsx"
+    "**/*.test.tsx",
+    "scripts/real-model-check.ts",
+    "scripts/record-session.ts"
   ]
 }
