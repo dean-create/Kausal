@@ -1,11 +1,18 @@
 import { afterEach, expect, test } from "bun:test"
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
 const harnessRoot = path.resolve(import.meta.dir, "..")
 const repoRoot = path.resolve(harnessRoot, "..")
 const realBiome = path.join(harnessRoot, "node_modules/.bin", process.platform === "win32" ? "biome.exe" : "biome")
-const realRuff = path.join(repoRoot, ".venv-dev", process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "ruff.exe" : "ruff")
+const ruffName = process.platform === "win32" ? "ruff.exe" : "ruff"
+const venvBinDir = process.platform === "win32" ? "Scripts" : "bin"
+const realRuff = [
+  process.env.RUFF_BIN,
+  path.join(repoRoot, ".venv-dev", venvBinDir, ruffName),
+  process.env.KILLSTATA_PYTHON ? path.join(path.dirname(process.env.KILLSTATA_PYTHON), ruffName) : undefined,
+  Bun.which("ruff") ?? undefined,
+].find((p): p is string => Boolean(p && existsSync(p))) ?? path.join(repoRoot, ".venv-dev", venvBinDir, ruffName)
 
 const roots: string[] = []
 afterEach(() => {
