@@ -472,25 +472,22 @@ def to_stata_posix_path(path: str | Path) -> str:
 # Stata 静态安全扫描（原始数据只读保护 + log close _all 护栏）
 # ─────────────────────────────────────────────────────────────────────────────
 
-_STATA_PREFIXES: frozenset[str] = frozenset(
-    {
-        "capture",
-        "cap",
-        "quietly",
-        "quiet",
-        "quie",
-        "qui",
-        "noisily",
-        "noisi",
-        "nois",
-        "noi",
-    }
-)
+_STATA_PREFIXES: frozenset[str] = frozenset({
+    "capture", "captur", "captu", "capt", "cap",
+    "quietly", "quietl", "quiet", "quie", "qui",
+    "noisily", "noisil", "noisi", "nois", "noi",
+})
+_STATA_BLOCKED_CMDS: frozenset[str] = frozenset({
+    "shell", "sh", "she", "shel", "xshell", "xshel", "xshe", "xsh",
+    "winexec", "erase", "rm", "rmdir", "python", "mata", "ssc",
+})
+_NET_BLOCKED_SUBCMDS: frozenset[str] = frozenset({"install", "inst", "ins", "get", "from", "cd", "sj", "stb"})
+_DELIMIT_RE = re.compile(r"^#\s*d(?:e(?:l(?:i(?:m(?:i(?:t)?)?)?)?)?)?(?:\s+|(?=;))(.*)$", re.IGNORECASE)
 _WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _LINE_COMMENT_RE = re.compile(r"(^|\s)//(?!/)[^\n]*$")
 _STAR_COMMENT_RE = re.compile(r"^\s*\*")
 _LOG_CLOSE_ALL_RE = re.compile(
-    r"^(?P<prefix>(?:(?:capture|cap|quietly|quiet|quie|qui|noisily|noisi|nois|noi)\s*:?\s*)*)"
+    r"^(?P<prefix>(?:(?:capture|captur|captu|capt|cap|quietly|quietl|quiet|quie|qui|noisily|noisil|noisi|nois|noi)\s*:?\s*)*)"
     r"log\s+(?:c|cl|clo|clos|close)\s+_all\b",
     re.IGNORECASE,
 )
@@ -519,6 +516,8 @@ def _iter_logical_statements(code: str) -> list[tuple[int, str]]:
             buf_start = idx
             buf = ""
         if not continuing and _STAR_COMMENT_RE.match(line):
+            # 保留 * 行至第 2 阶段：CR 模式下整行忽略，#delimit ; 模式下仅忽略首个分号前的注释语句
+            joined_lines.append((buf_start, _LINE_COMMENT_RE.sub("", line) if ";" in line else line))
             continue
         m_cont = re.search(r"///[^\n]*$", line)
         if m_cont:
@@ -542,13 +541,16 @@ def _iter_logical_statements(code: str) -> list[tuple[int, str]]:
         stripped = text.strip()
         if not stripped:
             continue
-        if stripped.lower().startswith("#delimit"):
-            if semicolon_mode and semi_buf.strip():
+        m_del = _DELIMIT_RE.match(stripped)
+        if m_del:
+            if semicolon_mode and semi_buf.strip() and not _STAR_COMMENT_RE.match(semi_buf.strip()):
                 out.append((semi_start, semi_buf.strip()))
-                semi_buf = ""
-            semicolon_mode = ";" in stripped
+            semi_buf = ""
+            semicolon_mode = ";" in m_del.group(1)
             continue
         if not semicolon_mode:
+            if _STAR_COMMENT_RE.match(stripped):
+                continue
             out.append((lineno, stripped))
             continue
         if not semi_buf.strip():
@@ -556,11 +558,12 @@ def _iter_logical_statements(code: str) -> list[tuple[int, str]]:
         semi_buf = f"{semi_buf} {stripped}".strip() if semi_buf else stripped
         while ";" in semi_buf:
             head, rest = semi_buf.split(";", 1)
-            if head.strip():
-                out.append((semi_start, head.strip()))
+            head_s = head.strip()
+            if head_s and not _STAR_COMMENT_RE.match(head_s):
+                out.append((semi_start, head_s))
             semi_buf = rest.strip()
             semi_start = lineno
-    if semicolon_mode and semi_buf.strip():
+    if semicolon_mode and semi_buf.strip() and not _STAR_COMMENT_RE.match(semi_buf.strip()):
         out.append((semi_start, semi_buf.strip()))
     return out
 
@@ -568,8 +571,8 @@ def _iter_logical_statements(code: str) -> list[tuple[int, str]]:
 def _strip_prefixes(stmt: str) -> str:
     rest = stmt.strip()
     while rest:
-        # 剥离 by varlist: / bysort varlist: / version 18:
-        colon_m = re.match(r"^(?:by|bysort|bys|version)\b[^:]*:\s*", rest, re.IGNORECASE)
+        # 剥离 by/bysort / ver[sion] 18: / frame <name>:
+        colon_m = re.match(r"^(?:by(?:s(?:o(?:r(?:t)?)?)?)?|ver(?:s(?:i(?:o(?:n)?)?)?)?|frame)\b[^:]*:\s*", rest, re.IGNORECASE)
         if colon_m:
             rest = rest[colon_m.end() :].lstrip()
             continue
@@ -704,9 +707,9 @@ def _extract_write_targets(stmt: str) -> list[tuple[str, str | None]]:
     if cmd in {"putdocx", "putpdf"} and len(tokens) >= 3 and tokens[1].lower() == "save":
         return [(f"{cmd} save", _strip_stata_quotes(tokens[2]))]
 
-    # copy <src> <dst>
-    if cmd == "copy" and len(tokens) >= 3:
-        return [("copy", _strip_stata_quotes(tokens[2]))]
+    # copy / cp <src> <dst>
+    if cmd in {"copy", "cp"} and len(tokens) >= 3:
+        return [(cmd, _strip_stata_quotes(tokens[2]))]
 
     return []
 
@@ -962,15 +965,44 @@ class StataBridge(WorkspaceBridgeBase):
         )
 
     def _scan_command_policy(self, code: str) -> list[dict[str, Any]]:
-        """调用 stata_code.core.policy.CommandPolicy(mode='enforce').scan(code)。"""
+        """执行加强版 Stata 命令策略扫描（叠加 stata_code.core.policy 并覆盖 #d/frame/缩写/python/mata/ssc/net）。"""
         enforce_command_policy()
         from stata_code.core.policy import CommandPolicy, DEFAULT_BLOCKED
 
+        hits: list[dict[str, Any]] = []
+        seen: set[tuple[int, str]] = set()
+        for lineno, stmt in _iter_logical_statements(code):
+            body = _strip_prefixes(stmt.lstrip("{").strip())
+            if not body:
+                continue
+            blocked_cmd: str | None = None
+            if body.startswith("!"):
+                blocked_cmd = "!"
+            else:
+                m = _WORD_RE.match(body)
+                if m:
+                    tok = m.group(0).lower()
+                    if tok in _STATA_BLOCKED_CMDS:
+                        blocked_cmd = tok
+                    elif tok == "net":
+                        m2 = _WORD_RE.match(body[m.end() :].lstrip())
+                        if m2 and m2.group(0).lower() in _NET_BLOCKED_SUBCMDS:
+                            blocked_cmd = f"net {m2.group(0).lower()}"
+            if blocked_cmd is not None and (lineno, blocked_cmd) not in seen:
+                seen.add((lineno, blocked_cmd))
+                hits.append({
+                    "rule": "command-policy",
+                    "command": blocked_cmd,
+                    "line": lineno,
+                    "line_text": stmt.strip(),
+                    "reason": f"`{blocked_cmd}` is blocked by Kausal Stata command-safety policy.",
+                })
         policy = CommandPolicy(mode="enforce", blocked=DEFAULT_BLOCKED)
-        return [
-            {"rule": "command-policy", "command": v.command, "line": v.line_number, "line_text": v.line_text, "reason": v.reason}
-            for v in policy.scan(code)
-        ]
+        for v in policy.scan(code):
+            if (v.line_number, v.command) not in seen:
+                seen.add((v.line_number, v.command))
+                hits.append({"rule": "command-policy", "command": v.command, "line": v.line_number, "line_text": v.line_text, "reason": v.reason})
+        return hits
 
     def _scan_all_guards(
         self,
@@ -1312,6 +1344,14 @@ class StataBridge(WorkspaceBridgeBase):
                     kind="policy_blocked",
                     rc=POLICY_RC,
                     message=f"working_dir {working_dir!r} is outside allowed workspace directories.",
+                    session_id=session_id,
+                    run_id=run_id,
+                )
+            if any(_is_within_dir(working_dir, pdir) for pdir in self._protected_dirs()):
+                return _build_error_envelope(
+                    kind="policy_blocked",
+                    rc=POLICY_RC,
+                    message=f"working_dir {working_dir!r} cannot be inside a read-only input/source directory.",
                     session_id=session_id,
                     run_id=run_id,
                 )

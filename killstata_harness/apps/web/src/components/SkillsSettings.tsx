@@ -277,6 +277,7 @@ export function SkillsSettings() {
 
   const openCreateModal = () => {
     setAddMenuOpen(false)
+    setError("")
     setFormName("")
     setFormDesc("")
     setFormScope(scopeFilter === "workspace" && workspaceId ? "workspace" : "global")
@@ -645,17 +646,18 @@ export function SkillsSettings() {
       {editorMode ? (
         <SkillSubModal
           label={editorMode.kind === "create" ? tr(lang, "新建自定义技能", "New custom skill") : tr(lang, "编辑自定义技能", "Edit custom skill")}
-          onClose={() => setEditorMode(null)}
+          onClose={() => { setError(""); setEditorMode(null) }}
         >
           <form onSubmit={(e) => void handleSaveSkill(e)} className="w-full space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-semibold text-ink">
                 {editorMode.kind === "create" ? tr(lang, "新建自定义技能", "New custom skill") : tr(lang, "编辑自定义技能", "Edit custom skill")}
               </h3>
-              <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={() => setEditorMode(null)} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
+              <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={() => { setError(""); setEditorMode(null) }} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
                 <X size={16} aria-hidden />
               </button>
             </div>
+            {error ? <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger break-words">{error}</p> : null}
             <div className="space-y-2.5">
               <label className="block space-y-1">
                 <span className="text-[12px] font-medium text-soft">{tr(lang, "名称", "Name")}</span>
@@ -725,14 +727,15 @@ export function SkillsSettings() {
 
       {/* Import local modal */}
       {localModalOpen ? (
-        <SkillSubModal label={tr(lang, "从本地导入技能", "Import local skill")} maxWidth="max-w-md" onClose={() => setLocalModalOpen(false)}>
+        <SkillSubModal label={tr(lang, "从本地导入技能", "Import local skill")} maxWidth="max-w-md" onClose={() => { setError(""); setLocalModalOpen(false) }}>
           <form onSubmit={(e) => void handleImportLocal(e)} className="w-full space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-semibold text-ink">{tr(lang, "从本地导入", "Import local")}</h3>
-              <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={() => setLocalModalOpen(false)} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
+              <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={() => { setError(""); setLocalModalOpen(false) }} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
                 <X size={16} aria-hidden />
               </button>
             </div>
+            {error ? <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger break-words">{error}</p> : null}
             <div className="space-y-2.5">
               <label className="block space-y-1">
                 <span className="text-[12px] font-medium text-soft">{tr(lang, "选择文件 (.md / .zip)", "Select files (.md / .zip)")}</span>
@@ -786,14 +789,15 @@ export function SkillsSettings() {
 
       {/* Import GitHub modal */}
       {githubModalOpen ? (
-        <SkillSubModal label={tr(lang, "从 GitHub 导入技能", "Import skill from GitHub")} maxWidth="max-w-md" onClose={() => setGithubModalOpen(false)}>
+        <SkillSubModal label={tr(lang, "从 GitHub 导入技能", "Import skill from GitHub")} maxWidth="max-w-md" onClose={() => { setError(""); setGithubModalOpen(false) }}>
           <form onSubmit={(e) => void handleImportGithub(e)} className="w-full space-y-3 rounded-2xl border border-line bg-card p-5 shadow-pop">
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-semibold text-ink">{tr(lang, "从 GitHub 导入", "Import from GitHub")}</h3>
-              <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={() => setGithubModalOpen(false)} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
+              <button type="button" aria-label={tr(lang, "关闭", "Close")} onClick={() => { setError(""); setGithubModalOpen(false) }} className="rounded-lg p-1 text-mute hover:bg-hover hover:text-ink">
                 <X size={16} aria-hidden />
               </button>
             </div>
+            {error ? <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger break-words">{error}</p> : null}
             <div className="space-y-2.5">
               <label className="block space-y-1">
                 <span className="text-[12px] font-medium text-soft">GitHub URL</span>

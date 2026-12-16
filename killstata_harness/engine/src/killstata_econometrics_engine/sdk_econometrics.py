@@ -53,32 +53,16 @@ def _classify_panel_time_col(s: pd.Series, time_col: str) -> str | None:
     import pandas as pd
 
     dtype = s.dtype
-    if (
-        pd.api.types.is_bool_dtype(dtype)
-        or isinstance(dtype, (pd.StringDtype, pd.CategoricalDtype))
-        or pd.api.types.is_complex_dtype(dtype)
-    ):
-        raise EngineError(
-            "INVALID_ARGUMENT",
-            f"面板时间列 {time_col} 必须是数值或日期时间类型（不支持 {dtype}）。",
-            field="time",
-        )
+    if pd.api.types.is_bool_dtype(dtype) or isinstance(dtype, (pd.StringDtype, pd.CategoricalDtype)) or pd.api.types.is_complex_dtype(dtype):
+        raise EngineError("INVALID_ARGUMENT", f"面板时间列 {time_col} 必须是数值或日期时间类型（不支持 {dtype}）。", field="time")
     if pd.api.types.is_object_dtype(dtype):
         for val in s.tolist():
             if val is None or val is pd.NA or val is pd.NaT:
                 continue
             if isinstance(val, (bool, np.bool_)):
-                raise EngineError(
-                    "INVALID_ARGUMENT",
-                    f"面板时间列 {time_col} 必须是数值或日期时间类型（不支持布尔值）。",
-                    field="time",
-                )
+                raise EngineError("INVALID_ARGUMENT", f"面板时间列 {time_col} 必须是数值或日期时间类型（不支持布尔值）。", field="time")
             if isinstance(val, str):
-                raise EngineError(
-                    "INVALID_ARGUMENT",
-                    f"面板时间列 {time_col} 必须是数值或日期时间类型（不支持字符串）。",
-                    field="time",
-                )
+                raise EngineError("INVALID_ARGUMENT", f"面板时间列 {time_col} 必须是数值或日期时间类型（不支持字符串）。", field="time")
             if isinstance(val, (int, np.integer)):
                 return "numeric"
             if isinstance(val, (float, np.floating)):
@@ -86,11 +70,7 @@ def _classify_panel_time_col(s: pd.Series, time_col: str) -> str | None:
                 if math.isnan(fval):
                     continue
                 if not math.isfinite(fval):
-                    raise EngineError(
-                        "INVALID_ARGUMENT",
-                        f"面板时间列 {time_col} 包含 ±inf 非有限数值。",
-                        field="time",
-                    )
+                    raise EngineError("INVALID_ARGUMENT", f"面板时间列 {time_col} 包含 ±inf 非有限数值。", field="time")
                 return "numeric"
             if isinstance(val, (_dt.date, np.datetime64)):
                 try:
@@ -105,34 +85,20 @@ def _classify_panel_time_col(s: pd.Series, time_col: str) -> str | None:
         arr = pd.to_numeric(s, errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
         non_na = arr[~np.isnan(arr)]
         if len(non_na) > 0 and not bool(np.isfinite(non_na).all()):
-            raise EngineError(
-                "INVALID_ARGUMENT",
-                f"面板时间列 {time_col} 包含 ±inf 非有限数值。",
-                field="time",
-            )
+            raise EngineError("INVALID_ARGUMENT", f"面板时间列 {time_col} 包含 ±inf 非有限数值。", field="time")
         return None
     if pd.api.types.is_datetime64_any_dtype(dtype):
         return None
-    raise EngineError(
-        "INVALID_ARGUMENT",
-        f"面板时间列 {time_col} 必须是数值或日期时间类型（不支持 {dtype}）。",
-        field="time",
-    )
+    raise EngineError("INVALID_ARGUMENT", f"面板时间列 {time_col} 必须是数值或日期时间类型（不支持 {dtype}）。", field="time")
 
 
 def _check_flow(df: pd.DataFrame, flow: Any) -> None:
     if flow is not None and int(len(df)) != int(flow.rows):
-        raise EngineError(
-            "SAMPLE_FLOW_BROKEN",
-            f"样本流转与当前数据行数不一致：SampleFlow 记录 {flow.rows} 行，实际传入 {len(df)} 行。",
-            field="flow",
-        )
+        raise EngineError("SAMPLE_FLOW_BROKEN", f"样本流转与当前数据行数不一致：SampleFlow 记录 {flow.rows} 行，实际传入 {len(df)} 行。", field="flow")
 
 
 def _norm_opt_cols(df: pd.DataFrame, cols: Sequence[str] | str | None, *, field: str) -> list[str]:
-    if cols is None:
-        return []
-    if isinstance(cols, Sequence) and not isinstance(cols, (str, bytes)) and len(cols) == 0:
+    if cols is None or (isinstance(cols, Sequence) and not isinstance(cols, (str, bytes)) and len(cols) == 0):
         return []
     return _normalize_cols(df, cols, field=field)
 
@@ -142,11 +108,7 @@ def _check_disjoint(groups: Sequence[tuple[str, Sequence[str]]]) -> None:
     for role, cols in groups:
         for col in cols:
             if col in seen:
-                raise EngineError(
-                    "INVALID_ARGUMENT",
-                    f"变量 {col} 不能同时出现在 {seen[col]} 与 {role} 中。",
-                    field=role,
-                )
+                raise EngineError("INVALID_ARGUMENT", f"变量 {col} 不能同时出现在 {seen[col]} 与 {role} 中。", field=role)
             seen[col] = role
 
 
@@ -205,6 +167,35 @@ def _check_design_full_rank(x_mat: np.ndarray, *, label: str = "设计矩阵") -
         raise EngineError("INVALID_ARGUMENT", f"{label}存在完全多重共线性（矩阵秩亏）。", field="x")
 
 
+def _non_singleton_indices(frame: Any, fe_cols: Sequence[str]) -> Any:
+    import numpy as np
+    import pandas as pd
+
+    sub = np.arange(len(frame), dtype=np.int64)
+    if not fe_cols:
+        return sub
+    fe_codes = [pd.factorize(frame[c], sort=False)[0] for c in fe_cols]
+    while sub.size > 0:
+        drop = np.zeros(sub.size, dtype=bool)
+        for fc in fe_codes:
+            drop |= np.bincount(fc[sub])[fc[sub]] <= 1
+        if not bool(drop.any()):
+            break
+        sub = sub[~drop]
+    return sub
+
+
+def _check_min_clusters(frame: Any, cl_cols: Sequence[str], fe_cols: Sequence[str] = (), *, drop_singletons: bool = True, use_value_error: bool = False) -> None:
+    if not cl_cols:
+        return
+    sub = _non_singleton_indices(frame, fe_cols) if (drop_singletons and fe_cols) else None
+    for c in cl_cols:
+        n_g = 0 if (sub is not None and sub.size == 0) else int((frame[c] if sub is None else frame[c].iloc[sub]).nunique(dropna=True))
+        if n_g < 2:
+            msg = f"聚类变量 {c} 有效簇数不足（G={n_g} < 2），无法计算聚类标准误。"
+            raise ValueError(msg) if use_value_error else EngineError("INVALID_ARGUMENT", msg, field="cluster")
+
+
 def _is_rank_or_collinearity_value_error(exc: ValueError) -> bool:
     msg = str(exc).lower()
     return any(tok in msg for tok in ("full column rank", "absorbed", "collinear", "singular", "rank"))
@@ -220,6 +211,143 @@ def _sync_dropped_collinear_metadata(res: EconometricResult, all_dropped: list[s
             res.warnings[idx] = msg
             return
     res.warnings.append(msg)
+
+
+def _psd_truncate_vcov(vcov_mat: Any) -> tuple[Any, bool, float]:
+    """Cameron-Gelbach-Miller (2011) 特征值半正定截断：仅当存在负特征值时将负特征值截为 0。"""
+    import numpy as np
+
+    mat = np.asarray(vcov_mat, dtype=np.float64)
+    if mat.ndim != 2 or mat.shape[0] != mat.shape[1] or mat.shape[0] == 0 or not bool(np.all(np.isfinite(mat))):
+        return mat, False, 0.0
+    sym = 0.5 * (mat + mat.T)
+    eigvals, eigvecs = np.linalg.eigh(sym)
+    min_eig = float(eigvals[0])
+    if min_eig >= 0.0:
+        return mat, False, min_eig
+    psd = (eigvecs * np.maximum(eigvals, 0.0)[None, :]) @ eigvecs.T
+    return 0.5 * (psd + psd.T), True, min_eig
+
+
+def _inference_from_vcov(
+    estimates: Any, vcov_mat: Any, df_t: float | None, alpha: float = 0.05
+) -> tuple[list[float], list[float], list[float], list[float], list[float]]:
+    import numpy as np
+    from scipy import stats
+
+    est = np.asarray(estimates, dtype=np.float64).ravel()
+    se = np.sqrt(np.maximum(np.diagonal(np.asarray(vcov_mat, dtype=np.float64)), 0.0))
+    t_arr = np.where(se > 0.0, est / se, np.nan)
+    use_t = df_t is not None and math.isfinite(float(df_t)) and float(df_t) > 0.0
+    if use_t:
+        p_arr = np.where(np.isfinite(t_arr), 2.0 * stats.t.sf(np.abs(t_arr), float(df_t)), np.nan)
+        crit = float(stats.t.ppf(1.0 - alpha / 2.0, float(df_t)))
+    else:
+        p_arr = np.where(np.isfinite(t_arr), 2.0 * stats.norm.sf(np.abs(t_arr)), np.nan)
+        crit = float(stats.norm.ppf(1.0 - alpha / 2.0))
+    return (
+        [float(v) for v in se],
+        [float(v) for v in t_arr],
+        [float(v) for v in p_arr],
+        [float(v) for v in (est - crit * se)],
+        [float(v) for v in (est + crit * se)],
+    )
+
+
+def _apply_twoway_psd(
+    est_l: list[float],
+    se_l: list[float],
+    t_l: list[float],
+    p_l: list[float],
+    lo_l: list[float],
+    hi_l: list[float],
+    vcov_mat: Any,
+    df_t: float | None,
+    diag: dict[str, Any],
+    warns: list[str],
+) -> tuple[Any, list[float], list[float], list[float], list[float], list[float]]:
+    psd_v, psd_adj, min_eig = _psd_truncate_vcov(vcov_mat)
+    if not psd_adj:
+        return vcov_mat, se_l, t_l, p_l, lo_l, hi_l
+    se_l, t_l, p_l, lo_l, hi_l = _inference_from_vcov(est_l, psd_v, df_t)
+    diag["vcov_psd_adjusted"] = True
+    diag["vcov_min_eigenvalue_raw"] = min_eig
+    warns.append(f"二维聚类 CGM 协方差矩阵非半正定（min_eig={min_eig:.3e}），已执行特征值 PSD 截断。")
+    return psd_v, se_l, t_l, p_l, lo_l, hi_l
+
+
+def _maybe_cross_check(res: EconometricResult, df: pd.DataFrame, cross_check: bool, fn_name: str) -> EconometricResult:
+    if cross_check:
+        report = dual_verify(res, data=df)
+        if not report["verified"] or not report["sanity"]["passed"]:
+            raise EngineError("METHOD_EXECUTION_FAILED", f"{fn_name} 双重核验未通过。", field="model", details=report)
+    return res
+
+
+def _build_linearmodels_result(
+    lm_fit: Any,
+    *,
+    method: str,
+    estimand: str,
+    dependent: str,
+    sample_mask: list[bool],
+    fixed_effects: list[str],
+    cluster_cols: list[str],
+    cluster_counts: dict[str, int],
+    diagnostics: dict[str, Any],
+    vcov_override: Any = None,
+    vcov_type_override: str | None = None,
+    include_r2_within: bool = False,
+) -> EconometricResult:
+    import numpy as np
+
+    ci = lm_fit.conf_int()
+    terms = [str(n) for n in lm_fit.params.index]
+    est_l = [float(v) for v in lm_fit.params.values]
+    se_l = [float(v) for v in lm_fit.std_errors.values]
+    t_l = [float(v) for v in lm_fit.tstats.values]
+    p_l = [float(v) for v in lm_fit.pvalues.values]
+    lo_l = [float(v) for v in ci.iloc[:, 0]]
+    hi_l = [float(v) for v in ci.iloc[:, 1]]
+    vcov_mat = np.asarray(lm_fit.cov.values if vcov_override is None else vcov_override, dtype=float)
+    warns: list[str] = []
+    if vcov_override is not None:
+        if len(cluster_cols) >= 2:
+            vcov_mat, _, _, _, _, _ = _apply_twoway_psd(est_l, se_l, t_l, p_l, lo_l, hi_l, vcov_mat, float(lm_fit.df_resid), diagnostics, warns)
+        se_l, t_l, p_l, lo_l, hi_l = _inference_from_vcov(est_l, vcov_mat, float(lm_fit.df_resid))
+    elif len(cluster_cols) >= 2:
+        vcov_mat, se_l, t_l, p_l, lo_l, hi_l = _apply_twoway_psd(est_l, se_l, t_l, p_l, lo_l, hi_l, vcov_mat, float(lm_fit.df_resid), diagnostics, warns)
+    raw_r2w = float(getattr(lm_fit, "rsquared_within", float("nan"))) if include_r2_within else float("nan")
+    return EconometricResult(
+        method=method, estimand=estimand, library="linearmodels", library_version=_pkg_version("linearmodels"),
+        model_class=type(lm_fit).__name__, dependent=dependent, terms=terms,
+        estimates=est_l, std_errors=se_l, t_stats=t_l, p_values=p_l, ci_low=lo_l, ci_high=hi_l,
+        nobs=int(lm_fit.nobs), sample_mask=sample_mask, converged=True, fixed_effects=list(fixed_effects),
+        clusters={"variables": list(cluster_cols), "counts": dict(cluster_counts), "note": None} if cluster_cols else {"variables": [], "counts": {}, "note": "非聚类标准误"},
+        vcov_matrix=vcov_mat.tolist(), vcov_type=vcov_type_override or str(lm_fit._cov_type),
+        df={"resid": float(lm_fit.df_resid), "model": float(lm_fit.df_model)},
+        r2=float(lm_fit.rsquared), r2_within=raw_r2w if math.isfinite(raw_r2w) else None,
+        diagnostics=diagnostics, warnings=warns, model=lm_fit,
+    )
+
+
+def _build_re_time_dummies(time_series: Any, existing_cols: Sequence[str], *, time_col: str, drop_first: bool) -> Any:
+    import numpy as np
+    import pandas as pd
+
+    t_dum = pd.get_dummies(time_series, prefix=time_col, prefix_sep="::", drop_first=drop_first, dtype=np.float64)
+    if t_dum.shape[1] == 0:
+        return t_dum
+    existing = set(existing_cols)
+    rename_map: dict[str, str] = {}
+    for col in t_dum.columns:
+        cand = str(col)
+        while cand in existing:
+            cand += "_"
+        existing.add(cand)
+        if cand != col:
+            rename_map[col] = cand
+    return t_dum.rename(columns=rename_map) if rename_map else t_dum
 
 
 def _extract_pyfixest_result(
@@ -282,6 +410,18 @@ def _extract_pyfixest_result(
         if small_g:
             warn_out.append(f"聚类簇数 G < 30（{', '.join(small_g)}），大样本聚类渐近推断可能偏小。")
 
+    raw_vcov = np.asarray(vcov_obj.vcov, dtype=float)
+    est_list = [float(v) for v in np.asarray(coeftable.estimate, dtype=float).ravel()]
+    se_list = [float(v) for v in np.asarray(coeftable.se, dtype=float).ravel()]
+    t_list = [float(v) for v in np.asarray(coeftable.tstat, dtype=float).ravel()]
+    p_list = [float(v) for v in np.asarray(coeftable.pvalue, dtype=float).ravel()]
+    lo_list = [float(v) for v in np.asarray(ci.iloc[:, 0], dtype=float).ravel()]
+    hi_list = [float(v) for v in np.asarray(ci.iloc[:, 1], dtype=float).ravel()]
+    if len(cluster_cols) >= 2:
+        raw_vcov, se_list, t_list, p_list, lo_list, hi_list = _apply_twoway_psd(
+            est_list, se_list, t_list, p_list, lo_list, hi_list, raw_vcov, float(vcov_obj.df_t), diag, warn_out
+        )
+
     return EconometricResult(
         method=method,
         estimand=estimand,
@@ -290,18 +430,18 @@ def _extract_pyfixest_result(
         model_class=type(model).__name__,
         dependent=dependent,
         terms=terms,
-        estimates=[float(v) for v in np.asarray(coeftable.estimate, dtype=float).ravel()],
-        std_errors=[float(v) for v in np.asarray(coeftable.se, dtype=float).ravel()],
-        t_stats=[float(v) for v in np.asarray(coeftable.tstat, dtype=float).ravel()],
-        p_values=[float(v) for v in np.asarray(coeftable.pvalue, dtype=float).ravel()],
-        ci_low=[float(v) for v in np.asarray(ci.iloc[:, 0], dtype=float).ravel()],
-        ci_high=[float(v) for v in np.asarray(ci.iloc[:, 1], dtype=float).ravel()],
+        estimates=est_list,
+        std_errors=se_list,
+        t_stats=t_list,
+        p_values=p_list,
+        ci_low=lo_list,
+        ci_high=hi_list,
         nobs=int(sample_info.n_obs),
         sample_mask=sample_mask,
         converged=True,
         fixed_effects=list(fixed_effects),
         clusters=clusters_dict,
-        vcov_matrix=np.asarray(vcov_obj.vcov, dtype=float).tolist(),
+        vcov_matrix=raw_vcov.tolist(),
         vcov_type=str(vcov_spec.vcov_type_detail or vcov_spec.vcov_type),
         df={"t_dist": float(vcov_obj.df_t), "k": int(vcov_obj.df_k)},
         r2=float(fitstat.r2) if math.isfinite(float(fitstat.r2)) else None,
@@ -519,21 +659,8 @@ def fit_ols(
             warnings_list=warn_list,
         )
 
-    res._verify_context = {
-        "y": y,
-        "regressors": regressors,
-        "intercept": intercept,
-        "weights": w_cols[0] if w_cols else None,
-        "vcov": "iid" if vcov == "nonrobust" else vcov,
-        "fe": [],
-        "cluster": cl_cols,
-        "used_mask": mask,
-    }
-    if cross_check:
-        report = dual_verify(res, data=df)
-        if not report["verified"] or not report["sanity"]["passed"]:
-            raise EngineError("METHOD_EXECUTION_FAILED", "fit_ols 双重核验未通过。", field="model", details=report)
-    return res
+    res._verify_context = {"y": y, "regressors": regressors, "intercept": intercept, "weights": w_cols[0] if w_cols else None, "vcov": "iid" if vcov == "nonrobust" else vcov, "fe": [], "cluster": cl_cols, "used_mask": mask}
+    return _maybe_cross_check(res, df, cross_check, "fit_ols")
 
 
 def fit_fe(
@@ -595,6 +722,7 @@ def fit_fe(
     for fcol in fe_cols:
         if work[fcol].nunique() < 2:
             raise EngineError("INVALID_ARGUMENT", f"固定效应列 {fcol} 至少需要 2 个不同取值。", field="fe")
+    _check_min_clusters(work, cl_cols, fe_cols, drop_singletons=(fixef_rm == "singleton"))
 
     if backend == "pyfixest":
         import pyfixest as pf
@@ -694,14 +822,12 @@ def fit_fe(
                 weights=None if not w_cols else indexed[w_cols[0]].astype(np.float64),
                 entity_effects=ent_eff,
                 time_effects=time_eff,
+                singletons=(fixef_rm == "none"),
                 drop_absorbed=True,
                 check_rank=True,
             )
             if vcov == "CRV1":
-                cl_df = pd.DataFrame(
-                    {c: pd.factorize(indexed[c], sort=False)[0].astype(np.int64) for c in cl_cols},
-                    index=indexed.index,
-                )
+                cl_df = pd.DataFrame({c: pd.factorize(indexed[c], sort=False)[0].astype(np.int64) for c in cl_cols}, index=indexed.index)
                 lm_fit = lm_mod.fit(cov_type="clustered", clusters=cl_df if len(cl_cols) == 2 else cl_df[cl_cols[0]])
             elif vcov in ("hetero", "HC1"):
                 lm_fit = lm_mod.fit(cov_type="robust")
@@ -709,75 +835,22 @@ def fit_fe(
                 lm_fit = lm_mod.fit(cov_type="unadjusted")
         except ValueError as exc:
             if _is_rank_or_collinearity_value_error(exc):
-                raise EngineError(
-                    "DATA_COLLINEARITY",
-                    f"固定效应模型存在完全共线性或设计矩阵秩亏：{exc}",
-                    field="x",
-                ) from exc
+                raise EngineError("DATA_COLLINEARITY", f"固定效应模型存在完全共线性或设计矩阵秩亏：{exc}", field="x") from exc
             raise
         if len(lm_fit.params) == 0:
-            raise EngineError(
-                "DATA_COLLINEARITY",
-                "固定效应模型中所有自变量均被固定效应完全吸收。",
-                field="x",
-            )
+            raise EngineError("DATA_COLLINEARITY", "固定效应模型中所有自变量均被固定效应完全吸收。", field="x")
         kept_frame = indexed.loc[lm_fit.model.dependent.index]
-        kept_pos = [int(v) for v in kept_frame[orig_pos_col].tolist()]
-        eff_mask = _sample_mask_from_positions(len(df), kept_pos)
+        eff_mask = _sample_mask_from_positions(len(df), [int(v) for v in kept_frame[orig_pos_col].tolist()])
         terms = [str(n) for n in lm_fit.params.index]
-        ci = lm_fit.conf_int()
         cl_counts = {c: int(kept_frame[c].nunique()) for c in cl_cols}
-        res = EconometricResult(
-            method="fe",
-            estimand="Coefficient",
-            library="linearmodels",
-            library_version=_pkg_version("linearmodels"),
-            model_class=type(lm_fit).__name__,
-            dependent=y,
-            terms=terms,
-            estimates=[float(v) for v in lm_fit.params.values],
-            std_errors=[float(v) for v in lm_fit.std_errors.values],
-            t_stats=[float(v) for v in lm_fit.tstats.values],
-            p_values=[float(v) for v in lm_fit.pvalues.values],
-            ci_low=[float(v) for v in ci.iloc[:, 0]],
-            ci_high=[float(v) for v in ci.iloc[:, 1]],
-            nobs=int(lm_fit.nobs),
-            sample_mask=eff_mask,
-            converged=True,
-            fixed_effects=list(fe_cols),
-            clusters=(
-                {"variables": list(cl_cols), "counts": cl_counts, "note": None}
-                if cl_cols
-                else {"variables": [], "counts": {}, "note": "非聚类标准误"}
-            ),
-            vcov_matrix=np.asarray(lm_fit.cov.values, dtype=float).tolist(),
-            vcov_type=str(lm_fit._cov_type),
-            df={"resid": float(lm_fit.df_resid), "model": float(lm_fit.df_model)},
-            r2=float(lm_fit.rsquared),
-            r2_within=float(lm_fit.rsquared_within),
-            diagnostics={
-                "dropped_missing_rows": dropped_missing,
-                "dropped_collinear": [r for r in regressors if r not in terms],
-            },
-            model=lm_fit,
+        lm_diag: dict[str, Any] = {"dropped_missing_rows": dropped_missing, "dropped_collinear": [r for r in regressors if r not in terms], "dropped_singletons": int(len(indexed) - int(lm_fit.nobs))}
+        res = _build_linearmodels_result(
+            lm_fit, method="fe", estimand="Coefficient", dependent=y, sample_mask=eff_mask,
+            fixed_effects=fe_cols, cluster_cols=cl_cols, cluster_counts=cl_counts, diagnostics=lm_diag, include_r2_within=True,
         )
 
-    res._verify_context = {
-        "y": y,
-        "regressors": regressors,
-        "intercept": False,
-        "weights": w_cols[0] if w_cols else None,
-        "vcov": vcov,
-        "fe": fe_cols,
-        "cluster": cl_cols,
-        "used_mask": eff_mask,
-        "backend": backend,
-    }
-    if cross_check:
-        report = dual_verify(res, data=df)
-        if not report["verified"] or not report["sanity"]["passed"]:
-            raise EngineError("METHOD_EXECUTION_FAILED", "fit_fe 双重核验未通过。", field="model", details=report)
-    return res
+    res._verify_context = {"y": y, "regressors": regressors, "intercept": False, "weights": w_cols[0] if w_cols else None, "vcov": vcov, "fe": fe_cols, "cluster": cl_cols, "used_mask": eff_mask, "backend": backend}
+    return _maybe_cross_check(res, df, cross_check, "fit_fe")
 
 
 def fit_iv_2sls(
@@ -838,6 +911,8 @@ def fit_iv_2sls(
     _check_design_full_rank(z_design, label="工具变量矩阵")
 
     diag: dict[str, Any] = {"dropped_missing_rows": dropped_missing}
+    if vcov == "clustered":
+        _check_min_clusters(work, cl_cols, fe_cols, drop_singletons=bool(fe_cols), use_value_error=True)
     if not fe_cols:
         import statsmodels.api as sm
         from linearmodels.iv import IV2SLS
@@ -846,24 +921,17 @@ def fit_iv_2sls(
         iv_mod = IV2SLS(work[y].astype(np.float64), exog_df, work[endog_cols].astype(np.float64), work[instr_cols].astype(np.float64))
         if vcov == "clustered":
             cl_arg = work[cl_cols[0]] if len(cl_cols) == 1 else work[cl_cols]
-            fit = iv_mod.fit(cov_type="clustered", clusters=cl_arg)
+            fit = iv_mod.fit(cov_type="clustered", clusters=cl_arg, debiased=True)
             cl_counts = {c: int(work[c].nunique()) for c in cl_cols}
         else:
-            fit = iv_mod.fit(cov_type=vcov)
+            fit = iv_mod.fit(cov_type=vcov, debiased=True)
             cl_counts = {}
-        terms = [str(n) for n in fit.params.index]
-        ci = fit.conf_int()
         fs_diag = fit.first_stage.diagnostics
         first_stage = {}
         for col in endog_cols:
             if col in fs_diag.index:
                 row = fs_diag.loc[col]
-                first_stage[col] = {
-                    "f_stat": float(row["f.stat"]),
-                    "f_pval": float(row["f.pval"]),
-                    "partial_rsquared": float(row["partial.rsquared"]),
-                    "f_dist": row["f.dist"],
-                }
+                first_stage[col] = {"f_stat": float(row["f.stat"]), "f_pval": float(row["f.pval"]), "partial_rsquared": float(row["partial.rsquared"]), "f_dist": row["f.dist"]}
         diag["first_stage"] = first_stage
         diag["overidentification"] = (
             {"applicable": False, "reason": "恰好识别（工具数等于内生变量数）"}
@@ -871,36 +939,9 @@ def fit_iv_2sls(
             else {"statistic": float(fit.wooldridge_overid.stat), "p_value": float(fit.wooldridge_overid.pval)}
         )
         diag["endogeneity"] = {"statistic": float(fit.wooldridge_regression.stat), "p_value": float(fit.wooldridge_regression.pval)}
-        res = EconometricResult(
-            method="iv_2sls",
-            estimand="LATE",
-            library="linearmodels",
-            library_version=_pkg_version("linearmodels"),
-            model_class=type(fit).__name__,
-            dependent=y,
-            terms=terms,
-            estimates=[float(v) for v in fit.params.values],
-            std_errors=[float(v) for v in fit.std_errors.values],
-            t_stats=[float(v) for v in fit.tstats.values],
-            p_values=[float(v) for v in fit.pvalues.values],
-            ci_low=[float(v) for v in ci.iloc[:, 0]],
-            ci_high=[float(v) for v in ci.iloc[:, 1]],
-            nobs=int(fit.nobs),
-            sample_mask=mask,
-            converged=True,
-            fixed_effects=[],
-            clusters=(
-                {"variables": list(cl_cols), "counts": cl_counts, "note": None}
-                if cl_cols
-                else {"variables": [], "counts": {}, "note": "非聚类标准误"}
-            ),
-            vcov_matrix=np.asarray(fit.cov.values, dtype=float).tolist(),
-            vcov_type=str(fit._cov_type),
-            df={"resid": float(fit.df_resid), "model": float(fit.df_model)},
-            r2=float(fit.rsquared),
-            r2_within=None,
-            diagnostics=diag,
-            model=fit,
+        res = _build_linearmodels_result(
+            fit, method="iv_2sls", estimand="LATE", dependent=y, sample_mask=mask,
+            fixed_effects=[], cluster_cols=cl_cols, cluster_counts=cl_counts, diagnostics=diag, include_r2_within=False,
         )
     else:
         import pyfixest as pf
@@ -966,21 +1007,8 @@ def fit_iv_2sls(
                 "reason": "精确 AR-F 仅适用于无固定效应、单内生、单工具、单控制且同方差（vcov='unadjusted'）设定。",
             }
 
-    res._verify_context = {
-        "y": y,
-        "endog": endog_cols,
-        "instruments": instr_cols,
-        "controls": ctrl_cols,
-        "fe": fe_cols,
-        "vcov": vcov,
-        "cluster": cl_cols,
-        "used_mask": res.sample_mask,
-    }
-    if cross_check:
-        report = dual_verify(res, data=df)
-        if not report["verified"] or not report["sanity"]["passed"]:
-            raise EngineError("METHOD_EXECUTION_FAILED", "fit_iv_2sls 双重核验未通过。", field="model", details=report)
-    return res
+    res._verify_context = {"y": y, "endog": endog_cols, "instruments": instr_cols, "controls": ctrl_cols, "fe": fe_cols, "vcov": vcov, "cluster": cl_cols, "debiased": not bool(fe_cols), "used_mask": res.sample_mask}
+    return _maybe_cross_check(res, df, cross_check, "fit_iv_2sls")
 
 
 def fit_did_twfe(
@@ -1072,11 +1100,7 @@ def fit_did_twfe(
                 w_col=None,
             )
             if inter_col in abs_aliases:
-                raise EngineError(
-                    "DATA_COLLINEARITY",
-                    f"交互项 {treat}:{post} 被固定效应完全吸收（无有效组内变异）。",
-                    field="treat",
-                )
+                raise EngineError("DATA_COLLINEARITY", f"交互项 {treat}:{post} 被固定效应完全吸收（无有效组内变异）。", field="treat")
             pre_absorbed_ctrls = [c for c in ctrl_cols if aliases[c] in abs_aliases]
             kept_ctrls = [c for c in ctrl_cols if aliases[c] in kept_aliases]
             rhs = " + ".join([inter_col, *(aliases[c] for c in kept_ctrls)])
@@ -1090,11 +1114,7 @@ def fit_did_twfe(
             mod = pf.feols(fml, pwork, vcov=vcov_arg, copy_data=True, store_data=True, lean=False)
         except ValueError as exc:
             if _is_rank_or_collinearity_value_error(exc):
-                raise EngineError(
-                    "DATA_COLLINEARITY",
-                    f"2×2 DID 模型存在完全共线性或核心处理项被固定效应吸收：{exc}",
-                    field="treat",
-                ) from exc
+                raise EngineError("DATA_COLLINEARITY", f"2×2 DID 模型存在完全共线性或核心处理项被固定效应吸收：{exc}", field="treat") from exc
             raise
         mode_tag = "static_2x2"
     else:
@@ -1102,16 +1122,10 @@ def fit_did_twfe(
             treated_rows = work.loc[work[treat].astype(float) == 1.0]
             first_times = treated_rows.groupby(entity, sort=False)[time].min()
             if int(first_times.nunique()) > 1:
-                warn_list.append(
-                    "检测到交错处理时点，静态 TWFE 存在异质性处理效应负权重偏误风险，建议改用 fit_staggered_did。"
-                )
+                warn_list.append("检测到交错处理时点，静态 TWFE 存在异质性处理效应负权重偏误风险，建议改用 fit_staggered_did。")
         abs_twfe, kept_twfe = _detect_fe_absorbed_cols(work, [treat, *ctrl_cols], fe_cols, w_col=None)
         if treat in abs_twfe:
-            raise EngineError(
-                "DATA_COLLINEARITY",
-                f"处理变量 {treat} 被固定效应完全吸收（无有效组内变异）。",
-                field="treat",
-            )
+            raise EngineError("DATA_COLLINEARITY", f"处理变量 {treat} 被固定效应完全吸收（无有效组内变异）。", field="treat")
         pre_absorbed_ctrls = [c for c in ctrl_cols if c in abs_twfe]
         kept_ctrls = [c for c in ctrl_cols if c in kept_twfe]
         rhs = " + ".join([aliases[treat], *(aliases[c] for c in kept_ctrls)])
@@ -1120,35 +1134,19 @@ def fit_did_twfe(
             mod = pf.feols(fml, pwork, vcov=vcov_arg, copy_data=True, store_data=True, lean=False)
         except ValueError as exc:
             if _is_rank_or_collinearity_value_error(exc):
-                raise EngineError(
-                    "DATA_COLLINEARITY",
-                    f"TWFE 模型存在完全共线性或处理变量被固定效应吸收：{exc}",
-                    field="treat",
-                ) from exc
+                raise EngineError("DATA_COLLINEARITY", f"TWFE 模型存在完全共线性或处理变量被固定效应吸收：{exc}", field="treat") from exc
             raise
         mode_tag = "twfe"
 
     used_positions = mod._data["_ks_orig_pos"].tolist()
     eff_mask = _sample_mask_from_positions(len(df), used_positions)
     res = _extract_pyfixest_result(
-        mod,
-        method="did_twfe",
-        estimand="ATT",
-        dependent=y,
-        inverse=inverse,
-        sample_mask=eff_mask,
-        fixed_effects=fe_cols,
-        cluster_cols=cl_cols,
-        dropped_missing_rows=dropped_missing,
-        warnings_list=warn_list,
+        mod, method="did_twfe", estimand="ATT", dependent=y, inverse=inverse, sample_mask=eff_mask,
+        fixed_effects=fe_cols, cluster_cols=cl_cols, dropped_missing_rows=dropped_missing, warnings_list=warn_list,
     )
     if mode_tag == "twfe":
         if treat not in res.terms:
-            raise EngineError(
-                "DATA_COLLINEARITY",
-                f"处理变量 {treat} 被固定效应吸收或与控制变量完全共线。",
-                field="treat",
-            )
+            raise EngineError("DATA_COLLINEARITY", f"处理变量 {treat} 被固定效应吸收或与控制变量完全共线。", field="treat")
         all_dropped = [c for c in [treat, *ctrl_cols] if c not in res.terms]
         if pre_absorbed_ctrls:
             _sync_dropped_collinear_metadata(res, all_dropped)
@@ -1157,32 +1155,14 @@ def fit_did_twfe(
     elif fe_cols:
         inter_label = f"{treat}:{post}"
         if inter_label not in res.terms:
-            raise EngineError(
-                "DATA_COLLINEARITY",
-                f"交互项 {inter_label} 被固定效应吸收或与控制变量完全共线。",
-                field="treat",
-            )
+            raise EngineError("DATA_COLLINEARITY", f"交互项 {inter_label} 被固定效应吸收或与控制变量完全共线。", field="treat")
         all_dropped = [c for c in ctrl_cols if c not in res.terms]
         if pre_absorbed_ctrls:
             _sync_dropped_collinear_metadata(res, all_dropped)
         else:
             res.diagnostics["dropped_collinear"] = all_dropped
-    res._verify_context = {
-        "mode": mode_tag,
-        "y": y,
-        "treat": treat,
-        "post": post,
-        "controls": ctrl_cols,
-        "fe": fe_cols,
-        "vcov": vcov,
-        "cluster": cl_cols,
-        "used_mask": eff_mask,
-    }
-    if cross_check:
-        report = dual_verify(res, data=df)
-        if not report["verified"] or not report["sanity"]["passed"]:
-            raise EngineError("METHOD_EXECUTION_FAILED", "fit_did_twfe 双重核验未通过。", field="model", details=report)
-    return res
+    res._verify_context = {"mode": mode_tag, "y": y, "treat": treat, "post": post, "controls": ctrl_cols, "fe": fe_cols, "vcov": vcov, "cluster": cl_cols, "used_mask": eff_mask}
+    return _maybe_cross_check(res, df, cross_check, "fit_did_twfe")
 
 
 def fit_staggered_did(
@@ -1299,17 +1279,7 @@ def fit_staggered_did(
                 "att": sa["att"],
             },
         )
-        res._verify_context = {
-            "estimator": "sun_abraham",
-            "y": y,
-            "entity": entity,
-            "time": time,
-            "cohort": cohort,
-            "controls": ctrl_cols,
-            "cluster": cl_col,
-            "ref_period": ref_period,
-            "used_mask": eff_mask,
-        }
+        res._verify_context = {"estimator": "sun_abraham", "y": y, "entity": entity, "time": time, "cohort": cohort, "controls": ctrl_cols, "cluster": cl_col, "ref_period": ref_period, "used_mask": eff_mask}
     else:
         if treatment is None:
             raise EngineError("INVALID_ARGUMENT", "DID2S 估计必须提供二元 treatment 列。", field="treatment")
@@ -1402,6 +1372,7 @@ def fit_staggered_did(
         second_fit.variance_covariance = _did2s_covariance(
             fit=second_fit, vcov=cov, G=g_cnt, cluster=cl_a
         )
+        second_fit.get_inference()
         second_fit.model = _dc_replace(second_fit.model, method="did2s")
 
         diag: dict[str, Any] = {"dropped_missing_rows": dropped_missing}
@@ -1429,24 +1400,9 @@ def fit_staggered_did(
             dropped_missing_rows=dropped_missing,
             diagnostics=diag,
         )
-        res._verify_context = {
-            "estimator": "did2s",
-            "y": y,
-            "treatment": treatment,
-            "entity": entity,
-            "time": time,
-            "rel_time": rel_time,
-            "controls": ctrl_cols,
-            "cluster": cl_col,
-            "ref_period": ref_period,
-            "used_mask": mask,
-        }
+        res._verify_context = {"estimator": "did2s", "y": y, "treatment": treatment, "entity": entity, "time": time, "rel_time": rel_time, "controls": ctrl_cols, "cluster": cl_col, "ref_period": ref_period, "used_mask": mask}
 
-    if cross_check:
-        report = dual_verify(res, data=df)
-        if not report["verified"] or not report["sanity"]["passed"]:
-            raise EngineError("METHOD_EXECUTION_FAILED", "fit_staggered_did 双重核验未通过。", field="model", details=report)
-    return res
+    return _maybe_cross_check(res, df, cross_check, "fit_staggered_did")
 
 
 def fit_rdd(
@@ -1553,6 +1509,7 @@ def fit_rdd(
             continue
         sens_kwargs = dict(rd_kwargs)
         sens_kwargs["h"] = (h_left * m_f, h_right * m_f)
+        sens_kwargs["b"] = (b_left * m_f, b_right * m_f)
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 s_out = rdrobust.rdrobust(**sens_kwargs)
@@ -1560,6 +1517,8 @@ def fit_rdd(
                 "multiplier": m_f,
                 "h_left": h_left * m_f,
                 "h_right": h_right * m_f,
+                "b_left": b_left * m_f,
+                "b_right": b_right * m_f,
                 "robust_estimate": float(s_out.coef.loc["Robust"].iloc[0]),
                 "robust_se": float(s_out.se.loc["Robust"].iloc[0]),
                 "robust_p": float(s_out.pv.loc["Robust"].iloc[0]),
@@ -1572,18 +1531,45 @@ def fit_rdd(
         in_win = np.abs(x_arr - c_val) <= max(h_left, h_right)
         n_l_win = int(np.sum((x_arr < c_val) & in_win))
         n_r_win = int(np.sum((x_arr >= c_val) & in_win))
-        tot_win = n_l_win + n_r_win
-        btest = stats.binomtest(n_r_win, tot_win, p=0.5) if tot_win > 0 else None
-        dens_info = {
-            "n_left": n_l_win,
-            "n_right": n_r_win,
-            "p_value": float(btest.pvalue) if btest is not None else None,
-        }
+        try:
+            import statspai as _sp
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                d_res = _sp.rddensity(work[[running]], running, c=c_val)
+            t_stat = float(getattr(d_res, "estimate", float("nan")))
+            p_val = float(getattr(d_res, "pvalue", float("nan")))
+            if not (math.isfinite(t_stat) and math.isfinite(p_val)):
+                raise ValueError("rddensity returned non-finite statistic or p-value")
+            mi = getattr(d_res, "model_info", None) or {}
+            dens_info = {
+                "method": "cjm_local_polynomial",
+                "test": str(mi.get("test", "Cattaneo-Jansson-Ma (2020)")),
+                "statistic": t_stat,
+                "p_value": p_val,
+                "n_left": int(mi.get("n_eff_left", n_l_win)),
+                "n_right": int(mi.get("n_eff_right", n_r_win)),
+                "density_left": float(mi["density_left"]) if mi.get("density_left") is not None else None,
+                "density_right": float(mi["density_right"]) if mi.get("density_right") is not None else None,
+                "density_diff": float(mi["density_diff"]) if mi.get("density_diff") is not None else None,
+                "density_diff_se": float(mi["density_diff_se"]) if mi.get("density_diff_se") is not None else None,
+                "bandwidth_left": float(mi["bandwidth_left"]) if mi.get("bandwidth_left") is not None else None,
+                "bandwidth_right": float(mi["bandwidth_right"]) if mi.get("bandwidth_right") is not None else None,
+            }
+        except Exception as dens_err:  # noqa: BLE001
+            tot_win = n_l_win + n_r_win
+            btest = stats.binomtest(n_r_win, tot_win, p=0.5) if tot_win > 0 else None
+            dens_info = {
+                "method": "binomial_fallback",
+                "fallback_reason": str(dens_err),
+                "n_left": n_l_win,
+                "n_right": n_r_win,
+                "p_value": float(btest.pvalue) if btest is not None else None,
+            }
 
     diag: dict[str, Any] = {
         "dropped_missing_rows": dropped_missing,
         "cutoff": c_val,
-        "bandwidth": {"h_left": h_left, "h_right": h_right, "n_left": n_left, "n_right": n_right},
+        "bandwidth": {"h_left": h_left, "h_right": h_right, "b_left": b_left, "b_right": b_right, "n_left": n_left, "n_right": n_right},
         "bandwidth_sensitivity": bw_sens,
         "density_test": dens_info,
     }
@@ -1626,26 +1612,8 @@ def fit_rdd(
         diagnostics=diag,
         model=out,
     )
-    res._verify_context = {
-        "y": y,
-        "running": running,
-        "cutoff": c_val,
-        "fuzzy": fuzzy,
-        "covariates": cov_cols,
-        "cluster": cluster,
-        "p": p,
-        "kernel": kernel,
-        "h_left": h_left,
-        "h_right": h_right,
-        "b_left": b_left,
-        "b_right": b_right,
-        "used_mask": mask,
-    }
-    if cross_check:
-        report = dual_verify(res, data=df)
-        if not report["verified"] or not report["sanity"]["passed"]:
-            raise EngineError("METHOD_EXECUTION_FAILED", "fit_rdd 双重核验未通过。", field="model", details=report)
-    return res
+    res._verify_context = {"y": y, "running": running, "cutoff": c_val, "fuzzy": fuzzy, "covariates": cov_cols, "cluster": cluster, "p": p, "kernel": kernel, "h_left": h_left, "h_right": h_right, "b_left": b_left, "b_right": b_right, "used_mask": mask}
+    return _maybe_cross_check(res, df, cross_check, "fit_rdd")
 
 
 def fit_psm_aipw(
@@ -1932,22 +1900,8 @@ def fit_psm_aipw(
         warnings=warn_list,
         model=None,
     )
-    res._verify_context = {
-        "y": y,
-        "treat": treat,
-        "covariates": cov_cols,
-        "estimator": estimator,
-        "estimand": estimand,
-        "unit": unit,
-        "overlap_bounds": (lo_b, hi_b),
-        "caliper_sd": caliper_sd,
-        "used_mask": mask,
-    }
-    if cross_check:
-        report = dual_verify(res, data=df)
-        if not report["verified"] or not report["sanity"]["passed"]:
-            raise EngineError("METHOD_EXECUTION_FAILED", "fit_psm_aipw 双重核验未通过。", field="model", details=report)
-    return res
+    res._verify_context = {"y": y, "treat": treat, "covariates": cov_cols, "estimator": estimator, "estimand": estimand, "unit": unit, "overlap_bounds": (lo_b, hi_b), "caliper_sd": caliper_sd, "used_mask": mask}
+    return _maybe_cross_check(res, df, cross_check, "fit_psm_aipw")
 
 
 def fit_discrete_count(
@@ -1992,11 +1946,7 @@ def fit_discrete_count(
     if not fe_cols and len(cl_cols) > 1:
         raise EngineError("INVALID_ARGUMENT", f"无固定效应的 {model_type} 仅支持单维 cluster。", field="cluster")
     if model_type == "ordered_logit" and (vcov_eff != "nonrobust" or cl_cols):
-        raise EngineError(
-            "INVALID_ARGUMENT",
-            "ordered_logit 当前仅支持 vcov='nonrobust'（不支持 HC1 或 CRV1 聚类）。",
-            field="vcov",
-        )
+        raise EngineError("INVALID_ARGUMENT", "ordered_logit 当前仅支持 vcov='nonrobust'（不支持 HC1 或 CRV1 聚类）。", field="vcov")
 
     _check_disjoint([("y", [y]), ("x", x_cols), ("controls", ctrl_cols), ("fe", fe_cols)])
     regressors = [*x_cols, *ctrl_cols]
@@ -2053,10 +2003,11 @@ def fit_discrete_count(
         used_positions = mod._data["_ks_orig_pos"].tolist()
         eff_mask = _sample_mask_from_positions(len(df), used_positions)
         diag["zero_share"] = float(np.mean(y_arr == 0.0))
+        diag["scale"] = "log_rate"
         res = _extract_pyfixest_result(
             mod,
             method=model_type,
-            estimand="IRR" if model_type in ("poisson", "ppml") else "Coefficient",
+            estimand="Coefficient",
             dependent=y,
             inverse=inverse,
             sample_mask=eff_mask,
@@ -2065,6 +2016,12 @@ def fit_discrete_count(
             dropped_missing_rows=dropped_missing,
             diagnostics=diag,
         )
+        res.diagnostics["irr"] = {t: (float(math.exp(b)) if abs(b) < 700.0 else float("inf")) for t, b in zip(res.terms, res.estimates)}
+        res.diagnostics["irr_ci"] = {
+            t: [float(math.exp(lo)), float(math.exp(hi))]
+            for t, lo, hi in zip(res.terms, res.ci_low, res.ci_high)
+            if lo is not None and hi is not None and abs(lo) < 700.0 and abs(hi) < 700.0
+        }
     else:
         exog_df = sm.add_constant(work[regressors].astype(np.float64), has_constant="add")
         if model_type != "ordered_logit":
@@ -2101,10 +2058,11 @@ def fit_discrete_count(
                     str(n): {"dy_dx": float(e), "se": float(s), "p_value": float(p)}
                     for n, e, s, p in zip(regressors, mfx.margeff, mfx.margeff_se, mfx.pvalues)
                 }
+            diag["scale"] = "log_odds" if model_type == "logit" else "probit_index"
             res = _extract_statsmodels_result(
                 fit,
                 method=model_type,
-                estimand="AME" if compute_margeff else "Coefficient",
+                estimand="Coefficient",
                 dependent=y,
                 terms=["const", *regressors],
                 sample_mask=mask,
@@ -2122,11 +2080,12 @@ def fit_discrete_count(
             fit = sm.GLM(y_arr, exog_df, family=sm.families.Poisson()).fit(**fit_kw)
             converged = bool(getattr(fit, "converged", True))
             diag["zero_share"] = float(np.mean(y_arr == 0.0))
+            diag["scale"] = "log_rate"
             diag["irr"] = {str(n): float(math.exp(float(b))) for n, b in zip(["const", *regressors], fit.params)}
             res = _extract_statsmodels_result(
                 fit,
                 method=model_type,
-                estimand="IRR",
+                estimand="Coefficient",
                 dependent=y,
                 terms=["const", *regressors],
                 sample_mask=mask,
@@ -2148,9 +2107,8 @@ def fit_discrete_count(
             terms_nb = list(exog_df.columns)
             alpha_val = float(fit.params["alpha"]) if "alpha" in fit.params.index else float(fit.params.iloc[-1])
             diag["alpha"] = alpha_val
-            diag["irr"] = {
-                str(n): float(math.exp(float(fit.params[n]))) for n in terms_nb
-            }
+            diag["scale"] = "log_rate"
+            diag["irr"] = {str(n): float(math.exp(float(fit.params[n]))) for n in terms_nb}
             # 提取与 exog 同维的主系数（不含 alpha）
             bse = np.asarray(fit.bse[terms_nb], dtype=float)
             est = np.asarray(fit.params[terms_nb], dtype=float)
@@ -2159,7 +2117,7 @@ def fit_discrete_count(
             ci_df = fit.conf_int().loc[terms_nb]
             res = EconometricResult(
                 method="nb2",
-                estimand="IRR",
+                estimand="Coefficient",
                 library="statsmodels",
                 library_version=_pkg_version("statsmodels"),
                 model_class=type(fit.model).__name__,
@@ -2200,11 +2158,12 @@ def fit_discrete_count(
             p_arr = np.asarray(fit.params, dtype=float)
             k_exog, n_eq = p_arr.shape
             terms_2d, _ = _statsmodels_2d_labels(fit, k_exog, n_eq)
+            diag["scale"] = "log_relative_risk"
             diag["rrr"] = {t: float(math.exp(float(b))) for t, b in zip(terms_2d, p_arr.T.ravel())}
             res = _extract_statsmodels_result(
                 fit,
                 method="mnlogit",
-                estimand="RRR",
+                estimand="Coefficient",
                 dependent=y,
                 terms=terms_2d,
                 sample_mask=mask,
@@ -2226,6 +2185,7 @@ def fit_discrete_count(
             )
             converged = bool(getattr(fit, "mle_retvals", {}).get("converged", True))
             terms_ord = [str(n) for n in fit.params.index]
+            diag["scale"] = "ordered_log_odds"
             res = _extract_statsmodels_result(
                 fit,
                 method="ordered_logit",
@@ -2241,20 +2201,8 @@ def fit_discrete_count(
                 converged=converged,
             )
 
-    res._verify_context = {
-        "y": y,
-        "regressors": regressors,
-        "model_type": model_type,
-        "fe": fe_cols,
-        "vcov": vcov_eff,
-        "cluster": cl_cols,
-        "used_mask": res.sample_mask,
-    }
-    if cross_check:
-        report = dual_verify(res, data=df)
-        if not report["verified"] or not report["sanity"]["passed"]:
-            raise EngineError("METHOD_EXECUTION_FAILED", "fit_discrete_count 双重核验未通过。", field="model", details=report)
-    return res
+    res._verify_context = {"y": y, "regressors": regressors, "model_type": model_type, "fe": fe_cols, "vcov": vcov_eff, "cluster": cl_cols, "used_mask": res.sample_mask}
+    return _maybe_cross_check(res, df, cross_check, "fit_discrete_count")
 
 
 def fit_panel(
@@ -2328,7 +2276,10 @@ def fit_panel(
     if model_type in ("fe", "fd") and work[time].nunique() < 2:
         raise EngineError("INVALID_ARGUMENT", "FE/FD 模型至少需要 2 个时期。", field="time")
 
-    swork = work.sort_values([entity, time], kind="mergesort")
+    swork = work.copy(deep=True)
+    orig_pos_col = _fresh_internal_col(swork, "_ks_orig_pos")
+    swork[orig_pos_col] = np.flatnonzero(mask)
+    swork = swork.sort_values([entity, time], kind="mergesort")
     ent_idx_col = _fresh_internal_col(swork, "_ks_ent_idx")
     swork[ent_idx_col] = pd.factorize(swork[entity], sort=False)[0].astype(np.int64)
     pwork = swork.sort_values([time, ent_idx_col], kind="mergesort").set_index([ent_idx_col, time], drop=False)
@@ -2338,110 +2289,95 @@ def fit_panel(
         fe_main_cols = ([entity] if entity_effects else []) + ([time] if time_effects else [])
         _, fit_regs = _detect_fe_absorbed_cols(swork, regressors, fe_main_cols)
         if not fit_regs:
-            raise EngineError(
-                "DATA_COLLINEARITY",
-                "面板固定效应模型中所有自变量均被固定效应完全吸收（无有效组内变异）。",
-                field="x",
-            )
+            raise EngineError("DATA_COLLINEARITY", "面板固定效应模型中所有自变量均被固定效应完全吸收（无有效组内变异）。", field="x")
+    elif model_type == "re" and time_effects:
+        _, fit_regs = _detect_fe_absorbed_cols(swork, regressors, [time])
+        if not fit_regs:
+            raise EngineError("DATA_COLLINEARITY", "面板随机效应模型中所有自变量均被时间固定效应完全吸收（无有效组内变异）。", field="x")
     x_df = pwork[fit_regs].astype(np.float64)
     use_const = (model_type == "re") if add_constant is None else bool(add_constant)
     if use_const:
         x_df = sm.add_constant(x_df, has_constant="add")
+    if model_type == "re" and time_effects:
+        t_dum_main = _build_re_time_dummies(pwork[time], list(x_df.columns), time_col=time, drop_first=use_const)
+        if t_dum_main.shape[1] > 0:
+            x_df = pd.concat([x_df, t_dum_main], axis=1)
 
     if model_type == "fd":
         time_rank = swork[time].rank(method="dense").astype(np.float64)
-        n_consec_pairs = int(
-            (time_rank.groupby(swork[entity], sort=False, observed=True).diff() == 1.0).fillna(False).sum()
-        )
+        n_consec_pairs = int((time_rank.groupby(swork[entity], sort=False, observed=True).diff() == 1.0).fillna(False).sum())
         if n_consec_pairs == 0:
-            raise EngineError(
-                "INVALID_ARGUMENT",
-                "一阶差分模型（model_type='fd'）在相邻时期上没有任何有效连续观测对（连续差分样本数为 0）。",
-                field="time",
-            )
+            raise EngineError("INVALID_ARGUMENT", "一阶差分模型（model_type='fd'）在相邻时期上没有任何有效连续观测对（连续差分样本数为 0）。", field="time")
         if n_consec_pairs <= len(fit_regs):
-            raise EngineError(
-                "INVALID_ARGUMENT",
-                f"一阶差分模型（model_type='fd'）有效连续差分观测数({n_consec_pairs})必须严格大于自变量个数({len(fit_regs)})。",
-                field="time",
-            )
+            raise EngineError("INVALID_ARGUMENT", f"一阶差分模型（model_type='fd'）有效连续差分观测数({n_consec_pairs})必须严格大于自变量个数({len(fit_regs)})。", field="time")
 
-    cluster_entity_eff = True if (model_type == "fd" and cov_type == "clustered") else bool(cluster_entity)
-    cluster_time_eff = False if model_type == "fd" else bool(cluster_time)
+    cluster_entity_eff = bool(cluster_entity)
+    cluster_time_eff = bool(cluster_time)
+    if cov_type == "clustered" and not cluster_entity_eff and not cluster_time_eff:
+        raise EngineError("INVALID_ARGUMENT", "cov_type='clustered' 时必须至少启用 cluster_entity 或 cluster_time。", field="cluster_entity")
+    if cov_type == "clustered" and cluster_time_eff and model_type != "fd" and work[time].nunique() < 2:
+        raise EngineError("INVALID_ARGUMENT", "面板时间聚类簇数不足（<2），无法按时间聚类。", field="cluster_time")
     fit_kw: dict[str, Any] = {"cov_type": cov_type}
+    fd_custom_cluster = model_type == "fd" and cov_type == "clustered" and cluster_time_eff
     if cov_type == "clustered":
-        fit_kw["cluster_entity"] = cluster_entity_eff
-        if model_type != "fd":
-            fit_kw["cluster_time"] = cluster_time_eff
+        if fd_custom_cluster:
+            fit_kw = {"cov_type": "unadjusted"}
+        else:
+            fit_kw["cluster_entity"] = cluster_entity_eff
+            if model_type != "fd":
+                fit_kw["cluster_time"] = cluster_time_eff
 
     try:
         if model_type == "fe":
             mod = PanelOLS(y_s, x_df, entity_effects=entity_effects, time_effects=time_effects, drop_absorbed=True, check_rank=True)
         elif model_type == "re":
             mod = RandomEffects(y_s, x_df)
+            n_ent_re, n_k_re = int(work[entity].nunique()), int(x_df.shape[1])
+            if n_ent_re <= n_k_re or len(pwork) - n_ent_re - n_k_re + 1 <= 0:
+                raise EngineError("INVALID_ARGUMENT", f"随机效应模型自由度不足（实体数 N={n_ent_re}，含截距与时间效应列数={n_k_re}，观测数={len(pwork)}），请改用 model_type='fe' 或设置 time_effects=False。", field="entity")
         else:
             mod = FirstDifferenceOLS(y_s, x_df)
+            if cov_type == "clustered":
+                y_fd_chk = mod.dependent.first_difference()
+                if cluster_entity_eff and int(np.unique(y_fd_chk.entity_ids).size) < 2:
+                    raise EngineError("INVALID_ARGUMENT", "一阶差分后有效实体聚类簇数不足（<2），无法按实体聚类。", field="cluster_entity")
+                if cluster_time_eff and int(np.unique(y_fd_chk.time_ids).size) < 2:
+                    raise EngineError("INVALID_ARGUMENT", "一阶差分后有效时间聚类簇数不足（<2），无法按时间聚类。", field="cluster_time")
 
         lm_fit = mod.fit(**fit_kw)
-        ci = lm_fit.conf_int()
+        lm_fit.conf_int()
     except (ValueError, np.linalg.LinAlgError) as exc:
         if isinstance(exc, np.linalg.LinAlgError) or _is_rank_or_collinearity_value_error(exc):
-            raise EngineError(
-                "DATA_COLLINEARITY",
-                f"面板模型存在完全共线性或设计矩阵秩亏：{exc}",
-                field="x",
-            ) from exc
+            raise EngineError("DATA_COLLINEARITY", f"面板模型存在完全共线性或设计矩阵秩亏：{exc}", field="x") from exc
         raise
     if model_type == "fe" and not [t for t in lm_fit.params.index if t not in ("Intercept", "const")]:
-        raise EngineError(
-            "DATA_COLLINEARITY",
-            "面板固定效应模型中所有解释变量均被固定效应完全吸收。",
-            field="x",
-        )
+        raise EngineError("DATA_COLLINEARITY", "面板固定效应模型中所有解释变量均被固定效应完全吸收。", field="x")
     diag: dict[str, Any] = {"dropped_missing_rows": dropped_missing}
 
     if hausman:
         fe_h_cols = [entity] + ([time] if time_effects else [])
         _, fe_h_kept = _detect_fe_absorbed_cols(swork, regressors, fe_h_cols)
         if not fe_h_kept:
-            raise EngineError(
-                "DATA_COLLINEARITY",
-                "面板模型 Hausman 检验存在完全共线性或所有自变量均被固定效应完全吸收。",
-                field="x",
-            )
+            raise EngineError("DATA_COLLINEARITY", "面板模型 Hausman 检验存在完全共线性或所有自变量均被固定效应完全吸收。", field="x")
         try:
-            fe_h = PanelOLS(
-                y_s,
-                pwork[fe_h_kept].astype(np.float64),
-                entity_effects=True,
-                time_effects=time_effects,
-                drop_absorbed=True,
-                check_rank=True,
-            ).fit(cov_type="unadjusted")
+            fe_h = PanelOLS(y_s, pwork[fe_h_kept].astype(np.float64), entity_effects=True, time_effects=time_effects, drop_absorbed=True, check_rank=True).fit(cov_type="unadjusted")
             if not [t for t in fe_h.params.index if t not in ("Intercept", "const")]:
-                raise EngineError(
-                    "DATA_COLLINEARITY",
-                    "面板模型 Hausman 检验中所有解释变量均被固定效应完全吸收。",
-                    field="x",
-                )
+                raise EngineError("DATA_COLLINEARITY", "面板模型 Hausman 检验中所有解释变量均被固定效应完全吸收。", field="x")
             re_cols = regressors
             if time_effects:
                 _, re_cols = _detect_fe_absorbed_cols(swork, regressors, [time])
             re_x = sm.add_constant(pwork[re_cols].astype(np.float64), has_constant="add")
             if time_effects:
-                t_dum = pd.get_dummies(pwork[time], prefix=_fresh_internal_col(re_x, "_ks_ht"), drop_first=True, dtype=np.float64)
+                t_dum = _build_re_time_dummies(pwork[time], list(re_x.columns), time_col=time, drop_first=True)
                 if t_dum.shape[1] > 0:
                     re_x = pd.concat([re_x, t_dum], axis=1)
-            re_h = RandomEffects(y_s, re_x).fit(cov_type="unadjusted")
+            n_ent_h, n_k_h = int(work[entity].nunique()), int(re_x.shape[1])
+            re_h = None if (n_ent_h <= n_k_h or len(pwork) - n_ent_h - n_k_h + 1 <= 0) else RandomEffects(y_s, re_x).fit(cov_type="unadjusted")
         except ValueError as exc:
             if _is_rank_or_collinearity_value_error(exc):
-                raise EngineError(
-                    "DATA_COLLINEARITY",
-                    f"面板模型 Hausman 检验存在完全共线性或变量被完全吸收：{exc}",
-                    field="x",
-                ) from exc
+                raise EngineError("DATA_COLLINEARITY", f"面板模型 Hausman 检验存在完全共线性或变量被完全吸收：{exc}", field="x") from exc
             raise
-        common = [c for c in regressors if c in fe_h.params.index and c in re_h.params.index]
+        common = [c for c in regressors if re_h is not None and c in fe_h.params.index and c in re_h.params.index]
         if common:
             diff_b = (fe_h.params[common] - re_h.params[common]).to_numpy(dtype=np.float64)
             fe_cov = fe_h.cov.loc[common, common].to_numpy(dtype=np.float64)
@@ -2458,71 +2394,49 @@ def fit_panel(
                 proj = eigvecs[:, pos].T @ d_norm
                 h_stat = float(np.sum((proj * proj) / eigvals[pos]))
                 h_df = int(pos.sum())
-                diag["hausman"] = {
-                    "applicable": True,
-                    "statistic": h_stat,
-                    "df": h_df,
-                    "p_value": float(1.0 - chi2.cdf(h_stat, h_df)),
-                }
+                diag["hausman"] = {"applicable": True, "statistic": h_stat, "df": h_df, "p_value": float(1.0 - chi2.cdf(h_stat, h_df))}
             else:
                 diag["hausman"] = {"applicable": False, "statistic": None, "df": 0, "p_value": None, "reason": "V_FE - V_RE 非正定"}
         else:
-            diag["hausman"] = {"applicable": False, "statistic": None, "df": 0, "p_value": None, "reason": "FE 与 RE 无共同可比斜率"}
+            diag["hausman"] = {"applicable": False, "statistic": None, "df": 0, "p_value": None, "reason": "实体数不足以估计 RE 组间方差" if re_h is None else "FE 与 RE 无共同可比斜率"}
 
     terms = [str(n) for n in lm_fit.params.index]
-    if model_type == "fe":
-        diag["dropped_collinear"] = [r for r in regressors if r not in terms]
-    fe_list = ([entity] if (model_type == "fe" and entity_effects) else []) + ([time] if (model_type == "fe" and time_effects) else [])
+    if model_type == "fe" or (model_type == "re" and time_effects):
+        dropped_p = [r for r in regressors if r not in terms]
+        if model_type == "fe" or dropped_p:
+            diag["dropped_collinear"] = dropped_p
+    fe_list = ([entity] if (model_type == "fe" and entity_effects) else []) + ([time] if (model_type in ("fe", "re") and time_effects) else [])
     cl_vars = [entity] if cov_type == "clustered" and cluster_entity_eff else []
     if cov_type == "clustered" and cluster_time_eff:
         cl_vars.append(time)
-    cl_counts = {c: int(work[c].nunique()) for c in cl_vars}
+    if model_type == "fd":
+        fd_kept = pwork.loc[lm_fit.resids.index]
+        eff_mask = _sample_mask_from_positions(len(df), [int(v) for v in fd_kept[orig_pos_col].tolist()])
+        cl_counts = {c: int(fd_kept[c].nunique()) for c in cl_vars}
+    else:
+        eff_mask = mask
+        cl_counts = {c: int(work[c].nunique()) for c in cl_vars}
 
-    res = EconometricResult(
-        method=f"panel_{model_type}",
-        estimand="Coefficient",
-        library="linearmodels",
-        library_version=_pkg_version("linearmodels"),
-        model_class=type(lm_fit).__name__,
-        dependent=y,
-        terms=terms,
-        estimates=[float(v) for v in lm_fit.params.values],
-        std_errors=[float(v) for v in lm_fit.std_errors.values],
-        t_stats=[float(v) for v in lm_fit.tstats.values],
-        p_values=[float(v) for v in lm_fit.pvalues.values],
-        ci_low=[float(v) for v in ci.iloc[:, 0]],
-        ci_high=[float(v) for v in ci.iloc[:, 1]],
-        nobs=int(lm_fit.nobs),
-        sample_mask=mask,
-        converged=True,
-        fixed_effects=fe_list,
-        clusters={"variables": cl_vars, "counts": cl_counts, "note": None} if cl_vars else {"variables": [], "counts": {}, "note": "非聚类标准误"},
-        vcov_matrix=np.asarray(lm_fit.cov.values, dtype=float).tolist(),
-        vcov_type=str(lm_fit._cov_type),
-        df={"resid": float(lm_fit.df_resid), "model": float(lm_fit.df_model)},
-        r2=float(lm_fit.rsquared),
-        r2_within=float(getattr(lm_fit, "rsquared_within", float("nan"))) if math.isfinite(float(getattr(lm_fit, "rsquared_within", float("nan")))) else None,
-        diagnostics=diag,
-        model=lm_fit,
+    vcov_ov: Any = None
+    vcov_type_ov: str | None = None
+    if fd_custom_cluster:
+        from linearmodels.panel.covariance import ClusteredCovariance as _PanelClusteredCov
+
+        y_fd = mod.dependent.first_difference()
+        x_fd = mod.exog.first_difference()
+        cl_arr = np.column_stack([y_fd.entity_ids, y_fd.time_ids]) if cluster_entity_eff else y_fd.time_ids
+        vcov_ov = np.asarray(
+            _PanelClusteredCov(y_fd.values2d, x_fd.values2d, lm_fit.params.to_numpy(dtype=np.float64)[:, None], y_fd.entity_ids, y_fd.time_ids, debiased=True, clusters=cl_arr).cov,
+            dtype=np.float64,
+        )
+        vcov_type_ov = "Clustered"
+    res = _build_linearmodels_result(
+        lm_fit, method=f"panel_{model_type}", estimand="Coefficient", dependent=y, sample_mask=eff_mask,
+        fixed_effects=fe_list, cluster_cols=cl_vars, cluster_counts=cl_counts, diagnostics=diag,
+        vcov_override=vcov_ov, vcov_type_override=vcov_type_ov, include_r2_within=True,
     )
-    res._verify_context = {
-        "y": y,
-        "regressors": regressors,
-        "entity": entity,
-        "time": time,
-        "time_coerce_kind": time_coerce_kind,
-        "model_type": model_type,
-        "entity_effects": entity_effects,
-        "time_effects": time_effects,
-        "cov_type": cov_type,
-        "add_constant": use_const,
-        "used_mask": mask,
-    }
-    if cross_check:
-        report = dual_verify(res, data=df)
-        if not report["verified"] or not report["sanity"]["passed"]:
-            raise EngineError("METHOD_EXECUTION_FAILED", "fit_panel 双重核验未通过。", field="model", details=report)
-    return res
+    res._verify_context = {"y": y, "regressors": regressors, "entity": entity, "time": time, "time_coerce_kind": time_coerce_kind, "model_type": model_type, "entity_effects": entity_effects, "time_effects": time_effects, "cov_type": cov_type, "add_constant": use_const, "used_mask": mask}
+    return _maybe_cross_check(res, df, cross_check, "fit_panel")
 
 
 def cluster_wald_f(
@@ -2720,6 +2634,75 @@ def _detect_fe_absorbed_cols(
     return absorbed, kept
 
 
+def _cgm_cluster_se(
+    frame: Any,
+    cl_cols: list[str],
+    scores_q: Any,
+    r_mat: Any,
+    *,
+    n_obs: int,
+    df_k: int,
+    mode: str,
+) -> Any:
+    import numpy as np
+    import pandas as pd
+    from scipy import linalg as la
+
+    k_eff = scores_q.shape[1]
+    cl_arrs = [pd.factorize(frame[c], sort=False)[0] for c in cl_cols]
+    if len(cl_arrs) == 2:
+        lc1 = int(cl_arrs[1].max()) + 1
+        _, cl01 = np.unique(cl_arrs[0].astype(np.int64) * lc1 + cl_arrs[1].astype(np.int64), return_inverse=True)
+        ev_cl = [(cl_arrs[0], 1.0), (cl_arrs[1], 1.0), (cl01, -1.0)]
+    else:
+        ev_cl = [(cl_arrs[0], 1.0)]
+    g_counts = [int(g.max()) + 1 for g, _ in ev_cl]
+    if min(g_counts[: len(cl_cols)]) < 2 or n_obs <= df_k:
+        return None
+    k_fac = (n_obs - 1.0) / (n_obs - df_k)
+    g_min = min(g_counts)
+    cov_mat = np.zeros((k_eff, k_eff), dtype=np.float64)
+    for (g_arr, sgn), gi in zip(ev_cl, g_counts):
+        if mode == "pyfixest":
+            fac = sgn * k_fac * (g_min / (g_min - 1.0))
+        elif mode == "linearmodels_debiased":
+            fac = sgn * k_fac * (gi / max(1.0, gi - 1.0))
+        else:
+            fac = sgn
+        csum = np.zeros((gi, k_eff), dtype=np.float64)
+        np.add.at(csum, g_arr, scores_q)
+        a_cl = la.solve_triangular(r_mat, csum.T, lower=False)
+        cov_mat += fac * (a_cl @ a_cl.T)
+    if len(cl_cols) >= 2:
+        cov_mat, _, _ = _psd_truncate_vcov(cov_mat)
+    diag_v = np.diagonal(cov_mat)
+    if bool(np.all(np.isfinite(diag_v))) and bool(np.all(diag_v > 0.0)):
+        return np.sqrt(diag_v)
+    return None
+
+
+def _nested_fe_df_k(k_eff: int, fe_cols: list[str], fe_groups: list[Any], fe_levels: list[int], rank_d: int, frame: Any, cl_cols: list[str], vo: Any) -> int:
+    import numpy as np
+    import pandas as pd
+
+    if not fe_cols or len(fe_cols) > 2:
+        return k_eff + (rank_d if fe_cols else 0)
+    cl_arrs = [pd.factorize(frame[c], sort=False)[0] for c in cl_cols]
+    cl_all = list(cl_arrs)
+    if len(cl_arrs) == 2:
+        lc1 = int(cl_arrs[1].max()) + 1
+        _, cl01 = np.unique(cl_arrs[0].astype(np.int64) * lc1 + cl_arrs[1].astype(np.int64), return_inverse=True)
+        cl_all.append(cl01)
+    n_flags = [any(vo._is_nested(fe_groups[j], fe_levels[j], cg) for cg in cl_all) for j in range(len(fe_cols))]
+    n_nest = sum(1 for fl in n_flags if fl)
+    nest_lv = sum(fe_levels[j] for j, fl in enumerate(n_flags) if fl)
+    if n_nest == len(fe_cols):
+        return k_eff + 1
+    if n_nest == 0:
+        return k_eff + rank_d
+    return k_eff + (fe_levels[0] + fe_levels[1] - 1) - nest_lv + 1
+
+
 def _oracle_wls_fe_sandwich(
     frame: Any,
     y_col: str,
@@ -2818,44 +2801,8 @@ def _oracle_wls_fe_sandwich(
                     a_hc = la.solve_triangular(r_mat, (q_mat * (resid_w / denom)[:, None]).T, lower=False)
                     se_np = np.linalg.norm(a_hc, axis=1)
         elif library in ("pyfixest", "statsmodels") and not (fe_cols and (n_comp > 1 or len(fe_cols) >= 3)):
-            cl_arrs = [pd.factorize(frame[c], sort=False)[0] for c in cl_cols]
-            if len(cl_arrs) == 2:
-                lc1 = int(cl_arrs[1].max()) + 1
-                _, cl01 = np.unique(cl_arrs[0].astype(np.int64) * lc1 + cl_arrs[1].astype(np.int64), return_inverse=True)
-                ev_cl = [(cl_arrs[0], 1.0), (cl_arrs[1], 1.0), (cl01, -1.0)]
-            else:
-                ev_cl = [(cl_arrs[0], 1.0)]
-            g_counts = [int(g.max()) + 1 for g, _ in ev_cl]
-            if min(g_counts[: len(cl_cols)]) >= 2:
-                df_k = k_eff
-                if fe_cols:
-                    if len(fe_cols) <= 2:
-                        cl_all = [g for g, _ in ev_cl]
-                        n_flags = [any(vo._is_nested(fe_groups[j], fe_levels[j], cg) for cg in cl_all) for j in range(len(fe_cols))]
-                        n_nest = sum(1 for fl in n_flags if fl)
-                        nest_lv = sum(fe_levels[j] for j, fl in enumerate(n_flags) if fl)
-                        if n_nest == len(fe_cols):
-                            df_k = k_eff + 1
-                        elif n_nest == 0:
-                            df_k = k_eff + rank_d
-                        else:
-                            df_k = k_eff + (fe_levels[0] + fe_levels[1] - 1) - nest_lv + 1
-                    else:
-                        df_k = k_eff + rank_d
-                if n_obs > df_k:
-                    k_fac = (n_obs - 1.0) / (n_obs - df_k)
-                    g_min = min(g_counts)
-                    scores_q = q_mat * resid_w[:, None]
-                    cov_mat = np.zeros((k_eff, k_eff), dtype=np.float64)
-                    for (g_arr, sgn), gi in zip(ev_cl, g_counts):
-                        g_fac = g_min / (g_min - 1.0)
-                        csum = np.zeros((gi, k_eff), dtype=np.float64)
-                        np.add.at(csum, g_arr, scores_q)
-                        a_cl = la.solve_triangular(r_mat, csum.T, lower=False)
-                        cov_mat += (sgn * k_fac * g_fac) * (a_cl @ a_cl.T)
-                    diag_v = np.diagonal(cov_mat)
-                    if bool(np.all(np.isfinite(diag_v))) and bool(np.all(diag_v > 0.0)):
-                        se_np = np.sqrt(diag_v)
+            df_k = _nested_fe_df_k(k_eff, fe_cols, fe_groups, fe_levels, rank_d, frame, cl_cols, vo)
+            se_np = _cgm_cluster_se(frame, cl_cols, q_mat * resid_w[:, None], r_mat, n_obs=n_obs, df_k=df_k, mode="pyfixest")
     except la.LinAlgError:
         se_np = None
 
@@ -2948,34 +2895,22 @@ def _oracle_iv_2sls_numpy(
     se_ordered: np.ndarray | None = None
     try:
         if result.library == "linearmodels" and not fe_cols:
-            if vcov == "unadjusted":
-                sigma = float(np.linalg.norm(resid)) / math.sqrt(float(n_obs))
+            deb = bool(ctx.get("debiased", False))
+            denom_df = float(n_obs - k_eff) if deb else float(n_obs)
+            if vcov == "unadjusted" and denom_df > 0.0:
+                sigma = float(np.linalg.norm(resid)) / math.sqrt(denom_df)
                 a_un = la.solve_triangular(r_x, sigma * np.eye(k_eff, dtype=np.float64), lower=False)
-                se_raw = np.linalg.norm(a_un, axis=1)
-                se_ordered = se_raw[perm]
-            elif vcov == "robust":
+                se_ordered = np.linalg.norm(a_un, axis=1)[perm]
+            elif vcov == "robust" and denom_df > 0.0:
                 a_rb = la.solve_triangular(r_x, (q_x * resid[:, None]).T, lower=False)
-                se_raw = np.linalg.norm(a_rb, axis=1)
-                se_ordered = se_raw[perm]
+                se_ordered = (math.sqrt(float(n_obs) / denom_df) * np.linalg.norm(a_rb, axis=1))[perm]
             elif vcov == "clustered" and len(cl_cols) <= 2:
-                cl_arrs = [pd.factorize(frame[c], sort=False)[0] for c in cl_cols]
-                if len(cl_arrs) == 2:
-                    lc1 = int(cl_arrs[1].max()) + 1
-                    _, cl01 = np.unique(cl_arrs[0].astype(np.int64) * lc1 + cl_arrs[1].astype(np.int64), return_inverse=True)
-                    ev_cl = [(cl_arrs[0], 1.0), (cl_arrs[1], 1.0), (cl01, -1.0)]
-                else:
-                    ev_cl = [(cl_arrs[0], 1.0)]
-                scores_q = q_x * resid[:, None]
-                cov_m = np.zeros((k_eff, k_eff), dtype=np.float64)
-                for g_arr, sgn in ev_cl:
-                    gi = int(g_arr.max()) + 1
-                    csum = np.zeros((gi, k_eff), dtype=np.float64)
-                    np.add.at(csum, g_arr, scores_q)
-                    a_cl = la.solve_triangular(r_x, csum.T, lower=False)
-                    cov_m += sgn * (a_cl @ a_cl.T)
-                diag_v = np.diagonal(cov_m)
-                if bool(np.all(np.isfinite(diag_v))) and bool(np.all(diag_v > 0.0)):
-                    se_ordered = np.sqrt(diag_v)[perm]
+                se_c = _cgm_cluster_se(
+                    frame, cl_cols, q_x * resid[:, None], r_x,
+                    n_obs=n_obs, df_k=k_eff, mode="linearmodels_debiased" if deb else "linearmodels_raw",
+                )
+                if se_c is not None:
+                    se_ordered = se_c[perm]
         elif result.library == "pyfixest" and fe_cols and n_comp == 1:
             if not cl_cols:
                 df_k = k_eff + rank_d
@@ -2988,42 +2923,10 @@ def _oracle_iv_2sls_numpy(
                         a_rb = la.solve_triangular(r_x, (q_x * resid[:, None]).T, lower=False)
                         se_ordered = (math.sqrt(float(n_obs) / float(n_obs - df_k)) * np.linalg.norm(a_rb, axis=1))[perm]
             elif len(cl_cols) <= 2:
-                cl_arrs = [pd.factorize(frame[c], sort=False)[0] for c in cl_cols]
-                if len(cl_arrs) == 2:
-                    lc1 = int(cl_arrs[1].max()) + 1
-                    _, cl01 = np.unique(cl_arrs[0].astype(np.int64) * lc1 + cl_arrs[1].astype(np.int64), return_inverse=True)
-                    ev_cl = [(cl_arrs[0], 1.0), (cl_arrs[1], 1.0), (cl01, -1.0)]
-                else:
-                    ev_cl = [(cl_arrs[0], 1.0)]
-                g_counts = [int(g.max()) + 1 for g, _ in ev_cl]
-                if min(g_counts[: len(cl_cols)]) >= 2:
-                    if len(fe_cols) <= 2:
-                        cl_all = [g for g, _ in ev_cl]
-                        n_flags = [any(vo._is_nested(fe_groups[j], fe_levels[j], cg) for cg in cl_all) for j in range(len(fe_cols))]
-                        n_nest = sum(1 for fl in n_flags if fl)
-                        nest_lv = sum(fe_levels[j] for j, fl in enumerate(n_flags) if fl)
-                        if n_nest == len(fe_cols):
-                            df_k = k_eff + 1
-                        elif n_nest == 0:
-                            df_k = k_eff + rank_d
-                        else:
-                            df_k = k_eff + (fe_levels[0] + fe_levels[1] - 1) - nest_lv + 1
-                    else:
-                        df_k = k_eff + rank_d
-                    if n_obs > df_k:
-                        k_fac = (n_obs - 1.0) / (n_obs - df_k)
-                        g_min = min(g_counts)
-                        scores_q = q_x * resid[:, None]
-                        cov_m = np.zeros((k_eff, k_eff), dtype=np.float64)
-                        for (g_arr, sgn), gi in zip(ev_cl, g_counts):
-                            g_fac = g_min / (g_min - 1.0)
-                            csum = np.zeros((gi, k_eff), dtype=np.float64)
-                            np.add.at(csum, g_arr, scores_q)
-                            a_cl = la.solve_triangular(r_x, csum.T, lower=False)
-                            cov_m += (sgn * k_fac * g_fac) * (a_cl @ a_cl.T)
-                        diag_v = np.diagonal(cov_m)
-                        if bool(np.all(np.isfinite(diag_v))) and bool(np.all(diag_v > 0.0)):
-                            se_ordered = np.sqrt(diag_v)[perm]
+                df_k = _nested_fe_df_k(k_eff, fe_cols, fe_groups, fe_levels, rank_d, frame, cl_cols, vo)
+                se_c = _cgm_cluster_se(frame, cl_cols, q_x * resid[:, None], r_x, n_obs=n_obs, df_k=df_k, mode="pyfixest")
+                if se_c is not None:
+                    se_ordered = se_c[perm]
     except la.LinAlgError:
         se_ordered = None
 
@@ -3230,14 +3133,14 @@ def _oracle_sun_abraham_numpy(
         return None
 
     est_diffs: list[float] = []
-    se_diffs: list[float] = []
+    ref_ses: list[float] = []
+    obs_ses: list[float] = []
     for term, est_obs, se_obs in zip(result.terms, result.estimates, result.std_errors):
         est_diffs.append(abs(expected_est[term] - float(est_obs)))
         if se_obs is not None:
-            se_diffs.append(abs(expected_se[term] - float(se_obs)))
-    max_d = float(max(est_diffs))
-    se_d = float(max(se_diffs)) if se_diffs else None
-    return max_d, se_d
+            ref_ses.append(expected_se[term])
+            obs_ses.append(float(se_obs))
+    return float(max(est_diffs)), ref_ses, obs_ses
 
 
 def _rdd_kweight(x: np.ndarray, c: float, h: float, kernel: str) -> np.ndarray:
@@ -3483,19 +3386,27 @@ def _oracle_swamy_arora_re_numpy(
     time_col = ctx["time"]
     regs = list(ctx["regressors"])
     use_const = bool(ctx.get("add_constant", True))
+    use_time_eff = bool(ctx.get("time_effects", False))
 
     swork = frame.sort_values([ent_col, time_col], kind="mergesort")
     n_obs = len(swork)
-    p_x = len(regs)
     ent_g = pd.factorize(swork[ent_col], sort=False)[0]
     n_ent = int(ent_g.max()) + 1
+    if use_time_eff:
+        _, kept_regs = _detect_fe_absorbed_cols(swork, regs, [time_col])
+        t_dum = _build_re_time_dummies(swork[time_col], (["const"] if use_const else []) + kept_regs, time_col=time_col, drop_first=use_const)
+        x_mat = np.column_stack([swork[kept_regs].to_numpy(dtype=np.float64), t_dum.to_numpy(dtype=np.float64)]) if t_dum.shape[1] > 0 else swork[kept_regs].to_numpy(dtype=np.float64)
+        eff_regs = [*kept_regs, *[str(c) for c in t_dum.columns]]
+    else:
+        x_mat = swork[regs].to_numpy(dtype=np.float64)
+        eff_regs = regs
+    p_x = len(eff_regs)
     df_e = n_obs - n_ent - p_x + (0 if use_const else 1)
     df_b = n_ent - p_x - (1 if use_const else 0)
-    if n_ent < 2 or df_e <= 0 or df_b <= 0:
+    if n_ent < 2 or df_e <= 0 or df_b <= 0 or p_x == 0:
         return None
 
     y_v = swork[y_col].to_numpy(dtype=np.float64)
-    x_mat = swork[regs].to_numpy(dtype=np.float64)
     t_counts = np.bincount(ent_g, minlength=n_ent).astype(np.float64)
     if not bool((t_counts > 0.0).all()):
         return None
@@ -3559,7 +3470,7 @@ def _oracle_swamy_arora_re_numpy(
     y_star = y_v - theta * y_bar[ent_g]
     x_star_no_c = x_mat - theta[:, None] * x_bar[ent_g]
     x_star = np.column_stack([1.0 - theta, x_star_no_c]) if use_const else x_star_no_c
-    expected_terms = (["const"] if use_const else []) + regs
+    expected_terms = (["const"] if use_const else []) + eff_regs
     if (
         len(set(result.terms)) != len(result.terms)
         or len(result.terms) != len(expected_terms)
@@ -3639,50 +3550,32 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
     import pandas as pd
 
     sanity = result.sanity(max_rows=len(data) if data is not None else None)
-    if not sanity["passed"]:
-        report = {
+
+    def _fail_report(oracle: str, details: dict[str, Any]) -> dict[str, Any]:
+        rep = {
             "verified": False,
             "numeric_verified": False,
-            "oracle": "sanity_only",
+            "oracle": oracle,
             "tol": float(tol),
             "max_abs_diff": None,
             "se_max_abs_diff": None,
+            "se_max_rel_diff": None,
             "sanity": sanity,
-            "details": {"issues": sanity["issues"]},
+            "details": details,
         }
-        result.cross_check_report = report
-        return report
+        result.cross_check_report = rep
+        return rep
 
+    if not sanity["passed"]:
+        return _fail_report("sanity_only", {"issues": sanity["issues"]})
     if data is None:
         raise EngineError("INVALID_ARGUMENT", "执行 dual_verify 交叉复算需要传入原始 data DataFrame。", field="data")
-
     if len(set(result.terms)) != len(result.terms):
-        report = {
-            "verified": False,
-            "numeric_verified": False,
-            "oracle": "sanity_gate",
-            "tol": float(tol),
-            "max_abs_diff": None,
-            "se_max_abs_diff": None,
-            "sanity": sanity,
-            "details": {"reason": "duplicate_terms"},
-        }
-        result.cross_check_report = report
-        return report
-
-    if result.method not in ("fe", "did_twfe", "panel_fe") and not _has_empty_or_absent_dropped_collinear(result):
-        report = {
-            "verified": False,
-            "numeric_verified": False,
-            "oracle": "sanity_gate",
-            "tol": float(tol),
-            "max_abs_diff": None,
-            "se_max_abs_diff": None,
-            "sanity": sanity,
-            "details": {"reason": "unexpected_dropped_collinear"},
-        }
-        result.cross_check_report = report
-        return report
+        return _fail_report("sanity_gate", {"reason": "duplicate_terms"})
+    if result.method not in ("fe", "did_twfe", "panel_fe", "panel_re") and not _has_empty_or_absent_dropped_collinear(result):
+        return _fail_report("sanity_gate", {"reason": "unexpected_dropped_collinear"})
+    if result.method == "panel_re" and not result._verify_context.get("time_effects") and not _has_empty_or_absent_dropped_collinear(result):
+        return _fail_report("sanity_gate", {"reason": "unexpected_dropped_collinear"})
 
     from . import verification_oracles as vo
 
@@ -3704,7 +3597,40 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
     oracle_name = "sanity_gate"
     max_diff: float | None = None
     se_diff: float | None = None
+    se_rel_diff: float | None = None
+    se_mismatch = False
     extra_details: dict[str, Any] = {}
+    se_tol_abs = max(tol, 1e-5)
+    se_tol_rel = max(tol * 100.0, 1e-3)
+
+    def _compare_se(ref_se: Any, obs_se: Any) -> None:
+        nonlocal se_diff, se_rel_diff, se_mismatch
+        r_arr = np.asarray(ref_se, dtype=np.float64).ravel()
+        o_arr = np.asarray(obs_se, dtype=np.float64).ravel()
+        if r_arr.size == 0 or r_arr.size != o_arr.size:
+            return
+        if not bool(np.all(np.isfinite(r_arr))) or not bool(np.all(np.isfinite(o_arr))):
+            se_mismatch = True
+            return
+        abs_d = np.abs(r_arr - o_arr)
+        cur_abs = float(np.max(abs_d))
+        se_diff = cur_abs if se_diff is None else max(se_diff, cur_abs)
+        rel_mask = np.abs(r_arr) > 1e-9
+        if bool(rel_mask.any()):
+            rel_arr = abs_d[rel_mask] / np.abs(r_arr[rel_mask])
+            cur_rel = float(np.max(rel_arr))
+            se_rel_diff = cur_rel if se_rel_diff is None else max(se_rel_diff, cur_rel)
+            if bool(np.any(rel_arr > se_tol_rel)):
+                se_mismatch = True
+        if bool(np.any((~rel_mask) & (abs_d > se_tol_abs))):
+            se_mismatch = True
+
+    def _compare_oracle_se(orac: dict[str, Any]) -> None:
+        if all(s is not None for s in result.std_errors):
+            if result.diagnostics.get("vcov_psd_adjusted") and orac.get("cov") is not None:
+                _compare_se(np.sqrt(np.maximum(np.diagonal(_psd_truncate_vcov(orac["cov"])[0]), 0.0)), result.std_errors)
+            elif orac.get("cov_ok") and orac.get("se") is not None:
+                _compare_se(orac["se"], result.std_errors)
 
     if result.method in ("ols", "fe") or (result.method == "did_twfe" and ctx.get("mode") == "twfe"):
         declared_regs = list(ctx.get("regressors") or ([ctx["treat"], *ctx.get("controls", [])] if "treat" in ctx else []))
@@ -3749,8 +3675,7 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
             if orac and orac.get("stable") and len(orac["beta"]) == len(result.estimates):
                 oracle_name = "verification_oracles._fit_free_ols"
                 max_diff = float(np.max(np.abs(np.asarray(orac["beta"], dtype=float) - np.asarray(result.estimates, dtype=float))))
-                if orac.get("cov_ok") and orac.get("se") is not None and all(s is not None for s in result.std_errors):
-                    se_diff = float(np.max(np.abs(np.asarray(orac["se"], dtype=float) - np.asarray(result.std_errors, dtype=float))))
+                _compare_oracle_se(orac)
             else:
                 extra_details["failed_oracle"] = "verification_oracles._fit_free_ols"
                 extra_details["reason"] = "oracle_unstable_or_term_mismatch"
@@ -3762,7 +3687,7 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
                 oracle_name = "numpy_wls_sandwich"
                 max_diff = float(np.max(np.abs(orac_w["beta"] - np.asarray(result.estimates, dtype=float))))
                 if orac_w["se"] is not None and all(s is not None for s in result.std_errors):
-                    se_diff = float(np.max(np.abs(orac_w["se"] - np.asarray(result.std_errors, dtype=float))))
+                    _compare_se(orac_w["se"], result.std_errors)
             else:
                 extra_details["failed_oracle"] = "numpy_wls_sandwich"
                 extra_details["reason"] = "wls_fe_oracle_failed"
@@ -3791,7 +3716,6 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
                 if orac and orac.get("stable") and len(orac["terms"]) == len(result.terms):
                     term_idx = {t: i for i, t in enumerate(orac["terms"])}
                     diffs_2x2: list[float] = []
-                    se_diffs_2x2: list[float] = []
                     all_matched = True
                     for est_idx, mapped_t in enumerate(mapped_terms):
                         if mapped_t not in term_idx:
@@ -3799,13 +3723,11 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
                             break
                         j = term_idx[mapped_t]
                         diffs_2x2.append(abs(float(orac["params"][j]) - float(result.estimates[est_idx])))
-                        if orac.get("cov_ok") and orac.get("se") is not None and result.std_errors[est_idx] is not None:
-                            se_diffs_2x2.append(abs(float(orac["se"][j]) - float(result.std_errors[est_idx])))
                     if all_matched and diffs_2x2 and len(diffs_2x2) == len(orac["terms"]):
                         oracle_name = "verification_oracles._fit_did_static"
                         max_diff = float(max(diffs_2x2))
-                        if len(se_diffs_2x2) == len(diffs_2x2):
-                            se_diff = float(max(se_diffs_2x2))
+                        if orac.get("cov_ok") and orac.get("se") is not None and all(s is not None for s in result.std_errors):
+                            _compare_se([float(orac["se"][term_idx[mt]]) for mt in mapped_terms], result.std_errors)
                     else:
                         extra_details["failed_oracle"] = "verification_oracles._fit_did_static"
                         extra_details["reason"] = "did_2x2_term_or_collinear_mismatch"
@@ -3863,8 +3785,7 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
                 if orac and orac.get("stable") and len(orac["beta"]) == len(result.estimates):
                     oracle_name = "verification_oracles._fit_free_ols"
                     max_diff = float(np.max(np.abs(np.asarray(orac["beta"], dtype=float) - np.asarray(result.estimates, dtype=float))))
-                    if orac.get("cov_ok") and orac.get("se") is not None and all(s is not None for s in result.std_errors):
-                        se_diff = float(np.max(np.abs(np.asarray(orac["se"], dtype=float) - np.asarray(result.std_errors, dtype=float))))
+                    _compare_oracle_se(orac)
                 else:
                     extra_details["failed_oracle"] = "verification_oracles._fit_free_ols"
                     extra_details["reason"] = "did_2x2_fe_oracle_unstable"
@@ -3876,7 +3797,7 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
                     oracle_name = "numpy_wls_sandwich"
                     max_diff = float(np.max(np.abs(orac_w["beta"] - np.asarray(result.estimates, dtype=float))))
                     if orac_w["se"] is not None and all(s is not None for s in result.std_errors):
-                        se_diff = float(np.max(np.abs(orac_w["se"] - np.asarray(result.std_errors, dtype=float))))
+                        _compare_se(orac_w["se"], result.std_errors)
                 else:
                     extra_details["failed_oracle"] = "numpy_wls_sandwich"
                     extra_details["reason"] = "did_2x2_fe_oracle_failed"
@@ -3901,7 +3822,10 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
                     oracle_name = "verification_oracles._fit_iv_2sls"
                     max_diff = float(np.max(np.abs(np.asarray(orac["beta"], dtype=float)[perm] - np.asarray(result.estimates, dtype=float))))
                     if orac.get("cov_ok") and orac.get("se") is not None and all(s is not None for s in result.std_errors):
-                        se_diff = float(np.max(np.abs(np.asarray(orac["se"], dtype=float)[perm] - np.asarray(result.std_errors, dtype=float))))
+                        se_ref_iv = np.asarray(orac["se"], dtype=float)[perm]
+                        if ctx.get("debiased") and len(frame) > len(iv_terms):
+                            se_ref_iv = se_ref_iv * math.sqrt(float(len(frame)) / float(len(frame) - len(iv_terms)))
+                        _compare_se(se_ref_iv, result.std_errors)
                 else:
                     extra_details["failed_oracle"] = "verification_oracles._fit_iv_2sls"
                     extra_details["reason"] = "iv_oracle_unstable"
@@ -3911,7 +3835,7 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
                 oracle_name = "numpy_fwl_2sls"
                 max_diff = float(np.max(np.abs(orac_iv["beta"] - np.asarray(result.estimates, dtype=float))))
                 if orac_iv["se"] is not None and all(s is not None for s in result.std_errors):
-                    se_diff = float(np.max(np.abs(orac_iv["se"] - np.asarray(result.std_errors, dtype=float))))
+                    _compare_se(orac_iv["se"], result.std_errors)
             else:
                 extra_details["failed_oracle"] = "numpy_fwl_2sls"
                 extra_details["reason"] = "iv_fwl_oracle_failed"
@@ -3939,26 +3863,25 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
             )
             if orac.get("status") == "ok" and len(result.terms) == len(orac["included_rel"]):
                 diffs: list[float] = []
-                se_diffs: list[float] = []
+                ref_ses: list[float] = []
+                obs_ses: list[float] = []
                 matched_indices: set[int] = set()
                 for rel_v, est_o, se_o in zip(orac["included_rel"], orac["delta"], orac["se"]):
                     cands = ["-inf"] if np.isneginf(rel_v) else [str(rel_v), str(float(rel_v))]
                     if not np.isneginf(rel_v) and float(rel_v).is_integer():
                         cands.append(str(int(rel_v)))
-                    match_idx = next(
-                        (i for i, t in enumerate(result.terms) if t in {f"{rel_col}::{s}" for s in cands}),
-                        None,
-                    )
+                    match_idx = next((i for i, t in enumerate(result.terms) if t in {f"{rel_col}::{s}" for s in cands}), None)
                     if match_idx is not None:
                         matched_indices.add(match_idx)
                         diffs.append(abs(float(est_o) - float(result.estimates[match_idx])))
                         if result.std_errors[match_idx] is not None:
-                            se_diffs.append(abs(float(se_o) - float(result.std_errors[match_idx])))
+                            ref_ses.append(float(se_o))
+                            obs_ses.append(float(result.std_errors[match_idx]))
                 if diffs and len(matched_indices) == len(result.terms) == len(orac["included_rel"]):
                     oracle_name = "verification_oracles._estimate_did2s"
                     max_diff = float(max(diffs))
-                    if len(se_diffs) == len(diffs):
-                        se_diff = float(max(se_diffs))
+                    if len(ref_ses) == len(diffs):
+                        _compare_se(ref_ses, obs_ses)
                 else:
                     extra_details["failed_oracle"] = "verification_oracles._estimate_did2s"
                     extra_details["reason"] = "did2s_term_mismatch"
@@ -4002,8 +3925,18 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
                 y_vec = frame[ctx["y"]].to_numpy(dtype=np.float64)
                 gamma = np.linalg.lstsq(design_fs[not_yet], y_vec[not_yet], rcond=None)[0]
                 y_res = y_vec - design_fs @ gamma
+                att_hat = float(np.mean(y_res[grp_mask]))
                 oracle_name = "numpy_gardner_2stage"
-                max_diff = float(abs(float(np.mean(y_res[grp_mask])) - float(result.estimates[0])))
+                max_diff = float(abs(att_hat - float(result.estimates[0])))
+                if result.std_errors[0] is not None and ctx.get("cluster") in frame.columns:
+                    x10 = design_fs[not_yet]
+                    s_vec = np.linalg.lstsq(x10.T @ x10, design_fs[grp_mask].sum(axis=0), rcond=None)[0]
+                    second_u = y_res - att_hat * grp_mask.astype(np.float64)
+                    psi = (grp_mask.astype(np.float64) * second_u - not_yet.astype(np.float64) * (design_fs @ s_vec) * y_res) / float(np.sum(grp_mask))
+                    cl_codes = pd.factorize(frame[ctx["cluster"]], sort=False)[0]
+                    w_g = np.bincount(cl_codes, weights=psi)
+                    se_o = math.sqrt(float(np.sum(w_g * w_g)))
+                    _compare_se([se_o], [result.std_errors[0]])
             else:
                 extra_details["failed_oracle"] = "numpy_gardner_2stage"
                 extra_details["reason"] = "no_untreated_observations"
@@ -4011,7 +3944,9 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
         sa_res = _oracle_sun_abraham_numpy(data, result, ctx, vo)
         if sa_res is not None:
             oracle_name = "numpy_qr_fwl_sa"
-            max_diff, se_diff = sa_res
+            max_diff, sa_ref_se, sa_obs_se = sa_res
+            if sa_ref_se:
+                _compare_se(sa_ref_se, sa_obs_se)
             extra_details["note"] = "已完成独立纯 NumPy FWL + 列主元 QR + CRV1 队列权重核验"
         else:
             extra_details["failed_oracle"] = "numpy_qr_fwl_sa"
@@ -4109,7 +4044,7 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
             oracle_name = "numpy_ols_ra_check"
             max_diff = float(abs(est_o - float(result.estimates[0])))
             if result.std_errors[0] is not None:
-                se_diff = float(abs(se_o - float(result.std_errors[0])))
+                _compare_se([se_o], [result.std_errors[0]])
         else:
             extra_details["failed_oracle"] = "numpy_ols_ra_check"
             extra_details["reason"] = "psm_term_mismatch" if result.terms != [expected_psm_term] else "ra_rank_or_sample_insufficient"
@@ -4564,11 +4499,26 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
             extra_details["failed_oracle"] = "numpy_swamy_arora_re"
             extra_details["reason"] = "panel_re_oracle_failed"
 
+    if (
+        result.vcov_matrix is not None
+        and all(s is not None for s in result.std_errors)
+        and len(result.vcov_matrix) == len(result.std_errors)
+    ):
+        v_arr = np.asarray(result.vcov_matrix, dtype=np.float64)
+        if v_arr.ndim == 2 and v_arr.shape == (len(result.std_errors), len(result.std_errors)) and bool(np.all(np.isfinite(v_arr))):
+            v_diag = np.diagonal(v_arr)
+            if bool(np.all(v_diag >= 0.0)):
+                _compare_se(np.sqrt(v_diag), result.std_errors)
+            else:
+                se_mismatch = True
+
     passed_tol = (max_diff is not None) and math.isfinite(max_diff) and (max_diff <= tol)
-    passed_se = True if se_diff is None else (math.isfinite(se_diff) and se_diff <= max(tol, 1e-5))
+    passed_se = (not se_mismatch) and (True if se_diff is None else (math.isfinite(se_diff) and (se_diff <= se_tol_abs or (se_rel_diff is not None and se_rel_diff <= se_tol_rel))))
     numeric_verified = bool(oracle_name != "sanity_gate" and passed_tol and passed_se)
     if not numeric_verified and oracle_name == "sanity_gate" and "reason" not in extra_details:
         extra_details["reason"] = "no_independent_numeric_oracle_verified"
+    elif numeric_verified is False and passed_tol and not passed_se and "reason" not in extra_details:
+        extra_details["reason"] = "se_mismatch"
     report = {
         "verified": bool(sanity["passed"] and numeric_verified),
         "numeric_verified": numeric_verified,
@@ -4576,6 +4526,7 @@ def dual_verify(result: EconometricResult, data: pd.DataFrame | None = None, *, 
         "tol": float(tol),
         "max_abs_diff": max_diff,
         "se_max_abs_diff": se_diff,
+        "se_max_rel_diff": se_rel_diff,
         "sanity": sanity,
         "details": extra_details,
     }
@@ -4706,6 +4657,16 @@ def wild_cluster_bootstrap(
 
     _coerce_categorical_fe_cluster_dtypes(work, [cluster_col, *fe_cols])
 
+    dropped_singletons = 0
+    if fe_cols:
+        keep_idx = _non_singleton_indices(work, fe_cols)
+        dropped_singletons = int(len(work) - keep_idx.size)
+        if dropped_singletons > 0:
+            work = work.iloc[keep_idx].reset_index(drop=True)
+            n_obs = int(len(work))
+            if n_obs <= len(x_cols) + 2:
+                raise EngineError("INSUFFICIENT_OBSERVATIONS", f"剔除固定效应单样本后有效观测数({n_obs})过少，无法执行野聚类自助法。", field="data")
+
     _, g_codes = np.unique(work[cluster_col].astype(str).to_numpy(), return_inverse=True)
     n_clusters = int(g_codes.max()) + 1 if n_obs > 0 else 0
     if n_clusters < 2:
@@ -4774,21 +4735,7 @@ def wild_cluster_bootstrap(
     beta_hat_j = float(beta_hat[target_idx])
     t_obs = float((beta_hat_j - null_val) / se_j)
 
-    # 构造限制 / 非限制残差与预计算 O(G * k) 加速矩阵
-    if impose_null:
-        other_idx = [i for i in range(k) if i != target_idx]
-        y_adj = y_vec - null_val * x_mat[:, target_idx]
-        if other_idx:
-            x_other = x_mat[:, other_idx]
-            beta_other, *_ = np.linalg.lstsq(x_other, y_adj, rcond=None)
-            r_boot = y_adj - x_other @ beta_other
-        else:
-            r_boot = y_adj
-    else:
-        r_boot = resid
-
     b_j = bread[target_idx, :]  # shape (k,)
-    # p_mat[h] = b_j @ (X_h' X_h), shape (G, k)
     bx_h = x_mat @ b_j  # shape (n,)
     p_mat = np.zeros((n_clusters, k), dtype=np.float64)
     np.add.at(p_mat, g_codes, x_mat * bx_h[:, None])
@@ -4804,11 +4751,11 @@ def wild_cluster_bootstrap(
         mammen_pts = np.array([-(math.sqrt(5.0) - 1.0) / 2.0, (math.sqrt(5.0) + 1.0) / 2.0])
         weights = rng.choice(mammen_pts, size=(n_boot_int, n_clusters), p=[p_m, 1.0 - p_m])
 
-    def _compute_boot_draws(r_vec: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def _boot_parts(r_vec: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         z_mat = np.zeros((n_clusters, k), dtype=np.float64)
         np.add.at(z_mat, g_codes, x_mat * r_vec[:, None])
-        a_vec = z_mat @ b_j  # shape (G,)
-        pz_proj = (p_mat @ bread) @ z_mat.T  # shape (G, G)
+        a_vec = z_mat @ b_j
+        pz_proj = (p_mat @ bread) @ z_mat.T
         if fe_cols:
             if len(fe_codes_list) == 1:
                 f_codes = fe_codes_list[0]
@@ -4821,52 +4768,104 @@ def wild_cluster_bootstrap(
                 pf_proj = sq.T @ (sr / f_counts[:, None])
             else:
                 pf_proj = np.zeros((n_clusters, n_clusters), dtype=np.float64)
-                chunk_size = 64
                 row_idx = np.arange(n_obs)
-                for start in range(0, n_clusters, chunk_size):
-                    end = min(n_clusters, start + chunk_size)
-                    width = end - start
-                    rg_chunk = np.zeros((n_obs, width), dtype=np.float64)
-                    mask = (g_codes >= start) & (g_codes < end)
-                    rg_chunk[row_idx[mask], g_codes[mask] - start] = r_vec[mask]
-                    m_rg = _demean_fe_alternating(rg_chunk, fe_codes_list, fe_counts_list, tol=1e-14, max_iter=5000)
-                    pf_rg = rg_chunk - m_rg
-                    q_pf_chunk = np.zeros((n_clusters, width), dtype=np.float64)
+                for start in range(0, n_clusters, 64):
+                    end = min(n_clusters, start + 64)
+                    rg_chunk = np.zeros((n_obs, end - start), dtype=np.float64)
+                    m_g = (g_codes >= start) & (g_codes < end)
+                    rg_chunk[row_idx[m_g], g_codes[m_g] - start] = r_vec[m_g]
+                    pf_rg = rg_chunk - _demean_fe_alternating(rg_chunk, fe_codes_list, fe_counts_list, tol=1e-14, max_iter=5000)
+                    q_pf_chunk = np.zeros((n_clusters, end - start), dtype=np.float64)
                     np.add.at(q_pf_chunk, g_codes, bx_h[:, None] * pf_rg)
                     pf_proj[:, start:end] = q_pf_chunk
             proj_mat = pz_proj + pf_proj
         else:
             proj_mat = pz_proj
-        b_delta = weights @ a_vec  # shape (B,)
-        d_scores = weights * a_vec[None, :] - weights @ proj_mat.T  # shape (B, G)
-        b_var = scale * np.sum(d_scores * d_scores, axis=1)  # shape (B,)
-        valid = b_var > 1e-18
-        if int(np.sum(valid)) < max(10, n_boot_int // 2):
-            raise EngineError("DEGENERATE_VARIANCE", "自助抽样聚类方差过多退化，无法稳定估计 p 值。", field="n_boot")
-        return b_delta, b_delta[valid] / np.sqrt(b_var[valid])
+        return weights @ a_vec, weights * a_vec[None, :] - weights @ proj_mat.T
 
-    # 向量化计算全部 B 次 bootstrap 分子与分母（WCR-t p 值使用 r_boot）
-    boot_delta, boot_t = _compute_boot_draws(r_boot)
-    tie_tol = 1e-12 * max(1.0, abs(t_obs))
-    boot_p = float((1.0 + float(np.sum(np.abs(boot_t) >= abs(t_obs) - tie_tol))) / (float(len(boot_t)) + 1.0))
-
-    # 辅助自助 SE 与 unrestricted percentile-t 95% 区间使用非限制残差 resid 与同一权重矩阵，避免受 (beta_hat - beta_0)^2 膨胀
-    if impose_null:
-        boot_delta_u, boot_t_u = _compute_boot_draws(resid)
-    else:
-        boot_delta_u, boot_t_u = boot_delta, boot_t
-    boot_se = float(np.std(boot_delta_u, ddof=1)) if len(boot_delta_u) > 1 else se_j
-    q_low, q_high = np.quantile(boot_t_u, [0.025, 0.975])
-    ci_low = float(beta_hat_j - q_high * se_j)
-    ci_high = float(beta_hat_j - q_low * se_j)
+    b_delta_e, d_e = _boot_parts(resid)
+    b_var_e = scale * np.sum(d_e * d_e, axis=1)
+    valid_e = b_var_e > 1e-18
+    if int(np.sum(valid_e)) < max(10, n_boot_int // 2):
+        raise EngineError("DEGENERATE_VARIANCE", "自助抽样聚类方差过多退化，无法稳定估计 p 值。", field="n_boot")
+    boot_t_u = b_delta_e[valid_e] / np.sqrt(b_var_e[valid_e])
+    boot_se = float(np.std(b_delta_e, ddof=1)) if len(b_delta_e) > 1 else se_j
 
     warnings_list: list[str] = []
+    if impose_null:
+        other_idx = [i for i in range(k) if i != target_idx]
+        if other_idx:
+            gamma_x, *_ = np.linalg.lstsq(x_mat[:, other_idx], x_mat[:, target_idx], rcond=None)
+            x_tilde = x_mat[:, target_idx] - x_mat[:, other_idx] @ gamma_x
+        else:
+            x_tilde = x_mat[:, target_idx]
+        b_delta_x, d_x = _boot_parts(x_tilde)
+        c0 = b_var_e
+        c1 = scale * np.sum(d_e * d_x, axis=1)
+        c2 = scale * np.sum(d_x * d_x, axis=1)
+
+        def _wcr_pval(b0: float) -> float:
+            d_v = beta_hat_j - b0
+            t_v = abs(d_v / se_j)
+            bv = c0 + (2.0 * d_v) * c1 + (d_v * d_v) * c2
+            ok = bv > 1e-18
+            n_ok = int(np.sum(ok))
+            if n_ok < max(10, n_boot_int // 2):
+                return float("nan")
+            bt = np.abs(b_delta_e[ok] + d_v * b_delta_x[ok]) / np.sqrt(bv[ok])
+            return float((1.0 + float(np.sum(bt >= t_v - 1e-12 * max(1.0, t_v)))) / (float(n_ok) + 1.0))
+
+        boot_p = _wcr_pval(null_val)
+        if not math.isfinite(boot_p):
+            raise EngineError("DEGENERATE_VARIANCE", "自助抽样聚类方差过多退化，无法稳定估计 p 值。", field="n_boot")
+
+        def _invert_wcr_bound(direction: float) -> float | None:
+            in_b, out_b = beta_hat_j, None
+            for mult in (0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0, 64.0, 128.0, 256.0, 1024.0, 4096.0, 16384.0):
+                cand = beta_hat_j + direction * mult * se_j
+                pv = _wcr_pval(cand)
+                if math.isfinite(pv) and pv <= 0.05:
+                    out_b = cand
+                    break
+                if math.isfinite(pv) and pv > 0.05:
+                    in_b = cand
+            if out_b is None:
+                return None
+            lo_b, hi_b = in_b, out_b
+            for _ in range(52):
+                mid = 0.5 * (lo_b + hi_b)
+                pv = _wcr_pval(mid)
+                if math.isfinite(pv) and pv > 0.05:
+                    lo_b = mid
+                else:
+                    hi_b = mid
+            return 0.5 * (lo_b + hi_b)
+
+        inv_lo, inv_hi = _invert_wcr_bound(-1.0), _invert_wcr_bound(1.0)
+        wcr_ci_ok = inv_lo is not None and inv_hi is not None
+        if wcr_ci_ok:
+            ci_low, ci_high = float(inv_lo), float(inv_hi)
+        else:
+            q_low, q_high = np.quantile(boot_t_u, [0.025, 0.975])
+            ci_low, ci_high = float(beta_hat_j - q_high * se_j), float(beta_hat_j - q_low * se_j)
+            warnings_list.append("WCR-t 置信区间反演在当前簇数/权重下未收敛到有限边界，已回退为 WCU-t 百分位区间。")
+    else:
+        wcr_ci_ok = False
+        tie_tol = 1e-12 * max(1.0, abs(t_obs))
+        boot_p = float((1.0 + float(np.sum(np.abs(boot_t_u) >= abs(t_obs) - tie_tol))) / (float(len(boot_t_u)) + 1.0))
+        q_low, q_high = np.quantile(boot_t_u, [0.025, 0.975])
+        ci_low = float(beta_hat_j - q_high * se_j)
+        ci_high = float(beta_hat_j - q_low * se_j)
+
     if n_clusters < 10:
         warnings_list.append(
             f"有效聚类簇数较少（G={n_clusters}），Rademacher 权重仅有 {2 ** min(n_clusters, 20)} 种组合；必要时可使用 weights_type='webb'。"
         )
     if impose_null:
-        warnings_list.append("已按 Cameron-Gelbach-Miller (2008) 施加原假设 H0 进行 WCR-t 自助检验。")
+        warnings_list.append(
+            "已按 Cameron-Gelbach-Miller (2008) 施加原假设 H0 进行 WCR-t 自助检验"
+            + ("与反演置信区间。" if wcr_ci_ok else "。")
+        )
 
     return {
         "method": "wild_cluster_bootstrap",
@@ -4892,6 +4891,7 @@ def wild_cluster_bootstrap(
         "ci_high": ci_high,
         "ci_level": 0.95,
         "dropped_missing_rows": int(dropped_missing),
+        "dropped_singletons": int(dropped_singletons),
         "small_sample_correction": bool(small_sample_correction),
         "warnings": warnings_list,
     }

@@ -56,6 +56,7 @@ export function ReportLinks({ workspaceId, report, delivery, summaryLabel, child
     ...(name === figure ? { imageWidth: 1000 } : {}) })
   const primaryTable = (["table.docx", "table.xlsx", "table.md", "table.tex", "table.csv"] as ReportFileName[]).find(p => report.files.some(f => f.path === p))
   const hasRepro = delivery?.id === report.deliveryId && canDownloadReproductionBundle(delivery)
+  const hasSampleFlow = Boolean(delivery?.files?.some(f => /(?:^|\/)sample_flow\.json$/i.test(f.path)))
   return <div className="min-w-0 space-y-2 text-xs">
     {report.files.some(f => f.path === figure) ? <button type="button" aria-label={`放大${figureLabel}图`} onClick={() => open(figure)} className="block w-full overflow-hidden rounded-lg border border-line bg-white">
       <img src={api.reportFileUrl(workspaceId, report.id, figure, true)} alt={figureLabel} className="h-auto w-full" />
@@ -80,6 +81,10 @@ export function ReportLinks({ workspaceId, report, delivery, summaryLabel, child
         <div className="flex flex-wrap gap-1.5">
           {report.files.filter(f => FORMATS[f.path]).map(f => <a key={f.path} href={api.reportFileUrl(workspaceId, report.id, f.path)} download className="inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 hover:bg-hover"><Download size={12} />{FORMATS[f.path]}</a>)}
           {delivery ? <a href={api.stataDoUrl(workspaceId, delivery.id)} download title="随附参考脚本，未在 Stata 中运行" className="inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 hover:bg-hover"><Download size={12} />Stata (.do)</a> : null}
+          {delivery && hasSampleFlow ? <>
+            <a href={api.appendixA1Url(workspaceId, delivery.id, "docx", report.options.preset)} download className="inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 hover:bg-hover"><Download size={12} />附录表 A1（Word）</a>
+            <a href={api.appendixA1Url(workspaceId, delivery.id, "tex", report.options.preset)} download className="inline-flex items-center gap-1 rounded border border-line bg-card px-2 py-1 hover:bg-hover"><Download size={12} />A1（LaTeX）</a>
+          </> : null}
           {report.files.some(f => f.path === "report.md") ? <button type="button" onClick={() => open("report.md")} className="rounded border border-line bg-card px-2 py-1 hover:bg-hover">预览报告</button> : null}
           {hasRepro ? <a href={api.reportBundleUrl(workspaceId, report.id)} download className="rounded border border-line bg-card px-2 py-1 hover:bg-hover">下载表图包</a> : null}
         </div>

@@ -167,19 +167,26 @@ test("真实CodexRpc在init未响应时被stopAndWait/closeProbeAndWait终止，
     expect(Date.now() - t2).toBeLessThan(1000)
     expect(exited(rpcs[1]!)).toBe(true); noResearch(w2)
 
-    // 3) GET /events fire-and-forget void w.ensure() does not emit unhandledRejection when stopped mid-init
+    // 3) GET /events lazy-starts only when worker hasActive(); fire-and-forget void w.ensure() does not emit unhandledRejection when stopped mid-init
     const { startGateway } = await import("../src/http")
     const g = startGateway({ port: 0 })
     try {
       const base = `http://127.0.0.1:${g.server.port}`
       const headers = { origin: base, cookie: `ks_session=${g.session}`, "content-type": "application/json" }
       const wsId = (await (await fetch(`${base}/api/workspaces`, { method: "POST", headers, body: JSON.stringify({ name: "sse-init" }) })).json()).id as string
+      const idleCtrl = new AbortController()
+      const idleRes = await fetch(`${base}/api/workspaces/${wsId}/events`, { headers, signal: idleCtrl.signal })
+      expect(idleRes.status).toBe(200)
+      const gwWorker = g.workers.get(wsId)!
+      expect(gwWorker.isRunning()).toBe(false)
+      idleCtrl.abort()
+
+      ;(gwWorker as any).active.set("synthetic-active-thread", "pending")
       let entered3 = new Promise<void>(r => { writeHooked = r })
       const ctrl = new AbortController()
       const sseRes = await fetch(`${base}/api/workspaces/${wsId}/events`, { headers, signal: ctrl.signal })
       expect(sseRes.status).toBe(200)
       await entered3
-      const gwWorker = g.workers.get(wsId)!
       await gwWorker.stopAndWait()
       ctrl.abort()
     } finally {

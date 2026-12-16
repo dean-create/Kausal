@@ -1309,10 +1309,12 @@ test("run-l3-mc 透传已确认主规格中的 clusterColumns / fixedEffects，�
     ...overrides,
   })
 
-  // 1) 从冻结账本主规格提取
+  // 1) 从冻结账本主规格提取（含非截距核心自变量 targetTerm / targetTerms）
   expect(extractMonteCarloSpecHints(w, baseDelivery({}))).toEqual({
     clusterColumns: ["firm_id"],
     fixedEffects: ["firm_id", "year"],
+    targetTerm: "x",
+    targetTerms: ["x"],
   })
 
   // 2) 冻结 decisions 缺失时回退读取工作区当前主规格
@@ -1332,9 +1334,11 @@ test("run-l3-mc 透传已确认主规格中的 clusterColumns / fixedEffects，�
   ).toEqual({
     clusterColumns: ["firm_id"],
     fixedEffects: ["firm_id", "year"],
+    targetTerm: "x",
+    targetTerms: ["x"],
   })
 
-  // 3) 空聚类/空固定效应时省略两字段，保持向后兼容
+  // 3) 空聚类/空固定效应时省略聚类与固定效应字段，且截距项不作为 targetTerm 透传
   const tidEmpty = randomUUID()
   confirmMainSpec(
     w,
@@ -1351,7 +1355,27 @@ test("run-l3-mc 透传已确认主规格中的 clusterColumns / fixedEffects，�
       identification: "OLS",
     }),
   )
-  expect(extractMonteCarloSpecHints(w, baseDelivery({ threadId: tidEmpty, ledger: undefined }))).toEqual({})
+  expect(extractMonteCarloSpecHints(w, baseDelivery({ threadId: tidEmpty, ledger: undefined }))).toEqual({
+    targetTerm: "x",
+    targetTerms: ["x"],
+  })
+  const tidOnlyIntercept = randomUUID()
+  confirmMainSpec(
+    w,
+    tidOnlyIntercept,
+    "turn-icpt",
+    parseMainSpec({
+      dependent: "y",
+      explanatory: ["Intercept"],
+      controls: [],
+      sample: "N=20",
+      fixedEffects: [],
+      clusterBy: [],
+      inference: "HC1",
+      identification: "OLS",
+    }),
+  )
+  expect(extractMonteCarloSpecHints(w, baseDelivery({ threadId: tidOnlyIntercept, ledger: undefined }))).toEqual({})
 
   // 4) HTTP POST /monte-carlo 端到端验证 request.json 确实写入 clusterColumns/clusterBy/fixedEffects
   const panelDid = randomUUID()
@@ -1411,6 +1435,8 @@ test("run-l3-mc 透传已确认主规格中的 clusterColumns / fixedEffects，�
       clusterColumns: ["firm_id"],
       clusterBy: ["firm_id"],
       fixedEffects: ["firm_id", "year"],
+      targetTerm: "x",
+      targetTerms: ["x"],
       reps: 50,
     })
 
@@ -1423,6 +1449,7 @@ test("run-l3-mc 透传已确认主规格中的 clusterColumns / fixedEffects，�
     expect(capturedRequests[1]).not.toHaveProperty("clusterColumns")
     expect(capturedRequests[1]).not.toHaveProperty("clusterBy")
     expect(capturedRequests[1]).not.toHaveProperty("fixedEffects")
+    expect(capturedRequests[1]).toMatchObject({ targetTerm: "x", targetTerms: ["x"] })
   } finally {
     wk.ensure = origEnsure
     wk.execInRepro = origExecInRepro

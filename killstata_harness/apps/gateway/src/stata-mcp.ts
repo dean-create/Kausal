@@ -1,4 +1,7 @@
 // 内置 Stata MCP 管理：复用 builtin-mcp-base，提供本机 Stata 探测、配置持久化、Codex config.toml 渲染与轻量路由指引。
+import { statSync } from "node:fs"
+import { homedir } from "node:os"
+import path from "node:path"
 import type {
   BuiltinStataBackend,
   BuiltinStataMcpUpdateRequest,
@@ -6,7 +9,7 @@ import type {
   BuiltinStataProbeResult,
   McpApprovalMode,
 } from "../../../packages/contract/src"
-import { createBuiltinMcpManager } from "./lib/builtin-mcp-base"
+import { cleanHostEnvValue, createBuiltinMcpManager } from "./lib/builtin-mcp-base"
 import type { McpRuntimeStatus } from "./mcp-registry"
 import type { WorkspacePaths } from "./workspaces"
 
@@ -69,6 +72,34 @@ function normalizeStataProbe(raw: unknown, checkedAt: number): BuiltinStataProbe
   }
 }
 
+function resolveHostStataEnv(): Record<string, string> {
+  const out: Record<string, string> = { STATA_CODE_COMMAND_POLICY: "enforce" }
+  const homeDir = cleanHostEnvValue(process.env.HOME) || homedir()
+  const plusCandidates = homeDir
+    ? [
+        path.join(homeDir, "ado", "plus"),
+        ...(process.platform === "darwin" ? [path.join(homeDir, "Library", "Application Support", "Stata", "ado", "plus")] : []),
+      ]
+    : []
+  const existingPlus = plusCandidates.filter((dir, i, arr) => {
+    if (arr.indexOf(dir) !== i) return false
+    try { return statSync(dir).isDirectory() } catch { return false }
+  })
+  const hostSAdo = cleanHostEnvValue(process.env.S_ADO)
+  if (hostSAdo) {
+    const parts = hostSAdo.split(";").filter(Boolean)
+    for (const dir of existingPlus) {
+      if (!parts.includes(dir)) parts.push(dir)
+    }
+    out.S_ADO = parts.join(";")
+  } else if (existingPlus.length > 0) {
+    out.S_ADO = ["BASE", "SITE", ".", "PERSONAL", "PLUS", ...existingPlus, "OLDPLACE"].join(";")
+  }
+  const hostStataPath = cleanHostEnvValue(process.env.STATAPATH)
+  if (hostStataPath) out.STATAPATH = hostStataPath
+  return out
+}
+
 const stataMcp = createBuiltinMcpManager<typeof BUILTIN_STATA_MCP_ID, BuiltinStataProbeResult, "customStataPath">({
   id: BUILTIN_STATA_MCP_ID,
   label: "Stata",
@@ -78,7 +109,7 @@ const stataMcp = createBuiltinMcpManager<typeof BUILTIN_STATA_MCP_ID, BuiltinSta
   probeModule: "killstata_econometrics_engine.stata_bridge",
   probePathFlag: "--stata-path",
   serverModule: "killstata_econometrics_engine.stata_mcp_server",
-  extraEnv: { STATA_CODE_COMMAND_POLICY: "enforce" },
+  extraEnv: resolveHostStataEnv,
   unavailableProbe: unavailableStataProbe,
   normalizeProbe: normalizeStataProbe,
   routingLines: [

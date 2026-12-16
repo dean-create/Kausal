@@ -75,10 +75,50 @@ export function buildParameterOverrides(
 
 const SIGNAL_LABELS: Record<string, string> = {
   "trait:staggered_treatment": "多期交错处理 · 自动附加 TWFE 负权重与异质性稳健估计量核验",
+  "data_profile:staggered_treatment": "多期交错处理 · 自动附加 TWFE 负权重与异质性稳健估计量核验",
   "trait:few_clusters": "少聚类簇数 (G < 30) · 自动附加 Wild Cluster Bootstrap 核验",
+  "data_profile:few_clusters": "少聚类簇数 (G < 30) · 自动附加 Wild Cluster Bootstrap 核验",
+  "data_profile:few_clusters_or_panel": "面板少聚类特征 · 自动附加 Wild Cluster Bootstrap 核验",
   "trait:binary_dependent": "二元因变量 · 自动附加 AME 平均边际效应核验",
+  "data_profile:binary_dependent": "二元因变量 · 自动附加 AME 平均边际效应核验",
   "trait:zero_inflated_dependent": "零膨胀 / 左截断非负因变量 · 自动附加 PPML 适用性核验",
+  "data_profile:zero_inflated_dependent": "零膨胀 / 左截断非负因变量 · 自动附加 PPML 适用性核验",
+  "data_profile:binary_or_zero_inflated_y": "二元或零膨胀因变量 · 自动附加边际效应 / PPML 适用性核验",
   "trait:collinear_pairs": "高共线特征 · 拟合前自动拦截并提示剔除基准项",
+  "data_profile:collinearity": "高共线特征 · 拟合前自动拦截并提示剔除基准项",
+  "data_profile:collinear_pairs": "高共线特征 · 拟合前自动拦截并提示剔除基准项",
+}
+
+const PRE_SPEC_SUPPRESSED_SIGNALS = new Set([
+  "trait:binary_dependent",
+  "data_profile:binary_dependent",
+  "trait:zero_inflated_dependent",
+  "data_profile:zero_inflated_dependent",
+  "data_profile:binary_or_zero_inflated_y",
+  "trait:collinear_pairs",
+  "data_profile:collinearity",
+  "data_profile:collinear_pairs",
+])
+
+const INTERNAL_SIGNAL_PREFIX_RE = /^(?:data_profile|trait|spec|delivery|workflowStage|contextStage):/i
+
+/** 将后端触发信号映射为自然中文短标签，去重并隐藏未确认主规格前的过激模型假设告警，绝不裸露内部码。 */
+export function formatHarnessSignals(
+  rawSignals: readonly string[] | undefined,
+  contextStage?: DynamicHarnessContextStage,
+): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  const preSpec = contextStage === "exploration_cleaning"
+  for (const sig of rawSignals ?? []) {
+    if (preSpec && PRE_SPEC_SUPPRESSED_SIGNALS.has(sig)) continue
+    const mapped = SIGNAL_LABELS[sig] ?? (INTERNAL_SIGNAL_PREFIX_RE.test(sig) ? "" : tidyPaths(sig))
+    if (mapped && !seen.has(mapped)) {
+      seen.add(mapped)
+      out.push(mapped)
+    }
+  }
+  return out
 }
 
 const METHOD_SKILL_LABELS: Record<string, string> = {
@@ -97,11 +137,13 @@ export function DynamicHarnessCard({
   threadId,
   deliveries,
   snapshot: snapshotProp,
+  hideValidators = false,
 }: {
   workspaceId?: string
   threadId?: string
   deliveries: Delivery[]
   snapshot?: DynamicHarnessSnapshot | null
+  hideValidators?: boolean
 }) {
   const demo = isDemoReadOnly()
   const storeSnapshot = useStore((s) => s?.dynamicHarness)
@@ -179,14 +221,14 @@ export function DynamicHarnessCard({
 
   if (!snapshot) return null
 
-  const validators = visiblePendingValidators(snapshot.pendingValidators ?? [])
-  const signals = snapshot.triggeredSignals ?? []
+  const validators = hideValidators ? [] : visiblePendingValidators(snapshot.pendingValidators ?? [])
+  const signals = formatHarnessSignals(snapshot.triggeredSignals, snapshot.contextStage)
   const matchedMethods = Array.from(
     new Set((snapshot.skills ?? []).map((s) => METHOD_SKILL_LABELS[s]).filter((v): v is string => Boolean(v))),
   )
   if (
     snapshotProp === undefined
-    && !threadId
+    && (!threadId || hideValidators)
     && matchedMethods.length === 0
     && signals.length === 0
     && validators.length === 0
@@ -308,9 +350,9 @@ export function DynamicHarnessCard({
             <span>自动识别的数据特征检验</span>
           </p>
           <ul className="space-y-1 text-[11.5px] text-ink">
-            {signals.map((sig) => (
-              <li key={sig} className="break-words">
-                · {SIGNAL_LABELS[sig] ?? sig}
+            {signals.map((label) => (
+              <li key={label} className="break-words">
+                · {label}
               </li>
             ))}
           </ul>

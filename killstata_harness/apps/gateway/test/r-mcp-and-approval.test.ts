@@ -224,7 +224,7 @@ describe("approval-policy & r-mcp", () => {
     }
   })
 
-  test("workspace_auto promotes builtin Stata & R default_tools_approval_mode from writes to approve while respecting prompt", () => {
+  test("workspace_auto never silently downgrades builtin Stata & R writes approvalMode to approve", () => {
     const opts = { dataDir }
     const w = makeFakeWorkspace(path.join(tmp, "ws-toml"))
     updateBuiltinStataConfig({ enabled: true, approvalMode: "writes" }, { ...opts, probeFn: okStataProbe })
@@ -234,11 +234,12 @@ describe("approval-policy & r-mcp", () => {
     expect(renderBuiltinStataMcpToml(w, null, opts)).toContain('default_tools_approval_mode = "writes"')
     expect(renderBuiltinRMcpToml(w, null, opts)).toContain('default_tools_approval_mode = "writes"')
 
+    // 无沙箱宿主进程 MCP（r_run/stata_run）在 workspace_auto 下仍保持 writes 需人工审批
     saveDefaultApprovalPolicy("workspace_auto", opts)
-    expect(renderBuiltinStataMcpToml(w, null, opts)).toContain('default_tools_approval_mode = "approve"')
-    expect(renderBuiltinRMcpToml(w, null, opts)).toContain('default_tools_approval_mode = "approve"')
+    expect(renderBuiltinStataMcpToml(w, null, opts)).toContain('default_tools_approval_mode = "writes"')
+    expect(renderBuiltinRMcpToml(w, null, opts)).toContain('default_tools_approval_mode = "writes"')
 
-    // Explicit "prompt" is ALWAYS respected even in workspace_auto
+    // Explicit "prompt" or "approve" is ALWAYS respected
     updateBuiltinStataConfig({ approvalMode: "prompt" }, { ...opts, probeFn: okStataProbe })
     updateBuiltinRConfig({ approvalMode: "prompt" }, { ...opts, probeFn: () => okRProbe() })
     expect(renderBuiltinStataMcpToml(w, null, opts)).toContain('default_tools_approval_mode = "prompt"')

@@ -19,6 +19,8 @@ export class CodexRpc {
   private droppingOversizedLine = false
   private waiters = new Map<number, { resolve: (m: any) => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> }>()
   private closed = false
+  private terminated = false
+  private exitNotified = false
   private serverVersionValue: string | null = null
   get serverVersion(): string | null { return this.serverVersionValue ?? null }
   onNotification?: (m: any) => void
@@ -34,25 +36,39 @@ export class CodexRpc {
         stdio: ["pipe", "pipe", "inherit"], cwd })
     this.child.on("exit", (code) => {
       this.closed = true
+      this.terminated = true
       this.rejectWaiters(new Error(`codex exited (${code ?? "signal"})`))
-      this.onExit?.(code)
+      this.notifyExit(code)
     })
     this.child.on("error", (err) => {
-      this.closed = true
-      this.rejectWaiters(err instanceof Error ? err : new Error(String(err)))
+      const error = err instanceof Error ? err : new Error(String(err))
+      this.terminated = true
+      this.handleTransportError("child_error", error)
     })
     this.child.stdin?.on("error", (err) => {
-      this.closed = true
       const error = err instanceof Error ? err : new Error(String(err))
-      this.recordDiagnostic("stdin_error", error.message)
-      this.rejectWaiters(error)
+      this.handleTransportError("stdin_error", error)
     })
-    this.child.stdout!.on("data", (x: Buffer | string) => {
+    this.child.stdout?.on("data", (x: Buffer | string) => {
       this.appendStdout(typeof x === "string" ? x : this.decoder.write(x))
     })
-    this.child.stdout!.on("end", () => {
+    this.child.stdout?.on("end", () => {
       this.appendStdout(this.decoder.end())
     })
+  }
+  private notifyExit(code: number | null) {
+    if (this.exitNotified) return
+    this.exitNotified = true
+    this.onExit?.(code)
+  }
+  private handleTransportError(kind: string, error: Error) {
+    this.closed = true
+    this.recordDiagnostic(kind, error.message)
+    this.rejectWaiters(error)
+    if (!this.terminated) {
+      try { this.child.kill("SIGTERM") } catch {}
+    }
+    this.notifyExit(null)
   }
   private recordDiagnostic(kind: string, message: string, sample?: string) {
     this.recordBounded(this.notes, {
@@ -137,28 +153,22 @@ export class CodexRpc {
     }
     return new Promise<any>((resolve, reject) => {
       const n = ++this.id
+      const payload = JSON.stringify({ id: n, method, params }) + "\n"
       const timer = setTimeout(() => {
         this.waiters.delete(n)
         reject(new Error("timeout " + method))
       }, timeoutMs)
       this.waiters.set(n, { resolve, reject, timer })
       try {
-        this.child.stdin!.write(JSON.stringify({ id: n, method, params }) + "\n", (err) => {
+        this.child.stdin!.write(payload, (err) => {
           if (err) {
-            this.closed = true
-            const w = this.waiters.get(n)
-            if (w) {
-              this.waiters.delete(n)
-              clearTimeout(w.timer)
-              w.reject(err instanceof Error ? err : new Error(String(err)))
-            }
+            const error = err instanceof Error ? err : new Error(String(err))
+            this.handleTransportError("stdin_write_error", error)
           }
         })
       } catch (error) {
-        this.closed = true
-        this.waiters.delete(n)
-        clearTimeout(timer)
-        reject(error instanceof Error ? error : new Error(String(error)))
+        const err = error instanceof Error ? error : new Error(String(error))
+        this.handleTransportError("stdin_write_error", err)
       }
     })
   }
@@ -172,18 +182,25 @@ export class CodexRpc {
     return m.result
   }
   respond(id: number | string, result: unknown) {
-    if (!this.isStdinWritable()) return
+    if (!this.isStdinWritable()) {
+      throw new Error("codex rpc closed: respond")
+    }
+    const payload = JSON.stringify({ id, result }) + "\n"
+    let syncErr: Error | undefined
     try {
-      this.child.stdin!.write(JSON.stringify({ id, result }) + "\n", (err) => {
+      this.child.stdin!.write(payload, (err) => {
         if (err) {
-          this.closed = true
-          this.recordDiagnostic("stdin_write_error", err.message)
+          const error = err instanceof Error ? err : new Error(String(err))
+          syncErr = error
+          this.handleTransportError("stdin_write_error", error)
         }
       })
     } catch (err) {
-      this.closed = true
-      this.recordDiagnostic("stdin_write_error", err instanceof Error ? err.message : String(err))
+      const error = err instanceof Error ? err : new Error(String(err))
+      this.handleTransportError("stdin_write_error", error)
+      throw error
     }
+    if (syncErr) throw syncErr
   }
   async init() {
     if (!this.isStdinWritable()) {
@@ -215,16 +232,31 @@ export class CodexRpc {
   close() {
     this.closed = true
     this.rejectWaiters(new Error("codex rpc closed"))
-    this.child.kill("SIGTERM")
+    try { this.child.kill("SIGTERM") } catch {}
   }
   /** 终止并等待进程真正退出；超时后强制结束。删除目录之前必须等它，否则退出中的进程会把目录重新建出来。 */
   async closeAndWait(timeoutMs = 5000) {
     this.closed = true
     this.rejectWaiters(new Error("codex rpc closed"))
-    if (this.child.exitCode !== null || this.child.signalCode !== null) return
-    const exited = new Promise<void>((r) => this.child.once("exit", () => r()))
-    this.child.kill("SIGTERM")
-    const timer = setTimeout(() => this.child.kill("SIGKILL"), timeoutMs)
-    await exited; clearTimeout(timer)
+    if (this.terminated || this.child.exitCode !== null || this.child.signalCode !== null) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        if (timer !== undefined) { clearTimeout(timer); timer = undefined }
+        this.child.off("exit", done)
+        this.child.off("error", done)
+        resolve()
+      }
+      this.child.once("exit", done)
+      this.child.once("error", done)
+      timer = setTimeout(() => {
+        try { this.child.kill("SIGKILL") } catch {}
+      }, timeoutMs)
+      try {
+        this.child.kill("SIGTERM")
+      } catch {
+        done()
+      }
+    })
   }
 }

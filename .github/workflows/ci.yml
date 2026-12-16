@@ -54,9 +54,9 @@ jobs:
           bun --no-env-file scripts/lint-ts.ts
           bun --no-env-file scripts/lint-py.ts engine
 
-      - name: Typecheck release targets
+      - name: Typecheck (full workspace + release + web)
         working-directory: killstata_harness
-        run: bun --no-env-file run typecheck:release
+        run: bun --no-env-file run typecheck
 
       - name: Architecture guards (10 deterministic checks)
         working-directory: killstata_harness
@@ -72,39 +72,64 @@ jobs:
 
       - name: Run TS unit & property-based tests (public self-contained suite)
         working-directory: killstata_harness
+        shell: bash
         run: |
-          bun --no-env-file test \
-            ./apps/web/test \
-            ./packages/model-adapter/test/adapter.test.ts \
-            ./packages/model-adapter/test/anthropic-and-reasoning.test.ts \
-            ./packages/model-adapter/test/cache.test.ts \
-            ./packages/model-adapter/test/incomplete-tools.test.ts \
-            ./packages/model-adapter/test/probe-observe.test.ts \
-            ./packages/model-adapter/test/regressions.test.ts \
-            ./packages/model-adapter/test/text-only.test.ts \
-            ./packages/model-adapter/test/usage.test.ts \
-            ./packages/launcher/test/archive.test.ts \
-            ./packages/launcher/test/args.test.ts \
-            ./packages/launcher/test/cli.test.ts \
-            ./packages/launcher/test/locks.test.ts \
-            ./packages/launcher/test/process-group.test.ts \
-            ./apps/gateway/test/invariants-property.test.ts \
-            ./apps/gateway/test/statspai-tiers.test.ts \
-            ./apps/gateway/test/statspai-caveats.test.ts \
-            ./apps/gateway/test/upstream-guards.test.ts \
-            ./apps/gateway/test/causal-dag-and-diff.test.ts \
-            ./apps/gateway/test/referee-and-recipe.test.ts \
-            ./apps/gateway/test/skills-registry.test.ts \
-            ./apps/gateway/test/evidence-matrix.test.ts \
-            ./apps/gateway/test/conventions-migration.test.ts \
-            ./apps/gateway/test/r-mcp-and-approval.test.ts \
-            ./apps/gateway/test/stata-mcp.test.ts \
-            ./apps/gateway/test/env-win.test.ts \
-            ./apps/gateway/test/gate-win.test.ts \
-            ./apps/gateway/test/codex-home-win.test.ts \
-            ./scripts/windows-setup.test.ts \
-            ./scripts/test-affected.test.ts \
-            ./scripts/check-arch.test.ts
+          set -euo pipefail
+          shopt -s nullglob
+          mkdir -p .cache
+
+          run_filtered_group() {
+            local dir="$1"
+            local exclude_re="$2"
+            local batches="${3:-1}"
+            local files=()
+            for f in "$dir"/*.test.ts "$dir"/*.test.tsx; do
+              local b
+              b=$(basename "$f")
+              if [[ -z "$exclude_re" || ! "$b" =~ $exclude_re ]]; then
+                files+=("./$f")
+              fi
+            done
+            local total=${#files[@]}
+            if [[ "$total" -eq 0 ]]; then
+              return 0
+            fi
+            echo "==> [$dir] running $total test files ($batches batch(es))"
+            if [[ "$batches" -le 1 || "$total" -le 1 ]]; then
+              bun --no-env-file test "${files[@]}"
+            else
+              local half=$((total / 2))
+              bun --no-env-file test "${files[@]:0:$half}"
+              bun --no-env-file test "${files[@]:$half}"
+            fi
+          }
+
+          # 1. Contract & Web UI (100% pure offline)
+          if [[ -d packages/contract/test ]]; then
+            run_filtered_group packages/contract/test "" 1
+          fi
+          bun --no-env-file test ./apps/web/test
+
+          # 2. model-adapter (exclude private evals/ imports & live Codex binary test)
+          run_filtered_group packages/model-adapter/test \
+            '^(accounting|request-guard|codex-usage-identity)\.test\.ts$' 1
+
+          # 3. codex-client (exclude tests spawning local .cache/npm-codex binary)
+          run_filtered_group packages/codex-client/test \
+            '^(identity|identity-init|no-home-writes|sandbox|sandbox-turn|tmp-app-boundary|tmp-data-boundary)\.test\.ts$' 1
+
+          # 4. launcher (exclude buildRelease tests requiring local .cache/npm-codex)
+          run_filtered_group packages/launcher/test \
+            '^(install|runtime|start)\.test\.ts$' 1
+
+          # 5. scripts (exclude buildRelease / record-demo tests requiring local .cache/npm-codex)
+          run_filtered_group scripts \
+            '^(record-demo|release)\.test\.ts$' 1
+
+          # 6. gateway (auto-discover all pure-offline tests; exclude evals/, .cache/managed-v2-frozen-fixture.json,
+          #    live .cache/npm-codex integration tests, and single-process slow delivery.test.ts)
+          GATEWAY_EXCLUDE_RE='^(experiment-budget|managed-e2e-strict|probe-worker-factory|branch-comparison-http|branch-comparison-model|branch-source|managed-run-preview|managed-source|research-branches|verifications|agent|auto-title|branch-cache-integration|circuit-integration|conventions|credential-hardening|custom-providers-and-protocols|data-changes|data-dir-symlink|data-profile-http|delivery|dictionary-http|dictionary-proposals-http|e2e_upgrade_pipeline|execution-snapshot-boot|gate|gateway|h4|hardening|inputs-read|interrupt-pending|ledger|m2-data-layer|m3-free-credibility|managed-arci-python|managed-arci|managed-perf-and-summary|managed-run|management|method-scaffold|plan|probe-worker|provider-usage-integration|reasoning-persistence|reliability|report-portable-repro|resilience|runtime-identity|script-delivery-and-oracle|settings|slash-mentions-compact|stata-do-and-ollama|steer|usage-integration|worker-initialization)\.test\.tsx?$'
+          run_filtered_group apps/gateway/test "$GATEWAY_EXCLUDE_RE" 2
 
       - name: Run public Python engine tests
         working-directory: killstata_harness

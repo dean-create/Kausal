@@ -406,8 +406,8 @@ describe("Anthropic 回归校验：UUID 签名隔离、tool 后文本、结束�
     expect(res.final.type).toBe("response.completed")
     expect(res.final.response.output).toMatchObject([
       { type: "message", status: "completed", content: [{ type: "output_text", text: "先调工具：" }] },
-      { type: "message", status: "completed", content: [{ type: "output_text", text: "调用后补充。" }] },
       { type: "function_call", call_id: "tu_mid", name: "exec", arguments: '{"cmd":"pwd"}', status: "completed" },
+      { type: "message", status: "completed", content: [{ type: "output_text", text: "调用后补充。" }] },
     ])
   })
 

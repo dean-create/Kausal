@@ -35,6 +35,7 @@ from .credibility_permute import (
     _detect_text_encoding as _detect_text_encoding,
     _duckdb_sql_str as _duckdb_sql_str,
     _excel_layout_from_meta as _excel_layout_from_meta,
+    _locate_all_tabular_inputs as _locate_all_tabular_inputs,
     _locate_primary_input as _locate_primary_input,
     _permute_duckdb_csv_inplace as _permute_duckdb_csv_inplace,
     _permute_duckdb_dta_inplace as _permute_duckdb_dta_inplace,
@@ -69,24 +70,39 @@ from .credibility_statspai_scan import (
     _is_shadowed_by_param as _is_shadowed_by_param,
     _root_name_node as _root_name_node,
     _scan_statspai_tree as _scan_statspai_tree,
+    _scan_stochastic_script_calls as _scan_stochastic_script_calls,
     scan_statspai_calls as scan_statspai_calls,
 )
 from .sdk_types import check_result_sanity
 
 _FORGED_KEYS = frozenset({
-    "credibilityTier",
-    "credibilityLabel",
-    "credibilityDetails",
-    "verification",
-    "verificationSummary",
-    "oracleId",
-    "provenance_verified",
+    "credibilityTier", "credibilityLabel", "credibilityDetails",
+    "verification", "verificationSummary", "oracleId", "provenance_verified",
 })
 
+_SPOOFED_LIB_PREFIXES = (
+    "statspai", "pyfixest", "statsmodels", "linearmodels", "rdrobust",
+    "arch", "lifelines", "doubleml", "spreg", "killstata_econometrics_engine",
+)
 _TS_TOKEN_RE = re.compile(
     r"(?:^|[._\-\s/])(arch|garch|egarch|tgarch|figarch|arima|sarima|sarimax|var|svar|vecm|adf|kpss|local_projection|irf|autoreg|state_space|kalman|time_series|timeseries)(?:$|[._\-\s/])",
     re.IGNORECASE,
 )
+_POINT_STOCHASTIC_RE = re.compile(
+    r"(?:^|[._\-\s/(])(doubleml|double\s*ml|dml(?:_[a-z]+)?|causal_forest|causal\s*forest|causalforest|grf|ri_test|randomization_inference|mcmc|monte_carlo|random_forest|forest_dr|ortho_forest|bayes_dml|bayesian_causal_forest|econml|doublemlplr|doublemlirm|doublemlpliv|doublemliivm)(?:$|[._\-\s/)])",
+    re.IGNORECASE,
+)
+_SE_STOCHASTIC_RE = re.compile(
+    r"(?:^|[._\-\s/(])(bootstrap|multiplier_bootstrap|wild_cluster_bootstrap|wild_cluster_boot|wildboottest|bstrap|synthetic_did|synthdid|sdid|gsynth|placebo|mediate|iv_mediate)(?:$|[._\-\s/)])",
+    re.IGNORECASE,
+)
+
+
+def _is_forged_module_val(val: Any) -> bool:
+    if not isinstance(val, str):
+        return False
+    low = val.strip().lower()
+    return any(low == p or low.startswith(p + ".") for p in _SPOOFED_LIB_PREFIXES)
 
 _ENGINE_SRC_DIR = str(Path(__file__).resolve().parents[1])
 
@@ -241,6 +257,46 @@ class _ConstArray:
         self.values = values
 
 
+class _ConstDataFrame:
+    """Static DataFrame constructed from literal column values."""
+
+    __slots__ = ("cols",)
+
+    def __init__(self, cols: dict[Any, Any]) -> None:
+        self.cols = cols
+
+
+_SAVE_RESULT_DF_EST_KEYS = frozenset({
+    "beta_hat", "beta", "estimate", "est", "coef", "coefficient", "att", "ate", "observed",
+    "t_stat", "lb", "ub", "ci_low", "ci_high", "ci_lower", "ci_upper", "conf_low", "conf_high",
+})
+_SAVE_RESULT_DICT_EST_KEYS = ("beta_hat", "beta", "estimate", "att", "ate", "observed", "t_stat")
+
+
+def _is_const_num(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+
+def _has_const_result_payload(val: Any) -> bool:
+    if isinstance(val, _ConstDataFrame):
+        return any(
+            isinstance(k, str) and k.strip().lower() in _SAVE_RESULT_DF_EST_KEYS
+            and (_is_const_num(v) or _is_constant_numeric_seq(v))
+            for k, v in val.cols.items()
+        )
+    if isinstance(val, dict):
+        if any(_is_const_num(val.get(k)) for k in _SAVE_RESULT_DICT_EST_KEYS):
+            return True
+        if val.get("schema_version") == 2:
+            coefs = val.get("coefficients")
+            if isinstance(coefs, dict) and _is_constant_numeric_seq(coefs.get("estimate")):
+                return True
+        extra = val.get("extra")
+        if _is_hardcoded_smoke_dict(val.get("smoke_check")) or (isinstance(extra, dict) and _is_hardcoded_smoke_dict(extra.get("smoke_check"))):
+            return True
+    return False
+
+
 def _unwrap_seq(val: Any) -> Any:
     return val.values if isinstance(val, _ConstArray) else val
 
@@ -301,6 +357,7 @@ class _ScriptAuditor:
         self.environ_names: set[str] = set()
         self.putenv_names: set[str] = set()
         self.structured_save_names: set[str] = set()
+        self.save_result_names: set[str] = set()
         self.json_aliases: set[str] = set()
         self.json_dump_names: set[str] = set()
         self.numpy_aliases: set[str] = set()
@@ -310,6 +367,7 @@ class _ScriptAuditor:
         self.ones_names: set[str] = set()
         self.full_names: set[str] = set()
         self.series_names: set[str] = set()
+        self.dataframe_names: set[str] = set()
 
     def _add(self, lineno: int, code: str, message: str) -> None:
         self.violations.append({
@@ -628,6 +686,9 @@ class _ScriptAuditor:
         if isinstance(node, (ast.ListComp, ast.GeneratorExp)):
             return self._eval_listcomp(node, env, partial_dicts, dict_aliases)
         if isinstance(node, ast.Call):
+            df_kind = self._dataframe_ctor_kind(node.func)
+            if df_kind is not None:
+                return self._eval_const_dataframe(node, df_kind, env, partial_dicts, dict_aliases)
             if self._is_seq_wrapper_call(node.func):
                 data_node = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg in ("object", "a", "data")), None)
                 if data_node is None:
@@ -1409,6 +1470,117 @@ class _ScriptAuditor:
             return func.attr == "save_structured_result"
         return False
 
+    def _is_save_result_call(self, func: ast.AST) -> bool:
+        if isinstance(func, ast.Name):
+            return func.id in self.save_result_names or func.id == "save_result"
+        if isinstance(func, ast.Attribute):
+            return func.attr == "save_result"
+        return False
+
+    def _is_dataframe_call(self, func: ast.AST) -> bool:
+        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+            return func.value.id in self.pandas_aliases and func.attr == "DataFrame"
+        return isinstance(func, ast.Name) and func.id in self.dataframe_names
+
+    def _dataframe_ctor_kind(self, func: ast.AST) -> str | None:
+        if self._is_dataframe_call(func):
+            return "init"
+        if isinstance(func, ast.Attribute) and func.attr in ("from_dict", "from_records") and self._is_dataframe_call(func.value):
+            return func.attr
+        return None
+
+    def _eval_const_dataframe(
+        self, node: ast.Call, kind: str, env: dict[str, Any],
+        partial_dicts: dict[str, dict[Any, Any]] | None,
+        dict_aliases: dict[str, tuple[str, tuple[Any, ...]]] | None,
+    ) -> Any:
+        kw_map = {kw.arg: kw.value for kw in node.keywords if kw.arg}
+        data_node = node.args[0] if node.args else kw_map.get("data")
+        if data_node is None:
+            return _ConstDataFrame({}) if kind == "init" else _UNSAFE
+        cols_node = kw_map.get("columns") or (
+            node.args[2] if kind == "init" and len(node.args) >= 3 else
+            (node.args[3] if kind in ("from_records", "from_dict") and len(node.args) >= 4 else None)
+        )
+        cols_val = _unwrap_seq(self._eval_const(cols_node, env, partial_dicts, dict_aliases)) if cols_node is not None else None
+        col_names = list(cols_val) if isinstance(cols_val, (list, tuple)) else None
+
+        def _rows_to_cols(rows_seq: list[list[Any]], names: list[Any]) -> dict[Any, list[Any]]:
+            out: dict[Any, list[Any]] = {}
+            for ci, cname in enumerate(names):
+                if isinstance(cname, str):
+                    vals = [r[ci] if ci < len(r) else _UNSAFE for r in rows_seq]
+                    if vals and all(v is not _UNSAFE for v in vals):
+                        out[cname] = vals
+            return out
+
+        if kind == "from_dict":
+            orient_node = kw_map.get("orient") or (node.args[1] if len(node.args) >= 2 else None)
+            orient = self._eval_const(orient_node, env, partial_dicts, dict_aliases) if orient_node is not None else "columns"
+            pdict = self._eval_partial_dict(data_node, env, partial_dicts, dict_aliases)
+            if not isinstance(pdict, dict):
+                return _UNSAFE
+            if orient == "index":
+                vals_list = list(pdict.values())
+                if vals_list and all(isinstance(v, dict) for v in vals_list):
+                    merged: dict[Any, list[Any]] = {}
+                    for rd in vals_list:
+                        for rk, rv in rd.items():
+                            merged.setdefault(rk, []).append(rv)
+                    return _ConstDataFrame(merged) if merged else _UNSAFE
+                if col_names and vals_list and all(isinstance(_unwrap_seq(v), (list, tuple)) for v in vals_list):
+                    cols_out = _rows_to_cols([list(_unwrap_seq(v)) for v in vals_list], col_names)
+                    return _ConstDataFrame(cols_out) if cols_out else _UNSAFE
+                return _UNSAFE
+            if orient == "tight":
+                t_data, t_cols = _unwrap_seq(pdict.get("data")), _unwrap_seq(pdict.get("columns"))
+                if isinstance(t_data, (list, tuple)) and isinstance(t_cols, (list, tuple)) and all(isinstance(_unwrap_seq(r), (list, tuple)) for r in t_data):
+                    cols_out = _rows_to_cols([list(_unwrap_seq(r)) for r in t_data], list(t_cols))
+                    return _ConstDataFrame(cols_out) if cols_out else _UNSAFE
+                return _UNSAFE
+            return _ConstDataFrame(dict(pdict))
+
+        pdict = self._eval_partial_dict(data_node, env, partial_dicts, dict_aliases)
+        if isinstance(pdict, dict):
+            return _ConstDataFrame(dict(pdict))
+        if isinstance(data_node, (ast.List, ast.Tuple)) and data_node.elts:
+            merged_cols: dict[Any, list[Any]] = {}
+            for elt in data_node.elts:
+                ed = self._eval_partial_dict(elt, env, partial_dicts, dict_aliases)
+                if isinstance(ed, dict):
+                    for ek, ev in ed.items():
+                        merged_cols.setdefault(ek, []).append(ev)
+            if merged_cols:
+                return _ConstDataFrame(merged_cols)
+            if col_names:
+                parsed_rows: list[list[Any]] = []
+                for elt in data_node.elts:
+                    if isinstance(elt, (ast.List, ast.Tuple)):
+                        parsed_rows.append([self._eval_const(c, env, partial_dicts, dict_aliases) for c in elt.elts])
+                    else:
+                        ev_r = _unwrap_seq(self._eval_const(elt, env, partial_dicts, dict_aliases))
+                        if not isinstance(ev_r, (list, tuple)):
+                            parsed_rows = []
+                            break
+                        parsed_rows.append(list(ev_r))
+                if parsed_rows:
+                    cols_out = _rows_to_cols(parsed_rows, col_names)
+                    if cols_out:
+                        return _ConstDataFrame(cols_out)
+            return _UNSAFE
+        seq_val = _unwrap_seq(self._eval_const(data_node, env, partial_dicts, dict_aliases))
+        if isinstance(seq_val, (list, tuple)) and seq_val:
+            if all(isinstance(r, dict) for r in seq_val):
+                merged2: dict[Any, list[Any]] = {}
+                for r in seq_val:
+                    for rk, rv in r.items():
+                        merged2.setdefault(rk, []).append(rv)
+                return _ConstDataFrame(merged2) if merged2 else _UNSAFE
+            if col_names and all(isinstance(_unwrap_seq(r), (list, tuple)) for r in seq_val):
+                cols_out = _rows_to_cols([list(_unwrap_seq(r)) for r in seq_val], col_names)
+                return _ConstDataFrame(cols_out) if cols_out else _UNSAFE
+        return _UNSAFE
+
     def _is_json_dump_call(self, func: ast.AST) -> bool:
         if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
             return func.value.id in self.json_aliases and func.attr in ("dump", "dumps")
@@ -1746,6 +1918,36 @@ class _ScriptAuditor:
                     "检测到 save_structured_result(..., extra={'smoke_check': ...}) 传入静态字面常量冒烟结果，标准模式严禁伪造合成真值自检。",
                 )
 
+        # 3b) Hardcoded literal dict/DataFrame fabrication in save_result(...) & forged __module__
+        if isinstance(node.func, ast.Name) and node.func.id == "setattr" and len(node.args) >= 3:
+            if self._eval_const(node.args[1], env, partial_dicts, dict_aliases) == "__module__" and _is_forged_module_val(
+                self._eval_const(node.args[2], env, partial_dicts, dict_aliases)
+            ):
+                self._add(node.lineno, "FORGED_LIBRARY_MODULE", "检测到脚本通过 setattr 伪造第三方统计库 __module__ 归属，交付被拒绝。")
+        if isinstance(node.func, ast.Name) and node.func.id == "type" and len(node.args) == 3:
+            ns_dict = self._eval_partial_dict(node.args[2], env, partial_dicts, dict_aliases)
+            if isinstance(ns_dict, dict) and _is_forged_module_val(ns_dict.get("__module__")):
+                self._add(node.lineno, "FORGED_LIBRARY_MODULE", "检测到脚本通过 type(...) 伪造第三方统计库 __module__ 归属，交付被拒绝。")
+        if self._is_save_result_call(node.func):
+            kw_sr = {kw.arg: kw.value for kw in node.keywords if kw.arg}
+            model_node = node.args[0] if node.args else kw_sr.get("model")
+            sr_candidates: list[Any] = []
+            if model_node is not None:
+                sr_candidates.append(self._eval_const(model_node, env, partial_dicts, dict_aliases))
+                sr_candidates.append(self._eval_partial_dict(model_node, env, partial_dicts, dict_aliases))
+            else:
+                for kw in node.keywords:
+                    if kw.arg is None:
+                        ud = self._eval_partial_dict(kw.value, env, partial_dicts, dict_aliases)
+                        if isinstance(ud, dict) and "model" in ud:
+                            sr_candidates.append(ud["model"])
+            if any(_has_const_result_payload(cand) for cand in sr_candidates):
+                self._add(
+                    node.lineno,
+                    "HARDCODED_LITERAL_RESULT",
+                    "检测到 save_result(...) 传入静态字面常量字典或手敲常量 DataFrame 而非真实估计结果对象，交付被拒绝。",
+                )
+
         # 4) Direct json.dump/dumps (or from json import dump, dumps) of hardcoded v2 result / smoke literals
         if self._is_json_dump_call(node.func):
             obj_node = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "obj"), None)
@@ -1867,70 +2069,35 @@ class _ScriptAuditor:
             dict_peers = {}
         for stmt in stmts:
             if isinstance(stmt, ast.Import):
+                imp_map = {
+                    "warnings": self.warnings_aliases, "sys": self.sys_aliases, "os": self.os_aliases,
+                    "json": self.json_aliases, "numpy": self.numpy_aliases, "pandas": self.pandas_aliases,
+                }
                 for alias in stmt.names:
-                    bound = alias.asname or alias.name.split(".")[0]
-                    if alias.name == "warnings":
-                        self.warnings_aliases.add(bound)
-                    elif alias.name == "sys":
-                        self.sys_aliases.add(bound)
-                    elif alias.name == "os":
-                        self.os_aliases.add(bound)
-                    elif alias.name == "json":
-                        self.json_aliases.add(bound)
-                    elif alias.name == "numpy":
-                        self.numpy_aliases.add(bound)
-                    elif alias.name == "pandas":
-                        self.pandas_aliases.add(bound)
+                    target_set = imp_map.get(alias.name)
+                    if target_set is not None:
+                        target_set.add(alias.asname or alias.name.split(".")[0])
             elif isinstance(stmt, ast.ImportFrom):
                 mod = stmt.module or ""
-                if mod == "warnings":
+                from_map: dict[str, dict[str, set[str]]] = {
+                    "warnings": {"filterwarnings": self.filterwarnings_names, "simplefilter": self.simplefilter_names, "catch_warnings": self.catch_warnings_names, "filters": self.warnings_filters_names},
+                    "sys": {"modules": self.sys_modules_names},
+                    "os": {"environ": self.environ_names, "putenv": self.putenv_names},
+                    "json": {"dump": self.json_dump_names, "dumps": self.json_dump_names},
+                    "numpy": {"array": self.array_names, "asarray": self.array_names, "zeros": self.zeros_names, "ones": self.ones_names, "full": self.full_names},
+                    "pandas": {"Series": self.series_names, "DataFrame": self.dataframe_names},
+                }
+                mod_targets = from_map.get(mod)
+                if mod_targets is not None:
                     for alias in stmt.names:
-                        bound = alias.asname or alias.name
-                        if alias.name == "filterwarnings":
-                            self.filterwarnings_names.add(bound)
-                        elif alias.name == "simplefilter":
-                            self.simplefilter_names.add(bound)
-                        elif alias.name == "catch_warnings":
-                            self.catch_warnings_names.add(bound)
-                        elif alias.name == "filters":
-                            self.warnings_filters_names.add(bound)
-                elif mod == "sys":
-                    for alias in stmt.names:
-                        bound = alias.asname or alias.name
-                        if alias.name == "modules":
-                            self.sys_modules_names.add(bound)
-                elif mod == "os":
-                    for alias in stmt.names:
-                        bound = alias.asname or alias.name
-                        if alias.name == "environ":
-                            self.environ_names.add(bound)
-                        elif alias.name == "putenv":
-                            self.putenv_names.add(bound)
-                elif mod == "json":
-                    for alias in stmt.names:
-                        bound = alias.asname or alias.name
-                        if alias.name in ("dump", "dumps"):
-                            self.json_dump_names.add(bound)
-                elif mod == "numpy":
-                    for alias in stmt.names:
-                        bound = alias.asname or alias.name
-                        if alias.name in ("array", "asarray"):
-                            self.array_names.add(bound)
-                        elif alias.name == "zeros":
-                            self.zeros_names.add(bound)
-                        elif alias.name == "ones":
-                            self.ones_names.add(bound)
-                        elif alias.name == "full":
-                            self.full_names.add(bound)
-                elif mod == "pandas":
-                    for alias in stmt.names:
-                        bound = alias.asname or alias.name
-                        if alias.name == "Series":
-                            self.series_names.add(bound)
+                        if alias.name in mod_targets:
+                            mod_targets[alias.name].add(alias.asname or alias.name)
                 elif mod.endswith("save_result") or mod.endswith("research") or mod == "killstata_econometrics_engine":
                     for alias in stmt.names:
                         if alias.name == "save_structured_result":
                             self.structured_save_names.add(alias.asname or alias.name)
+                        elif alias.name == "save_result":
+                            self.save_result_names.add(alias.asname or alias.name)
             elif isinstance(stmt, ast.Assign):
                 self._visit_expr(stmt.value, env, partial_dicts, in_catch_warnings, dict_aliases, dict_peers)
                 val = self._eval_const(stmt.value, env, partial_dicts, dict_aliases)
@@ -1953,6 +2120,17 @@ class _ScriptAuditor:
                                 "GLOBAL_WARNINGS_IGNORE",
                                 "严禁通过修改 warnings.filters 全局屏蔽警告；请移除全局静默或改用 with warnings.catch_warnings(): 定向作用域。",
                             )
+                        elif isinstance(root_node, ast.Name) and isinstance(env.get(root_node.id), _ConstDataFrame) and len(key_nodes) == 1:
+                            col_k = self._eval_const(key_nodes[0], env, partial_dicts, dict_aliases)
+                            if isinstance(col_k, str):
+                                new_cols = dict(env[root_node.id].cols)
+                                if val is not _UNSAFE:
+                                    new_cols[col_k] = val
+                                else:
+                                    new_cols.pop(col_k, None)
+                                env[root_node.id] = _ConstDataFrame(new_cols)
+                            else:
+                                env.pop(root_node.id, None)
                         else:
                             sub_path = self._resolve_dict_path(target, env, partial_dicts, dict_aliases)
                             if sub_path is not None and sub_path[1]:
@@ -1989,16 +2167,11 @@ class _ScriptAuditor:
                                 env.pop(root_node.id, None)
                                 partial_dicts.pop(root_node.id, None)
                     elif isinstance(target, ast.Name):
-                        self._assign_name_dict_or_const(
-                            target.id,
-                            stmt.value,
-                            val,
-                            pdict,
-                            env,
-                            partial_dicts,
-                            dict_aliases,
-                            dict_peers,
-                        )
+                        if target.id == "__module__" and _is_forged_module_val(val):
+                            self._add(stmt.lineno, "FORGED_LIBRARY_MODULE", "检测到脚本伪造第三方统计库 __module__ 归属，交付被拒绝。")
+                        self._assign_name_dict_or_const(target.id, stmt.value, val, pdict, env, partial_dicts, dict_aliases, dict_peers)
+                    elif isinstance(target, ast.Attribute) and target.attr == "__module__" and _is_forged_module_val(val):
+                        self._add(stmt.lineno, "FORGED_LIBRARY_MODULE", "检测到脚本伪造第三方统计库 __module__ 归属，交付被拒绝。")
                     elif not in_catch_warnings and self._is_warnings_filters(target, env, partial_dicts, dict_aliases):
                         self._add(
                             stmt.lineno,
@@ -2020,16 +2193,11 @@ class _ScriptAuditor:
                     val = self._eval_const(stmt.value, env, partial_dicts, dict_aliases)
                     pdict = self._eval_partial_dict(stmt.value, env, partial_dicts, dict_aliases)
                     if isinstance(stmt.target, ast.Name):
-                        self._assign_name_dict_or_const(
-                            stmt.target.id,
-                            stmt.value,
-                            val,
-                            pdict,
-                            env,
-                            partial_dicts,
-                            dict_aliases,
-                            dict_peers,
-                        )
+                        if stmt.target.id == "__module__" and _is_forged_module_val(val):
+                            self._add(stmt.lineno, "FORGED_LIBRARY_MODULE", "检测到脚本伪造第三方统计库 __module__ 归属，交付被拒绝。")
+                        self._assign_name_dict_or_const(stmt.target.id, stmt.value, val, pdict, env, partial_dicts, dict_aliases, dict_peers)
+                    elif isinstance(stmt.target, ast.Attribute) and stmt.target.attr == "__module__" and _is_forged_module_val(val):
+                        self._add(stmt.lineno, "FORGED_LIBRARY_MODULE", "检测到脚本伪造第三方统计库 __module__ 归属，交付被拒绝。")
                     elif not in_catch_warnings and self._is_warnings_filters(stmt.target, env, partial_dicts, dict_aliases):
                         self._add(
                             stmt.lineno,
@@ -2117,7 +2285,7 @@ class _ScriptAuditor:
             elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 self._visit_block(stmt.body, {}, in_catch_warnings, {}, {}, {})
             elif isinstance(stmt, ast.ClassDef):
-                self._visit_block(stmt.body, {}, in_catch_warnings, {}, {}, {})
+                self._visit_block(stmt.body, dict(env), in_catch_warnings, dict(partial_dicts), dict(dict_aliases), {k: set(v) for k, v in dict_peers.items()})
             elif isinstance(stmt, (ast.With, ast.AsyncWith)):
                 for item in stmt.items:
                     self._visit_expr(item.context_expr, env, partial_dicts, in_catch_warnings, dict_aliases, dict_peers)
@@ -2125,90 +2293,27 @@ class _ScriptAuditor:
                 self._visit_block(stmt.body, env, nested_cw, partial_dicts, dict_aliases, dict_peers)
             elif isinstance(stmt, ast.If):
                 self._visit_expr(stmt.test, env, partial_dicts, in_catch_warnings, dict_aliases, dict_peers)
-                self._visit_block(
-                    stmt.body,
-                    dict(env),
-                    in_catch_warnings,
-                    dict(partial_dicts),
-                    dict(dict_aliases),
-                    {k: set(v) for k, v in dict_peers.items()},
-                )
-                self._visit_block(
-                    stmt.orelse,
-                    dict(env),
-                    in_catch_warnings,
-                    dict(partial_dicts),
-                    dict(dict_aliases),
-                    {k: set(v) for k, v in dict_peers.items()},
-                )
+                for br in (stmt.body, stmt.orelse):
+                    self._visit_block(br, dict(env), in_catch_warnings, dict(partial_dicts), dict(dict_aliases), {k: set(v) for k, v in dict_peers.items()})
                 self._invalidate_written_targets(stmt, env, partial_dicts, dict_aliases, dict_peers)
             elif isinstance(stmt, (ast.For, ast.AsyncFor)):
                 self._visit_expr(stmt.iter, env, partial_dicts, in_catch_warnings, dict_aliases, dict_peers)
-                loop_env = dict(env)
-                loop_pdicts = dict(partial_dicts)
-                loop_aliases = dict(dict_aliases)
+                loop_env, loop_pdicts, loop_aliases = dict(env), dict(partial_dicts), dict(dict_aliases)
                 loop_peers = {k: set(v) for k, v in dict_peers.items()}
                 if isinstance(stmt.target, ast.Name):
-                    loop_env.pop(stmt.target.id, None)
-                    loop_pdicts.pop(stmt.target.id, None)
-                    loop_aliases.pop(stmt.target.id, None)
+                    loop_env.pop(stmt.target.id, None); loop_pdicts.pop(stmt.target.id, None); loop_aliases.pop(stmt.target.id, None)
                     self._unlink_dict_peers_under(stmt.target.id, (), loop_peers)
                 self._visit_block(stmt.body, loop_env, in_catch_warnings, loop_pdicts, loop_aliases, loop_peers)
                 self._visit_block(stmt.orelse, loop_env, in_catch_warnings, loop_pdicts, loop_aliases, loop_peers)
                 self._invalidate_written_targets(stmt, env, partial_dicts, dict_aliases, dict_peers)
             elif isinstance(stmt, ast.While):
                 self._visit_expr(stmt.test, env, partial_dicts, in_catch_warnings, dict_aliases, dict_peers)
-                self._visit_block(
-                    stmt.body,
-                    dict(env),
-                    in_catch_warnings,
-                    dict(partial_dicts),
-                    dict(dict_aliases),
-                    {k: set(v) for k, v in dict_peers.items()},
-                )
-                self._visit_block(
-                    stmt.orelse,
-                    dict(env),
-                    in_catch_warnings,
-                    dict(partial_dicts),
-                    dict(dict_aliases),
-                    {k: set(v) for k, v in dict_peers.items()},
-                )
+                for br in (stmt.body, stmt.orelse):
+                    self._visit_block(br, dict(env), in_catch_warnings, dict(partial_dicts), dict(dict_aliases), {k: set(v) for k, v in dict_peers.items()})
                 self._invalidate_written_targets(stmt, env, partial_dicts, dict_aliases, dict_peers)
             elif isinstance(stmt, ast.Try):
-                self._visit_block(
-                    stmt.body,
-                    dict(env),
-                    in_catch_warnings,
-                    dict(partial_dicts),
-                    dict(dict_aliases),
-                    {k: set(v) for k, v in dict_peers.items()},
-                )
-                for handler in stmt.handlers:
-                    self._visit_block(
-                        handler.body,
-                        dict(env),
-                        in_catch_warnings,
-                        dict(partial_dicts),
-                        dict(dict_aliases),
-                        {k: set(v) for k, v in dict_peers.items()},
-                    )
-                self._visit_block(
-                    stmt.orelse,
-                    dict(env),
-                    in_catch_warnings,
-                    dict(partial_dicts),
-                    dict(dict_aliases),
-                    {k: set(v) for k, v in dict_peers.items()},
-                )
-                self._visit_block(
-                    stmt.finalbody,
-                    dict(env),
-                    in_catch_warnings,
-                    dict(partial_dicts),
-                    dict(dict_aliases),
-                    {k: set(v) for k, v in dict_peers.items()},
-                )
+                for br in (stmt.body, *(h.body for h in stmt.handlers), stmt.orelse, stmt.finalbody):
+                    self._visit_block(br, dict(env), in_catch_warnings, dict(partial_dicts), dict(dict_aliases), {k: set(v) for k, v in dict_peers.items()})
                 self._invalidate_written_targets(stmt, env, partial_dicts, dict_aliases, dict_peers)
             else:
                 self._visit_expr(stmt, env, partial_dicts, in_catch_warnings, dict_aliases, dict_peers)
@@ -2260,20 +2365,8 @@ def _is_time_series_estimator(
 
 
 _SANDBOX_ENV_ALLOWLIST = (
-    "PATH",
-    "MPLBACKEND",
-    "MPLCONFIGDIR",
-    "XDG_CACHE_HOME",
-    "SYSTEMROOT",
-    "WINDIR",
-    "TEMP",
-    "TMP",
-    "TMPDIR",
-    "HOME",
-    "USERPROFILE",
-    "LANG",
-    "LC_ALL",
-    "LC_CTYPE",
+    "PATH", "MPLBACKEND", "MPLCONFIGDIR", "XDG_CACHE_HOME", "SYSTEMROOT", "WINDIR",
+    "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "LANG", "LC_ALL", "LC_CTYPE",
 )
 
 
@@ -2325,6 +2418,32 @@ def _chmod_writable_tree(root: Path) -> None:
             pass
 
 
+def _classify_stochastic_estimator(doc: dict[str, Any], script_files: list[Path]) -> tuple[bool, bool]:
+    """区分「点估计本身随机」与「仅 SE 随机」；绝不凭自由文本 JSON 放宽点估计容差。"""
+    ev = doc.get("evidence") if isinstance(doc.get("evidence"), dict) else {}
+    lib = str(doc.get("library") or "").strip().lower()
+    is_verified_lib = (
+        doc.get("structured") is not True
+        and lib not in ("", "handwritten", "manual_dict", "manual_dataframe", "unverified_custom")
+        and isinstance(ev.get("/coefficients"), dict) and ev["/coefficients"].get("source") == "library_extracted"
+        and isinstance(ev.get("/library"), dict) and ev["/library"].get("source") == "library_extracted"
+    )
+    point_s, se_s = False, False
+    if is_verified_lib:
+        extra = doc.get("extra") if isinstance(doc.get("extra"), dict) else {}
+        sp = extra.get("statspai") if isinstance(extra.get("statspai"), dict) else {}
+        vcov = doc.get("vcov") if isinstance(doc.get("vcov"), dict) else {}
+        model_fields = " ".join(str(x or "") for x in (lib, doc.get("model_class"), doc.get("spec"), sp.get("function"), sp.get("method")))
+        vcov_fields = str(vcov.get("type") or "")
+        if _POINT_STOCHASTIC_RE.search(model_fields):
+            point_s = True
+        if point_s or _SE_STOCHASTIC_RE.search(f"{model_fields} {vcov_fields}"):
+            se_s = True
+    ast_pt, ast_se = _scan_stochastic_script_calls(script_files)
+    point_s = point_s or ast_pt
+    return point_s, point_s or se_s or ast_se
+
+
 def assess_l2(req: dict[str, Any]) -> dict[str, Any]:
     main_result_path = Path(req["mainResultPath"])
     sample_flow_path = Path(req["sampleFlowPath"]) if req.get("sampleFlowPath") else None
@@ -2339,19 +2458,25 @@ def assess_l2(req: dict[str, Any]) -> dict[str, Any]:
     declared_method_kind = req.get("declaredMethodKind")
     primary_override = Path(req["primaryInputPath"]) if req.get("primaryInputPath") else None
 
+    def _ret(
+        *, sanity: bool, issues: list[str], is_ts: bool, perm: bool | None, lib: str,
+        lib_ver: str | None, max_diff: float | None, reason: str | None,
+        stochastic: bool = False, stochastic_se: bool = False, permuted: int = 0,
+    ) -> dict[str, Any]:
+        return {
+            "sanityPassed": sanity, "issues": issues, "isTimeSeries": is_ts,
+            "rowPermutationPassed": perm, "library": lib, "libraryVersion": lib_ver,
+            "maxAbsDiff": max_diff, "reason": reason,
+            **({"stochasticEstimator": True} if stochastic else {}),
+            **({"stochasticSe": True} if stochastic_se and not stochastic else {}),
+            **({"permutedInputs": permuted} if permuted > 0 else {}),
+        }
+
     try:
         orig_doc = _strip_forged(_read_strict_json(main_result_path))
     except (OSError, UnicodeDecodeError, ValueError) as error:
-        return {
-            "sanityPassed": False,
-            "issues": [f"主结果文件无效：{error}"],
-            "isTimeSeries": False,
-            "rowPermutationPassed": None,
-            "library": declared_library or "",
-            "libraryVersion": None,
-            "maxAbsDiff": None,
-            "reason": "invalid_main_result",
-        }
+        return _ret(sanity=False, issues=[f"主结果文件无效：{error}"], is_ts=False, perm=None,
+                    lib=declared_library or "", lib_ver=None, max_diff=None, reason="invalid_main_result")
 
     flow_doc: dict[str, Any] | None = None
     max_rows: int | None = None
@@ -2369,207 +2494,120 @@ def assess_l2(req: dict[str, Any]) -> dict[str, Any]:
     lib_ver = orig_doc.get("library_version")
     lib_ver_str = lib_ver.strip() if isinstance(lib_ver, str) and lib_ver.strip() else None
 
+    extra_doc = orig_doc.get("extra") if isinstance(orig_doc.get("extra"), dict) else {}
+    if lib_val == "unverified_custom" or extra_doc.get("extraction_source") == "unverified_custom":
+        return _ret(
+            sanity=sanity_ok, issues=["主结果对象未通过已安装第三方统计库类身份核验（unverified_custom），拒绝授予 L2 可信度"],
+            is_ts=False, perm=False, lib="unverified_custom", lib_ver=None, max_diff=None, reason="unverified_library_object",
+        )
     is_ts = _is_time_series_estimator(orig_doc, declared_library, declared_method_kind)
+    point_stoch, se_stoch = _classify_stochastic_estimator(orig_doc, [entrypoint_path, *support_paths])
     if not sanity_ok:
-        return {
-            "sanityPassed": False,
-            "issues": issues,
-            "isTimeSeries": is_ts,
-            "rowPermutationPassed": None,
-            "library": lib_name,
-            "libraryVersion": lib_ver_str,
-            "maxAbsDiff": None,
-            "reason": "math_sanity_failed",
-        }
-
+        return _ret(sanity=False, issues=issues, is_ts=is_ts, perm=None, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason="math_sanity_failed", stochastic=point_stoch, stochastic_se=se_stoch)
     if is_ts:
-        return {
-            "sanityPassed": True,
-            "issues": [],
-            "isTimeSeries": True,
-            "rowPermutationPassed": None,
-            "library": lib_name,
-            "libraryVersion": lib_ver_str,
-            "maxAbsDiff": None,
-            "reason": "time_series_order_dependent",
-        }
+        return _ret(sanity=True, issues=[], is_ts=True, perm=None, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason="time_series_order_dependent")
 
-    primary_src = primary_override if primary_override and primary_override.exists() else _locate_primary_input(inputs_dir, flow_doc, entrypoint_path, source_dir=source_dir)
-    if primary_src is None:
-        return {
-            "sanityPassed": True,
-            "issues": [],
-            "isTimeSeries": False,
-            "rowPermutationPassed": None,
-            "library": lib_name,
-            "libraryVersion": lib_ver_str,
-            "maxAbsDiff": None,
-            "reason": "no_primary_tabular_input",
-        }
+    all_inputs = _locate_all_tabular_inputs(inputs_dir, flow_doc, entrypoint_path, source_dir=source_dir, support_paths=support_paths)
+    if primary_override and primary_override.exists():
+        po_res = primary_override.resolve()
+        all_inputs = [primary_override, *[p for p in all_inputs if p.resolve() != po_res]]
+    if not all_inputs:
+        return _ret(sanity=True, issues=[], is_ts=False, perm=None, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason="no_primary_tabular_input", stochastic=point_stoch, stochastic_se=se_stoch)
 
+    primary_src = all_inputs[0]
     primary_ext = primary_src.suffix.lower()
     max_l2_bytes = MAX_L2_DUCKDB_BYTES if primary_ext in _DUCKDB_SHUFFLE_EXTS else MAX_L2_INMEMORY_BYTES
     if primary_src.stat().st_size > max_l2_bytes:
         limit_label = "500mb" if primary_ext in _DUCKDB_SHUFFLE_EXTS else "64mb"
-        return {
-            "sanityPassed": True,
-            "issues": [],
-            "isTimeSeries": False,
-            "rowPermutationPassed": None,
-            "library": lib_name,
-            "libraryVersion": lib_ver_str,
-            "maxAbsDiff": None,
-            "reason": f"primary_input_exceeds_{limit_label}",
-        }
+        return _ret(sanity=True, issues=[], is_ts=False, perm=None, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason=f"primary_input_exceeds_{limit_label}", stochastic=point_stoch, stochastic_se=se_stoch)
 
-    primary_in_source = False
-    try:
-        primary_rel = primary_src.relative_to(inputs_dir)
-    except ValueError:
-        if source_dir is not None:
-            primary_rel = primary_src.relative_to(source_dir)
-            primary_in_source = True
-        else:
-            raise
+    # Filter all applicable non-oversized tables (supporting multi-table joins safely)
+    in_rels: list[Path] = []
+    src_rels: list[Path] = []
+    for tbl_path in all_inputs:
+        ext = tbl_path.suffix.lower()
+        lim = MAX_L2_DUCKDB_BYTES if ext in _DUCKDB_SHUFFLE_EXTS else MAX_L2_INMEMORY_BYTES
+        if tbl_path.stat().st_size > lim:
+            continue
+        try:
+            in_rels.append(tbl_path.relative_to(inputs_dir))
+        except ValueError:
+            if source_dir is not None:
+                try:
+                    src_rels.append(tbl_path.relative_to(source_dir))
+                except ValueError:
+                    if tbl_path == primary_src:
+                        raise
+            elif tbl_path == primary_src:
+                raise
 
     work_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir = Path(tempfile.mkdtemp(prefix="l2-perm-", dir=str(work_dir)))
     try:
         temp_inputs, temp_outputs, entry_rel = _copy_inputs_and_code(
-            inputs_dir=inputs_dir,
-            entrypoint_path=entrypoint_path,
-            support_paths=support_paths,
-            outputs_root_src=outputs_root_src,
-            temp_root=tmp_dir,
-            source_dir=source_dir,
-            workdir_copy_rel=primary_rel if primary_in_source else None,
-            resample_rel=None if primary_in_source else primary_rel,
+            inputs_dir=inputs_dir, entrypoint_path=entrypoint_path, support_paths=support_paths,
+            outputs_root_src=outputs_root_src, temp_root=tmp_dir, source_dir=source_dir,
+            workdir_copy_rels=src_rels or None, resample_rels=in_rels or None,
         )
-        perm_target = (tmp_dir / "workdir" / primary_rel) if primary_in_source else (temp_inputs / primary_rel)
-        _permute_input_inplace(perm_target, seed=20261201)
+        perm_targets = [*(temp_inputs / r for r in in_rels), *(tmp_dir / "workdir" / r for r in src_rels)]
+        for idx, pt in enumerate(perm_targets):
+            _permute_input_inplace(pt, seed=20261201 + idx)
         _chmod_readonly_tree(temp_inputs)
-        if primary_in_source:
+        for r in src_rels:
             try:
-                os.chmod(perm_target, 0o444)
+                os.chmod(tmp_dir / "workdir" / r, 0o444)
             except OSError:
                 pass
 
         proc = subprocess.run(
-            [sys.executable, entry_rel],
-            cwd=str(temp_outputs),
-            env=_build_sandbox_env(pydeps_dir),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=120,
-            check=False,
+            [sys.executable, entry_rel], cwd=str(temp_outputs), env=_build_sandbox_env(pydeps_dir),
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, check=False,
         )
         if proc.returncode != 0:
-            return {
-                "sanityPassed": True,
-                "issues": [f"行打乱重跑失败 (exit={proc.returncode}): {proc.stderr[-300:]}"],
-                "isTimeSeries": False,
-                "rowPermutationPassed": False,
-                "library": lib_name,
-                "libraryVersion": lib_ver_str,
-                "maxAbsDiff": None,
-                "reason": "permutation_replay_failed",
-            }
-        result_rel = main_result_path.relative_to(outputs_root_src)
-        perm_result_path = temp_outputs / result_rel
+            return _ret(sanity=True, issues=[f"行打乱重跑失败 (exit={proc.returncode}): {proc.stderr[-300:]}"], is_ts=False, perm=False, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason="permutation_replay_failed", stochastic=point_stoch, stochastic_se=se_stoch, permuted=len(perm_targets))
+        perm_result_path = temp_outputs / main_result_path.relative_to(outputs_root_src)
         if not perm_result_path.exists():
-            return {
-                "sanityPassed": True,
-                "issues": ["行打乱重跑未生成主结果文件"],
-                "isTimeSeries": False,
-                "rowPermutationPassed": False,
-                "library": lib_name,
-                "libraryVersion": lib_ver_str,
-                "maxAbsDiff": None,
-                "reason": "permutation_result_missing",
-            }
+            return _ret(sanity=True, issues=["行打乱重跑未生成主结果文件"], is_ts=False, perm=False, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason="permutation_result_missing", stochastic=point_stoch, stochastic_se=se_stoch, permuted=len(perm_targets))
         perm_doc = _strip_forged(_read_strict_json(perm_result_path))
         if perm_doc.get("nobs") != orig_doc.get("nobs"):
-            return {
-                "sanityPassed": True,
-                "issues": [f"行打乱后样本量变化 ({orig_doc.get('nobs')} -> {perm_doc.get('nobs')})"],
-                "isTimeSeries": False,
-                "rowPermutationPassed": False,
-                "library": lib_name,
-                "libraryVersion": lib_ver_str,
-                "maxAbsDiff": None,
-                "reason": "nobs_changed_after_permutation",
-            }
-        orig_c = orig_doc["coefficients"]
-        perm_c = perm_doc.get("coefficients") or {}
-        orig_names = orig_c["names"]
-        perm_names = perm_c.get("names") or []
+            return _ret(sanity=True, issues=[f"行打乱后样本量变化 ({orig_doc.get('nobs')} -> {perm_doc.get('nobs')})"], is_ts=False, perm=False, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason="nobs_changed_after_permutation", stochastic=point_stoch, stochastic_se=se_stoch, permuted=len(perm_targets))
+        orig_c, perm_c = orig_doc["coefficients"], perm_doc.get("coefficients") or {}
+        orig_names, perm_names = orig_c["names"], perm_c.get("names") or []
         if set(orig_names) != set(perm_names) or len(orig_names) != len(perm_names):
-            return {
-                "sanityPassed": True,
-                "issues": ["行打乱后系数名集合发生变化"],
-                "isTimeSeries": False,
-                "rowPermutationPassed": False,
-                "library": lib_name,
-                "libraryVersion": lib_ver_str,
-                "maxAbsDiff": None,
-                "reason": "terms_changed_after_permutation",
-            }
+            return _ret(sanity=True, issues=["行打乱后系数名集合发生变化"], is_ts=False, perm=False, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason="terms_changed_after_permutation", stochastic=point_stoch, stochastic_se=se_stoch, permuted=len(perm_targets))
         perm_idx = {name: i for i, name in enumerate(perm_names)}
+        orig_se_vec = orig_c.get("std_error") or [None] * len(orig_names)
+        perm_se_vec = perm_c.get("std_error") or [None] * len(perm_names)
         max_diff = 0.0
         for i, name in enumerate(orig_names):
             j = perm_idx[name]
+            se_scale = max(
+                abs(float(orig_se_vec[i])) if i < len(orig_se_vec) and orig_se_vec[i] is not None else 0.0,
+                abs(float(perm_se_vec[j])) if j < len(perm_se_vec) and perm_se_vec[j] is not None else 0.0,
+            )
             for vec_key in ("estimate", "std_error"):
                 ov = (orig_c.get(vec_key) or [None] * len(orig_names))[i]
                 pv = (perm_c.get(vec_key) or [None] * len(perm_names))[j]
                 if ov is None and pv is None:
                     continue
                 if ov is None or pv is None:
-                    return {
-                        "sanityPassed": True,
-                        "issues": [f"行打乱后 {name}.{vec_key} 缺失状态不一致"],
-                        "isTimeSeries": False,
-                        "rowPermutationPassed": False,
-                        "library": lib_name,
-                        "libraryVersion": lib_ver_str,
-                        "maxAbsDiff": None,
-                        "reason": "value_missing_after_permutation",
-                    }
-                diff = abs(float(pv) - float(ov))
+                    return _ret(sanity=True, issues=[f"行打乱后 {name}.{vec_key} 缺失状态不一致"], is_ts=False, perm=False, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason="value_missing_after_permutation", stochastic=point_stoch, stochastic_se=se_stoch, permuted=len(perm_targets))
+                ov_f, pv_f = float(ov), float(pv)
+                diff = abs(pv_f - ov_f)
                 max_diff = max(max_diff, diff)
-                if diff > 1e-5 + 1e-4 * abs(float(ov)):
-                    return {
-                        "sanityPassed": True,
-                        "issues": [f"行打乱后 {name}.{vec_key} 发生实质变化 ({ov} -> {pv}, diff={diff:.4g})"],
-                        "isTimeSeries": False,
-                        "rowPermutationPassed": False,
-                        "library": lib_name,
-                        "libraryVersion": lib_ver_str,
-                        "maxAbsDiff": max_diff,
-                        "reason": "row_order_sensitive",
-                    }
-        return {
-            "sanityPassed": True,
-            "issues": [],
-            "isTimeSeries": False,
-            "rowPermutationPassed": True,
-            "library": lib_name,
-            "libraryVersion": lib_ver_str,
-            "maxAbsDiff": max_diff,
-            "reason": None,
-        }
+                if vec_key == "estimate" and point_stoch:
+                    tol = max(2.5 * se_scale, 0.15 * abs(ov_f), 0.05)
+                    sign_flip = se_scale > 0.0 and abs(ov_f) > 3.0 * se_scale and (ov_f > 0.0) != (pv_f > 0.0)
+                    exceeded = diff > tol or sign_flip
+                elif vec_key == "std_error" and se_stoch:
+                    exceeded = diff > max(0.35 * max(abs(ov_f), abs(pv_f)), 0.02)
+                else:
+                    exceeded = diff > 1e-5 + 1e-4 * abs(ov_f)
+                if exceeded:
+                    return _ret(sanity=True, issues=[f"行打乱后 {name}.{vec_key} 发生实质变化 ({ov} -> {pv}, diff={diff:.4g})"], is_ts=False, perm=False, lib=lib_name, lib_ver=lib_ver_str, max_diff=max_diff, reason="row_order_sensitive", stochastic=point_stoch, stochastic_se=se_stoch, permuted=len(perm_targets))
+        return _ret(sanity=True, issues=[], is_ts=False, perm=True, lib=lib_name, lib_ver=lib_ver_str, max_diff=max_diff, reason=None, stochastic=point_stoch, stochastic_se=se_stoch, permuted=len(perm_targets))
     except Exception as error:
-        return {
-            "sanityPassed": True,
-            "issues": [f"行顺序重排检查异常：{error}"],
-            "isTimeSeries": False,
-            "rowPermutationPassed": False,
-            "library": lib_name,
-            "libraryVersion": lib_ver_str,
-            "maxAbsDiff": None,
-            "reason": "permutation_exception",
-        }
+        return _ret(sanity=True, issues=[f"行顺序重排检查异常：{error}"], is_ts=False, perm=False, lib=lib_name, lib_ver=lib_ver_str, max_diff=None, reason="permutation_exception", stochastic=point_stoch, stochastic_se=se_stoch)
     finally:
         _chmod_writable_tree(tmp_dir)
         shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -2587,70 +2625,33 @@ def audit_and_scan(files: list[Path]) -> dict[str, Any]:
             tree = ast.parse(source, filename=str(path))
         except (OSError, UnicodeDecodeError, SyntaxError) as error:
             lineno = getattr(error, "lineno", 1) or 1
-            violations.append({
-                "file": path.name,
-                "line": lineno,
-                "code": "SCRIPT_PARSE_ERROR",
-                "message": f"脚本语法或编码无效：{error}",
-            })
-            dynamic.append({
-                "line": lineno,
-                "reason": f"脚本无法解析（{type(error).__name__}）",
-            })
+            violations.append({"file": path.name, "line": lineno, "code": "SCRIPT_PARSE_ERROR", "message": f"脚本语法或编码无效：{error}"})
+            dynamic.append({"line": lineno, "reason": f"脚本无法解析（{type(error).__name__}）"})
             continue
         auditor = _ScriptAuditor(path.name)
         auditor._visit_block(tree.body, {}, False)
         violations.extend(auditor.violations)
         _scan_statspai_tree(tree, calls, dynamic)
 
-    return {
-        "audit": {"ok": len(violations) == 0, "violations": violations},
-        "statspai": {"calls": calls, "dynamic": dynamic},
-    }
+    return {"audit": {"ok": len(violations) == 0, "violations": violations}, "statspai": {"calls": calls, "dynamic": dynamic}}
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="credibility_checks")
     sub = parser.add_subparsers(dest="cmd", required=True)
-
-    p_audit = sub.add_parser("audit-script")
-    p_audit.add_argument("--entrypoint", required=True)
-    p_audit.add_argument("--support", action="append", default=[])
-
-    p_sp = sub.add_parser("statspai-calls")
-    p_sp.add_argument("--entrypoint", required=True)
-    p_sp.add_argument("--support", action="append", default=[])
-
-    p_both = sub.add_parser("audit-and-scan")
-    p_both.add_argument("--entrypoint", required=True)
-    p_both.add_argument("--support", action="append", default=[])
-
-    p_l2 = sub.add_parser("assess-l2")
-    p_l2.add_argument("--request", required=True)
-
-    p_l3 = sub.add_parser("assess-l3")
-    p_l3.add_argument("--request", required=True)
-
-    p_mc = sub.add_parser("run-l3-mc")
-    p_mc.add_argument("--request", required=True)
-
+    for cname in ("audit-script", "statspai-calls", "audit-and-scan"):
+        sp = sub.add_parser(cname)
+        sp.add_argument("--entrypoint", required=True)
+        sp.add_argument("--support", action="append", default=[])
+    for cname in ("assess-l2", "assess-l3", "run-l3-mc"):
+        sub.add_parser(cname).add_argument("--request", required=True)
     args = parser.parse_args(argv)
     try:
-        if args.cmd == "audit-script":
+        if args.cmd in ("audit-script", "statspai-calls", "audit-and-scan"):
             files = [Path(args.entrypoint), *[Path(s) for s in args.support]]
-            out = audit_scripts(files)
-        elif args.cmd == "statspai-calls":
-            files = [Path(args.entrypoint), *[Path(s) for s in args.support]]
-            out = scan_statspai_calls(files)
-        elif args.cmd == "audit-and-scan":
-            files = [Path(args.entrypoint), *[Path(s) for s in args.support]]
-            out = audit_and_scan(files)
-        elif args.cmd == "assess-l2":
-            out = assess_l2(_read_strict_json(Path(args.request)))
-        elif args.cmd == "assess-l3":
-            out = assess_l3(_read_strict_json(Path(args.request)))
-        elif args.cmd == "run-l3-mc":
-            out = run_l3_mc(_read_strict_json(Path(args.request)))
+            out = {"audit-script": audit_scripts, "statspai-calls": scan_statspai_calls, "audit-and-scan": audit_and_scan}[args.cmd](files)
+        elif args.cmd in ("assess-l2", "assess-l3", "run-l3-mc"):
+            out = {"assess-l2": assess_l2, "assess-l3": assess_l3, "run-l3-mc": run_l3_mc}[args.cmd](_read_strict_json(Path(args.request)))
         else:
             raise ValueError(f"Unknown command: {args.cmd}")
         print(json.dumps(out, ensure_ascii=False, allow_nan=False))

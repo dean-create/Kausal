@@ -59,30 +59,33 @@ def _validate_subsample_rule(rule: Any) -> dict[str, Any] | None:
 
 
 def _apply_subsample_mask(df: Any, rule: dict[str, Any]) -> Any:
+    import numpy as np
     import pandas as pd
 
     col = rule["column"]
     if col not in df.columns:
         raise EngineError("INVALID_ARGUMENT", f"子样本筛选列不存在：{col}", field="subsamples")
     s = df[col]
+    not_na = s.notna()
     op = rule["op"]
     val = rule["value"]
     if op in ("in", "notin"):
         mask = s.isin(val)
-        return ~mask if op == "notin" else mask
+        return (not_na & ~mask).fillna(False) if op == "notin" else (not_na & mask).fillna(False)
     if op in (">", ">=", "<", "<="):
-        num_s = pd.to_numeric(s, errors="coerce")
+        num_s = pd.to_numeric(s, errors="coerce").astype("float64")
+        num_s = num_s.where(np.isfinite(num_s), np.nan)
         num_v = float(val)
         if op == ">":
-            return num_s > num_v
+            return (num_s > num_v).fillna(False)
         if op == ">=":
-            return num_s >= num_v
+            return (num_s >= num_v).fillna(False)
         if op == "<":
-            return num_s < num_v
-        return num_s <= num_v
+            return (num_s < num_v).fillna(False)
+        return (num_s <= num_v).fillna(False)
     if op == "==":
-        return s == val
-    return s != val
+        return (not_na & (s == val)).fillna(False)
+    return (not_na & (s != val)).fillna(False)
 
 
 def _normalize_spec_inputs(
@@ -145,9 +148,11 @@ def _normalize_spec_inputs(
 
 
 def _winsor_series_linear(s: Any, level: float) -> Any:
+    import numpy as np
     import pandas as pd
 
     num = pd.to_numeric(s, errors="coerce").astype("float64")
+    num = num.where(np.isfinite(num), np.nan)
     if level <= 0.0 or num.dropna().empty:
         return num
     lo = num.quantile(level, interpolation="linear")
@@ -202,7 +207,8 @@ def _fit_single_spec(
     for col in needed_cols:
         alias = alias_map[col]
         if col in num_cols and col not in cat_cols:
-            sub_df[alias] = pd.to_numeric(work[col], errors="coerce").astype("float64")
+            num_s = pd.to_numeric(work[col], errors="coerce").astype("float64")
+            sub_df[alias] = num_s.where(np.isfinite(num_s), np.nan)
         else:
             sub_df[alias] = work[col]
 
@@ -228,11 +234,10 @@ def _fit_single_spec(
     rhs_terms = [t_a, *(alias_map[c] for c in controls)]
     rhs = " + ".join(rhs_terms)
 
-    if estimator == "feols" and fe_aliases:
+    if fe_aliases:
+        # 无论 estimator 为 feols 还是 ols，含固定效应时均通过 | FE 吸收（正确处理嵌套 FE 自由度），
+        # 避免 + C(fe) 在聚类推断下把嵌套哑变量计入 K 导致聚类 SE 虚增。
         formula = f"{y_a} ~ {rhs} | {' + '.join(fe_aliases)}"
-    elif estimator == "ols" and fe_aliases:
-        fe_terms = " + ".join(f"C({a})" for a in fe_aliases)
-        formula = f"{y_a} ~ {rhs} + {fe_terms}"
     else:
         formula = f"{y_a} ~ {rhs}"
 

@@ -1,5 +1,6 @@
 import { FileSearch, GitFork, Grid3x3, X } from "lucide-react"
 import { useEffect, useId, useState } from "react"
+import { isImeComposing } from "../focus"
 import { tidyPaths } from "../hygiene"
 
 export type PdfTableCell = {
@@ -380,6 +381,7 @@ export function PdfReplicationPanel({
                               onChange={(e) => setDraft(e.target.value)}
                               onBlur={commitEdit}
                               onKeyDown={(e) => {
+                                if (isImeComposing(e)) return
                                 if (e.key === "Enter") {
                                   e.preventDefault()
                                   commitEdit()

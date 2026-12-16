@@ -388,3 +388,169 @@ test("Tier 5 硬化：density_test 禁单字符 p 误过、嵌套 applicable=fal
     expect(dt).toBeLessThan(5)
   }
 })
+
+test("validateDiagnosticFile 兼容 Kausal save_result/save_structured_result（列式 coefficients 与字典/空 df）且严拒无效值", () => {
+  const { w } = setupWorkspace("save-result-diag")
+
+  // 1. 合法 save_structured_result / save_result JSON：pretrend / placebo / heterogeneity_robust_estimator
+  const validSaveResults: [string, string, Record<string, unknown>][] = [
+    [
+      "pretrend",
+      "pretrend_wald.json",
+      {
+        schema_version: 2,
+        label: "pretrend",
+        nobs: 4692,
+        df: {},
+        coefficients: {
+          names: ["lead_-3", "lead_-2"],
+          estimate: [0.004, -0.001],
+          std_error: [0.003, 0.002],
+          p: [0.21, 0.62],
+        },
+      },
+    ],
+    [
+      "placebo",
+      "placebo_att.json",
+      {
+        schema_version: 2,
+        label: "placebo",
+        library: "statspai",
+        model_class: "CausalResult",
+        nobs: 1932,
+        df: { k: 1 },
+        coefficients: {
+          names: ["ATT"],
+          estimate: [0.0024],
+          std_error: [0.0026],
+          p: [0.3477],
+        },
+      },
+    ],
+    [
+      "heterogeneity_robust_estimator",
+      "cs_att.json",
+      {
+        schema_version: 2,
+        label: "Callaway-Sant'Anna",
+        library: "statspai",
+        model_class: "CausalResult",
+        nobs: 4692,
+        df: null,
+        coefficients: {
+          names: ["ATT"],
+          estimate: [-0.0038],
+          std_error: [0.0027],
+          p: [0.1605],
+        },
+      },
+    ],
+  ]
+  for (const [diagName, rel, payload] of validSaveResults) {
+    writeFileSync(path.join(w.outputs, rel), JSON.stringify(payload))
+    expect(validateDiagnosticFile(w, diagName, rel)).toEqual({ ok: true, note: "已交付" })
+  }
+
+  // 2. 畸形/越界/空系数/坏 df/无 schema_version/无推断量/倒挂置信区间仍必须确定性拒收
+  const invalidSaveResults: [string, string, Record<string, unknown>][] = [
+    ["pretrend", "bad_no_sv.json", { nobs: 100, coefficients: { names: ["x"], estimate: [0.1], std_error: [0.05], p: [0.2] } }],
+    ["placebo", "bad_no_infer.json", { schema_version: 2, nobs: 100, df: {}, coefficients: { names: ["x"], estimate: [0.1] } }],
+    ["placebo", "bad_ci_inverted.json", { schema_version: 2, nobs: 100, df: {}, coefficients: { names: ["x"], estimate: [0.1], ci_low: [0.5], ci_high: [0.1] } }],
+    ["heterogeneity_robust_estimator", "plain_twfe.json", { schema_version: 2, label: "TWFE", library: "pyfixest", model_class: "Feols", spec: "y ~ treat | id + year", nobs: 100, df: { resid: 90 }, coefficients: { names: ["treat"], estimate: [0.42], std_error: [0.08], p: [0.0001] } }],
+    ["heterogeneity_robust_estimator", "sdk_twfe_method.json", { schema_version: 2, method: "did_twfe", label: "TWFE", library: "killstata", model_class: "EconometricResult", nobs: 200, df: {}, coefficients: { names: ["treat"], estimate: [0.31], std_error: [0.07], p: [0.001] } }],
+    ["heterogeneity_robust_estimator", "plain_causalresult.json", { schema_version: 2, label: "2x2 DID", library: "statspai", model_class: "CausalResult", spec: "y ~ did", nobs: 200, df: {}, coefficients: { names: ["did"], estimate: [0.22], std_error: [0.05], p: [0.001] } }],
+    ["placebo", "bad_empty_coef.json", { schema_version: 2, nobs: 100, df: {}, coefficients: { names: [], estimate: [] } }],
+    ["placebo", "bad_str_coef.json", { schema_version: 2, nobs: 100, df: {}, coefficients: { names: ["ATT"], estimate: ["0.1"] } }],
+    ["placebo", "bad_p_oob.json", { schema_version: 2, nobs: 100, df: {}, coefficients: { names: ["ATT"], estimate: [0.1], p: [1.5] } }],
+    ["placebo", "bad_se_neg.json", { schema_version: 2, nobs: 100, df: {}, coefficients: { names: ["ATT"], estimate: [0.1], std_error: [-0.05] } }],
+    ["pretrend", "bad_df_str.json", { schema_version: 2, nobs: 100, df: "bad", coefficients: { names: ["lead_-2"], estimate: [0.01], p: [0.4] } }],
+    ["pretrend", "bad_df_neg.json", { schema_version: 2, nobs: 100, df: { resid: -5 }, coefficients: { names: ["lead_-2"], estimate: [0.01], p: [0.4] } }],
+    ["pretrend", "bad_diag_df_zero.json", { schema: "diagnostic", kind: "pretrend", p: 0.42, df: 0 }],
+    ["pretrend", "bad_diag_df_str.json", { schema: "diagnostic", kind: "pretrend", p: 0.42, df: "bad" }],
+  ]
+  for (const [diagName, rel, payload] of invalidSaveResults) {
+    writeFileSync(path.join(w.outputs, rel), JSON.stringify(payload))
+    expect(validateDiagnosticFile(w, diagName, rel).ok).toBe(false)
+  }
+
+  // 3. [P1-2] 严格模式下普通 TWFE main_result.json 不得直接冒充 staggered_did 必做/建议诊断
+  const { w: w2, threadId: tid2 } = setupWorkspace("twfe-bypass", "staggered_did")
+  writeFileSync(path.join(w2.outputs, "main.result.json"), JSON.stringify({
+    schema_version: 2,
+    label: "TWFE baseline",
+    dependent: "y",
+    library: "pyfixest",
+    model_class: "Feols",
+    spec: "y ~ x | id + year",
+    vcov: { type: "CRV1" },
+    nobs: 120,
+    df: { resid: 100 },
+    coefficients: { names: ["x"], estimate: [0.42], std_error: [0.08], p: [0.0001] },
+    clusters: { variables: [], counts: {} },
+    fixed_effects: [],
+  }))
+  process.env.KILLSTATA_DIAGNOSTICS_STRICTNESS = "refuse"
+  const fakeMethod = {
+    kind: "staggered_did",
+    implementation: "library" as const,
+    library: "pyfixest",
+    diagnostics: [
+      { name: "pretrend", file: "main.result.json" },
+      { name: "heterogeneity_robust_estimator", file: "main.result.json" },
+      { name: "placebo", file: "main.result.json" },
+    ],
+  }
+  for (const opts of [{ forceEstimation: true, mainResult: "main.result.json" }, { forceEstimation: true }]) {
+    const blocked = assessDelivery(
+      w2,
+      tid2,
+      { title: "Fake Staggered DID", summary: "Attempt to reuse plain TWFE main result as all diagnostics", method: fakeMethod },
+      ["main.result.json", "sample_flow.json"],
+      opts,
+    )
+    expect(blocked.problems.length).toBeGreaterThan(0)
+    for (const dName of ["pretrend", "heterogeneity_robust_estimator", "placebo"]) {
+      expect(blocked.ledger.method?.diagnostics.find(d => d.name === dName)?.present).toBe(false)
+    }
+  }
+
+  // 4. [P1-2 复核加固] 多结果文件且省略 options.mainResult，以及 ./ 路径别名，均不得绕过主结果防复用守卫
+  writeFileSync(path.join(w2.outputs, "cs_att.json"), JSON.stringify({
+    schema_version: 2,
+    label: "Callaway-Sant'Anna",
+    dependent: "y",
+    library: "statspai",
+    model_class: "CausalResult",
+    spec: "Callaway and Sant'Anna (2021)",
+    nobs: 120,
+    df: null,
+    coefficients: { names: ["ATT"], estimate: [0.35], std_error: [0.09], p: [0.001] },
+    clusters: { variables: [], counts: {} },
+    fixed_effects: [],
+  }))
+  const multiBlocked = assessDelivery(
+    w2,
+    tid2,
+    {
+      title: "Multi-Result Reuse Bypass Attempt",
+      summary: "Two result JSONs, omitted mainResult, plus ./ alias",
+      method: {
+        kind: "staggered_did",
+        implementation: "library",
+        library: "pyfixest",
+        diagnostics: [
+          { name: "pretrend", file: "main.result.json" },
+          { name: "placebo", file: "./main.result.json" },
+          { name: "heterogeneity_robust_estimator", file: "cs_att.json" },
+        ],
+      },
+    },
+    ["main.result.json", "./main.result.json", "cs_att.json", "sample_flow.json"],
+    { forceEstimation: true },
+  )
+  expect(multiBlocked.problems.length).toBeGreaterThan(0)
+  expect(multiBlocked.ledger.method?.diagnostics.find(d => d.name === "pretrend")?.present).toBe(false)
+  expect(multiBlocked.ledger.method?.diagnostics.find(d => d.name === "placebo")?.present).toBe(false)
+  expect(multiBlocked.ledger.method?.diagnostics.find(d => d.name === "heterogeneity_robust_estimator")?.present).toBe(true)
+})

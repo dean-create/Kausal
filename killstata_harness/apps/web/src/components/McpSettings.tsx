@@ -510,6 +510,7 @@ export function McpSettings() {
           editingServer={editingServer}
           busy={busyKey === "save-form"}
           conflict={conflict}
+          error={error}
           name={name}
           onNameChange={setName}
           transport={transport}
@@ -529,7 +530,7 @@ export function McpSettings() {
           headerRows={headerRows}
           onHeaderRowsChange={setHeaderRows}
           onSubmit={(e) => void handleSaveForm(e)}
-          onClose={() => setFormOpen(false)}
+          onClose={() => { setError(""); setFormOpen(false) }}
           onRefreshConflict={() => { setConflict(false); setError(""); setFormOpen(false); setReloadSeq((n) => n + 1) }}
         />
       ) : null}
@@ -540,10 +541,11 @@ export function McpSettings() {
           lang={lang}
           busy={busyKey === "import-json"}
           conflict={conflict}
+          error={error}
           jsonText={jsonText}
           onJsonTextChange={setJsonText}
           onSubmit={(e) => void handleImportJson(e)}
-          onClose={() => setJsonModalOpen(false)}
+          onClose={() => { setError(""); setJsonModalOpen(false) }}
           onRefreshConflict={() => { setConflict(false); setError(""); setJsonModalOpen(false); setReloadSeq((n) => n + 1) }}
         />
       ) : null}

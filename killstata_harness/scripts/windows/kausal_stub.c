@@ -169,12 +169,14 @@ int main(void) {
     if (!dir) {
         fwprintf(stderr, L"[Kausal] Failed to resolve executable directory.\n");
         pause_console_if_interactive();
+        DeleteCriticalSection(&g_child_lock);
         return 1;
     }
 
     WBuf bun = {0}, cli = {0}, cmd = {0};
     int argc = 0;
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    HANDLE hJob = NULL;
     int rc = 1;
 
     if (!wbuf_append(&bun, dir) || !wbuf_append(&bun, L"\\runtime\\bun.exe") ||
@@ -192,16 +194,52 @@ int main(void) {
         }
     }
 
+    /* Bind the launcher process tree to a Win32 Job Object so any abnormal host
+     * termination reliably reaps Gateway/Codex/Python descendants on handle close. */
+    hJob = CreateJobObjectW(NULL, NULL);
+    if (hJob != NULL) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION jeli;
+        ZeroMemory(&jeli, sizeof(jeli));
+        jeli.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (!SetInformationJobObject(
+                hJob,
+                JobObjectExtendedLimitInformation,
+                &jeli,
+                (DWORD)sizeof(jeli))) {
+            CloseHandle(hJob);
+            hJob = NULL;
+        }
+    }
+
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
     ZeroMemory(&si, sizeof(si));
     ZeroMemory(&pi, sizeof(pi));
     si.cb = sizeof(si);
 
-    if (!CreateProcessW(bun.data, cmd.data, NULL, NULL, TRUE, CREATE_NEW_PROCESS_GROUP, NULL, NULL, &si, &pi)) {
+    DWORD createFlags = CREATE_NEW_PROCESS_GROUP | (hJob != NULL ? CREATE_SUSPENDED : 0u);
+    if (!CreateProcessW(bun.data, cmd.data, NULL, NULL, TRUE, createFlags, NULL, NULL, &si, &pi)) {
         fwprintf(stderr, L"[Kausal] Failed to launch %ls (Win32 error %lu).\n", bun.data, GetLastError());
         pause_console_if_interactive();
         goto cleanup;
+    }
+
+    if (hJob != NULL) {
+        if (!AssignProcessToJobObject(hJob, pi.hProcess)) {
+            /* Restricted nested job hosts may deny assignment; fall back to console Ctrl handler. */
+            CloseHandle(hJob);
+            hJob = NULL;
+        }
+    }
+    if ((createFlags & CREATE_SUSPENDED) != 0u) {
+        if (ResumeThread(pi.hThread) == (DWORD)-1) {
+            fwprintf(stderr, L"[Kausal] Failed to resume child process (Win32 error %lu).\n", GetLastError());
+            TerminateProcess(pi.hProcess, 1);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            pause_console_if_interactive();
+            goto cleanup;
+        }
     }
 
     /* Forward Ctrl+C/Break/Close/Shutdown to the child process group and wait up to 4500ms
@@ -226,10 +264,12 @@ int main(void) {
     CloseHandle(pi.hProcess);
 
 cleanup:
+    if (hJob != NULL) CloseHandle(hJob);
     if (argv) LocalFree(argv);
     if (cmd.data) HeapFree(heap, 0, cmd.data);
     if (cli.data) HeapFree(heap, 0, cli.data);
     if (bun.data) HeapFree(heap, 0, bun.data);
     HeapFree(heap, 0, dir);
+    DeleteCriticalSection(&g_child_lock);
     return rc;
 }

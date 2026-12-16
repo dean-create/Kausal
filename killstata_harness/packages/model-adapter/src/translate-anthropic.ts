@@ -134,7 +134,6 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
   const messages: AnthropicMessage[] = []
   let seenUserMessage = false
   let lastHumanUserIdx = -1
-  let pendingThinking: Array<{ type: "thinking"; thinking: string; signature: string }> = []
   let pendingAssistantBlocks: any[] = []
 
   const appendUserBlocks = (blocks: any[]) => {
@@ -146,22 +145,17 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
 
   const flushAssistant = () => {
     // Thinking-only assistant turns (or thinking without valid signature) cannot be sent alone to Anthropic.
-    if (!pendingAssistantBlocks.length) {
-      pendingThinking = []
+    const hasNonThinking = pendingAssistantBlocks.some((b) => b.type !== "thinking" && b.type !== "redacted_thinking")
+    if (!hasNonThinking) {
+      pendingAssistantBlocks = []
       return
     }
     const prev = messages.at(-1)
     if (prev && prev.role === "assistant") {
-      if (pendingThinking.length) {
-        const firstNonThinking = prev.content.findIndex((b) => b.type !== "thinking")
-        if (firstNonThinking === -1) prev.content.push(...pendingThinking)
-        else prev.content.splice(firstNonThinking, 0, ...pendingThinking)
-      }
       prev.content.push(...pendingAssistantBlocks)
     } else {
-      messages.push({ role: "assistant", content: [...pendingThinking, ...pendingAssistantBlocks] })
+      messages.push({ role: "assistant", content: pendingAssistantBlocks })
     }
-    pendingThinking = []
     pendingAssistantBlocks = []
   }
 
@@ -176,7 +170,7 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
         ? decodeScopedSignature(item.encrypted_content, opts.signatureScope)
         : lookupThinkingSignature(item.id, thinking, opts.signatureScope)
       if (thinking && sig) {
-        pendingThinking.push({ type: "thinking", thinking, signature: sig })
+        pendingAssistantBlocks.push({ type: "thinking", thinking, signature: sig })
       }
       continue
     }

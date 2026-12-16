@@ -1,25 +1,17 @@
 import { ChartColumn, Check, Copy, FileText, SlidersHorizontal, TriangleAlert } from "lucide-react"
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { Delivery, SavedResult } from "../../../../packages/contract/src"
+import { parseEventPeriod, toPlotPoints } from "../lib/plot-utils"
 import { studioApi } from "../lib/studio-api"
 import { compareOnly, focusStep, toggleCompare, useStore } from "../store"
 import { ArFResultView } from "./ArFResultView"
 import { DataEditorAuditCard } from "./DataEditorAuditCard"
+import { LazyBoundary, retryableLazy } from "./ErrorBoundary"
 import { CredibilityBadge, CrossCheckBadge, DeliveryProvenanceBadge } from "./Items"
-import type { PlotPoint } from "./PlotStudio"
 import { SpecCurvePanel } from "./SpecCurvePanel"
 
-const PlotStudio = lazy(() => import("./PlotStudio").then((m) => ({ default: m.PlotStudio })))
-const EVENT_PERIOD_RE = /(?:^|[\s_:.[\](])(?:t|rel(?:_?time)?|event(?:_?time)?|k|period)\s*[:=_]?\s*([+\-\u2212]?\d+)(?:$|[\s_:.[\])])/i
-function toPlotPoints(terms: PlottableTerm[]): PlotPoint[] {
-  const parsed = terms.map((t) => {
-    const label = cleanTermName(t.name)
-    const m = EVENT_PERIOD_RE.exec(label)
-    const period = m ? Number(m[1]!.replace("\u2212", "-")) : undefined
-    return { label, estimate: t.est, se: Math.max(0, t.se), ...(Number.isFinite(period) ? { period } : {}), ...(t.se === 0 && t.est === 0 ? { isRef: true } : {}) }
-  })
-  return parsed.length >= 2 && parsed.every((p) => p.period !== undefined) ? parsed : parsed.map(({ period: _p, ...rest }) => rest)
-}
+const PlotStudio = retryableLazy(() => import("./PlotStudio").then((m) => ({ default: m.PlotStudio })))
+export { parseEventPeriod, toPlotPoints }
 
 /** 数字显示：只做格式化，不加显著性星号、不改口径。 */
 export const fmt = (v: number | null, digits = 3) => {
@@ -31,7 +23,7 @@ export const fmt = (v: number | null, digits = 3) => {
 const fmtP = (p: number | null) => (p === null || !Number.isFinite(p) ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3))
 const fmtPLabel = (p: number | null) => (p === null || !Number.isFinite(p) ? "p —" : p < 0.001 ? "p <0.001" : `p = ${p.toFixed(3)}`)
 const cleanTermName = (name: string) => name.length >= 2 && name.startsWith('"') && name.endsWith('"') ? name.slice(1, -1) : name
-const INTERCEPT_TERM_RE = /^(?:intercept|\(intercept\)|const|_cons|截距)$/i
+const INTERCEPT_TERM_RE = /^(?:intercept|\(intercept\)|const(?:ant)?|_cons|截距|常数项?)$/i
 export const isInterceptTerm = (name: string) => INTERCEPT_TERM_RE.test(cleanTermName(name).trim())
 export function extractSpecCurveDefaults(model: SavedResult) {
   const y = model.summary.dependent ?? undefined
@@ -215,7 +207,7 @@ function ResultDeliveryBadges({ delivery, isMain }: { delivery?: Delivery; isMai
         <span className="shrink-0 rounded-full border border-ok/30 bg-ok-soft px-2 py-px text-[11px] font-medium text-ok">已交付</span>
       )}
       {isMain ? <CrossCheckBadge delivery={delivery} /> : null}
-      {isMain ? <CredibilityBadge delivery={delivery} /> : null}
+      {isMain ? <CredibilityBadge delivery={delivery} hideWhenCrossChecked /> : null}
     </div>
   )
 }
@@ -232,14 +224,16 @@ function OrdinaryResultCard({ r, cmd, delivery }: { r: SavedResult; cmd: unknown
   const shown = s.terms.slice(0, 4)
   const allPlottable = extractPlottableTerms(s.terms)
   const plotTerms = allPlottable.slice(0, 6)
-  const isPlotView = view === "plot" && plotTerms.length > 0
+  const hasPlot = plotTerms.length > 0 || Boolean(s.plotSpec), isPlotView = view === "plot" && hasPlot
+  const directSpecPlot = Boolean(s.plotSpec) && (!plotTerms.length || s.plotSpec!.kind !== "event_study")
+  const openStudio = studioOpen || directSpecPlot
   const shownCount = isPlotView ? plotTerms.length : shown.length
   return (
     <article aria-label={`模型结果：${title(r)}`} className="rise overflow-hidden rounded-xl border border-line bg-card shadow-card">
       <div className="flex flex-wrap items-center gap-2 px-3.5 pt-3">
         <ChartColumn size={15} className="shrink-0 text-accent" />
         <h3 className="min-w-0 flex-1 truncate text-[13.5px] font-semibold" title={r.path}>{title(r)}</h3>
-        {plotTerms.length ? (
+        {hasPlot ? (
           <div className="inline-flex shrink-0 rounded-md border border-line bg-sunk p-0.5 text-[11px]">
             <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")} className={`rounded px-1.5 py-0.5 ${view === "table" ? "bg-card font-medium text-ink shadow-card" : "text-mute hover:text-ink"}`}>表</button>
             <button type="button" aria-pressed={view === "plot"} onClick={() => setView("plot")} className={`rounded px-1.5 py-0.5 ${view === "plot" ? "bg-card font-medium text-ink shadow-card" : "text-mute hover:text-ink"}`}>图</button>
@@ -251,20 +245,17 @@ function OrdinaryResultCard({ r, cmd, delivery }: { r: SavedResult; cmd: unknown
       <div className="mt-2.5 overflow-x-auto px-3.5 pb-1">
         {isPlotView ? (
           <div className="space-y-2">
-            <div className="flex justify-end">
-              <button type="button" aria-expanded={studioOpen} onClick={() => setStudioOpen((v) => !v)} className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-soft hover:bg-hover hover:text-ink">
-                <SlidersHorizontal size={11} aria-hidden /><span>{studioOpen ? "收起精修" : "精修样式"}</span>
-              </button>
-            </div>
-            {studioOpen ? (
-              <Suspense fallback={<p className="text-xs text-mute">正在加载图表精修室…</p>}>
+            {!directSpecPlot ? <div className="flex justify-end"><button type="button" aria-expanded={studioOpen} onClick={() => setStudioOpen((v) => !v)} className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2 py-0.5 text-[11px] font-medium text-soft hover:bg-hover hover:text-ink"><SlidersHorizontal size={11} aria-hidden /><span>{studioOpen ? "收起精修" : "精修样式"}</span></button></div> : null}
+            {openStudio ? (
+              <LazyBoundary label="图表精修" compact fallback={<p className="text-xs text-mute">正在加载图表精修室…</p>}>
                 <PlotStudio
                   points={toPlotPoints(allPlottable)}
-                  initialTitle={title(r)}
+                  plotSpec={s.plotSpec}
+                  initialTitle={s.plotSpec?.title || title(r)}
                   onExportPdf={wsId ? (payload) => studioApi.exportPlotPdf(wsId, payload) : undefined}
-                  onClose={() => setStudioOpen(false)}
+                  onClose={() => { setStudioOpen(false); if (directSpecPlot) setView("table") }}
                 />
-              </Suspense>
+              </LazyBoundary>
             ) : (
               <div className="rounded-lg border border-line bg-sunk/40 p-2"><CoefPlot terms={plotTerms} label={title(r)} totalPlottable={allPlottable.length} /></div>
             )}
@@ -371,7 +362,7 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
           ) : null}
         </div>
         {specCurveOpen && !isStatic && workspaceId ? (
-          <SpecCurvePanel workspaceId={workspaceId} staticView={false} />
+          <SpecCurvePanel key={workspaceId} workspaceId={workspaceId} staticView={false} />
         ) : null}
       </div>
     )
@@ -392,8 +383,10 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
   const singleHasProvenance = singleDelivery?.reproduction?.status === "reproduced" && (singleDelivery.provenance === "managed" || singleDelivery.provenance === "script_reproduced")
   const allPlotTerms = single ? extractPlottableTerms(single.summary.terms) : []
   const plotTerms = allPlotTerms.slice(0, 8)
-  const showPlot = isSingle && view === "plot" && plotTerms.length > 0
-  const showStudio = showPlot && studioOpen
+  const singlePlotSpec = single?.summary.plotSpec, hasSinglePlot = plotTerms.length > 0 || Boolean(singlePlotSpec)
+  const showPlot = isSingle && view === "plot" && hasSinglePlot
+  const directSingleSpec = Boolean(singlePlotSpec) && (!plotTerms.length || singlePlotSpec!.kind !== "event_study")
+  const showStudio = showPlot && (studioOpen || directSingleSpec)
 
   const toggleId = (id: string) => {
     if (isStatic) setLocalCompare((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -471,11 +464,11 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
             {single ? (
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                 <h4 className="min-w-0 truncate text-xs font-semibold text-ink" title={single.path}>
-                  {showPlot ? `95% 置信区间系数图 · ${title(single)}` : title(single)}
+                  {showPlot ? `${singlePlotSpec?.title || "95% 置信区间系数图"} · ${title(single)}` : title(single)}
                 </h4>
                 {singleDelivery && singleHasProvenance ? <DeliveryProvenanceBadge delivery={singleDelivery} /> : null}
                 {singleDelivery && singleDelivery.ledger?.mainResult === single.path ? <CrossCheckBadge delivery={singleDelivery} /> : null}
-                {singleDelivery && singleDelivery.ledger?.mainResult === single.path ? <CredibilityBadge delivery={singleDelivery} /> : null}
+                {singleDelivery && singleDelivery.ledger?.mainResult === single.path ? <CredibilityBadge delivery={singleDelivery} hideWhenCrossChecked /> : null}
               </div>
             ) : <span className="flex-1" />}
             <div className="flex shrink-0 items-center gap-1.5">
@@ -499,7 +492,7 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
                   </button>
                 </>
               ) : null}
-              {showPlot ? (
+              {showPlot && !directSingleSpec ? (
                 <button
                   type="button"
                   aria-expanded={showStudio}
@@ -509,7 +502,7 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
                   {showStudio ? "收起精修" : "精修样式"}
                 </button>
               ) : null}
-              {single && plotTerms.length ? (
+              {single && hasSinglePlot ? (
                 <div className="inline-flex shrink-0 rounded-md border border-line bg-sunk p-0.5 text-[11px]">
                   <button type="button" aria-pressed={view === "table"} onClick={() => { setView("table"); setStudioOpen(false) }} className={`rounded px-1.5 py-0.5 ${view === "table" ? "bg-card font-medium text-ink shadow-card" : "text-mute hover:text-ink"}`}>表</button>
                   <button type="button" aria-pressed={view === "plot"} onClick={() => setView("plot")} className={`rounded px-1.5 py-0.5 ${view === "plot" ? "bg-card font-medium text-ink shadow-card" : "text-mute hover:text-ink"}`}>图</button>
@@ -519,15 +512,16 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
           </div>
           {showPlot ? (
             showStudio ? (
-              <Suspense fallback={<p className="text-xs text-mute">正在加载图表精修室…</p>}>
+              <LazyBoundary label="图表精修" compact fallback={<p className="text-xs text-mute">正在加载图表精修室…</p>}>
                 <PlotStudio
                   key={single!.id}
                   points={toPlotPoints(allPlotTerms)}
-                  initialTitle={title(single!)}
+                  plotSpec={singlePlotSpec}
+                  initialTitle={singlePlotSpec?.title || title(single!)}
                   onExportPdf={workspaceId && !isStatic ? (payload) => studioApi.exportPlotPdf(workspaceId, payload) : undefined}
-                  onClose={() => setStudioOpen(false)}
+                  onClose={() => { setStudioOpen(false); if (directSingleSpec) setView("table") }}
                 />
-              </Suspense>
+              </LazyBoundary>
             ) : (
               <CoefPlot terms={plotTerms} label={title(single!)} totalPlottable={allPlotTerms.length} />
             )
@@ -587,10 +581,10 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
         </div>
       ) : null}
       {activeDelivery ? (
-        <DataEditorAuditCard workspaceId={workspaceId} deliveryId={activeDelivery.id} staticView={isStatic} />
+        <DataEditorAuditCard key={`${workspaceId ?? ""}:${activeDelivery.id}`} workspaceId={workspaceId} deliveryId={activeDelivery.id} staticView={isStatic} />
       ) : null}
       {specCurveOpen && cols.length ? (
-        <SpecCurvePanel workspaceId={workspaceId} defaults={specDefaults} staticView={isStatic} />
+        <SpecCurvePanel key={workspaceId ?? "static"} workspaceId={workspaceId} defaults={specDefaults} staticView={isStatic} />
       ) : null}
     </div>
   )

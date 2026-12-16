@@ -154,6 +154,13 @@ test("WorkspaceWorker.startTurn 动态按回合路由技能、同步 research_in
   }
   const t1 = await workerDyn.createThread()
   const t2 = await workerDyn.createThread()
+  // 无数据文件的空工作区短文本走轻对话模式（不物化技能，避免模型空目录盘点）
+  const lightTurn = await workerDyn.startTurn(t1, "双重差分 staggered")
+  expect(readMaterializedSkills(wDyn)).toEqual([])
+  ;(workerDyn as any).onNotification({ method: "turn/completed", params: { threadId: t1, turn: { id: lightTurn, status: "completed" } } })
+
+  // 存在待分析数据文件后进入研究回合，动态按回合路由技能
+  writeFileSync(path.join(wDyn.inputs, "panel.csv"), "id,year,y,treat\n1,2020,1,0\n1,2021,2,1\n")
   const turn1 = await workerDyn.startTurn(t1, "双重差分 staggered")
   expect(readMaterializedSkills(wDyn)).toEqual(["data-check", "did", "research-workflow"])
 

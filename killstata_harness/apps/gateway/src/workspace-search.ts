@@ -1,4 +1,4 @@
-import { closeSync, existsSync, fstatSync, lstatSync, openSync, readdirSync, readSync } from "node:fs"
+import { closeSync, existsSync, fstatSync, lstatSync, openSync, readdirSync, readSync, type Dirent } from "node:fs"
 import path from "node:path"
 import type { ThreadProfile, ThreadSummary, WorkspaceInfo, WorkspaceSearchHit, WorkspaceSearchMatchKind, WorkspaceSearchResponse } from "../../../packages/contract/src"
 import { SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
@@ -201,7 +201,7 @@ export function searchWorkspaces(
   }
 
   const hits: WorkspaceSearchHit[] = []
-  let wsEntries
+  let wsEntries: Dirent[]
   try { wsEntries = readdirSync(wsRoot, { withFileTypes: true }) } catch { wsEntries = [] }
 
   let scannedWorkspaces = 0

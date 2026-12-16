@@ -14,7 +14,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .dataprep import DataChecks as DataChecks
+from .dataprep import (
+    MERGE_HOWS,
+    RELATIONSHIPS,
+    DataChecks as DataChecks,
+    _checked_merge_core,
+    _merge_lineage,
+)
 from .errors import EngineError
 
 KINDS = ("sample_filter", "variable_construction", "missing_handling", "outliers", "treatment_definition", "main_spec", "inference", "other")
@@ -83,12 +89,36 @@ class SampleFlow:
     def rows(self) -> int:
         return self.steps[-1]["after"] if self.steps else self.start
 
-    def _add(self, reason: str, kind: str, before: int, after: int, impact_note: str | None = None) -> None:
+    def _add(
+        self,
+        reason: str,
+        kind: str,
+        before: int,
+        after: int,
+        impact_note: str | None = None,
+        merge: dict[str, Any] | None = None,
+    ) -> None:
         if kind not in KINDS:
             raise EngineError("INVALID_ARGUMENT", f"kind 必须是 {', '.join(KINDS)} 之一。", field="kind")
-        step = {"reason": _clean(reason, "reason"), "kind": kind, "before": int(before), "after": int(after), "dropped": int(before) - int(after)}
+        step: dict[str, Any] = {
+            "reason": _clean(reason, "reason"),
+            "kind": kind,
+            "before": int(before),
+            "after": int(after),
+            "dropped": int(before) - int(after),
+        }
+        if merge is not None:
+            step["merge"] = merge
         self.steps.append(step)
         record_decision(kind, step["reason"], f"样本流转：{self.name}", impact=f"{before} → {after} 行" + (f"（{impact_note}）" if impact_note else ""), root=self.root)
+
+    def _record_merge_step(self, out: Any, lineage: dict[str, Any], reason: str, *, kind: str = "sample_filter") -> Any:
+        impact_note = (
+            f"右表 {lineage['rightName']} {lineage['rightRows']} 行；"
+            f"匹配 {lineage['matched']}，仅左 {lineage['leftOnly']}，仅右 {lineage['rightOnly']}"
+        )
+        self._add(reason, kind, self.rows, int(len(out)), impact_note=impact_note, merge=lineage)
+        return out
 
     def keep(self, df: Any, mask: Any, reason: str, *, kind: str = "sample_filter"):
         """保留 mask 为真的行，并记账。返回筛选后的 DataFrame。"""
@@ -112,6 +142,44 @@ class SampleFlow:
         self._add(reason, kind, self.rows, int(len(df)))
         return df
 
+    def merge(
+        self,
+        df: Any,
+        right: Any,
+        on: list[str] | tuple[str, ...] | str,
+        *,
+        right_name: str = "右表",
+        relationship: str = "one_to_one",
+        how: str = "inner",
+        checks: DataChecks | None = None,
+        reason: str | None = None,
+        kind: str | None = None,
+    ):
+        """受控多表合并：复用 dataprep 唯一性/匹配校验，记录单步样本流转与结构化 merge 血缘。"""
+        before = int(len(df))
+        if before != self.rows:
+            raise EngineError(
+                "SAMPLE_FLOW_BROKEN",
+                f"样本流转断了：记录里当前是 {self.rows} 行，传入的数据有 {before} 行。合并必须经过 flow.merge，不要在流转之外改行数。",
+                field="df",
+            )
+        clean_right = _clean(right_name, "right_name")
+        step_kind = kind if kind is not None else ("sample_filter" if how == "inner" else "variable_construction")
+        if step_kind not in KINDS:
+            raise EngineError("INVALID_ARGUMENT", f"kind 必须是 {', '.join(KINDS)} 之一。", field="kind")
+        out, rec = _checked_merge_core(
+            df,
+            right,
+            on,
+            relationship=relationship,
+            how=how,
+            checks=checks,
+            left_name=self.name,
+            right_name=clean_right,
+        )
+        step_reason = reason or f"合并 {self.name} 与 {clean_right}（{relationship}，{how}）：匹配 {rec['matched']}，仅左 {rec['left_only']}，仅右 {rec['right_only']}"
+        return self._record_merge_step(out, _merge_lineage(rec), step_reason, kind=step_kind)
+
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"schema": FLOW_SCHEMA, "version": 1, "name": self.name, "startRows": self.start, "finalRows": self.rows, "steps": self.steps}
         if self.key_check:
@@ -125,8 +193,59 @@ class SampleFlow:
         return out
 
 
+def _is_nonneg_int(v: Any) -> bool:
+    return type(v) is int and v >= 0
+
+
+def _check_merge_lineage(merge: Any, step: dict[str, Any], step_no: int) -> list[str]:
+    if not isinstance(merge, dict):
+        return [f"第 {step_no} 步 merge 字段必须是对象"]
+    errs: list[str] = []
+    if not all(_is_nonneg_int(merge.get(k)) for k in ("leftRows", "rightRows", "matched", "leftOnly", "rightOnly")):
+        errs.append(f"第 {step_no} 步 merge 缺少非负整数计数")
+    if not isinstance(merge.get("rightName"), str) or not merge["rightName"].strip():
+        errs.append(f"第 {step_no} 步 merge.rightName 必须是非空字符串")
+    on = merge.get("on")
+    if not isinstance(on, list) or not on or any(not isinstance(k, str) or not k.strip() for k in on):
+        errs.append(f"第 {step_no} 步 merge.on 必须是非空字符串列表")
+    how = merge.get("how")
+    if how not in MERGE_HOWS:
+        errs.append(f"第 {step_no} 步 merge.how 必须是 {', '.join(MERGE_HOWS)} 之一")
+    rel = merge.get("relationship")
+    if rel not in RELATIONSHIPS:
+        errs.append(f"第 {step_no} 步 merge.relationship 必须是 {', '.join(RELATIONSHIPS)} 之一")
+    nulls = merge.get("nullKeyRows")
+    if nulls is not None and (not isinstance(nulls, dict) or any(not isinstance(k, str) or not _is_nonneg_int(v) for k, v in nulls.items())):
+        errs.append(f"第 {step_no} 步 merge.nullKeyRows 必须是非负整数字典")
+    if errs:
+        return errs
+    if merge["leftRows"] != step["before"]:
+        errs.append(f"第 {step_no} 步 merge.leftRows（{merge['leftRows']}）与 before（{step['before']}）对不上")
+    if merge["leftOnly"] > merge["leftRows"]:
+        errs.append(f"第 {step_no} 步 merge.leftOnly（{merge['leftOnly']}）不能超过 leftRows（{merge['leftRows']}）")
+    if merge["rightOnly"] > merge["rightRows"]:
+        errs.append(f"第 {step_no} 步 merge.rightOnly（{merge['rightOnly']}）不能超过 rightRows（{merge['rightRows']}）")
+    if rel in ("one_to_one", "many_to_one") and merge["matched"] + merge["leftOnly"] != merge["leftRows"]:
+        errs.append(f"第 {step_no} 步 merge 匹配 {merge['matched']} + 仅左 {merge['leftOnly']} 不等于 leftRows {merge['leftRows']}")
+    if rel in ("one_to_one", "one_to_many") and merge["matched"] + merge["rightOnly"] != merge["rightRows"]:
+        errs.append(f"第 {step_no} 步 merge 匹配 {merge['matched']} + 仅右 {merge['rightOnly']} 不等于 rightRows {merge['rightRows']}")
+    left_cov = merge["leftRows"] - merge["leftOnly"]
+    right_cov = merge["rightRows"] - merge["rightOnly"]
+    if left_cov >= 0 and right_cov >= 0 and not (max(left_cov, right_cov) <= merge["matched"] <= left_cov * right_cov):
+        errs.append(f"第 {step_no} 步 merge 匹配行数 {merge['matched']} 超出双边覆盖范围 [{max(left_cov, right_cov)}, {left_cov * right_cov}]")
+    expected_after = {
+        "inner": merge["matched"],
+        "left": merge["matched"] + merge["leftOnly"],
+        "right": merge["matched"] + merge["rightOnly"],
+        "outer": merge["matched"] + merge["leftOnly"] + merge["rightOnly"],
+    }[how]
+    if step["after"] != expected_after:
+        errs.append(f"第 {step_no} 步 merge（{how}）预期行数 {expected_after} 与 after（{step['after']}）对不上")
+    return errs
+
+
 def check_sample_flow(doc: Any) -> list[str]:
-    """校验一份样本流转：衔接、数值、结构。返回问题列表（空表示通过）。Gateway 用同样的规则在 TypeScript 里再核对一遍。"""
+    """校验一份样本流转：衔接、数值、结构与可选多表合并血缘。返回问题列表（空表示通过）。Gateway 用同样的规则在 TypeScript 里再核对一遍。"""
     problems: list[str] = []
     if not isinstance(doc, dict) or doc.get("schema") != FLOW_SCHEMA or doc.get("version") != 1:
         return ["不是样本流转文件（schema 不对）"]
@@ -134,18 +253,20 @@ def check_sample_flow(doc: Any) -> list[str]:
     if not isinstance(steps, list):
         return ["steps 不是列表"]
     prev = doc.get("startRows")
-    if not isinstance(prev, int) or prev < 0:
+    if not _is_nonneg_int(prev):
         problems.append("startRows 不是非负整数")
         prev = None
     for i, s in enumerate(steps):
-        if not isinstance(s, dict) or not all(isinstance(s.get(k), int) for k in ("before", "after", "dropped")):
-            problems.append(f"第 {i + 1} 步缺少数值字段")
+        if not isinstance(s, dict) or not _is_nonneg_int(s.get("before")) or not _is_nonneg_int(s.get("after")) or type(s.get("dropped")) is not int:
+            problems.append(f"第 {i + 1} 步缺少有效数值字段")
             continue
         if prev is not None and s["before"] != prev:
             problems.append(f"第 {i + 1} 步前的行数 {s['before']} 与上一步之后 {prev} 对不上")
         if s["dropped"] != s["before"] - s["after"]:
             problems.append(f"第 {i + 1} 步 dropped 不等于 before-after")
+        if s.get("merge") is not None:
+            problems.extend(_check_merge_lineage(s["merge"], s, i + 1))
         prev = s["after"]
-    if prev is not None and doc.get("finalRows") != prev:
+    if prev is not None and (not _is_nonneg_int(doc.get("finalRows")) or doc.get("finalRows") != prev):
         problems.append(f"finalRows {doc.get('finalRows')} 与最后一步之后 {prev} 对不上")
     return problems

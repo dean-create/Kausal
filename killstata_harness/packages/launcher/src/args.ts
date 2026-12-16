@@ -121,7 +121,7 @@ export function parseArguments(argv: string[], defaultsOptions: DefaultsOptions 
   if ((archiveSha256 && !archive) || (manifestSha256 && !from && !archive)) throw new Error("Digest requires its release source")
   if (command !== "run" && (from || archive || fields.has("--install") || fields.has("--no-shortcut"))) throw new Error("Release source or --install is only valid for run")
   if (command === "repair" && (fields.has("--port") || fields.has("--no-open"))) throw new Error("repair only accepts install/data directory options")
-  const port = fields.get("--port") ?? "0"
+  const port = fields.get("--port") ?? "3090"
   if (!/^\d+$/.test(port) || !Number.isSafeInteger(Number(port)) || Number(port) > 65535) throw new Error("Port must be an integer from 0 to 65535")
   const defaults = defaultLauncherDirs(defaultsOptions)
   return {

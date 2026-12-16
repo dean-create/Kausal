@@ -53,6 +53,22 @@ export function SettingsShell() {
     return () => { cancelled = true }
   }, [])
 
+  // 打开全视口设置中心时将背景同级区域标为 inert，避免键盘或读屏焦点落到遮罩背后。
+  useEffect(() => {
+    const dialog = box.current
+    const parent = dialog?.parentElement
+    if (!dialog || !parent) return
+    const prev: Array<{ el: HTMLElement; inert: boolean }> = []
+    for (const child of Array.from(parent.children)) {
+      if (child === dialog || !(child instanceof HTMLElement)) continue
+      prev.push({ el: child, inert: child.inert })
+      child.inert = true
+    }
+    return () => {
+      for (const item of prev) item.el.inert = item.inert
+    }
+  }, [])
+
   const choose = (id: SettingsTab) => { setNotice(undefined); setPrefs({ settingsTab: id }) }
   const updateView = (next: SettingsView, nextNotice?: { ok: boolean; text: string }) => {
     setView(next)

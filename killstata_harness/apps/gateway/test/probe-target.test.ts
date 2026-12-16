@@ -60,7 +60,7 @@ test("explicit capture持有冻结Upstream/预期版本，普通wire与原配置
   expect(target.isCurrent()).toBe(true); expect(Object.isFrozen(target.upstream)).toBe(true); expect(Object.isFrozen(target.upstream.extraBody)).toBe(true)
   expect(Object.keys(target.upstream.extraBody!)).toEqual(["z", "a"]); expect(Object.keys((target.upstream.extraBody as any).a)).toEqual(["beta", "alpha"])
   expect(() => { (target.upstream.extraBody as any).a.beta = 99 }).toThrow()
-  const u = settings.resolveUpstream(), original = { baseURL: u.baseURL, apiKey: u.apiKey, model: u.settings.model, imageInput: u.images, maxTokensField: u.provider.maxTokensField, extraBody: u.provider.extraBody }
+  const u = settings.resolveUpstream(), original = { baseURL: u.baseURL, apiKey: u.apiKey, model: u.settings.model, imageInput: u.images, maxTokensField: u.provider.maxTokensField, extraBody: u.provider.extraBody, ...settings.upstreamRuntimeFields(u) }
   expect(Object.keys(target.upstream)).toEqual(Object.keys(original)); expect(target.upstream).toEqual(original)
   expect(JSON.stringify(toChatRequest({ input: [], max_output_tokens: 7 }, target.upstream).chat)).toBe(JSON.stringify(toChatRequest({ input: [], max_output_tokens: 7 }, original).chat))
 })

@@ -279,7 +279,7 @@ describe("M6a math.ts 货币防护与离线 KaTeX 渲染", () => {
 describe("M6a omml.ts Word 三线表与原生 OMML 公式", () => {
   test("latexToOmml 转换方程为原生 OMML 并安全降级畸形公式", () => {
     const block = latexToOmml("Y_{it} = \\alpha + \\frac{1}{N}\\sum_{i=1}^N \\hat{\\beta}_i", true)
-    expect(block).toContain("<m:oMathPara>")
+    expect(block).toContain('<m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">')
     expect(block).toContain("<m:oMath")
     expect(block).toContain("<m:f>")
     expect(block).toContain("<m:nary>")
@@ -302,7 +302,7 @@ describe("M6a omml.ts Word 三线表与原生 OMML 公式", () => {
     ].join("\n")
 
     const html = markdownToWordHtml(md)
-    expect(html).toContain("<m:oMathPara>")
+    expect(html).toContain('<m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">')
     expect(html).toContain("<m:oMath")
     expect(html).toContain("border-top:1.5pt solid")
     expect(html).toContain("border-bottom:1.5pt solid")

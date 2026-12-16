@@ -13,6 +13,8 @@ final class KausalAppDelegate: NSObject, NSApplicationDelegate {
     private var hasOpenedInitialURL = false
     private var isQuitting = false
     private var isRepairing = false
+    private var launchGeneration: UInt64 = 0
+    private var repairAttempts = 0
     private var lastErrorLine = ""
     private var stdoutBuffer = Data()
     private var stderrBuffer = Data()
@@ -20,6 +22,8 @@ final class KausalAppDelegate: NSObject, NSApplicationDelegate {
     private var logFileURL: URL!
 
     private static let maxLineBufferBytes = 64 * 1024
+    private static let maxRepairAttempts = 1
+    private static let repairTimeoutSeconds: TimeInterval = 15.0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupLogFile()
@@ -130,10 +134,102 @@ final class KausalAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func isLockConflictMessage(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        return lower.contains("already running")
+            || lower.contains("preparation was interrupted")
+            || lower.contains("run repair")
+            || lower.contains(".run.lock")
+            || lower.contains(".repair.lock")
+            || lower.contains(".prepare.lock")
+            || lower.contains("install repair is in progress")
+            || text.contains("启动锁")
+    }
+
+    private func runRepairCommand(bundled: (releaseDir: URL, bunBin: URL, cliScript: URL)) -> (ok: Bool, cleanedAny: Bool, message: String) {
+        let proc = Process()
+        proc.executableURL = bundled.bunBin
+        proc.arguments = ["--no-env-file", bundled.cliScript.path, "repair"]
+        proc.currentDirectoryURL = bundled.releaseDir
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        proc.standardOutput = outPipe
+        proc.standardError = errPipe
+
+        let doneSem = DispatchSemaphore(value: 0)
+        proc.terminationHandler = { _ in
+            doneSem.signal()
+        }
+
+        do {
+            try proc.run()
+        } catch {
+            return (false, false, "无法执行修复：\(error.localizedDescription)")
+        }
+
+        let ioGroup = DispatchGroup()
+        let ioLock = NSLock()
+        var outData = Data()
+        var errData = Data()
+
+        ioGroup.enter()
+        DispatchQueue.global(qos: .utility).async {
+            let data = outPipe.fileHandleForReading.readDataToEndOfFile()
+            ioLock.lock()
+            outData = data
+            ioLock.unlock()
+            ioGroup.leave()
+        }
+
+        ioGroup.enter()
+        DispatchQueue.global(qos: .utility).async {
+            let data = errPipe.fileHandleForReading.readDataToEndOfFile()
+            ioLock.lock()
+            errData = data
+            ioLock.unlock()
+            ioGroup.leave()
+        }
+
+        let waitResult = doneSem.wait(timeout: .now() + Self.repairTimeoutSeconds)
+        if waitResult == .timedOut {
+            if proc.isRunning {
+                proc.terminate()
+                let grace = doneSem.wait(timeout: .now() + 1.0)
+                if grace == .timedOut && proc.isRunning {
+                    kill(proc.processIdentifier, SIGKILL)
+                    _ = doneSem.wait(timeout: .now() + 1.0)
+                }
+            }
+            _ = ioGroup.wait(timeout: .now() + 1.0)
+            return (false, false, "修复启动锁超时（超过 \(Int(Self.repairTimeoutSeconds)) 秒），请先手动关闭残留的 Kausal 进程后再试。")
+        }
+
+        _ = ioGroup.wait(timeout: .now() + 2.0)
+        ioLock.lock()
+        let stdout = String(decoding: outData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let stderr = String(decoding: errData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        ioLock.unlock()
+
+        let ok = (proc.terminationStatus == 0)
+        let message = ok
+            ? (stdout.isEmpty ? "启动锁检查完成。" : stdout)
+            : (stderr.isEmpty ? "修复失败（退出码 \(proc.terminationStatus)）" : stderr)
+        let cleanedAny = ok && !stdout.contains("已清理 0 个") && stdout.contains("已清理")
+        return (ok, cleanedAny, message)
+    }
+
     private func startLauncher() {
         guard let bundled = resolveBundledLauncher() else {
             showErrorAndQuit("Kausal 发行包不完整，请重新从 .dmg 安装。")
             return
+        }
+
+        let generation: UInt64 = stateQueue.sync {
+            self.launchGeneration &+= 1
+            self.stdoutBuffer.removeAll(keepingCapacity: false)
+            self.stderrBuffer.removeAll(keepingCapacity: false)
+            self.lastErrorLine = ""
+            return self.launchGeneration
         }
 
         let proc = Process()
@@ -151,11 +247,13 @@ final class KausalAppDelegate: NSObject, NSApplicationDelegate {
             if data.isEmpty {
                 handle.readabilityHandler = nil
                 self?.stateQueue.async {
+                    guard self?.launchGeneration == generation else { return }
                     self?.flushPipeBufferOnQueue(isError: false)
                 }
                 return
             }
             self?.stateQueue.async {
+                guard self?.launchGeneration == generation else { return }
                 self?.consumePipeDataOnQueue(data, isError: false)
             }
         }
@@ -164,11 +262,13 @@ final class KausalAppDelegate: NSObject, NSApplicationDelegate {
             if data.isEmpty {
                 handle.readabilityHandler = nil
                 self?.stateQueue.async {
+                    guard self?.launchGeneration == generation else { return }
                     self?.flushPipeBufferOnQueue(isError: true)
                 }
                 return
             }
             self?.stateQueue.async {
+                guard self?.launchGeneration == generation else { return }
                 self?.consumePipeDataOnQueue(data, isError: true)
             }
         }
@@ -178,21 +278,55 @@ final class KausalAppDelegate: NSObject, NSApplicationDelegate {
             errPipe.fileHandleForReading.readabilityHandler = nil
             guard let self = self else { return }
             let code = p.terminationStatus
-            self.stateQueue.async {
+            self.stateQueue.async { [weak self] in
+                guard let self = self, self.launchGeneration == generation else { return }
                 self.flushPipeBufferOnQueue(isError: false)
                 self.flushPipeBufferOnQueue(isError: true)
                 if self.isQuitting { return }
                 self.appendLogOnQueue("启动器进程退出，状态码: \(code)")
                 let detail = self.lastErrorLine.isEmpty ? "退出码 \(code)" : self.lastErrorLine
+                let canAutoRepair = code != 0
+                    && self.isLockConflictMessage(detail)
+                    && self.repairAttempts < Self.maxRepairAttempts
+                    && !self.isRepairing
+                if canAutoRepair {
+                    self.repairAttempts += 1
+                    self.isRepairing = true
+                    let attempt = self.repairAttempts
+                    self.appendLogOnQueue("检测到启动锁冲突，执行有界自动修复（\(attempt)/\(Self.maxRepairAttempts)）…")
+                    self.updateStatus("正在修复过期启动锁…", ready: false)
+                    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                        guard let self = self else { return }
+                        let result = self.runRepairCommand(bundled: bundled)
+                        let sanitized = self.sanitizeForLog(result.message)
+                        let shouldRetry: Bool = self.stateQueue.sync {
+                            self.isRepairing = false
+                            self.appendLogOnQueue("[auto-repair \(attempt)/\(Self.maxRepairAttempts)] \(sanitized)")
+                            return !self.isQuitting && result.ok && result.cleanedAny
+                        }
+                        DispatchQueue.main.async {
+                            if shouldRetry {
+                                self.updateStatus("Kausal 正在重新启动…", ready: false)
+                                self.startLauncher()
+                            } else if !self.stateQueue.sync(execute: { self.isQuitting }) {
+                                self.showErrorAndQuit("Kausal 启动锁冲突，自动修复未能恢复（已达重试上限）：\(sanitized)\n\n日志位置：\(self.logFileURL.path)")
+                            }
+                        }
+                    }
+                    return
+                }
+                let suffix = self.repairAttempts > 0 ? "（已尝试自动修复启动锁仍未恢复）" : ""
                 DispatchQueue.main.async {
-                    self.showErrorAndQuit("Kausal 本地服务未能保持运行：\(detail)\n\n日志位置：\(self.logFileURL.path)")
+                    self.showErrorAndQuit("Kausal 本地服务未能保持运行\(suffix)：\(detail)\n\n日志位置：\(self.logFileURL.path)")
                 }
             }
         }
 
         do {
             try proc.run()
-            childProcess = proc
+            stateQueue.sync {
+                self.childProcess = proc
+            }
         } catch {
             showErrorAndQuit("无法启动 Kausal 本地服务：\(error.localizedDescription)")
         }
@@ -245,6 +379,7 @@ final class KausalAppDelegate: NSObject, NSApplicationDelegate {
         if let range = line.range(of: #"http://127\.0\.0\.1:\d+/\?token=[A-Za-z0-9_-]+"#, options: .regularExpression),
            let url = URL(string: String(line[range])) {
             launchURL = url
+            repairAttempts = 0
             if var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) {
                 comps.query = nil
                 originURL = comps.url
@@ -280,47 +415,29 @@ final class KausalAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func repairLocksAction() {
-        guard !isRepairing else { return }
+        let started: Bool = stateQueue.sync {
+            if self.isRepairing { return false }
+            self.isRepairing = true
+            return true
+        }
+        guard started else { return }
         guard let bundled = resolveBundledLauncher() else {
+            stateQueue.sync { self.isRepairing = false }
             showInfoAlert(title: "修复启动锁", message: "Kausal 发行包不完整，无法执行修复。", isWarning: true)
             return
         }
-        isRepairing = true
         repairMenuItem.isEnabled = false
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            let proc = Process()
-            proc.executableURL = bundled.bunBin
-            proc.arguments = ["--no-env-file", bundled.cliScript.path, "repair"]
-            proc.currentDirectoryURL = bundled.releaseDir
-            let outPipe = Pipe()
-            let errPipe = Pipe()
-            proc.standardOutput = outPipe
-            proc.standardError = errPipe
-
-            var ok = false
-            var outputText = ""
-            do {
-                try proc.run()
-                let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
-                let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
-                proc.waitUntilExit()
-                let stdout = String(decoding: outData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                let stderr = String(decoding: errData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                ok = (proc.terminationStatus == 0)
-                outputText = ok ? (stdout.isEmpty ? "启动锁检查完成。" : stdout) : (stderr.isEmpty ? "修复失败（退出码 \(proc.terminationStatus)）" : stderr)
-            } catch {
-                outputText = "无法执行修复：\(error.localizedDescription)"
-            }
-
-            let sanitized = self.sanitizeForLog(outputText)
+            let result = self.runRepairCommand(bundled: bundled)
+            let sanitized = self.sanitizeForLog(result.message)
             self.stateQueue.async {
+                self.isRepairing = false
                 self.appendLogOnQueue("[repair] \(sanitized)")
             }
             DispatchQueue.main.async {
-                self.isRepairing = false
                 self.repairMenuItem.isEnabled = true
-                self.showInfoAlert(title: "修复启动锁", message: sanitized, isWarning: !ok)
+                self.showInfoAlert(title: "修复启动锁", message: sanitized, isWarning: !result.ok)
             }
         }
     }
@@ -338,7 +455,8 @@ final class KausalAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func stopChildProcess() {
-        guard let proc = childProcess, proc.isRunning else { return }
+        let proc: Process? = stateQueue.sync { self.childProcess }
+        guard let proc = proc, proc.isRunning else { return }
         proc.terminate()
         let deadline = Date().addingTimeInterval(6.5)
         while proc.isRunning && Date() < deadline {

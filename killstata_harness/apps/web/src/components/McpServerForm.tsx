@@ -197,6 +197,7 @@ export type McpServerFormProps = {
   editingServer: McpServerView | null
   busy: boolean
   conflict: boolean
+  error?: string
   name: string
   onNameChange: (v: string) => void
   transport: McpTransportKind
@@ -241,6 +242,9 @@ function McpServerFormDialog(p: Omit<McpServerFormProps, "open">) {
             <X size={16} aria-hidden />
           </button>
         </div>
+        {p.error ? (
+          <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger break-words">{p.error}</p>
+        ) : null}
 
         <div className="space-y-2.5">
           <label className="block space-y-1">

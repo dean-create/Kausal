@@ -338,11 +338,13 @@ export function unwindAll(st: RhsEvalState): ExprVal {
       frameStack.pop()
       valStack.push(ZERO_OTHER)
       st.expectOperand = false
-    } else {
+    } else if (top.kind !== "root") {
       frameStack.pop()
       const res = closeContainerFrame(st, top, false, scanLimit)
       valStack.push(res)
       st.expectOperand = false
+    } else {
+      break
     }
   }
   const root = frameStack[0]!

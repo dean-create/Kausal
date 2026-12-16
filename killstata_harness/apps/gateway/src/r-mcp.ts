@@ -1,11 +1,14 @@
 // 内置 R MCP 管理：复用 builtin-mcp-base，提供本机 Rscript 探测、配置持久化、Codex config.toml 渲染与轻量路由指引。
+import { existsSync, readdirSync, statSync } from "node:fs"
+import { homedir } from "node:os"
+import path from "node:path"
 import type {
   BuiltinRMcpUpdateRequest,
   BuiltinRMcpView,
   BuiltinRProbeResult,
   McpApprovalMode,
 } from "../../../packages/contract/src"
-import { createBuiltinMcpManager } from "./lib/builtin-mcp-base"
+import { cleanHostEnvValue, createBuiltinMcpManager } from "./lib/builtin-mcp-base"
 import type { McpRuntimeStatus } from "./mcp-registry"
 import type { WorkspacePaths } from "./workspaces"
 
@@ -57,6 +60,76 @@ function normalizeRProbe(raw: unknown, checkedAt: number): BuiltinRProbeResult {
   }
 }
 
+function isDir(p: string): boolean {
+  try { return statSync(p).isDirectory() } catch { return false }
+}
+
+function listSubdirs(dir: string): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((e) => !e.name.startsWith(".") && e.isDirectory())
+      .map((e) => e.name)
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+  } catch {
+    return []
+  }
+}
+
+function discoverHostRLibsUser(homeDir: string): string[] {
+  if (process.platform === "win32") return []
+  const found: string[] = []
+  const add = (p: string) => { if (found.length < 16 && !found.includes(p) && isDir(p)) found.push(p) }
+  const macBase = path.join(homeDir, "Library", "R")
+  if (isDir(macBase)) {
+    for (const c1 of listSubdirs(macBase)) {
+      const p1 = path.join(macBase, c1)
+      if (c1 === "library") { add(p1); continue }
+      let nestedFound = false
+      for (const c2 of listSubdirs(p1)) {
+        const p2 = path.join(p1, c2)
+        if (c2 === "library") { add(p2); nestedFound = true; continue }
+        const lib3 = path.join(p2, "library")
+        if (isDir(lib3)) { add(lib3); nestedFound = true }
+        else if (/^\d+\.\d+/.test(c2)) { add(p2); nestedFound = true }
+      }
+      if (!nestedFound && /^\d+\.\d+/.test(c1)) add(p1)
+    }
+  }
+  const linuxBase = path.join(homeDir, "R")
+  if (isDir(linuxBase)) {
+    for (const c1 of listSubdirs(linuxBase)) {
+      const p1 = path.join(linuxBase, c1)
+      if (c1 === "library") { add(p1); continue }
+      const lib2 = path.join(p1, "library")
+      if (isDir(lib2)) { add(lib2); continue }
+      let nestedFound = false
+      for (const c2 of listSubdirs(p1)) {
+        const p2 = path.join(p1, c2)
+        const lib3 = path.join(p2, "library")
+        if (isDir(lib3)) { add(lib3); nestedFound = true }
+        else if (c1.endsWith("-library") || /^\d+\.\d+/.test(c2)) { add(p2); nestedFound = true }
+      }
+      if (!nestedFound && (c1.endsWith("-library") || /^\d+\.\d+/.test(c1))) add(p1)
+    }
+  }
+  return found
+}
+
+function resolveHostREnv(): Record<string, string> {
+  const out: Record<string, string> = {}
+  const explicitUser = cleanHostEnvValue(process.env.R_LIBS_USER)
+  if (explicitUser) {
+    out.R_LIBS_USER = explicitUser
+  } else {
+    const homeDir = cleanHostEnvValue(process.env.HOME) || homedir()
+    const discovered = homeDir && existsSync(homeDir) ? discoverHostRLibsUser(homeDir) : []
+    if (discovered.length > 0) out.R_LIBS_USER = discovered.join(path.delimiter)
+  }
+  const explicitLibs = cleanHostEnvValue(process.env.R_LIBS)
+  if (explicitLibs) out.R_LIBS = explicitLibs
+  return out
+}
+
 const rMcp = createBuiltinMcpManager<typeof BUILTIN_R_MCP_ID, BuiltinRProbeResult, "customRPath">({
   id: BUILTIN_R_MCP_ID,
   label: "R",
@@ -66,6 +139,7 @@ const rMcp = createBuiltinMcpManager<typeof BUILTIN_R_MCP_ID, BuiltinRProbeResul
   probeModule: "killstata_econometrics_engine.r_bridge",
   probePathFlag: "--r-path",
   serverModule: "killstata_econometrics_engine.r_mcp_server",
+  extraEnv: resolveHostREnv,
   unavailableProbe: unavailableRProbe,
   normalizeProbe: normalizeRProbe,
   routingLines: [

@@ -11,7 +11,7 @@ import { acquireLauncherLock, recoverInterruptedPreparation } from "./locks"
 import { prepareLocalRelease, type PreparationPhase } from "./runtime"
 import { startPreparedRelease, type StartedRelease } from "./start"
 
-const help = `Kausal 本地Web启动器（0.2.12）
+const help = `Kausal 本地Web启动器（0.2.13）
   kausal run --from <发行目录> --manifest-sha <可信SHA256>
   kausal run --archive <ZIP路径或HTTPS地址> --archive-sha <可信SHA256> --manifest-sha <可信SHA256>
   kausal run       启动当前已安装版本（Windows 发行目录内直接双击启动便携版）
@@ -34,6 +34,8 @@ export type CliDeps = {
   spawn?: typeof spawn
   spawnSync?: typeof spawnSync
   verifyRelease?: typeof verifyRelease
+  downloadArchive?: typeof downloadArchive
+  extractReleaseArchive?: typeof extractReleaseArchive
   prepareLocalRelease?: typeof prepareLocalRelease
   startPreparedRelease?: typeof startPreparedRelease
   activatePreparedRelease?: typeof activatePreparedRelease
@@ -45,6 +47,10 @@ export type CliDeps = {
   log?: (message: string) => void
   errorLog?: (message: string) => void
   signalController?: AbortController
+}
+
+export function isArchiveUrl(value: string): boolean {
+  return /^(?:https?|file):\/\//i.test(value.trim())
 }
 
 export function resolveAdjacentReleaseDir(execPath: string): string | undefined {
@@ -81,6 +87,8 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
   const runSpawn = deps.spawn ?? spawn
   const runSpawnSync = deps.spawnSync ?? spawnSync
   const doVerify = deps.verifyRelease ?? verifyRelease
+  const doDownloadArchive = deps.downloadArchive ?? downloadArchive
+  const doExtractReleaseArchive = deps.extractReleaseArchive ?? extractReleaseArchive
   const doPrepareRuntime = deps.prepareLocalRelease ?? prepareLocalRelease
   const doStart = deps.startPreparedRelease ?? startPreparedRelease
   const doActivate = deps.activatePreparedRelease ?? activatePreparedRelease
@@ -97,7 +105,7 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
 
   const args = parseArguments(argv, { platform, env })
   if (args.command === "help") { log(help); return }
-  if (args.command === "version") { log("0.2.12"); return }
+  if (args.command === "version") { log("0.2.13"); return }
   if (!["darwin", "linux", "win32"].includes(platform)) throw new Error("Kausal 启动器当前尚未支持此操作系统")
   const options = { installRoot: path.resolve(args.installRoot), dataRoot: path.resolve(args.dataRoot) }
   const adjacentReleaseDir = resolveAdjacentReleaseDir(execPath)
@@ -174,15 +182,17 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
     const before = doCurrent(root)
     if (args.archive) {
       scratch = mkdtempSync(path.join(root, ".download-"))
-      let archive = path.resolve(args.archive)
-      if (/^[a-z][a-z0-9+.-]*:/i.test(args.archive)) {
+      const resolveLocalArchive = (raw: string) =>
+        platform === "win32" && (/^[A-Za-z]:/.test(raw) || raw.startsWith("\\\\")) ? path.win32.resolve(raw) : path.resolve(raw)
+      let archive = resolveLocalArchive(args.archive)
+      if (isArchiveUrl(args.archive)) {
         archive = path.join(scratch, "release.zip")
         log("下载并验证发行物…")
-        await downloadArchive(args.archive, archive, { expectedArchiveSha256: args.archiveSha256!, signal: ctrl.signal })
+        await doDownloadArchive(args.archive, archive, { expectedArchiveSha256: args.archiveSha256!, signal: ctrl.signal })
       }
       source = path.join(scratch, "release")
       log("验证并解压发行物…")
-      await extractReleaseArchive(archive, source, { expectedArchiveSha256: args.archiveSha256!, expectedManifestSha256: expected!, signal: ctrl.signal })
+      await doExtractReleaseArchive(archive, source, { expectedArchiveSha256: args.archiveSha256!, expectedManifestSha256: expected!, signal: ctrl.signal })
     }
     if (!source) {
       const selected = args.command === "rollback" ? before?.value.previous : before?.value

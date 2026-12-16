@@ -285,6 +285,9 @@ def probe_r_installation(
 
 def _strip_r_quotes(raw: str) -> str:
     val = raw.strip()
+    if _match_r_raw_string(val, 0) == len(val):
+        j = 2 + len(val[2:]) - len(val[2:].lstrip("-"))
+        return val[j + 1 : len(val) - j]
     if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
         inner = val[1:-1]
         # 处理 R 字符串中的常见转义（如 \\ 与 \" 与 \'）
@@ -316,6 +319,27 @@ class _RCall:
     args_text: str
     line_number: int
     line_text: str
+    pipe_lhs: str | None = None
+
+
+_RAW_BRACKETS: dict[str, str] = {"(": ")", "[": "]", "{": "}"}
+
+
+def _match_r_raw_string(text: str, idx: int) -> int | None:
+    """匹配 R 4.0+ 原始字符串 r"(...)"/R"---[...]---"；返回闭合后索引、-1（未闭合）或 None。"""
+    n = len(text)
+    if idx + 3 >= n or text[idx] not in {"r", "R"} or text[idx + 1] not in {"'", '"'}:
+        return None
+    if idx > 0 and _R_IDENT_CHAR_RE.match(text[idx - 1]):
+        return None
+    j = idx + 2
+    while j < n and text[j] == "-":
+        j += 1
+    if j >= n or text[j] not in _RAW_BRACKETS:
+        return None
+    closing = f"{_RAW_BRACKETS[text[j]]}{'-' * (j - idx - 2)}{text[idx + 1]}"
+    end = text.find(closing, j + 1)
+    return -1 if end == -1 else end + len(closing)
 
 
 _BLOCKED_R_SHORT_FUNCTIONS: frozenset[str] = frozenset(
@@ -414,63 +438,58 @@ _WRITE_FUNC_SPECS: dict[str, tuple[tuple[str, ...], int | None]] = {
 }
 
 
+def _skip_r_literal(text: str, idx: int, limit: int | None = None) -> int | None:
+    """若 text[idx:] 为 R 原始字符串或引号字面量，返回闭合后索引（未闭合返回 limit）。"""
+    n = len(text) if limit is None else limit
+    raw_end = _match_r_raw_string(text, idx)
+    if raw_end is not None:
+        return n if raw_end == -1 or raw_end > n else raw_end
+    ch = text[idx]
+    if ch not in {"'", '"', "`"}:
+        return None
+    j = idx + 1
+    while j < n:
+        if ch != "`" and text[j] == "\\" and j + 1 < n:
+            j += 2
+            continue
+        if text[j] == ch:
+            return j + 1
+        j += 1
+    return n
+
+
 def _strip_r_comments(code: str) -> str:
     """将 R 字符串外的 # 注释替换为空格，严格保留换行符与字符偏移以维持 1-based 行号。"""
     normalized = code.replace("\r\n", "\n").replace("\r", "\n")
     out: list[str] = []
-    i = 0
-    n = len(normalized)
-    in_quote: str | None = None
+    i, n = 0, len(normalized)
     while i < n:
-        ch = normalized[i]
-        if in_quote is not None:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n and in_quote in {"'", '"'}:
-                out.append(normalized[i + 1])
-                i += 2
-                continue
-            if ch == in_quote:
-                in_quote = None
-            i += 1
+        lit_end = _skip_r_literal(normalized, i, n)
+        if lit_end is not None:
+            out.append(normalized[i:lit_end])
+            i = lit_end
             continue
-        if ch in {"'", '"', "`"}:
-            in_quote = ch
-            out.append(ch)
-            i += 1
-            continue
-        if ch == "#":
+        if normalized[i] == "#":
             while i < n and normalized[i] != "\n":
                 out.append(" ")
                 i += 1
             continue
-        out.append(ch)
+        out.append(normalized[i])
         i += 1
     return "".join(out)
 
 
 def _find_matching_paren(text: str, open_idx: int) -> int:
     """从 open_idx ('(') 出发找到配对的 ')' 索引；未闭合返回 len(text)。"""
-    depth = 0
-    i = open_idx
-    n = len(text)
-    in_quote: str | None = None
+    depth, i, n = 0, open_idx, len(text)
     while i < n:
-        ch = text[i]
-        if in_quote is not None:
-            if ch == "\\" and i + 1 < n and in_quote in {"'", '"'}:
-                i += 2
-                continue
-            if ch == in_quote:
-                in_quote = None
-            i += 1
+        lit_end = _skip_r_literal(text, i, n)
+        if lit_end is not None:
+            i = lit_end
             continue
-        if ch in {"'", '"', "`"}:
-            in_quote = ch
-            i += 1
-            continue
-        if ch == "(":
+        if text[i] == "(":
             depth += 1
-        elif ch == ")":
+        elif text[i] == ")":
             depth -= 1
             if depth == 0:
                 return i
@@ -478,132 +497,133 @@ def _find_matching_paren(text: str, open_idx: int) -> int:
     return n
 
 
+def _extract_pipe_lhs(clean: str, call_start: int) -> str | None:
+    """若 call_start 紧接原生管道 `|>`，返回其左侧表达式文本，否则返回 None。"""
+    p = call_start - 1
+    while p >= 0 and clean[p] in {" ", "\t", "\n"}:
+        p -= 1
+    if p < 1 or clean[p - 1 : p + 1] != "|>":
+        return None
+    pipe_pos, depth, bounds, i = p - 1, 0, {0: 0}, 0
+    while i < pipe_pos:
+        lit_end = _skip_r_literal(clean, i, pipe_pos)
+        if lit_end is not None:
+            i = lit_end
+            continue
+        ch = clean[i]
+        if ch in {"(", "[", "{"}:
+            depth += 1
+            bounds[depth] = i + 1
+        elif ch in {")", "]", "}"}:
+            depth = max(0, depth - 1)
+        elif clean[i : i + 2] in {"|>", "<-", "->", ":="}:
+            bounds[depth] = i + 2
+            i += 2
+            continue
+        elif ch in {";", ","} or (ch == "=" and (i == 0 or clean[i - 1] not in {"=", "!", "<", ">"}) and (i + 1 >= pipe_pos or clean[i + 1] != "=")):
+            bounds[depth] = i + 1
+        elif ch == "\n" and depth == 0 and clean[i + 1 : pipe_pos].strip():
+            bounds[depth] = i + 1
+        i += 1
+    return clean[bounds.get(depth, 0) : pipe_pos].strip() or None
+
+
 def _iter_r_calls(code: str) -> list[_RCall]:
-    """扫描 R 代码中的全部函数调用（含嵌套与跨行调用），保留真实 1-based 行号。"""
+    """扫描 R 代码中的全部函数调用（含嵌套、跨行、原始字符串、引号调用与 |> 管道），保留真实 1-based 行号。"""
     clean = _strip_r_comments(code)
     orig_lines = code.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     calls: list[_RCall] = []
 
+    def add_call(raw_name: str, paren_idx: int, call_line: int, call_start: int, ns_override: str | None = None) -> None:
+        ns, short = ns_override, raw_name
+        if ns is None:
+            if ":::" in raw_name:
+                ns, short = raw_name.split(":::", 1)
+            elif "::" in raw_name:
+                ns, short = raw_name.split("::", 1)
+        if not short:
+            return
+        close_idx = _find_matching_paren(clean, paren_idx)
+        line_text = orig_lines[call_line - 1].strip() if 1 <= call_line <= len(orig_lines) else ""
+        calls.append(_RCall(
+            full_name=f"{ns}::{short}" if ns else short,
+            namespace=ns,
+            short_name=short,
+            args_text=clean[paren_idx + 1 : close_idx],
+            line_number=call_line,
+            line_text=line_text,
+            pipe_lhs=_extract_pipe_lhs(clean, call_start),
+        ))
+
+    def scan_quoted(pos: int) -> int:
+        q = clean[pos]
+        end = pos + 1
+        while end < n:
+            if q != "`" and clean[end] == "\\" and end + 1 < n:
+                end += 2
+                continue
+            if clean[end] == q:
+                return end
+            end += 1
+        return -1
+
     i = 0
     n = len(clean)
-    in_quote: str | None = None
     line_num = 1
-
     while i < n:
         ch = clean[i]
         if ch == "\n":
             line_num += 1
             i += 1
             continue
-        if in_quote is not None:
-            if ch == "\\" and i + 1 < n and in_quote in {"'", '"'}:
-                if clean[i + 1] == "\n":
-                    line_num += 1
-                i += 2
-                continue
-            if ch == in_quote:
-                in_quote = None
-            i += 1
-            continue
-        if ch == "`":
-            # 反引号包裹的函数名调用，例如 `system`("id")
-            end_bt = clean.find("`", i + 1)
-            if end_bt != -1:
-                bt_name = clean[i + 1 : end_bt].strip()
-                k = end_bt + 1
-                while k < n and clean[k] in {" ", "\t"}:
-                    k += 1
-                if k < n and clean[k] == "(" and bt_name:
-                    close_idx = _find_matching_paren(clean, k)
-                    args_text = clean[k + 1 : close_idx]
-                    line_text = orig_lines[line_num - 1].strip() if 1 <= line_num <= len(orig_lines) else ""
-                    ns: str | None = None
-                    short = bt_name
-                    if ":::" in bt_name:
-                        ns, short = bt_name.split(":::", 1)
-                    elif "::" in bt_name:
-                        ns, short = bt_name.split("::", 1)
-                    full_name = f"{ns}::{short}" if ns else short
-                    calls.append(
-                        _RCall(
-                            full_name=full_name,
-                            namespace=ns,
-                            short_name=short,
-                            args_text=args_text,
-                            line_number=line_num,
-                            line_text=line_text,
-                        )
-                    )
-                line_num += clean[i : end_bt + 1].count("\n")
-                i = end_bt + 1
-                continue
-            in_quote = ch
-            i += 1
-            continue
-        if ch in {"'", '"'}:
-            in_quote = ch
-            i += 1
-            continue
+        def read_atom(pos: int) -> tuple[str, int, bool] | None:
+            raw_end = _match_r_raw_string(clean, pos)
+            if raw_end is not None:
+                if raw_end == -1:
+                    return "", n, False
+                return (_extract_r_string_expr(clean[pos:raw_end]) or "").strip(), raw_end, False
+            c0 = clean[pos]
+            if c0 in {"`", "'", '"'}:
+                end_q = scan_quoted(pos)
+                if end_q == -1:
+                    return "", pos + 1, False
+                val = clean[pos + 1 : end_q].strip() if c0 == "`" else _strip_r_quotes(clean[pos : end_q + 1]).strip()
+                return val, end_q + 1, False
+            if c0.isalpha() or c0 == ".":
+                j0 = pos
+                while j0 < n and _R_IDENT_CHAR_RE.match(clean[j0]):
+                    j0 += 1
+                return clean[pos:j0], j0, True
+            return None
 
-        # 尝试匹配函数名 [ns::[:] ]ident（支持 :: 后空白/换行与反引号函数名，如 processx::`run` 或 fs::\nfile_delete）
-        if ch.isalpha() or ch == ".":
-            start = i
-            j = i
-            while j < n and _R_IDENT_CHAR_RE.match(clean[j]):
-                j += 1
+        atom = read_atom(i)
+        if atom is not None:
+            tok, j, is_ident = atom
             ns: str | None = None
-            short = clean[start:j]
+            short = tok
             call_line = line_num
-
-            # 检查 :: 或 :::
             j_op = j
             while j_op < n and clean[j_op] in {" ", "\t", "\n"}:
                 j_op += 1
-            if j_op + 1 < n and clean[j_op : j_op + 2] == "::":
-                ns = short
-                j = j_op + 2
-                if j < n and clean[j] == ":":
-                    j += 1
+            if tok and j_op + 1 < n and clean[j_op : j_op + 2] == "::":
+                ns = tok
+                j = j_op + 2 + (1 if j_op + 2 < n and clean[j_op + 2] == ":" else 0)
                 while j < n and clean[j] in {" ", "\t", "\n"}:
                     j += 1
-                if j < n and clean[j] == "`":
-                    end_bt = clean.find("`", j + 1)
-                    if end_bt != -1:
-                        short = clean[j + 1 : end_bt].strip()
-                        j = end_bt + 1
-                    else:
-                        short = ""
+                rhs = read_atom(j) if j < n else None
+                if rhs is not None:
+                    short, j, _ = rhs
                 else:
-                    short_start = j
-                    while j < n and _R_IDENT_CHAR_RE.match(clean[j]):
-                        j += 1
-                    short = clean[short_start:j]
-            full_name = f"{ns}::{short}" if ns else short
-
-            # 跳过标识符与 '(' 之间的空白与换行
+                    short = ""
             k = j
-            while k < n and clean[k] in {" ", "\t", "\n"}:
+            ws_allowed = {" ", "\t", "\n"} if (is_ident or ns is not None) else {" ", "\t"}
+            while k < n and clean[k] in ws_allowed:
                 k += 1
-            if k < n and clean[k] == "(" and short:
-                # 排除函数定义前的关键字（if / for / while / function）
-                if short not in {"if", "for", "while", "function", "repeat"} or ns is not None:
-                    close_idx = _find_matching_paren(clean, k)
-                    args_text = clean[k + 1 : close_idx]
-                    line_text = orig_lines[call_line - 1].strip() if 1 <= call_line <= len(orig_lines) else ""
-                    calls.append(
-                        _RCall(
-                            full_name=full_name,
-                            namespace=ns,
-                            short_name=short,
-                            args_text=args_text,
-                            line_number=call_line,
-                            line_text=line_text,
-                        )
-                    )
+            if k < n and clean[k] == "(" and short and (short not in {"if", "for", "while", "function", "repeat"} or ns is not None):
+                add_call(short, k, call_line, i, ns_override=ns)
             line_num += clean[i:j].count("\n")
             i = j
             continue
-
         i += 1
 
     return calls
@@ -613,42 +633,28 @@ def _split_r_args(args_text: str) -> list[tuple[str | None, str]]:
     """按顶层逗号拆分 R 调用参数，返回 [(param_name_or_None, expr_text), ...]。"""
     parts: list[str] = []
     buf: list[str] = []
-    depth_paren = 0
-    depth_brack = 0
-    depth_brace = 0
-    in_quote: str | None = None
-    i = 0
+    dp = db = dc = i = 0
     n = len(args_text)
     while i < n:
+        lit_end = _skip_r_literal(args_text, i, n)
+        if lit_end is not None:
+            buf.append(args_text[i:lit_end])
+            i = lit_end
+            continue
         ch = args_text[i]
-        if in_quote is not None:
-            buf.append(ch)
-            if ch == "\\" and i + 1 < n and in_quote in {"'", '"'}:
-                buf.append(args_text[i + 1])
-                i += 2
-                continue
-            if ch == in_quote:
-                in_quote = None
-            i += 1
-            continue
-        if ch in {"'", '"', "`"}:
-            in_quote = ch
-            buf.append(ch)
-            i += 1
-            continue
         if ch == "(":
-            depth_paren += 1
+            dp += 1
         elif ch == ")":
-            depth_paren = max(0, depth_paren - 1)
+            dp = max(0, dp - 1)
         elif ch == "[":
-            depth_brack += 1
+            db += 1
         elif ch == "]":
-            depth_brack = max(0, depth_brack - 1)
+            db = max(0, db - 1)
         elif ch == "{":
-            depth_brace += 1
+            dc += 1
         elif ch == "}":
-            depth_brace = max(0, depth_brace - 1)
-        elif ch == "," and depth_paren == 0 and depth_brack == 0 and depth_brace == 0:
+            dc = max(0, dc - 1)
+        elif ch == "," and dp == 0 and db == 0 and dc == 0:
             parts.append("".join(buf).strip())
             buf = []
             i += 1
@@ -658,17 +664,12 @@ def _split_r_args(args_text: str) -> list[tuple[str | None, str]]:
     tail = "".join(buf).strip()
     if tail:
         parts.append(tail)
-
     parsed: list[tuple[str | None, str]] = []
     for part in parts:
         if not part:
             continue
-        # 检测顶层 name = expr（排除 == / != / <= / >=）
         m = re.match(r"^([A-Za-z.][A-Za-z0-9._]*)\s*=(?!=)\s*(.*)$", part, re.DOTALL)
-        if m:
-            parsed.append((m.group(1), m.group(2).strip()))
-        else:
-            parsed.append((None, part))
+        parsed.append((m.group(1), m.group(2).strip()) if m else (None, part))
     return parsed
 
 
@@ -677,6 +678,8 @@ def _extract_r_string_expr(expr: str) -> str | None:
     val = expr.strip()
     if not val:
         return None
+    if _match_r_raw_string(val, 0) == len(val):
+        return _strip_r_quotes(val)
     if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
         # 确认中间没有未转义的同种引号（避免把 "a" + "b" 误当作单字面量）
         q = val[0]
@@ -740,7 +743,7 @@ def _extract_target_arg(
     pos_index: int | None,
 ) -> str | None:
     for pname, pval in args:
-        if pname in named_keys:
+        if pname and any(k.startswith(pname) for k in named_keys):
             return _extract_r_string_expr(pval)
     if pos_index is not None:
         pos_vals = [pval for pname, pval in args if pname is None]
@@ -749,8 +752,16 @@ def _extract_target_arg(
     return None
 
 
+def _apply_pipe_args(args: list[tuple[str | None, str]], pipe_lhs: str | None) -> list[tuple[str | None, str]]:
+    if not pipe_lhs:
+        return args
+    if any(pval.strip() == "_" for _, pval in args):
+        return [(pname, pipe_lhs if pval.strip() == "_" else pval) for pname, pval in args]
+    return [(None, pipe_lhs), *args]
+
+
 def scan_r_command_policy(code: str) -> list[GuardViolation]:
-    """静态扫描 R 代码，拦截 OS 命令、删改文件、在线装包、eval(parse) 与 do.call 绕过。"""
+    """静态扫描 R 代码，拦截 OS 命令、删改文件、在线装包、eval(parse) 与 do.call/管道绕过。"""
     violations: list[GuardViolation] = []
     for call in _iter_r_calls(code):
         # 1. 直接命中的危险函数
@@ -770,9 +781,10 @@ def scan_r_command_policy(code: str) -> list[GuardViolation]:
             )
             continue
 
-        # 2. eval(parse(...)) / evalq(parse(...)) / eval(str2lang(...))
+        # 2. eval(parse(...)) / evalq(parse(...)) / eval(str2lang(...))（含 |> 管道）
         if call.short_name in {"eval", "evalq", "eval.parent"}:
-            if re.search(r"\b(?:base::)?(?:parse|str2lang|str2expression)\s*\(", call.args_text):
+            eval_src = f"{call.pipe_lhs or ''} {call.args_text}"
+            if re.search(r"\b(?:base::)?(?:parse|str2lang|str2expression)\s*\(", eval_src):
                 violations.append(
                     GuardViolation(
                         rule="command-policy",
@@ -788,50 +800,43 @@ def scan_r_command_policy(code: str) -> list[GuardViolation]:
                 )
                 continue
 
-        # 3. do.call("system", ...) / do.call(args=..., what="system") / get(x="system") / match.fun(FUN="system")
+        # 3. do.call / get / match.fun（含 |> 管道与参数前缀部分匹配 w=/wh=/wha=）
         if call.short_name in {"do.call", "get", "match.fun"}:
-            args = _split_r_args(call.args_text)
-            if args:
-                named_fn_keys = {
-                    "do.call": ("what",),
-                    "get": ("x",),
-                    "match.fun": ("FUN",),
-                }[call.short_name]
-                first_expr: str | None = None
-                for pname, pval in args:
-                    if pname in named_fn_keys:
-                        first_expr = pval.strip()
-                        break
-                if first_expr is None:
-                    for pname, pval in args:
-                        if pname is None:
-                            first_expr = pval.strip()
-                            break
-                if first_expr:
-                    target_fn = _extract_r_string_expr(first_expr) or first_expr
-                    target_fn = re.sub(r"\s+", "", target_fn).replace("`", "").strip()
-                    ns: str | None = None
-                    short = target_fn
-                    if ":::" in target_fn:
-                        ns, short = target_fn.split(":::", 1)
-                    elif "::" in target_fn:
-                        ns, short = target_fn.split("::", 1)
-                    full = f"{ns}::{short}" if ns else short
-                    if _is_blocked_r_function(full, ns, short):
-                        violations.append(
-                            GuardViolation(
-                                rule="command-policy",
-                                command=f"{call.full_name}({target_fn})",
-                                line_number=call.line_number,
-                                line_text=call.line_text,
-                                target_path=None,
-                                reason=(
-                                    f"Blocked indirect invocation `{call.full_name}({target_fn!r})` "
-                                    f"targeting prohibited function `{full}`."
-                                ),
-                            )
+            raw_args = _split_r_args(call.args_text)
+            args = _apply_pipe_args(raw_args, call.pipe_lhs)
+            named_fn_keys = {"do.call": ("what",), "get": ("x",), "match.fun": ("FUN",)}[call.short_name]
+            candidates: list[str] = []
+            for pname, pval in args:
+                if pname and any(k.startswith(pname) for k in named_fn_keys):
+                    candidates.append(pval.strip())
+            if not candidates:
+                for src_args in (args, raw_args):
+                    pos = next((pval.strip() for pname, pval in src_args if pname is None), None)
+                    if pos and pos not in candidates:
+                        candidates.append(pos)
+            for expr in candidates:
+                unquoted = _extract_r_string_expr(expr)
+                if unquoted is not None:
+                    target_fn = re.sub(r"\s+", "", unquoted).replace("`", "").strip()
+                    ns, short = (target_fn.split(":::", 1) if ":::" in target_fn else target_fn.split("::", 1) if "::" in target_fn else (None, target_fn))
+                else:
+                    ns_raw, short_raw = (expr.split(":::", 1) if ":::" in expr else expr.split("::", 1) if "::" in expr else (None, expr))
+                    ns = (re.sub(r"\s+", "", _extract_r_string_expr(ns_raw) or ns_raw).replace("`", "").strip()) if ns_raw is not None else None
+                    short = re.sub(r"\s+", "", _extract_r_string_expr(short_raw) or short_raw).replace("`", "").strip()
+                    target_fn = f"{ns}::{short}" if ns else short
+                full = f"{ns}::{short}" if ns else short
+                if _is_blocked_r_function(full, ns, short):
+                    violations.append(
+                        GuardViolation(
+                            rule="command-policy",
+                            command=f"{call.full_name}({target_fn})",
+                            line_number=call.line_number,
+                            line_text=call.line_text,
+                            target_path=None,
+                            reason=f"Blocked indirect invocation `{call.full_name}({target_fn!r})` targeting prohibited function `{full}`.",
                         )
-                        continue
+                    )
+                    break
 
     return violations
 
@@ -851,7 +856,7 @@ def scan_r_readonly_violations(
     current_dir: str | None = working_dir
 
     for call in _iter_r_calls(code):
-        args = _split_r_args(call.args_text)
+        args = _apply_pipe_args(_split_r_args(call.args_text), call.pipe_lhs)
 
         # 动态追踪 setwd(...)，若切入受保护目录直接阻断
         if call.short_name == "setwd":
@@ -913,13 +918,24 @@ def scan_r_readonly_violations(
             if to_named:
                 targets.append(to_named)
             else:
-                has_named_from = any(pname == "from" for pname, _ in args)
+                has_named_from = any(pname and "from".startswith(pname) for pname, _ in args)
                 pos_vals = [pval for pname, pval in args if pname is None]
                 to_idx = 0 if has_named_from else 1
                 if to_idx < len(pos_vals):
                     t = _extract_r_string_expr(pos_vals[to_idx])
                     if t:
                         targets.append(t)
+        elif call.short_name == "writeLines":
+            # writeLines(text, con = stdout(), ...): 仅检查 con= 具名参数或第 2 位置参数，不误杀第 1 参文本
+            con_named = [pval for pname, pval in args if pname and (pname in ("con", "file") or "con".startswith(pname))]
+            if con_named:
+                targets.extend(t for pval in con_named if (t := _extract_r_string_expr(pval)))
+            else:
+                has_named_text = any(pname and "text".startswith(pname) for pname, _ in args)
+                pos_vals = [pval for pname, pval in args if pname is None]
+                con_idx = 0 if has_named_text else 1
+                if con_idx < len(pos_vals) and (t := _extract_r_string_expr(pos_vals[con_idx])):
+                    targets.append(t)
         elif call.short_name == "file.create":
             for pname, pval in args:
                 if pname is None:
@@ -927,9 +943,9 @@ def scan_r_readonly_violations(
                     if t:
                         targets.append(t)
         else:
-            # 收集全部具名目标参数及全部位置字符串路径（防具名首参+位置路径混写绕过）
+            # 收集全部具名目标参数（支持 R 参数前缀部分匹配）及全部位置字符串路径（防具名首参+位置路径混写绕过）
             for pname, pval in args:
-                if pname in named_keys:
+                if pname and any(k.startswith(pname) for k in named_keys):
                     t = _extract_r_string_expr(pval)
                     if t:
                         targets.append(t)
@@ -1011,6 +1027,14 @@ def _lint_r_syntax(code: str) -> list[dict[str, Any]]:
             in_quote = ch
             quote_line = line
             i += 1
+            continue
+        raw_end = _match_r_raw_string(normalized, i)
+        if raw_end is not None:
+            if raw_end == -1:
+                findings.append({"rule": "unterminated-string", "severity": "error", "line": line, "message": f"Unterminated raw string literal starting at line {line}."})
+                break
+            line += normalized[i:raw_end].count("\n")
+            i = raw_end
             continue
         if ch in {"(", "[", "{"}:
             stack.append((ch, line))

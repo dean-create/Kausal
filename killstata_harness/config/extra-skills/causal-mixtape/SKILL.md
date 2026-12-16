@@ -81,7 +81,7 @@ ri = sp.ri_test(
     n_perms=100,
     seed=42,
 )
-print(ob.delta, ri["p_value"])
+print(ob.delta_star, ob.beta_adjusted, ri["p_value"])
 ```
 
 ## 4. 异质性分析陷阱：交互项 vs. 分组回归（Split-sample）

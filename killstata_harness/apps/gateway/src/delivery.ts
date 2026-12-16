@@ -21,29 +21,34 @@ import { buildStatspaiCaveatNotes } from "./statspai-caveats"
 import { classifyStatspaiCalls, translateStatspaiViolations, type StatspaiCallEntry, type StatspaiClassification, type StatspaiDynamicEntry } from "./statspai-tiers"
 import type { WorkspacePaths } from "./workspaces"
 
+const METHOD_KINDS = [
+  "ols", "panel_fe", "did", "staggered_did", "event_study", "iv", "rdd", "psm",
+  "synth", "spatial", "dynamic_panel", "threshold", "sample_selection", "mediation", "dml", "quantile", "other",
+] as const
+
 const methodDeliverSchema = {
-  type: "object", additionalProperties: false, required: ["kind", "implementation"], description: "估计结果的交付必须声明方法。kind：ols / panel_fe / did / staggered_did / event_study / iv / rdd / psm / other。implementation：library（用成熟库）或 handwritten（自己手写估计量，必须附 recovery 与 crosscheck 两份验证文件，否则拒绝交付）。diagnostics：该方法必做诊断（如 did 的 pretrend、iv 的 first_stage_f、rdd 的 density_test 与 bandwidth_sensitivity、psm 的 common_support 与 balance）逐项指向已交付的文件。",
-  properties: { kind: { type: "string" }, implementation: { type: "string", enum: ["library", "handwritten"] }, library: { type: "string", description: "用到的库与函数，如 pyfixest.feols" },
-    diagnostics: { type: "array", maxItems: 30, items: { type: "object", additionalProperties: false, required: ["name", "file"], properties: { name: { type: "string" }, file: { type: "string" } } } },
-    validation: { type: "array", maxItems: 10, items: { type: "object", additionalProperties: false, required: ["kind", "file"], properties: { kind: { type: "string", enum: ["recovery", "crosscheck", "smoke"] }, file: { type: "string" } } } } },
+  type: "object", additionalProperties: false, required: ["kind", "implementation"], description: "估计结果的交付必须声明方法。kind：ols / panel_fe / did / staggered_did / event_study / iv / rdd / psm / synth / spatial / dynamic_panel / threshold / sample_selection / mediation / dml / quantile / other。implementation：library（用成熟库）或 handwritten（自己手写估计量，必须附 smoke 冒烟自检或 recovery + crosscheck 验证文件，否则拒绝交付）。diagnostics：该方法必做诊断（如 did 的 pretrend、iv 的 first_stage_f、rdd 的 density_test 与 bandwidth_sensitivity、psm 的 common_support 与 balance、synth 的 pre_fit、spatial 的 spatial_autocorrelation、dynamic_panel 的 ar_test 与 hansen_j、threshold 的 threshold_lr、sample_selection 的 imr_check）逐项指向已交付的文件。",
+  properties: { kind: { type: "string", enum: [...METHOD_KINDS] }, implementation: { type: "string", enum: ["library", "handwritten"] }, library: { type: "string", description: "用到的库与函数，如 pyfixest.feols" },
+    diagnostics: { type: "array", maxItems: 30, items: { type: "object", additionalProperties: false, required: ["name", "file"], properties: { name: { type: "string", minLength: 1 }, file: { type: "string", minLength: 1 } } } },
+    validation: { type: "array", maxItems: 10, items: { type: "object", additionalProperties: false, required: ["kind", "file"], properties: { kind: { type: "string", enum: ["recovery", "crosscheck", "smoke"] }, file: { type: "string", minLength: 1 } } } } },
 }
 
 export const deliverToolSpec = {
   name: "research_deliver",
   description: "正式交付研究成果。files 是输出目录内的相对路径（报告、表图、结果数据、程序）。Core 会冻结这些文件并记录哈希。受管主结果使用已确认的固定输入和代码重放；附带的自由脚本不参与受管重放。其它交付可提供 entrypoint（从原始输入生成产物的 .py 相对路径）和 support，Core 会在干净目录重跑并比较。复现只说明程序可重跑，不代表结论已被核验。",
   inputSchema: { type: "object", additionalProperties: false, required: ["title", "summary", "files"],
-    properties: { title: { type: "string" }, summary: { type: "string" }, files: { type: "array", minItems: 1, maxItems: 100, items: { type: "string" } },
-      mainResult: { type: "string", description: "files中明确选择的主结果相对路径；仅定位，不授来源认证" }, runId: { type: "string", description: "已完成受管运行的UUID；仅定位，须与私有完成回执核对" },
-      entrypoint: { type: "string", description: "输出目录内的 .py 入口脚本" }, support: { type: "array", maxItems: 50, items: { type: "string" } },
+    properties: { title: { type: "string", minLength: 1 }, summary: { type: "string", minLength: 1 }, files: { type: "array", minItems: 1, maxItems: 100, items: { type: "string", minLength: 1 } },
+      mainResult: { type: "string", minLength: 1, description: "files中明确选择的主结果相对路径；仅定位，不授来源认证" }, runId: { type: "string", pattern: "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$", description: "已完成受管运行的UUID；仅定位，须与私有完成回执核对" },
+      entrypoint: { type: "string", pattern: "\\.py$", description: "输出目录内的 .py 入口脚本" }, support: { type: "array", maxItems: 50, items: { type: "string", pattern: "\\.py$" } },
       method: methodDeliverSchema } },
 }
 export const freeDeliverToolSpec = {
   name: "research_deliver",
   description: "标准模式正式交付研究成果。提交估计结果必须先通过 research_spec 确认主规格卡，并同时提供 entrypoint（从原始输入 ../inputs/ 独立生成全部产物的 .py 相对路径）、sample_flow.json、mainResult 与 method；后端将在干净目录 100% 逐字节重跑 entrypoint 并校验全部估计结果 JSON 与 sample_flow.json 一致后才发布正式交付，不带 entrypoint 的裸估计 JSON 会被确定性拒收。非估计类资料（纯数据体检、描述统计等）可直接交付。复现只说明程序可重跑，不代表结论已被核验。",
   inputSchema: { type: "object", additionalProperties: false, required: ["title", "summary", "files"],
-    properties: { title: { type: "string" }, summary: { type: "string" }, files: { type: "array", minItems: 1, maxItems: 100, items: { type: "string" } },
-      mainResult: { type: "string", description: "files中明确选择的主结果相对路径；仅定位，不授来源认证" },
-      entrypoint: { type: "string", description: "输出目录内的 .py 入口脚本（估计结果交付必填，后端将在干净目录逐字节重跑校验）" }, support: { type: "array", maxItems: 50, items: { type: "string" } },
+    properties: { title: { type: "string", minLength: 1 }, summary: { type: "string", minLength: 1 }, files: { type: "array", minItems: 1, maxItems: 100, items: { type: "string", minLength: 1 } },
+      mainResult: { type: "string", minLength: 1, description: "files中明确选择的主结果相对路径；仅定位，不授来源认证" },
+      entrypoint: { type: "string", pattern: "\\.py$", description: "输出目录内的 .py 入口脚本（估计结果交付必填，后端将在干净目录逐字节重跑校验）" }, support: { type: "array", maxItems: 50, items: { type: "string", pattern: "\\.py$" } },
       method: methodDeliverSchema,
       autoReport: { type: "boolean", description: "可选（默认 false）。设为 true 且重放通过（reproduced）时，自动调用默认候选模型生成标准论文三线表与报告并随响应返回；若出表失败则降级返回 autoReportError，不影响已通过的交付。" } } },
 }
@@ -186,12 +191,20 @@ function assertResultMathSanity(w: WorkspacePaths, rel: string, sampleFlow?: Sam
     const sum = mask.filter(Boolean).length
     if (sum !== nobs) throw new Error(`主结果 ${rel} sample.mask 计数(${sum})与 nobs(${nobs}) 不一致。`)
   }
+  let sePresentCount = 0
+  let positiveSeCount = 0
   for (let i = 0; i < k; i++) {
     const est = coefs.estimate[i]
     if (typeof est !== "number" || !Number.isFinite(est)) throw new Error(`主结果 ${rel} 包含非有限估计值。`)
     const se = Array.isArray(coefs.std_error) ? coefs.std_error[i] : undefined
     if (se !== undefined && se !== null) {
-      if (typeof se !== "number" || !Number.isFinite(se) || se <= 0) throw new Error(`主结果 ${rel} 标准误必须严格大于 0 且有限。`)
+      sePresentCount++
+      if (typeof se !== "number" || !Number.isFinite(se) || se < 0) throw new Error(`主结果 ${rel} 标准误必须为非负有限数。`)
+      if (se === 0) {
+        if (est !== 0) throw new Error(`主结果 ${rel} 非零系数的标准误必须严格大于 0 且有限。`)
+      } else {
+        positiveSeCount++
+      }
     }
     const pv = Array.isArray(coefs.p) ? coefs.p[i] : undefined
     if (pv !== undefined && pv !== null) {
@@ -204,6 +217,9 @@ function assertResultMathSanity(w: WorkspacePaths, rel: string, sampleFlow?: Sam
         throw new Error(`主结果 ${rel} 置信区间 [${lo}, ${hi}] 未包含点估计 ${est}。`)
       }
     }
+  }
+  if (sePresentCount > 0 && positiveSeCount === 0) {
+    throw new Error(`主结果 ${rel} 全部系数标准误均为 0，不能作为有效估计结果正式交付。`)
   }
 }
 

@@ -62,7 +62,7 @@ const args = (files: string[], patch: Record<string, any> = {}) => ({ title: "äº
 const manifests = () => fs.readdirSync(f.w.deliveries).filter(n => n.endsWith(".json")).sort()
 function write(rel: string, value: string | Buffer) { const file = path.join(f.w.outputs, rel); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); return file }
 const fake = () => {
-  write("fake.result.json", JSON.stringify({ schema_version: 1, dependent: "y", nobs: 2, fixed_effects: [], clusters: { variables: [], counts: {} }, coefficients: { names: ["x"], estimate: [2.5] }, evidence: { "/identity": { source: "managed_execution", reason: "self claim" } } }))
+  write("fake.result.json", JSON.stringify({ schema_version: 1, dependent: "y", nobs: 2, fixed_effects: ["firm", "time"], clusters: { variables: ["firm"], counts: { firm: 2 } }, coefficients: { names: ["x"], estimate: [2.5] }, evidence: { "/identity": { source: "managed_execution", reason: "self claim" } } }))
   write("sample_flow.json", JSON.stringify({ schema: "sample_flow", version: 1, startRows: 2, finalRows: 2, steps: [] }))
 }
 

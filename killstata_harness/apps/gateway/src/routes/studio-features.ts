@@ -20,6 +20,7 @@ import {
   simulateRefereeReview,
 } from "../referee-simulator"
 import { redact } from "../redact"
+import { handleTable1Routes, loadDeliveryTable1 } from "../table1-service"
 import type { WorkspacePaths } from "../workspaces"
 import { BoundedJsonError, readBoundedJson } from "./context"
 
@@ -287,6 +288,7 @@ function buildDeliveryManuscriptPayload(wp: WorkspacePaths, deliveryId: unknown)
   const packageSha256 = createHash("sha256")
     .update(JSON.stringify(delivery.files.map((f) => [f.path, f.sha256])))
     .digest("hex")
+  const table1 = loadDeliveryTable1(wp, delivery)
   return {
     deliveryId: delivery.id,
     title: delivery.title,
@@ -294,6 +296,7 @@ function buildDeliveryManuscriptPayload(wp: WorkspacePaths, deliveryId: unknown)
     packageSha256,
     createdAt: new Date(delivery.createdAt).toISOString(),
     results,
+    ...(table1 ? { table1 } : {}),
   }
 }
 
@@ -348,12 +351,31 @@ export async function handleStudioFeatureRoutes(
   rest: string,
 ): Promise<Response | null> {
   try {
+    const table1Res = await handleTable1Routes(req, url, wp, rest)
+    if (table1Res) return table1Res
+
     if (rest === "/plot-pdf") {
       const parsed = await requireJsonPost(req, MAX_PLOT_BYTES)
       if (!parsed.ok) return parsed.response
       const { body } = parsed
-      if (typeof body.title !== "string" || !body.title.trim() || !Array.isArray(body.points) || body.points.length === 0 || body.points.length > 500) {
-        return errorJson(400, "INVALID_PLOT_INPUT", "图表请求需提供非空 title 与 1–500 个 points。")
+      if (body.clipOutliers !== undefined && typeof body.clipOutliers !== "boolean") {
+        return errorJson(400, "INVALID_PLOT_INPUT", "clipOutliers 必须为布尔值。")
+      }
+      if (body.plotSpec !== undefined) {
+        const ps = body.plotSpec as Record<string, unknown> | null
+        const validKind = Boolean(
+          ps && typeof ps === "object" && !Array.isArray(ps) && ps.schema === "kausal_plot_spec" && ps.version === 1 && (
+            (ps.kind === "event_study" && Array.isArray(ps.points) && ps.points.length >= 1 && ps.points.length <= 500)
+            || (ps.kind === "placebo_density" && typeof ps.actualEffect === "number" && Number.isFinite(ps.actualEffect) && ((Array.isArray(ps.bins) && ps.bins.length >= 1 && ps.bins.length <= 200) || (Array.isArray(ps.kde) && ps.kde.length >= 2 && ps.kde.length <= 300)))
+            || (ps.kind === "rdd_binscatter" && typeof ps.cutoff === "number" && Number.isFinite(ps.cutoff) && Array.isArray(ps.rdBins) && ps.rdBins.length >= 1 && ps.rdBins.length <= 500)
+            || (ps.kind === "scm_trajectory" && typeof ps.treatPeriod === "number" && Number.isFinite(ps.treatPeriod) && Array.isArray(ps.periods) && Array.isArray(ps.treated) && Array.isArray(ps.synthetic) && ps.periods.length >= 2 && ps.periods.length <= 500 && ps.periods.length === ps.treated.length && ps.periods.length === ps.synthetic.length)
+          ),
+        )
+        if (!validKind || (body.title !== undefined && (typeof body.title !== "string" || body.title.length > 160))) {
+          return errorJson(400, "INVALID_PLOT_INPUT", "plotSpec 必须是合法的 kausal_plot_spec@1 绘图快照。")
+        }
+      } else if (typeof body.title !== "string" || !body.title.trim() || !Array.isArray(body.points) || body.points.length === 0 || body.points.length > 500) {
+        return errorJson(400, "INVALID_PLOT_INPUT", "图表请求需提供非空 title 与 1–500 个 points，或提供合法 plotSpec。")
       }
       return sendEngineResult(await callEngineModule("plot_export_pdf", "plot_export", "export_plot_pdf", body))
     }

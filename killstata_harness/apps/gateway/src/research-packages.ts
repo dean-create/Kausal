@@ -92,8 +92,8 @@ const FALLBACK_CORE_LOCKED_PACKAGES: Readonly<Record<string, string>> = {
   pyreadstat: "1.3.8",
   pypdf: "7.2.0",
   "charset-normalizer": "3.5.3",
-  statspai: "1.50.1",
-  "stata-code": "0.19.0",
+  statspai: "1.54.0",
+  "stata-code": "0.19.2",
 }
 
 const CORE_ENGINE_PACKAGE = "killstata-econometrics-engine"
@@ -125,13 +125,13 @@ const CORE_TOP_LEVEL_MODULES = new Set([
 export const BUILTIN_OVERLAP_PACKAGE_HINTS: Readonly<Record<string, string>> = {
   doubleml: "sp.dml",
   econml: "sp.dml / sp.causal_forest",
-  causalml: "sp.causal_forest / sp.meta_learner",
+  causalml: "sp.causal_forest / sp.metalearner",
   causalimpact: "sp.causal_impact",
   pycausalimpact: "sp.causal_impact",
   tfcausalimpact: "sp.causal_impact",
   spreg: "sp.sar / sp.sem / sp.sdm",
   pysal: "sp.sar / sp.sem / sp.sdm",
-  csdid: "sp.csdid",
+  csdid: "sp.callaway_santanna",
   synthdid: "sp.sdid",
 }
 
@@ -164,7 +164,7 @@ export const packagesToolSpec = {
         type: "array",
         minItems: 1,
         maxItems: MAX_INSTALL_PACKAGES,
-        items: { type: "string", maxLength: 97 },
+        items: { type: "string", minLength: 1, maxLength: 97, pattern: PACKAGE_SPEC_RE.source },
       },
     },
   },

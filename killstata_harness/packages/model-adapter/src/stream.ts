@@ -58,12 +58,30 @@ export async function* parseSse(
   } } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
 }
 
+const hasNonEmptyUsage = (u: unknown): u is Record<string, unknown> =>
+  Boolean(u && typeof u === "object" && !Array.isArray(u) && Object.keys(u).length > 0)
+
+function isValidJsonObjectString(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed) return true
+  try {
+    const parsed = JSON.parse(trimmed)
+    return Boolean(parsed && typeof parsed === "object" && !Array.isArray(parsed))
+  } catch {
+    return false
+  }
+}
+
 export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: string, customTools: ReadonlySet<string> = new Set(), onTerminal?: (terminal: UpstreamTerminal) => void | Promise<void>, safeError: (message: string) => string = (s) => s, textOnly = false): AsyncGenerator<Ev> {
   const respId = "resp_" + crypto.randomUUID().replaceAll("-", "").slice(0, 24)
   const output: any[] = []
   let reasoning: { idx: number; id: string; text: string } | undefined
   let message: { idx: number; id: string; text: string } | undefined
-  const calls = new Map<number, { idx: number; id: string; call_id: string; name: string; args: string }>()
+  type StreamCall = { idx: number; id: string; call_id: string; hasExplicitId: boolean; name: string; args: string }
+  const calls: StreamCall[] = []
+  const callById = new Map<string, StreamCall>()
+  const activeCallByIndex = new Map<number, StreamCall>()
+  let lastCall: StreamCall | undefined
   let usage: any; let terminalUsage: unknown; let finish: string | undefined; let started = false
   let terminalObserved = false
   let blockedTool = false, textBytes = 0, refusal = ""
@@ -92,15 +110,17 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
       const chunk = JSON.parse(data)
       if (chunk.error) throw new Error(chunk.error.message ?? "上游返回错误")
       if (!started) { started = true; yield { type: "response.created", response: { id: respId, object: "response", status: "in_progress", model, output: [] } } }
-      if (chunk.usage) usage = chunk.usage
+      if (hasNonEmptyUsage(chunk.usage)) usage = chunk.usage
       const choice = chunk.choices?.[0]
-      if (Object.hasOwn(chunk, "usage") && (finish || choice?.finish_reason)) terminalUsage = chunk.usage
+      if (Object.hasOwn(chunk, "usage") && (finish || choice?.finish_reason)) {
+        if (hasNonEmptyUsage(chunk.usage) || terminalUsage === undefined) terminalUsage = chunk.usage
+      }
       if (!choice) continue
       const d = choice.delta ?? {}
       if (finish && (d.content || d.refusal || d.reasoning_content || d.reasoning || d.reasoning_details?.length || d.tool_calls?.length)) throw new Error("上游在结束标记之后继续输出")
       if (textOnly && (d.function_call != null || d.tool_calls != null && (!Array.isArray(d.tool_calls) || d.tool_calls.length > 0) || choice.finish_reason === "tool_calls" || choice.finish_reason === "function_call")) blockedTool = true
       if (blockedTool) {
-        if (choice.finish_reason) { finish = choice.finish_reason; terminalUsage = chunk.usage }
+        if (choice.finish_reason) finish = choice.finish_reason
         continue
       }
       const thinking: string = typeof d.reasoning_content === "string" ? d.reasoning_content
@@ -126,15 +146,44 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
         message.text += d.content
         yield { type: "response.output_text.delta", item_id: message.id, output_index: message.idx, content_index: 0, delta: d.content }
       }
-      for (const tc of d.tool_calls ?? []) {
+      const deltaCalls = Array.isArray(d.tool_calls) ? d.tool_calls : []
+      for (let tcPos = 0; tcPos < deltaCalls.length; tcPos++) {
+        const tc = deltaCalls[tcPos]
+        if (!tc || typeof tc !== "object") continue
         yield* closeReasoning(); yield* closeMessage()
-        const key = tc.index ?? 0
-        let call = calls.get(key)
+        const rawIdx = typeof tc.index === "number" && Number.isInteger(tc.index) && tc.index >= 0 ? tc.index : undefined
+        const rawId = typeof tc.id === "string" && tc.id.trim() ? tc.id.trim() : undefined
+        let call: StreamCall | undefined
+        if (rawId) {
+          call = callById.get(rawId)
+          if (!call && rawIdx !== undefined) {
+            const existingAtIdx = activeCallByIndex.get(rawIdx)
+            if (existingAtIdx && !existingAtIdx.hasExplicitId) {
+              call = existingAtIdx
+              call.call_id = rawId
+              call.hasExplicitId = true
+              callById.set(rawId, call)
+            }
+          }
+        } else if (rawIdx !== undefined) {
+          call = activeCallByIndex.get(rawIdx)
+        } else if (tc.function?.name && lastCall && lastCall.name && lastCall.args.trim()) {
+          call = undefined
+        } else {
+          call = lastCall ?? activeCallByIndex.get(tcPos)
+        }
         if (!call) {
-          call = { idx: output.length, id: uid("fc"), call_id: tc.id ?? uid("call"), name: tc.function?.name ?? "", args: "" }; output.push(null); calls.set(key, call)
+          call = { idx: output.length, id: uid("fc"), call_id: rawId ?? uid("call"), hasExplicitId: Boolean(rawId), name: tc.function?.name ?? "", args: "" }
+          output.push(null)
+          calls.push(call)
+          if (rawId) callById.set(rawId, call)
+          activeCallByIndex.set(rawIdx ?? tcPos, call)
           if (!customTools.has(call.name)) yield { type: "response.output_item.added", output_index: call.idx, item: { type: "function_call", id: call.id, call_id: call.call_id, name: call.name, arguments: "", status: "in_progress" } }
           else yield { type: "response.output_item.added", output_index: call.idx, item: { type: "custom_tool_call", id: call.id, call_id: call.call_id, name: call.name, input: "", status: "in_progress" } }
+        } else if (rawIdx !== undefined) {
+          activeCallByIndex.set(rawIdx, call)
         }
+        lastCall = call
         if (tc.function?.name && !call.name) call.name = tc.function.name
         const frag = tc.function?.arguments
         if (typeof frag === "string" && frag) {
@@ -142,7 +191,7 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
           if (!customTools.has(call.name)) yield { type: "response.function_call_arguments.delta", item_id: call.id, output_index: call.idx, delta: frag }
         }
       }
-      if (choice.finish_reason) { finish = choice.finish_reason; terminalUsage = chunk.usage }
+      if (choice.finish_reason) finish = choice.finish_reason
     }
     if (!started) throw new Error("上游没有返回任何数据")
     if (!finish) throw new Error("上游流在 finish_reason 之前中断")
@@ -157,14 +206,23 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
       yield { type: "response.failed", response: { id: respId, object: "response", status: "failed", model, output: [], error: { code, message: "文本提案未正常完成。" } } }
       return
     }
-    if (finish === "content_filter" || (refusal.trim().length > 0 && !message && calls.size === 0)) {
+    if (finish === "content_filter" || (refusal.trim().length > 0 && !message && calls.length === 0)) {
       const detail = refusal.trim() ? `：${safeError(refusal.trim()).slice(0, 300)}` : ""
       await terminal({ outcome: "incomplete", rawUsage: terminalUsage, reason: "content_filter" })
       yield { type: "response.failed", response: { id: respId, object: "response", status: "failed", model, output: [], error: { code: "content_filter", message: `模型服务已拦截或拒绝本次响应（content_filter）${detail}` } } }
       return
     }
     yield* closeReasoning(); yield* closeMessage()
-    for (const call of [...calls.values()].sort((a, b) => a.idx - b.idx)) {
+    const orderedCalls = [...calls].sort((a, b) => a.idx - b.idx)
+    if (finish !== "length") {
+      const malformedCall = orderedCalls.find((call) => !customTools.has(call.name) && !isValidJsonObjectString(call.args))
+      if (malformedCall) {
+        await terminal({ outcome: "incomplete", rawUsage: terminalUsage, reason: "malformed_tool_arguments" })
+        yield { type: "response.failed", response: { id: respId, object: "response", status: "failed", model, output: [], error: { code: "server_error", message: `模型返回的工具调用（${malformedCall.name || "unknown"}）参数不是合法 JSON，可重试。` } } }
+        return
+      }
+    }
+    for (const call of orderedCalls) {
       // 截断片段仅留终态诊断；output_item.done 会触发 Native 工具派发。
       if (finish === "length") {
         output[call.idx] = { type: customTools.has(call.name) ? "custom_tool_call" : "function_call", id: call.id, call_id: call.call_id, name: call.name,
@@ -180,7 +238,8 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
         yield { type: "response.output_item.done", output_index: call.idx, item }
         continue
       }
-      const item = { type: "function_call", id: call.id, call_id: call.call_id, name: call.name, arguments: call.args || "{}", status: "completed" }
+      const finalArgs = call.args.trim() ? call.args : "{}"
+      const item = { type: "function_call", id: call.id, call_id: call.call_id, name: call.name, arguments: finalArgs, status: "completed" }
       output[call.idx] = item
       yield { type: "response.function_call_arguments.done", item_id: call.id, output_index: call.idx, arguments: item.arguments }
       yield { type: "response.output_item.done", output_index: call.idx, item }

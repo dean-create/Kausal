@@ -16,7 +16,8 @@ import { readWorkspaceInstructions, MAX_INSTRUCTION_TEXT_BYTES, type WorkspaceIn
 import { renderMcpServersToml } from "./mcp-registry"
 import { renderBuiltinRMcpToml } from "./r-mcp"
 import { renderBuiltinStataMcpToml } from "./stata-mcp"
-import { listSourceDirFiles } from "./local-files"
+import { isPathInside, sandboxDeniedRoots, scanSourceRawDataReadonly, SOURCE_RAW_DATA_EXTS } from "./local-files"
+import { inferMethodKind } from "./ledger"
 import { listEnabledSkillsForContext, readSkillsGlobalConfig, readSkillsWorkspaceConfig, type ResolvedSkillEntry } from "./skills-registry"
 
 const q = (s: string) => JSON.stringify(s)
@@ -229,7 +230,7 @@ export function selectDynamicHarnessSkills(
     ? profiles.filter((p) => specSampleLower.includes(p.inputName.toLowerCase()))
     : []
   const activeProfiles = matchedProfiles.length > 0 ? matchedProfiles : profiles
-  const methodKind = options.methodKind ?? spec?.methodKind ?? null
+  const methodKind = options.methodKind ?? inferMethodKind(spec) ?? null
 
   // 1. DataProfile 结构性触发（仅消费经过 SHA-256 验证的聚合元特征）
   for (const { profile } of activeProfiles) {
@@ -431,7 +432,9 @@ export function materializeProductSkills(
   const skills = path.join(w.codexHome, "skills")
   const manifestPath = path.join(w.codexHome, ".skills-manifest.sha256")
   // 计算所选技能集合与源文件的确定性指纹：未变化时跳过 rmSync 与全量重写，保持 skills/ 目录稳定。
+  const builtinLower = new Set<string>([...listLiveSkills(), ...(snapshot ? listSnapshotSkills(snapshot) : [])].map((n) => n.toLowerCase()))
   const expectedNames = new Set<string>()
+  const expectedLower = new Set<string>()
   const fpParts: string[] = [snapshot ? `snap:${snapshot.digest}` : "live"]
   const chosen = new Set(selectedSkills)
   if (snapshot) {
@@ -444,22 +447,31 @@ export function materializeProductSkills(
       fpParts.push(`${name}:${file.sha256}:${file.mode}:${statSig}`)
     }
     for (const name of selectedSkills) {
-      if (Object.hasOwn(snapshot.files, `skills/${name}/SKILL.md`)) expectedNames.add(name)
+      if (Object.hasOwn(snapshot.files, `skills/${name}/SKILL.md`)) {
+        expectedNames.add(name)
+        expectedLower.add(name.toLowerCase())
+      }
     }
   } else {
     for (const name of listLiveSkills()) {
       if (!chosen.has(name)) continue
       fpParts.push(`live:${name}:${fingerprintSkillDir(path.join(paths.skills, name))}`)
       expectedNames.add(name)
+      expectedLower.add(name.toLowerCase())
     }
   }
   for (const name of selectedSkills) {
-    if (expectedNames.has(name)) continue
+    const lower = name.toLowerCase()
+    if (expectedLower.has(lower)) continue
     const entry = extraSkillMap.get(name)
     if (!entry) continue
+    if (entry.source !== "builtin" && builtinLower.has(lower)) continue
     if (profile === "managed" && !entry.managedCompatible) continue
     fpParts.push(`extra:${name}:${entry.dir}:${fingerprintSkillDir(entry.dir)}`)
-    if (existsSync(path.join(entry.dir, "SKILL.md"))) expectedNames.add(name)
+    if (existsSync(path.join(entry.dir, "SKILL.md"))) {
+      expectedNames.add(name)
+      expectedLower.add(lower)
+    }
   }
   const nextFingerprint = createHash("sha256").update(fpParts.join("\n")).digest("hex")
   const expectedSorted = [...expectedNames].sort()
@@ -478,6 +490,7 @@ export function materializeProductSkills(
   if (process.platform === "win32") makeWritableTree(skills)
   rmSync(skills, { recursive: true, force: true }); mkdirSync(skills, { recursive: true })
   const materialized = new Set<string>()
+  const materializedLower = new Set<string>()
   if (snapshot) {
     // 只物化已核清单的所选技能字节；不把新增文件或链接目录递归带入研究skills。
     for (const [name, file] of Object.entries(snapshot.files).filter(([name]) => name.startsWith("skills/") && chosen.has(name.split("/")[1]!))) {
@@ -487,23 +500,32 @@ export function materializeProductSkills(
       mkdirSync(path.dirname(dest), { recursive: true }); writeFileSync(dest, bytes); chmodSync(dest, file.mode)
     }
     for (const name of selectedSkills) {
-      if (Object.hasOwn(snapshot.files, `skills/${name}/SKILL.md`)) materialized.add(name)
+      if (Object.hasOwn(snapshot.files, `skills/${name}/SKILL.md`)) {
+        materialized.add(name)
+        materializedLower.add(name.toLowerCase())
+      }
     }
   } else {
     for (const name of listLiveSkills()) {
       if (!chosen.has(name)) continue
       cpSync(path.join(paths.skills, name), path.join(skills, name), { recursive: true })
       materialized.add(name)
+      materializedLower.add(name.toLowerCase())
     }
   }
-  // 物化未在快照中的已启用自定义/外部技能（仅常规非符号链接文件，绝不修改 harness-product 快照）
+  // 物化未在快照中的已启用自定义/外部技能（按小写防碰撞、仅常规非符号链接文件，绝不覆写内置技能或修改快照）
   for (const name of selectedSkills) {
-    if (materialized.has(name)) continue
+    const lower = name.toLowerCase()
+    if (materializedLower.has(lower)) continue
     const entry = extraSkillMap.get(name)
     if (!entry) continue
+    if (entry.source !== "builtin" && builtinLower.has(lower)) continue
     if (profile === "managed" && !entry.managedCompatible) continue
     copyRegularSkillTree(entry.dir, path.join(skills, name))
-    if (existsSync(path.join(skills, name, "SKILL.md"))) materialized.add(name)
+    if (existsSync(path.join(skills, name, "SKILL.md"))) {
+      materialized.add(name)
+      materializedLower.add(lower)
+    }
   }
   try {
     const destFp = createHash("sha256").update(fingerprintSkillDir(skills)).digest("hex")
@@ -582,8 +604,12 @@ export function workspaceCacheRoot(w: WorkspacePaths) {
 export function workspaceTableCacheDir(w: WorkspacePaths) {
   return path.join(w.root, ".ks-table-cache")
 }
-function sharedNumbaCacheDir() {
-  return path.join(tmpdir(), `killstata-cache-${process.getuid?.() ?? "u"}`, "shared-numba")
+function legacySharedNumbaRoots(): string[] {
+  const rel = path.join(`killstata-cache-${process.getuid?.() ?? "u"}`, "shared-numba")
+  const raw = path.join(tmpdir(), rel)
+  let realTmp = tmpdir()
+  try { realTmp = realpathSync(realTmp) } catch {}
+  return [...new Set([raw, path.join(realTmp, rel)])]
 }
 function isOwnedNonSymlinkDir(dir: string): boolean {
   try {
@@ -599,8 +625,7 @@ function ensureCacheDirs(cacheRoot: string, isolated = false) {
   const parent = path.dirname(cacheRoot)
   mkdirSync(parent, { recursive: true, mode: 0o700 })
   mkdirSync(cacheRoot, { recursive: true, mode: 0o700 })
-  const mpl = path.join(cacheRoot, "mpl"), xdg = path.join(cacheRoot, "xdg")
-  const numba = isolated ? path.join(cacheRoot, "numba") : sharedNumbaCacheDir()
+  const mpl = path.join(cacheRoot, "mpl"), xdg = path.join(cacheRoot, "xdg"), numba = path.join(cacheRoot, "numba")
   const tmp = isolated ? path.join(cacheRoot, "tmp") : undefined
   mkdirSync(mpl, { recursive: true, mode: 0o700 })
   mkdirSync(xdg, { recursive: true, mode: 0o700 })
@@ -619,19 +644,14 @@ function resolvedCacheDirs(cacheRoot: string, isolated = false): { mpl: string; 
   }
   let real = cacheRoot
   try { real = realpathSync(cacheRoot) } catch {}
-  if (isolated) {
-    return { mpl: path.join(real, "mpl"), xdg: path.join(real, "xdg"), numba: path.join(real, "numba"), tmp: path.join(real, "tmp"), writableRoots: [...new Set([cacheRoot, real])] }
-  }
-  let realNumba = dirs.numba
-  try { realNumba = realpathSync(dirs.numba) } catch {}
   return {
     mpl: path.join(real, "mpl"),
     xdg: path.join(real, "xdg"),
-    numba: realNumba,
-    writableRoots: [...new Set([cacheRoot, real, dirs.numba, realNumba])],
+    numba: path.join(real, "numba"),
+    ...(isolated ? { tmp: path.join(real, "tmp") } : {}),
+    writableRoots: [...new Set([cacheRoot, real])],
   }
 }
-const SOURCE_RAW_DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq"])
 const SOURCE_AI_GENERATED_FILE = "source-ai-generated.json"
 const normalizeRelSourcePath = (raw: unknown): string | null => {
   if (typeof raw !== "string") return null
@@ -677,62 +697,8 @@ export function recordSourceAiGenerated(w: WorkspacePaths, relPaths: Iterable<st
   writeFileSync(tmp, JSON.stringify({ version: 1, files: [...set].sort() }) + "\n", { mode: 0o600 })
   renameSync(tmp, file)
 }
-const MAX_SOURCE_RAW_DATA_READONLY_ENTRIES = 500
 function collectSourceRawDataReadonly(sourceDir: string, aiGenerated: ReadonlySet<string> = new Set()): string[] {
-  const allFiles = listSourceDirFiles(sourceDir, { extraDenied: [paths.harnessRoot] })
-  const rawFiles = allFiles.filter((f) => SOURCE_RAW_DATA_EXTS.has(path.extname(f.path).toLowerCase()) && !aiGenerated.has(f.path))
-  if (!rawFiles.length) return []
-  // 识别纯原始数据子目录（目录内全部文件均为未由 AI 生成的原始数据），折叠为单条目录级只读规则以压缩 Seatbelt 规则体积并保持 100% 只读保护。
-  const nonRawAncestors = new Set<string>()
-  for (const f of allFiles) {
-    const isProtectedRaw = SOURCE_RAW_DATA_EXTS.has(path.extname(f.path).toLowerCase()) && !aiGenerated.has(f.path)
-    if (isProtectedRaw) continue
-    let dir = path.posix.dirname(f.path)
-    while (dir && dir !== ".") {
-      nonRawAncestors.add(dir)
-      const parent = path.posix.dirname(dir)
-      if (parent === dir) break
-      dir = parent
-    }
-  }
-  const compactDirs = new Set<string>()
-  const individualFiles: string[] = []
-  for (const f of rawFiles) {
-    let dir = path.posix.dirname(f.path)
-    let highestPureDir: string | null = null
-    while (dir && dir !== ".") {
-      if (!nonRawAncestors.has(dir)) highestPureDir = dir
-      const parent = path.posix.dirname(dir)
-      if (parent === dir) break
-      dir = parent
-    }
-    if (highestPureDir) compactDirs.add(highestPureDir)
-    else individualFiles.push(f.path)
-  }
-  const out: string[] = []
-  for (const relDir of [...compactDirs].sort()) {
-    if (out.length >= MAX_SOURCE_RAW_DATA_READONLY_ENTRIES) break
-    const full = path.join(sourceDir, relDir)
-    try {
-      const st = lstatSync(full)
-      if (!st.isDirectory() || st.isSymbolicLink()) continue
-      let resolvedPath = full
-      try { resolvedPath = realpathSync(full) } catch {}
-      out.push(resolvedPath)
-    } catch {}
-  }
-  for (const relFile of individualFiles) {
-    if (out.length >= MAX_SOURCE_RAW_DATA_READONLY_ENTRIES) break
-    const full = path.join(sourceDir, relFile)
-    try {
-      const st = lstatSync(full)
-      if (!st.isFile() || st.isSymbolicLink()) continue
-      let resolvedPath = full
-      try { resolvedPath = realpathSync(full) } catch {}
-      out.push(resolvedPath)
-    } catch {}
-  }
-  return out
+  return scanSourceRawDataReadonly(sourceDir, SOURCE_RAW_DATA_EXTS, { aiGenerated, extraDenied: [paths.harnessRoot] })
 }
 /** 重算 config.toml（如刷新项目目录新增用户原始数据只读锁）；内容变化时原子覆写并返回 true。 */
 export function refreshResearchConfigToml(w: WorkspacePaths, adapterURL: string, options: CodexHomeOptions = {}): boolean {
@@ -762,11 +728,12 @@ function renderConfigWithProduct(w: WorkspacePaths, adapterURL: string, options:
   const researchCache = resolvedCacheDirs(cacheRoot)
   const reproCache = resolvedCacheDirs(reproCacheRoot(), true)
   const hasSourceDir = !probe && Boolean(sourceDir) && existsSync(sourceDir!)
+  const sourceDirLockedReadonly = hasSourceDir && sourceRawDataReadonly.some((p) => p === sourceDir || isPathInside(sourceDir!, p))
   const dropSourceOverlap = (roots: string[]) => hasSourceDir ? roots.filter((root) => !pathsOverlap(sourceDir!, root)) : roots
-  const researchWritableExtra = [...new Set([...(hasSourceDir ? [sourceDir!] : []), ...dropSourceOverlap(researchCache.writableRoots)])]
+  const researchWritableExtra = [...new Set([...(hasSourceDir && !sourceDirLockedReadonly ? [sourceDir!] : []), ...dropSourceOverlap(researchCache.writableRoots)])]
   const reproWritableExtra = dropSourceOverlap(reproCache.writableRoots)
   const reproReadonlyExtra = (!probe && sourceDir && existsSync(sourceDir)) ? [...new Set([...readonlyExtra, sourceDir])] : readonlyExtra
-  const deniedRoots = [...new Set([paths.data, paths.harnessRoot, runtimeDir(), ...(options.deniedRoots ?? [])])]
+  const deniedRoots = [...new Set([paths.data, paths.harnessRoot, runtimeDir(), ...sandboxDeniedRoots(), ...legacySharedNumbaRoots(), ...(options.deniedRoots ?? [])])]
   const researchDeniedRoots = [...new Set([...deniedRoots, ...dropSourceOverlap(reproCache.writableRoots)])]
   const reproDeniedRoots = [...new Set([...deniedRoots, ...dropSourceOverlap(researchCache.writableRoots)])]
   const autoCompact = process.env.KAUSAL_AUTO_COMPACT_TOKENS ?? process.env.KILLSTATA_AUTO_COMPACT_TOKENS

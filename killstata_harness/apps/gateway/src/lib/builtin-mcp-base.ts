@@ -3,8 +3,7 @@ import { execFile, execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
-import type { McpApprovalMode, McpConnectionState, ThreadProfile } from "../../../../packages/contract/src"
-import { readDefaultApprovalPolicy } from "../approval-policy"
+import type { McpApprovalMode, McpConnectionState, McpToolSummary, ThreadProfile } from "../../../../packages/contract/src"
 import { sanitizedPythonEnv } from "../codex-home"
 import { paths } from "../config"
 import { McpRegistryError, type McpRuntimeStatus } from "../mcp-registry"
@@ -34,7 +33,33 @@ export function validateCustomBinaryPath(raw: unknown, label: string): string | 
   return raw.trim() || undefined
 }
 
+export function cleanHostEnvValue(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim()
+  return trimmed && !/[\r\n\0]/.test(trimmed) ? trimmed : undefined
+}
+
+export function resolveUtf8LocaleEnv(hostEnv: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const isFullUtf8 = (v?: string): v is string => Boolean(v && /utf-?8/i.test(v) && /[._-]/.test(v))
+  const isAnyUtf8 = (v?: string): v is string => Boolean(v && /utf-?8/i.test(v))
+  const hostLang = cleanHostEnvValue(hostEnv.LANG)
+  const hostLcAll = cleanHostEnvValue(hostEnv.LC_ALL)
+  const hostLcCtype = cleanHostEnvValue(hostEnv.LC_CTYPE)
+  const lang = isFullUtf8(hostLang)
+    ? hostLang
+    : isFullUtf8(hostLcAll)
+      ? hostLcAll
+      : isFullUtf8(hostLcCtype)
+        ? hostLcCtype
+        : "en_US.UTF-8"
+  const lcCtype = isAnyUtf8(hostLcCtype) ? hostLcCtype : isAnyUtf8(hostLcAll) ? hostLcAll : lang
+  return { LANG: lang, LC_CTYPE: lcCtype }
+}
+
 export type BaseProbeResult = { available: boolean; reason?: string; checkedAt: number }
+
+type PreparedProbe<TProbe> =
+  | { immediate: TProbe }
+  | { checkedAt: number; pythonBin: string; args: string[]; cacheKey: string; env: NodeJS.ProcessEnv }
 
 export type BuiltinMcpBaseOpts<TProbe extends BaseProbeResult> = {
   dataDir?: string
@@ -55,7 +80,7 @@ export type BuiltinMcpSpec<TId extends string, TProbe extends BaseProbeResult, T
   probeModule: string
   probePathFlag: string
   serverModule: string
-  extraEnv?: Record<string, string>
+  extraEnv?: Record<string, string> | (() => Record<string, string>)
   unavailableProbe: (reason: string, checkedAt: number) => TProbe
   normalizeProbe: (raw: unknown, checkedAt: number) => TProbe
   routingLines: readonly string[]
@@ -75,7 +100,7 @@ export type BuiltinMcpViewBase<TId extends string, TProbe extends BaseProbeResul
   probe: TProbe
   status: McpConnectionState
   statusError?: string
-  tools: string[]
+  tools: McpToolSummary[]
   updatedAt: number
 } & Partial<Record<TCustomKey, string>>
 
@@ -127,7 +152,7 @@ export function createBuiltinMcpManager<
   const isEnabled = (opts?: Pick<BuiltinMcpBaseOpts<TProbe>, "dataDir" | "profile">): boolean =>
     !isBuiltinMcpDisabledForProfile(opts?.profile) && readConfig(opts).enabled
 
-  const prepareProbe = (customPath?: string | null, opts?: BuiltinMcpBaseOpts<TProbe>) => {
+  const prepareProbe = (customPath?: string | null, opts?: BuiltinMcpBaseOpts<TProbe>): PreparedProbe<TProbe> => {
     const validPath = validateCustomPath(customPath)
     const checkedAt = (opts?.now ?? Date.now)()
     if (opts?.probeFn) {
@@ -277,15 +302,16 @@ export function createBuiltinMcpManager<
     if (isBuiltinMcpDisabledForProfile(opts?.profile)) return ""
     const cfg = readConfig(opts)
     if (!cfg.enabled) return ""
-    const effectiveApprovalMode: McpApprovalMode =
-      cfg.approvalMode === "writes" && readDefaultApprovalPolicy(opts) === "workspace_auto" ? "approve" : cfg.approvalMode
+    const effectiveApprovalMode: McpApprovalMode = cfg.approvalMode
     const pythonBin = opts?.pythonBin ?? paths.python
     const engineDir = opts?.engineDir ?? paths.engine
+    const resolvedExtra = typeof spec.extraEnv === "function" ? spec.extraEnv() : (spec.extraEnv ?? {})
     const env: Record<string, string> = {
       PYTHONPATH: path.join(engineDir, "src"),
       KAUSAL_WORKSPACE_INPUTS: w.inputs,
       KAUSAL_WORKSPACE_OUTPUTS: w.outputs,
-      ...(spec.extraEnv ?? {}),
+      ...resolveUtf8LocaleEnv(),
+      ...resolvedExtra,
     }
     if (sourceDir && sourceDir.trim()) env.KAUSAL_WORKSPACE_SOURCE_DIR = sourceDir.trim()
     const customPath = cfg[spec.customPathKey] as string | undefined

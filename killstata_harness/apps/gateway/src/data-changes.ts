@@ -350,7 +350,7 @@ function declaredKeyColumnsForPreview(w: WorkspacePaths, preview: DataChangePrev
   const wsMetaFile = path.join(w.root, "workspace.json")
   if (!uuid(workspaceId) || !existsSync(wsMetaFile)) return []
   for (const r of preview.reads ?? []) {
-    const readCols = (r?.state?.statistics?.columns ?? []).map((c: any) => c.name).filter((n: unknown): n is string => typeof n === "string")
+    const readCols: string[] = (r?.state?.statistics?.columns ?? []).map((c: any) => c.name).filter((n: unknown): n is string => typeof n === "string")
     if (!readCols.length || typeof r?.inputName !== "string" || /[\\/]/.test(r.inputName) || r.inputName === "." || r.inputName === ".." || !digest(r?.receipt?.sha256) || !digest(r?.receipt?.rowIdentity?.readSha256)) continue
     const binding: DataDictionaryBinding = { workspaceId, inputName: r.inputName, inputSHA256: r.receipt.sha256, readSpecHash: r.receipt.rowIdentity.readSha256, columns: [...new Set(readCols)] }
     try {
@@ -538,7 +538,7 @@ export function evaluateDataQualityGate(input: {
     spec.dependent,
     ...spec.explanatory,
     ...spec.controls,
-    ...(isSupportedFeolsEngine(plan.model.engine) && plan.model.weights ? [plan.model.weights.column] : []),
+    ...(plan.model.engine !== "killstata.ar_f@1" && isSupportedFeolsEngine(plan.model.engine) && plan.model.weights ? [plan.model.weights.column] : []),
     ...(plan.model.engine === "killstata.ar_f@1" ? [plan.model.instrument] : []),
   ])]
   const modelCols = [...new Set([...numericCols, ...spec.fixedEffects, ...spec.clusterBy])]

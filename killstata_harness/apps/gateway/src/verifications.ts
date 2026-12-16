@@ -228,6 +228,8 @@ export class VerificationService {
       let current = false; try { current = options.isCurrent ? options.isCurrent() === true : true } catch {}
       need(current); return true
     }
+    const id = randomUUID()
+    let inputRoot: string | undefined, jobRoot: string | undefined, privateRoot: string | undefined, persisted = false
     try {
       active(); let receipt: ManagedRunReceipt | null
       try { receipt = readCompletedManagedRun(this.w, runId) } catch { throw new VerificationError("verification_changed") }
@@ -239,9 +241,9 @@ export class VerificationService {
         const prior = this.saved(threadId, runId, item.verificationId)
         if (prior.record.report.executionOutcome === "completed" && prior.request.verifier.digest === inventory.digest && prior.request.specId === receipt.specId && same(prior.request.source, originalSource) && same(prior.record.checks, desired.checks)) { active(); return prior.record }
       }
-      const id = randomUUID(), inputParent = path.join(this.w.inputs, ".ks-verifications"), privateParent = path.join(this.w.codexHome, "harness-verifications")
+      const inputParent = path.join(this.w.inputs, ".ks-verifications"), privateParent = path.join(this.w.codexHome, "harness-verifications")
       ensure(inputParent); ensure(privateParent)
-      const inputRoot = path.join(inputParent, id), jobRoot = path.join(this.w.repro, "verification-" + id), privateRoot = path.join(privateParent, id)
+      inputRoot = path.join(inputParent, id); jobRoot = path.join(this.w.repro, "verification-" + id); privateRoot = path.join(privateParent, id)
       const roots = [inputRoot, jobRoot, privateRoot].map(root => ({ root, identity: exclusive(root) }))
       const cloneRoot = nested(jobRoot, "workspace/" + receipt.workspaceId), oldSnapshot = nested(cloneRoot, "inputs/.ks-managed/" + runId), input = nested(oldSnapshot, "inputs"), code = nested(oldSnapshot, "code"), verifier = nested(inputRoot, "verifier"), source = nested(inputRoot, "source")
       nested(cloneRoot, "repro")
@@ -287,10 +289,10 @@ export class VerificationService {
       const run = async (stage: "prepare" | "verify", sampleSHA?: string) => {
         check(); const command = [paths.python, "-P", path.join(verifier, PACKAGE, "verification_cli.py"), stage, "--request", requestFile]
         if (sampleSHA) command.push("--sample-sha256", sampleSHA)
-        const result = await this.exec(command, jobRoot, { PYTHONPATH: path.join(stage === "prepare" ? code : verifier, "src"), PYTHONDONTWRITEBYTECODE: "1", PYTHONHASHSEED: "0" }, Math.max(1, deadline - Date.now()) + 10_000, controller.signal, active)
+        const result = await this.exec(command, jobRoot!, { PYTHONPATH: path.join(stage === "prepare" ? code : verifier, "src"), PYTHONDONTWRITEBYTECODE: "1", PYTHONHASHSEED: "0" }, Math.max(1, deadline - Date.now()) + 10_000, controller.signal, active)
         check(); need(!result.timedOut, "verification_timeout")
         need(typeof result.stdout === "string" && result.stdout.length <= 4096 && typeof result.stderr === "string" && Buffer.byteLength(result.stderr) <= 200_000, "verification_output_invalid")
-        if (result.stderr) save(path.join(privateRoot, stage + ".stderr.txt"), Buffer.from(result.stderr), 0o600)
+        if (result.stderr) save(path.join(privateRoot!, stage + ".stderr.txt"), Buffer.from(result.stderr), 0o600)
         const lines = result.stdout.split("\n"); need(lines.length === 3 && lines[0] === "KILLSTATA_VERIFICATION_READY" && lines[2] === "", "verification_output_invalid")
         const manifest = json(Buffer.from(lines[1]!))
         if (result.exitCode !== 0) {
@@ -301,9 +303,9 @@ export class VerificationService {
         const name = stage === "prepare" ? "sample.json" : "report.json", maximum = stage === "prepare" ? DATA : META
         need(manifest.schema === "killstata_verification_file" && manifest.version === 1 && manifest.path === name && digest(manifest.sha256) && count(manifest.bytes, maximum), "verification_output_invalid")
         let output: ReturnType<typeof stable>
-        try { output = stable(path.join(jobRoot, name), maximum) } catch { throw new VerificationError("verification_output_invalid") }
+        try { output = stable(path.join(jobRoot!, name), maximum) } catch { throw new VerificationError("verification_output_invalid") }
         need(output.sha256 === manifest.sha256 && output.bytes === manifest.bytes, "verification_output_invalid")
-        remember(path.join(jobRoot, name), maximum, output); return output
+        remember(path.join(jobRoot!, name), maximum, output); return output
       }
       const sample = await run("prepare"); check()
       let binding: ReturnType<typeof sampleBinding>
@@ -318,8 +320,12 @@ export class VerificationService {
       save(path.join(privateRoot, "report.json"), reportBytes.raw, 0o600); save(path.join(privateRoot, "descriptor.json"), Buffer.from(JSON.stringify(descriptor) + "\n"), 0o600)
       const record: VerificationRecord = { createdAt, reportSHA256: reportBytes.sha256, bytes: reportBytes.bytes, checks: desired.checks, report }
       check(); save(path.join(privateRoot, "record.json"), Buffer.from(JSON.stringify(record) + "\n"), 0o600)
+      persisted = true
       return record
     } catch (error: any) {
+      if (!persisted && privateRoot) {
+        try { safeRmSync(privateRoot, { recursive: true, force: true }) } catch {}
+      }
       if (timedOut || Date.now() >= deadline) throw new VerificationError("verification_timeout")
       if (controller.signal.aborted) throw new VerificationError("verification_cancelled")
       if (error instanceof VerificationError) throw error
@@ -329,7 +335,9 @@ export class VerificationService {
       throw new VerificationError("verification_failed")
     } finally {
       clearTimeout(timer); options.signal?.removeEventListener("abort", abort); this.running.delete(runId)
-      try { safeRmSync(path.join(this.w.repro, "verification-" + id), { recursive: true, force: true }) } catch {}
+      for (const dir of [inputRoot, jobRoot]) {
+        if (dir) try { safeRmSync(dir, { recursive: true, force: true }) } catch {}
+      }
     }
   }
 
@@ -521,10 +529,8 @@ export class VerificationService {
       persisted = true
       return record
     } catch (error: any) {
-      if (!persisted) {
-        for (const dir of [inputRoot, jobRoot, privateRoot]) {
-          if (dir) try { safeRmSync(dir, { recursive: true, force: true }) } catch {}
-        }
+      if (!persisted && privateRoot) {
+        try { safeRmSync(privateRoot, { recursive: true, force: true }) } catch {}
       }
       if (timedOut || Date.now() >= deadline) throw new VerificationError("verification_timeout")
       if (controller.signal.aborted) throw new VerificationError("verification_cancelled")
@@ -533,6 +539,11 @@ export class VerificationService {
       if (["verification_output_invalid", "verification_output_limit"].includes(error?.code)) throw new VerificationError("verification_output_invalid")
       if (error?.code === "verification_cancelled") throw new VerificationError("verification_cancelled")
       throw new VerificationError("verification_failed")
-    } finally { clearTimeout(timer); options.signal?.removeEventListener("abort", abort); this.running.delete(lockKey) }
+    } finally {
+      clearTimeout(timer); options.signal?.removeEventListener("abort", abort); this.running.delete(lockKey)
+      for (const dir of [inputRoot, jobRoot]) {
+        if (dir) try { safeRmSync(dir, { recursive: true, force: true }) } catch {}
+      }
+    }
   }
 }

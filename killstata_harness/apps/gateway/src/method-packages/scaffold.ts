@@ -57,7 +57,7 @@ export function scaffoldMethodDraftWith(deps: { parseMethodDraft: (raw: Buffer) 
       need(receipt && receipt.spec.execution, "method_not_applicable")
       const spec = receipt.spec, execPlan = spec.execution!
       managedExecSteps = Array.isArray(execPlan.steps) ? execPlan.steps : []
-      const isArF = execPlan.model.engine === "killstata.ar_f@1"
+      const model = execPlan.model
       const stepCols: string[] = []
       const mergeKeyCandidates: string[][] = []
       for (const step of execPlan.steps ?? []) {
@@ -72,14 +72,14 @@ export function scaffoldMethodDraftWith(deps: { parseMethodDraft: (raw: Buffer) 
           stepCols.push(step.column)
         }
       }
-      if (!isArF && execPlan.model.weights?.column) stepCols.push(execPlan.model.weights.column)
+      if (model.engine !== "killstata.ar_f@1" && model.weights?.column) stepCols.push(model.weights.column)
       requiredColumns = cleanColumnNames([
         spec.dependent,
         ...spec.explanatory,
         ...spec.controls,
         ...spec.fixedEffects,
         ...spec.clusterBy,
-        ...(isArF ? [execPlan.model.instrument] : []),
+        ...(model.engine === "killstata.ar_f@1" ? [model.instrument] : []),
         ...stepCols,
       ])
       if (!requiredColumns.length) requiredColumns = ["y", "x"]
@@ -92,7 +92,7 @@ export function scaffoldMethodDraftWith(deps: { parseMethodDraft: (raw: Buffer) 
         }
       }
 
-      if (isArF) {
+      if (model.engine === "killstata.ar_f@1") {
         tags = ["managed", "ar-f", "iv"]
         resultAdapter = { kind: "json", path: null }
         validatorRef = { id: "ar-f-synthetic", version: "1" }
@@ -103,7 +103,7 @@ export function scaffoldMethodDraftWith(deps: { parseMethodDraft: (raw: Buffer) 
           dependent: { type: "column", required: true, default: cleanColumnNames([spec.dependent])[0] ?? null, enum: null, minimum: null, maximum: null },
           endogenous: { type: "column", required: true, default: cleanColumnNames(spec.explanatory)[0] ?? null, enum: null, minimum: null, maximum: null },
           homoskedastic: { type: "boolean", required: false, default: true, enum: [true], minimum: null, maximum: null },
-          instrument: { type: "column", required: true, default: cleanColumnNames([execPlan.model.instrument])[0] ?? null, enum: null, minimum: null, maximum: null },
+          instrument: { type: "column", required: true, default: cleanColumnNames([model.instrument])[0] ?? null, enum: null, minimum: null, maximum: null },
           intercept: { type: "boolean", required: false, default: true, enum: [true], minimum: null, maximum: null },
           missing: { type: "string", required: false, default: "error", enum: ["error"], minimum: null, maximum: null },
         }
@@ -166,7 +166,7 @@ export function scaffoldMethodDraftWith(deps: { parseMethodDraft: (raw: Buffer) 
         tags = [...new Set(["managed", "feols", kindTag])]
         const defaultDep = cleanColumnNames([spec.dependent])[0] ?? requiredColumns[0]!
         const defaultTreat = cleanColumnNames(spec.explanatory)[0] ?? requiredColumns[1] ?? defaultDep
-        const defaultVcov = sanitizeDraftText(execPlan.model.vcov || "iid", redactIds)
+        const defaultVcov = sanitizeDraftText(model.vcov || "iid", redactIds)
         parameters = {
           dependent: { type: "column", required: true, default: defaultDep, enum: null, minimum: null, maximum: null },
           treatment: { type: "column", required: true, default: defaultTreat, enum: null, minimum: null, maximum: null },

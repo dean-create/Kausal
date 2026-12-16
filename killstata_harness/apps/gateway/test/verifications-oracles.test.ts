@@ -452,8 +452,8 @@ print(Path(res["result"]["payload"]["resultPath"]).read_text(encoding="utf-8"))
     503,
   )
   expect(execCount).toBe(callsBeforeUnitVar + 1)
-  // Failed verification did not leave stale staging dirs or persist into harness-oracle-verifications
-  expect(readdirSync(w.repro)).toEqual([`verification-${okRecord.report.verificationId}`])
-  expect(readdirSync(path.join(w.inputs, ".ks-verifications"))).toEqual([okRecord.report.verificationId])
+  // Neither succeeded nor failed oracle verifications leave stale staging dirs; only okRecord persists under harness-oracle-verifications
+  expect(readdirSync(w.repro)).toEqual([])
+  expect(readdirSync(path.join(w.inputs, ".ks-verifications"))).toEqual([])
   expect(readdirSync(path.join(w.codexHome, "harness-oracle-verifications"))).toEqual([okRecord.report.verificationId])
 }, 90_000)

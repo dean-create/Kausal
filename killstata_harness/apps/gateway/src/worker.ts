@@ -68,7 +68,7 @@ export {
 }
 import { closeSync, constants, cpSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { listResults, scanResults, snapshotOutputs, type OutputSnapshot } from "./results"
+import { listResults, readResultAllTerms, scanResults, snapshotOutputs, type OutputSnapshot } from "./results"
 import { model, paths } from "./config"
 import { buildCatalog } from "../../../packages/codex-client/src/catalog"
 import { CodexRpc } from "../../../packages/codex-client/src/rpc"
@@ -121,7 +121,7 @@ import { UsageStore } from "./usage"
 import { bindThreadInstructions, InstructionSnapshotError, readThreadInstructions, readWorkspaceInstructions, type ThreadInstructions, type ThreadInstructionInput } from "./instruction-snapshots"
 import { bindThreadProfile, isManagedThread, MANAGED_THREAD_CONFIG, readThreadProfile } from "./thread-profiles"
 import { generateThreadTitle, shouldAutoTitle } from "./auto-title"
-import { getSettings, resolveFastModel, type ThreadStoredSettings } from "./settings"
+import { getSettings, resolveFastModel, resolveProviderById, type ThreadStoredSettings } from "./settings"
 import type { UpstreamRequestMeta, UpstreamTerminal } from "../../../packages/model-adapter/src/accounting"
 import type { Upstream } from "../../../packages/model-adapter/src/server"
 import type { ExecResult } from "./repro"
@@ -523,7 +523,7 @@ async function runCredibilityPython(
     writeFileSync(reqPath, JSON.stringify(payload), "utf8")
     if (options?.execInRepro) {
       const pydepsDir = options.pydepsDir && existsSync(options.pydepsDir) ? options.pydepsDir : undefined
-      const extraEnv = pydepsDir ? { PYTHONPATH: sanitizedPythonEnv(pydepsDir, jobDir).PYTHONPATH! } : {}
+      const extraEnv: Record<string, string> = pydepsDir ? { PYTHONPATH: sanitizedPythonEnv(pydepsDir, jobDir).PYTHONPATH! } : {}
       const r = await options.execInRepro([paths.python, ...cmdArgs], jobDir, timeoutMs, extraEnv)
       if (r.exitCode !== 0 || r.timedOut) throw new Error(r.stderr || `exitCode=${r.exitCode}`)
       return JSON.parse(r.stdout)
@@ -922,7 +922,7 @@ export class WorkspaceWorker {
   }
   async reapIfIdle(idleMs = DEFAULT_WORKER_IDLE_MS): Promise<boolean> {
     if (!this.isIdleForReap(Date.now(), idleMs)) return false
-    await this.stopAndWait()
+    await this.stopAndWait({ preserveThreadOverrides: true })
     return true
   }
   pendingInteractions() { return [...this.pending.values()].map((p) => p.interaction) }
@@ -937,10 +937,10 @@ export class WorkspaceWorker {
   }
 
   // ---- 进程 ----
-  ensure(): Promise<void> {
+  ensure(waitForRestart = true): Promise<void> {
     this.touchActivity()
     if (this.probeClosed || this.probeRefusal !== null) return Promise.reject(new WorkerInitializationError("initialization_failed"))
-    if (this.configRestart) return this.configRestart.then(() => this.ensure())
+    if (waitForRestart && this.configRestart) return this.configRestart.then(() => this.ensure())
     if (this.rpc) return Promise.resolve()
     if (this.starting) return this.starting
     const pending = this.start().finally(() => { if (this.starting === pending) this.starting = undefined })
@@ -1036,9 +1036,16 @@ export class WorkspaceWorker {
     if (this.probe || !base) return undefined
     let s: ReturnType<typeof getSettings>
     try { s = getSettings() } catch { return undefined }
-    const fastId = resolveFastModel(providerId ?? s.provider, base.model, s.fastModel)
+    const effectiveProvider = providerId ?? s.provider
+    const fastId = resolveFastModel(effectiveProvider, base.model ?? "", s.fastModel)
     if (!fastId) return undefined
-    return { ...base, model: fastId, ...(opts?.disableReasoning ? { reasoningEffort: "off" as const } : {}) }
+    const dialect = base.reasoningDialect ?? resolveProviderById(effectiveProvider)?.reasoningDialect
+    const disableField = opts?.disableReasoning
+      ? (dialect === "deepseek" || dialect === "dashscope" || dialect === "thinking-toggle"
+        ? { reasoningEffort: "off" as const }
+        : { reasoningEffort: null })
+      : {}
+    return { ...base, model: fastId, ...disableField }
   }
   activeBinding(threadId?: string | null): { provider: string; model: string } | undefined {
     return (threadId ? (this.threadUpstreams.get(threadId)?.binding ?? this.threadModelOverrides.get(threadId)?.binding) : undefined) ?? this.pinnedUpstream?.binding
@@ -1086,21 +1093,21 @@ export class WorkspaceWorker {
       if (this.waiting(tid)) this.threadSwitchPending.add(tid)
     }
   }
-  private async trackOp<T>(fn: () => Promise<T>): Promise<T> {
+  private async trackOp<T>(fn: () => Promise<T>, waitForRestart = true): Promise<T> {
     this.touchActivity()
-    while (this.configRestart) await this.configRestart
+    if (waitForRestart) while (this.configRestart) await this.configRestart
     const p = fn()
     const tracked = p.then(() => undefined, () => undefined)
     this.pendingOps.add(tracked)
     try { return await p }
-    finally { this.pendingOps.delete(tracked) }
+    finally { this.pendingOps.delete(tracked); this.touchActivity() }
   }
   private async refreshConfigIfNeeded() {
     while (this.configRestart) await this.configRestart
     if (!this.configDirty || this.hasActive()) return
     const task = (async () => {
       while (this.configDirty && !this.hasActive()) {
-        while (this.pendingOps.size) await Promise.allSettled([...this.pendingOps])
+        while (this.pendingOps.size && this.configDirty && !this.hasActive()) await Promise.allSettled([...this.pendingOps])
         if (!this.configDirty || this.hasActive()) break
         this.configDirty = false
         await this.stopAndWait()
@@ -1164,32 +1171,13 @@ export class WorkspaceWorker {
     this.pendingAsync.clear()
     this.emit({ type: "worker.status", status: "exited" })
   }
-  /** 立即摘掉引用，后续请求会拉起新进程，不会发给正在退出的旧进程。 */
-  stop() {
+  private detachForStop(preserveThreadOverrides = false) {
     specPrefetcher.cancel(this.id)
     this.startSeq++
     this.starting = undefined
     this.pinnedUpstream = undefined
     this.threadUpstreams.clear()
-    this.threadModelOverrides.clear()
-    this.threadSwitchPending.clear()
-    this.lastFetchFailedThreads.clear()
-    this.networkHaltedTurns.clear()
-    this.sourceTurnTracking.clear()
-    this.cancelAutoTitle()
-    const r = this.rpc, sr = this.startingRpc
-    if (sr) this.startingRpc = undefined
-    if (r) { this.rpc = undefined; this.cleanup(); r.close() }
-    if (sr && sr !== r) sr.close()
-  }
-  /** 与 stop 相同，但等进程真正退出后再返回。 */
-  async stopAndWait() {
-    specPrefetcher.cancel(this.id)
-    this.startSeq++
-    this.starting = undefined
-    this.pinnedUpstream = undefined
-    this.threadUpstreams.clear()
-    this.threadModelOverrides.clear()
+    if (!preserveThreadOverrides) this.threadModelOverrides.clear()
     this.threadSwitchPending.clear()
     this.lastFetchFailedThreads.clear()
     this.networkHaltedTurns.clear()
@@ -1198,6 +1186,17 @@ export class WorkspaceWorker {
     const r = this.rpc, sr = this.startingRpc
     if (sr) this.startingRpc = undefined
     if (r) { this.rpc = undefined; this.cleanup() }
+    return { r, sr }
+  }
+  /** 立即摘掉引用，后续请求会拉起新进程，不会发给正在退出的旧进程。 */
+  stop() {
+    const { r, sr } = this.detachForStop()
+    if (r) r.close()
+    if (sr && sr !== r) sr.close()
+  }
+  /** 与 stop 相同，但等进程真正退出后再返回；空闲回收可保留单线程切模覆写。 */
+  async stopAndWait(options?: { preserveThreadOverrides?: boolean }) {
+    const { r, sr } = this.detachForStop(Boolean(options?.preserveThreadOverrides))
     await Promise.all([
       r ? r.closeAndWait() : Promise.resolve(),
       sr && sr !== r ? sr.closeAndWait().catch(() => {}) : Promise.resolve(),
@@ -1519,22 +1518,11 @@ export class WorkspaceWorker {
   private modesFile() { return path.join(this.paths.root, "thread-modes.json") }
   private modes(): Record<string, TurnMode> { try { return existsSync(this.modesFile()) ? JSON.parse(readFileSync(this.modesFile(), "utf8")) : {} } catch { return {} } }
   private setMode(threadId: string, mode: TurnMode) { const f = this.modesFile(); writeFileSync(f + ".tmp", JSON.stringify({ ...this.modes(), [threadId]: mode })); renameSync(f + ".tmp", f) }
-  /** 手动压缩指定线程上下文；运行中拒绝。 */
-  async compactThread(threadId: string) {
-    if (this.active.has(threadId)) throw new TurnInProgressError()
-    await this.ensure()
-    await this.load(threadId)
-    if (this.active.has(threadId)) throw new TurnInProgressError()
-    const baseUpstream = this.threadUpstreams.get(threadId)?.upstream ?? this.pinnedUpstream?.upstream
-    const fastCompact = this.resolveScopedFastUpstream(baseUpstream, this.activeBinding(threadId)?.provider)
-    if (fastCompact) this.threadFastUpstream.set(threadId, fastCompact)
-    try {
-      await this.rpc!.request("thread/compact/start", { threadId })
-    } catch (e) {
-      this.threadFastUpstream.delete(threadId)
-      throw e
-    }
-    return { ok: true as const, threadId }
+  private clearFirstInjectionCache(threadId: string) {
+    this.threadConventionsHash.delete(threadId)
+    this.threadTypographySig.delete(threadId)
+    this.threadStataGuidanceSig.delete(threadId)
+    this.threadRGuidanceSig.delete(threadId)
   }
   /** 查询 Codex 当前 MCP 服务器连接状态与工具清单（不启动未运行的 worker）。 */
   async listMcpStatuses(detail?: "toolsAndAuthOnly" | null): Promise<Record<string, McpRuntimeStatus>> {
@@ -2050,24 +2038,34 @@ export class WorkspaceWorker {
       await rpc.request("thread/delete", { threadId })
       this.loaded.delete(threadId)
       this.threadModelOverrides.delete(threadId)
+      this.clearFirstInjectionCache(threadId)
       this.activeSkillSelections.delete(threadId)
       this.lastQueries.delete(threadId)
       this.userNamedThreads.delete(threadId)
       this.autoTitleAttempted.delete(threadId)
     })
   }
+  private assertThreadIdleForCompact(threadId: string) {
+    if (this.active.has(threadId) || [...this.pending.values()].some((p) => p.interaction.threadId === threadId)) {
+      throw new TurnInProgressError()
+    }
+  }
   async compact(threadId: string) {
+    this.assertThreadIdleForCompact(threadId)
     await this.refreshConfigIfNeeded()
     return this.trackOp(async () => {
+      this.assertThreadIdleForCompact(threadId)
       await this.ensure()
       const rpc = this.rpc
       if (!rpc) throw researchStateError("state_changed")
       await this.load(threadId)
-      const baseUpstream = this.threadUpstreams.get(threadId)?.upstream ?? this.pinnedUpstream?.upstream
+      this.assertThreadIdleForCompact(threadId)
+      const baseUpstream = this.threadUpstreams.get(threadId)?.upstream ?? this.threadModelOverrides.get(threadId)?.upstream ?? this.pinnedUpstream?.upstream
       const fastCompact = this.resolveScopedFastUpstream(baseUpstream, this.activeBinding(threadId)?.provider)
       if (fastCompact) this.threadFastUpstream.set(threadId, fastCompact)
       try {
         await rpc.request("thread/compact/start", { threadId })
+        this.clearFirstInjectionCache(threadId)
       } catch (e) {
         this.threadFastUpstream.delete(threadId)
         throw e
@@ -2157,10 +2155,10 @@ export class WorkspaceWorker {
                   .filter((n): n is number => typeof n === "number")
                 const note = reconcileDeliveryProse(
                   turnText,
-                  { nobs: mainSum.nobs, terms: mainSum.terms },
+                  { nobs: mainSum.nobs, terms: readResultAllTerms(this.paths, turnScanned[0]!.path) ?? mainSum.terms },
                   [...turnScanned.map((r) => r.summary.nobs).filter((n): n is number => typeof n === "number"), ...threadNobs],
                 )
-                if (note) this.emit({ type: "notice", threadId: p.threadId, level: "warn", message: note })
+                if (note) this.emit({ type: "notice", threadId: p.threadId, level: "warning", message: note })
               }
             } catch { /* 对账提示仅作轻量提醒，不阻断回合结束 */ }
           }
@@ -2226,6 +2224,7 @@ export class WorkspaceWorker {
         }
         return
       case "item/completed":
+        if (p.item?.type === "contextCompaction" && typeof p.threadId === "string") this.clearFirstInjectionCache(p.threadId)
         if (p.item?.type === "commandExecution") {
           if (sourceRpc === this.rpc) this.observation({ threadId: p.threadId, turnId: p.turnId, source: { kind: "item", id: p.item.id }, event: "command", phase: "terminal", payload: { status: ["completed", "failed", "interrupted"].includes(p.item.status) ? p.item.status : "unknown", exitCode: Number.isSafeInteger(p.item.exitCode) ? p.item.exitCode : null, durationMs: Number.isSafeInteger(p.item.durationMs) && p.item.durationMs >= 0 ? p.item.durationMs : null } }); else this.observationFailed(p.threadId, p.turnId)
         }
@@ -2267,7 +2266,7 @@ export class WorkspaceWorker {
           const activeTurn = this.active.get(p.threadId)
           if (activeTurn && activeTurn !== "pending" && !this.networkHaltedTurns.has(activeTurn)) {
             this.networkHaltedTurns.add(activeTurn)
-            void sourceRpc.call("turn/interrupt", { threadId: p.threadId, turnId: activeTurn }).catch(() => {})
+            void sourceRpc?.call("turn/interrupt", { threadId: p.threadId, turnId: activeTurn }).catch(() => {})
           }
           const net = classifyNotice("无法连接模型服务", true, binding)!
           return this.emit({ type: "notice", threadId: p.threadId, level: "error", message: net.message, willRetry: false, meta: net.meta })
@@ -2504,7 +2503,10 @@ export class WorkspaceWorker {
     return { exitCode: r.exitCode as number, stdout: String(r.stdout ?? ""), stderr: String(r.stderr ?? ""), timedOut: false }
   }
   async execInRepro(command: string[], cwd: string, timeoutMs: number, env: Record<string, string> = {}, outputBytesCap = 2 * 1024 * 1024): Promise<ExecResult> {
-    return this.exec(command, cwd, timeoutMs, env, this.rpc, outputBytesCap)
+    return this.trackOp(async () => {
+      if (!this.rpc) await this.ensure(false)
+      return this.exec(command, cwd, timeoutMs, env, this.rpc, outputBytesCap)
+    }, !this.hasActive())
   }
   /** 在沙箱（repro 档案：输入只读、无网络）里生成输入文件的读取说明。 */
   async profileInput(file: string) {
@@ -2558,16 +2560,20 @@ export class WorkspaceWorker {
   async renderReport(command: string[], cwd: string, env: Record<string, string>, timeoutMs: number, binding?: { rpc: CodexRpc; isCurrent(): boolean }) {
     const check = () => { if (binding && (this.rpc !== binding.rpc || !binding.isCurrent())) throw new ReportsError("report_cancelled") }
     check()
-    await this.ensure()
-    check()
-    // 仅供Gateway已校验的固定报告入口使用；继续经原RPC/repro权限执行。
-    const result = await this.exec(command, cwd, timeoutMs, env, binding?.rpc ?? this.rpc)
-    check(); return result
+    return this.trackOp(async () => {
+      check()
+      await this.ensure(false)
+      check()
+      // 仅供Gateway已校验的固定报告入口使用；继续经原RPC/repro权限执行。
+      const result = await this.exec(command, cwd, timeoutMs, env, binding?.rpc ?? this.rpc)
+      check(); return result
+    }, !binding)
   }
   /** 数据体检只写指定派生文件；stdout保留小清单，不把整表统计塞进RPC输出。 */
   async profileDataInput(file: string, output: string) {
-    await this.ensure()
-    const code = `import hashlib,json,sys
+    return this.trackOp(async () => {
+      if (!this.rpc) await this.ensure(false)
+      const code = `import hashlib,json,sys
 from killstata_econometrics_engine.data_profile import profile_table
 from killstata_econometrics_engine.errors import EngineError
 try:
@@ -2580,9 +2586,10 @@ try:
 except EngineError as error:
     print(json.dumps({"error":error.code}));sys.exit(1)
 `
-    const tableCacheDir = workspaceTableCacheDir(this.paths)
-    try { mkdirSync(tableCacheDir, { recursive: true, mode: 0o700 }) } catch {}
-    return this.exec([paths.python, "-c", code, file, output], this.paths.repro, 180_000, { KAUSAL_TABLE_CACHE_DIR: tableCacheDir })
+      const tableCacheDir = workspaceTableCacheDir(this.paths)
+      try { mkdirSync(tableCacheDir, { recursive: true, mode: 0o700 }) } catch {}
+      return this.exec([paths.python, "-c", code, file, output], this.paths.repro, 180_000, { KAUSAL_TABLE_CACHE_DIR: tableCacheDir })
+    }, !this.hasActive())
   }
   filesChanged() { this.emit({ type: "files.changed" }) }
   dictionaryChanged(change: { inputName: string; revision: number; digest: string }) { this.emit({ type: "dictionary.changed", ...change }) }
@@ -3303,7 +3310,7 @@ except EngineError as error:
     const isCurrent = () => !!rpc && this.rpc === rpc && typeof p.threadId === "string" && typeof p.turnId === "string"
       && this.active.get(p.threadId) === p.turnId && this.managedCancellation.get(p.threadId) !== p.turnId && context?.mode !== "plan"
       && (!this.managedRunTool || !!context && context.rpc === rpc && context.turnId === p.turnId && this.managedTurnContexts.get(p.threadId) === context)
-    if (!isCurrent()) return respond(false, "交付请求已停止、失效或仍在方案模式。")
+    if (!rpc || !isCurrent()) return respond(false, "交付请求已停止、失效或仍在方案模式。")
     const finalizeDelivery = async (
       sampleDropConfirmed?: SampleDropConfirmation,
       statspaiUnverifiedConfirmed?: StatspaiUnverifiedConfirmation,
@@ -3538,8 +3545,13 @@ except EngineError as error:
     const request = { rpcId: m.id, threadId: p.threadId, cancelled: false }
     const result = (success: boolean, body: unknown) => ({ contentItems: [{ type: "inputText", text: JSON.stringify(body) }], success })
     const respond = (success: boolean, body: unknown) => { if (this.rpc === rpc && rpc) this.observedToolResponse(rpc, m, result(success, body)) }
-    const isCurrent = () => this.rpc === rpc && !!rpc && !request.cancelled && typeof p.threadId === "string" && typeof p.turnId === "string" && this.active.get(p.threadId) === p.turnId && this.managedCancellation.get(p.threadId) !== p.turnId
-      && !!context && context.rpc === rpc && context.turnId === p.turnId && context.mode === "default" && this.managedTurnContexts.get(p.threadId) === context
+    const isTurnActive = () => this.rpc === rpc && !!rpc && !request.cancelled && typeof p.threadId === "string" && typeof p.turnId === "string" && this.active.get(p.threadId) === p.turnId && this.managedCancellation.get(p.threadId) !== p.turnId
+      && (!context || (context.rpc === rpc && context.turnId === p.turnId && context.mode === "default" && this.managedTurnContexts.get(p.threadId) === context))
+    const isCurrent = () => !!context && isTurnActive()
+    const mode = context?.mode ?? (typeof p.threadId === "string" ? this.modes()[p.threadId] : undefined) ?? "default"
+    if (mode === "plan") {
+      return respond(false, { confirmed: false, code: "plan_mode_forbidden", error: "方案模式（plan）下禁止提交或确认主规格卡，请先确认方案并切换到执行模式后再调用 research_spec。" })
+    }
     const rawHasExecution = !!p.arguments && typeof p.arguments === "object" && !Array.isArray(p.arguments) && (p.arguments as Record<string, unknown>).execution !== undefined
     if (rawHasExecution) {
       if (!handler || !isCurrent()) return respond(false, { confirmed: false, error: "数据预览未连接、主规格请求已结束或仍在方案模式。" })
@@ -3552,7 +3564,8 @@ except EngineError as error:
     }
     let spec; try { spec = parseMainSpec(p.arguments) } catch (e) { return respond(false, { error: "主规格卡无效：" + (e as Error).message }) }
     const specCols = [...new Set([...spec.explanatory, ...spec.controls].map((c) => c.trim()).filter(Boolean))]
-    if (specCols.length >= 2 && existsSync(this.paths.inputs)) {
+    const feCols = [...new Set(spec.fixedEffects.map((c) => c.trim()).filter(Boolean))]
+    if ((specCols.length >= 2 || (specCols.length >= 1 && feCols.length >= 1)) && existsSync(this.paths.inputs)) {
       const tabularExts = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq"])
       let tabularFiles: string[] = []
       try {
@@ -3562,14 +3575,18 @@ except EngineError as error:
       }
       if (tabularFiles.length > 0) {
         const sampleLower = spec.sample.toLowerCase()
-        const matchedInput = tabularFiles.find((name) => sampleLower.includes(name.toLowerCase()))
+        const execInput = spec.execution?.reads?.find((r) => r.name === spec.execution?.data)?.inputName
+          ?? (spec.execution?.reads?.length === 1 ? spec.execution.reads[0]!.inputName : undefined)
+        const matchedInput = (execInput && tabularFiles.includes(execInput) ? execInput : undefined)
+          ?? tabularFiles.find((name) => sampleLower.includes(name.toLowerCase()))
+        const feArgs = feCols.length > 0 ? ["--fixed-effects", JSON.stringify(feCols)] : []
         const args = matchedInput
-          ? ["spec-collinearity", "--input", path.join(this.paths.inputs, matchedInput), "--columns", JSON.stringify(specCols)]
-          : ["spec-collinearity", "--inputs-dir", this.paths.inputs, "--columns", JSON.stringify(specCols)]
+          ? ["spec-collinearity", "--input", path.join(this.paths.inputs, matchedInput), "--columns", JSON.stringify(specCols), ...feArgs]
+          : ["spec-collinearity", "--inputs-dir", this.paths.inputs, "--columns", JSON.stringify(specCols), ...feArgs]
         try {
           mkdirSync(this.paths.repro, { recursive: true })
           const checkRun = await this.exec([paths.python, "-P", "-m", "killstata_econometrics_engine.inspect_tool", ...args], this.paths.repro, 15_000, {}, rpc)
-          if (!isCurrent()) return
+          if (!(rawHasExecution ? isCurrent() : isTurnActive())) return respond(false, { confirmed: false, error: "主规格请求已结束。" })
           if (checkRun.exitCode === 0 && checkRun.stdout.trim()) {
             const colPayload = JSON.parse(checkRun.stdout) as {
               collinear?: boolean
@@ -3577,9 +3594,13 @@ except EngineError as error:
               numCols?: number
               dropCandidates?: string[]
               dropSuggestion?: string
+              exactCollinearCols?: string[]
+              zeroVarCols?: string[]
+              feAbsorbedCols?: Array<{ column: string; fixedEffect: string }>
               identities?: Array<{ lhs: string; equation: string }>
             }
             if (colPayload?.collinear === true) {
+              const isFeOnly = Boolean(colPayload.feAbsorbedCols?.length && !colPayload.identities?.length && !colPayload.exactCollinearCols?.length && !colPayload.zeroVarCols?.length)
               return respond(false, {
                 confirmed: false,
                 blocked: true,
@@ -3588,9 +3609,12 @@ except EngineError as error:
                   rank: colPayload.rank,
                   numCols: colPayload.numCols,
                   dropCandidates: colPayload.dropCandidates ?? [],
+                  ...(colPayload.feAbsorbedCols?.length ? { feAbsorbedCols: colPayload.feAbsorbedCols } : {}),
                   identities: colPayload.identities ?? [],
                 },
-                error: `主规格被 SVD 多重共线性预检拦截（collinear / svd nullspace, rank=${colPayload.rank ?? "?"}/${colPayload.numCols ?? specCols.length}）：${colPayload.dropSuggestion || "存在完全共线性列，请剔除基准项后重新提交 research_spec。"}`,
+                error: isFeOnly
+                  ? `主规格被固定效应吸收预检拦截（fe_absorbed, 有效秩=${colPayload.rank ?? "?"}/${colPayload.numCols ?? specCols.length}）：${colPayload.dropSuggestion || "存在被固定效应完全吸收的非时变列，请调整后重新提交 research_spec。"}`
+                  : `主规格被 SVD 多重共线性预检拦截（collinear / svd nullspace, rank=${colPayload.rank ?? "?"}/${colPayload.numCols ?? specCols.length}）：${colPayload.dropSuggestion || "存在完全共线性列，请剔除基准项后重新提交 research_spec。"}`,
               })
             }
           }
@@ -3745,44 +3769,29 @@ except EngineError as error:
           const asyncEntry = { threadId: interaction.threadId, turnId: p.source.turnId, rpc: p.rpc, rpcId: p.rpcId, abortController: ac }
           this.pendingAsync.set(interactionId, asyncEntry)
           this.emit({ type: "interaction.resolved", interactionId, threadId: interaction.threadId })
-          const bg = rawFinish.then(
-            (resolved) => {
-              if (this.pendingAsync.get(interactionId) === asyncEntry) this.pendingAsync.delete(interactionId)
-              if (!current() || ac.signal.aborted) return
-              gateway.result = resolved
+          const settleAsync = (ok: boolean, value: unknown) => {
+            if (this.pendingAsync.get(interactionId) === asyncEntry) this.pendingAsync.delete(interactionId)
+            if (!current() || ac.signal.aborted) return
+            if (ok || p.method === "item/tool/call") {
+              const payload = ok ? value : { contentItems: [{ type: "inputText", text: redact(value instanceof Error ? value.message : "处理失败") }], success: false }
               gateway.status = "returned"
+              gateway.result = payload
               try {
-                if (p.method === "item/tool/call") this.observedToolResponse(p.rpc, { id: p.rpcId, method: p.method, params: { threadId: interaction.threadId, turnId: p.source.turnId, tool: p.source.tool } }, gateway.result)
-                else p.rpc.respond(p.rpcId, gateway.result)
+                if (p.method === "item/tool/call") this.observedToolResponse(p.rpc, { id: p.rpcId, method: p.method, params: { threadId: interaction.threadId, turnId: p.source.turnId, tool: p.source.tool } }, payload)
+                else p.rpc.respond(p.rpcId, payload)
                 write.status = "written"
-              } catch {
-                write.status = current() ? "failed" : "not_attempted"
-              }
-              try { saveAnswerDispatch(this.paths, saved, gateway, write) } catch {
-                this.emit({ type: "notice", threadId: interaction.threadId, level: "warning", message: "回答已接收，但处理结果尚无法完整记录；请先核对原记录，不要重复提交。" })
-              }
-              this.observationPending(p, "dispatch", { kind: "question", status: write.status })
-            },
-            (err) => {
-              if (this.pendingAsync.get(interactionId) === asyncEntry) this.pendingAsync.delete(interactionId)
-              if (!current() || ac.signal.aborted) return
-              const errMsg = redact(err instanceof Error ? err.message : "处理失败")
+              } catch { write.status = "failed" }
+            } else {
               gateway.status = "failed"
-              gateway.result = { error: errMsg }
-              try {
-                if (p.method === "item/tool/call") {
-                  this.observedToolResponse(p.rpc, { id: p.rpcId, method: p.method, params: { threadId: interaction.threadId, turnId: p.source.turnId, tool: p.source.tool } }, { contentItems: [{ type: "inputText", text: errMsg }], success: false })
-                } else {
-                  p.rpc.respond(p.rpcId, { contentItems: [{ type: "inputText", text: errMsg }], success: false })
-                }
-                write.status = "written"
-              } catch {
-                write.status = current() ? "failed" : "not_attempted"
-              }
-              try { saveAnswerDispatch(this.paths, saved, gateway, write) } catch {}
-              this.observationPending(p, "dispatch", { kind: "question", status: write.status })
-            },
-          )
+              gateway.result = { error: redact(value instanceof Error ? value.message : "处理失败") }
+              write.status = "not_attempted"
+            }
+            try { saveAnswerDispatch(this.paths, saved, gateway, write) } catch {
+              this.emit({ type: "notice", threadId: interaction.threadId, level: "warning", message: "回答已接收，但处理结果尚无法完整记录；请先核对原记录，不要重复提交。" })
+            }
+            this.observationPending(p, "dispatch", { kind: "question", status: write.status })
+          }
+          const bg = rawFinish.then((resolved) => settleAsync(true, resolved), (err) => settleAsync(false, err))
           const tracked = bg.then(() => undefined, () => undefined)
           this.pendingOps.add(tracked)
           void tracked.finally(() => { this.pendingOps.delete(tracked) })
@@ -3800,13 +3809,15 @@ except EngineError as error:
         gateway.status = "returned"
       } catch (error) { failure = error }
       if (!failure) {
+        let attempted = false
         try {
           if (!current()) throw new Error("请求不存在或已结束")
+          attempted = true
           if (p.finish && p.method === "item/tool/call") this.observedToolResponse(p.rpc, { id: p.rpcId, method: p.method, params: { threadId: interaction.threadId, turnId: p.source.turnId, tool: p.source.tool } }, gateway.result)
           else p.rpc.respond(p.rpcId, gateway.result)
           write.status = "written"
         }
-        catch (error) { failure = error; write.status = current() ? "failed" : "not_attempted" }
+        catch (error) { failure = error; write.status = attempted ? "failed" : "not_attempted" }
       }
       try { saveAnswerDispatch(this.paths, saved, gateway, write) }
       catch { failure = new AnswerReceiptError("answer_outcome_unknown"); this.emit({ type: "notice", threadId: interaction.threadId, level: "warning", message: "回答已接收，但处理结果尚无法完整记录；请先核对原记录，不要重复提交。" }) }
@@ -3828,7 +3839,7 @@ except EngineError as error:
     }
     this.pending.delete(interactionId)
     this.waitingChanged(interaction.threadId)
-    try { p.rpc.respond(p.rpcId, result) } catch (e) { this.observationPending(p, "dispatch", { kind: interaction.kind, status: "failed" }); throw e }
+    try { p.rpc.respond(p.rpcId, result) } catch (e) { this.observationPending(p, "dispatch", { kind: interaction.kind, status: "failed" }); this.emit({ type: "interaction.resolved", interactionId, threadId: interaction.threadId }); throw e }
     this.observationPending(p, "dispatch", { kind: interaction.kind, status: "written" })
     this.emit({ type: "interaction.resolved", interactionId, threadId: interaction.threadId })
   }

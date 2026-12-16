@@ -10,14 +10,14 @@ m = pf.feols("y ~ x + c1 + c2 | entity + year", df, vcov={"CRV1": "entity"})
 print(m.tidy()); pf.etable([m])
 ```
 - 多规格：逐个调用，保持同一样本，或显式报告样本差异。
-- 交叉核对与随机效应 / Hausman 检验（独立实现，系数应一致，标准误可能因小样本修正略有不同）：
+- 交叉核对与随机效应 / Hausman 检验（独立实现，系数应一致，标准误可能因小样本修正略有不同；**经典 Hausman 检验要求 FE 与 RE 设定一致且同为 `unadjusted` 同方差协方差**，混用聚类与同方差协方差会导致 $V_{FE}-V_{RE}$ 非正定并出现负统计量；聚类/异方差场景应改用 Mundlak/Wooldridge 相关随机效应 CRE 辅助回归 Wald 检验，或直接调用 `fit_panel(..., model_type="re", hausman=True)`）：
 ```python
 import json
 import numpy as np
 from linearmodels.panel import PanelOLS, RandomEffects
 d = df.set_index(["entity", "year"])
-fe = PanelOLS(d["y"], d[["x", "c1", "c2"]], entity_effects=True, time_effects=True).fit(cov_type="clustered", cluster_entity=True)
-re = RandomEffects(d["y"], d[["x", "c1", "c2"]].assign(const=1.0)).fit()
+fe = PanelOLS(d["y"], d[["x", "c1", "c2"]], entity_effects=True).fit(cov_type="unadjusted")
+re = RandomEffects(d["y"], d[["x", "c1", "c2"]].assign(const=1.0)).fit(cov_type="unadjusted")
 b_diff = fe.params[["x", "c1", "c2"]] - re.params[["x", "c1", "c2"]]
 v_diff = fe.cov.loc[["x", "c1", "c2"], ["x", "c1", "c2"]] - re.cov.loc[["x", "c1", "c2"], ["x", "c1", "c2"]]
 hausman = float(b_diff.T @ np.linalg.pinv(v_diff.to_numpy()) @ b_diff)

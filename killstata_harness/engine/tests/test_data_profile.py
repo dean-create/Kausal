@@ -876,3 +876,64 @@ class TestDataProfile(unittest.TestCase):
         self.assertNotIn("const_col", outlier_cols)
         self.assertIn("y", outlier_cols)
         self.assertIn("const_col", const_cols)
+
+    def test_wave3_chinese_staggered_did_detection_and_no_false_alarms(self):
+        m = self.module()
+        # 1. 政策实施年份（队列编码）+ 是否试点城市（分组虚拟变量）：应识别交错 DID，且不误报二元/零膨胀/共线假警报
+        rows = ["企业代码,年份,城市,是否试点城市,政策实施年份,绿色专利申请数,企业规模"]
+        for i in range(1, 25):
+            if i <= 8:
+                pilot, cohort = 1, 2018
+            elif i <= 16:
+                pilot, cohort = 1, 2019
+            else:
+                pilot, cohort = 0, 0
+            city = f"城市{i % 6}"
+            for yr in range(2016, 2022):
+                patents = 5 + (yr - 2016) + (2 if cohort and yr >= cohort else 0)
+                size = round(20.0 + 0.1 * i + 0.05 * (yr - 2016), 3)
+                rows.append(f"{i:06d},{yr},{city},{pilot},{cohort},{patents},{size}")
+        p = self.csv("\n".join(rows) + "\n", "cn_staggered_did.csv")
+        prof = m.profile_table(p, cache=False)
+        traits = prof["dynamicTraits"]
+        stag = traits["staggeredTreatment"]
+        self.assertIsNotNone(stag)
+        self.assertEqual(stag["treatmentColumn"], "政策实施年份")
+        self.assertEqual(stag["entityColumn"], "企业代码")
+        self.assertEqual(stag["timeColumn"], "年份")
+        self.assertEqual(stag["cohorts"], [2018, 2019])
+        self.assertEqual(stag["cohortCount"], 2)
+        dep_names = {d["column"] for d in traits["dependentCandidates"]}
+        self.assertNotIn("是否试点城市", dep_names)
+        self.assertNotIn("政策实施年份", dep_names)
+        self.assertFalse(any(d["isBinary"] or d["zeroInflated"] for d in traits["dependentCandidates"]))
+        self.assertEqual(traits["collinearPairs"], [])
+
+        # 2. 中文时变 0/1 处理列（如「是否实施试点」）同样识别交错处理
+        rows_bin = ["企业代码,年份,是否实施试点,产出"]
+        for i in range(1, 13):
+            cohort = 2018 if i <= 4 else (2020 if i <= 8 else None)
+            for yr in range(2017, 2022):
+                tr = 1 if (cohort is not None and yr >= cohort) else 0
+                rows_bin.append(f"{i:04d},{yr},{tr},{10.0 + i + yr * 0.1:.2f}")
+        p_bin = self.csv("\n".join(rows_bin) + "\n", "cn_time_varying_did.csv")
+        prof_bin = m.profile_table(p_bin, cache=False)
+        stag_bin = prof_bin["dynamicTraits"]["staggeredTreatment"]
+        self.assertIsNotNone(stag_bin)
+        self.assertEqual(stag_bin["treatmentColumn"], "是否实施试点")
+        self.assertEqual(stag_bin["cohorts"], [2018, 2020])
+        self.assertNotIn("是否实施试点", {d["column"] for d in prof_bin["dynamicTraits"]["dependentCandidates"]})
+
+        # 3. 队列年份列以 NaN 编码 never-treated 时，neverTreatedUnits 须计入 NaN 对照组而非误报 0
+        rows_nan = ["firm_id,year,first_treat,y"]
+        for firm, gvar in [("F1", "2018"), ("F2", "2019"), ("F3", ""), ("F4", "")]:
+            for yr in range(2016, 2021):
+                rows_nan.append(f"{firm},{yr},{gvar},{10.0 + yr * 0.1:.2f}")
+        p_nan = self.csv("\n".join(rows_nan) + "\n", "cohort_nan_never_treated.csv")
+        prof_nan = m.profile_table(p_nan, cache=False)
+        stag_nan = prof_nan["dynamicTraits"]["staggeredTreatment"]
+        self.assertIsNotNone(stag_nan)
+        self.assertEqual(stag_nan["treatmentColumn"], "first_treat")
+        self.assertEqual(stag_nan["cohorts"], [2018, 2019])
+        self.assertEqual(stag_nan["treatedUnits"], 2)
+        self.assertEqual(stag_nan["neverTreatedUnits"], 2)

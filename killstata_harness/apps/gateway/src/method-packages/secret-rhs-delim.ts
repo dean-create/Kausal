@@ -334,11 +334,13 @@ export function handleDelimToken(st: RhsEvalState, frame: CtrlFrame, tok: RhsTok
           frameStack.pop()
           valStack.push(ZERO_OTHER)
           st.expectOperand = false
-        } else {
+        } else if (top.kind !== "root") {
           frameStack.pop()
           const res = closeContainerFrame(st, top, false, tok.start)
           valStack.push(res)
           st.expectOperand = false
+        } else {
+          break
         }
       }
       return "continue"

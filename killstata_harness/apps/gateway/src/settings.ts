@@ -336,7 +336,7 @@ const AUTO_FAST_MODELS: Record<string, string> = {
   glm: "glm-4-flash",
   moonshot: "moonshot-v1-8k",
   kimi: "moonshot-v1-8k",
-  minimax: "MiniMax-Text-01",
+  minimax: "MiniMax-M3.1-Flash",
 }
 
 /** 解析辅助模型（null 表示跟随主模型）："auto" 匹配同厂商内置快模，显式 ID 校验后原样返回。 */
@@ -399,16 +399,28 @@ function storedSettings(): StoredSettings {
     declarationBinding,
   }
 }
+function envUpstreamBaseURLFor(providerId: string, activeGlobalProvider?: string): string | undefined {
+  const envBase = process.env.UPSTREAM_BASE_URL?.trim()
+  if (!envBase) return undefined
+  const globalProvider = activeGlobalProvider ?? storedSettings().provider
+  if (providerId !== globalProvider) return undefined
+  const explicitEnvProv = (process.env.KAUSAL_PROVIDER ?? process.env.KILLSTATA_PROVIDER ?? process.env.UPSTREAM_PROVIDER)?.trim()
+  if (explicitEnvProv) return resolveProviderById(explicitEnvProv)?.id === providerId ? envBase : undefined
+  const envKeyProvs = providers.filter((prov) => !!envKeyFor(prov))
+  if (envKeyProvs.length > 0) return envKeyProvs.some((prov) => prov.id === providerId) ? envBase : undefined
+  return providerId === "deepseek" ? envBase : undefined
+}
 function effectiveSettingsFromStored(stored: StoredSettings): Settings {
   const { declarationBinding, modelName: storedDisplayName, reasoningEffort, contextWindowLimit, maxOutputTokens, ...s } = stored
   // 环境覆盖是运行配置；不能继承另一model/endpoint的旧声明、显示名和默认启用。
   const p = resolveProviderById(s.provider)!
   const proto = s.protocol ?? providerDefaultProtocol(p)
-  const rawModelEnv = process.env.KAUSAL_MODEL ?? process.env.KILLSTATA_MODEL
+  const rawModelEnv = process.env.KAUSAL_MODEL?.trim() || process.env.KILLSTATA_MODEL?.trim() || undefined
   const model = rawModelEnv === undefined ? s.model : modelName(rawModelEnv)
   const base = configuredBase(s, proto)
+  const envBase = envUpstreamBaseURLFor(s.provider)
   const binding = declarationBinding === undefined ? declarationHash(s.provider, s.model, s.region, base, proto) : declarationBinding
-  const changed = binding !== declarationHash(s.provider, model, s.region, process.env.UPSTREAM_BASE_URL ?? base, proto)
+  const changed = binding !== declarationHash(s.provider, model, s.region, envBase ?? base, proto)
   return {
     ...s,
     model,
@@ -422,7 +434,7 @@ function effectiveSettingsFromStored(stored: StoredSettings): Settings {
 export function getSettings(): Settings {
   return effectiveSettingsFromStored(storedSettings())
 }
-function computePatchedSettings(patch: Partial<Settings>, baseStored?: StoredSettings): StoredSettings {
+function computePatchedSettings(patch: Partial<Settings>, baseStored?: StoredSettings, isGlobalSave = false): StoredSettings {
   if (!object(patch)) throw new Error("设置必须是对象")
   const { declarationBinding: previousBinding, ...cur } = baseStored ?? storedSettings(), provider = patch.provider === undefined ? cur.provider : patch.provider
   const p = typeof provider === "string" ? resolveProviderById(provider) : undefined; if (!p) throw new Error("未知厂商")
@@ -442,7 +454,8 @@ function computePatchedSettings(patch: Partial<Settings>, baseStored?: StoredSet
   }
   const effectiveProto = protocol ?? providerDefaultProtocol(p)
   const oldEffectiveProto = cur.protocol ?? providerDefaultProtocol(resolveProviderById(cur.provider)!)
-  const sourceBase = patch.baseURL !== undefined && baseURL !== undefined ? baseURL : process.env.UPSTREAM_BASE_URL ?? configuredBase({ provider, region, baseURL, protocol: effectiveProto }, effectiveProto)
+  const envBase = envUpstreamBaseURLFor(provider, isGlobalSave ? provider : undefined)
+  const sourceBase = patch.baseURL !== undefined && baseURL !== undefined ? baseURL : envBase ?? configuredBase({ provider, region, baseURL, protocol: effectiveProto }, effectiveProto)
   const declarationBinding = declarationHash(provider, model, region, sourceBase, effectiveProto)
   const oldBinding = previousBinding === undefined ? declarationHash(cur.provider, cur.model, cur.region, configuredBase(cur, oldEffectiveProto), oldEffectiveProto) : previousBinding
   const changed = provider !== cur.provider || model !== cur.model || region !== cur.region || baseURL !== cur.baseURL || effectiveProto !== oldEffectiveProto || oldBinding !== declarationBinding
@@ -513,7 +526,7 @@ function computePatchedSettings(patch: Partial<Settings>, baseStored?: StoredSet
   }
 }
 export function saveSettings(patch: Partial<Settings>): Settings {
-  writeJson("settings.json", computePatchedSettings(patch), 0o600)
+  writeJson("settings.json", computePatchedSettings(patch, undefined, true), 0o600)
   return getSettings()
 }
 
@@ -870,7 +883,7 @@ function resolveUpstreamFromSettings(s: Settings) {
   const declaredWindow = s.modelInfo.contextWindow
   const limitWindow = s.contextWindowLimit ?? null
   const effectiveWindow = limitWindow !== null && declaredWindow !== null ? Math.min(limitWindow, declaredWindow) : (limitWindow ?? declaredWindow)
-  return { provider: p, settings: s, baseURL: process.env.UPSTREAM_BASE_URL ?? baseURL,
+  return { provider: p, settings: s, baseURL: envUpstreamBaseURLFor(p.id) ?? baseURL,
     contextWindow: context === undefined ? effectiveWindow : Number(context),
     images: image === undefined ? s.imageInputEnabled : image === "1" || image === "true" }
 }
@@ -915,7 +928,7 @@ export function resolveUpstreamExecution(u: Pick<ReturnType<typeof resolveUpstre
 export function upstreamRuntimeFields(u: Pick<ReturnType<typeof resolveUpstreamConfig>, "provider" | "settings">) {
   const exec = resolveUpstreamExecution(u)
   if (exec.protocol === "openai-completions" && exec.reasoningEffort === null) {
-    return exec.reasoningDialect === "none" ? { reasoningDialect: "none" as const } : {}
+    return { reasoningDialect: exec.reasoningDialect }
   }
   return exec
 }

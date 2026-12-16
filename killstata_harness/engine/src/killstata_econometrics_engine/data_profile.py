@@ -36,11 +36,17 @@ _CLUSTER_NAME_RE = re.compile(
     re.IGNORECASE,
 )
 _TREATMENT_NAME_RE = re.compile(
-    r"(?:^|_)(?:treat|treated|treatment|did|policy|reform|shock|exposure|intervention)(?:$|_)",
+    r"(?:(?:^|_)(?:treat|treated|treatment|did|policy|reform|shock|exposure|intervention|pilot)(?:$|_)"
+    r"|是否(?:试点|处理|实施|改革|政策|干预|受政策|实验)|(?:试点|政策|改革|处理|干预)(?:城市|地区|组|状态|虚拟|标识))",
+    re.IGNORECASE,
+)
+_COHORT_YEAR_NAME_RE = re.compile(
+    r"(?:(?:^|_)(?:first_treat|treat_year|treatment_year|policy_year|reform_year|cohort_year|gvar|g_var|adopt_year|event_year|start_year)(?:$|_)"
+    r"|(?:政策|试点|改革|处理|干预)(?:实施|启动|开始)?(?:年份|年度|时间)|首次(?:处理|试点|政策|改革)(?:年份|时间)?)",
     re.IGNORECASE,
 )
 _NON_DEPENDENT_NAME_RE = re.compile(
-    r"^(?:id|treat|treated|treatment|post|did|first_treat|cutoff_treat)$",
+    r"^(?:id|treat|treated|treatment|post|did|first_treat|cutoff_treat|gvar|cohort_year|policy_year)$",
     re.IGNORECASE,
 )
 _SUSPICION_CODES = (
@@ -629,28 +635,34 @@ def _compute_dynamic_traits(sample: pd.DataFrame, columns: list[dict], time_cove
                 never_treated = max(0, total_units - treated_units)
                 raw_cohorts = sorted(set(first_by_unit.tolist()), key=lambda v: str(v))
                 if len(raw_cohorts) >= 2:
-                    cohorts_json: list[int | str] = []
-                    for cv in raw_cohorts[:20]:
-                        if isinstance(cv, (int, np.integer)):
-                            cohorts_json.append(int(cv))
-                        elif isinstance(cv, (float, np.floating)) and float(cv).is_integer():
-                            cohorts_json.append(int(cv))
-                        else:
-                            cohorts_json.append(str(cv)[:64])
-                    staggered = {
-                        "treatmentColumn": tr_col,
-                        "entityColumn": ent_col,
-                        "timeColumn": t_col,
-                        "cohortCount": int(len(raw_cohorts)),
-                        "treatedUnits": treated_units,
-                        "neverTreatedUnits": never_treated,
-                        "cohorts": cohorts_json,
-                    }
+                    cohorts_json: list[int | str] = [
+                        int(cv) if isinstance(cv, (int, np.integer)) or (isinstance(cv, (float, np.floating)) and float(cv).is_integer()) else str(cv)[:64]
+                        for cv in raw_cohorts[:20]
+                    ]
+                    staggered = {"treatmentColumn": tr_col, "entityColumn": ent_col, "timeColumn": t_col, "cohortCount": int(len(raw_cohorts)), "treatedUnits": treated_units, "neverTreatedUnits": never_treated, "cohorts": cohorts_json}
                     break
             if staggered is not None:
                 break
         if staggered is not None:
             break
+
+    if staggered is None and entity_pool and valid_time_items:
+        cohort_cols = [c["name"] for c in columns if c["logicalType"] == "numeric" and c["numeric"] is not None and c["name"] not in time_cols and c["name"] not in entity_pool and _COHORT_YEAR_NAME_RE.search(c["name"])]
+        for ent_col, t_item, c_col in ((e, t, c) for e in entity_pool for t in valid_time_items if e != t["column"] and t["encoding"] == "year_integer" for c in cohort_cols):
+            total_units = int(sample[ent_col].dropna().nunique())
+            sub = sample[[ent_col, c_col]].dropna()
+            c_vals = pd.to_numeric(sub[c_col], errors="coerce").dropna()
+            if len(c_vals) < 4:
+                continue
+            grp = sub.loc[c_vals.index].assign(_ks_c=c_vals).groupby(ent_col, sort=False)["_ks_c"]
+            if grp.nunique().max() > 1:
+                continue
+            by_unit = grp.max()
+            treated = by_unit[(by_unit > 0) & (by_unit >= (t_item.get("min") or 0)) & (by_unit <= (t_item.get("max") or 9999))]
+            raw_cohorts = sorted({int(v) for v in treated.tolist() if float(v).is_integer()})
+            if len(raw_cohorts) >= 2 and len(treated) >= 2:
+                staggered = {"treatmentColumn": c_col, "entityColumn": ent_col, "timeColumn": t_item["column"], "cohortCount": len(raw_cohorts), "treatedUnits": int(len(treated)), "neverTreatedUnits": max(0, total_units - int(len(treated))), "cohorts": raw_cohorts[:20]}
+                break
 
     # Dependent candidates (binary / zero-inflated / left-censored non-negative)
     dependent_candidates: list[dict[str, Any]] = []
@@ -660,7 +672,7 @@ def _compute_dynamic_traits(sample: pd.DataFrame, columns: list[dict], time_cove
         name = col["name"]
         if name in time_cols or name in cluster_col_set or name == staggered_tr_col:
             continue
-        if _is_entity(name) or _NON_DEPENDENT_NAME_RE.match(name):
+        if _is_entity(name) or _NON_DEPENDENT_NAME_RE.match(name) or _TREATMENT_NAME_RE.search(name) or _COHORT_YEAR_NAME_RE.search(name):
             continue
         num = col["numeric"]
         if col["logicalType"] != "numeric" or num is None or num["n"] <= 0:
@@ -693,6 +705,7 @@ def _compute_dynamic_traits(sample: pd.DataFrame, columns: list[dict], time_cove
         c["name"] for c in columns
         if c["logicalType"] == "numeric" and c["numeric"] is not None and c["numeric"]["n"] >= 3
         and not c["constant"] and c["name"] not in time_cols and c["name"] not in cluster_col_set
+        and not _COHORT_YEAR_NAME_RE.search(c["name"])
     ][:25]
     if len(num_cols) >= 2:
         mat = sample[num_cols].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float)
@@ -1049,16 +1062,25 @@ def profile_table(source, *, read_options=None, max_rows=20000, key_candidates=N
                 if fmt in {"parquet", "dta", "sav", "csv", "tsv"} and should_use_duckdb(snap_path, fmt):
                     source_sha256 = _sha256(snap_path)
                     spec = confirmed_spec(resolved_path, expected_sha256=source_sha256)
-                    eff_enc = options.get("encoding")
-                    if spec is not None and spec.get("encoding") is not None:
-                        if eff_enc is not None and eff_enc != spec["encoding"]:
-                            raise EngineError("READ_SPEC_CONFLICT", f"参数 encoding={eff_enc!r} 与用户确认的读取方式（{spec['encoding']!r}）不一致。", field="encoding")
-                        eff_enc = spec["encoding"]
-                    eff_labels = options.get("use_value_labels")
-                    if spec is not None and spec.get("useValueLabels") is not None:
-                        if eff_labels is not None and eff_labels != bool(spec["useValueLabels"]):
-                            raise EngineError("READ_SPEC_CONFLICT", f"参数 use_value_labels={eff_labels!r} 与用户确认的读取方式（{spec['useValueLabels']!r}）不一致。", field="useValueLabels")
-                        eff_labels = bool(spec["useValueLabels"])
+                    eff_opts = dict(options)
+                    if spec is not None:
+                        for opt_k, spec_k in (
+                            ("encoding", "encoding"), ("use_value_labels", "useValueLabels"),
+                            ("header_rows", "headerRows"), ("name_row", "nameRow"),
+                            ("names_mode", "namesMode"), ("footer_rows", "footerRows"),
+                            ("text_columns", "textColumns"), ("na_markers", "naMarkers"),
+                        ):
+                            sv = spec.get(spec_k)
+                            if sv is None:
+                                continue
+                            ov = eff_opts.get(opt_k)
+                            cmp_sv = _validate_encoding(sv) if spec_k == "encoding" else (bool(sv) if spec_k == "useValueLabels" else (list(sv) if spec_k in ("textColumns", "naMarkers") else sv))
+                            cmp_ov = (_validate_encoding(ov) if spec_k == "encoding" else (list(ov) if spec_k in ("textColumns", "naMarkers") else ov)) if ov is not None else None
+                            if cmp_ov is not None and cmp_ov != cmp_sv:
+                                raise EngineError("READ_SPEC_CONFLICT", f"参数 {opt_k}={ov!r} 与用户确认的读取方式（{sv!r}）不一致。", field=spec_k)
+                            eff_opts[opt_k] = cmp_sv
+                    eff_enc = eff_opts.get("encoding")
+                    eff_labels = eff_opts.get("use_value_labels")
                     duck_profile = profile_table_duckdb(
                         resolved_path,
                         snap_path,
@@ -1067,6 +1089,7 @@ def profile_table(source, *, read_options=None, max_rows=20000, key_candidates=N
                         spec=spec,
                         encoding=eff_enc,
                         use_value_labels=bool(eff_labels) if eff_labels is not None else False,
+                        read_options=eff_opts,
                         max_rows=max_rows,
                         key_candidates=explicit,
                         time_columns=requested_times,

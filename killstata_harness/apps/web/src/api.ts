@@ -392,6 +392,11 @@ export const api = {
   deliveryFileUrl: (id: string, d: string, p: string, inline = false) => `${ws(id)}/deliveries/${d}/files/${p.split("/").map(encodeURIComponent).join("%2F")}${inline ? "?inline=1" : ""}`,
   bundleUrl: (id: string, d: string) => `${ws(id)}/deliveries/${d}/bundle`,
   stataDoUrl: (wsId: string, deliveryId: string) => `${ws(encodeURIComponent(wsId))}/deliveries/${encodeURIComponent(deliveryId)}/stata.do`,
+  appendixA1Url: (workspaceId: string, deliveryId: string, format: "md" | "tex" | "docx", preset?: ReportPreset) => {
+    const q = new URLSearchParams({ format })
+    if (preset) q.set("preset", preset)
+    return `${ws(encodeURIComponent(workspaceId))}/deliveries/${encodeURIComponent(deliveryId)}/appendix-a1?${q.toString()}`
+  },
   runSpecCurve: (workspaceId: string, body: SpecCurveRequest, signal?: AbortSignal) => req<SpecCurveResult>(`${ws(encodeURIComponent(workspaceId))}/spec-curve`, { method: "POST", body: JSON.stringify(body), signal }),
   latestSpecCurve: async (workspaceId: string, signal?: AbortSignal): Promise<SpecCurveResult | null> => {
     try {

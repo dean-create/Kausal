@@ -30,6 +30,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import statsmodels
+import statsmodels.api as sm
 from linearmodels.panel import PanelOLS, RandomEffects
 
 
@@ -105,14 +106,15 @@ def require_numeric(frame: pd.DataFrame, aliases: dict[str, str], names: list[st
 
 
 def hausman_statistic(fe, re, common: list[str]) -> tuple[float | None, int, float | None]:
-    """Robust Hausman test: H = (β_FE - β_RE)' [V_FE - V_RE]^+ (β_FE - β_RE) ~ χ²(df).
+    """Classical Hausman test: H = (β_FE - β_RE)' [V_FE - V_RE]^+ (β_FE - β_RE) ~ χ²(df).
 
-    V_diff = V_FE - V_RE 渐近正半定，但小样本常常非正定；用 eigendecomposition 投影
-    到正特征值子空间丢弃负贡献（标准做法，参见 Stata 的 sigmamore 选项）。
-    df 报告为正特征值个数，反映实际检验维度；没有有效方向时检验不可判定，不能赋 p=1。
+    要求输入来自同方差（unadjusted）FE/RE 协方差矩阵；小样本下 V_FE - V_RE 非正定时，
+    用 eigendecomposition 投影到正特征值子空间丢弃负贡献（参见 Stata 的 sigmamore 思路）。
+    df 报告为正特征值个数；没有有效正特征方向时检验不可判定，返回 (None, 0, None)。
     """
     diff = (fe.params[common] - re.params[common]).values
     V_diff = fe.cov.loc[common, common].values - re.cov.loc[common, common].values
+    V_diff = 0.5 * (V_diff + V_diff.T)
     eigvals, eigvecs = np.linalg.eigh(V_diff)
     pos = eigvals > 1e-8
     if not pos.any():
@@ -123,6 +125,62 @@ def hausman_statistic(fe, re, common: list[str]) -> tuple[float | None, int, flo
     from scipy.stats import chi2
     pval = float(1 - chi2.cdf(H, df))
     return H, df, pval
+
+
+def mundlak_hausman_statistic(
+    panel: pd.DataFrame,
+    dep_alias: str,
+    design_aliases: list[str],
+    cov_type: str = "clustered",
+) -> dict[str, Any]:
+    """Wooldridge (2010) / Mundlak (1978) 回归型稳健 Hausman 检验（CRE Wald 检验）。
+
+    将各时变解释变量的个体均值 X̄_i 加入随机效应模型，在异方差/个体聚类稳健协方差下联合检验
+    H0: γ_{X̄} = 0；不依赖经典同方差效率前提。
+    """
+    from scipy.stats import chi2
+
+    x_part = panel[design_aliases].astype(float)
+    bar_cols: list[str] = []
+    bar_data: dict[str, pd.Series] = {}
+    for col in design_aliases:
+        ent_mean = x_part[col].groupby(level=0).transform("mean")
+        within_std = float((x_part[col] - ent_mean).std())
+        between_std = float(ent_mean.std())
+        if within_std > 1e-10 and between_std > 1e-10:
+            bname = f"__mundlak_bar_{col}"
+            bar_cols.append(bname)
+            bar_data[bname] = ent_mean
+    if not bar_cols:
+        return {"applicable": False, "statistic": None, "df": 0, "pValue": None, "rejectRe": None, "reason": "无同时存在组内与组间变异的解释变量"}
+    cre_x = sm.add_constant(pd.concat([x_part, pd.DataFrame(bar_data, index=panel.index)], axis=1), has_constant="add")
+    fit_kw = {"cov_type": "clustered", "cluster_entity": True} if cov_type == "clustered" else {"cov_type": cov_type}
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            cre_fit = RandomEffects(panel[dep_alias].astype(float), cre_x).fit(**fit_kw)
+        gamma = cre_fit.params[bar_cols].to_numpy(dtype=float)
+        v_gamma = cre_fit.cov.loc[bar_cols, bar_cols].to_numpy(dtype=float)
+        v_gamma = 0.5 * (v_gamma + v_gamma.T)
+        eigvals, eigvecs = np.linalg.eigh(v_gamma)
+        pos = eigvals > 1e-10 * max(1.0, float(np.max(eigvals)) if eigvals.size else 1.0)
+        if not bool(pos.any()):
+            return {"applicable": False, "statistic": None, "df": 0, "pValue": None, "rejectRe": None, "reason": "Mundlak 协方差矩阵秩亏"}
+        proj = eigvecs[:, pos].T @ gamma
+        stat = float(np.sum((proj * proj) / eigvals[pos]))
+        df_m = int(pos.sum())
+        pval_m = float(1.0 - chi2.cdf(stat, df_m))
+        return {
+            "applicable": True,
+            "method": "mundlak_cre_wald",
+            "covType": "clustered_entity" if cov_type == "clustered" else cov_type,
+            "statistic": scalar(stat),
+            "df": df_m,
+            "pValue": scalar(pval_m),
+            "rejectRe": bool(pval_m < 0.05),
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {"applicable": False, "statistic": None, "df": 0, "pValue": None, "rejectRe": None, "reason": str(exc)}
 
 
 def build_result(payload: dict[str, Any]) -> dict[str, Any]:
@@ -160,11 +218,19 @@ def build_result(payload: dict[str, Any]) -> dict[str, Any]:
     covariance = payload.get("covariance", "robust")
     cov_type = "robust" if covariance == "robust" else "unadjusted"
 
-    # 同时跑 FE + RE（Hausman 的两端必须来自同一数据集）
+    re_exog = sm.add_constant(panel[design_aliases], has_constant="add")
+
+    # 同时跑 FE + RE（Hausman 的两端必须来自同一数据集；RE 显式加截距 const）
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         fe = PanelOLS(panel[dep_alias], panel[design_aliases], entity_effects=True).fit(cov_type=cov_type)
-        re = RandomEffects(panel[dep_alias], panel[design_aliases]).fit(cov_type=cov_type)
+        re = RandomEffects(panel[dep_alias], re_exog).fit(cov_type=cov_type)
+        if cov_type != "unadjusted":
+            # 经典 Hausman 公式 (V_FE - V_RE)^-1 依赖同方差下 RE 渐近有效前提，不得直接套用稳健协方差
+            fe_hausman = PanelOLS(panel[dep_alias], panel[design_aliases], entity_effects=True).fit(cov_type="unadjusted")
+            re_hausman = RandomEffects(panel[dep_alias], re_exog).fit(cov_type="unadjusted")
+        else:
+            fe_hausman, re_hausman = fe, re
 
     alias_to_original = {alias: original for original, alias in aliases.items()}
 
@@ -198,7 +264,18 @@ def build_result(payload: dict[str, Any]) -> dict[str, Any]:
     # Hausman：比较 slope 系数（不包括 const）；FE 无显式常数项（被吸收）
     common = [c for c in regressor_names]
     common_aliases = [aliases[name] for name in common]
-    H, df_h, pval = hausman_statistic(fe, re, common_aliases)
+    H, df_h, pval = hausman_statistic(fe_hausman, re_hausman, common_aliases)
+    robust_mundlak = (
+        mundlak_hausman_statistic(panel, dep_alias, design_aliases, cov_type="clustered")
+        if cov_type != "unadjusted"
+        else None
+    )
+    hausman_variant = "classical_unadjusted_reestimated" if cov_type != "unadjusted" else "classical_unadjusted"
+    hausman_note = (
+        "经典 Hausman 检验要求同方差有效假设，已基于非稳健（unadjusted）FE/RE 协方差重算；同步提供异方差与聚类稳健的 Mundlak 回归型检验（robustMundlak）。"
+        if cov_type != "unadjusted"
+        else "基于同方差（unadjusted）FE 与 RE 协方差矩阵计算的经典 Hausman 检验。"
+    )
 
     primary_treatment = payload["treatmentVar"]
     primary_re = next((c for c in re_coefficients if c["term"] == primary_treatment), None)
@@ -220,10 +297,27 @@ def build_result(payload: dict[str, Any]) -> dict[str, Any]:
         reason = "Hausman 检验不显著，无法拒绝 RE；RE 更有效率"
 
     warnings_list: list[str] = []
+    if cov_type != "unadjusted":
+        warnings_list.append(
+            "主回归采用稳健标准误（robust）；经典 Hausman 统计量按非稳健（unadjusted）协方差重算以符合公式前提，异方差/序列相关下请优先参考 robustMundlak 稳健检验。"
+        )
     if df_h == 0:
         warnings_list.append("Hausman 检验没有有效自由度，不能据此选择 FE 或 RE；请检查模型规格和协方差差矩阵。")
     if n_periods_used < 5:
         warnings_list.append(f"时间期数仅 {n_periods_used}，RE 的 GLS 估计在短面板下效率有限")
+
+    hausman_payload: dict[str, Any] = {
+        "statistic": scalar(H),
+        "df": df_h,
+        "pValue": scalar(pval),
+        "alpha": 0.05,
+        "rejectRe": None if df_h == 0 or pval is None else bool(pval < 0.05),
+        "variant": hausman_variant,
+        "covarianceBasis": "unadjusted",
+        "note": hausman_note,
+    }
+    if robust_mundlak is not None:
+        hausman_payload["robustMundlak"] = robust_mundlak
 
     result = {
         "success": True,
@@ -248,13 +342,7 @@ def build_result(payload: dict[str, Any]) -> dict[str, Any]:
             "coefficients": fe_coefficients,
             "primary": primary_fe,
         },
-        "hausman": {
-            "statistic": scalar(H),
-            "df": df_h,
-            "pValue": scalar(pval),
-            "alpha": 0.05,
-            "rejectRe": None if df_h == 0 or pval is None else bool(pval < 0.05),
-        },
+        "hausman": hausman_payload,
         "recommendation": {
             "preferred": recommendation,
             "reason": reason,

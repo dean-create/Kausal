@@ -8,6 +8,8 @@ import type { InputPreviewResponse, StructuredPreviewExcel, StructuredPreviewRes
 import { parseArFResultText, type ArFResult } from "../../../../packages/contract/src/arci"
 import { api } from "../api"
 import { tidyPaths } from "../hygiene"
+import { MdTable } from "../lib/markdown-table"
+import { buildExcelCacheKey, clearPreviewCache, EXCEL_CACHE_TTL_MS, excelPreviewCacheSize, getExcelCache, MAX_EXCEL_CACHE, setExcelCache } from "../lib/preview-cache"
 import { prepareMathMarkdown } from "../math"
 import { ArFResultView } from "./ArFResultView"
 import { previewKind, type PreviewKind } from "./preview-kind"
@@ -16,20 +18,7 @@ export { previewKind, type PreviewKind }
 export const MAX_PREVIEW_BYTES = 300_000
 export const NUMERIC_CELL_RE = /^\s*[+-]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?%?\*{0,3}(?:\s*\([^)]+\))?\s*$/
 
-/** 内存缓存 Excel 结构化预览（按工作区+作用域+路径+工作表），切换工作表免重复请求。 */
-const excelPreviewCache = new Map<string, StructuredPreviewExcel>()
-const MAX_EXCEL_CACHE = 32
-export function clearPreviewCache() {
-  excelPreviewCache.clear()
-}
-function setExcelCache(key: string, value: StructuredPreviewExcel) {
-  if (excelPreviewCache.has(key)) excelPreviewCache.delete(key)
-  excelPreviewCache.set(key, value)
-  if (excelPreviewCache.size > MAX_EXCEL_CACHE) {
-    const oldest = excelPreviewCache.keys().next().value
-    if (oldest !== undefined) excelPreviewCache.delete(oldest)
-  }
-}
+export { buildExcelCacheKey, clearPreviewCache, EXCEL_CACHE_TTL_MS, excelPreviewCacheSize, getExcelCache, MAX_EXCEL_CACHE, setExcelCache }
 
 /** 解析 CSV（支持引号与转义），只取前 maxRows 行。 */
 export function parseCsv(text: string, delimiter = ",", maxRows = 200): string[][] {
@@ -99,11 +88,15 @@ const mdRemarkPlugins = [remarkGfm, remarkMath]
 const mdRehypePlugins = [[rehypeKatex, { throwOnError: false, strict: false }]] as any
 
 export function MarkdownPreview({ text, resources }: { text: string; resources?: Record<string, string> }) {
+  const prepared = prepareMathMarkdown(text)
   return (
     <Markdown
       remarkPlugins={mdRemarkPlugins}
       rehypePlugins={mdRehypePlugins}
       components={{
+        table: (props: React.ComponentPropsWithoutRef<"table"> & { node?: unknown }) => (
+          <MdTable {...props} blockMarkdown={prepared} />
+        ),
         td: ({ children, className, style, node: _node, ...props }) => {
           const isNum = !style?.textAlign && NUMERIC_CELL_RE.test(extractPlainText(children))
           const merged = [className, isNum ? "text-right num" : ""].filter(Boolean).join(" ")
@@ -118,7 +111,7 @@ export function MarkdownPreview({ text, resources }: { text: string; resources?:
         } : {}),
       }}
     >
-      {prepareMathMarkdown(text)}
+      {prepared}
     </Markdown>
   )
 }
@@ -332,9 +325,9 @@ function StructuredPdfView({ data }: { data: Extract<StructuredPreviewResponse, 
   )
 }
 
-export function Preview({ title, url, downloadUrl, resources, imageWidth, previewScope, workspaceId, expanded, onToggleExpand, onBack, onClose }: {
+export function Preview({ title, url, downloadUrl, resources, imageWidth, previewScope, workspaceId, cacheVersion, expanded, onToggleExpand, onBack, onClose }: {
   title: string; url: string; downloadUrl: string; resources?: Record<string, string>; imageWidth?: number
-  previewScope?: "files" | "inputs" | "source"; workspaceId?: string
+  previewScope?: "files" | "inputs" | "source"; workspaceId?: string; cacheVersion?: string | number
   expanded?: boolean; onToggleExpand?: () => void; onBack: () => void; onClose: () => void
 }) {
   const kind = previewKind(title)
@@ -345,7 +338,8 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
   const selectedSheet = sheetSelection?.key === fileKey ? sheetSelection.sheet : undefined
   const [pdfTextMode, setPdfTextMode] = useState<{ key: string; enabled: boolean }>()
   const extractPdfText = pdfTextMode?.key === fileKey && pdfTextMode.enabled
-  const scope = JSON.stringify([url, kind, previewScope ?? "", workspaceId ?? "", selectedSheet ?? "", extractPdfText ? "text" : "iframe"])
+  const versionTag = cacheVersion !== undefined ? String(cacheVersion) : url
+  const scope = JSON.stringify([url, kind, previewScope ?? "", workspaceId ?? "", versionTag, selectedSheet ?? "", extractPdfText ? "text" : "iframe"])
   const [content, setContent] = useState<{ scope: string; text?: string; structured?: StructuredPreviewResponse; tabular?: InputPreviewResponse; error?: string; clipped: boolean }>()
   const shown = content?.scope === scope ? content : undefined, text = shown?.text, structured = shown?.structured, tabular = shown?.tabular, err = shown?.error, clipped = !!shown?.clipped
   const [fullSize, setFullSize] = useState(false)
@@ -367,8 +361,8 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
         return () => c.abort()
       }
       if (kind === "structured-excel") {
-        const cacheKey = `${workspaceId}\0${previewScope}\0${title}\0${selectedSheet ?? ""}`
-        const cached = excelPreviewCache.get(cacheKey)
+        const cacheKey = buildExcelCacheKey(workspaceId, previewScope, title, selectedSheet, versionTag)
+        const cached = getExcelCache(cacheKey)
         if (cached) {
           setContent({ scope, structured: cached, clipped: false })
           return () => c.abort()
@@ -378,7 +372,7 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
             if (res.format === "xlsx" || res.format === "xlsm" || res.format === "xls") {
               setExcelCache(cacheKey, res)
               if (res.activeSheet) {
-                setExcelCache(`${workspaceId}\0${previewScope}\0${title}\0${res.activeSheet}`, res)
+                setExcelCache(buildExcelCacheKey(workspaceId, previewScope, title, res.activeSheet, versionTag), res)
               }
             }
             if (!c.signal.aborted) setContent({ scope, structured: res, clipped: false })
@@ -407,7 +401,7 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
       if (!c.signal.aborted) setContent({ scope, text: out.text, clipped: out.clipped })
     }).catch((e) => { if (!c.signal.aborted && e.name !== "AbortError") setContent({ scope, error: tidyPaths(String(e.message ?? e)), clipped: false }) })
     return () => c.abort()
-  }, [url, kind, imageWidth, isStructured, isTabular, workspaceId, previewScope, title, selectedSheet, extractPdfText, safePdfUrl, scope])
+  }, [url, kind, imageWidth, isStructured, isTabular, workspaceId, previewScope, title, selectedSheet, extractPdfText, safePdfUrl, scope, versionTag])
 
   useEffect(() => {
     if (!copied) return

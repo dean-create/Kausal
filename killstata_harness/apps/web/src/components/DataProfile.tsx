@@ -128,7 +128,22 @@ export function DataProfileView({ state, onRetry, onConfirm, columnNames, select
   const p = state.response.profile, scope = p.scope
   const allCols = p.columns ?? []
   const missingColCount = allCols.filter((c) => typeof c.missing === "number" && c.missing > 0).length
-  const suspicionCount = p.suspicions?.length ?? 0
+  const groupedSuspicions: { code: DataProfileSuspicionCode; columns: string[] }[] = []
+  if (p.suspicions?.length) {
+    const byCode = new Map<DataProfileSuspicionCode, { code: DataProfileSuspicionCode; columns: string[] }>()
+    for (const s of p.suspicions) {
+      let g = byCode.get(s.code)
+      if (!g) {
+        g = { code: s.code, columns: [] }
+        byCode.set(s.code, g)
+        groupedSuspicions.push(g)
+      }
+      const colName = text(s.column)
+      if (!g.columns.includes(colName)) g.columns.push(colName)
+    }
+  }
+  const suspicionCount = groupedSuspicions.length
+  const suspicionColCount = groupedSuspicions.reduce((sum, g) => sum + g.columns.length, 0)
   const trimmedQuery = colQuery.trim().toLowerCase()
   const isFilteringCols = Boolean(trimmedQuery) || onlyMissing
   const filteredCols = isFilteringCols
@@ -145,50 +160,40 @@ export function DataProfileView({ state, onRetry, onConfirm, columnNames, select
   const showColumns = section === "all" || section === "columns"
   const fileLabel = fileName ? `「${text(fileName)}」` : "该数据文件"
   const askBtnCls = "shrink-0 rounded-md border border-warn/40 bg-card px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-hover"
-  const suspicionsBlock = p.suspicions?.length ? (() => {
-    const grouped: { code: DataProfileSuspicionCode; columns: string[] }[] = []
-    const byCode = new Map<DataProfileSuspicionCode, { code: DataProfileSuspicionCode; columns: string[] }>()
-    for (const s of p.suspicions) {
-      let g = byCode.get(s.code)
-      if (!g) {
-        g = { code: s.code, columns: [] }
-        byCode.set(s.code, g)
-        grouped.push(g)
-      }
-      const colName = text(s.column)
-      if (!g.columns.includes(colName)) g.columns.push(colName)
-    }
-    return (
-      <section aria-label="待核对线索" className="space-y-1.5 rounded-lg bg-warn-soft p-2.5 text-xs leading-relaxed text-warn">
-        <h4 className="font-semibold">待核对线索（{number(p.suspicions.length)}）</h4>
-        {grouped.map((g) => {
-          const askPrompt = `请核查${fileLabel}中 ${g.columns.join("、")} 列出现的「${suspicionMessages[g.code].replace(/。$/, "")}」情况，检查具体异常样本并给出稳健处理建议。`
-          return (
-            <div key={g.code} className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                {g.columns.length <= 2 ? (
-                  <p className="break-words">{g.columns.join("、")}：{suspicionMessages[g.code]}</p>
-                ) : (
-                  <details className="group">
-                    <summary className="flex cursor-pointer list-none items-start gap-1 break-words [&::-webkit-details-marker]:hidden">
-                      <ChevronRight size={13} aria-hidden className="mt-0.5 shrink-0 transition-transform group-open:rotate-90" />
-                      <span>{suspicionMessages[g.code]}（共 {g.columns.length} 列：{g.columns.slice(0, 3).join("、")} 等）</span>
-                    </summary>
-                    <p className="mt-1 pl-4 break-words text-warn/90">涉及列：{g.columns.join("、")}</p>
-                  </details>
-                )}
-              </div>
-              {onAskAi ? (
-                <button type="button" onClick={() => onAskAi(askPrompt)} className={askBtnCls}>
-                  让 AI 核查
-                </button>
-              ) : null}
+  const suspicionsBlock = groupedSuspicions.length ? (
+    <section aria-label="待核对线索" className="space-y-1.5 rounded-lg bg-warn-soft p-2.5 text-xs leading-relaxed text-warn">
+      <h4 className="font-semibold">
+        {suspicionColCount > suspicionCount
+          ? `待核对线索（${number(suspicionCount)} 类 · ${number(suspicionColCount)} 列）`
+          : `待核对线索（${number(suspicionCount)}）`}
+      </h4>
+      {groupedSuspicions.map((g) => {
+        const askPrompt = `请核查${fileLabel}中 ${g.columns.join("、")} 列出现的「${suspicionMessages[g.code].replace(/。$/, "")}」情况，检查具体异常样本并给出稳健处理建议。`
+        return (
+          <div key={g.code} className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              {g.columns.length <= 2 ? (
+                <p className="break-words">{g.columns.join("、")}：{suspicionMessages[g.code]}</p>
+              ) : (
+                <details className="group">
+                  <summary className="flex cursor-pointer list-none items-start gap-1 break-words [&::-webkit-details-marker]:hidden">
+                    <ChevronRight size={13} aria-hidden className="mt-0.5 shrink-0 transition-transform group-open:rotate-90" />
+                    <span>{suspicionMessages[g.code]}（共 {g.columns.length} 列：{g.columns.slice(0, 3).join("、")} 等）</span>
+                  </summary>
+                  <p className="mt-1 pl-4 break-words text-warn/90">涉及列：{g.columns.join("、")}</p>
+                </details>
+              )}
             </div>
-          )
-        })}
-      </section>
-    )
-  })() : null
+            {onAskAi ? (
+              <button type="button" onClick={() => onAskAi(askPrompt)} className={askBtnCls}>
+                让 AI 核查
+              </button>
+            ) : null}
+          </div>
+        )
+      })}
+    </section>
+  ) : null
 
   return <div className="min-w-0 space-y-2.5 text-[13px]">
     {showSummary ? (
@@ -204,7 +209,7 @@ export function DataProfileView({ state, onRetry, onConfirm, columnNames, select
             </span>
             <span aria-hidden className="text-mute">·</span>
             <span className={suspicionCount > 0 ? "num font-medium text-warn" : "text-mute"}>
-              {suspicionCount > 0 ? `待核对疑点 ${number(suspicionCount)}` : "无待核对疑点"}
+              {suspicionCount > 0 ? (suspicionColCount > suspicionCount ? `待核对疑点 ${number(suspicionCount)} 类（${number(suspicionColCount)} 列）` : `待核对疑点 ${number(suspicionCount)}`) : "无待核对疑点"}
             </span>
           </div>
           {(p.format || p.encoding || p.duckdbBacked || p.hasValueLabels || varLabelCount > 0) ? (

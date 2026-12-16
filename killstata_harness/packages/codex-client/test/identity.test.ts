@@ -61,7 +61,7 @@ describe("Codex launcher和有限服务端版本", () => {
 function rpcStub(response: unknown, reject = false) {
   const rpc = Object.create(CodexRpc.prototype) as CodexRpc, calls: { method: string; params: unknown; timeoutMs?: number }[] = [], writes: string[] = []
   rpc.call = async (method, params, timeoutMs) => { calls.push({ method, params, timeoutMs }); if (reject) throw response; return response }
-  rpc.child = { stdin: { write: (text: string) => writes.push(text) } } as any
+  rpc.child = { exitCode: null, signalCode: null, stdin: { writable: true, destroyed: false, write: (text: string) => writes.push(text) } } as any
   return { rpc, calls, writes }
 }
 describe("RPC只读投影不改变原init协议", () => {

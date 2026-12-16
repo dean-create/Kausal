@@ -49,13 +49,7 @@ try {
   check("Gateway 返回合法工作区与线程 ID", Boolean(wsInfo.wsId && wsInfo.threadId))
 
   // Feature 6 probe on /api/workspaces/:id/state
-  if ("workflowStage" in wsInfo.state || "dataQualityGate" in wsInfo.state) {
-    check("F6 Gateway /state 暴露阶段感知字段", typeof wsInfo.state.workflowStage === "string")
-  } else if (STRICT_UPGRADE) {
-    check("F6 Gateway /state 暴露阶段感知字段", false, "missing workflowStage / dataQualityGate")
-  } else {
-    console.info("[AWAITING_M2] F6 /state workflowStage & dataQualityGate pending M2")
-  }
+  check("F6 Gateway /state 暴露阶段感知字段", ("workflowStage" in wsInfo.state || "dataQualityGate" in wsInfo.state) && typeof wsInfo.state.workflowStage === "string")
 
   // Open Settings -> 通用 tab
   await page.getByRole("button", { name: "模型设置" }).click()
@@ -67,14 +61,7 @@ try {
   await diagToggle.waitFor({ timeout: 15000 })
   check("设置通用页正常挂载运行排错日志面板", (await diagToggle.count()) > 0)
 
-  const mounted = (await diagToggle.count()) > 0
-  if (!mounted) {
-    if (STRICT_UPGRADE) {
-      check("设置通用页已挂载运行排错日志面板", false, "未找到 运行排错日志 / 本轮排错日志 按钮")
-    } else {
-      console.info("[AWAITING_M4] GeneralSettings.tsx has not yet mounted <Diagnostics />")
-    }
-  } else {
+  if ((await diagToggle.count()) > 0) {
     // End-to-end Gateway sanitization: append synthetic canary row into workspace outcomes/*.jsonl before reading
     const outcomesDir = path.join(process.env.KILLSTATA_DATA_DIR!, "workspaces", wsInfo.wsId, "outcomes")
     mkdirSync(outcomesDir, { recursive: true })

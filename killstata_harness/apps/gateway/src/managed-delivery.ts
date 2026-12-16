@@ -156,7 +156,7 @@ export function assessManagedDelivery(w: WorkspacePaths, frozenOutputRoot: strin
     return evidence
   }
   const model=plan.model
-  if(!isSupportedFeolsEngine(model.engine)){add("result_kind",false,"私有运行不是已支持的Feols类型。");return evidence}
+  if(model.engine==="killstata.ar_f@1"||!isSupportedFeolsEngine(model.engine)){add("result_kind",false,"私有运行不是已支持的Feols类型。");return evidence}
   const roles = { dependent: spec.dependent, explanatory: spec.explanatory, controls: spec.controls, fixedEffects: spec.fixedEffects, clusterBy: spec.clusterBy }
   try { add("result_roles", same(JSON.parse(r.spec), roles) && r.dependent === spec.dependent && same(r.fixed_effects, spec.fixedEffects) && same(r.clusters?.variables, spec.clusterBy), "完整角色、每个control、FE和具名cluster须与批准一致，不能只看前12项摘要。") }
   catch { add("result_roles", false, "主结果没有完整可解析的角色规格。") }

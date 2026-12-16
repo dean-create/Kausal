@@ -3141,6 +3141,29 @@ def _fit_free_ols(
     }
 
 
+def _drop_fe_singletons(frame: pd.DataFrame, fe_cols: list[str]) -> pd.DataFrame:
+    if not fe_cols or len(frame) == 0:
+        return frame
+    keep = np.ones(len(frame), dtype=bool)
+    while True:
+        cur_keep = keep.copy()
+        for col in fe_cols:
+            active_idx = np.flatnonzero(cur_keep)
+            if active_idx.size == 0:
+                break
+            codes = pd.factorize(frame[col].to_numpy()[active_idx], sort=False)[0]
+            counts = np.bincount(codes[codes >= 0])
+            singles = np.zeros(len(counts), dtype=bool)
+            singles[counts == 1] = True
+            drop_local = (codes < 0) | singles[np.maximum(codes, 0)]
+            if bool(drop_local.any()):
+                cur_keep[active_idx[drop_local]] = False
+        if np.array_equal(cur_keep, keep):
+            break
+        keep = cur_keep
+    return frame if bool(keep.all()) else frame.iloc[np.flatnonzero(keep)].reset_index(drop=True)
+
+
 def verify_free_ols(
     frame: pd.DataFrame,
     spec: dict[str, Any],
@@ -3237,10 +3260,18 @@ def verify_free_ols(
     if len(fe_cols) > 2 or len(cluster_cols) > 2 or any(c not in frame_cols for c in (*fe_cols, *cluster_cols)):
         _invalid("sample.count_or_roles")
     role_cols = list(dict.fromkeys([dep, *regressors, *fe_cols, *cluster_cols]))
-    if len(frame) == record["nobs"]:
+    sample_obj = record.get("sample") if isinstance(record.get("sample"), dict) else {}
+    raw_mask = sample_obj.get("mask")
+    if isinstance(raw_mask, list) and len(raw_mask) == len(frame) and all(type(v) is bool for v in raw_mask):
+        fit_frame = frame.iloc[[i for i, keep in enumerate(raw_mask) if keep]].reset_index(drop=True)
+    elif len(frame) == record["nobs"]:
         fit_frame = frame
     else:
         fit_frame = frame.dropna(subset=role_cols).reset_index(drop=True)
+        if len(fit_frame) != record["nobs"] and fe_cols:
+            no_sing = _drop_fe_singletons(fit_frame, fe_cols)
+            if len(no_sing) == record["nobs"]:
+                fit_frame = no_sing
     report["items"].append(_item("physical_count", "identity", len(fit_frame), record["nobs"], policy))
     if len(fit_frame) != record["nobs"]:
         _invalid("sample.count_or_roles")

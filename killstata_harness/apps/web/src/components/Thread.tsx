@@ -3,6 +3,7 @@ import { ArrowDown, BarChart3, FileSpreadsheet, GitCompare, KeyRound, Settings, 
 import type { SavedResult, TurnTelemetry } from "../../../../packages/contract/src"
 import { api } from "../api"
 import { WEB_BASE_URL } from "../demo-format"
+import { resolveInlineDeliveries } from "../lib/delivery-binding"
 import { tr, useLang } from "../prefs"
 import { composerDraftKey, dismissNotice, ensureZeroStateWorkspace, newThread, openCanvas, openSettingsTab, refreshFiles, refreshHealth, retryLast, setDraft, triggerModelPicker, upload, useStore, type Decision } from "../store"
 import { Composer } from "./Composer"
@@ -133,7 +134,7 @@ function Empty() {
         <div className="mb-6 flex items-center justify-center gap-2.5"><Logo size={34} className="shrink-0" /><h2 className="text-2xl font-semibold tracking-tight">{tr(lang, "今天研究什么？", "What are we researching today?")}</h2></div>
         <div className="rounded-3xl bg-sunk/75 p-1.5 ring-1 ring-line/80">
           <div className="relative flex flex-wrap items-center gap-1.5 px-2 pt-0.5 pb-1.5"><WorkspaceChip /><ResearchModeChip /></div>
-          <Composer key={composerDraftKey(workspaceId, undefined)} autoFocus onRequireKey={noFallbackNeedsKey ? () => setFreeGuideOpen(true) : undefined} />
+          <Composer key={composerDraftKey(workspaceId, undefined)} autoFocus onRequireKey={noFallbackNeedsKey ? () => openSettingsTab("model", health?.provider || undefined) : undefined} />
         </div>
         {noFallbackNeedsKey ? (
           <div role="status" className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl border border-line bg-sunk/60 px-3.5 py-2 text-xs text-soft">
@@ -228,7 +229,8 @@ export function Thread() {
   const empty = !threadId && !items.length
   const lastBlock = blocks.at(-1)?.id
   const threadDeliveries = useMemo(() => allDeliveries.filter((d) => d.threadId === threadId).sort((a, b) => a.createdAt - b.createdAt), [allDeliveries, threadId])
-  const missingInlineDelivery = !loading && !blocks.some((b) => b.kind === "delivery") && threadDeliveries.length > 0
+  const inlineDeliveries = useMemo(() => resolveInlineDeliveries(blocks, threadDeliveries), [blocks, threadDeliveries])
+  const unrepresentedDeliveries = loading ? [] : inlineDeliveries.unrepresented
   /** 每个未交付回合只在它最后一条回答下面标一次。 */
   const flagged = useMemo(() => new Set(undelivered.map((t) => items.findLast((i) => i.type === "agentMessage" && i.turnId === t)?.id).filter(Boolean) as string[]), [items, undelivered])
   /** 每轮只在最后一条有正文的回答末尾展示耗时与 Token 脚标。 */
@@ -277,7 +279,7 @@ export function Thread() {
     return anchor
   }, [allResults, decisions, blocks, threadId])
   const latestPlan = useMemo(() => { const p = items.findLast((i) => i.type === "plan"); const lastTurn = items.findLast((i) => i.turnId)?.turnId; return p && p.turnId === lastTurn && !items.some((i) => i.optimistic) ? p.id : undefined }, [items])
-  useLayoutEffect(() => { const el = scroller.current; if (el && stick.current) toBottom(el) }, [items, shown.length, running, attach, threadDeliveries.length, missingInlineDelivery])
+  useLayoutEffect(() => { const el = scroller.current; if (el && stick.current) toBottom(el) }, [items, shown.length, running, attach, threadDeliveries.length, unrepresentedDeliveries.length])
   useEffect(() => { stick.current = true; setAway(false); setVisibleCount(THREAD_WINDOW_SIZE); dragging.current = false; lastScrollTop.current = 0 }, [threadId])
   useEffect(() => {
     const endDrag = () => { if (dragging.current) { dragging.current = false; mark() } }
@@ -409,7 +411,7 @@ export function Thread() {
                   return (
                     <div key={b.id}>
                       {b.kind === "steps" ? <StepGroup items={b.items} live={running && isLast} waiting={waitingHere && isLast} unrecoveredFailed={b.unrecoveredFailed} />
-                        : b.kind === "delivery" ? <DeliveryCard item={b.item} index={b.index} />
+                        : b.kind === "delivery" ? <DeliveryCard item={b.item} index={b.index} delivery={inlineDeliveries.byBlockId.get(b.id)} resolved />
                         : <><ItemView item={b.item} latest={b.item.id === latestPlan} live={running && !waitingHere && isLast} telemetry={itemTelemetry} isFinalAnswer={isFinalAnswer} />{flagged.has(b.item.id) ? <UndeliveredNote /> : null}</>}
                       {b.turnId && stopped.includes(b.turnId) && lastBlockIdByTurn.get(b.turnId) === b.id ? <StoppedMark /> : null}
                       {a ? (
@@ -426,7 +428,7 @@ export function Thread() {
                     </div>
                   )
                 })}
-                {missingInlineDelivery ? <div className="space-y-2.5">{threadDeliveries.map((d) => <DeliverySummaryCard key={d.id} delivery={d} />)}</div> : null}
+                {unrepresentedDeliveries.length > 0 ? <div className="space-y-2.5">{unrepresentedDeliveries.map((d) => <DeliverySummaryCard key={d.id} delivery={d} />)}</div> : null}
                 {(running || items.some((i) => i.optimistic)) && !waitingHere && (items.at(-1)?.type === "userMessage" || (blocks.at(-1)?.kind !== "steps" && !blocks.at(-1)?.id.startsWith("item:"))) ? <ThinkingLine /> : null}
                 {running && !waitingHere && items.at(-1)?.type !== "userMessage" && blocks.at(-1)?.kind === "steps" && attach.has(blocks.at(-1)!.id) ? <ThinkingLine /> : null}
               </div>

@@ -1,8 +1,9 @@
 // Stata 迁徙分析与 PDF 论文回归表复现对账 HTTP 路由模块；严格限制路径位于工作区 inputs/ 或已绑定 sourceDir 且拒绝符号链接越界。
 import { existsSync, lstatSync, realpathSync } from "node:fs"
 import path from "node:path"
+import { paths } from "../config"
 import { AUDIT_UUID_RE, AuditReviewError, findDeliveryOrThrow } from "../data-editor-audit"
-import { isPathInside } from "../local-files"
+import { defaultRoots, deniedWithExtra, isPathInside } from "../local-files"
 import { readWorkspaceSourceDir, type WorkspacePaths } from "../workspaces"
 import {
   callEngineModule,
@@ -47,7 +48,29 @@ function resolveBaseDir(wp: WorkspacePaths, source: WorkspaceSource): string {
   return realpathSync(base)
 }
 
-/** 严格解析工作区 inputs/ 或 sourceDir 内的相对目录/文件，禁止穿越、绝对路径与任何层级符号链接。 */
+function safeRealPath(p: string): string {
+  try { return realpathSync(p) } catch { return path.resolve(p) }
+}
+
+function assertTargetNotDenied(realTarget: string, realBase: string, source: WorkspaceSource): void {
+  const roots = defaultRoots()
+  if (source === "source") {
+    if (deniedWithExtra(realTarget, roots, [paths.harnessRoot])) {
+      throw new RoutePathError(403, "path_forbidden", "目标路径位于禁止访问的系统目录内。")
+    }
+    return
+  }
+  const effectiveRoots = {
+    home: roots.home,
+    denied: roots.denied.filter((d) => !isPathInside(realBase, safeRealPath(d))),
+  }
+  const extraDenied = isPathInside(realBase, safeRealPath(paths.harnessRoot)) ? undefined : [paths.harnessRoot]
+  if (deniedWithExtra(realTarget, effectiveRoots, extraDenied)) {
+    throw new RoutePathError(403, "path_forbidden", "目标路径位于禁止访问的系统目录内。")
+  }
+}
+
+/** 严格解析工作区 inputs/ 或 sourceDir 内的相对目录/文件，禁止穿越、绝对路径、隐藏段、禁区与任何层级符号链接。 */
 function resolveWorkspaceTarget(
   wp: WorkspacePaths,
   source: WorkspaceSource,
@@ -56,6 +79,7 @@ function resolveWorkspaceTarget(
 ): { fullPath: string; size: number } {
   const realBase = resolveBaseDir(wp, source)
   if (kind === "dir" && (rawRel === undefined || rawRel === null || rawRel === "")) {
+    assertTargetNotDenied(realBase, realBase, source)
     return { fullPath: realBase, size: 0 }
   }
   if (typeof rawRel !== "string" || !rawRel) {
@@ -75,12 +99,13 @@ function resolveWorkspaceTarget(
 
   const normalizedInput = kind === "dir" ? rawRel.replace(/[/\\]+$/, "") : rawRel
   if (!normalizedInput) {
+    assertTargetNotDenied(realBase, realBase, source)
     return { fullPath: realBase, size: 0 }
   }
   const segments = normalizedInput.split(/[/\\]/)
   for (const seg of segments) {
-    if (!seg || seg === "." || seg === "..") {
-      throw new RoutePathError(400, "path_traversal", "禁止路径穿越（.. / . / 空路径段）。")
+    if (!seg || seg === "." || seg === ".." || seg.startsWith(".")) {
+      throw new RoutePathError(400, "path_traversal", "禁止路径穿越或隐藏路径（.. / . / 空或点号开头路径段）。")
     }
   }
 
@@ -107,6 +132,7 @@ function resolveWorkspaceTarget(
   if (!isPathInside(realTarget, realBase) || (kind === "file" && realTarget === realBase)) {
     throw new RoutePathError(403, "path_forbidden", "目标真实路径超出工作区边界。")
   }
+  assertTargetNotDenied(realTarget, realBase, source)
   const finalStat = lstatSync(realTarget)
   if (kind === "dir" && !finalStat.isDirectory()) {
     throw new RoutePathError(400, "not_a_directory", "目标路径不是目录。")
@@ -128,8 +154,8 @@ function resolveResultRelPath(raw: unknown): string {
     throw new RoutePathError(400, "invalid_result_file", "resultFile 格式无效。")
   }
   const parts = raw.split(/[/\\]/)
-  if (parts.some((p) => !p || p === "." || p === "..")) {
-    throw new RoutePathError(400, "path_traversal", "resultFile 禁止路径穿越。")
+  if (parts.some((p) => !p || p === "." || p === ".." || p.startsWith("."))) {
+    throw new RoutePathError(400, "path_traversal", "resultFile 禁止路径穿越或隐藏路径。")
   }
   if (!/\.json$/i.test(raw)) {
     throw new RoutePathError(400, "invalid_result_file", "resultFile 必须为 .json 文件。")

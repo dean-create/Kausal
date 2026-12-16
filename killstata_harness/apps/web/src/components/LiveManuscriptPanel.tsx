@@ -1,6 +1,8 @@
-import { ChevronDown, ChevronRight, Download, RefreshCw } from "lucide-react"
-import { useEffect, useRef, useState, type ChangeEvent } from "react"
+import { Braces, Check, ChevronDown, ChevronRight, Download, RefreshCw } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
+import type { ManuscriptSlotItem } from "../lib/table1-api"
 
+export type { ManuscriptSlotItem }
 export type ManuscriptFormat = "md" | "tex" | "docx"
 
 export type ManuscriptChangeKind =
@@ -36,6 +38,10 @@ export type LiveManuscriptPanelProps = {
   packageSha256?: string
   initialAudit?: ManuscriptRefreshAudit | null
   defaultOpen?: boolean
+  disabledFormats?: Partial<Record<ManuscriptFormat, string>>
+  disableRefreshReason?: string
+  slots?: ManuscriptSlotItem[]
+  onLoadSlots?: () => Promise<ManuscriptSlotItem[]>
   onExport: (fmt: ManuscriptFormat) => Promise<void>
   onRefresh: (file: File, fmt: ManuscriptFormat) => Promise<ManuscriptRefreshAudit>
 }
@@ -94,6 +100,10 @@ export function LiveManuscriptPanel({
   packageSha256,
   initialAudit,
   defaultOpen = true,
+  disabledFormats,
+  disableRefreshReason,
+  slots,
+  onLoadSlots,
   onExport,
   onRefresh,
 }: LiveManuscriptPanelProps) {
@@ -102,8 +112,16 @@ export function LiveManuscriptPanel({
   const [exporting, setExporting] = useState<ManuscriptFormat | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState("")
+  const [slotsOpen, setSlotsOpen] = useState(false)
+  const [slotSyntax, setSlotSyntax] = useState<"md" | "tex">("md")
+  const [slotQuery, setSlotQuery] = useState("")
+  const [loadedSlots, setLoadedSlots] = useState<ManuscriptSlotItem[] | null>(null)
+  const [loadingSlots, setLoadingSlots] = useState(false)
+  const [slotsError, setSlotsError] = useState("")
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const activeDeliveryRef = useRef(deliveryId)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     activeDeliveryRef.current = deliveryId
@@ -111,7 +129,80 @@ export function LiveManuscriptPanel({
     setRefreshing(false)
     setError("")
     setAudit(initialAudit ?? null)
+    setSlotsOpen(false)
+    setLoadedSlots(null)
+    setLoadingSlots(false)
+    setSlotsError("")
+    setSlotQuery("")
+    setCopiedKey(null)
   }, [deliveryId, initialAudit])
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    }
+  }, [])
+
+  const hasSlotLookup = slots !== undefined || onLoadSlots !== undefined
+  const activeSlots = slots ?? loadedSlots ?? []
+
+  const groupedSlots = useMemo(() => {
+    const q = slotQuery.trim().toLowerCase()
+    const filtered = q
+      ? activeSlots.filter(
+          (s) =>
+            s.key.toLowerCase().includes(q) ||
+            s.label.toLowerCase().includes(q) ||
+            s.group.toLowerCase().includes(q) ||
+            s.value.toLowerCase().includes(q),
+        )
+      : activeSlots
+    const order: string[] = []
+    const byGroup = new Map<string, ManuscriptSlotItem[]>()
+    for (const item of filtered) {
+      let bucket = byGroup.get(item.group)
+      if (!bucket) {
+        bucket = []
+        byGroup.set(item.group, bucket)
+        order.push(item.group)
+      }
+      bucket.push(item)
+    }
+    return order.map((group) => ({ group, items: byGroup.get(group)! }))
+  }, [activeSlots, slotQuery])
+
+  const toggleSlots = async () => {
+    const nextOpen = !slotsOpen
+    setSlotsOpen(nextOpen)
+    if (!nextOpen || slots !== undefined || !onLoadSlots || loadedSlots !== null || loadingSlots) return
+    const reqDelivery = deliveryId
+    setSlotsError("")
+    setLoadingSlots(true)
+    try {
+      const next = await onLoadSlots()
+      if (activeDeliveryRef.current === reqDelivery) setLoadedSlots(next)
+    } catch (err: unknown) {
+      if (activeDeliveryRef.current === reqDelivery) {
+        setSlotsError(err instanceof Error ? err.message : "加载槽位列表失败")
+      }
+    } finally {
+      if (activeDeliveryRef.current === reqDelivery) setLoadingSlots(false)
+    }
+  }
+
+  const handleCopySlot = async (item: ManuscriptSlotItem) => {
+    const snippet = slotSyntax === "md" ? item.mustache : item.latex
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(snippet)
+      }
+    } catch {
+      // 无剪贴板权限时仍保持无崩溃与状态反馈
+    }
+    setCopiedKey(item.key)
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    copyTimerRef.current = setTimeout(() => setCopiedKey(null), 1800)
+  }
 
   const handleExport = async (fmt: ManuscriptFormat) => {
     if (exporting !== null || refreshing) return
@@ -186,18 +277,22 @@ export function LiveManuscriptPanel({
       {open ? (
         <div className="mt-2.5 space-y-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            {FORMAT_BUTTONS.map(({ fmt, label }) => (
-              <button
-                key={fmt}
-                type="button"
-                disabled={busy}
-                onClick={() => void handleExport(fmt)}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-sunk px-2.5 text-[11px] font-medium text-ink hover:bg-hover disabled:opacity-45"
-              >
-                <Download size={11} aria-hidden />
-                <span>{exporting === fmt ? "导出中…" : label}</span>
-              </button>
-            ))}
+            {FORMAT_BUTTONS.map(({ fmt, label }) => {
+              const disabledReason = disabledFormats?.[fmt]
+              return (
+                <button
+                  key={fmt}
+                  type="button"
+                  disabled={busy || Boolean(disabledReason)}
+                  title={disabledReason}
+                  onClick={() => void handleExport(fmt)}
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-sunk px-2.5 text-[11px] font-medium text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Download size={11} aria-hidden />
+                  <span>{exporting === fmt ? "导出中…" : label}</span>
+                </button>
+              )
+            })}
 
             <input
               ref={fileInputRef}
@@ -209,14 +304,121 @@ export function LiveManuscriptPanel({
             />
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || Boolean(disableRefreshReason)}
+              title={disableRefreshReason}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex h-7 items-center gap-1 rounded-md bg-accent px-2.5 text-[11px] font-medium text-accent-ink hover:opacity-90 disabled:opacity-45"
+              className="inline-flex h-7 items-center gap-1 rounded-md bg-accent px-2.5 text-[11px] font-medium text-accent-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
             >
               <RefreshCw size={11} aria-hidden className={refreshing ? "spin" : undefined} />
               <span>{refreshing ? "刷新中…" : "上传旧草稿刷新"}</span>
             </button>
+
+            {hasSlotLookup ? (
+              <button
+                type="button"
+                aria-expanded={slotsOpen}
+                onClick={() => void toggleSlots()}
+                className={
+                  slotsOpen
+                    ? "inline-flex h-7 items-center gap-1 rounded-md border border-accent/35 bg-accent-soft px-2.5 text-[11px] font-medium text-accent"
+                    : "inline-flex h-7 items-center gap-1 rounded-md border border-line bg-sunk px-2.5 text-[11px] font-medium text-ink hover:bg-hover"
+                }
+              >
+                <Braces size={11} aria-hidden />
+                <span>槽位速查</span>
+              </button>
+            ) : null}
           </div>
+
+          {hasSlotLookup && slotsOpen ? (
+            <div data-testid="manuscript-slots" className="min-w-0 max-w-full space-y-2 rounded-lg border border-line bg-sunk/40 p-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="search"
+                  aria-label="筛选槽位"
+                  placeholder="筛选变量或槽位…"
+                  value={slotQuery}
+                  onChange={(e) => setSlotQuery(e.target.value)}
+                  className="h-7 min-w-0 flex-1 rounded-md border border-line bg-card px-2 text-[11px] text-ink outline-none focus:border-accent"
+                />
+                <div role="group" aria-label="槽位复制格式" className="inline-flex shrink-0 rounded-md border border-line bg-card p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    aria-pressed={slotSyntax === "md"}
+                    onClick={() => setSlotSyntax("md")}
+                    className={
+                      slotSyntax === "md"
+                        ? "rounded px-2 py-0.5 font-medium bg-accent-soft text-accent"
+                        : "rounded px-2 py-0.5 text-soft hover:text-ink"
+                    }
+                  >
+                    Markdown
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={slotSyntax === "tex"}
+                    onClick={() => setSlotSyntax("tex")}
+                    className={
+                      slotSyntax === "tex"
+                        ? "rounded px-2 py-0.5 font-medium bg-accent-soft text-accent"
+                        : "rounded px-2 py-0.5 text-soft hover:text-ink"
+                    }
+                  >
+                    LaTeX
+                  </button>
+                </div>
+              </div>
+
+              {loadingSlots ? <p role="status" className="text-[11px] text-mute">正在读取槽位…</p> : null}
+              {slotsError ? <p role="alert" className="text-[11px] text-danger">{slotsError}</p> : null}
+
+              {!loadingSlots && !slotsError ? (
+                groupedSlots.length > 0 ? (
+                  <div className="max-h-60 space-y-2 overflow-y-auto pr-0.5 thin-scroll">
+                    {groupedSlots.map(({ group, items }) => (
+                      <div key={group} className="space-y-1">
+                        <p className="truncate text-[10.5px] font-medium text-soft">{group}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {items.map((item) => {
+                            const copied = copiedKey === item.key
+                            const snippet = slotSyntax === "md" ? item.mustache : item.latex
+                            const { prefix, tail } = splitAuditLabel(item.label || item.key)
+                            const shortLabel = prefix === group ? tail : (item.label || item.key)
+                            const dispVal = item.key.startsWith("table.") ? "三线表" : item.value
+                            return (
+                              <button
+                                key={item.key}
+                                type="button"
+                                data-slot-key={item.key}
+                                title={snippet}
+                                onClick={() => void handleCopySlot(item)}
+                                className={
+                                  copied
+                                    ? "inline-flex max-w-full items-center gap-1 rounded-md border border-ok/40 bg-ok-soft px-2 py-1 text-[11px] text-ok"
+                                    : "inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-card px-2 py-1 text-[11px] text-ink hover:border-accent/40 hover:bg-hover"
+                                }
+                              >
+                                <span className="truncate">{shortLabel}</span>
+                                <span className="num shrink-0 font-mono text-[10.5px] text-soft">{dispVal}</span>
+                                {copied ? (
+                                  <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-ok">
+                                    <Check size={10} aria-hidden />
+                                    已复制
+                                  </span>
+                                ) : null}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-mute">未找到匹配槽位。</p>
+                )
+              ) : null}
+            </div>
+          ) : null}
 
           {error ? <p role="alert" className="text-xs text-danger">{error}</p> : null}
 

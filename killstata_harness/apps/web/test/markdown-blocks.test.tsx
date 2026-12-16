@@ -520,8 +520,8 @@ describe("流式 30 步追加 Memo 命中实测与耗时对比（真实 React 19
     expect(proseDiv.className).toBe("prose-ks min-w-0 live")
     expect(proseDiv.querySelectorAllByClass("katex").length).toBeGreaterThan(20)
     expect(proseDiv.querySelectorAllByClass("katex-display").length).toBeGreaterThan(10)
-    expect(proseDiv.children.filter((el) => el.tagName === "TABLE").length).toBe(17)
-    expect(proseDiv.children.every((el) => el.tagName !== "DIV" || el.className === "ks-code-block")).toBe(true)
+    expect(proseDiv.querySelectorAllByClass("ks-table-block").length).toBe(17)
+    expect(proseDiv.children.every((el) => el.tagName !== "DIV" || el.className === "ks-code-block" || el.className.startsWith("ks-table-block"))).toBe(true)
 
     // 核心断言 1：每一个已冻结的最终块在整个 30 步流式期间，MdBlock 仅渲染恰好 1 次！
     const frozenBlocks = finalBlocks.slice(0, -1)

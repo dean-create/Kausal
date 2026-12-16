@@ -52,7 +52,7 @@ class T(unittest.TestCase):
         self.assertIn("wild_cluster_bootstrap", CARDS.get("panel-fe", ""))
         self.assertIn("callaway_santanna", CARDS.get("did", ""))
         self.assertIsNotNone(importlib.util.find_spec("statspai"))
-        for lib, needle in (("wildboottest", "不依赖外部 `wildboottest` 包"), ("rddensity", "`rddensity` 没装")):
+        for lib, needle in (("wildboottest", "不依赖外部 `wildboottest` 包"), ("rddensity", "不依赖外部 `rddensity` 包")):
             if importlib.util.find_spec(lib) is None:
                 self.assertIn(needle, "\n".join(CARDS.values()), lib)
             else:

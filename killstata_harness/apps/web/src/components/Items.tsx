@@ -8,9 +8,12 @@ import remarkMath from "remark-math"
 import type { Delivery, NoticeMeta, ReproStatus, TurnTelemetry } from "../../../../packages/contract/src"
 import { isDemoReadOnly } from "../api"
 import { commandKind, groupTitle, liveActionText, reasoningPreview, type StepKind } from "../display"
+import { isImeComposing } from "../focus"
 import { tidyPaths, whereLabel } from "../hygiene"
+import { resolveDeliveryForCard } from "../lib/delivery-binding"
 import { prepareMathMarkdown } from "../math"
 import { splitMarkdownBlocks } from "../lib/markdown-blocks"
+import { MdTable } from "../lib/markdown-table"
 import { parseKsProgress } from "../lib/turn-notify"
 import { tr, useLang, usePrefs, type Language } from "../prefs"
 import { clearFocusStep, editAndForkAt, executePlan, forkAt, isSafeImageDataUrl, openCanvas, openDeliveryReferee, openEvidenceMatrix, setDraft, setPlanMode, triggerDeliveryMonteCarlo, useStore, type Decision, type Item } from "../store"
@@ -91,8 +94,14 @@ const mdReadOnlyComponents = {
 }
 export const MdBlock = memo(function MdBlock({ text, readOnly }: { text: string; readOnly: boolean }) {
   const safeMathText = prepareMathMarkdown(text)
+  const components = {
+    ...(readOnly ? mdReadOnlyComponents : mdBaseComponents),
+    table: (props: React.ComponentPropsWithoutRef<"table"> & { node?: unknown }) => (
+      <MdTable {...props} readOnly={readOnly} blockMarkdown={safeMathText} />
+    ),
+  }
   return (
-    <Markdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={readOnly ? mdReadOnlyComponents : mdBaseComponents}>
+    <Markdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components}>
       {safeMathText}
     </Markdown>
   )
@@ -160,10 +169,13 @@ export function DeliveryProvenanceBadge({
 /** 可信度极简短标签：彩色圆点 + 4~8 字自然中文状态 + 悬停完整说明，不露出 L1/L2/L3 内部代号。 */
 export function CredibilityBadge({
   delivery,
+  hideWhenCrossChecked,
 }: {
   delivery?: Pick<Delivery, "credibilityTier" | "credibilityLabel" | "credibilityDetails" | "verification" | "statspai">
+  hideWhenCrossChecked?: boolean
 }) {
   if (!delivery) return null
+  if (hideWhenCrossChecked && delivery.verification === "verified" && delivery.credibilityTier === "L1") return null
   const tier = delivery.credibilityTier
   const label = delivery.credibilityLabel?.trim() ? tidyPaths(delivery.credibilityLabel.trim()) : ""
   if (!tier) {
@@ -289,7 +301,7 @@ export function CrossCheckBadge({
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false)
+      if (!isImeComposing(e) && e.key === "Escape") setOpen(false)
     }
     const onPointer = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
@@ -846,7 +858,7 @@ export const StepGroup = memo(function StepGroup({ items, live, waiting = false,
   const detailed = stepsPref === "detailed" // 设置里选了“详细”：始终展开每一步明细
   const compact = stepsPref === "compact" // 设置里选了“紧凑”：已完成的思考不露出预览
   const focus = useStore((s) => (s.focusStep && items.some((i) => i.id === s.focusStep!.id) ? s.focusStep.seq : 0))
-  useEffect(() => { if (focus) setToggled(true) }, [focus]) // 结果卡要看的那一步在这一组里：先把这一组展开
+  useEffect(() => { if (focus) { setToggled(true); setShowAll(true) } }, [focus]) // 结果卡要看的那一步在这一组里：先展开组并展开折叠的前序步骤
   const steps = visibleSteps(items)
   const kinds = steps.map(stepKind).filter((k): k is StepKind => !!k)
   const count = kinds.length
@@ -910,7 +922,7 @@ export function DeliverySummaryCard({ delivery }: { delivery: Delivery }) {
           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-soft">
             <DeliveryProvenanceBadge delivery={delivery} />
             <CrossCheckBadge delivery={delivery} />
-            <CredibilityBadge delivery={delivery} />
+            <CredibilityBadge delivery={delivery} hideWhenCrossChecked />
             <span>{delivery.files.length} 个文件</span>
           </p>
         </div>
@@ -945,13 +957,14 @@ export function DeliverySummaryCard({ delivery }: { delivery: Delivery }) {
   )
 }
 
-/** 对话里的交付卡片：说清标题和复现状态，文件在画布里看。 */
-export function DeliveryCard({ item, index }: { item: Item; index: number }) {
-  const delivery = useStore((s) => {
-    const id = /deliveryId\\*":\\*"([^"\\]+)/.exec(JSON.stringify(item.contentItems ?? ""))?.[1]
+/** 对话里的交付卡片：按稳定 deliveryId 精确绑定，绝不在进行中时按索引错位顶替旧卡。 */
+export function DeliveryCard({ item, delivery: resolvedDelivery, resolved }: { item: Item; index?: number; delivery?: Delivery; resolved?: boolean }) {
+  const fromStore = useStore((s) => {
+    if (resolved) return undefined
     const mine = s.deliveries.filter((d) => d.threadId === s.threadId)
-    return mine.find((d) => d.id === id) ?? [...mine].sort((a, b) => a.createdAt - b.createdAt)[index]
+    return resolveDeliveryForCard(item, mine)
   })
+  const delivery = resolved ? resolvedDelivery : fromStore
   if (!delivery) return <p className="flex items-center gap-2 px-0.5 py-1 text-[13px] text-soft"><LoaderCircle size={13} className="spin text-accent" /><span className="shimmer">正在校验交付，并在干净目录复现</span></p>
   return <DeliverySummaryCard delivery={delivery} />
 }
@@ -1132,8 +1145,9 @@ function UserMessage({ item }: { item: Item }) {
             value={editText}
             onChange={(e) => setEditText(e.target.value)}
             onKeyDown={(e) => {
+              if (isImeComposing(e)) return
               if (e.key === "Escape") { e.preventDefault(); setEditing(false); return }
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submitEdit() }
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submitEdit() }
             }}
             className="thin-scroll w-full resize-y rounded-xl border border-line bg-sunk px-3 py-2 text-[14px] leading-relaxed text-ink outline-none focus:border-accent"
           />

@@ -74,6 +74,7 @@
       "textKeywordsAny": ["overid", "sargan", "hansen", "exclusion", "过度识别", "排除限制"]
     },
     "weak_iv_robust_inference": {
+      "aliases": ["anderson_rubin"],
       "anyOfGroups": [
         [
           { "anyField": ["stat", "statistic", "fStat", "arStat", "p", "pValue", "ci", "confidenceSet", "arConfidenceSet"], "type": "numberOrNonEmptyCollection" }
@@ -89,12 +90,18 @@
       "textKeywordsAny": ["anderson", "rubin", "weak", "tf", "confidence", "弱工具"]
     },
     "pretrend": {
+      "aliases": ["event_study"],
       "anyOfGroups": [
         [
           { "anyField": ["p", "pValue", "pval", "pretrendPValue", "waldPValue", "jointPValue"], "type": "number", "min": 0, "max": 1 }
         ],
         [
           { "anyField": ["leads", "preCoefficients", "coefficients", "events"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["coef", "estimate", "beta", "p", "pValue"] }
+        ],
+        [
+          { "path": "schema_version", "type": "integer", "equals": 2 },
+          { "path": "coefficients", "type": "saveResultCoefficients" },
+          { "anyField": ["nobs"], "type": "integer", "min": 1 }
         ]
       ],
       "optionalFieldChecks": {
@@ -114,6 +121,12 @@
         [
           { "anyField": ["estimator", "method"], "type": "nonEmptyString" },
           { "anyField": ["att", "estimate", "overallAtt", "cohorts", "groupTimeEffects", "comparison", "nobs", "cleanComparisons"], "type": "numberOrNonEmptyCollection" }
+        ],
+        [
+          { "path": "schema_version", "type": "integer", "equals": 2 },
+          { "type": "heterogeneityRobustResult" },
+          { "path": "coefficients", "type": "saveResultCoefficients" },
+          { "anyField": ["nobs"], "type": "integer", "min": 1 }
         ]
       ],
       "optionalFieldChecks": {
@@ -214,6 +227,7 @@
       "textKeywordsAny": ["bandwidth", "带宽", "h=", "bw"]
     },
     "within_info": {
+      "aliases": ["within_r2"],
       "anyOfGroups": [
         [
           { "anyField": ["withinR2", "within_r2", "r2Within", "r2_within", "r2"], "type": "number", "min": 0, "max": 1 },
@@ -246,6 +260,7 @@
       "textKeywordsAny": ["cluster", "assignment", "聚类"]
     },
     "wild_cluster_bootstrap_if_few_clusters": {
+      "aliases": ["few_clusters", "bootstrap_weight_and_reps"],
       "anyOfGroups": [
         [
           { "anyField": ["p", "pValue", "p_value", "bootstrapPValue", "boot_p_value", "nClusters", "n_clusters"], "type": "number", "min": 0 }
@@ -284,12 +299,18 @@
       "textKeywordsAny": ["bacon", "decomposition", "weight", "分解", "权重"]
     },
     "placebo": {
+      "aliases": ["placebo_inference"],
       "anyOfGroups": [
         [
           { "anyField": ["p", "pValue", "pval", "coef", "estimate", "att", "meanEstimate"], "type": "number" }
         ],
         [
           { "anyField": ["simulations", "placebos", "results", "estimates"], "type": "nonEmptyCollection" }
+        ],
+        [
+          { "path": "schema_version", "type": "integer", "equals": 2 },
+          { "path": "coefficients", "type": "saveResultCoefficients" },
+          { "anyField": ["nobs"], "type": "integer", "min": 1 }
         ]
       ],
       "optionalFieldChecks": {
@@ -320,6 +341,7 @@
       "textKeywordsAny": ["placebo", "cutoff", "安慰剂", "断点"]
     },
     "covariate_continuity": {
+      "aliases": ["covariate_balance"],
       "anyOfGroups": [
         [
           { "anyField": ["covariates", "results", "variables"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["p", "pValue", "estimate", "coef", "tau"] }
@@ -335,21 +357,27 @@
       "textKeywordsAny": ["covariate", "continuity", "协变量", "连续"]
     },
     "sensitivity_to_unobservables": {
+      "aliases": ["delta_threshold_check", "r_max_sensitivity", "sequential_ignorability_sensitivity", "mediator_outcome_confounding", "mediation_sensitivity"],
       "anyOfGroups": [
         [
-          { "anyField": ["gamma", "criticalGamma", "rosenbaumGamma", "breakdownPoint", "delta", "r2dz"], "type": "number", "min": 0 }
+          { "anyField": ["gamma", "criticalGamma", "rosenbaumGamma", "breakdownPoint", "delta", "delta_star", "deltaStar", "r_max", "rMax", "r2dz", "rho"], "type": "number" }
         ],
         [
-          { "anyField": ["bounds", "grid", "results"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["gamma", "p", "pUpper", "pLower", "bound"] }
+          { "anyField": ["bounds", "grid", "results", "identified_set", "identifiedSet"], "type": "nonEmptyCollection" }
+        ],
+        [
+          { "path": "applicable", "type": "boolean", "equals": false },
+          { "anyField": ["reason", "note"], "type": "nonEmptyString" }
         ]
       ],
       "optionalFieldChecks": {
         "passed": { "type": "boolean" }
       },
-      "csvColumnsAny": ["gamma", "bound", "p", "pval", "pvalue", "delta", "sensitivity"],
-      "textKeywordsAny": ["rosenbaum", "gamma", "sensitivity", "unobservable", "敏感性", "不可观测"]
+      "csvColumnsAny": ["gamma", "bound", "p", "pval", "pvalue", "delta", "r_max", "rho", "sensitivity"],
+      "textKeywordsAny": ["rosenbaum", "gamma", "oster", "r_max", "mediation", "sensitivity", "unobservable", "敏感性", "不可观测"]
     },
     "marginal_effect_scale": {
+      "aliases": ["latent_vs_observed_scale", "marginal_effects"],
       "anyOfGroups": [
         [
           { "anyField": ["ame", "averageMarginalEffect", "elasticity", "semiElasticity", "marginalEffect"], "type": "number" }
@@ -372,9 +400,10 @@
       "textKeywordsAny": ["ame", "marginal", "dydx", "logit", "probit", "ppml", "边际效应"]
     },
     "zero_share_check": {
+      "aliases": ["censoring_share_check"],
       "anyOfGroups": [
         [
-          { "anyField": ["zeroShare", "zero_share", "zeroProportion", "zeroFraction", "zeroCount", "nZero", "n_zero"], "type": "number", "min": 0 }
+          { "anyField": ["zeroShare", "zero_share", "zeroProportion", "zeroFraction", "zeroCount", "nZero", "n_zero", "censoredShare", "censored_share", "censoringShare", "censoring_share", "leftCensored", "rightCensored"], "type": "number", "min": 0 }
         ],
         [
           { "path": "applicable", "type": "boolean", "equals": false },
@@ -418,6 +447,7 @@
       "textKeywordsAny": ["rmspe", "pre_fit", "pre-treatment", "synthetic", "拟合", "合成控制"]
     },
     "spatial_autocorrelation": {
+      "aliases": ["moran_i"],
       "anyOfGroups": [
         [{ "anyField": ["moranI", "moran_i", "rho", "lambda", "stat", "statistic", "p", "pValue"], "type": "number" }],
         [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
@@ -427,6 +457,7 @@
       "textKeywordsAny": ["moran", "spatial", "rho", "lm", "空间自相关", "莫兰"]
     },
     "ar_test": {
+      "aliases": ["ar2_serial_correlation_test"],
       "anyOfGroups": [
         [{ "anyField": ["ar2_p", "ar2P", "ar1_p", "ar1P", "ar2", "p", "pValue", "stat"], "type": "number" }],
         [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
@@ -436,6 +467,7 @@
       "textKeywordsAny": ["ar(1)", "ar(2)", "ar1", "ar2", "arellano", "序列相关"]
     },
     "hansen_j": {
+      "aliases": ["hansen_sargan_overid_test"],
       "anyOfGroups": [
         [{ "anyField": ["hansen_p", "hansenP", "sargan_p", "jStat", "stat", "p", "pValue"], "type": "number", "min": 0 }],
         [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
@@ -445,6 +477,7 @@
       "textKeywordsAny": ["hansen", "sargan", "overid", "过度识别"]
     },
     "threshold_lr": {
+      "aliases": ["threshold_existence_bootstrap"],
       "anyOfGroups": [
         [{ "anyField": ["threshold", "gamma", "f_stat", "fStat", "lr_stat", "p", "pValue"], "type": "number" }],
         [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
@@ -454,6 +487,7 @@
       "textKeywordsAny": ["threshold", "hansen", "gamma", "门槛", "似然比"]
     },
     "imr_check": {
+      "aliases": ["imr_significance"],
       "anyOfGroups": [
         [{ "anyField": ["imr", "lambda", "mills", "rho", "p", "pValue", "stat"], "type": "number" }],
         [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
@@ -461,6 +495,186 @@
       "optionalFieldChecks": { "passed": { "type": "boolean" } },
       "csvColumnsAny": ["imr", "lambda", "mills", "rho", "p", "pval"],
       "textKeywordsAny": ["imr", "mills", "heckman", "lambda", "逆米尔斯"]
+    },
+    "cross_fit_check": {
+      "aliases": ["cross_fitting_stability"],
+      "anyOfGroups": [
+        [{ "anyField": ["nFolds", "n_folds", "folds", "splits", "estimates", "results", "stdAcrossSplits", "maxDiff", "estimate"], "type": "numberOrNonEmptyCollection" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["fold", "split", "estimate", "coef", "se", "dml"],
+      "textKeywordsAny": ["cross-fit", "cross_fit", "folds", "splits", "dml", "交叉拟合"]
+    },
+    "nuisance_r2": {
+      "anyOfGroups": [
+        [{ "anyField": ["r2", "r2_y", "r2Y", "r2_d", "r2D", "nuisanceR2", "nuisance_r2", "auc", "rmse", "mse", "score"], "type": "number" }],
+        [{ "anyField": ["scores", "models", "nuisance"], "type": "nonEmptyCollection" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["r2", "r2_y", "r2_d", "rmse", "auc", "nuisance"],
+      "textKeywordsAny": ["nuisance", "r2", "rmse", "auc", "拟合", "第一阶段"]
+    },
+    "donor_weights": {
+      "anyOfGroups": [
+        [{ "anyField": ["weights", "donorWeights", "donor_weights", "topDonors", "donors"], "type": "nonEmptyCollection" }],
+        [{ "anyField": ["maxWeight", "max_weight", "effectiveDonors", "nDonors", "hhi"], "type": "number", "min": 0 }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["donor", "unit", "weight", "omega"],
+      "textKeywordsAny": ["donor", "weight", "omega", "synth", "权重", "对照池"]
+    },
+    "factor_selection": {
+      "anyOfGroups": [
+        [{ "anyField": ["nFactors", "n_factors", "optimalFactors", "r", "cvMspe", "mspe", "ic"], "type": "number", "min": 0 }],
+        [{ "anyField": ["grid", "factors", "cvResults", "results"], "type": "nonEmptyCollection" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["factor", "r", "mspe", "ic", "cv"],
+      "textKeywordsAny": ["factor", "gsynth", "mspe", "cv", "因子"]
+    },
+    "instrument_count": {
+      "aliases": ["instrument_count_check"],
+      "anyOfGroups": [
+        [{ "anyField": ["instruments", "instrumentCount", "nInstruments", "n_instruments", "ratio"], "type": "number", "min": 0 }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "groups": { "type": "integer", "min": 1 }, "nGroups": { "type": "integer", "min": 1 }, "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["instrument", "groups", "ratio", "gmm"],
+      "textKeywordsAny": ["instrument", "groups", "roodman", "gmm", "工具变量数"]
+    },
+    "exclusion_restriction": {
+      "aliases": ["exclusion_restriction_strength"],
+      "anyOfGroups": [
+        [{ "anyField": ["fStat", "f_stat", "waldStat", "stat", "zStat", "p", "pValue"], "type": "number" }],
+        [{ "anyField": ["excludedVars", "variables", "reason", "note"], "type": "nonEmptyCollection" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "p": { "type": "number", "min": 0, "max": 1 }, "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["exclusion", "wald", "f", "z", "p", "pval"],
+      "textKeywordsAny": ["exclusion", "heckman", "selection", "排他", "选择方程"]
+    },
+    "exogeneity_wald_test": {
+      "anyOfGroups": [
+        [{ "anyField": ["waldStat", "wald_stat", "stat", "statistic", "chi2", "rho", "athrho", "p", "pValue", "p_value"], "type": "number" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "p": { "type": "number", "min": 0, "max": 1 }, "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["wald", "exog", "rho", "chi2", "p", "pval"],
+      "textKeywordsAny": ["exogeneity", "wald", "ivprobit", "rho", "外生性"]
+    },
+    "impact_decomposition": {
+      "anyOfGroups": [
+        [{ "anyField": ["direct", "indirect", "total", "impacts", "effects", "decomposition"], "type": "numberOrNonEmptyCollection" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["direct", "indirect", "total", "impact", "spillover"],
+      "textKeywordsAny": ["direct", "indirect", "total", "impact", "直接效应", "间接效应", "溢出"]
+    },
+    "spatial_weights_sensitivity": {
+      "aliases": ["model_selection_lm"],
+      "anyOfGroups": [
+        [{ "anyField": ["specs", "results", "matrices", "weights", "estimates"], "type": "nonEmptyCollection" }],
+        [{ "anyField": ["lmStat", "lm_stat", "stat", "p", "pValue"], "type": "number" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["matrix", "weight", "lm", "coef", "rho", "p"],
+      "textKeywordsAny": ["spatial", "weight", "knn", "queen", "distance", "lm", "空间权重"]
+    },
+    "heteroskedasticity_nid_se": {
+      "anyOfGroups": [
+        [{ "anyField": ["bandwidth", "se", "stdError", "p", "pValue", "stat"], "type": "number" }],
+        [{ "anyField": ["seType", "se_type", "vcov", "method"], "type": "nonEmptyString" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["se", "vcov", "nid", "bandwidth", "qreg"],
+      "textKeywordsAny": ["nid", "heteroskedast", "qreg", "quantile", "异方差"]
+    },
+    "quantile_slope": {
+      "aliases": ["multi_quantile_profile"],
+      "anyOfGroups": [
+        [{ "anyField": ["quantiles", "taus", "results", "estimates"], "type": "nonEmptyCollection" }],
+        [{ "anyField": ["fStat", "stat", "p", "pValue"], "type": "number" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["quantile", "tau", "coef", "est", "se", "p"],
+      "textKeywordsAny": ["quantile", "tau", "qreg", "分位数"]
+    },
+    "choice_filter_check": {
+      "anyOfGroups": [
+        [{ "anyField": ["nChoices", "n_choices", "nCategories", "iiaStat", "p", "pValue"], "type": "number", "min": 0 }],
+        [{ "anyField": ["alternatives", "categories", "counts", "choices"], "type": "nonEmptyCollection" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["choice", "category", "alt", "count", "share"],
+      "textKeywordsAny": ["mlogit", "choice", "category", "iia", "类别", "备选"]
+    },
+    "proportional_odds_awareness": {
+      "anyOfGroups": [
+        [{ "anyField": ["brantStat", "brant_stat", "stat", "chi2", "p", "pValue"], "type": "number" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }],
+        [{ "anyField": ["method", "note", "reason"], "type": "nonEmptyString" }, { "anyField": ["passed", "checked"], "type": "boolean" }]
+      ],
+      "optionalFieldChecks": { "p": { "type": "number", "min": 0, "max": 1 }, "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["brant", "chi2", "p", "pval", "proportional"],
+      "textKeywordsAny": ["brant", "proportional", "parallel", "ologit", "比例优势", "平行回归"]
+    },
+    "threshold_ordering_check": {
+      "anyOfGroups": [
+        [{ "anyField": ["cutpoints", "thresholds", "cuts"], "type": "nonEmptyCollection" }],
+        [{ "anyField": ["ordered", "monotone"], "type": "boolean" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["cut", "threshold", "ordered", "ologit"],
+      "textKeywordsAny": ["cutpoint", "threshold", "ordered", "ologit", "切点", "单调"]
+    },
+    "threshold_ci": {
+      "aliases": ["trim_boundary_check"],
+      "anyOfGroups": [
+        [{ "anyField": ["trim", "trimming", "ciLow", "ci_low", "ciHigh", "ci_high", "gamma", "threshold"], "type": "number" }],
+        [{ "anyField": ["ci", "confidenceInterval", "bounds"], "type": "nonEmptyCollection" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "atBoundary": { "type": "boolean" }, "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["threshold", "gamma", "ci", "trim", "boundary"],
+      "textKeywordsAny": ["threshold", "trim", "boundary", "ci", "门槛", "边界"]
+    },
+    "permutation_count": {
+      "anyOfGroups": [
+        [{ "anyField": ["nPerms", "n_perms", "reps", "permutations", "nPermutations", "p", "pValue", "p_value"], "type": "number", "min": 0 }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "seed": { "type": "integer" }, "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["perm", "reps", "p", "pval", "ri"],
+      "textKeywordsAny": ["permutation", "ri_test", "fisher", "置换", "随机化推断"]
+    },
+    "ri_assignment_design": {
+      "anyOfGroups": [
+        [{ "anyField": ["nTreated", "n_treated", "nUnits", "n_units", "nClusters", "p", "pValue"], "type": "number", "min": 0 }],
+        [{ "anyField": ["design", "assignment", "cluster", "strata", "treatment"], "type": "nonEmptyString" }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["design", "assignment", "cluster", "strata", "treat"],
+      "textKeywordsAny": ["assignment", "randomization", "ri_test", "cluster", "随机分配", "置换设计"]
+    },
+    "weight_concentration": {
+      "anyOfGroups": [
+        [{ "anyField": ["maxWeight", "max_weight", "ess", "effectiveSampleSize", "effective_sample_size", "hhi", "topShare", "weightRatio", "max_weight_ratio", "cv", "entropy"], "type": "number", "min": 0 }],
+        [{ "path": "applicable", "type": "boolean", "equals": false }, { "anyField": ["reason", "note"], "type": "nonEmptyString" }]
+      ],
+      "optionalFieldChecks": { "passed": { "type": "boolean" } },
+      "csvColumnsAny": ["weight", "ess", "hhi", "max_weight", "ebalance"],
+      "textKeywordsAny": ["weight", "ess", "hhi", "ebalance", "entropy", "权重集中"]
     }
   }
 }

@@ -36,7 +36,7 @@ export type State = {
   pinnedThreads: Record<string, string[]>
   /** 用户置顶的项目 ID（记录在本地浏览器）。 */
   pinnedWorkspaces: string[]
-  runningIds: string[]; uploading: string[]; draft?: string
+  runningIds: string[]; uploading: string[]; draft?: string; sending: boolean
   /** panelOpen 是宽屏侧栏，drawerOpen 是窄屏抽屉：两者分开，窗口缩放时不会突然弹出抽屉。 */
   panelOpen: boolean; drawerOpen: boolean; matrixOpen: boolean; pendingRefereeDeliveryId?: string; preview?: PreviewTarget
   /** 画布当前分页。 */
@@ -132,13 +132,14 @@ const loadPinnedWorkspaces = (): string[] => {
 }
 const savePinnedWorkspaces = (ids: string[]) => { try { localStorage.setItem(PINNED_WORKSPACES_KEY, JSON.stringify(ids)) } catch { /* 无痕模式下不记忆 */ } }
 export type PreviewTarget = { title: string; url: string; download: string; resources?: Record<string, string>; imageWidth?: number; previewScope?: "files" | "inputs" | "source"; workspaceId?: string }
-const emptyState = (): State => ({ readOnlyDemo: false, usage: emptyUsage(), workspaces: [], threads: [], threadsByWorkspace: {}, items: [], pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: 0, inputsGeneration: 0, outputsGeneration: 0, reportLists: { epoch: 0, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, archived: [], connected: true, settingsOpen: false, settingsFocusProviderId: null, commandPaletteOpen: false, projectPromptSeq: 0, pendingMention: undefined, loadingThread: false, booted: false, bootError: undefined, undelivered: [], plans: {}, decisions: {}, pinnedThreads: {}, pinnedWorkspaces: [], runningIds: [], uploading: [], panelOpen: false, drawerOpen: false, matrixOpen: false, canvasTab: "delivery", results: [], ledger: {}, compare: [], planMode: false, pendingThreadProfile: "free", stopped: [], queued: {}, composerImages: [], composerSkills: [], skillsCatalogSeq: 0, skillsCatalog: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+const emptyState = (): State => ({ readOnlyDemo: false, usage: emptyUsage(), workspaces: [], threads: [], threadsByWorkspace: {}, items: [], pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: 0, inputsGeneration: 0, outputsGeneration: 0, reportLists: { epoch: 0, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, archived: [], connected: true, settingsOpen: false, settingsFocusProviderId: null, commandPaletteOpen: false, projectPromptSeq: 0, pendingMention: undefined, loadingThread: false, booted: false, bootError: undefined, undelivered: [], plans: {}, decisions: {}, pinnedThreads: {}, pinnedWorkspaces: [], runningIds: [], uploading: [], sending: false, panelOpen: false, drawerOpen: false, matrixOpen: false, canvasTab: "delivery", results: [], ledger: {}, compare: [], planMode: false, pendingThreadProfile: "free", stopped: [], queued: {}, composerImages: [], composerSkills: [], skillsCatalogSeq: 0, skillsCatalog: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
 let state: State = { ...emptyState(), decisions: isDemoReadOnly() ? {} : loadDecisions(), pinnedThreads: isDemoReadOnly() ? {} : loadPinnedThreads(), pinnedWorkspaces: isDemoReadOnly() ? [] : loadPinnedWorkspaces() }
 const listeners = new Set<() => void>()
 let frame = 0
 /** 收到 resync 或重连后，增量可能不连续；本轮结束时按 Codex 的最终记录对账一次。 */
 let reconcile = false
-let workspaceEpoch = 0, bootRequest = 0, threadSelection = 0, threadReadSeq = 0, filesRequest = 0, inputsGen = 0, outputsGen = 0, researchNavigation = 0, modelNameRequest = 0, turnEpoch = 0, pendingTurnOps = 0
+let workspaceEpoch = 0, bootRequest = 0, threadSelection = 0, threadReadSeq = 0, filesRequest = 0, inputsGen = 0, outputsGen = 0, researchNavigation = 0, modelNameRequest = 0, turnEpoch = 0, pendingTurnOps = 0, sendOpToken = 0
+let sendInFlight = false
 const inputsFingerprint = (inputs: WorkspaceFiles["inputs"]) =>
   inputs.map((f) => `${f.path}|${f.size}|${f.modifiedAt}|${f.read?.status ?? ""}|${f.read?.sheet ?? ""}`).sort().join("\n")
 const outputsFingerprint = (outputs: WorkspaceFiles["outputs"]) =>
@@ -201,7 +202,7 @@ const flush = () => { frame = 0; listeners.forEach((l) => l()) }
 const schedule = () => { if (!frame) frame = requestAnimationFrame(flush) }
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; schedule() }
 /** 用户直接操作的界面状态（勾选、开关、切换分页）立即通知：受控表单控件若等到下一帧，会先被渲染回旧值再跳变。 */
-const setNow = (patch: Partial<State>) => { state = { ...state, ...patch }; if (frame) { cancelAnimationFrame(frame); frame = 0 } flush() }
+const setNow = (patch: Partial<State>) => { state = { ...state, ...patch }; if (frame) { if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame); else clearTimeout(frame as unknown as ReturnType<typeof setTimeout>); frame = 0 } flush() }
 export const useStore = <T,>(sel: (s: State) => T) =>
   useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => sel(state), () => sel(state))
 
@@ -509,7 +510,8 @@ function enterWorkspace(id: string) {
   }
   closeEvents()
   drainingThreads.clear()
-  set({ workspaceId: id, connected: true, uploading: [], notice: undefined, usage: emptyUsage(state.usage.epoch + 1), threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration, inputsGeneration, outputsGeneration, reportLists: { epoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], matrixOpen: false, preview: undefined, results: [], ledger: {}, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+  sendInFlight = false; sendOpToken++
+  set({ workspaceId: id, connected: true, uploading: [], sending: false, notice: undefined, usage: emptyUsage(state.usage.epoch + 1), threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pendingRecall: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration, inputsGeneration, outputsGeneration, reportLists: { epoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], composerSkills: [], focusStep: undefined, pendingRefereeDeliveryId: undefined, compactingThreadId: undefined, compactDoneAt: undefined, stopped: [], matrixOpen: false, preview: undefined, results: [], ledger: {}, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
   const reconcileOnReconnect = () => {
     invalidateDictionaries()
     invalidateReportLists()
@@ -550,7 +552,8 @@ function leaveWorkspace() {
   completedTurns.clear()
   saveLastWorkspaceId(null)
   closeEvents(); closeEvents = () => {}; reconcile = false; drainingThreads.clear()
-  set({ workspaceId: undefined, connected: true, uploading: [], threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: filesRequest, inputsGeneration: inputsGen, outputsGeneration: outputsGen, reportLists: { epoch: workspaceEpoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], archived: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], preview: undefined, results: [], ledger: {}, compare: [], notice: undefined, panelOpen: false, drawerOpen: false, matrixOpen: false, usage: emptyUsage(state.usage.epoch + 1), workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
+  sendInFlight = false; sendOpToken++
+  set({ workspaceId: undefined, connected: true, uploading: [], sending: false, threadId: undefined, pendingThreadProfile: "free", items: [], turnId: undefined, pendingRecall: undefined, pending: [], deliveries: [], files: { inputs: [], outputs: [] }, filesGeneration: filesRequest, inputsGeneration: inputsGen, outputsGeneration: outputsGen, reportLists: { epoch: workspaceEpoch, byThread: {} }, dictionaryResources: {}, dictionaryProposalGenerations: {}, threads: [], archived: [], undelivered: [], plans: {}, runningIds: [], queued: {}, composerImages: [], composerSkills: [], focusStep: undefined, pendingRefereeDeliveryId: undefined, compactingThreadId: undefined, compactDoneAt: undefined, stopped: [], preview: undefined, results: [], ledger: {}, compare: [], notice: undefined, panelOpen: false, drawerOpen: false, matrixOpen: false, usage: emptyUsage(state.usage.epoch + 1), workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, runningMonteCarloIds: [], switchingModelThreadIds: [], turnTelemetry: {} })
 }
 type ThreadTurns = Awaited<ReturnType<typeof api.readThread>>["turns"]
 type BackendState = Awaited<ReturnType<typeof api.state>>
@@ -618,7 +621,7 @@ export async function openThread(id: string, opts: { quiet?: boolean } = {}) {
   const readSeq = ++threadReadSeq
   const selection = opts.quiet ? threadSelection : ++threadSelection
   const tEpoch = turnEpoch
-  if (!opts.quiet) { turnEpoch++; composerImagesEpoch++; setNow({ threadId: id, pendingThreadProfile: "free", loadingThread: true, items: [], turnId: undefined, pendingRecall: undefined, composerImages: [], notice: undefined, preview: undefined, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
+  if (!opts.quiet) { turnEpoch++; composerImagesEpoch++; sendInFlight = false; sendOpToken++; setNow({ threadId: id, pendingThreadProfile: "free", loadingThread: true, sending: false, items: [], turnId: undefined, pendingRecall: undefined, composerImages: [], composerSkills: [], focusStep: undefined, pendingRefereeDeliveryId: undefined, compactDoneAt: undefined, notice: undefined, preview: undefined, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
   try {
     const [{ turns }, st] = await Promise.all([api.readThread(ws, id), readState(ws, id)])
     if (!sameWorkspace(ws, epoch) || state.threadId !== id || selection !== threadSelection || readSeq !== threadReadSeq || !st) return
@@ -634,7 +637,7 @@ export async function openThread(id: string, opts: { quiet?: boolean } = {}) {
     })
   } catch (e) { if (sameWorkspace(ws, epoch) && selection === threadSelection && readSeq === threadReadSeq) { set({ loadingThread: false }); if (!opts.quiet) fail(e) } }
 }
-export const newThread = (profile: ThreadProfile = "free") => { threadSelection++; threadReadSeq++; turnEpoch++; composerImagesEpoch++; setNow({ threadId: undefined, items: [], turnId: undefined, pendingRecall: undefined, composerImages: [], notice: undefined, preview: undefined, compare: [], pendingThreadProfile: profile, workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
+export const newThread = (profile: ThreadProfile = "free") => { threadSelection++; threadReadSeq++; turnEpoch++; composerImagesEpoch++; sendInFlight = false; sendOpToken++; setNow({ threadId: undefined, sending: false, items: [], turnId: undefined, pendingRecall: undefined, composerImages: [], composerSkills: [], focusStep: undefined, pendingRefereeDeliveryId: undefined, compactDoneAt: undefined, notice: undefined, preview: undefined, compare: [], pendingThreadProfile: profile, workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
 type ResearchNavigationScope = { workspaceId: string; threadId: string }
 const currentResearch = (from: ResearchNavigationScope) => !state.readOnlyDemo && !isDemoReadOnly() && state.workspaceId === from.workspaceId && state.threadId === from.threadId
 async function openResearchTarget(from: ResearchNavigationScope, workspaceId: string, threadId: string) {
@@ -899,16 +902,21 @@ export async function compactCurrentThread() {
     setNow({ notice: { level: "warning", message: "当前研究正在运行，请等待本轮完成后再压缩上下文。" } })
     return
   }
+  if (state.compactingThreadId === tid) return
   setNow({ compactingThreadId: tid })
   try {
     await api.compactThread(ws, tid)
-    await openThread(tid, { quiet: true })
     if (state.workspaceId === ws && state.threadId === tid) {
-      setNow({ compactingThreadId: undefined, compactDoneAt: Date.now() })
+      await openThread(tid, { quiet: true })
+    }
+    if (state.workspaceId === ws && state.threadId === tid) {
+      setNow({ ...(state.compactingThreadId === tid ? { compactingThreadId: undefined } : {}), compactDoneAt: Date.now() })
+    } else if (state.compactingThreadId === tid) {
+      setNow({ compactingThreadId: undefined })
     }
   } catch (e) {
     if (state.compactingThreadId === tid) setNow({ compactingThreadId: undefined })
-    fail(e)
+    if (state.workspaceId === ws && state.threadId === tid) fail(e)
   }
 }
 export async function importSourceFileForMention(relPath: string) {
@@ -928,7 +936,7 @@ export async function send(
   images?: string[],
   opts?: { skills?: string[]; mentions?: TurnMentionRef[]; rawText?: string; pillSkills?: string[]; hadPlanMode?: boolean },
 ) {
-  const ws = state.workspaceId; if (!ws) return
+  const ws = state.workspaceId; if (!ws || sendInFlight) return
   if (!state.readOnlyDemo && typeof navigator !== "undefined" && navigator.onLine === false && state.health?.provider !== "ollama") {
     const netMeta: NoticeMeta = {
       category: "network_unreachable",
@@ -941,6 +949,9 @@ export async function send(
     throw err
   }
   const epoch = workspaceEpoch, sel = threadSelection, initialThreadId = state.threadId
+  const mySendToken = ++sendOpToken
+  sendInFlight = true
+  setNow({ sending: true })
   turnEpoch++
   pendingTurnOps++
   const imgs = images?.length ? images : undefined
@@ -1075,23 +1086,43 @@ export async function send(
     throw e
   } finally {
     pendingTurnOps--
+    if (sendOpToken === mySendToken) {
+      sendInFlight = false
+      set({ sending: false })
+    }
   }
 }
+/** 将排队消息中的 plan/skills/mentions 保留进运行中补充文本（若尚未含对应词元），同时在回退新回合时原样透传。 */
+function formatSteerTextWithDirectives(text: string, mode?: TurnMode, opts?: { skills?: string[]; mentions?: TurnMentionRef[] }): string {
+  const prefixes: string[] = []
+  if (mode === "plan" && !/^\/plan(?:\s|$)/i.test(text.trim())) prefixes.push("/plan")
+  for (const s of opts?.skills ?? []) {
+    const clean = s.trim()
+    if (clean && !new RegExp(`(?:^|\\s)/${clean.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}(?:\\s|$)`, "i").test(text)) prefixes.push(`/${clean}`)
+  }
+  for (const m of opts?.mentions ?? []) {
+    const p = m.kind === "dir" ? `${m.path.replace(/\/+$/, "")}/` : m.path
+    const token = /\s/.test(p) ? `@\`${p}\`` : `@${p}`
+    if (p && !text.includes(`@${p}`) && !text.includes(token)) prefixes.push(token)
+  }
+  return prefixes.length ? (text.trim() ? `${prefixes.join(" ")} ${text}` : prefixes.join(" ")) : text
+}
 /** 运行中补充一句话。回合已经结束（或回合号对不上）时，改为正常发起新回合，输入不丢失。 */
-export async function steer(text: string, images?: string[]) {
-  const { workspaceId: ws, threadId: t, turnId } = state; if (!ws || !t || !turnId) return send(text, undefined, images)
+export async function steer(text: string, images?: string[], mode?: TurnMode, opts?: { skills?: string[]; mentions?: TurnMentionRef[] }) {
+  const { workspaceId: ws, threadId: t, turnId } = state; if (!ws || !t || !turnId) return send(text, mode, images, opts)
   const epoch = workspaceEpoch, sel = threadSelection
   turnEpoch++
   pendingTurnOps++
   const imgs = images?.length ? images : undefined
-  const content: any[] = [...(text ? [{ type: "text", text }] : []), ...(imgs ?? []).map((url) => ({ type: "image", url }))]
+  const steeredText = formatSteerTextWithDirectives(text, mode, opts)
+  const content: any[] = [...(steeredText ? [{ type: "text", text: steeredText }] : []), ...(imgs ?? []).map((url) => ({ type: "image", url }))]
   const local: Item = { id: "local-" + Date.now() + "-" + crypto.randomUUID().slice(0, 6), type: "userMessage", optimistic: true, steer: true, content }
   set({ items: [...state.items, local], notice: undefined })
-  try { await api.steer(ws, t, { text, turnId, clientRequestId: crypto.randomUUID(), ...(imgs ? { images: imgs } : {}) }) }
+  try { await api.steer(ws, t, { text: steeredText, turnId, clientRequestId: crypto.randomUUID(), ...(imgs ? { images: imgs } : {}) }) }
   catch (e: any) {
     const stillFocused = sameWorkspace(ws, epoch) && threadSelection === sel && state.threadId === t
     if (stillFocused) set({ items: state.items.filter((i) => i.id !== local.id) })
-    if (stillFocused && (e?.code === "no_active_turn" || e?.code === "turn_mismatch")) return send(text, undefined, imgs)
+    if (stillFocused && (e?.code === "no_active_turn" || e?.code === "turn_mismatch")) return send(text, mode, imgs, opts)
     if (stillFocused) fail(e)
     throw e
   } finally {
@@ -1153,7 +1184,7 @@ export async function steerQueuedNow(threadId: string, id: string) {
     ? { ...(target.skills?.length ? { skills: target.skills } : {}), ...(target.mentions?.length ? { mentions: target.mentions } : {}) }
     : undefined
   try {
-    if (state.turnId) await steer(target.text, target.images)
+    if (state.turnId) await steer(target.text, target.images, target.mode, opts)
     else await send(target.text, target.mode, target.images, opts)
   } catch {
     if (sameWorkspace(ws, epoch)) prependQueued(threadId, target)
@@ -1214,6 +1245,7 @@ export function recallPendingTurn(): PendingRecall | null {
   if (!pr) return null
   if (pr.threadId && pr.threadId !== state.threadId) return null
   markLocalRecalled(pr.localItemId)
+  sendInFlight = false; sendOpToken++
   const ws = state.workspaceId
   const activeTid = pr.threadId ?? state.threadId
   const activeTurn = pr.turnId ?? state.turnId
@@ -1231,6 +1263,7 @@ export function recallPendingTurn(): PendingRecall | null {
     setNow({
       threadId: undefined,
       turnId: undefined,
+      sending: false,
       items: [],
       pendingRecall: undefined,
       pendingThreadProfile: pr.prevProfile,
@@ -1252,7 +1285,11 @@ export function recallPendingTurn(): PendingRecall | null {
       })
     }
   } else {
+    const restRunning = activeTid ? state.runningIds.filter((id) => id !== activeTid) : state.runningIds
     setNow({
+      turnId: undefined,
+      runningIds: restRunning,
+      sending: false,
       items: nextItems,
       pendingRecall: undefined,
       composerImages: pr.images,

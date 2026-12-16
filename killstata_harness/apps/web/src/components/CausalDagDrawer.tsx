@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, Plus, X } from "lucide-react"
 import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { isImeComposing } from "../focus"
 
 export type DagEdgeKind = "directed" | "bidirected"
 
@@ -443,7 +444,7 @@ export function CausalDagDrawer({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <input type="text" aria-label="新增因果图节点" value={newNodeText} list={pickableColumns.length > 0 ? colListId : undefined} onChange={(e) => setNewNodeText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addCustomNode(newNodeText) } }} placeholder="新增变量或未观测 U" maxLength={64} className="h-7 min-w-0 flex-1 basis-32 rounded-md border border-line bg-card px-2 font-mono text-[11px] text-ink placeholder:font-sans placeholder:text-mute" />
+            <input type="text" aria-label="新增因果图节点" value={newNodeText} list={pickableColumns.length > 0 ? colListId : undefined} onChange={(e) => setNewNodeText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) { e.preventDefault(); addCustomNode(newNodeText) } }} placeholder="新增变量或未观测 U" maxLength={64} className="h-7 min-w-0 flex-1 basis-32 rounded-md border border-line bg-card px-2 font-mono text-[11px] text-ink placeholder:font-sans placeholder:text-mute" />
             {pickableColumns.length > 0 ? <datalist id={colListId}>{pickableColumns.map((col) => <option key={col} value={col} />)}</datalist> : null}
             <button type="button" disabled={!newNodeText.trim() || existingNodeIds.has(newNodeText.trim()) || nodes.length >= 32} onClick={() => addCustomNode(newNodeText)} className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-sunk px-2 text-[11px] font-medium text-ink hover:bg-hover disabled:opacity-45"><Plus size={11} aria-hidden /><span>添加节点</span></button>
             {nextLatentName() && nodes.length < 32 ? <button type="button" onClick={() => addCustomNode(nextLatentName())} className="inline-flex h-7 items-center rounded-md border border-line bg-card px-2 font-mono text-[11px] text-soft hover:bg-hover hover:text-ink">+ {nextLatentName()}</button> : null}

@@ -15,6 +15,7 @@ import { redact } from "../redact"
 import { buildReportPortableBundle, ReportPortableReproductionError } from "../report-portable-repro"
 import { buildStataDoForThread, buildStataDoScript, createReport, listReportCandidates, listReports, readReport, readReportFile, ReportsError } from "../reports"
 import { readWorkspacePydepsManifest } from "../research-packages"
+import { exportSampleFlowAppendixA1, SampleFlowAppendixError } from "../sample-flow-appendix"
 import { readWorkspaceSourceDir, workspaceExists, type WorkspacePaths } from "../workspaces"
 import { DEFAULT_JSON_LIMIT, fail, INLINE_PDF_CSP, json, readBoundedJson, type WorkspaceRouteContext } from "./context"
 
@@ -49,7 +50,14 @@ ${d.ledger?.managed ? "受管结果引用研究工作区保留的固定输入与
 ${pydepsSection}`
 }
 
-export function extractMonteCarloSpecHints(wp: WorkspacePaths, d: Delivery): { clusterColumns?: string[]; fixedEffects?: string[] } {
+const INTERCEPT_TERM_RE = /^(?:intercept|\(intercept\)|_cons|const|constant|cons)$/i
+
+export function extractMonteCarloSpecHints(wp: WorkspacePaths, d: Delivery): {
+  clusterColumns?: string[]
+  fixedEffects?: string[]
+  targetTerm?: string
+  targetTerms?: string[]
+} {
   const cleanStrings = (value: unknown): string[] =>
     Array.isArray(value)
       ? [...new Set(value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))]
@@ -77,9 +85,14 @@ export function extractMonteCarloSpecHints(wp: WorkspacePaths, d: Delivery): { c
   const rawCluster = mainSpec.clusterBy ?? (mainSpec as Record<string, unknown>).clusters
   const clusterColumns = cleanStrings(rawCluster)
   const fixedEffects = cleanStrings(mainSpec.fixedEffects)
+  const rawKeyVars = (mainSpec as Record<string, unknown>).keyVars
+  const targetTerms = [...new Set([...cleanStrings(rawKeyVars), ...cleanStrings(mainSpec.explanatory)])].filter(
+    (term) => !INTERCEPT_TERM_RE.test(term),
+  )
   return {
     ...(clusterColumns.length > 0 ? { clusterColumns } : {}),
     ...(fixedEffects.length > 0 ? { fixedEffects } : {}),
+    ...(targetTerms.length > 0 ? { targetTerm: targetTerms[0], targetTerms } : {}),
   }
 }
 
@@ -152,6 +165,37 @@ export async function handleReportsRoutes(req: Request, url: URL, wsCtx: Workspa
     }
   }
 
+  const appendixA1 = /^\/deliveries\/([^/]+)\/appendix-a1$/.exec(rest)
+  if (appendixA1) {
+    if (m !== "GET") return fail(405, "不支持的操作")
+    for (const key of url.searchParams.keys()) {
+      if (key !== "format" && key !== "preset") return fail(400, "附录表 A1 请求参数无效。")
+    }
+    if (url.searchParams.getAll("format").length > 1 || url.searchParams.getAll("preset").length > 1) {
+      return fail(400, "附录表 A1 请求参数重复。")
+    }
+    try {
+      const out = await exportSampleFlowAppendixA1(wp, appendixA1[1]!, {
+        format: url.searchParams.get("format"),
+        preset: url.searchParams.get("preset"),
+      })
+      const safeAscii = out.filename.replace(/[^A-Za-z0-9._-]/g, "_")
+      return new Response(out.bytes, {
+        headers: {
+          "content-type": out.mimeType,
+          "content-length": String(out.bytes.byteLength),
+          "x-content-sha256": out.sha256,
+          "x-content-type-options": "nosniff",
+          "cache-control": "private, no-store",
+          "content-disposition": `attachment; filename="${safeAscii}"; filename*=UTF-8''${encodeURIComponent(out.filename)}`,
+        },
+      })
+    } catch (error) {
+      if (error instanceof SampleFlowAppendixError) return json({ error: error.message, code: error.code }, error.status)
+      return json({ error: "附录表 A1 导出失败。", code: "appendix_a1_failed" }, 500)
+    }
+  }
+
   const monteCarlo = /^\/deliveries\/([^/]+)\/monte-carlo$/.exec(rest)
   if (monteCarlo) {
     if (m !== "POST") return fail(405, "不支持的操作")
@@ -219,6 +263,8 @@ export async function handleReportsRoutes(req: Request, url: URL, wsCtx: Workspa
         ...(existsSync(pydepsDir) ? { pydepsDir } : {}),
         ...(mcSpecHints.clusterColumns ? { clusterColumns: mcSpecHints.clusterColumns, clusterBy: mcSpecHints.clusterColumns } : {}),
         ...(mcSpecHints.fixedEffects ? { fixedEffects: mcSpecHints.fixedEffects } : {}),
+        ...(mcSpecHints.targetTerm ? { targetTerm: mcSpecHints.targetTerm } : {}),
+        ...(mcSpecHints.targetTerms ? { targetTerms: mcSpecHints.targetTerms } : {}),
         reps,
       }), { encoding: "utf8" })
       const cmdArgs = ["-P", "-m", "killstata_econometrics_engine.credibility_checks", "run-l3-mc", "--request", reqPath]
@@ -226,7 +272,7 @@ export async function handleReportsRoutes(req: Request, url: URL, wsCtx: Workspa
       let stdout: string
       try {
         await w.ensure()
-        const extraEnv = activePydeps ? { PYTHONPATH: sanitizedPythonEnv(activePydeps, jobDir).PYTHONPATH! } : {}
+        const extraEnv: Record<string, string> = activePydeps ? { PYTHONPATH: sanitizedPythonEnv(activePydeps, jobDir).PYTHONPATH! } : {}
         const r = await w.execInRepro([paths.python, ...cmdArgs], jobDir, 180_000, extraEnv, 2 * 1024 * 1024)
         if (r.exitCode !== 0 || r.timedOut) throw new Error(r.stderr || `蒙特卡洛验证失败（退出码 ${r.exitCode}）`)
         stdout = r.stdout

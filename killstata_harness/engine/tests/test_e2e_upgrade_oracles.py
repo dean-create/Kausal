@@ -1,8 +1,6 @@
 """Opaque-box Python Engine E2E upgrade suite (PROJECT.md Features 2, 3, 4, 8, 9).
 
-Pre-merge (default): baseline contracts assert unconditionally; pending M1/M3 capabilities
-probe cleanly and skip with [AWAITING_M<N>].
-Post-merge (KILLSTATA_E2E_UPGRADE_STRICT=1): every pending capability probe must succeed or fail hard.
+All M1–M4 engine upgrade contracts assert unconditionally with zero silent milestone skips.
 """
 
 from __future__ import annotations
@@ -11,7 +9,6 @@ from copy import deepcopy
 import hashlib
 import importlib
 import json
-import os
 from pathlib import Path
 import shutil
 import uuid
@@ -37,18 +34,10 @@ from killstata_econometrics_engine.save_result import save_result
 from killstata_econometrics_engine.verification import _verify_frame, verify_sample
 from killstata_econometrics_engine.verification_sample import freeze_verification_sample
 
-STRICT_UPGRADE = os.environ.get("KILLSTATA_E2E_UPGRADE_STRICT") == "1"
 TESTS_DIR = Path(__file__).resolve().parent
 FIXTURES_DIR = TESTS_DIR / "fixtures"
 REPO_DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 VID = "11111111-1111-4111-8111-111111111111"
-
-
-def _awaiting(milestone: str, feature: str, reason: str) -> None:
-    msg = f"[AWAITING_{milestone}] {feature}: {reason}"
-    if STRICT_UPGRADE:
-        pytest.fail(msg)
-    pytest.skip(msg)
 
 
 def _sha256(path: Path) -> str:
@@ -412,10 +401,7 @@ def _oracle_meta(frame: pd.DataFrame, result_raw: bytes, spec: dict) -> tuple[di
 
 
 def _load_oracles():
-    try:
-        return importlib.import_module("killstata_econometrics_engine.verification_oracles")
-    except ModuleNotFoundError:
-        _awaiting("M3", "F9 runtime oracle", "killstata_econometrics_engine.verification_oracles does not exist yet")
+    return importlib.import_module("killstata_econometrics_engine.verification_oracles")
 
 
 # ============================================================================
@@ -622,9 +608,6 @@ def test_f3_tier2_expanded_cleaning_primitives_and_unit_delta(tmp_path: Path, pr
     }
     plan = {"version": 1, "reads": [{"name": "a", "inputName": "dirty.csv"}], "steps": [step], "data": "clean", "model": base_model}
     prepared, preview = prepare_managed_data_with_preview(manifest, plan)
-    if preview["status"] == "failed" and (preview.get("error") or {}).get("field") == "step.kind":
-        _awaiting("M1", f"F3 primitive {primitive}", f"managed_data does not accept step kind={primitive}")
-
     assert prepared is not None and preview["status"] == "ready", preview.get("error")
     if primitive == "coerce_numeric":
         assert str(prepared["data"]["x"].dtype) == "Float64"
@@ -872,8 +855,6 @@ def test_f8_tier2_fwl_sparse_fe_and_ssc_alignment(case: str) -> None:
             ssc={"k_adj": False, "k_fixef": "nonnested", "G_adj": False, "G_df": "min"},
         )
         rep = _verify_frame(*bundle, verification_id=VID, checks=())
-        if rep["executionOutcome"] == "resource_limit":
-            _awaiting("M3", f"F8 {case}", "verification.py still hits 512-column dense matrix resource_limit")
         assert rep["executionOutcome"] == "completed"
         assert rep["diagnostics"][0]["status"] == "matched"
         coef_item = next(i for i in rep["items"] if i["scope"] == "coefficient")
@@ -890,8 +871,6 @@ def test_f8_tier2_fwl_sparse_fe_and_ssc_alignment(case: str) -> None:
     coef_item = next(i for i in rep["items"] if i["scope"] == "coefficient")
     se_item = next(i for i in rep["items"] if i["name"].startswith("std_error:"))
     assert coef_item["status"] == "matched"
-    if se_item["status"] == "not_comparable":
-        _awaiting("M3", f"F8 {case}", "verification.py still marks SE as not_comparable")
     assert se_item["status"] == "matched"
     assert all(i["status"] == "matched" for i in rep["items"] if i["scope"] in ("coefficient", "inference"))
 

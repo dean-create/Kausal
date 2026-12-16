@@ -530,30 +530,68 @@ def run_collinearity(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def check_spec_collinearity(input_path: str | Path, columns: list[str]) -> dict[str, Any]:
-    """Deterministically check SVD rank / exact nullspace on candidate spec columns (no raw rows)."""
+def _detect_fe_absorbed_columns(df: Any, candidate_cols: list[str], fe_cols: list[str]) -> list[dict[str, str]]:
     import numpy as np
     import pandas as pd
+    absorbed: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for fe in fe_cols:
+        if fe not in df.columns:
+            continue
+        fe_ok = df[fe].notna()
+        if int(fe_ok.sum()) < 2 or int((df.loc[fe_ok].groupby(fe, observed=True).size() >= 2).sum()) == 0:
+            continue
+        for col in candidate_cols:
+            if col in seen or col not in df.columns:
+                continue
+            hit = col == fe
+            if not hit:
+                sub = df.loc[fe_ok & df[col].notna(), [fe, col]]
+                if len(sub) < 2:
+                    continue
+                if pd.api.types.is_numeric_dtype(sub[col]) and not pd.api.types.is_bool_dtype(sub[col]) and not pd.api.types.is_complex_dtype(sub[col]):
+                    vals = pd.to_numeric(sub[col], errors="coerce").to_numpy(dtype=np.float64)
+                    fin = np.isfinite(vals)
+                    if int(fin.sum()) < 2:
+                        continue
+                    g = pd.DataFrame({"_f": sub.loc[fin, fe].to_numpy(), "_v": vals[fin]}).groupby("_f", observed=True)["_v"].agg(["min", "max", "size"])
+                    m = g[g["size"] >= 2]
+                    hit = len(m) > 0 and bool(((m["max"] - m["min"]) <= 1e-12 * np.maximum(np.abs(m["max"]), np.abs(m["min"]))).all())
+                else:
+                    gb = sub.groupby(fe, observed=True)[col]
+                    try:
+                        hit = int((gb.size() >= 2).sum()) > 0 and int(gb.nunique(dropna=True).max()) <= 1
+                    except TypeError:
+                        hit = False
+            if hit:
+                absorbed.append({"column": col, "fixedEffect": fe})
+                seen.add(col)
+    return absorbed
 
+
+def check_spec_collinearity(input_path: str | Path, columns: list[str], fixed_effects: list[str] | None = None, *, _df: Any = None) -> dict[str, Any]:
+    """Deterministically check SVD rank / exact nullspace & FE absorption on candidate spec columns (no raw rows)."""
+    import numpy as np
+    import pandas as pd
     cols_req = list(dict.fromkeys(str(c).strip() for c in columns if isinstance(c, str) and c.strip()))
-    if len(cols_req) < 2:
-        return {"ok": True, "collinear": False, "skipped": True, "rank": len(cols_req), "numCols": len(cols_req)}
-    df, _, _ = _read_confirmed_table(str(input_path))
+    fe_req = list(dict.fromkeys(str(c).strip() for c in (fixed_effects or []) if isinstance(c, str) and c.strip()))
+    if len(cols_req) < 2 and not (len(cols_req) >= 1 and fe_req):
+        return {"ok": True, "collinear": False, "skipped": True, "rank": len(cols_req), "numCols": len(cols_req), "feAbsorbedCols": []}
+    df = _df if _df is not None else _read_confirmed_table(str(input_path))[0]
     present_cols = [c for c in cols_req if c in df.columns]
-    num_cols = [
-        c for c in present_cols
-        if not pd.api.types.is_bool_dtype(df[c]) and pd.api.types.is_numeric_dtype(df[c])
-    ]
+    fe_absorbed = _detect_fe_absorbed_columns(df, present_cols, fe_req) if fe_req else []
+    num_cols = [c for c in present_cols if not pd.api.types.is_bool_dtype(df[c]) and not pd.api.types.is_complex_dtype(df[c]) and pd.api.types.is_numeric_dtype(df[c])]
+    def _fe_only_result() -> dict[str, Any]:
+        drops = [x["column"] for x in fe_absorbed]
+        desc = "、".join(f"{x['column']}（被 {x['fixedEffect']} 吸收）" for x in fe_absorbed)
+        return {"ok": True, "collinear": True, "skipped": False, "inputName": Path(input_path).name, "rank": max(0, len(present_cols) - len(drops)), "numCols": len(present_cols), "exactCollinearCols": [], "zeroVarCols": [], "feAbsorbedCols": fe_absorbed, "identities": [], "dropCandidates": drops, "dropSuggestion": f"检测到变量被固定效应完全吸收（组内无变异）：{desc}，请移除该非时变列或调整固定效应设定。"}
     if len(num_cols) < 2:
-        return {"ok": True, "collinear": False, "skipped": True, "rank": len(num_cols), "numCols": len(num_cols)}
-
+        return _fe_only_result() if fe_absorbed else {"ok": True, "collinear": False, "skipped": True, "rank": len(num_cols), "numCols": len(num_cols), "feAbsorbedCols": []}
     arr_all = df[num_cols].to_numpy(dtype=np.float64)
-    valid_mask = np.all(np.isfinite(arr_all), axis=1)
-    x_mat = arr_all[valid_mask]
-    complete_rows = int(x_mat.shape[0])
-    p = len(num_cols)
+    x_mat = arr_all[np.all(np.isfinite(arr_all), axis=1)]
+    complete_rows, p = int(x_mat.shape[0]), len(num_cols)
     if complete_rows <= p:
-        return {"ok": True, "collinear": False, "skipped": True, "rank": complete_rows, "numCols": p}
+        return _fe_only_result() if fe_absorbed else {"ok": True, "collinear": False, "skipped": True, "rank": complete_rows, "numCols": p, "feAbsorbedCols": []}
 
     x_centered = x_mat - np.mean(x_mat, axis=0, keepdims=True)
     norms = np.linalg.norm(x_centered, axis=0)
@@ -618,51 +656,46 @@ def check_spec_collinearity(input_path: str | Path, columns: list[str]) -> dict[
                         pieces.append(f"{' - ' if intercept < 0 else ' + '}{_format_coeff(abs(intercept))}")
                 identities.append({"lhs": lhs_col, "terms": terms, "intercept": intercept, "equation": f"{lhs_col} = {''.join(pieces)}"})
 
-    is_collinear = bool(cen_rank < p or identities or exact_collinear_cols or zero_var_cols)
-    drop_candidates = list(dict.fromkeys([*(item["lhs"] for item in identities), *exact_collinear_cols, *zero_var_cols]))
+    fe_drops = [item["column"] for item in fe_absorbed]
+    svd_collinear = bool(cen_rank < p or identities or exact_collinear_cols or zero_var_cols)
+    is_collinear = bool(svd_collinear or fe_absorbed)
+    drop_candidates = list(dict.fromkeys([*(item["lhs"] for item in identities), *exact_collinear_cols, *zero_var_cols, *fe_drops]))
     drop_suggestion = ""
     if is_collinear:
-        if identities:
+        if fe_absorbed and not svd_collinear:
+            fe_desc = "、".join(f"{item['column']}（被 {item['fixedEffect']} 吸收）" for item in fe_absorbed)
+            drop_suggestion = f"检测到变量被固定效应完全吸收（组内无变异）：{fe_desc}，请移除该非时变列或调整固定效应设定。"
+        elif identities:
             drop_suggestion = f"建议剔除基准/冗余列（{', '.join(drop_candidates)}），恒等式：{identities[0]['equation']}。"
         elif drop_candidates:
             drop_suggestion = f"建议剔除基准/零方差列（{', '.join(drop_candidates)}）。"
-    return {
-        "ok": True,
-        "collinear": is_collinear,
-        "skipped": False,
-        "inputName": Path(input_path).name,
-        "rank": int(cen_rank),
-        "numCols": int(p),
-        "conditionNumber": cen_cond,
-        "exactCollinearCols": exact_collinear_cols,
-        "zeroVarCols": zero_var_cols,
-        "identities": identities,
-        "dropCandidates": drop_candidates,
-        "dropSuggestion": drop_suggestion,
-    }
+    eff_rank = int(max(0, p - len([c for c in fe_drops if c in num_cols])) if (fe_absorbed and not svd_collinear) else cen_rank)
+    return {"ok": True, "collinear": is_collinear, "skipped": False, "inputName": Path(input_path).name, "rank": eff_rank, "numCols": int(p), "conditionNumber": cen_cond, "exactCollinearCols": exact_collinear_cols, "zeroVarCols": zero_var_cols, "feAbsorbedCols": fe_absorbed, "identities": identities, "dropCandidates": drop_candidates, "dropSuggestion": drop_suggestion}
 
 
 def run_spec_collinearity(args: argparse.Namespace) -> dict[str, Any]:
-    cols = _parse_col_list(args.columns, "columns", MIN_COLLINEARITY_COLS, MAX_COLLINEARITY_COLS)
+    raw_fe = getattr(args, "fixed_effects", None)
+    fe_cols = _parse_col_list(raw_fe, "fixed-effects", 0, MAX_COLLINEARITY_COLS) if (raw_fe and raw_fe.strip()) else []
+    cols = _parse_col_list(args.columns, "columns", 1 if fe_cols else MIN_COLLINEARITY_COLS, MAX_COLLINEARITY_COLS)
     if args.input:
-        return check_spec_collinearity(args.input, cols)
+        return check_spec_collinearity(args.input, cols, fixed_effects=fe_cols)
     inputs_dir = Path(args.inputs_dir)
     if not inputs_dir.is_dir():
-        return {"ok": True, "collinear": False, "skipped": True}
+        return {"ok": True, "collinear": False, "skipped": True, "feAbsorbedCols": []}
     tabular_exts = {".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq"}
-    candidates = sorted(
-        p for p in inputs_dir.iterdir()
-        if p.is_file() and not p.is_symlink() and not p.name.startswith(".") and p.suffix.lower() in tabular_exts
-    )
-    for cand in candidates:
+    matched: list[tuple[int, Path, Any]] = []
+    for cand in sorted(p for p in inputs_dir.iterdir() if p.is_file() and not p.is_symlink() and not p.name.startswith(".") and p.suffix.lower() in tabular_exts):
         try:
-            df, _, _ = _read_confirmed_table(str(cand))
+            df = _read_confirmed_table(str(cand))[0]
         except Exception:
             continue
-        matched = [c for c in cols if c in df.columns]
-        if len(matched) == len(cols):
-            return check_spec_collinearity(cand, cols)
-    return {"ok": True, "collinear": False, "skipped": True}
+        if all(c in df.columns for c in cols):
+            matched.append((sum(1 for f in fe_cols if f in df.columns), cand, df))
+    if not matched:
+        return {"ok": True, "collinear": False, "skipped": True, "feAbsorbedCols": []}
+    top_fe = max(item[0] for item in matched)
+    best = [item for item in matched if item[0] == top_fe]
+    return {"ok": True, "collinear": False, "skipped": True, "ambiguous": True, "feAbsorbedCols": []} if len(best) > 1 else check_spec_collinearity(best[0][1], cols, fixed_effects=fe_cols, _df=best[0][2])
 
 
 def _auto_detect_id_columns(columns: list[str]) -> list[str]:
@@ -1016,6 +1049,7 @@ def main(argv: list[str] | None = None) -> int:
     p_spec_coll.add_argument("--input", default=None)
     p_spec_coll.add_argument("--inputs-dir", default=None)
     p_spec_coll.add_argument("--columns", required=True)
+    p_spec_coll.add_argument("--fixed-effects", default=None)
 
     p_miss = sub.add_parser("missing-audit")
     p_miss.add_argument("--input", required=True)

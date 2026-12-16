@@ -1,13 +1,16 @@
 // 新增高阶研究工作流部件的静态画廊预览（零网络请求、默认收起全屏弹窗防遮挡）。
 import { useState } from "react"
+import type { PlotSpecV1 } from "../../../packages/contract/src"
 import { CausalDagDrawer, type DagAnalysisResult } from "./components/CausalDagDrawer"
 import { DeliveryDiffModal, type DeliveryDiffData } from "./components/DeliveryDiffModal"
-import { LiveManuscriptPanel, type ManuscriptRefreshAudit } from "./components/LiveManuscriptPanel"
+import { LiveManuscriptPanel, type ManuscriptRefreshAudit, type ManuscriptSlotItem } from "./components/LiveManuscriptPanel"
 import { PdfReplicationPanel, type PdfExtractedTable, type PdfReplicationComparison } from "./components/PdfReplicationPanel"
 import { PlotStudio, type PlotPoint } from "./components/PlotStudio"
 import { RecipeCapsuleModal, type RecipeCapsuleData } from "./components/RecipeCapsuleModal"
 import { RefereePanel, type RefereeReviewRecord } from "./components/RefereePanel"
 import { StataMigratePanel, type StataMigrateAnalysis } from "./components/StataMigratePanel"
+import { Table1Panel } from "./components/Table1Panel"
+import type { WorkspaceTable1Item } from "./lib/table1-api"
 
 const PLOT_POINTS: PlotPoint[] = [
   { label: "t-3", period: -3, estimate: 0.004, se: 0.011 },
@@ -16,6 +19,116 @@ const PLOT_POINTS: PlotPoint[] = [
   { label: "t0", period: 0, estimate: 0.028, se: 0.011 },
   { label: "t+1", period: 1, estimate: 0.042, se: 0.012 },
   { label: "t+2", period: 2, estimate: 0.051, se: 0.013 },
+  { label: "t+3", period: 3, estimate: 0.62, se: 0.045 },
+]
+
+const PLACEBO_PLOT_SPEC: PlotSpecV1 = {
+  schema: "kausal_plot_spec",
+  version: 1,
+  kind: "placebo_density",
+  title: "安慰剂置换检验分布（500 次）",
+  xLabel: "伪政策估计系数",
+  yLabel: "核密度",
+  actualEffect: 0.042,
+  pValue: 0.004,
+  bins: [
+    { x0: -0.03, x1: -0.02, density: 4.5, count: 22 },
+    { x0: -0.02, x1: -0.01, density: 18.0, count: 90 },
+    { x0: -0.01, x1: 0.0, density: 34.0, count: 170 },
+    { x0: 0.0, x1: 0.01, density: 32.0, count: 160 },
+    { x0: 0.01, x1: 0.02, density: 11.5, count: 58 },
+  ],
+  kde: [
+    { x: -0.035, y: 0.5 }, { x: -0.025, y: 5.2 }, { x: -0.015, y: 19.5 },
+    { x: -0.005, y: 34.8 }, { x: 0.0, y: 37.2 }, { x: 0.005, y: 33.1 },
+    { x: 0.015, y: 15.0 }, { x: 0.025, y: 3.1 }, { x: 0.035, y: 0.4 },
+  ],
+}
+
+const RDD_PLOT_SPEC: PlotSpecV1 = {
+  schema: "kausal_plot_spec",
+  version: 1,
+  kind: "rdd_binscatter",
+  title: "断点回归分箱与局部拟合",
+  xLabel: "驱动变量（居中）",
+  yLabel: "结果变量",
+  cutoff: 0,
+  bandwidth: 1.5,
+  tau: 0.34,
+  tauSe: 0.08,
+  rdBins: [
+    { x: -1.3, y: 1.02, se: 0.05, n: 42, side: "left" },
+    { x: -0.8, y: 1.08, se: 0.04, n: 51, side: "left" },
+    { x: -0.3, y: 1.13, se: 0.04, n: 48, side: "left" },
+    { x: 0.3, y: 1.49, se: 0.05, n: 46, side: "right" },
+    { x: 0.8, y: 1.56, se: 0.05, n: 50, side: "right" },
+    { x: 1.3, y: 1.62, se: 0.06, n: 44, side: "right" },
+  ],
+  fitLeft: [
+    { x: -1.5, y: 1.0, ciLow: 0.92, ciHigh: 1.08 },
+    { x: -0.75, y: 1.08, ciLow: 1.01, ciHigh: 1.15 },
+    { x: 0, y: 1.16, ciLow: 1.08, ciHigh: 1.24 },
+  ],
+  fitRight: [
+    { x: 0, y: 1.5, ciLow: 1.41, ciHigh: 1.59 },
+    { x: 0.75, y: 1.56, ciLow: 1.48, ciHigh: 1.64 },
+    { x: 1.5, y: 1.64, ciLow: 1.55, ciHigh: 1.73 },
+  ],
+}
+
+const SCM_PLOT_SPEC: PlotSpecV1 = {
+  schema: "kausal_plot_spec",
+  version: 1,
+  kind: "scm_trajectory",
+  title: "合成控制双轨迹对比",
+  xLabel: "年份",
+  yLabel: "碳排放强度",
+  treatPeriod: 2016,
+  treatedLabel: "试点城市",
+  syntheticLabel: "合成控制",
+  preRmspe: 0.014,
+  postGapMean: -0.092,
+  periods: [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019],
+  treated: [1.42, 1.44, 1.41, 1.43, 1.36, 1.31, 1.27, 1.24],
+  synthetic: [1.41, 1.45, 1.42, 1.42, 1.41, 1.4, 1.38, 1.37],
+}
+
+const GALLERY_TABLE1_ITEMS: WorkspaceTable1Item[] = [{
+  id: "delivery:d-1:table1.json",
+  source: "delivery",
+  deliveryId: "d-1",
+  deliveryTitle: "基准估计",
+  path: "table1.json",
+  modifiedAt: 1734220800000,
+  table1: {
+    schema: "kausal_table1",
+    version: 1,
+    kind: "balance",
+    title: "表 1 样本描述统计与组间均衡检验",
+    groupVar: "treat",
+    treatedLabel: "试点组",
+    controlLabel: "对照组",
+    nobs: 1200,
+    nTreated: 480,
+    nControl: 720,
+    omnibusF: 1.24,
+    omnibusP: 0.291,
+    summaryRows: [
+      { variable: "size", label: "企业规模", n: 1200, mean: 22.14, sd: 1.28, min: 19.1, p25: 21.2, p50: 22.05, p75: 23.0, max: 26.4 },
+      { variable: "roa", label: "总资产收益率", n: 1200, mean: 0.048, sd: 0.051, min: -0.18, p25: 0.02, p50: 0.044, p75: 0.075, max: 0.24 },
+    ],
+    balanceRows: [
+      { variable: "size", label: "企业规模", nTreated: 480, meanTreated: 22.19, sdTreated: 1.31, nControl: 720, meanControl: 22.11, sdControl: 1.26, diff: 0.08, se: 0.076, tStat: 1.05, pValue: 0.294, smd: 0.062 },
+      { variable: "roa", label: "总资产收益率", nTreated: 480, meanTreated: 0.05, sdTreated: 0.052, nControl: 720, meanControl: 0.047, sdControl: 0.05, diff: 0.003, se: 0.003, tStat: 1.0, pValue: 0.318, smd: 0.059 },
+    ],
+  },
+}]
+
+const GALLERY_MANUSCRIPT_SLOTS: ManuscriptSlotItem[] = [
+  { key: "main.treat.coef_stars", label: "基准回归 · 核心处理效应", value: "0.042***", group: "基准回归", mustache: "{{ks:main.treat.coef_stars}}", latex: "\\ksval{main.treat.coef_stars}" },
+  { key: "main.nobs", label: "基准回归 · 样本量", value: "1,200", group: "基准回归", mustache: "{{ks:main.nobs}}", latex: "\\ksval{main.nobs}" },
+  { key: "table1.size.mean", label: "描述统计 · 企业规模均值", value: "22.140", group: "表 1", mustache: "{{ks:table1.size.mean}}", latex: "\\ksval{table1.size.mean}" },
+  { key: "table1.size.diff_stars", label: "均衡检验 · 企业规模组间差", value: "0.080", group: "表 1", mustache: "{{ks:table1.size.diff_stars}}", latex: "\\ksval{table1.size.diff_stars}" },
 ]
 
 const MANUSCRIPT_AUDIT: ManuscriptRefreshAudit = {
@@ -136,11 +249,18 @@ export function GalleryStudio() {
     <div className="space-y-8">
       <section className="space-y-2.5">
         <h2 className="text-sm font-semibold">图表精修室</h2>
-        <PlotStudio points={PLOT_POINTS} initialTitle="事件研究动态效应" initialXLabel="相对期数" initialYLabel="估计系数" />
+        <PlotStudio points={PLOT_POINTS} initialTitle="事件研究动态效应（含离群断轴）" initialXLabel="相对期数" initialYLabel="估计系数" />
+        <PlotStudio points={[]} plotSpec={PLACEBO_PLOT_SPEC} />
+        <PlotStudio points={[]} plotSpec={RDD_PLOT_SPEC} />
+        <PlotStudio points={[]} plotSpec={SCM_PLOT_SPEC} />
+      </section>
+      <section className="space-y-2.5">
+        <h2 className="text-sm font-semibold">表 1 描述统计与均衡检验</h2>
+        <Table1Panel workspaceId="gallery" preset="ej_zh" initialItems={GALLERY_TABLE1_ITEMS} onExport={async () => ({ filename: "table1.docx" })} />
       </section>
       <section className="space-y-2.5">
         <h2 className="text-sm font-semibold">活论文草稿</h2>
-        <LiveManuscriptPanel deliveryId="d-1" packageSha256="f6e5d4c3b2a19999" initialAudit={MANUSCRIPT_AUDIT} onExport={async () => {}} onRefresh={async () => MANUSCRIPT_AUDIT} />
+        <LiveManuscriptPanel deliveryId="d-1" packageSha256="f6e5d4c3b2a19999" initialAudit={MANUSCRIPT_AUDIT} slots={GALLERY_MANUSCRIPT_SLOTS} onExport={async () => {}} onRefresh={async () => MANUSCRIPT_AUDIT} />
       </section>
       <section className="space-y-2.5">
         <h2 className="text-sm font-semibold">匿名盲审面板</h2>

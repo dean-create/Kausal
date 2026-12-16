@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Play, SlidersHorizontal, X } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { SpecCurvePoint, SpecCurveRequest, SpecCurveResult } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
 import { useStore } from "../store"
@@ -167,10 +167,32 @@ export function SpecCurvePanel({
   staticView = false,
 }: SpecCurvePanelProps) {
   const storeWsId = useStore((s) => s.workspaceId)
+  const storeThreadId = useStore((s) => s.threadId)
   const storeInputs = useStore((s) => s.files?.inputs)
   const storeSourceFiles = useStore((s) => s.files?.sourceFiles)
   const readOnly = useStore((s) => s.readOnlyDemo) || isDemoReadOnly()
   const wsId = workspaceId ?? storeWsId
+  const mountedRef = useRef(true)
+  const activeScopeRef = useRef<{ ws?: string; thread?: string }>({ ws: wsId, thread: storeThreadId })
+  activeScopeRef.current = { ws: wsId, thread: storeThreadId }
+  const runSeqRef = useRef(0)
+  const runAbortRef = useRef<AbortController | null>(null)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      runSeqRef.current++
+      runAbortRef.current?.abort()
+      runAbortRef.current = null
+    }
+  }, [])
+  useEffect(() => {
+    runSeqRef.current++
+    runAbortRef.current?.abort()
+    runAbortRef.current = null
+    setRunning(false)
+    setError("")
+  }, [wsId, storeThreadId])
   const inputList = useMemo(() => {
     if (availableInputs) return availableInputs
     const seen = new Set<string>()
@@ -288,17 +310,32 @@ export function SpecCurvePanel({
       clusterVars,
       winsorLevels: winsors,
     }
+    const reqWs = wsId
+    const reqThread = storeThreadId
+    const reqSeq = ++runSeqRef.current
+    runAbortRef.current?.abort()
+    const controller = new AbortController()
+    runAbortRef.current = controller
+    const isStillCurrent = () =>
+      mountedRef.current
+      && activeScopeRef.current.ws === reqWs
+      && activeScopeRef.current.thread === reqThread
+      && runSeqRef.current === reqSeq
+      && !controller.signal.aborted
     setRunning(true)
     setError("")
     try {
-      const res = await api.runSpecCurve(wsId, body)
+      const res = await api.runSpecCurve(wsId, body, controller.signal)
+      if (!isStillCurrent()) return
       setResult(res)
       setActiveId(null)
       setConfigOpen(false)
     } catch (e: unknown) {
+      if (!isStillCurrent()) return
       setError(e instanceof Error ? e.message : String(e))
     } finally {
-      setRunning(false)
+      if (runAbortRef.current === controller) runAbortRef.current = null
+      if (isStillCurrent()) setRunning(false)
     }
   }
 

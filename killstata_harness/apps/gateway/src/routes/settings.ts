@@ -280,7 +280,7 @@ export async function handleSettingsRoutes(req: Request, url: URL, ctx: RouteCon
       saveApiKey(provider, apiKey)
       if (wasUnconfigured && apiKey.trim()) {
         const prov = resolveProviderById(provider)
-        const firstModel = prov?.defaultModel || prov?.models?.[0]
+        const firstModel = prov?.defaultModel?.trim()
         if (prov && firstModel) {
           try { saveSettings({ provider: prov.id, model: firstModel }) } catch {}
         }

@@ -15,8 +15,8 @@ description: "Python（pyfixest / statspai）与本机 R 跨栈对账规范：fi
 | 交错 DID（BJS） | `didimputation::did_imputation(df, yname="y", gname="g", tname="year", idname="id", cluster_var="id")` | `sp.did_imputation(df, y="y", group="id", time="year", first_treat="g", cluster="id")` | 核对未处理组观测数、静态与事件期权重对齐 |
 | 断点回归（RDD） | `rdrobust::rdrobust(y, x, c=0, p=1, kernel="triangular")` | `rdrobust.rdrobust(y, x, c=0, p=1, kernel="triangular")` 或 `sp.rdrobust(...)` | 核对主/偏差带宽 `h`/`b`、有效左右样本量与常规/稳健偏差校正 SE |
 | 因果森林 / 异质性处理效应 | `grf::causal_forest(X, Y, W, num.trees=2000, seed=42)` + `average_treatment_effect(...)` | `sp.causal_forest(...)` 或 `econml` 对应接口 | 固定随机种子并比较 ATE/CATE 分布与置信区间（树算法实现差异允许抽样波动） |
-| 合成双重差分 | `synthdid::synthdid_estimate(setup$Y, setup$N0, setup$T0)` + `vcov(..., method="placebo")` | `sp.synthdid(...)` | 核对单位权重 $\omega$、时间权重 $\lambda$、优化容差与 placebo/bootstrap SE 口径 |
-| 结构方程模型（SEM） | `lavaan::sem(model, data=df, estimator="MLR")` | `sp.sem(...)` 或 `semopy` 对应接口 | 核对估计器（ML/MLR/WLSMV）、缺失处理（listwise vs FIML）与潜变量尺度约束 |
+| 合成双重差分 | `synthdid::synthdid_estimate(setup$Y, setup$N0, setup$T0)` + `vcov(..., method="placebo")` | `sp.sdid(...)`（或 `sp.synthdid_estimate(...)`） | 核对单位权重 $\omega$、时间权重 $\lambda$、优化容差与 placebo/bootstrap SE 口径 |
+| 结构方程模型（SEM） | `lavaan::sem(model, data=df, estimator="MLR")` | 无内置等价实现（注意 `sp.sem` 为空间误差模型，非结构方程 SEM）；可经 `research_packages` 安装 `semopy` 或使用本机 R `lavaan::sem` | 核对估计器（ML/MLR/WLSMV）、缺失处理（listwise vs FIML）与潜变量尺度约束 |
 
 ## 2. 跨栈对账核查清单
 

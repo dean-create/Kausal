@@ -1,21 +1,23 @@
 // 画布内高阶研究工作流按需挂载壳：默认零噪音折叠/收起，全部组件懒加载避免膨胀首屏。
 import { FileCode2, FileSearch, FileText, GitCompareArrows, PackagePlus, Scale } from "lucide-react"
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { LazyBoundary, retryableLazy } from "./ErrorBoundary"
 import type { Delivery, FileEntry, SavedResult } from "../../../../packages/contract/src"
 import { api } from "../api"
 import { getCachedWorkspaceColumns, recordWorkspaceProfileColumns } from "../data-profile"
 import { studioApi } from "../lib/studio-api"
+import { listManuscriptSlots } from "../lib/table1-api"
 import { clearPendingRefereeDelivery, closeDrawer, fail, openThread, refreshThreads, setDraft, useStore } from "../store"
 import type { DeliveryDiffData } from "./DeliveryDiffModal"
 import type { RefereeCandidate, RefereeReviewRecord } from "./RefereePanel"
 import type { StataPythonResultOption } from "./StataMigratePanel"
 
-const LiveManuscriptPanel = lazy(() => import("./LiveManuscriptPanel").then((m) => ({ default: m.LiveManuscriptPanel })))
-const RefereePanel = lazy(() => import("./RefereePanel").then((m) => ({ default: m.RefereePanel })))
-const DeliveryDiffModal = lazy(() => import("./DeliveryDiffModal").then((m) => ({ default: m.DeliveryDiffModal })))
-const StataMigratePanel = lazy(() => import("./StataMigratePanel").then((m) => ({ default: m.StataMigratePanel })))
-const PdfReplicationPanel = lazy(() => import("./PdfReplicationPanel").then((m) => ({ default: m.PdfReplicationPanel })))
-const RecipeCapsuleModal = lazy(() => import("./RecipeCapsuleModal").then((m) => ({ default: m.RecipeCapsuleModal })))
+const LiveManuscriptPanel = retryableLazy(() => import("./LiveManuscriptPanel").then((m) => ({ default: m.LiveManuscriptPanel })))
+const RefereePanel = retryableLazy(() => import("./RefereePanel").then((m) => ({ default: m.RefereePanel })))
+const DeliveryDiffModal = retryableLazy(() => import("./DeliveryDiffModal").then((m) => ({ default: m.DeliveryDiffModal })))
+const StataMigratePanel = retryableLazy(() => import("./StataMigratePanel").then((m) => ({ default: m.StataMigratePanel })))
+const PdfReplicationPanel = retryableLazy(() => import("./PdfReplicationPanel").then((m) => ({ default: m.PdfReplicationPanel })))
+const RecipeCapsuleModal = retryableLazy(() => import("./RecipeCapsuleModal").then((m) => ({ default: m.RecipeCapsuleModal })))
 
 const pillBtn = "inline-flex items-center gap-1 rounded-md border border-line bg-sunk/60 px-2 py-1 text-[11px] font-medium text-soft transition-colors hover:bg-hover hover:text-ink"
 const activePillBtn = "inline-flex items-center gap-1 rounded-md border border-accent/35 bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent"
@@ -92,20 +94,21 @@ export function DeliveryStudioExtras({
       </div>
       {active === "manuscript" ? (
         <div className="mt-2">
-          <Suspense fallback={<p className="text-xs text-mute">正在加载…</p>}>
+          <LazyBoundary label="活论文草稿" compact fallback={<p className="text-xs text-mute">正在加载…</p>}>
             <LiveManuscriptPanel
               deliveryId={delivery.id}
               defaultOpen
               onExport={(fmt) => studioApi.exportManuscript(ws, delivery.id, fmt, delivery.title)}
               onRefresh={(file, fmt) => studioApi.refreshManuscript(ws, delivery.id, file, fmt)}
+              onLoadSlots={() => listManuscriptSlots(ws, delivery.id)}
             />
-          </Suspense>
+          </LazyBoundary>
         </div>
       ) : null}
       {active === "referee" ? (
         <div className="mt-2 space-y-1.5">
           {refError ? <p role="alert" className="text-xs text-danger">{refError}</p> : null}
-          <Suspense fallback={<p className="text-xs text-mute">正在加载…</p>}>
+          <LazyBoundary label="模拟审稿" compact fallback={<p className="text-xs text-mute">正在加载…</p>}>
             <RefereePanel
               deliveryId={delivery.id}
               candidates={candidates}
@@ -120,11 +123,11 @@ export function DeliveryStudioExtras({
               onExportResponse={(reviewId, followupIds) => studioApi.exportRefereeResponse(ws, reviewId, followupIds)}
               onClose={() => setActive("none")}
             />
-          </Suspense>
+          </LazyBoundary>
         </div>
       ) : null}
       {recipeExportOpen ? (
-        <Suspense fallback={null}>
+        <LazyBoundary label="配方窗口" compact fallback={null}>
           <RecipeCapsuleModal
             open={recipeExportOpen}
             mode="export"
@@ -138,7 +141,7 @@ export function DeliveryStudioExtras({
             onFillPrompt={fillPrompt}
             onClose={() => setRecipeExportOpen(false)}
           />
-        </Suspense>
+        </LazyBoundary>
       ) : null}
     </div>
   )
@@ -184,7 +187,7 @@ export function DeliveryDiffTrigger({ ws, deliveries, currentThreadId }: { ws: s
         <GitCompareArrows size={11.5} aria-hidden /><span>对比版本</span>
       </button>
       {open ? (
-        <Suspense fallback={null}>
+        <LazyBoundary label="版本对比" compact fallback={null}>
           <DeliveryDiffModal
             open={open}
             options={options}
@@ -196,7 +199,7 @@ export function DeliveryDiffTrigger({ ws, deliveries, currentThreadId }: { ws: s
             error={error}
             onClose={() => setOpen(false)}
           />
-        </Suspense>
+        </LazyBoundary>
       ) : null}
     </>
   )
@@ -328,7 +331,7 @@ export function DataStudioTools({
     <>
       {tool === "stata" ? (
         <div className="mt-2">
-          <Suspense fallback={<p className="text-xs text-mute">正在加载…</p>}>
+          <LazyBoundary label="Stata 迁移" compact fallback={<p className="text-xs text-mute">正在加载…</p>}>
             <div className="space-y-1.5">
               {hasSourceDir ? (
                 <div className="flex items-center gap-1.5 text-[11px] text-mute">
@@ -347,12 +350,12 @@ export function DataStudioTools({
                 onClose={() => setTool("none")}
               />
             </div>
-          </Suspense>
+          </LazyBoundary>
         </div>
       ) : null}
       {tool === "pdf" ? (
         <div className="mt-2">
-          <Suspense fallback={<p className="text-xs text-mute">正在加载…</p>}>
+          <LazyBoundary label="论文表对照" compact fallback={<p className="text-xs text-mute">正在加载…</p>}>
             <PdfReplicationPanel
               pdfFiles={pdfFiles}
               deliveries={deliveryOpts}
@@ -365,11 +368,11 @@ export function DataStudioTools({
               onForkDelivery={handleForkDelivery}
               onClose={() => setTool("none")}
             />
-          </Suspense>
+          </LazyBoundary>
         </div>
       ) : null}
       {recipeImportOpen ? (
-        <Suspense fallback={null}>
+        <LazyBoundary label="配方窗口" compact fallback={null}>
           <RecipeCapsuleModal
             open={recipeImportOpen}
             mode="import"
@@ -378,7 +381,7 @@ export function DataStudioTools({
             onFillPrompt={fillPrompt}
             onClose={() => setRecipeImportOpen(false)}
           />
-        </Suspense>
+        </LazyBoundary>
       ) : null}
     </>
   )

@@ -326,6 +326,7 @@ def fit_did2s_preserving_singletons(
         G=cluster_count,
         cluster=cluster,
     )
+    second_fit.get_inference()
     second_fit.model = _dc_replace(second_fit.model, method="did2s")
     return second_fit
 

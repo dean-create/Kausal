@@ -32,7 +32,7 @@ def _assert_rel(actual: float, expected: float, rel_tol: float, label: str) -> N
 def test_statspai_pinned_version_and_overrides_fragment() -> None:
     import statspai as sp
 
-    assert sp.__version__ == "1.50.1"
+    assert sp.__version__ == "1.54.0"
     reg = set(sp.list_functions())
     frag = _load_json("overrides.json")
     methods = frag["methods"]

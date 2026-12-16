@@ -39,7 +39,7 @@ save_ar_f_result(ar, "ar_f_result.json")
 - **适用条件**：核心解释变量内生，且有至少一个工具变量。
 - **识别假设**：工具变量与内生变量相关（相关性）；只通过内生变量影响结果（排他性）；多个工具变量时可做过度识别检验，但它检验不了排他性本身。
 - **必做诊断**：`first_stage_f`（第一阶段相关性检验，报告稳健 Wald/有效 F，不盲套 F>10）。建议：`weak_iv_robust_inference`（Anderson–Rubin 置信集或 tF 调整）、`overid_test`。
-- **推荐库与函数**：引擎高层 SDK `fit_iv_2sls(..., cross_check=True)` + `.save(...)`（内置 `estimand="LATE"`、第一阶段统计量、DWH 内生性检验、过度识别检验与 `ar_f_confidence_set`）。**Montiel Olea–Pflueger 异方差有效 F 与多工具/聚类 AR 置信集当前没有现成实现**，需要时先告诉用户；手写必须声明并附验证文件。
+- **推荐库与函数**：引擎高层 SDK `fit_iv_2sls(..., cross_check=True)` + `.save(...)`（内置 `estimand="LATE"`、第一阶段统计量、DWH 内生性检验、过度识别检验与 `ar_f_confidence_set`）；**异方差/聚类有效 F 与多工具弱工具稳健推断**：内置 `statspai` 已原生提供 Montiel Olea–Pflueger (2013) 稳健有效 F 检验 `sp.effective_f_test(df, endog=..., instruments=[...], exog=[...], vcov="HC1", cluster=...)` 与统一弱工具稳健推断面板 `sp.weakrobust(df, y=..., endog=..., instruments=[...], exog=[...], vcov="HC1", cluster=...)`（含 Anderson–Rubin / CLR / K 检验与聚类支持），无需手写。
 - **参考结果（card1995 数据，lwage 对 educ，内生变量 educ，工具变量 nearc4，控制 exper、expersq、black、south、smsa，稳健标准误）**：educ 系数 0.132289（稳健标准误 0.048521），观测数 3010，第一阶段稳健统计量 17.55414（chi2(1)）。与独立 statsmodels 参照一致（`test_benchmark_oracles.py::test_iv_diagnostics_match_independent_statsmodels_oracle`）。
 - **出处**：Andrews–Stock–Sun 2019（Annual Review of Economics）；Lee–McCrary–Moreira–Porter 2022（AER）：用 F>10 作筛选会扭曲推断，应使用 tF 调整或 Anderson–Rubin 置信集。
 - **StatsPAI 已准入扩展**：二元因变量含连续内生变量时用 `sp.ivprobit(data, y, x, endog=..., instruments=..., method="mle"|"twostep")`（注意 MLE 与 Newey 两步法存在 $1/\sqrt{1-\rho^2}$ 尺度差，必报一阶段强度与外生性 Wald 检验），详见 `research_inspect methods`。

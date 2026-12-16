@@ -5,15 +5,20 @@
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Sequence
 import csv
 from dataclasses import asdict, is_dataclass
+import functools
 import importlib.metadata as md
 import json
 import math
 import os
 import re
+import site
 import sys
+import sysconfig
+import types
 from pathlib import Path
 from typing import Any
 
@@ -24,14 +29,97 @@ __all__ = ["save_result", "save_structured_result", "load_result"]
 SCHEMA_VERSION = 2
 _VERSION_RE = re.compile(r"^(0|[1-9]\d*)(?:\.(0|[1-9]\d*))*$")
 _FORGED_CREDIBILITY_KEYS = frozenset({
-    "credibilityTier",
-    "credibilityLabel",
-    "credibilityDetails",
-    "verification",
-    "verificationSummary",
-    "oracleId",
-    "provenance_verified",
+    "credibilityTier", "credibilityLabel", "credibilityDetails",
+    "verification", "verificationSummary", "oracleId", "provenance_verified",
 })
+_STATSPAI_PROVENANCE_META: dict[str, dict[str, Any]] = {}
+_OPTIONAL_SITE_PKGS = frozenset({"arch", "lifelines", "doubleml", "spreg"})
+
+
+@functools.lru_cache(maxsize=4)
+def _trusted_site_roots() -> tuple[Path, ...]:
+    sp_paths = sysconfig.get_paths()
+    raws: list[Any] = [*site.getsitepackages(), *(sp_paths.get(k) for k in ("purelib", "platlib", "stdlib", "platstdlib"))]
+    try:
+        raws.append(site.getusersitepackages())
+    except Exception:
+        pass
+    return tuple(dict.fromkeys(Path(p).resolve() for p in raws if isinstance(p, str) and p and os.path.exists(p)))
+
+
+@functools.lru_cache(maxsize=128)
+def _module_ast_defs(mod_file: str) -> tuple[frozenset[str], frozenset[str]]:
+    try:
+        tree = ast.parse(Path(mod_file).read_text(encoding="utf-8", errors="ignore"))
+    except (OSError, SyntaxError):
+        return frozenset(), frozenset()
+    names: set[str] = set()
+    cls_m: set[str] = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ClassDef):
+            names.add(n.name)
+            if any(isinstance(b, (ast.FunctionDef, ast.AsyncFunctionDef)) for b in n.body):
+                cls_m.add(n.name)
+    return frozenset(names), frozenset(cls_m)
+
+
+def _is_genuine_library_class(cls: type, pkg: str) -> bool:
+    """核验模型类真实归属于已安装第三方库，彻底封堵 __module__ 伪造与模块猴补丁。"""
+    mod_name, qual = getattr(cls, "__module__", None), getattr(cls, "__qualname__", None)
+    if not (isinstance(mod_name, str) and isinstance(qual, str) and qual and "<locals>" not in qual):
+        return False
+    if mod_name != pkg and not mod_name.startswith(pkg + "."):
+        return False
+    pkg_mod, mod = sys.modules.get(pkg), sys.modules.get(mod_name)
+    mod_file = getattr(mod, "__file__", None) if isinstance(mod, types.ModuleType) else None
+    if not isinstance(pkg_mod, types.ModuleType) or not isinstance(mod_file, str) or not mod_file:
+        return False
+    try:
+        mod_path = Path(mod_file).resolve()
+        raw_roots = list(getattr(pkg_mod, "__path__", None) or []) or (
+            [str(Path(pkg_mod.__file__).parent)] if isinstance(getattr(pkg_mod, "__file__", None), str) else []
+        )
+        pkg_roots = [Path(r).resolve() for r in raw_roots if isinstance(r, str) and r]
+    except OSError:
+        return False
+    if not mod_path.is_file() or not pkg_roots or not any(mod_path.is_relative_to(pr) for pr in pkg_roots):
+        return False
+    trusted = _trusted_site_roots()
+    if not any(mod_path.is_relative_to(tr) for tr in trusted):
+        if pkg not in _OPTIONAL_SITE_PKGS or mod_path.is_relative_to(Path.cwd().resolve()):
+            return False
+        if not any(mod_path.is_relative_to(pr) and pr.parent.name == "pydeps" and any(pr.parent.glob("*.dist-info")) for pr in pkg_roots):
+            return False
+    cur: Any = mod
+    for part in qual.split("."):
+        cur = getattr(cur, part, None)
+        if cur is None:
+            return False
+    if cur is not cls:
+        return False
+    allowed = (*trusted, *pkg_roots)
+    has_trusted_fn = False
+    for val in cls.__dict__.values():
+        fns = (
+            [val] if isinstance(val, types.FunctionType) else
+            [val.__func__] if isinstance(val, (classmethod, staticmethod)) and isinstance(val.__func__, types.FunctionType) else
+            [f for f in (val.fget, val.fset, val.fdel) if isinstance(f, types.FunctionType)] if isinstance(val, property) else []
+        )
+        for fn in fns:
+            cf = fn.__code__.co_filename
+            if isinstance(cf, str) and cf and not cf.startswith("<"):
+                try:
+                    if not any(Path(cf).resolve().is_relative_to(r) for r in allowed):
+                        return False
+                except OSError:
+                    return False
+                has_trusted_fn = True
+    if mod_path.suffix == ".py":
+        top = qual.split(".")[0]
+        defs, cls_m = _module_ast_defs(str(mod_path))
+        if top not in defs or (top in cls_m and not has_trusted_fn):
+            return False
+    return True
 
 
 def _version_at_least(value: Any, minimum: tuple[int, ...]) -> bool:
@@ -271,12 +359,24 @@ def _add_v2_fields(model: Any, rec: dict) -> None:
         else:
             binding = None
     rec["inference"] = _inference_metadata(model, rec)
-    evidence = {"": {"source": "unknown", "reason": "独立结果声明，未绑定受管执行；不认证对象未改或研究结论。"}}
+    is_manual = rec.get("library") in ("manual_dict", "manual_dataframe", "unverified_custom")
+    base_src = "caller_declared" if is_manual else "library_extracted"
+    evidence = {
+        "": {
+            "source": "caller_declared" if is_manual else "unknown",
+            "reason": (
+                "对象未通过已安装第三方统计库类身份核验，降级为调用方声明，不认证为成熟库提取。"
+                if rec.get("library") == "unverified_custom" else
+                "由原始 DataFrame/字典传入，未携带统计库结果对象身份，不认证为成熟库提取。"
+                if is_manual else "独立结果声明，未绑定受管执行；不认证对象未改或研究结论。"
+            ),
+        }
+    }
     def declare(path, source, reason=None):
         evidence[path] = {"source": source, "reason": reason}
     for name in ("library", "library_version", "model_class", "spec", "dependent", "coefficients", "vcov",
                  "nobs", "df", "r2", "r2_within", "environment"):
-        declare(_key("", name), "library_extracted")
+        declare(_key("", name), base_src)
     declare("/identity", "unknown", "仅拟合时声明的输入引用，未独立核对来源；未绑定受管执行、规格或代码。" if binding is not None
             else "未提供受管执行、规格、输入或代码绑定，忽略模型自填身份属性。")
     declare("/analysis_sample", "unknown", reason)
@@ -290,11 +390,11 @@ def _add_v2_fields(model: Any, rec: dict) -> None:
                     declare(_key(path, i), "caller_declared", declared_reason)
         for i in range(len(rec["identity"]["inputs"])):
             declare(_key(_key("/identity/inputs", i), "source_ref"), "caller_declared", declared_reason)
-    declare("/analysis_sample/count", "library_extracted" if count is not None else "unknown", None if count is not None else reason)
+    declare("/analysis_sample/count", base_src if count is not None else "unknown", None if count is not None else reason)
     declare("/label", "caller_declared", "调用方提供的展示标签，不授予来源认证。")
     declare("/sample", "unknown", "仅旧库标签与调用方data索引比较，不能证明源行对应。")
     for name in ("nobs", "used_rows", "index"):
-        declare(_key("/sample", name), "library_extracted", "库内旧行标签/计数，不认证源行。")
+        declare(_key("/sample", name), base_src, "调用方传入的样本计数/索引，不认证源行。" if is_manual else "库内旧行标签/计数，不认证源行。")
     declare("/sample/mask", "caller_declared", "仅依据调用方data索引计算，不能证明同索引内容相同。")
     if rec["library"] == "statsmodels":
         declare("/fixed_effects", "unknown", "OLS对象不保存研究FE角色，不从公式或哑变量标签猜测。")
@@ -310,7 +410,7 @@ def _add_v2_fields(model: Any, rec: dict) -> None:
             for path in ("/coefficients/names", "/vcov/names"):
                 declare(path, "unknown", "库未保留可对齐的原标签，当前名称是匿名占位。")
     else:
-        declare("/fixed_effects", "library_extracted", "当前对象保存的标签，可能含库生成名，不认证原始输入列。")
+        declare("/fixed_effects", base_src, "当前对象保存的标签，可能含库生成名，不认证原始输入列。")
         if rec["library"] == "linearmodels":
             labels = list(getattr(getattr(model.model.dependent, "index", None), "names", []))
             other = getattr(getattr(model.model, "_other_effect_cats", None), "dataframe", None)
@@ -320,17 +420,17 @@ def _add_v2_fields(model: Any, rec: dict) -> None:
                     declare(_key("/fixed_effects", i), "unknown", "原FE标签未保留，当前是匿名角色占位。")
     clusters = rec["clusters"]
     if clusters["note"] == "非聚类标准误":
-        declare("/clusters", "library_extracted", "当前库协方差不是聚类类型。")
+        declare("/clusters", base_src, "当前库协方差不是聚类类型。")
     else:
         declare("/clusters", "unknown", clusters["note"] or "聚类原名/分组来源仍需独立核对。")
         raw_cv = getattr(getattr(getattr(model, "variance_covariance", None), "spec", None), "clustervar", None) if rec["library"] == "pyfixest" else None
         has_named_vars = rec["library"] == "pyfixest" and bool(
             ([raw_cv.strip()] if raw_cv.strip() else []) if isinstance(raw_cv, str) else list(raw_cv or [])
         )
-        declare("/clusters/variables", "library_extracted" if has_named_vars else "unknown",
+        declare("/clusters/variables", "library_extracted" if has_named_vars else ("caller_declared" if is_manual else "unknown"),
                 None if has_named_vars else "未认证原聚类变量名，当前名称仅为匿名维度。")
         for name, value in clusters["counts"].items():
-            declare(_key("/clusters/counts", name), "library_extracted" if value is not None else "unknown",
+            declare(_key("/clusters/counts", name), base_src if value is not None else "unknown",
                     None if value is not None else "实际分组信息不足，不能借caller参数补组数。")
     inference = rec["inference"]
     declare("/inference", "unknown", "该类/方法/版本或推断配置未在当前OLS/FE白名单内，不能猜测。")
@@ -993,30 +1093,16 @@ def _extract_statspai_fallback_coefs(
                 p_items = []
             valid_items = [(pos, orig_k, k, v) for pos, (orig_k, k, v) in enumerate(p_items) if k.strip() and v is not None]
             if valid_items:
-                raw_se = getattr(r, "std_errors", None)
-                if raw_se is None:
-                    raw_se = getattr(r, "bse", None)
-                if raw_se is None:
-                    raw_se = getattr(r, "se", None)
-                raw_pv = getattr(r, "pvalues", None)
-                if raw_pv is None:
-                    raw_pv = getattr(r, "p_values", None)
+                raw_se = next((v for a in ("std_errors", "bse", "se") if (v := getattr(r, a, None)) is not None), None)
+                raw_pv = next((v for a in ("pvalues", "p_values") if (v := getattr(r, a, None)) is not None), None)
 
                 def _lookup_metric(obj: Any, orig_key: Any, key: str, idx_pos: int) -> float | None:
                     if obj is None or callable(obj):
                         return None
                     if isinstance(obj, pd.Series):
-                        if orig_key in obj.index:
-                            return _num(obj.loc[orig_key])
-                        if key in obj.index:
-                            return _num(obj.loc[key])
-                        return None
+                        return _num(obj.loc[orig_key]) if orig_key in obj.index else (_num(obj.loc[key]) if key in obj.index else None)
                     if isinstance(obj, dict):
-                        if orig_key in obj:
-                            return _num(obj[orig_key])
-                        if key in obj:
-                            return _num(obj[key])
-                        return None
+                        return _num(obj[orig_key]) if orig_key in obj else (_num(obj[key]) if key in obj else None)
                     if isinstance(obj, np.ndarray) and obj.ndim == 1 and idx_pos < obj.shape[0]:
                         return _num(obj[idx_pos])
                     if isinstance(obj, (list, tuple)) and idx_pos < len(obj):
@@ -1027,14 +1113,10 @@ def _extract_statspai_fallback_coefs(
                 for orig_pos, orig_k, k, v in valid_items:
                     se_v = _lookup_metric(raw_se, orig_k, k, orig_pos)
                     p_v = _lookup_metric(raw_pv, orig_k, k, orig_pos)
-                    t_v = v / se_v if (se_v is not None and se_v > 0) else None
-                    g_names.append(k)
-                    g_est.append(v)
-                    g_se.append(se_v)
-                    g_t.append(t_v)
-                    g_p.append(p_v)
-                    g_lo.append(v - 1.96 * se_v if (se_v is not None and se_v > 0) else None)
-                    g_hi.append(v + 1.96 * se_v if (se_v is not None and se_v > 0) else None)
+                    pos_se = se_v is not None and se_v > 0
+                    g_names.append(k); g_est.append(v); g_se.append(se_v)
+                    g_t.append(v / se_v if pos_se else None); g_p.append(p_v)
+                    g_lo.append(v - 1.96 * se_v if pos_se else None); g_hi.append(v + 1.96 * se_v if pos_se else None)
                 return g_names, g_est, g_se, g_t, g_p, g_lo, g_hi
         except Exception:
             pass
@@ -1122,7 +1204,7 @@ def _extract_statspai_key_stats(r: Any, info: dict[str, Any]) -> list[dict[str, 
     return out
 
 
-def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
+def _from_statspai(r: Any, data: Any, cluster: Any, *, genuine: bool = True) -> tuple[dict, Any]:
     tidy_df = None
     tidy_fn = getattr(r, "tidy", None)
     if callable(tidy_fn):
@@ -1136,8 +1218,7 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
     if callable(to_dict_fn):
         try:
             raw_td = to_dict_fn()
-            if isinstance(raw_td, dict):
-                to_dict_val = raw_td
+            to_dict_val = raw_td if isinstance(raw_td, dict) else None
         except Exception:
             to_dict_val = None
     elif isinstance(r, dict):
@@ -1186,37 +1267,26 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
     if vcov_mat is None:
         vcov_mat = [[(se_list[i] ** 2 if i == j and se_list[i] is not None else None) for j in range(k)] for i in range(k)]
 
-    model_info = getattr(r, "model_info", None)
+    model_info, data_info = getattr(r, "model_info", None), getattr(r, "data_info", None)
     info = model_info if isinstance(model_info, dict) else {}
-    data_info = getattr(r, "data_info", None)
     dinfo = data_info if isinstance(data_info, dict) else {}
-    nobs = _safe_count(getattr(r, "n_obs", None))
-    if nobs is None:
-        nobs = _safe_count(getattr(r, "nobs", None))
-    if nobs is None:
-        n_direct = _safe_count(getattr(r, "n", None))
-        if n_direct is not None and n_direct > 0:
-            nobs = n_direct
-    if nobs is None:
-        nobs = _safe_count(dinfo.get("nobs", info.get("n_obs", info.get("nobs", info.get("n")))))
-    if nobs is None:
-        nobs = _safe_count(getattr(r, "n_total_on_support", None))
-    if nobs is None:
-        n_tr = _safe_count(getattr(r, "n_treated", None))
-        n_co = _safe_count(getattr(r, "n_control", None))
-        if n_tr is not None and n_co is not None:
-            nobs = n_tr + n_co
-    if nobs is None and isinstance(to_dict_val, dict):
-        nobs = _safe_count(to_dict_val.get("n_obs", to_dict_val.get("nobs", to_dict_val.get("n"))))
-        if nobs is None:
-            td_inputs = to_dict_val.get("inputs")
-            if isinstance(td_inputs, dict):
-                nobs = _safe_count(td_inputs.get("n"))
-    if nobs is None:
-        sp_n = _safe_count(getattr(r, "N", None))
-        sp_t = _safe_count(getattr(r, "T", None))
-        if sp_n is not None and sp_t is not None and sp_n > 0 and sp_t > 0:
-            nobs = sp_n * sp_t
+    n_direct = _safe_count(getattr(r, "n", None))
+    n_tr, n_co = _safe_count(getattr(r, "n_treated", None)), _safe_count(getattr(r, "n_control", None))
+    sp_n, sp_t = _safe_count(getattr(r, "N", None)), _safe_count(getattr(r, "T", None))
+    td_inputs = to_dict_val.get("inputs") if isinstance(to_dict_val, dict) else None
+    nobs = next(
+        (v for v in (
+            _safe_count(getattr(r, "n_obs", None)), _safe_count(getattr(r, "nobs", None)),
+            n_direct if n_direct and n_direct > 0 else None,
+            _safe_count(dinfo.get("nobs", info.get("n_obs", info.get("nobs", info.get("n"))))),
+            _safe_count(getattr(r, "n_total_on_support", None)),
+            (n_tr + n_co) if (n_tr is not None and n_co is not None) else None,
+            _safe_count(to_dict_val.get("n_obs", to_dict_val.get("nobs", to_dict_val.get("n")))) if isinstance(to_dict_val, dict) else None,
+            _safe_count(td_inputs.get("n")) if isinstance(td_inputs, dict) else None,
+            (sp_n * sp_t) if (sp_n and sp_t and sp_n > 0 and sp_t > 0) else None,
+        ) if v is not None),
+        None,
+    )
     if nobs is None:
         for resid_attr in ("resid", "residuals"):
             resid_obj = getattr(r, resid_attr, None)
@@ -1236,32 +1306,31 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
 
     spec = _first_str(getattr(r, "method", None), info.get("formula"), info.get("model_type")) or type(r).__name__
     call_rec = getattr(r, "_statspai_call", None)
-    call_kwargs = getattr(call_rec, "kwargs", None)
-    call_args = getattr(call_rec, "args", None)
-    call_fn = _first_str(getattr(call_rec, "function", None))
+    call_kwargs, call_args = getattr(call_rec, "kwargs", None), getattr(call_rec, "args", None)
+    prov = getattr(r, "_provenance", None)
+    prov_params = getattr(prov, "params", None) if prov is not None else None
+    prov_fn = _first_str(getattr(prov, "function", None))
+    call_fn = _first_str(getattr(call_rec, "function", None)) or (prov_fn.rsplit(".", 1)[-1] if prov_fn else None)
+    prov_run_id = _first_str(getattr(prov, "run_id", None))
+    upstream_run_id = _first_str(prov_params.get("upstream_run_id")) if isinstance(prov_params, dict) else None
+    upstream_meta = _STATSPAI_PROVENANCE_META.get(upstream_run_id, {}) if (genuine and upstream_run_id) else {}
     call_dep = None
-    if isinstance(call_kwargs, dict):
-        for kname in ("y", "yname", "outcome", "depvar"):
-            v = call_kwargs.get(kname)
-            if isinstance(v, str) and v.strip():
-                call_dep = v.strip()
-                break
-    if call_dep is None and call_fn and isinstance(call_args, (list, tuple)) and call_args:
+    for src_d in (call_kwargs, prov_params):
+        if call_dep is None and isinstance(src_d, dict):
+            call_dep = _first_str(*(src_d.get(kname) for kname in ("y", "yname", "outcome", "depvar")))
+    if call_dep is None and isinstance(call_args, (list, tuple)) and call_args:
+        a0_prov = getattr(getattr(call_args[0], "_provenance", None), "params", None)
+        if isinstance(a0_prov, dict):
+            call_dep = _first_str(*(a0_prov.get(kname) for kname in ("y", "yname", "outcome", "depvar")))
+    if call_dep is None and genuine and call_fn and isinstance(call_args, (list, tuple)) and call_args:
         try:
             import inspect
             import statspai as _sp
 
             target_fn = getattr(_sp, call_fn, None)
             if callable(target_fn):
-                bound = inspect.signature(target_fn).bind_partial(
-                    *call_args,
-                    **(call_kwargs if isinstance(call_kwargs, dict) else {}),
-                )
-                for kname in ("y", "yname", "outcome", "depvar"):
-                    v = bound.arguments.get(kname)
-                    if isinstance(v, str) and v.strip():
-                        call_dep = v.strip()
-                        break
+                bound = inspect.signature(target_fn).bind_partial(*call_args, **(call_kwargs if isinstance(call_kwargs, dict) else {}))
+                call_dep = _first_str(*(bound.arguments.get(kname) for kname in ("y", "yname", "outcome", "depvar")))
         except Exception:
             pass
     formula_raw = info.get("formula")
@@ -1270,32 +1339,63 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
     formula_lhs = formula_raw.split("~", 1)[0].strip() if isinstance(formula_raw, str) and "~" in formula_raw else None
     td_y = _first_str(to_dict_val.get("y"), to_dict_val.get("outcome")) if isinstance(to_dict_val, dict) else None
     dependent = _first_str(
-        getattr(r, "dependent", None),
-        getattr(r, "outcome", None),
-        getattr(r, "dep_var", None),
-        dinfo.get("dependent_var"),
-        call_dep,
-        info.get("dependent"),
-        info.get("y"),
-        td_y,
-        formula_lhs,
+        getattr(r, "dependent", None), getattr(r, "outcome", None), getattr(r, "dep_var", None),
+        dinfo.get("dependent_var"), call_dep, upstream_meta.get("dependent"),
+        info.get("dependent"), info.get("y"), info.get("yname"), td_y, formula_lhs,
     )
 
-    vcov_type = _first_str(getattr(r, "se_type", None), info.get("vcov_type"), info.get("vce"), info.get("robust"))
+    conv_dict = info.get("conventions") if isinstance(info.get("conventions"), dict) else {}
+    vcov_type = _first_str(
+        getattr(r, "se_type", None), info.get("se_type"), info.get("vcov_type"), info.get("vce"),
+        info.get("robust"), info.get("se_method"), conv_dict.get("se_method"),
+    )
+    if info.get("bstrap") is True:
+        vcov_type = "multiplier_bootstrap"
+    elif vcov_type is None and info.get("vcov_source") == "influence_functions":
+        vcov_type = "influence_function"
 
     df_map: dict[str, Any] = {"k": k}
     df_resid = _num(getattr(r, "df_resid", dinfo.get("df_resid", info.get("df_resid"))))
     if df_resid is not None:
         df_map["resid"] = df_resid
 
+    raw_cvars = info.get("clustervars") or (prov_params.get("clustervars") if isinstance(prov_params, dict) else None)
+    cvar_first = raw_cvars[0] if isinstance(raw_cvars, (list, tuple)) and raw_cvars else (raw_cvars if isinstance(raw_cvars, str) else None)
+    se_cl_m = re.search(r"cluster[-_\s]*robust\s+on\s+([A-Za-z0-9_.\-\u4e00-\u9fff]+)", str(info.get("se_type") or ""), re.I)
+    explicit_cname = _first_str(
+        info.get("cluster"), info.get("clustervar"), cvar_first,
+        prov_params.get("cluster") if isinstance(prov_params, dict) else None,
+        se_cl_m.group(1) if se_cl_m else None,
+    )
+    unit_cname = _first_str(explicit_cname, upstream_meta.get("cluster"), prov_params.get("i") if isinstance(prov_params, dict) else None)
     n_clust = _safe_count(info.get("n_clusters", getattr(r, "n_clusters", None)))
+    is_clustered_or_boot = bool(
+        explicit_cname or info.get("bstrap") is True or info.get("vcov_source") == "influence_functions"
+        or info.get("se_method") in ("multiplier", "bootstrap") or call_fn in ("aggte", "callaway_santanna")
+        or any(tok in str(vcov_type or "").lower() for tok in ("cluster", "boot", "multiplier", "influence"))
+    )
     if n_clust is not None and n_clust > 0 and (nobs is None or n_clust <= nobs):
-        cname = _first_str(info.get("cluster"), info.get("clustervar")) or "(clusters)"
+        cname = unit_cname or "(clusters)"
         clusters = {"variables": [cname], "counts": {cname: n_clust}, "note": "聚类标准误（来自 statspai 模型元数据）。"}
+    elif is_clustered_or_boot:
+        n_units = _safe_count(info.get("n_units"))
+        if n_units is None:
+            inf_arr = getattr(r, "_influence_funcs", None)
+            if inf_arr is not None and hasattr(inf_arr, "shape") and len(inf_arr.shape) >= 1:
+                n_units = _safe_count(inf_arr.shape[0])
+        cname = unit_cname or "(units)"
+        if not cvar_first and n_units is not None and n_units > 0 and (nobs is None or n_units <= nobs):
+            clusters = {"variables": [cname], "counts": {cname: n_units}, "note": "单元聚类/影响函数自助标准误（来自 statspai 模型元数据）。"}
+        else:
+            clusters = {"variables": [cname] if unit_cname else [], "counts": {}, "note": "聚类/自助推断标准误（来自 statspai 模型元数据，未直接提供精确簇数）。"}
     else:
         clusters = {"variables": [], "counts": {}, "note": "非聚类标准误"}
     if clusters["variables"] and (vcov_type is None or vcov_type.strip().lower() in ("nonrobust", "iid")):
         vcov_type = "CRV1"
+    if genuine and prov_run_id:
+        if len(_STATSPAI_PROVENANCE_META) >= 256:
+            _STATSPAI_PROVENANCE_META.pop(next(iter(_STATSPAI_PROVENANCE_META)))
+        _STATSPAI_PROVENANCE_META[prov_run_id] = {"dependent": dependent, "cluster": unit_cname}
 
     violations_list: list[Any] = []
     viol_fn = getattr(r, "violations", None)
@@ -1315,43 +1415,31 @@ def _from_statspai(r: Any, data: Any, cluster: Any) -> tuple[dict, Any]:
     key_stats = _extract_statspai_key_stats(r, info)
     extra_block: dict[str, Any] = {
         "statspai": {
-            "method": spec,
-            "function": call_fn,
-            "estimand": estimand_str,
+            "method": spec if genuine else None,
+            "function": call_fn if genuine else None,
+            "estimand": estimand_str if genuine else None,
             "violations": violations_list,
         }
     }
+    if not genuine:
+        extra_block["extraction_source"] = "unverified_custom"
     if key_stats:
         extra_block["key_stats"] = key_stats
     inferred_fe: list[str] = []
     eff_kind = (_first_str(getattr(r, "effects", None), info.get("effects")) or "").lower()
     if eff_kind and isinstance(call_kwargs, dict):
-        ent_col = _first_str(call_kwargs.get("entity"), call_kwargs.get("id"))
-        time_col = _first_str(call_kwargs.get("time"), call_kwargs.get("t"))
+        ent_col, time_col = _first_str(call_kwargs.get("entity"), call_kwargs.get("id")), _first_str(call_kwargs.get("time"), call_kwargs.get("t"))
         if eff_kind in ("fe", "entity", "individual", "twoways", "twoway") and ent_col:
             inferred_fe.append(ent_col)
         if eff_kind in ("time", "twoways", "twoway") and time_col:
             inferred_fe.append(time_col)
     rec: dict[str, Any] = {
-        "library": "statspai",
-        "library_version": _version("StatsPAI") or _version("statspai"),
-        "model_class": model_class,
-        "spec": spec,
-        "dependent": dependent,
-        "coefficients": {
-            "names": names,
-            "estimate": est,
-            "std_error": se_list,
-            "t": t_vals,
-            "p": p_vals,
-            "ci_low": ci_lo,
-            "ci_high": ci_hi,
-        },
+        "library": "statspai" if genuine else "unverified_custom",
+        "library_version": (_version("StatsPAI") or _version("statspai")) if genuine else None,
+        "model_class": model_class, "spec": spec, "dependent": dependent,
+        "coefficients": {"names": names, "estimate": est, "std_error": se_list, "t": t_vals, "p": p_vals, "ci_low": ci_lo, "ci_high": ci_hi},
         "vcov": {"names": names, "matrix": vcov_mat, "type": vcov_type, "detail": None},
-        "nobs": nobs,
-        "df": df_map,
-        "fixed_effects": inferred_fe,
-        "clusters": clusters,
+        "nobs": nobs, "df": df_map, "fixed_effects": inferred_fe, "clusters": clusters,
         "r2": _num(getattr(r, "r2", getattr(r, "rsquared", None))),
         "r2_within": _num(getattr(r, "r2_within", None)),
         **({"estimand": estimand_str} if estimand_str is not None else {}),
@@ -1366,7 +1454,7 @@ def _from_statspai_dataframe(df: Any, data: Any) -> tuple[dict, Any]:
         raise EngineError("UNSUPPORTED_RESULT", "空的 DataFrame 不能作为统计结果保存。", field="model")
 
     extracted = _extract_statspai_table(df)
-    spec = "statspai_dataframe"
+    spec = "manual_dataframe"
     if extracted is None:
         m_col = next((c for c in ("M", "m") if c in cols), None)
         lo_col = next((c for c in ("lb", "ci_lower", "conf_low", "ci_low") if c in cols), None)
@@ -1390,35 +1478,17 @@ def _from_statspai_dataframe(df: Any, data: Any) -> tuple[dict, Any]:
     vcov_mat = [[(se_list[i] ** 2 if i == j and se_list[i] is not None else None) for j in range(k)] for i in range(k)]
     nobs = _safe_count(len(data)) if data is not None and hasattr(data, "__len__") else None
     rec: dict[str, Any] = {
-        "library": "statspai",
-        "library_version": _version("StatsPAI") or _version("statspai"),
+        "library": "manual_dataframe",
+        "library_version": None,
         "model_class": "DataFrame",
         "spec": spec,
         "dependent": None,
-        "coefficients": {
-            "names": names,
-            "estimate": est,
-            "std_error": se_list,
-            "t": t_vals,
-            "p": p_vals,
-            "ci_low": ci_lo,
-            "ci_high": ci_hi,
-        },
+        "coefficients": {"names": names, "estimate": est, "std_error": se_list, "t": t_vals, "p": p_vals, "ci_low": ci_lo, "ci_high": ci_hi},
         "vcov": {"names": names, "matrix": vcov_mat, "type": None, "detail": None},
-        "nobs": nobs,
-        "df": {"k": k},
-        "fixed_effects": [],
+        "nobs": nobs, "df": {"k": k}, "fixed_effects": [],
         "clusters": {"variables": [], "counts": {}, "note": "非聚类标准误"},
-        "r2": None,
-        "r2_within": None,
-        "extra": {
-            "statspai": {
-                "method": spec,
-                "function": None,
-                "estimand": None,
-                "violations": [],
-            }
-        },
+        "r2": None, "r2_within": None,
+        "extra": {"extraction_source": "manual_dataframe", "source_kind": "dataframe", "method": spec},
     }
     return rec, None
 
@@ -1475,44 +1545,25 @@ def _from_statspai_dict(raw: dict[str, Any], data: Any) -> tuple[dict, Any]:
 
     n_clust = _safe_count(cleaned.get("n_clusters"))
     if n_clust is not None and n_clust > 0 and (nobs is None or n_clust <= nobs):
-        clusters = {"variables": ["(clusters)"], "counts": {"(clusters)": n_clust}, "note": "聚类标准误（来自 statspai 字典结果）。"}
+        clusters = {"variables": ["(clusters)"], "counts": {"(clusters)": n_clust}, "note": "聚类标准误（来自调用方字典结果）。"}
     else:
         clusters = {"variables": [], "counts": {}, "note": "非聚类标准误"}
 
-    spec = "wild_cluster_bootstrap" if has_wcb else "statspai_dict"
+    spec = "wild_cluster_bootstrap" if has_wcb else "manual_dict"
     dep_raw = cleaned.get("dependent") or cleaned.get("outcome") or cleaned.get("y")
     dependent = str(dep_raw).strip() if isinstance(dep_raw, str) and dep_raw.strip() else None
     vcov_mat = [[se_val ** 2 if se_val is not None else None]]
     rec: dict[str, Any] = {
-        "library": "statspai",
-        "library_version": _version("StatsPAI") or _version("statspai"),
+        "library": "manual_dict",
+        "library_version": None,
         "model_class": "dict",
         "spec": spec,
         "dependent": dependent,
-        "coefficients": {
-            "names": [term_name],
-            "estimate": [est_val],
-            "std_error": [se_val],
-            "t": [t_val],
-            "p": [p_val],
-            "ci_low": [ci_lo_v],
-            "ci_high": [ci_hi_v],
-        },
+        "coefficients": {"names": [term_name], "estimate": [est_val], "std_error": [se_val], "t": [t_val], "p": [p_val], "ci_low": [ci_lo_v], "ci_high": [ci_hi_v]},
         "vcov": {"names": [term_name], "matrix": vcov_mat, "type": str(cleaned.get("weight_type")) if cleaned.get("weight_type") else None, "detail": None},
-        "nobs": nobs,
-        "df": {"k": 1},
-        "fixed_effects": [],
-        "clusters": clusters,
-        "r2": None,
-        "r2_within": None,
-        "extra": {
-            "statspai": {
-                "method": spec,
-                "function": None,
-                "estimand": None,
-                "violations": [],
-            }
-        },
+        "nobs": nobs, "df": {"k": 1}, "fixed_effects": [], "clusters": clusters,
+        "r2": None, "r2_within": None,
+        "extra": {"extraction_source": "manual_dict", "source_kind": "dict", "method": spec},
     }
     return rec, None
 
@@ -1555,8 +1606,12 @@ def save_result(
 
     data：估计时使用的同一份 DataFrame（用于生成旧样本掩码，不认证源行）。
     cluster：保留兼容签名；不再用它填充linearmodels的实际拟合分组事实。"""
-    module = type(model).__module__
-    if module.startswith("killstata_econometrics_engine") and type(model).__name__ == "EconometricResult":
+    cls = type(model)
+    module = cls.__module__
+    if cls.__name__ == "EconometricResult" and (module == "killstata_econometrics_engine" or module.startswith("killstata_econometrics_engine.")):
+        from .sdk_types import EconometricResult
+        if cls is not EconometricResult:
+            raise EngineError("UNSUPPORTED_RESULT", f"不支持伪造的结果对象：{module}.{cls.__name__}。", field="model")
         kwargs = model.to_structured_kwargs()
         if kwargs.get("dependent") is None and isinstance(dependent, str) and dependent.strip():
             kwargs["dependent"] = dependent.strip()
@@ -1571,36 +1626,35 @@ def save_result(
             if mask is None or len(mask) != len(data):
                 kwargs["sample_mask"] = None
         return save_structured_result(path=path, label=label, csv_table=csv_table, **kwargs)
-    if module.startswith("pyfixest"):
-        rec, used = _from_pyfixest(model, data, cluster)
-    elif module.startswith("linearmodels"):
-        rec, used = _from_linearmodels(model, data, cluster)
-    elif module.startswith("statsmodels"):
-        rec, used = _from_statsmodels(model, data, cluster)
-    elif module.startswith("rdrobust"):
-        rec, used = _from_rdrobust(model, data, cluster)
-    elif module.startswith("arch"):
-        rec, used = _from_arch(model, data, cluster)
-    elif module.startswith("lifelines"):
-        rec, used = _from_lifelines(model, data, cluster)
-    elif module.startswith("doubleml"):
-        rec, used = _from_doubleml(model, data, cluster)
-    elif module.startswith("spreg"):
-        rec, used = _from_spreg(model, data, cluster)
-    elif module.startswith("statspai"):
-        rec, used = _from_statspai(model, data, cluster)
-    elif module.startswith("pandas") and type(model).__name__ == "DataFrame":
-        rec, used = _from_statspai_dataframe(model, data)
-    elif isinstance(model, dict):
-        rec, used = _from_statspai_dict(model, data)
-    else:
-        raise EngineError("UNSUPPORTED_RESULT", f"不支持的结果对象：{module}.{type(model).__name__}。支持 pyfixest、linearmodels、statsmodels、rdrobust、statspai（其余估计量请用 save_structured_result）。", field="model")
+    _LIB_DISPATCH = (
+        ("pyfixest", _from_pyfixest), ("linearmodels", _from_linearmodels), ("statsmodels", _from_statsmodels),
+        ("rdrobust", _from_rdrobust), ("arch", _from_arch), ("lifelines", _from_lifelines),
+        ("doubleml", _from_doubleml), ("spreg", _from_spreg),
+    )
+    matched_lib: str | None = None
+    for pkg_name, extractor in _LIB_DISPATCH:
+        if module == pkg_name or module.startswith(pkg_name + "."):
+            if not _is_genuine_library_class(cls, pkg_name):
+                raise EngineError("UNSUPPORTED_RESULT", f"拒绝非真实第三方库结果对象：{module}.{cls.__name__}（自定义估计量请使用 save_structured_result）。", field="model")
+            rec, used = extractor(model, data, cluster)
+            matched_lib = pkg_name
+            break
+    if matched_lib is None:
+        if module == "statspai" or module.startswith("statspai."):
+            rec, used = _from_statspai(model, data, cluster, genuine=_is_genuine_library_class(cls, "statspai"))
+            matched_lib = "statspai"
+        elif (pd_mod := sys.modules.get("pandas")) is not None and cls is getattr(pd_mod, "DataFrame", None):
+            rec, used = _from_statspai_dataframe(model, data)
+        elif isinstance(model, dict):
+            rec, used = _from_statspai_dict(model, data)
+        else:
+            raise EngineError("UNSUPPORTED_RESULT", f"不支持的结果对象：{module}.{cls.__name__}。支持 pyfixest、linearmodels、statsmodels、rdrobust、statspai（其余估计量请用 save_structured_result）。", field="model")
     if rec.get("dependent") is None and isinstance(dependent, str) and dependent.strip():
         rec["dependent"] = dependent.strip()
     if rec.get("estimand") is None and isinstance(estimand, str) and estimand.strip():
         est_clean = estimand.strip()
         rec["estimand"] = est_clean
-        extra_sp = rec.get("extra", {}).get("statspai") if isinstance(rec.get("extra"), dict) else None
+        extra_sp = rec.get("extra", {}).get("statspai") if rec.get("library") == "statspai" and isinstance(rec.get("extra"), dict) else None
         if isinstance(extra_sp, dict) and extra_sp.get("estimand") is None:
             extra_sp["estimand"] = est_clean
     fe_caller_declared = False
@@ -1609,8 +1663,13 @@ def save_result(
         if clean_fe:
             rec["fixed_effects"] = clean_fe
             fe_caller_declared = True
+    default_why = "rdrobust 结果对象未保留入样行索引" if module.startswith("rdrobust") else "结果对象没有提供进入样本的行标识"
+    flags, why = _mask(data, used) if used is not None else (None, default_why)
+    n_used = len(used) if used is not None else None
     cluster_caller_declared = False
-    if module.startswith("statspai") and not (rec.get("clusters") or {}).get("variables") and cluster is not None:
+    existing_cvars = (rec.get("clusters") or {}).get("variables") or []
+    can_fill_cluster = not existing_cvars or all(v in ("(clusters)", "(units)") for v in existing_cvars)
+    if module.startswith("statspai") and can_fill_cluster and cluster is not None:
         raw_cnames: list[str] = []
         if isinstance(cluster, str):
             raw_cnames = [cluster]
@@ -1621,9 +1680,14 @@ def save_result(
             counts: dict[str, int] = {}
             rec_nobs = rec.get("nobs")
             if data is not None and hasattr(data, "__contains__"):
+                masked_idx = [i for i, keep in enumerate(flags) if keep] if flags is not None else None
                 for cname in clean_cnames:
                     if cname in data:
-                        n_cl = _n_unique(data[cname])
+                        col_vals = (
+                            data[cname].iloc[masked_idx] if (masked_idx is not None and hasattr(data[cname], "iloc"))
+                            else ([v for v, keep in zip(data[cname], flags) if keep] if flags is not None else data[cname])
+                        )
+                        n_cl = _n_unique(col_vals)
                         if n_cl is not None and n_cl > 0 and (rec_nobs is None or n_cl <= rec_nobs):
                             counts[cname] = n_cl
             rec["clusters"] = {
@@ -1632,9 +1696,6 @@ def save_result(
                 "note": "聚类变量由调用方通过 save_result(..., cluster=...) 声明。",
             }
             cluster_caller_declared = True
-    default_why = "rdrobust 结果对象未保留入样行索引" if module.startswith("rdrobust") else "结果对象没有提供进入样本的行标识"
-    flags, why = _mask(data, used) if used is not None else (None, default_why)
-    n_used = len(used) if used is not None else None
     rec["sample"] = {"nobs": rec["nobs"], "used_rows": n_used, "mask": flags, "mask_note": why,
                      "index": [_label(v) for v in used] if used is not None and flags is None else None}
     rec["schema_version"] = SCHEMA_VERSION
@@ -1827,82 +1888,68 @@ def save_structured_result(
                 clean_se.append(None)
             else:
                 se_f = _real_float(v, f"std_errors[{i}]")
-                if se_f <= 0.0:
+                if se_f < 0.0:
                     raise EngineError("INVALID_RESULT_FILE", f"std_errors[{i}] 必须严格大于 0。", field="std_errors")
                 clean_se.append(se_f)
     else:
         clean_se = [None] * k
 
+    clean_lo: list[float | None] = [None] * k
+    clean_hi: list[float | None] = [None] * k
     if ci_lo_in is not None and ci_hi_in is not None:
-        raw_lo = _to_seq(ci_lo_in, "ci_lower")
-        raw_hi = _to_seq(ci_hi_in, "ci_upper")
+        raw_lo, raw_hi = _to_seq(ci_lo_in, "ci_lower"), _to_seq(ci_hi_in, "ci_upper")
         if len(raw_lo) != k or len(raw_hi) != k:
             raise EngineError("INVALID_RESULT_FILE", "置信区间长度必须与 terms 一致。", field="ci_lower")
-        clean_lo: list[float | None] = []
-        clean_hi: list[float | None] = []
         for i, (lv, hv) in enumerate(zip(raw_lo, raw_hi)):
             if lv is None and hv is None:
-                clean_lo.append(None)
-                clean_hi.append(None)
-            elif lv is None or hv is None:
+                continue
+            if lv is None or hv is None:
                 raise EngineError("INVALID_RESULT_FILE", f"第 {i} 项置信区间上下界必须成对提供。", field="ci_lower")
-            else:
-                lo_f = _real_float(lv, f"ci_lower[{i}]")
-                hi_f = _real_float(hv, f"ci_upper[{i}]")
-                if not (lo_f <= clean_est[i] <= hi_f):
-                    raise EngineError("INVALID_RESULT_FILE", f"第 {i} 项置信区间 [{lo_f}, {hi_f}] 未包含点估计 {clean_est[i]}。", field="ci_lower")
-                clean_lo.append(lo_f)
-                clean_hi.append(hi_f)
-    else:
-        clean_lo = [None] * k
-        clean_hi = [None] * k
+            lo_f, hi_f = _real_float(lv, f"ci_lower[{i}]"), _real_float(hv, f"ci_upper[{i}]")
+            if not (lo_f <= clean_est[i] <= hi_f):
+                raise EngineError("INVALID_RESULT_FILE", f"第 {i} 项置信区间 [{lo_f}, {hi_f}] 未包含点估计 {clean_est[i]}。", field="ci_lower")
+            clean_lo[i], clean_hi[i] = lo_f, hi_f
 
+    has_positive_se = any(s is not None and s > 0.0 for s in clean_se)
     for i in range(k):
-        has_se = clean_se[i] is not None
-        has_ci = clean_lo[i] is not None and clean_hi[i] is not None
-        if not (has_se or has_ci):
+        if clean_se[i] == 0.0:
+            is_ref = (
+                clean_est[i] == 0.0 and has_positive_se
+                and (clean_lo[i] is None or clean_lo[i] == 0.0) and (clean_hi[i] is None or clean_hi[i] == 0.0)
+            )
+            if not is_ref:
+                raise EngineError("INVALID_RESULT_FILE", f"std_errors[{i}] 必须严格大于 0。", field="std_errors")
+        if clean_se[i] is None and not (clean_lo[i] is not None and clean_hi[i] is not None):
             raise EngineError("INVALID_RESULT_FILE", f"第 {i} 项必须至少提供有效的 std_error > 0 或置信区间。", field="std_errors")
 
+    clean_p: list[float | None] = [None] * k
     if p_values is not None:
         raw_p = _to_seq(p_values, "p_values")
         if len(raw_p) != k:
             raise EngineError("INVALID_RESULT_FILE", "p_values 长度必须与 terms 一致。", field="p_values")
-        clean_p: list[float | None] = []
         for i, v in enumerate(raw_p):
-            if v is None:
-                clean_p.append(None)
-            else:
+            if v is not None:
                 pv = _real_float(v, f"p_values[{i}]")
                 if not (0.0 <= pv <= 1.0):
                     raise EngineError("INVALID_RESULT_FILE", f"p_values[{i}]={pv} 超出 [0, 1] 范围。", field="p_values")
-                clean_p.append(pv)
-    else:
-        clean_p = [None] * k
+                clean_p[i] = pv
 
+    clean_t: list[float | None] = [None] * k
     if t_stats is not None:
         raw_t = _to_seq(t_stats, "t_stats")
         if len(raw_t) != k:
             raise EngineError("INVALID_RESULT_FILE", "t_stats 长度必须与 terms 一致。", field="t_stats")
         clean_t = [None if v is None else _real_float(v, f"t_stats[{i}]") for i, v in enumerate(raw_t)]
-    else:
-        clean_t = [None] * k
 
     clean_nobs = _strict_int(nobs, "nobs")
     if sample_mask is not None:
-        raw_mask = _to_seq(sample_mask, "sample_mask")
-        clean_mask = [_strict_bool(v, f"sample_mask[{i}]") for i, v in enumerate(raw_mask)]
+        clean_mask = [_strict_bool(v, f"sample_mask[{i}]") for i, v in enumerate(_to_seq(sample_mask, "sample_mask"))]
         if len(clean_mask) < clean_nobs or sum(clean_mask) != clean_nobs:
-            raise EngineError(
-                "INVALID_RESULT_FILE",
-                f"sample_mask 有效行数({sum(clean_mask)})与 nobs({clean_nobs}) 不一致。",
-                field="sample_mask",
-            )
+            raise EngineError("INVALID_RESULT_FILE", f"sample_mask 有效行数({sum(clean_mask)})与 nobs({clean_nobs}) 不一致。", field="sample_mask")
         used_rows: int | None = clean_nobs
         mask_note: str | None = None
     else:
-        clean_mask = None
-        used_rows = None
-        mask_note = "调用方未传入 sample_mask。"
+        clean_mask, used_rows, mask_note = None, None, "调用方未传入 sample_mask。"
 
     clean_converged = _strict_bool(converged, "converged")
     if clean_converged is not True:
@@ -1994,101 +2041,60 @@ def save_structured_result(
     clean_r2 = None if r2 is None else _real_float(r2, "r2")
     clean_r2_within = None if r2_within is None else _real_float(r2_within, "r2_within")
 
+    inf_dist, inf_df = "unknown", None
+    inf_lib_cfg: dict[str, Any] = {"method": clean_method, "estimand": clean_estimand, "structured": True}
+    lib_l = (clean_library or "").strip().lower()
+    mc_l = (clean_model_class or "").strip().lower()
+    meth_l = (clean_method or "").strip().lower()
+    df_t_v, df_r_v = _positive_df(clean_df.get("t_dist")), _positive_df(clean_df.get("resid"))
+    if lib_l == "statsmodels" and (mc_l == "ols" or meth_l == "ols"):
+        cl_cnts = [v for v in clean_clusters["counts"].values() if isinstance(v, int) and v >= 2]
+        inf_df = df_t_v or (float(min(cl_cnts) - 1) if clean_clusters["variables"] and cl_cnts else df_r_v)
+        if inf_df is not None:
+            sm_cov = "cluster" if clean_clusters["variables"] else ("nonrobust" if (clean_vcov_type or "").lower() in ("", "iid", "nonrobust") else clean_vcov_type)
+            inf_dist = "t"
+            inf_lib_cfg.update({"cov_type": sm_cov, "use_t": True})
+    elif lib_l == "pyfixest" and (mc_l == "feols" or meth_l in ("fe", "feols", "ols")) and df_t_v is not None:
+        vc_det = "CRV1" if clean_clusters["variables"] and (clean_vcov_type or "").lower() in ("", "crv1", "cluster", "clustered") else (clean_vcov_type or "iid")
+        vc_kind = "CRV" if vc_det.upper().startswith("CRV") else ("iid" if vc_det.lower() == "iid" else "hetero")
+        inf_dist, inf_df = "t", df_t_v
+        inf_lib_cfg.update({"method": "feols", "is_iv": False, "has_weights": False, "vcov_type": vc_kind, "vcov_detail": vc_det,
+                            "ssc": {"k_adj": True, "k_fixef": "nonnested", "G_adj": True, "G_df": "min"}})
+    elif lib_l == "rdrobust" or (lib_l == "pyfixest" and mc_l == "fepois"):
+        inf_dist, inf_df = "normal", None
+    elif lib_l == "linearmodels" and df_r_v is not None:
+        inf_dist, inf_df = "t", df_r_v
+    elif df_t_v is not None:
+        inf_dist, inf_df = "t", df_t_v
+
     rec: dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION,
-        "structured": True,
-        "library": clean_library,
-        "library_version": clean_lib_ver,
-        "model_class": clean_model_class or clean_method,
-        "method": clean_method,
-        "estimand": clean_estimand,
-        "converged": True,
-        "spec": clean_spec,
-        "dependent": clean_dependent,
-        "label": clean_label,
-        "coefficients": {
-            "names": clean_terms,
-            "estimate": clean_est,
-            "std_error": clean_se,
-            "t": clean_t,
-            "p": clean_p,
-            "ci_low": clean_lo,
-            "ci_high": clean_hi,
-        },
-        "vcov": {
-            "names": clean_terms,
-            "matrix": clean_vm,
-            "type": clean_vcov_type,
-            "detail": None,
-        },
-        "nobs": clean_nobs,
-        "df": clean_df,
-        "fixed_effects": clean_fe,
-        "clusters": clean_clusters,
-        "sample": {
-            "nobs": clean_nobs,
-            "used_rows": used_rows,
-            "mask": clean_mask,
-            "mask_note": mask_note,
-            "index": None,
-        },
-        "r2": clean_r2,
-        "r2_within": clean_r2_within,
-        "environment": {
-            "python": ".".join(map(str, sys.version_info[:3])),
-            "numpy": _version("numpy"),
-            "pandas": _version("pandas"),
-            "scipy": _version("scipy"),
-        },
-        "identity": {
-            "run_id": None,
-            "spec_id": None,
-            "spec_revision": None,
-            "inputs": [],
-            "code_sha256": None,
-        },
+        "schema_version": SCHEMA_VERSION, "structured": True, "library": clean_library, "library_version": clean_lib_ver,
+        "model_class": clean_model_class or clean_method, "method": clean_method, "estimand": clean_estimand, "converged": True,
+        "spec": clean_spec, "dependent": clean_dependent, "label": clean_label,
+        "coefficients": {"names": clean_terms, "estimate": clean_est, "std_error": clean_se, "t": clean_t, "p": clean_p, "ci_low": clean_lo, "ci_high": clean_hi},
+        "vcov": {"names": clean_terms, "matrix": clean_vm, "type": clean_vcov_type, "detail": None},
+        "nobs": clean_nobs, "df": clean_df, "fixed_effects": clean_fe, "clusters": clean_clusters,
+        "sample": {"nobs": clean_nobs, "used_rows": used_rows, "mask": clean_mask, "mask_note": mask_note, "index": None},
+        "r2": clean_r2, "r2_within": clean_r2_within,
+        "environment": {"python": ".".join(map(str, sys.version_info[:3])), "numpy": _version("numpy"), "pandas": _version("pandas"), "scipy": _version("scipy")},
+        "identity": {"run_id": None, "spec_id": None, "spec_revision": None, "inputs": [], "code_sha256": None},
         "analysis_sample": {
-            "count": clean_nobs,
-            "identity_columns": [],
-            "ordered_hash": None,
-            "set_hash": None,
-            "source_refs": [],
-            "derivation_refs": [],
-            "alignment": "unknown",
-            "reason": "独立结构化结果声明，未建立受管行身份。",
+            "count": clean_nobs, "identity_columns": [], "ordered_hash": None, "set_hash": None,
+            "source_refs": [], "derivation_refs": [], "alignment": "unknown", "reason": "独立结构化结果声明，未建立受管行身份。",
         },
         "inference": {
-            "distribution": "unknown",
-            "df": None,
-            "ci_level": 0.95 if any(x is not None for x in clean_lo) else None,
-            "small_sample": None,
-            "library_config": {
-                "method": clean_method,
-                "estimand": clean_estimand,
-                "structured": True,
-            },
+            "distribution": inf_dist, "df": inf_df, "ci_level": 0.95 if any(x is not None for x in clean_lo) else None,
+            "small_sample": None, "library_config": inf_lib_cfg,
         },
     }
     if sanitized_extra is not None:
         rec["extra"] = sanitized_extra
 
     evidence: dict[str, dict[str, Any]] = {
-        "": {
-            "source": "caller_declared",
-            "reason": "经 save_structured_result 传入并完成数值健全性校验；不代表后端已独立核验。",
-        },
-        "/identity": {
-            "source": "unknown",
-            "reason": "未提供受管执行、规格、输入或代码绑定，忽略模型自填身份属性。",
-        },
-        "/analysis_sample": {
-            "source": "unknown",
-            "reason": "未建立受管行身份。",
-        },
-        "/inference": {
-            "source": "caller_declared",
-            "reason": "调用方传入的推断统计量；分布自由度未自动推导。",
-        },
+        "": {"source": "caller_declared", "reason": "经 save_structured_result 传入并完成数值健全性校验；不代表后端已独立核验。"},
+        "/identity": {"source": "unknown", "reason": "未提供受管执行、规格、输入或代码绑定，忽略模型自填身份属性。"},
+        "/analysis_sample": {"source": "unknown", "reason": "未建立受管行身份。"},
+        "/inference": {"source": "caller_declared", "reason": "调用方传入的推断统计量；分布与自由度按已知库口径记录。" if inf_dist != "unknown" else "调用方传入的推断统计量；分布自由度未自动推导。"},
     }
 
     def unknown_nulls(value: Any, pointer: str = "") -> None:
@@ -2102,6 +2108,8 @@ def save_structured_result(
                 unknown_nulls(item, _key(pointer, idx))
 
     unknown_nulls(rec)
+    if inf_dist == "normal":
+        evidence["/inference/df"] = {"source": "caller_declared", "reason": "normal 推断不使用 t 自由度，null 为已知不适用。"}
     rec["evidence"] = evidence
     _write_result_files(rec, path, csv_table=csv_table)
     return rec

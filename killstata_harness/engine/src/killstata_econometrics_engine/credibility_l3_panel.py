@@ -72,7 +72,7 @@ def _select_panel_columns(
     id_cols = _eligible(_normalize_col_list(asamp.get("identity_columns")))
 
     if t1:
-        block_col = max(t1, key=lambda c: card_cache[c])
+        block_col = min(t1, key=lambda c: card_cache[c])
     elif t2:
         block_col = max(t2, key=lambda c: card_cache[c])
     elif key_cols:
@@ -82,7 +82,7 @@ def _select_panel_columns(
     else:
         return None, [], {}, set()
 
-    finer_candidates = set(t2) | set(key_cols) | set(id_cols)
+    finer_candidates = (set(t1) - {block_col}) | set(t2) | set(key_cols) | set(id_cols)
     rewrite_cols: list[str] = []
     for c in [block_col, *t1, *t2, *key_cols, *id_cols]:
         if c not in rewrite_cols:
@@ -362,7 +362,13 @@ def _draw_groups(g_count: int, rng: random.Random) -> tuple[list[int], list[int]
     return drawn, draw_occs
 
 
-def sample_csv_block(csv_rows: list[list[str]], plan: dict[str, Any], rng: random.Random) -> list[list[str]]:
+def sample_csv_block(
+    csv_rows: list[list[str]],
+    plan: dict[str, Any],
+    rng: random.Random,
+    *,
+    out_draw_maps: list[dict[str, dict[str, str]]] | None = None,
+) -> list[list[str]]:
     groups: list[list[int]] = plan["groups"]
     drawn, draw_occs = _draw_groups(len(groups), rng)
     states = _make_rewrite_state(plan["rewrites"], max(draw_occs, default=0))
@@ -371,18 +377,30 @@ def sample_csv_block(csv_rows: list[list[str]], plan: dict[str, Any], rng: rando
         if occ == 0:
             sampled.extend(csv_rows[r_i] for r_i in groups[g_idx])
         else:
+            draw_map: dict[str, dict[str, str]] = {}
             for r_i in groups[g_idx]:
                 row_copy = list(csv_rows[r_i])
                 for st in states:
                     j = st["spec"]["idx"]
                     val = _csv_cell_val(row_copy, j)
                     if val is not None:
-                        row_copy[j] = _rewrite_id(st, val, draw_idx, occ, as_csv=True)
+                        new_val = _rewrite_id(st, val, draw_idx, occ, as_csv=True)
+                        row_copy[j] = new_val
+                        if out_draw_maps is not None:
+                            draw_map.setdefault(st["spec"]["col"], {})[val] = new_val
                 sampled.append(row_copy)
+            if out_draw_maps is not None and draw_map:
+                out_draw_maps.append(draw_map)
     return sampled
 
 
-def sample_df_block(df: Any, plan: dict[str, Any], rng: random.Random) -> Any:
+def sample_df_block(
+    df: Any,
+    plan: dict[str, Any],
+    rng: random.Random,
+    *,
+    out_draw_maps: list[dict[str, dict[Any, Any]]] | None = None,
+) -> Any:
     import numpy as np
     import pandas as pd
 
@@ -393,6 +411,7 @@ def sample_df_block(df: Any, plan: dict[str, Any], rng: random.Random) -> Any:
     row_indices: list[int] = []
     col_out: list[list[Any]] = [[] for _ in states]
     for draw_idx, (g_idx, occ) in enumerate(zip(drawn, draw_occs)):
+        draw_map: dict[str, dict[Any, Any]] = {}
         for r_i in groups[g_idx]:
             row_indices.append(r_i)
             for s_i, st in enumerate(states):
@@ -402,7 +421,12 @@ def sample_df_block(df: Any, plan: dict[str, Any], rng: random.Random) -> Any:
                 elif occ == 0:
                     col_out[s_i].append(str(orig) if st["spec"]["kind"] == "str" else orig)
                 else:
-                    col_out[s_i].append(_rewrite_id(st, orig, draw_idx, occ, as_csv=False))
+                    new_val = _rewrite_id(st, orig, draw_idx, occ, as_csv=False)
+                    col_out[s_i].append(new_val)
+                    if out_draw_maps is not None:
+                        draw_map.setdefault(st["spec"]["col"], {})[orig] = new_val
+        if out_draw_maps is not None and draw_map:
+            out_draw_maps.append(draw_map)
 
     boot_df = df.iloc[row_indices].copy().reset_index(drop=True)
     for s_i, st in enumerate(states):
@@ -426,3 +450,108 @@ def sample_df_block(df: Any, plan: dict[str, Any], rng: random.Random) -> Any:
             target_dtype = "Float64" if is_ext else "float64"
             boot_df[col] = pd.Series(vals, dtype=target_dtype)
     return boot_df
+
+
+def _norm_lookup_key(val: Any) -> str:
+    if isinstance(val, float) and math.isfinite(val) and val.is_integer():
+        return str(int(val))
+    return str(val).strip()
+
+
+def sync_aux_csv_rows(
+    aux_head: list[list[str]],
+    aux_rows: list[list[str]],
+    aux_meta: dict[str, Any],
+    draw_maps: list[dict[str, dict[Any, Any]]],
+) -> list[list[str]] | None:
+    if not aux_head or not aux_rows or not draw_maps:
+        return None
+    raw_nr = aux_meta.get("nameRow")
+    nr = max(1, min(len(aux_head), int(raw_nr))) if raw_nr is not None else 1
+    col_to_idx = {str(c).strip(): i for i, c in enumerate(aux_head[nr - 1]) if str(c).strip()}
+    rewritten_cols = {col for dm in draw_maps for col in dm}
+    shared = [c for c in rewritten_cols if c in col_to_idx]
+    if not shared:
+        return None
+    cloned: list[list[str]] = []
+    for dm in draw_maps:
+        active = [(c, col_to_idx[c], {_norm_lookup_key(k): str(v) for k, v in dm[c].items()}) for c in shared if c in dm and dm[c]]
+        if not active:
+            continue
+        for row in aux_rows:
+            matched = True
+            updates: list[tuple[int, str]] = []
+            for _, idx, kmap in active:
+                cell = _csv_cell_val(row, idx)
+                if cell is None:
+                    matched = False
+                    break
+                nk = _norm_lookup_key(cell)
+                if nk not in kmap:
+                    matched = False
+                    break
+                updates.append((idx, kmap[nk]))
+            if matched and updates:
+                rc = list(row)
+                for idx, nv in updates:
+                    rc[idx] = nv
+                cloned.append(rc)
+    return [*aux_rows, *cloned] if cloned else None
+
+
+def sync_aux_df(aux_df: Any, draw_maps: list[dict[str, dict[Any, Any]]]) -> Any | None:
+    import numpy as np
+    import pandas as pd
+
+    if aux_df is None or len(aux_df) == 0 or not draw_maps:
+        return None
+    col_set = {str(c) for c in aux_df.columns}
+    rewritten_cols = {col for dm in draw_maps for col in dm}
+    shared = [c for c in rewritten_cols if c in col_set]
+    if not shared:
+        return None
+    orig_vals = {c: aux_df[c].tolist() for c in shared}
+    cloned_idx: list[int] = []
+    cloned_cols: dict[str, list[Any]] = {c: [] for c in shared}
+    for dm in draw_maps:
+        active = [(c, {_norm_lookup_key(k): v for k, v in dm[c].items()}) for c in shared if c in dm and dm[c]]
+        if not active:
+            continue
+        active_map = dict(active)
+        for r_i in range(len(aux_df)):
+            matched = True
+            row_updates: dict[str, Any] = {}
+            for c, kmap in active:
+                val = orig_vals[c][r_i]
+                if _is_df_missing(val, pd, np):
+                    matched = False
+                    break
+                nk = _norm_lookup_key(val)
+                if nk not in kmap:
+                    matched = False
+                    break
+                row_updates[c] = kmap[nk]
+            if matched and row_updates:
+                cloned_idx.append(r_i)
+                for c in shared:
+                    cloned_cols[c].append(row_updates[c] if c in active_map else orig_vals[c][r_i])
+    if not cloned_idx:
+        return None
+    extra_df = aux_df.iloc[cloned_idx].copy().reset_index(drop=True)
+    for c in shared:
+        orig_dtype = aux_df[c].dtype
+        vals = cloned_cols[c]
+        if pd.api.types.is_integer_dtype(orig_dtype) and not pd.api.types.is_bool_dtype(orig_dtype):
+            try:
+                extra_df[c] = pd.Series([int(float(v)) for v in vals], dtype=orig_dtype)
+            except (TypeError, ValueError):
+                extra_df[c] = pd.Series([str(v) for v in vals], dtype=object)
+        elif pd.api.types.is_float_dtype(orig_dtype):
+            try:
+                extra_df[c] = pd.Series([float(v) for v in vals], dtype=orig_dtype)
+            except (TypeError, ValueError):
+                extra_df[c] = pd.Series([str(v) for v in vals], dtype=object)
+        else:
+            target_dtype = orig_dtype if isinstance(orig_dtype, pd.StringDtype) else object
+            extra_df[c] = pd.Series([str(v) for v in vals], dtype=target_dtype)
+    return pd.concat([aux_df, extra_df], ignore_index=True)

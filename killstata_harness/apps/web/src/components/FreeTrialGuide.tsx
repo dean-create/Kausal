@@ -39,7 +39,7 @@ function AgnesFreeGuideDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="agnes-free-guide-title"
-        className="w-full max-w-md rounded-2xl border border-line bg-card p-5 shadow-xl"
+        className="min-w-0 w-full max-w-md rounded-2xl border border-line bg-card p-5 shadow-xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -59,7 +59,7 @@ function AgnesFreeGuideDialog({
         </div>
 
         <ol className="mt-4 space-y-2.5 text-xs text-ink">
-          <li className="flex items-center justify-between gap-2 rounded-xl border border-line bg-sunk/50 px-3 py-2.5">
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-sunk/50 px-3 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
               <span className="grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">1</span>
               <span className="truncate">前往 Agnes 官网邮箱注册</span>
@@ -118,15 +118,15 @@ export function AgnesFreeGuideBanner({
   onDismiss: () => void
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-sunk/50 px-3.5 py-3">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-sunk/50 px-3.5 py-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <ProviderBadge id="agnes" name="Agnes AI" size="sm" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-ink">免费体验：Agnes AI（无需充值）</p>
-          <p className="mt-0.5 text-[11px] text-soft">1. 官网注册 → 2. 复制 API 密钥 → 3. 粘贴保存即用</p>
+          <p className="break-words text-xs font-medium text-ink">免费体验：Agnes AI（无需充值）</p>
+          <p className="mt-0.5 break-words text-[11px] text-soft">1. 官网注册 → 2. 复制 API 密钥 → 3. 粘贴保存即用</p>
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex max-w-full flex-wrap items-center gap-2">
         <a
           href={AGNES_CONSOLE_URL}
           target="_blank"

@@ -1,11 +1,12 @@
 import { AtSign, ChevronDown, ChevronRight, CircleHelp, Download, Eye, FileSpreadsheet, FileText, Folder, FolderOpen, Image as ImageIcon, Maximize2, Minimize2, PackageOpen, ShieldAlert, Table2, UserCheck, X } from "lucide-react"
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { Delivery, FileEntry, LedgerDecision } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
 import { tidyPaths } from "../hygiene"
 import { tr, useLang } from "../prefs"
 import { closeDrawer, insertFileMention, setCanvasTab, setDraft, setMatrixOpen, setPreview, stageSourceFile, useStore, type CanvasTab, type PreviewTarget } from "../store"
 import { DynamicHarnessCard } from "./DynamicHarnessCard"
+import { LazyBoundary, retryableLazy } from "./ErrorBoundary"
 import { CredibilityBadge, CrossCheckBadge, deliveryReproBadge, L3MonteCarloControl, REPRO } from "./Items"
 import { previewKind } from "./preview-kind"
 import { ReferenceAnchorsPanel } from "./ReferenceAnchorsPanel"
@@ -16,8 +17,8 @@ import { canDownloadReproductionBundle, ReproductionDownload } from "./Reproduct
 import { DataQualityGateAlert, visiblePendingValidators, WorkflowAuditCard } from "./WorkflowHealth"
 import { DataStudioTools, DeliveryDiffTrigger, DeliveryStudioExtras } from "./CanvasStudioControls"
 
-const EvidenceMatrixPanel = lazy(() => import("./EvidenceMatrixPanel").then((m) => ({ default: m.EvidenceMatrixPanel })))
-const Preview = lazy(() => import("./Preview").then((m) => ({ default: m.Preview })))
+const EvidenceMatrixPanel = retryableLazy(() => import("./EvidenceMatrixPanel").then((m) => ({ default: m.EvidenceMatrixPanel })))
+const Preview = retryableLazy(() => import("./Preview").then((m) => ({ default: m.Preview })))
 
 /** 区分内部协议/机器记录文件与面向研究者的输出产物，用于「产物」页签分层展示。 */
 export function isInternalProtocolFile(relPath: string): boolean {
@@ -243,7 +244,7 @@ export function DeliveryPanelCard({ ws, d, staticView, allDeliveries, currentThr
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           <span className={`shrink-0 rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-medium ${r.cls}`}>{r.label}</span>
           <CrossCheckBadge delivery={d} />
-          <CredibilityBadge delivery={d} />
+          <CredibilityBadge delivery={d} hideWhenCrossChecked />
         </div>
       </div>
       {flow && dropFraction > 0.3 ? (
@@ -464,6 +465,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
   const sourceDir = useStore((s) => s.files.sourceDir); const sourceFiles = useStore((s) => s.files.sourceFiles) ?? []
   const results = useStore((s) => s.results); const decisions = useStore((s) => (s.threadId ? s.decisions[s.threadId] : undefined)) ?? []; const ledger = useStore((s) => (s.threadId ? s.ledger[s.threadId] : undefined)) ?? []
   const gate = useStore((s) => s.dataQualityGate); const pendingValidators = useStore((s) => s.pendingValidators) ?? []
+  const filesGeneration = useStore((s) => s.filesGeneration)
   const view: PreviewTarget | undefined = useStore((s) => s.preview)
   const [outputFilter, setOutputFilter] = useState("")
   const [sourceFilter, setSourceFilter] = useState("")
@@ -500,10 +502,16 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
   const workspaceDeliveries = [...deliveries].sort((a, b) => Number(a.threadId !== threadId) - Number(b.threadId !== threadId) || (b.createdAt ?? 0) - (a.createdAt ?? 0))
   const myResults = results.filter((r) => r.threadId === threadId).length
   if (view) {
+    const matchedFile = view.previewScope === "inputs"
+      ? inputs.find((f) => f.path === view.title)
+      : view.previewScope === "source"
+        ? sourceFiles.find((f) => f.path === view.title)
+        : outputs.find((f) => f.path === view.title)
+    const previewVersion = matchedFile ? `${matchedFile.modifiedAt}:${matchedFile.size}` : `${filesGeneration}`
     return (
-      <Suspense fallback={<div className="flex h-full items-center justify-center bg-sunk text-xs text-mute">正在加载预览…</div>}>
-        <Preview title={view.title} url={view.url} downloadUrl={view.download} resources={view.resources} imageWidth={view.imageWidth} previewScope={view.previewScope} workspaceId={view.workspaceId ?? ws} expanded={expanded} onToggleExpand={onToggleExpand} onBack={() => setPreview(undefined)} onClose={onClose} />
-      </Suspense>
+      <LazyBoundary label="预览" fallback={<div className="flex h-full items-center justify-center bg-sunk text-xs text-mute">正在加载预览…</div>}>
+        <Preview title={view.title} url={view.url} downloadUrl={view.download} resources={view.resources} imageWidth={view.imageWidth} previewScope={view.previewScope} workspaceId={view.workspaceId ?? ws} cacheVersion={previewVersion} expanded={expanded} onToggleExpand={onToggleExpand} onBack={() => setPreview(undefined)} onClose={onClose} />
+      </LazyBoundary>
     )
   }
   const sortedOutputs: FileEntry[] = [...outputs].sort((a, b) => b.modifiedAt - a.modifiedAt)
@@ -573,13 +581,13 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
       </div>
       <div className="thin-scroll flex-1 space-y-2.5 overflow-y-auto p-3">
         {matrixOpen && ws ? (
-          <Suspense fallback={<p className="px-1 py-2 text-xs text-mute">正在加载论文三线表…</p>}>
-            <EvidenceMatrixPanel workspaceId={ws} deliveries={deliveries} />
-          </Suspense>
+          <LazyBoundary label="论文三线表" compact fallback={<p className="px-1 py-2 text-xs text-mute">正在加载论文三线表…</p>}>
+            <EvidenceMatrixPanel key={ws} workspaceId={ws} deliveries={deliveries} />
+          </LazyBoundary>
         ) : null}
         {hasVisited("results") ? (
           <div hidden={matrixOpen || activeGroup !== "results"} className="space-y-2.5">
-            <ResultsCompare />
+            <ResultsCompare key={ws ?? "none"} />
           </div>
         ) : null}
         {hasVisited("delivery") ? (
@@ -718,7 +726,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
         ) : null}
         {hasVisited("decisions") ? (
           <div hidden={matrixOpen || activeGroup !== "decisions"} className="space-y-2.5">
-            <DynamicHarnessCard workspaceId={ws} threadId={threadId} deliveries={deliveries} />
+            <DynamicHarnessCard workspaceId={ws} threadId={threadId} deliveries={deliveries} hideValidators />
             <WorkflowAuditCard />
             {(() => {
               const spNotes = [...new Set(mine.flatMap((d) => d.statspai?.notes ?? []))]

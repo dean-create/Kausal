@@ -2,22 +2,21 @@
 from __future__ import annotations
 
 from functools import lru_cache
-import json
-import math
-import os
+import json, math, os, re, stat, sys
 from pathlib import Path
-import re
-import stat
-import sys
 from typing import Any
-
 from .fs_safety import safe_open_read_flags
 
 __all__ = ["analyze_stata_project", "compare_stata_python"]
 
 MAX_DO_FILES, MAX_DO_BYTES, MAX_COMPARE_ROWS, MAX_CYCLES = 100, 512 * 1024, 5000, 16
 
-_PREFIX_RE = re.compile(r"^(?:(?:quietly|qui|capture|cap|noisily|noi)\s+|(?:bysort|bys|by)\s+[^:]+:\s*)", re.IGNORECASE)
+_PREFIX_RE = re.compile(
+    r"^(?:(?:quietly|quietl|quiet|quie|qui|capture|captur|captu|capt|cap|noisily|noisil|noisi|nois|noi)(?:\s*:\s*|\s+)"
+    r"|(?:eststo|xi|svy|bootstrap|bs|jackknife|jknife|statsby|rolling|nestreg|stepwise|fp|mfp|mi\s+est(?:imate)?)\b(?:[^:\"]|\"[^\"]*\")*:\s*"
+    r"|(?:bysort|bys|by)\s+(?:[^:\"]|\"[^\"]*\")*:\s*)",
+    re.IGNORECASE,
+)
 _DEP_RE = re.compile(r"^(do|run|include)\s+(?:\"([^\"]+)\"|([^\s,]+))", re.IGNORECASE)
 _MACRO_RE = re.compile(r"^(global|local)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.*))?$", re.IGNORECASE)
 _IO_RE = re.compile(r"^(import|export)\s+(delimited|excel)\s+(.+)$", re.IGNORECASE)
@@ -26,7 +25,7 @@ _USING_RE = re.compile(r"\busing\s+(?:\"([^\"]+)\"|([^\s,]+))", re.IGNORECASE)
 _FIRST_PATH_RE = re.compile(r"^(?:\"([^\"]+)\"|([^\s,]+))")
 _CMD_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\b(.*)$")
 _OPT_ABSORB_RE = re.compile(r"\b(?:absorb|a)\(([^)]+)\)", re.IGNORECASE)
-_OPT_CLUSTER_RE = re.compile(r"\b(?:vce\(\s*cl(?:uster)?\s+([^)]+)\)|cl(?:uster)?\(([^)]+)\))", re.IGNORECASE)
+_OPT_CLUSTER_RE = re.compile(r"\b(?:vce\(\s*cl(?:u(?:s(?:t(?:e(?:r)?)?)?)?)?\s+([^)]+)\)|cl(?:u(?:s(?:t(?:e(?:r)?)?)?)?)?\(([^)]+)\))", re.IGNORECASE)
 _VCE_ROBUST_RE = re.compile(r"\bvce\(\s*r(?:ob(?:ust)?)?\s*\)", re.IGNORECASE)
 _OPT_ROBUST_RE = re.compile(r"\b(?:r|rob|robust)\b", re.IGNORECASE)
 _DELIMIT_RE = re.compile(r"^#\s*d(?:el(?:imit)?)?\s*(;|cr\b)", re.IGNORECASE)
@@ -61,24 +60,19 @@ _BUILTIN_RULES: dict[str, tuple[str, str, str, str]] = {
 def _err(code: str, message: str) -> dict[str, Any]:
     return {"ok": False, "code": code, "message": message}
 
-
 @lru_cache(maxsize=1)
 def _load_statspai_caveats() -> dict[str, dict[str, Any]]:
-    cfg = Path(__file__).resolve().parents[3] / "config" / "statspai-caveats.json"
     try:
-        data = json.loads(cfg.read_text(encoding="utf-8"))
+        data = json.loads((Path(__file__).resolve().parents[3] / "config" / "statspai-caveats.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     entries = data.get("entries") if isinstance(data, dict) else None
-    if not isinstance(entries, list):
-        return {}
-    return {str(e["fn"]): e for e in entries if isinstance(e, dict) and isinstance(e.get("fn"), str)}
+    return {str(e["fn"]): e for e in entries if isinstance(e, dict) and isinstance(e.get("fn"), str)} if isinstance(entries, list) else {}
 
 
 def _read_regular_file(path: str, real_root: str) -> tuple[str | None, str | None]:
-    real_file = os.path.realpath(path)
     try:
-        if os.path.commonpath([real_root, real_file]) != real_root:
+        if os.path.commonpath([real_root, os.path.realpath(path)]) != real_root:
             return None, "path_escape_rejected"
     except ValueError:
         return None, "path_escape_rejected"
@@ -92,12 +86,8 @@ def _read_regular_file(path: str, real_root: str) -> tuple[str | None, str | Non
             return None, "non_regular_file"
         if st.st_size > MAX_DO_BYTES:
             return None, "file_too_large"
-        chunks: list[bytes] = []
-        total = 0
-        while True:
-            buf = os.read(fd, 65536)
-            if not buf:
-                break
+        chunks, total = [], 0
+        while buf := os.read(fd, 65536):
             total += len(buf)
             if total > MAX_DO_BYTES:
                 return None, "file_too_large"
@@ -154,17 +144,18 @@ def _scan_do_files(root_dir: str) -> tuple[str, list[tuple[str, str]], list[str]
 
 
 def _strip_block_comments(source: str) -> str:
-    out, i, n, depth, in_q, cd = [], 0, len(source), 0, False, 0
+    out, i, n, depth, in_q, cd, line_start = [], 0, len(source), 0, False, 0, True
     while i < n:
         ch, nxt = source[i], source[i + 1] if i + 1 < n else ""
         if depth > 0:
             if ch == "/" and nxt == "*":
                 depth, i = depth + 1, i + 2
             elif ch == "*" and nxt == "/":
-                depth, i = depth - 1, i + 2
+                depth, i, line_start = depth - 1, i + 2, False
             else:
                 if ch == "\n":
                     out.append("\n")
+                    line_start = True
                 i += 1
         elif cd > 0:
             if ch == "`" and nxt == '"':
@@ -175,21 +166,34 @@ def _strip_block_comments(source: str) -> str:
                 out.append('"\'')
             else:
                 out.append(ch)
+                if ch == "\n":
+                    line_start = True
                 i += 1
         elif in_q:
             out.append(ch)
             in_q = ch not in ('"', "\n")
+            if ch == "\n":
+                line_start = True
             i += 1
+        elif line_start and ch == "*":
+            nl = source.find("\n", i)
+            i = n if nl < 0 else nl
+        elif ch == "/" and nxt == "/" and (line_start or source[i - 1].isspace()):
+            if i + 2 < n and source[i + 2] == "/":
+                out.append("///")
+            nl = source.find("\n", i)
+            i = n if nl < 0 else nl
         elif ch == "`" and nxt == '"':
-            cd, i = 1, i + 2
+            cd, i, line_start = 1, i + 2, False
             out.append('`"')
         elif ch == '"':
-            in_q, i = True, i + 1
+            in_q, i, line_start = True, i + 1, False
             out.append(ch)
         elif ch == "/" and nxt == "*":
-            depth, i = 1, i + 2
+            depth, i, line_start = 1, i + 2, False
         else:
             out.append(ch)
+            line_start = True if ch == "\n" else (line_start and ch in (" ", "\t"))
             i += 1
     return "".join(out)
 
@@ -373,18 +377,14 @@ def _command_warnings(rel: str, line: int, cmd: str, stmt: str, caveats: dict[st
     return out
 
 
+def _extract_cluster_vars(opts: str) -> list[str]:
+    cl_m = _OPT_CLUSTER_RE.search(opts)
+    return [tok for tok in (cl_m.group(1) or cl_m.group(2) or "").split(",", 1)[0].split() if tok] if cl_m else []
+
 def _translate_skeleton(commands: list[dict[str, Any]], panel_ids: dict[int, str | None] | None = None) -> str:
-    lines = [
-        "# 由 Kausal 确定性静态分析生成的迁移骨架（运行前请核对变量名、样本筛选与权重口径）",
-        "import pyfixest as pf",
-        "from killstata_econometrics_engine import save_result",
-        "",
-        "SSC_STATA = pf.ssc(k_adj=True, k_fixef='nonnested', G_adj=True, G_df='min')",
-        "",
-    ]
+    lines = ["# 由 Kausal 确定性静态分析生成的迁移骨架（运行前请核对变量名、样本筛选与权重口径）", "import pyfixest as pf", "from killstata_econometrics_engine import save_result", "", "SSC_STATA = pf.ssc(k_adj=True, k_fixef='nonnested', G_adj=True, G_df='min')", ""]
     if not commands:
-        lines.append("# 未在 .do 文件中识别到核心估计命令。")
-        return "\n".join(lines)
+        return "\n".join([*lines, "# 未在 .do 文件中识别到核心估计命令。"])
     idx = 0
     for c_pos, item in enumerate(commands):
         if item["kind"] != "estimate":
@@ -394,14 +394,11 @@ def _translate_skeleton(commands: list[dict[str, Any]], panel_ids: dict[int, str
         cmd, raw = item["command"], item["raw"]
         main, opts = _split_cmd_options(raw)
         raw_tokens = re.sub(r"\[[^\]]*\]", "", main).split()[1:]
-        cut = next((i for i, t in enumerate(raw_tokens) if t in ("if", "in")), len(raw_tokens))
-        vars_part = raw_tokens[:cut]
-        y = vars_part[0] if vars_part else "y"
-        rhs = " + ".join(vars_part[1:]) if len(vars_part) > 1 else "x"
+        vars_part = raw_tokens[:next((i for i, t in enumerate(raw_tokens) if t in ("if", "in")), len(raw_tokens))]
+        y, rhs = vars_part[0] if vars_part else "y", " + ".join(vars_part[1:]) if len(vars_part) > 1 else "x"
         abs_m = _OPT_ABSORB_RE.search(opts)
         fe = " + ".join(abs_m.group(1).split()) if abs_m else ""
-        cl_m = _OPT_CLUSTER_RE.search(opts)
-        cluster = (cl_m.group(1) or cl_m.group(2)).strip().split()[0] if cl_m else ""
+        cluster = " + ".join(_extract_cluster_vars(opts))
         vcov = f"{{'CRV1': {cluster!r}}}" if cluster else ("'hetero'" if _has_robust_opt(opts) else "'iid'")
         formula = f"{y} ~ {rhs} | {fe}" if fe else f"{y} ~ {rhs}"
         lines.append(f"# {item['file']}:{item['line']} | {raw}")
@@ -504,7 +501,8 @@ def analyze_stata_project(params: dict[str, Any]) -> dict[str, Any]:
             if cmd in _EST_COMMANDS:
                 if cmd == "xtreg":
                     panel_ids[len(commands)] = file_panel_id or project_panel_id
-                commands.append({"file": rel, "line": line, "command": cmd, "raw": stmt[:300], "kind": "estimate"})
+                _, stmt_opts = _split_cmd_options(stmt)
+                commands.append({"file": rel, "line": line, "command": cmd, "raw": stmt[:300], "kind": "estimate", "clusters": _extract_cluster_vars(stmt_opts)})
                 warnings.extend(_command_warnings(rel, line, cmd, stmt, caveats))
             elif cmd in _TABLE_COMMANDS:
                 commands.append({"file": rel, "line": line, "command": cmd, "raw": stmt[:300], "kind": "table"})
@@ -586,8 +584,7 @@ def _main() -> int:
         return 0
     handlers = {"analyze_stata_project": analyze_stata_project, "compare_stata_python": compare_stata_python}
     op = req.get("op") if isinstance(req, dict) else None
-    res = handlers[op](req.get("params")) if op in handlers else _err("UNKNOWN_OP", f"不支持的操作：{op!r}。")
-    print(json.dumps(res, ensure_ascii=False, allow_nan=False))
+    print(json.dumps(handlers[op](req.get("params")) if op in handlers else _err("UNKNOWN_OP", f"不支持的操作：{op!r}。"), ensure_ascii=False, allow_nan=False))
     return 0
 
 

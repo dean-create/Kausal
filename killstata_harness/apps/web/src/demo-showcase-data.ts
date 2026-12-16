@@ -1,4 +1,5 @@
 // 公开演示页的常青外链、环境判定与纯前端离线示例数据（不发任何网络请求，不影响录制素材校验）。
+import type { GatewayEvent } from "../../../packages/contract/src"
 import type { CausalDagPayload, DagAnalysisResult, DagEdge, DagNodeRole, DagWarning } from "./components/CausalDagDrawer"
 import type { ManuscriptFormat, ManuscriptRefreshAudit } from "./components/LiveManuscriptPanel"
 import type { PlotPoint } from "./components/PlotStudio"
@@ -276,6 +277,37 @@ export const DEMO_MANUSCRIPT_AUDIT: ManuscriptRefreshAudit = {
     { key: "m1.r2", label: "Model (1) 基准回归 · R²", oldValue: "0.412", newValue: "0.449", kind: "numeric", occurrences: 1 },
     { key: "table.m1", label: "Model (1) 基准回归 · 回归表", oldValue: "原回归表 Markdown 片段", newValue: "更新后回归表 Markdown 片段", kind: "table", occurrences: 1 },
   ],
+}
+
+const DEMO_INTERNAL_REPLACEMENTS: ReadonlyArray<[RegExp, string]> = [
+  [/research_run\s*\(\s*specId\s*\)/g, "按已确认主规格执行估计"],
+  [/\bresearch_run\b/g, "固定规格估计"],
+  [/完整\s*execution\s*预览/g, "完整执行规格预览"],
+]
+
+/** 清理公开录制演示事件中面向用户的内部工具名与字段名（仅影响展示，不改原始已校验录制文件）。 */
+export function sanitizeDemoDisplayText(raw: string): string {
+  let out = raw
+  for (const [re, rep] of DEMO_INTERNAL_REPLACEMENTS) out = out.replace(re, rep)
+  return out
+}
+
+export function sanitizeDemoEvent(ev: GatewayEvent): GatewayEvent {
+  if ((ev.type === "item.started" || ev.type === "item.completed") && ev.item?.type === "userMessage" && Array.isArray(ev.item.content)) {
+    let changed = false
+    const content = ev.item.content.map((part: any) => {
+      if (part?.type === "text" && typeof part.text === "string") {
+        const cleaned = sanitizeDemoDisplayText(part.text)
+        if (cleaned !== part.text) {
+          changed = true
+          return { ...part, text: cleaned }
+        }
+      }
+      return part
+    })
+    if (changed) return { ...ev, item: { ...ev.item, content } }
+  }
+  return ev
 }
 
 export function buildDemoManuscriptDownload(fmt: ManuscriptFormat): { filename: string; content: string; mime: string } {

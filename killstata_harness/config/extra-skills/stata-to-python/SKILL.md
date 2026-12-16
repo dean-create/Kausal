@@ -59,17 +59,18 @@ save_result(bjs, "bjs_imputation.json", data=df, label="BJS Imputation")
 save_result(sa, "sa_event.json", data=df, label="Sun-Abraham")
 ```
 
-## 3. 离散选择、面板与时间序列安全路由（按 `statspai==1.50.1` 校准）
+## 3. 离散选择、面板与时间序列安全路由（按 `statspai==1.54.0` 校准）
 
 | Stata 命令 | 首选 Kausal Python 实现 | 避坑与口径要点 |
 |---|---|---|
-| `clogit` / `ologit` / `nbreg` | `statsmodels` 或 `statspai>=1.50.1`（按需交叉核对） | `1.48–1.50.1` 已修复 `sp.clogit` 多正组、`sp.ologit` 二分类与 `sp.nbreg` 数值稳定性；仍可与 `statsmodels` 交叉复核 |
-| `xtprobit y L.y x, re` | 静态 RE 可用 `sp.panel_probit`；动态 RE 建议经 Stata MCP 复核 | `sp.panel_probit` 含滞后因变量的动态随机效应易未收敛并出现 `NaN` 标准误 |
-| `margins` / `predict`（`oprobit` / `melogit`） | 手动核对步长与响应概率变换 | `sp.avg_comparisons` 在 `oprobit` 后可能忽略步长；`sp.predictions` 在 `melogit` 后返回线性预测值而非概率 |
+| `clogit` / `ologit` / `nbreg` | `statsmodels` 或 `statspai>=1.54.0`（按需交叉核对） | `1.48–1.54.0` 已修复 `sp.clogit`/`sp.ologit`/`sp.nbreg`、`irr=True`/`rrr=True` 比率检验与 CI、加权 `sp.ivreg` 弱工具统计量与近共线 `regress` 误差；`sp.oaxaca(vce="analytic", means="stochastic")` 对齐 Stata 默认 SE，`sp.probit`/`cloglog(information="expected")` 对齐 R |
+| `xtprobit y L.y x, re` | `sp.panel_probit`（`1.51.1` 已修复动态 RE 与 CRE 均值） | 动态随机效应 probit 仍建议核验收敛日志并在需要时与 Stata `xtprobit, re` 交叉复核 |
+| `margins` / `predict`（`oprobit` / `melogit`） | `sp.comparisons` / `sp.avg_comparisons` / `sp.predictions`（`1.51.1` 已对齐步长与响应概率） | 有序/混合模型边际效应与预测口径已随 `1.51.1` 校准至 Stata `margins` / `predict, mu` |
 | `xtreg, fe/re/fd` / `xtgls` / `xtscc` | `pyfixest.feols` 或 `linearmodels.PanelOLS` / `FirstDifferenceOLS` | 高维 FE 与多维聚类首选 `pyfixest`/`linearmodels`；异方差/聚类下用 Mundlak 回归替代经典 Hausman |
 | `xtgee, corr(unstructured)` | `statsmodels.genmod.generalized_estimating_equations.GEE` | 避开 `sp.gee` 非结构化相关矩阵偏差 |
 | `arima` / `arch` / `qreg` / `arfima` | `statsmodels` `SARIMAX` / `QuantReg`；`sp.arima(n_starts=...)` 多初值 | 优化类对比对数似然值防局部最优；`arfima` 建议先缩放序列；分位数回归多重解时改比 check-loss 与拟合值 |
-| `winsor2 x, cuts(1 99)` | `sdk_features.winsorize` 或 `sp.winsor(..., method="stata")` | `1.50.0` 起默认 `method="stata"`（等价 `"sas"`），**勿传已弃用的 `method="r"`**（上游后续版本已移除） |
+| `winsor2 x, cuts(1 99)` | `sdk_features.winsorize` 或 `sp.winsor(..., method="stata")` | `1.51.0` 已正式移除 `method="r"`（传入会抛 `MethodIncompatibility`），请用默认 `method="stata"` 或 `"sas"` |
+| `sdid y unit year treat` | `sp.sdid(...)`（区分 `treat=` 与 block 接口权重格式） | `treat=<0/1列>` 交错接口的 `unit_weights`/`time_weights` 为按采纳队列分列的 DataFrame（无 `'weight'` 列）；`treated_unit=/treatment_time=` block 接口（`1.51.1+` 含 `noinference`/协变量）则为 `['unit', 'weight']` 与 `Series`（勿用 `.iloc[:, 0]`）；传 `covariates=` 须显式给 `covariate_method='projected'\|'optimized'` |
 
 ## 单例剔除与自由度核对清单
 

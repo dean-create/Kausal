@@ -6,15 +6,33 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .ar_f_result import read_ar_f_result_document, save_ar_f_result
+from .dataprep import DataChecks, check_data_checks, checked_merge
+from .duckdb_layer import query_readonly_table
 from .errors import EngineError
+from .ledger import SampleFlow, check_sample_flow, record_decision
+from .plot_spec import (
+    attach_plot_spec,
+    build_event_study_spec,
+    build_placebo_density_spec,
+    build_rdd_binscatter_spec,
+    build_scm_trajectory_spec,
+    save_plot_spec,
+    validate_plot_spec,
+)
+from .reference_anchors import extract_reference_anchors
 from .registry import get_method
-from .research_identity import compare_pairings, create_row_identity, match_rows_one_to_one, make_read_identity, hash_row_identities
-from .research_fit import fit_statsmodels_ols, fit_linearmodels_panel
+from .research_fit import fit_linearmodels_panel, fit_statsmodels_ols
+from .research_identity import (
+    compare_pairings,
+    create_row_identity,
+    hash_row_identities,
+    make_read_identity,
+    match_rows_one_to_one,
+)
 from .research_workspace import ResearchWorkspace
 from .save_result import load_result, save_result, save_structured_result
-from .tables import preview_table
-from .duckdb_layer import query_readonly_table
-from .reference_anchors import extract_reference_anchors
+from .sample_flow_appendix import export_appendix_a1
 from .sdk_econometrics import (
     cluster_wald_f,
     dual_verify,
@@ -43,13 +61,25 @@ from .sdk_features import (
     within_demean,
 )
 from .sdk_types import EconometricResult, check_result_sanity
+from .spec_curve import run_spec_curve, run_spec_curve_from_dict
 from .staggered_did import sun_abraham_es
+from .table1 import build_table1, export_table1, save_table1, validate_table1
+from .tables import preview_table, read_table
+
+spec_curve = run_spec_curve
 
 __all__ = [
     "describe_method", "execute_method", "create_row_identity", "compare_pairings",
     "ResearchWorkspace", "match_rows_one_to_one", "save_result", "save_structured_result", "load_result",
-    "smoke_check",
-    "preview_table", "query_readonly_table", "extract_reference_anchors",
+    "SampleFlow", "record_decision", "check_sample_flow", "export_appendix_a1",
+    "DataChecks", "checked_merge", "check_data_checks",
+    "build_table1", "save_table1", "export_table1", "validate_table1",
+    "build_event_study_spec", "build_placebo_density_spec", "build_rdd_binscatter_spec",
+    "build_scm_trajectory_spec", "validate_plot_spec", "attach_plot_spec", "save_plot_spec",
+    "read_table", "preview_table", "query_readonly_table", "extract_reference_anchors",
+    "spec_curve", "run_spec_curve", "run_spec_curve_from_dict",
+    "smoke_check", "recovery_check", "crosscheck",
+    "ar_f_confidence_set", "save_ar_f_result", "read_ar_f_result_document",
     "make_read_identity", "hash_row_identities", "fit_statsmodels_ols", "fit_linearmodels_panel",
     "sun_abraham_es", "cluster_wald_f", "wild_cluster_bootstrap",
     "EconometricResult", "check_result_sanity", "dual_verify",
@@ -58,6 +88,27 @@ __all__ = [
     "fit_ols", "fit_fe", "fit_iv_2sls", "fit_did_twfe", "fit_staggered_did",
     "fit_rdd", "fit_psm_aipw", "fit_discrete_count", "fit_panel",
 ]
+
+
+def recovery_check(*args: Any, **kwargs: Any) -> dict[str, Any]:
+    """延迟加载 validation.recovery_check，保持 research 顶层无科学计算库导入。"""
+    from .validation import recovery_check as _recovery_check
+
+    return _recovery_check(*args, **kwargs)
+
+
+def crosscheck(*args: Any, **kwargs: Any) -> dict[str, Any]:
+    """延迟加载 validation.crosscheck，保持 research 顶层无科学计算库导入。"""
+    from .validation import crosscheck as _crosscheck
+
+    return _crosscheck(*args, **kwargs)
+
+
+def ar_f_confidence_set(*args: Any, **kwargs: Any) -> dict[str, Any]:
+    """延迟加载 ar_f.ar_f_confidence_set，保持 research 顶层无科学计算库导入。"""
+    from .ar_f import ar_f_confidence_set as _ar_f_confidence_set
+
+    return _ar_f_confidence_set(*args, **kwargs)
 
 
 def smoke_check(

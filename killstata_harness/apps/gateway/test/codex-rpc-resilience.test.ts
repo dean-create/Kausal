@@ -74,8 +74,8 @@ describe("CodexRpc resilience & crash protection", () => {
     await expect(pending).rejects.toThrow("EPIPE")
     expect(rpc.notes.some((n) => n?.method === "codex/diagnostic" && n?.params?.kind === "stdin_error")).toBe(true)
 
-    // Subsequent respond/request/init after close must not crash
-    expect(() => rpc.respond(42, { ok: true })).not.toThrow()
+    // Subsequent respond/request/init after close must fail explicitly rather than fabricating written
+    expect(() => rpc.respond(42, { ok: true })).toThrow(/codex rpc closed/)
     await expect(rpc.request("after/close", {})).rejects.toThrow(/codex rpc closed/)
     await expect(rpc.init()).rejects.toThrow(/codex rpc closed/)
   })
@@ -104,7 +104,7 @@ describe("CodexRpc resilience & crash protection", () => {
     await expect(rpc.init()).resolves.toBeUndefined()
     expect(rpc.serverVersion).toBe("0.166.0")
     expect(rpc.notes.some((n) => n?.method === "codex/diagnostic" && n?.params?.kind === "stdin_write_error")).toBe(true)
-    expect(() => rpc.respond(99, { decision: "decline" })).not.toThrow()
+    expect(() => rpc.respond(99, { decision: "decline" })).toThrow(/codex rpc closed|EPIPE/)
   })
 
   test("caps unbounded stdout buffer growth and recovers cleanly on the next newline", async () => {

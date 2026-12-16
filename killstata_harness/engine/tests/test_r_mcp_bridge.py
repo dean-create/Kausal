@@ -812,3 +812,99 @@ def test_mcp_server_strict_32602_validation_and_zero_heavy_imports() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 5. Wave 1B 安全加固回归测试（raw string、引号函数调用、|> 管道、do.call 前缀匹配、writeLines 误杀修复）
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "bypass_code",
+    [
+        'x <- r"(hello " world)"; system("id")',
+        'x <- R"---(tricky " quote ) inside)---"\nsystem("id")',
+        '"system"("id")',
+        "'system'('id')",
+        'base::"system"("id")',
+        "processx::'run'('id')",
+        '"system" |> do.call(list("id"))',
+        '"system" |> get()("id")',
+        '"id" |> get("system")()',
+        '"system" |> match.fun()("id")',
+        'do.call(args = list("id"), w = "system")',
+        'do.call(args = list("id"), wh = "system")',
+        'do.call(args = list("id"), wha = "system")',
+        '"processx"::run("id")',
+        '`processx`::run("id")',
+        '"pak"::pkg_install("x")',
+        '"devtools"::install_github("x/y")',
+        'base::r"(system)"("id")',
+        'r"(processx)"::r"(run)"("id")',
+        'do.call(base::"system", list("id"))',
+        'do.call(processx::"run", list("id"))',
+        'do.call("base"::r"(system)", list("id"))',
+    ],
+)
+def test_r_wave1b_command_policy_bypasses_blocked(bypass_code: str, tmp_path: Path) -> None:
+    hits = scan_r_command_policy(bypass_code)
+    assert len(hits) >= 1, f"expected blocked: {bypass_code}"
+    assert hits[0].rule == "command-policy"
+
+    fake_exe = _make_fake_rscript(tmp_path)
+    bridge = RBridge(
+        workspace_inputs=tmp_path / "inputs",
+        workspace_outputs=tmp_path / "outputs",
+        custom_r_path=str(fake_exe),
+    )
+    res = bridge.r_run(code=bypass_code)
+    assert res["ok"] is False
+    assert res["rc"] == rb.POLICY_RC
+    assert res["error"]["kind"] == "policy_blocked"
+
+
+def test_r_wave1b_raw_string_lint_and_writelines_no_false_positive(tmp_path: Path) -> None:
+    inputs = tmp_path / "inputs"
+    outputs = tmp_path / "outputs"
+    inputs.mkdir()
+    outputs.mkdir()
+
+    fake_exe = _make_fake_rscript(tmp_path)
+    bridge = RBridge(
+        workspace_inputs=inputs,
+        workspace_outputs=outputs,
+        custom_r_path=str(fake_exe),
+    )
+
+    # R 4.0+ raw string 内含未配对引号与括号，lint 应报 clean=True
+    lint_res = bridge.r_lint_script(code='msg <- r"(quote " and ( paren)"\nmsg2 <- R"--[hello " ) world]--"\n')
+    assert lint_res["ok"] is True
+    assert lint_res["clean"] is True
+
+    # writeLines 第 1 参文本内容含 inputs 路径，写入 outputs 或 stdout 不应误杀
+    allowed_cases = [
+        'writeLines("../inputs/panel.csv", con = "r/manifest.txt")',
+        'writeLines("../inputs/panel.csv", "r/manifest.txt")',
+        'writeLines("../inputs/panel.csv")',
+        '"../inputs/panel.csv" |> writeLines("r/manifest.txt")',
+    ]
+    for code in allowed_cases:
+        res = bridge.r_run(code=code)
+        assert res["ok"] is True, f"unexpected false positive for: {code} -> {res.get('error')}"
+
+    # writeLines 与普通写函数（含参数前缀部分匹配 f=/d=/desc=/op=）真正写入 inputs 时必须继续拦截
+    blocked_cases = [
+        'writeLines("hi", "../inputs/note.txt")',
+        'writeLines("hi", con = "../inputs/note.txt")',
+        'writeLines("hi", c = "../inputs/note.txt")',
+        'writeLines(text = "hi", "../inputs/note.txt")',
+        '"hi" |> writeLines("../inputs/note.txt")',
+        'write.csv(df, f = "../inputs/raw.csv")',
+        'setwd(d = "../inputs")',
+        'file(desc = "../inputs/x.txt", op = "w")',
+    ]
+    for code in blocked_cases:
+        res = bridge.r_run(code=code)
+        assert res["ok"] is False, f"expected readonly block for: {code}"
+        assert res["error"]["kind"] == "policy_blocked"
+

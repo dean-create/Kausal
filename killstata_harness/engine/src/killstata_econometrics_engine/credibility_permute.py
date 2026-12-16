@@ -20,60 +20,74 @@ _DUCKDB_SHUFFLE_EXTS = frozenset({".csv", ".tsv", ".parquet", ".pq", ".dta"})
 _KS_COPY_IGNORE = shutil.ignore_patterns(".ks-managed", ".ks-reports", ".ks-verifications", ".ks-cache", ".ks-table-cache")
 
 
+def _walk_source_tabular(source_dir: Path, code: str, flow_name: str | None = None) -> list[Path]:
+    found: list[Path] = []
+    for root_str, dirnames, filenames in os.walk(source_dir, followlinks=False):
+        if len(Path(root_str).relative_to(source_dir).parts) >= 3:
+            dirnames[:] = []
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and not (Path(root_str) / d).is_symlink())
+        for fname in sorted(filenames):
+            if fname.startswith("."):
+                continue
+            p = Path(root_str) / fname
+            if p.is_symlink() or p.suffix.lower() not in _DATA_EXTS:
+                continue
+            rel_posix = p.relative_to(source_dir).as_posix()
+            if (flow_name and fname == flow_name) or f"../workdir/{rel_posix}" in code or f"workdir/{rel_posix}" in code or (code and fname in code):
+                found.append(p)
+    return found
+
+
 def _locate_primary_input(
     inputs_dir: Path, sample_flow: dict[str, Any] | None, entrypoint: Path, source_dir: Path | None = None
 ) -> Path | None:
-    candidates = [
-        p for p in sorted(inputs_dir.iterdir())
-        if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in _DATA_EXTS
-    ]
+    candidates = [p for p in sorted(inputs_dir.iterdir()) if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in _DATA_EXTS]
+    flow_name = Path(sample_flow["name"]).name if sample_flow and isinstance(sample_flow.get("name"), str) else None
+    code = ""
+    with suppress(OSError):
+        code = entrypoint.read_text(encoding="utf-8", errors="replace")
     if not candidates and source_dir is not None and source_dir.is_dir():
-        flow_name = Path(sample_flow["name"]).name if sample_flow and isinstance(sample_flow.get("name"), str) else None
-        try:
-            code = entrypoint.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            code = ""
-        src_candidates: list[Path] = []
-        for root_str, dirnames, filenames in os.walk(source_dir, followlinks=False):
-            rel_root = Path(root_str).relative_to(source_dir)
-            if len(rel_root.parts) >= 3:
-                dirnames[:] = []
-            dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and not (Path(root_str) / d).is_symlink())
-            for fname in sorted(filenames):
-                if fname.startswith("."):
-                    continue
-                p = Path(root_str) / fname
-                if p.is_symlink() or p.suffix.lower() not in _DATA_EXTS:
-                    continue
-                rel_posix = p.relative_to(source_dir).as_posix()
-                if (flow_name and fname == flow_name) or f"../workdir/{rel_posix}" in code or f"workdir/{rel_posix}" in code or (code and fname in code):
-                    src_candidates.append(p)
-        if not src_candidates:
+        src_cands = _walk_source_tabular(source_dir, code, flow_name)
+        if not src_cands:
             return None
-        if len(src_candidates) == 1:
-            return src_candidates[0]
-        if flow_name:
-            for c in src_candidates:
-                if c.name == flow_name:
-                    return c
-        return src_candidates[0]
+        return next((c for c in src_cands if flow_name and c.name == flow_name), src_cands[0])
     if not candidates:
         return None
     if len(candidates) == 1:
         return candidates[0]
-    if sample_flow and isinstance(sample_flow.get("name"), str):
-        flow_name = Path(sample_flow["name"]).name
+    if flow_name:
         for c in candidates:
             if c.name == flow_name:
                 return c
-    try:
-        code = entrypoint.read_text(encoding="utf-8", errors="replace")
-        mentioned = [c for c in candidates if c.name in code]
-        if len(mentioned) == 1:
-            return mentioned[0]
-    except OSError:
-        pass
-    return candidates[0]
+    mentioned = [c for c in candidates if code and c.name in code]
+    return mentioned[0] if len(mentioned) == 1 else candidates[0]
+
+
+def _locate_all_tabular_inputs(
+    inputs_dir: Path, sample_flow: dict[str, Any] | None, entrypoint: Path,
+    source_dir: Path | None = None, support_paths: list[Path] | None = None,
+) -> list[Path]:
+    primary = _locate_primary_input(inputs_dir, sample_flow, entrypoint, source_dir=source_dir)
+    if primary is None:
+        return []
+    parts: list[str] = []
+    for cp in [entrypoint, *(support_paths or [])]:
+        with suppress(OSError):
+            parts.append(cp.read_text(encoding="utf-8", errors="replace"))
+    code = "\n".join(parts)
+    ordered, seen = [primary], {primary.resolve()}
+    in_cands = [p for p in sorted(inputs_dir.iterdir()) if p.is_file() and not p.name.startswith(".") and not p.is_symlink() and p.suffix.lower() in _DATA_EXTS]
+    mentioned_in = [p for p in in_cands if code and p.name in code]
+    extras = list(mentioned_in or in_cands) + (_walk_source_tabular(source_dir, code) if source_dir is not None and source_dir.is_dir() and code else [])
+    for p in extras:
+        rp = p.resolve()
+        if rp not in seen:
+            seen.add(rp)
+            ordered.append(p)
+        if len(ordered) >= 16:
+            break
+    return ordered
+
 
 def _read_temp_meta(target: Path) -> dict[str, Any] | None:
     meta_path = target.parent / ".ks-meta" / f"{target.name}.read.json"
@@ -87,32 +101,20 @@ def _read_temp_meta(target: Path) -> dict[str, Any] | None:
 
 
 def _excel_layout_from_meta(target: Path) -> tuple[str, int, int | None, int]:
-    meta = _read_temp_meta(target)
-    chosen_sheet = "Sheet1"
-    if meta is not None and isinstance(meta.get("sheet"), str) and meta["sheet"].strip():
-        chosen_sheet = meta["sheet"].strip()
-    elif target.suffix.lower() == ".xlsx" and target.exists() and target.stat().st_size > 0:
-        try:
+    meta = _read_temp_meta(target) or {}
+    chosen_sheet = meta["sheet"].strip() if isinstance(meta.get("sheet"), str) and meta["sheet"].strip() else "Sheet1"
+    if chosen_sheet == "Sheet1" and not meta.get("sheet") and target.suffix.lower() == ".xlsx" and target.exists() and target.stat().st_size > 0:
+        with suppress(Exception):
             import openpyxl
-
             wb = openpyxl.load_workbook(target, read_only=True)
             try:
                 if len(wb.sheetnames) == 1:
                     chosen_sheet = wb.sheetnames[0]
             finally:
                 wb.close()
-        except Exception:
-            chosen_sheet = "Sheet1"
-
-    raw_hr = meta.get("headerRows") if meta is not None else None
+    raw_hr, raw_fr = meta.get("headerRows"), meta.get("footerRows")
     header_rows = max(0, int(raw_hr)) if raw_hr is not None else 1
-    if header_rows == 0:
-        name_row: int | None = None
-    elif meta is not None and meta.get("nameRow") is not None:
-        name_row = max(1, min(header_rows, int(meta["nameRow"])))
-    else:
-        name_row = 1
-    raw_fr = meta.get("footerRows") if meta is not None else None
+    name_row = None if header_rows == 0 else (max(1, min(header_rows, int(meta["nameRow"]))) if meta.get("nameRow") is not None else 1)
     footer_rows = max(0, int(raw_fr)) if raw_fr is not None else 0
     return chosen_sheet, header_rows, name_row, footer_rows
 
@@ -140,24 +142,19 @@ def _detect_text_encoding(path: Path) -> str:
 def _delimited_spec_for_resampling(path: Path) -> tuple[str, str]:
     from .tables import _python_codec
 
-    meta = _read_temp_meta(path)
-    enc: str | None = None
-    if meta is not None and isinstance(meta.get("encoding"), str) and meta["encoding"].strip():
-        enc = _python_codec(meta["encoding"].strip().lower())
-    if not enc:
-        enc = _detect_text_encoding(path)
+    meta = _read_temp_meta(path) or {}
+    enc_raw = meta.get("encoding")
+    enc = _python_codec(enc_raw.strip().lower()) if isinstance(enc_raw, str) and enc_raw.strip() else _detect_text_encoding(path)
     if path.suffix.lower() == ".tsv":
         return enc, "\t"
     delim = ","
-    try:
+    with suppress(OSError, csv.Error, UnicodeDecodeError):
         with open(path, "r", encoding=enc, errors="replace") as fh:
             sample = "".join(line for line in (fh.readline() for _ in range(20)) if line)
         if sample.strip():
             dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
             if dialect.delimiter in (",", ";", "\t", "|"):
                 delim = dialect.delimiter
-    except (OSError, csv.Error, UnicodeDecodeError):
-        delim = ","
     return enc, delim
 
 
@@ -181,9 +178,7 @@ def _write_spreadsheetml(
         col_row = name_row if (name_row is not None and 1 <= int(name_row) <= hr) else 1
         for r_num in range(1, hr + 1):
             if r_num == col_row:
-                parts.append("<Row>")
-                parts.extend(f'<Cell><Data ss:Type="String">{escape(str(col))}</Data></Cell>' for col in df.columns)
-                parts.append("</Row>")
+                parts.extend(["<Row>", *(f'<Cell><Data ss:Type="String">{escape(str(col))}</Data></Cell>' for col in df.columns), "</Row>"])
             else:
                 parts.append("<Row><Cell/></Row>")
     for row in df.itertuples(index=False, name=None):
@@ -200,12 +195,9 @@ def _write_spreadsheetml(
                 parts.append(f'<Cell><Data ss:Type="Number">{repr(fval)}</Data></Cell>' if math.isfinite(fval) else "<Cell/>")
             else:
                 is_na = False
-                try:
+                with suppress(TypeError, ValueError):
                     na_check = pd.isna(val)
-                    if isinstance(na_check, (bool, np.bool_)):
-                        is_na = bool(na_check)
-                except (TypeError, ValueError):
-                    is_na = False
+                    is_na = bool(na_check) if isinstance(na_check, (bool, np.bool_)) else False
                 if is_na:
                     parts.append("<Cell/>")
                 elif isinstance(val, (_dt.datetime, _dt.date)):
@@ -220,9 +212,8 @@ def _write_spreadsheetml(
 
 def _sync_temp_read_meta(target: Path, *, encoding: str | None = None) -> None:
     import hashlib
-
     meta_path = target.parent / ".ks-meta" / f"{target.name}.read.json"
-    if not meta_path.is_file():
+    if meta_path.parent.is_symlink() or meta_path.is_symlink() or not meta_path.is_file():
         return
     with suppress(OSError, UnicodeDecodeError, ValueError):
         loaded = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -236,6 +227,8 @@ def _sync_temp_read_meta(target: Path, *, encoding: str | None = None) -> None:
                 h.update(chunk)
         loaded["sha256"] = h.hexdigest()
         loaded["size"] = target.stat().st_size
+        with suppress(OSError):
+            os.chmod(meta_path, 0o600)
         meta_path.write_text(json.dumps(loaded, ensure_ascii=False), encoding="utf-8")
 
 
@@ -358,33 +351,24 @@ def _permute_duckdb_csv_inplace(
         src_path, transcoded = target, False
         if enc not in ("utf-8", "utf-8-sig"):
             src_utf8 = tmp_root / "src_utf8.csv"
-            with open(target, "r", encoding=_python_codec(enc), newline="") as fin, open(
-                src_utf8, "w", encoding="utf-8", newline=""
-            ) as fout:
+            with open(target, "r", encoding=_python_codec(enc), newline="") as fin, open(src_utf8, "w", encoding="utf-8", newline="") as fout:
                 shutil.copyfileobj(fin, fout, length=1 << 20)
             src_path, transcoded = src_utf8, True
-
         out_path = target.parent / f".{target.name}.{os.getpid()}.l2tmp"
         con = _open_duckdb_shuffle_conn(run_tmp)
         try:
             delim_lit = _duckdb_sql_str(delim)
             if header_rows == 1 and footer_rows == 0:
                 _duckdb_shuffle_copy(
-                    con,
-                    f"read_csv({_duckdb_sql_str(str(src_path))}, delim={delim_lit}, header=true, all_varchar=true, nullstr='')",
-                    _duckdb_sql_str(str(out_path)),
-                    f"FORMAT CSV, HEADER true, DELIMITER {delim_lit}",
-                    seed,
+                    con, f"read_csv({_duckdb_sql_str(str(src_path))}, delim={delim_lit}, header=true, all_varchar=true, nullstr='')",
+                    _duckdb_sql_str(str(out_path)), f"FORMAT CSV, HEADER true, DELIMITER {delim_lit}", seed,
                 )
             else:
                 from collections import deque
-
                 head_lines: list[str] = []
                 tail_buf: deque[str] = deque(maxlen=max(0, footer_rows))
                 body_src, body_out, body_count = tmp_root / "body_src.csv", tmp_root / "body_out.csv", 0
-                with open(src_path, "r", encoding="utf-8-sig", newline="") as fin, open(
-                    body_src, "w", encoding="utf-8", newline=""
-                ) as fbody:
+                with open(src_path, "r", encoding="utf-8-sig", newline="") as fin, open(body_src, "w", encoding="utf-8", newline="") as fbody:
                     for idx, line in enumerate(fin):
                         if idx < header_rows:
                             head_lines.append(line)
@@ -399,11 +383,8 @@ def _permute_duckdb_csv_inplace(
                 if body_count <= 1:
                     return
                 _duckdb_shuffle_copy(
-                    con,
-                    f"read_csv({_duckdb_sql_str(str(body_src))}, delim={delim_lit}, header=false, all_varchar=true, nullstr='')",
-                    _duckdb_sql_str(str(body_out)),
-                    f"FORMAT CSV, HEADER false, DELIMITER {delim_lit}",
-                    seed,
+                    con, f"read_csv({_duckdb_sql_str(str(body_src))}, delim={delim_lit}, header=false, all_varchar=true, nullstr='')",
+                    _duckdb_sql_str(str(body_out)), f"FORMAT CSV, HEADER false, DELIMITER {delim_lit}", seed,
                 )
                 with open(out_path, "w", encoding="utf-8", newline="") as fout:
                     fout.writelines(head_lines)
@@ -424,9 +405,7 @@ def _permute_duckdb_parquet_inplace(target: Path, seed: int) -> None:
         out_path = target.parent / f".{target.name}.{os.getpid()}.l2tmp.parquet"
         con = _open_duckdb_shuffle_conn(tmp_dir)
         try:
-            _duckdb_shuffle_copy(
-                con, f"read_parquet({_duckdb_sql_str(str(target))})", _duckdb_sql_str(str(out_path)), "FORMAT PARQUET", seed
-            )
+            _duckdb_shuffle_copy(con, f"read_parquet({_duckdb_sql_str(str(target))})", _duckdb_sql_str(str(out_path)), "FORMAT PARQUET", seed)
             os.replace(out_path, target)
             _sync_temp_read_meta(target)
         finally:
@@ -462,10 +441,7 @@ def _permute_duckdb_dta_inplace(target: Path, seed: int, *, _chunksize: int = 50
             return
         con = _open_duckdb_shuffle_conn(spill_dir)
         try:
-            glob_lit = _duckdb_sql_str(str(chunks_dir / "part_*.parquet"))
-            _duckdb_shuffle_copy(
-                con, f"read_parquet({glob_lit}, union_by_name=true)", _duckdb_sql_str(str(shuf_pq)), "FORMAT PARQUET", seed
-            )
+            _duckdb_shuffle_copy(con, f"read_parquet({_duckdb_sql_str(str(chunks_dir / 'part_*.parquet'))}, union_by_name=true)", _duckdb_sql_str(str(shuf_pq)), "FORMAT PARQUET", seed)
         finally:
             with suppress(Exception):
                 con.close()
@@ -531,44 +507,62 @@ def _link_or_copy(src: Path, dst: Path) -> None:
     shutil.copytree(src, dst, symlinks=False, ignore=_KS_COPY_IGNORE) if src.is_dir() else shutil.copy2(src, dst)
 
 
-def _stage_workdir_overlay(source_dir: Path, temp_root: Path, copy_target_rel: Path | None = None) -> Path:
+def _stage_workdir_overlay(
+    source_dir: Path, temp_root: Path, copy_target_rel: Path | None = None,
+    copy_target_rels: list[Path] | None = None,
+) -> Path:
     temp_workdir = temp_root / "workdir"
-    if copy_target_rel is None:
+    targets: list[Path] = []
+    if copy_target_rel is not None:
+        targets.append(copy_target_rel)
+    if copy_target_rels:
+        targets.extend(r for r in copy_target_rels if r not in targets)
+    if not targets:
         _link_or_copy(source_dir, temp_workdir)
         return temp_workdir
     temp_workdir.mkdir(parents=True, exist_ok=True)
-    parts = copy_target_rel.parts
-    src_cur, dst_cur = source_dir, temp_workdir
-    for idx, part in enumerate(parts):
+    # Build directory tree of all ancestor prefixes for targets
+    ancestor_dirs: dict[Path, set[str]] = {Path("."): set()}
+    target_set = set(targets)
+    for rel in targets:
+        for i in range(len(rel.parts)):
+            parent_rel = Path(*rel.parts[:i]) if i > 0 else Path(".")
+            ancestor_dirs.setdefault(parent_rel, set()).add(rel.parts[i])
+    for parent_rel, child_names in sorted(ancestor_dirs.items(), key=lambda kv: len(kv[0].parts)):
+        src_cur = source_dir if parent_rel == Path(".") else source_dir / parent_rel
+        dst_cur = temp_workdir if parent_rel == Path(".") else temp_workdir / parent_rel
+        dst_cur.mkdir(parents=True, exist_ok=True)
         for entry in src_cur.iterdir():
-            if entry.name == part or entry.name.startswith("."):
+            if entry.name in child_names or entry.name.startswith("."):
                 continue
             dst_entry = dst_cur / entry.name
             if not dst_entry.exists() and not dst_entry.is_symlink():
                 _link_or_copy(entry, dst_entry)
-        src_next, dst_next = src_cur / part, dst_cur / part
-        if idx < len(parts) - 1:
-            dst_next.mkdir(parents=True, exist_ok=True)
-            src_cur, dst_cur = src_next, dst_next
-        else:
-            shutil.copy2(src_next, dst_next)
-            with suppress(OSError):
-                os.chmod(dst_next, 0o600)
+        for child_name in sorted(child_names):
+            child_rel = Path(child_name) if parent_rel == Path(".") else parent_rel / child_name
+            if child_rel in target_set:
+                shutil.copy2(src_cur / child_name, dst_cur / child_name)
+                with suppress(OSError):
+                    os.chmod(dst_cur / child_name, 0o600)
+            else:
+                (dst_cur / child_name).mkdir(parents=True, exist_ok=True)
     return temp_workdir
 
 
 def _copy_inputs_and_code(
     *, inputs_dir: Path, entrypoint_path: Path, support_paths: list[Path], outputs_root_src: Path,
-    temp_root: Path, source_dir: Path | None = None, workdir_copy_rel: Path | None = None, resample_rel: Path | None = None,
+    temp_root: Path, source_dir: Path | None = None, workdir_copy_rel: Path | None = None,
+    resample_rel: Path | None = None, workdir_copy_rels: list[Path] | None = None,
+    resample_rels: list[Path] | None = None,
 ) -> tuple[Path, Path, str]:
     temp_inputs, temp_outputs = temp_root / "inputs", temp_root / "outputs"
-    resample_abs = (inputs_dir / resample_rel).resolve() if resample_rel is not None else None
-    meta_dir_abs = (inputs_dir / ".ks-meta").resolve()
+    r_rels = [*([] if resample_rel is None else [resample_rel]), *(resample_rels or [])]
+    resample_abs_set = {(inputs_dir / r).resolve() for r in r_rels}
 
     def _copy_or_link(src: str, dst: str) -> str:
-        if os.name != "nt" and resample_abs is not None:
+        if os.name != "nt" and resample_abs_set:
             src_p = Path(src).resolve()
-            if src_p != resample_abs and meta_dir_abs not in src_p.parents:
+            if src_p not in resample_abs_set and ".ks-meta" not in src_p.parts:
                 with suppress(OSError):
                     os.symlink(src_p, dst)
                     return dst
@@ -578,7 +572,7 @@ def _copy_inputs_and_code(
     from .credibility_checks import _chmod_writable_tree
     _chmod_writable_tree(temp_inputs)
     if source_dir is not None and source_dir.is_dir():
-        _stage_workdir_overlay(source_dir, temp_root, copy_target_rel=workdir_copy_rel)
+        _stage_workdir_overlay(source_dir, temp_root, copy_target_rel=workdir_copy_rel, copy_target_rels=workdir_copy_rels)
     temp_outputs.mkdir(parents=True, exist_ok=True)
     entry_rel = entrypoint_path.relative_to(outputs_root_src)
     for code_path in [entrypoint_path, *support_paths]:

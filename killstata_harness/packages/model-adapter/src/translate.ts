@@ -15,6 +15,22 @@ export type TranslateOptions = { model?: string; imageInput?: boolean; maxTokens
 const imageUrl = (c: any): string => (typeof c.image_url === "string" ? c.image_url : c.image_url?.url ?? "")
 const customParams = { type: "object", properties: { input: { type: "string", description: "工具的完整文本输入，按工具说明的格式书写" } }, required: ["input"], additionalProperties: false }
 
+function sanitizeFunctionArguments(raw: unknown): string {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    try { return JSON.stringify(raw) } catch { return "{}" }
+  }
+  if (typeof raw !== "string") return "{}"
+  const trimmed = raw.trim()
+  if (!trimmed) return "{}"
+  try {
+    const parsed = JSON.parse(trimmed)
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return trimmed
+    return JSON.stringify({ _raw: parsed })
+  } catch {
+    return JSON.stringify({ _malformed_arguments: trimmed.slice(0, 4096) })
+  }
+}
+
 export function toChatRequest(body: any, opts: TranslateOptions = {}) {
   const imageInput = opts.imageInput ?? true
   const messages: ChatMessage[] = []
@@ -69,7 +85,7 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
     } else if (type === "message" && item.role === "assistant") {
       open().content += textOf(item.content)
     } else if (type === "function_call") {
-      const rawArgs = typeof item.arguments === "string" && item.arguments.trim() ? item.arguments : "{}"
+      const rawArgs = sanitizeFunctionArguments(item.arguments)
       open().calls.push({ id: item.call_id, type: "function", function: { name: item.name, arguments: rawArgs } })
     } else if (type === "custom_tool_call") {
       // 自由文本工具（如 apply_patch）在 Chat 协议里表示为单参数函数。

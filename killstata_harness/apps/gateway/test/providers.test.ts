@@ -1,22 +1,22 @@
 // G3：国产厂商配置（Kimi、通义千问、智谱、MiniMax）的离线验证：地址、认证变量、token 字段、思考字段。
-// 这些厂商都没有真实密钥，状态必须是“未实测”；这里只证明配置会按注册表写进请求，不证明厂商接口真的接受。
+// 未持真实密钥的厂商状态必须是“未实测”，已实测厂商（DeepSeek / Agnes / MiniMax）须精确匹配注册表状态。
 import { describe, expect, test } from "bun:test"
 import { toChatRequest } from "../../../packages/model-adapter/src/translate"
 import { providerBaseURL, providerById, providerExtraBody, providers } from "../src/providers"
 
-const EXPECT: Record<string, { env: string[]; cn?: string; intl?: string; model: string; extra?: Record<string, unknown> }> = {
-  moonshot: { env: ["MOONSHOT_API_KEY", "MOONSHOTAI_API_KEY"], cn: "https://api.moonshot.cn/v1", intl: "https://api.moonshot.ai/v1", model: "kimi-k2-0905-preview" },
-  qwen: { env: ["DASHSCOPE_API_KEY", "ALIBABA_API_KEY"], cn: "https://dashscope.aliyuncs.com/compatible-mode/v1", intl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model: "qwen-plus" },
-  zhipu: { env: ["ZHIPU_API_KEY", "ZAI_API_KEY"], cn: "https://open.bigmodel.cn/api/paas/v4", intl: "https://api.z.ai/api/paas/v4", model: "glm-4.6" },
-  minimax: { env: ["MINIMAX_API_KEY"], cn: "https://api.minimaxi.com/v1", intl: "https://api.minimax.io/v1", model: "MiniMax-M2", extra: { reasoning_split: true } },
+const EXPECT: Record<string, { env: string[]; cn?: string; intl?: string; model: string; status: "tested" | "untested"; extra?: Record<string, unknown> }> = {
+  moonshot: { env: ["MOONSHOT_API_KEY", "MOONSHOTAI_API_KEY"], cn: "https://api.moonshot.cn/v1", intl: "https://api.moonshot.ai/v1", model: "kimi-k2-0905-preview", status: "untested" },
+  qwen: { env: ["DASHSCOPE_API_KEY", "ALIBABA_API_KEY"], cn: "https://dashscope.aliyuncs.com/compatible-mode/v1", intl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model: "qwen-plus", status: "untested" },
+  zhipu: { env: ["ZHIPU_API_KEY", "ZAI_API_KEY"], cn: "https://open.bigmodel.cn/api/paas/v4", intl: "https://api.z.ai/api/paas/v4", model: "glm-4.6", status: "untested" },
+  minimax: { env: ["MINIMAX_API_KEY"], cn: "https://api.minimaxi.com/v1", intl: "https://api.minimax.io/v1", model: "MiniMax-M4", status: "tested", extra: { reasoning_split: true } },
 }
 
 describe("国产厂商配置", () => {
   for (const [id, want] of Object.entries(EXPECT)) {
-    test(`${id}：地址、认证变量、默认模型与注册表一致，且标为未实测`, () => {
+    test(`${id}：地址、认证变量、默认模型与注册表状态一致`, () => {
       const p = providerById(id)!
       expect(p).toBeDefined()
-      expect(p.status).toBe("untested") // 没有真实密钥，不能标“已实测”
+      expect(p.status).toBe(want.status)
       expect(p.envKeys).toEqual(want.env)
       expect(p.defaultModel).toBe(want.model)
       const url = (r: string) => p.regions.find((x) => x.id === r)?.baseURL
@@ -35,9 +35,9 @@ describe("国产厂商配置", () => {
       for (const [k, v] of Object.entries(want.extra ?? {})) expect(chat[k]).toEqual(v)
     })
   }
-  test("DeepSeek 与 Agnes AI 标为已实测；26 家内置厂商均含分类与合法地址（需密钥厂商以 https 开头，免密钥 Ollama 为本机回环 http），并按协议与站点精确解析", () => {
+  test("DeepSeek、Agnes AI 与 MiniMax 标为已实测；26 家内置厂商均含分类与合法地址（需密钥厂商以 https 开头，免密钥 Ollama 为本机回环 http），并按协议与站点精确解析", () => {
     expect(providers).toHaveLength(26)
-    expect(providers.filter((p) => p.status === "tested").map((p) => p.id)).toEqual(["deepseek", "agnes"])
+    expect(providers.filter((p) => p.status === "tested").map((p) => p.id)).toEqual(["deepseek", "agnes", "minimax"])
     expect(providers.filter((p) => p.category === "official")).toHaveLength(18)
     expect(providers.filter((p) => p.category === "aggregator")).toHaveLength(8)
     for (const p of providers) {

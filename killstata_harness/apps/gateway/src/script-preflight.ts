@@ -10,7 +10,7 @@ import { resolveOutput } from "./delivery"
 import { safeRmSync } from "./lib/file-safety"
 import { redact } from "./redact"
 import type { ExecResult } from "./repro"
-import type { WorkspacePaths } from "./workspaces"
+import { readWorkspaceSourceDir, type WorkspacePaths } from "./workspaces"
 
 const MAX_STAGED_PY_FILES = 200
 const MAX_STAGED_PY_BYTES = 1024 * 1024
@@ -113,6 +113,8 @@ export async function runScriptPreflight(
 
     const pydepsDir = w.pydeps ?? (w.root ? path.join(w.root, "pydeps") : undefined)
     const activePydeps = pydepsDir && existsSync(pydepsDir) ? pydepsDir : undefined
+    const sourceDir = readWorkspaceSourceDir(w)
+    const activeSourceDir = sourceDir && existsSync(sourceDir) ? sourceDir : undefined
     const cmd = [
       paths.python,
       "-P",
@@ -126,9 +128,10 @@ export async function runScriptPreflight(
       w.inputs,
       "--sample-rows",
       String(sampleRows),
+      ...(activeSourceDir ? ["--source-dir", activeSourceDir] : []),
       ...(activePydeps ? ["--pydeps-dir", activePydeps] : []),
     ]
-    const extraEnv = activePydeps
+    const extraEnv: Record<string, string> = activePydeps
       ? { PYTHONPATH: reproEnv(process.platform, process.env, { pydepsDir: activePydeps }).PYTHONPATH! }
       : {}
     const r = await options.execInRepro(cmd, jobDir, 20_000, extraEnv)

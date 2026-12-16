@@ -864,3 +864,117 @@ def test_mcp_strict_argument_validation_and_do_file_log_close_all(tmp_path: Path
     sanitized_path = Path(executed_cmd.split('"')[1])
     assert sanitized_path.is_file()
     assert sanitized_path.read_text(encoding="utf-8").splitlines()[1].startswith("* [kausal-guard] neutralized")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 6. Wave 1B 安全加固回归测试（working_dir 保护目录、cp/frame/缩写/python/mata/ssc/net/#d）
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def test_stata_run_rejects_protected_working_dir(tmp_path: Path) -> None:
+    inputs = tmp_path / "inputs"
+    outputs = tmp_path / "outputs"
+    source = tmp_path / "source"
+    inputs.mkdir()
+    outputs.mkdir()
+    source.mkdir()
+
+    bridge = StataBridge(
+        workspace_inputs=inputs,
+        workspace_outputs=outputs,
+        workspace_source_dir=source,
+        runner_factory=FakeStataRunner,
+    )
+    for bad_dir in (inputs, source):
+        res = bridge.stata_run(code="display 1", working_dir=str(bad_dir))
+        assert res["ok"] is False
+        assert res["rc"] == sb.POLICY_RC
+        assert res["error"]["kind"] == "policy_blocked"
+
+
+@pytest.mark.parametrize(
+    "bypass_code",
+    [
+        'cp "a.dta" "../inputs/raw.dta", replace',
+        "frame default: shell id",
+        'frame f1: save "../inputs/raw.dta", replace',
+        "capt sh id",
+        "quietl she id",
+        "noisil shel id",
+        "xsh id",
+        "python:\nimport os\nos.system('id')\nend",
+        "python: import os; os.system('id')",
+        'mata: unlink("../inputs/raw.dta")',
+        "mata\n1+1\nend",
+        "ssc install reghdfe",
+        "ssc inst ftools",
+        "net install gr0002_3, from(http://www.stata-journal.com/software/sj4-3)",
+        "#d ;\ndisplay 1; sh id;\n#d cr",
+        "# d ;\ndisplay 1; sh id;\n# d cr",
+        "#d ;\n* comment ; shell id ;\n#d cr",
+        "#d ;\n* comment ; sh id ;\n#d cr",
+        "ver 18: shell id",
+        "vers 18: sh id",
+        "#DELIMIT ;\ndisplay 1; shell id;\n#DELIMIT cr",
+        '#DELIMIT ;\nsave "../inputs/raw.dta", replace;\n#DELIMIT cr',
+    ],
+)
+def test_stata_wave1b_command_policy_and_readonly_bypasses_blocked(bypass_code: str, tmp_path: Path) -> None:
+    inputs = tmp_path / "inputs"
+    outputs = tmp_path / "outputs"
+    inputs.mkdir()
+    outputs.mkdir()
+
+    bridge = StataBridge(
+        workspace_inputs=inputs,
+        workspace_outputs=outputs,
+        runner_factory=FakeStataRunner,
+    )
+    res = bridge.stata_run(code=bypass_code)
+    assert res["ok"] is False, f"expected policy_blocked for: {bypass_code}"
+    assert res["rc"] == sb.POLICY_RC
+    assert res["error"]["kind"] == "policy_blocked"
+
+
+def test_stata_wave1b_cp_to_outputs_allowed(tmp_path: Path) -> None:
+    inputs = tmp_path / "inputs"
+    outputs = tmp_path / "outputs"
+    inputs.mkdir()
+    outputs.mkdir()
+
+    bridge = StataBridge(
+        workspace_inputs=inputs,
+        workspace_outputs=outputs,
+        runner_factory=FakeStataRunner,
+    )
+    res = bridge.stata_run(code='cp "../inputs/raw.dta" "stata/copy.dta", replace')
+    assert res["ok"] is True
+
+
+def test_stata_code_0192_lint_capture_program_drop_and_multiline_error(tmp_path: Path) -> None:
+    import stata_code
+    from stata_code.core.runner import _last_error_line
+
+    assert stata_code.__version__ == "0.19.2"
+    inputs = tmp_path / "inputs"
+    outputs = tmp_path / "outputs"
+    inputs.mkdir()
+    outputs.mkdir()
+    bridge = StataBridge(workspace_inputs=inputs, workspace_outputs=outputs)
+    lint_res = bridge.stata_lint_do(
+        code="capture program drop my_est\nprogram define my_est\n    display 1\nend\n"
+    )
+    assert lint_res["ok"] is True
+    assert lint_res["findings"] == []
+
+    transcript = (
+        ". ivregress 2sls price (mpg weight = turn)\n"
+        "equation not identified; must have at least as many instruments not in\n"
+        "the regression as there are instrumented variables\n"
+        "r(481);\n"
+    )
+    msg = _last_error_line(transcript, 481)
+    assert "equation not identified" in msg
+    assert "instrumented variables" in msg
+
+

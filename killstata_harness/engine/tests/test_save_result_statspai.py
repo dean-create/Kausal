@@ -31,8 +31,10 @@ def test_save_result_statspai_cs_did_aggte(tmp_path: Path) -> None:
     validate_result_record(rec)
 
     assert rec["library"] == "statspai"
-    assert rec["library_version"] == "1.50.1"
+    assert rec["library_version"] == "1.54.0"
     assert rec["model_class"] == "CausalResult"
+    assert rec["dependent"] == "lemp"
+    assert rec["clusters"]["note"] != "非聚类标准误"
     assert rec["nobs"] == 2500
     assert rec["coefficients"]["names"][0] == "ATT"
     assert math.isclose(rec["coefficients"]["estimate"][0], float(agg.estimate), rel_tol=1e-12)
@@ -204,7 +206,17 @@ def test_save_result_statspai_special_objects_and_fallbacks(tmp_path: Path) -> N
         validate_result_record(rec)
         ok, issues = _sanity_from_doc(rec)
         assert ok, f"{name} sanity failed: {issues}"
-        assert rec["library"] == "statspai"
+        if name == "honest_did":
+            assert rec["library"] == "manual_dataframe"
+            assert rec["evidence"]["/coefficients"]["source"] == "caller_declared"
+            assert rec["extra"]["extraction_source"] == "manual_dataframe"
+        elif name == "wcb":
+            assert rec["library"] == "manual_dict"
+            assert rec["evidence"]["/coefficients"]["source"] == "caller_declared"
+            assert rec["extra"]["extraction_source"] == "manual_dict"
+        else:
+            assert rec["library"] == "statspai"
+            assert rec["evidence"]["/coefficients"]["source"] == "library_extracted"
         assert rec["nobs"] is not None and rec["nobs"] > 0
         if name == "psmatch2":
             # 对象自身有 outcome='y' 与 estimand='ATT'，兜底参数不得覆盖

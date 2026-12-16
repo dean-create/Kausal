@@ -2,6 +2,7 @@ import { Archive, ArchiveRestore, ArrowDownAZ, Check, ChevronRight, Clock, Folde
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { ThreadSummary, WorkspaceInfo, WorkspaceSearchHit } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
+import { isImeComposing } from "../focus"
 import { setPrefs, tr, useLang, usePrefs, type Theme } from "../prefs"
 import { archiveThread, deleteThread, deleteWorkspace, loadAllWorkspaceThreads, newThread, openSettings, openThread, openWorkspace, renameThread, renameWorkspace, togglePinThread, togglePinWorkspace, unarchiveThread, useStore } from "../store"
 import { Dialog } from "./Dialog"
@@ -526,7 +527,7 @@ export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; on
         <div className="mt-2 px-1">
           <label className="flex min-w-0 items-center gap-1.5 rounded-lg bg-card pr-1 pl-2 ring-1 ring-line focus-within:ring-accent">
             <Search size={14} className="shrink-0 text-mute" /><span className="sr-only">{tr(lang, "搜索研究", "Search research")}</span>
-            <input ref={search} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSearch() } }} placeholder={tr(lang, "搜索研究", "Search research")} className="h-7 w-full min-w-0 bg-transparent text-[13px] text-ink outline-none placeholder:text-mute" />
+            <input ref={search} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && !isImeComposing(e)) { e.preventDefault(); e.stopPropagation(); closeSearch() } }} placeholder={tr(lang, "搜索研究", "Search research")} className="h-7 w-full min-w-0 bg-transparent text-[13px] text-ink outline-none placeholder:text-mute" />
             <button type="button" aria-label={tr(lang, "清除搜索", "Clear search")} onClick={closeSearch} className="grid size-6 shrink-0 place-items-center rounded text-mute hover:text-ink"><X size={13} /></button>
           </label>
         </div>

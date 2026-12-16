@@ -69,7 +69,17 @@ def _duckdb_shift_cols(
         return {c: pd.Series([], index=df.index, dtype="float64") for c in cols}
 
     needed: list[str] = list(dict.fromkeys([*by_cols, *([time_col] if time_col else []), *cols]))
-    reg_df = pd.DataFrame(_prep_key_series(df, needed))
+    reg_data = _prep_key_series(df, needed)
+    use_cat_time = (
+        not gap_aware
+        and time_col is not None
+        and isinstance(df[time_col].dtype, pd.CategoricalDtype)
+    )
+    if use_cat_time:
+        assert time_col is not None
+        t_codes = df[time_col].cat.codes.to_numpy(dtype=np.int64)
+        reg_data["__ks_time_ord__"] = pd.Series(t_codes, dtype="Int64").mask(t_codes < 0, pd.NA)
+    reg_df = pd.DataFrame(reg_data)
     con = _open_duckdb()
     try:
         con.register("__ks_src__", reg_df)
@@ -102,7 +112,8 @@ def _duckdb_shift_cols(
 
         fn = "LAG" if direction == "lag" else "LEAD"
         part = _partition_clause(by_cols)
-        order_parts = ([f"{quote_ident(time_col)} ASC NULLS LAST"] if time_col else []) + ['"__ks_rid__" ASC']
+        time_order_expr = '"__ks_time_ord__"' if use_cat_time else (quote_ident(time_col) if time_col else "")
+        order_parts = ([f"{time_order_expr} ASC NULLS LAST"] if time_col else []) + ['"__ks_rid__" ASC']
         over_spec = f"{part + ' ' if part else ''}ORDER BY {', '.join(order_parts)}"
         select_items = ", ".join(
             f"{fn}({quote_ident(c)}, {int(periods)}) OVER ({over_spec}) AS {quote_ident(f'__s_{i}')}"
@@ -305,99 +316,92 @@ def bin_quantiles(
     import pandas as pd
 
     if len(df) == 0:
-        return pd.Series([], index=df.index, dtype="Int64" if labels is None else "object")
+        if labels is None:
+            return pd.Series([], index=df.index, dtype="Int64")
+        return pd.Series(pd.Categorical([], categories=list(labels), ordered=True), index=df.index)
 
-    probs = [i / q for i in range(q + 1)] if isinstance(q, int) else [float(v) for v in q]
+    if isinstance(q, int):
+        probs = np.linspace(0.0, 1.0, q + 1)
+        np.putmask(probs, q * probs != np.arange(q + 1), np.nextafter(probs, 1.0))
+    else:
+        probs = np.asarray([float(v) for v in q], dtype=np.float64)
     lbl_list = list(labels) if labels is not None else None
     by_list = list(by_cols or [])
-    needed = list(dict.fromkeys([*by_list, col]))
-    reg_df = pd.DataFrame(_prep_key_series(df, needed))
-    con = _open_duckdb()
-    try:
-        con.register("__ks_src__", reg_df)
-        clean = _clean_double_expr(quote_ident(col))
-        q_exprs = ", ".join(f"quantile_cont({clean}, {p!r}) AS {quote_ident(f'__q_{i}')}" for i, p in enumerate(probs))
-        if by_list:
+    out_codes = np.full(len(df), -1, dtype=np.int64)
+
+    def _assign_group_bins(grp_vals: Any, grp_pos: Any | None) -> None:
+        valid_m = ~np.isnan(grp_vals)
+        if not bool(valid_m.any()):
+            return
+        edges = np.quantile(grp_vals[valid_m], probs)
+        if bool(np.isnan(edges).any()):
+            return
+        uniq_edges = np.unique(edges)
+        if len(uniq_edges) < len(edges):
+            if duplicates == "raise":
+                raise EngineError("INVALID_ARGUMENT", "分位分箱失败（可能存在过多重复值）：Bin edges must be unique", field="q")
+            edges = uniq_edges
+        if lbl_list is not None and len(edges) - 1 != len(lbl_list):
+            raise EngineError(
+                "INVALID_ARGUMENT",
+                f"分位分箱后有效箱数({max(0, len(edges) - 1)})与 labels 长度({len(lbl_list)})不匹配。",
+                field="labels",
+            )
+        if len(edges) < 2:
+            return
+        # pd.qcut 左开右闭：仅闭合区间 [edges[0], edges[-1]] 落入箱内，越界值置缺失（-1 -> pd.NA）
+        in_range = valid_m & (grp_vals >= edges[0]) & (grp_vals <= edges[-1])
+        if bool(in_range.any()):
+            bins = np.searchsorted(edges[1:-1], grp_vals[in_range], side="left")
+            if grp_pos is None:
+                out_codes[in_range] = bins
+            else:
+                out_codes[grp_pos[in_range]] = bins
+
+    if by_list:
+        needed = list(dict.fromkeys([*by_list, col]))
+        reg_df = pd.DataFrame(_prep_key_series(df, needed))
+        con = _open_duckdb()
+        try:
+            con.register("__ks_src__", reg_df)
+            clean = _clean_double_expr(quote_ident(col))
             by_select = ", ".join(quote_ident(b) for b in by_list)
-            bounds_df = con.execute(
-                f"SELECT {by_select}, {q_exprs} FROM \"__ks_src__\" GROUP BY {by_select}"
-            ).df()
+            groups_df = con.execute(f"SELECT DISTINCT {by_select} FROM \"__ks_src__\"").df()
+            n_groups = len(groups_df)
+            groups_df["__ks_gid__"] = np.arange(n_groups, dtype=np.int64)
+            con.register("__ks_b__", groups_df)
             join_on = " AND ".join(f"s.{quote_ident(b)} IS NOT DISTINCT FROM b.{quote_ident(b)}" for b in by_list)
-            # 为每行附带所属分组的整数 gid
-            n_groups = len(bounds_df)
-            bounds_df["__ks_gid__"] = np.arange(n_groups, dtype=np.int64)
-            con.register("__ks_b__", bounds_df[[*by_list, "__ks_gid__"]])
             row_df = con.execute(
                 f"SELECT b.\"__ks_gid__\", {clean} AS \"__val__\" "
                 f"FROM \"__ks_src__\" AS s LEFT JOIN \"__ks_b__\" AS b ON {join_on} "
                 f"ORDER BY s.\"__ks_rid__\""
             ).df()
-            vals = row_df["__val__"].to_numpy(dtype=np.float64, na_value=np.nan)
-            gids = row_df["__ks_gid__"].to_numpy(dtype=np.int64)
-            out_codes = np.full(len(df), -1, dtype=np.int64)
-            edges_mat = bounds_df[[f"__q_{i}" for i in range(len(probs))]].to_numpy(dtype=np.float64)
-            order = np.argsort(gids, kind="mergesort")
-            g_counts = np.bincount(gids, minlength=n_groups)
-            starts = np.empty(n_groups + 1, dtype=np.int64)
-            starts[0] = 0
-            np.cumsum(g_counts, out=starts[1:])
-            for gid in range(n_groups):
-                s_idx, e_idx = int(starts[gid]), int(starts[gid + 1])
-                if s_idx == e_idx:
-                    continue
-                grp_pos = order[s_idx:e_idx]
-                grp_vals = vals[grp_pos]
-                valid_m = ~np.isnan(grp_vals)
-                edges = edges_mat[gid]
-                if not bool(valid_m.any()) or bool(np.isnan(edges).any()):
-                    continue
-                uniq_edges = np.unique(edges)
-                if len(uniq_edges) < len(edges):
-                    if duplicates == "raise":
-                        raise EngineError("INVALID_ARGUMENT", "分位分箱失败（可能存在过多重复值）：Bin edges must be unique", field="q")
-                    edges = uniq_edges
-                if lbl_list is not None and len(edges) - 1 != len(lbl_list):
-                    raise EngineError(
-                        "INVALID_ARGUMENT",
-                        f"分位分箱后有效箱数({max(0, len(edges) - 1)})与 labels 长度({len(lbl_list)})不匹配。",
-                        field="labels",
-                    )
-                if len(edges) < 2:
-                    continue
-                # pd.qcut 左开右闭：仅闭合区间 [edges[0], edges[-1]] 落入箱内，越界值置缺失（-1 -> pd.NA）
-                in_range = valid_m & (grp_vals >= edges[0]) & (grp_vals <= edges[-1])
-                if bool(in_range.any()):
-                    out_codes[grp_pos[in_range]] = np.searchsorted(edges[1:-1], grp_vals[in_range], side="left")
-        else:
-            row = con.execute(f"SELECT {q_exprs} FROM \"__ks_src__\"").fetchone()
-            edges = np.array([float("nan") if v is None else float(v) for v in (row or ())], dtype=np.float64)
-            vals = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
-            out_codes = np.full(len(df), -1, dtype=np.int64)
-            valid = ~np.isnan(vals)
-            if bool(valid.any()) and not bool(np.isnan(edges).any()):
-                uniq_edges = np.unique(edges)
-                if len(uniq_edges) < len(edges):
-                    if duplicates == "raise":
-                        raise EngineError("INVALID_ARGUMENT", "分位分箱失败（可能存在过多重复值）：Bin edges must be unique", field="q")
-                    edges = uniq_edges
-                if lbl_list is not None and len(edges) - 1 != len(lbl_list):
-                    raise EngineError(
-                        "INVALID_ARGUMENT",
-                        f"分位分箱后有效箱数({max(0, len(edges) - 1)})与 labels 长度({len(lbl_list)})不匹配。",
-                        field="labels",
-                    )
-                if len(edges) >= 2:
-                    in_range = valid & (vals >= edges[0]) & (vals <= edges[-1])
-                    out_codes[in_range] = np.searchsorted(edges[1:-1], vals[in_range], side="left")
-    finally:
-        with suppress(Exception):
-            con.close()
+        finally:
+            with suppress(Exception):
+                con.close()
+        vals = row_df["__val__"].to_numpy(dtype=np.float64, na_value=np.nan)
+        gids = row_df["__ks_gid__"].to_numpy(dtype=np.int64)
+        order = np.argsort(gids, kind="mergesort")
+        g_counts = np.bincount(gids, minlength=n_groups)
+        starts = np.empty(n_groups + 1, dtype=np.int64)
+        starts[0] = 0
+        np.cumsum(g_counts, out=starts[1:])
+        for gid in range(n_groups):
+            s_idx, e_idx = int(starts[gid]), int(starts[gid + 1])
+            if s_idx == e_idx:
+                continue
+            grp_pos = order[s_idx:e_idx]
+            _assign_group_bins(vals[grp_pos], grp_pos)
+    else:
+        vals = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
+        _assign_group_bins(vals, None)
 
     if lbl_list is None:
-        return pd.Series([pd.NA if c < 0 else int(c) for c in out_codes], index=df.index, dtype="Int64")
-    if any(c >= len(lbl_list) for c in out_codes if c >= 0):
+        ser = pd.Series(out_codes, index=df.index, dtype="Int64")
+        return ser.mask(ser < 0, pd.NA)
+    if bool((out_codes >= len(lbl_list)).any()):
         raise EngineError("INVALID_ARGUMENT", "分位分箱后箱数与 labels 不匹配。", field="labels")
-    return pd.Series([np.nan if c < 0 else lbl_list[int(c)] for c in out_codes], index=df.index)
+    return pd.Series(pd.Categorical.from_codes(out_codes, categories=lbl_list, ordered=True), index=df.index)
 
 
 def fast_merge(

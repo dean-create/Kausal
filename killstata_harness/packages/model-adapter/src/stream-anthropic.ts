@@ -21,16 +21,27 @@ type UsageSnapshot = {
   cache_creation_input_tokens?: unknown
 }
 
+function isValidJsonObjectString(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed) return true
+  try {
+    const parsed = JSON.parse(trimmed)
+    return Boolean(parsed && typeof parsed === "object" && !Array.isArray(parsed))
+  } catch {
+    return false
+  }
+}
+
 function normalizeAnthropicUsage(startUsage: UsageSnapshot | undefined, deltaUsage: UsageSnapshot | undefined) {
   const inputRaw = deltaUsage?.input_tokens ?? startUsage?.input_tokens
   const outputRaw = deltaUsage?.output_tokens
   const cacheReadRaw = deltaUsage?.cache_read_input_tokens ?? startUsage?.cache_read_input_tokens
   const cacheCreateRaw = deltaUsage?.cache_creation_input_tokens ?? startUsage?.cache_creation_input_tokens
   if (!isUint(inputRaw) || !isUint(outputRaw)) return undefined
-  if (cacheReadRaw !== undefined && !isUint(cacheReadRaw)) return undefined
-  if (cacheCreateRaw !== undefined && !isUint(cacheCreateRaw)) return undefined
-  const cacheRead = (cacheReadRaw as number | undefined) ?? 0
-  const cacheCreate = (cacheCreateRaw as number | undefined) ?? 0
+  if (cacheReadRaw != null && !isUint(cacheReadRaw)) return undefined
+  if (cacheCreateRaw != null && !isUint(cacheCreateRaw)) return undefined
+  const cacheRead = (cacheReadRaw as number | null | undefined) ?? 0
+  const cacheCreate = (cacheCreateRaw as number | null | undefined) ?? 0
   if (!Number.isSafeInteger(inputRaw + cacheRead + cacheCreate)) return undefined
   const promptTokens = inputRaw + cacheRead + cacheCreate
   if (!Number.isSafeInteger(promptTokens + outputRaw)) return undefined
@@ -40,7 +51,7 @@ function normalizeAnthropicUsage(startUsage: UsageSnapshot | undefined, deltaUsa
     completion_tokens: outputRaw,
     total_tokens: totalTokens,
   }
-  if (cacheReadRaw !== undefined) rawUsage.prompt_tokens_details = { cached_tokens: cacheRead }
+  if (cacheReadRaw != null) rawUsage.prompt_tokens_details = { cached_tokens: cacheRead }
   return { rawUsage, cachedTokens: cacheRead, inputTokens: promptTokens, outputTokens: outputRaw, totalTokens }
 }
 
@@ -55,12 +66,16 @@ export async function* toAnthropicResponsesEvents(
 ): AsyncGenerator<{ type: string; [k: string]: unknown }> {
   const uid = (prefix: string) => `${prefix}_${crypto.randomUUID()}`
   const responseId = `resp_${crypto.randomUUID().replace(/-/g, "")}`
-  let nextOutputIndex = 0
   let reasoning: { idx: number; id: string; text: string; signature: string; closed: boolean } | undefined
   let message: { idx: number; id: string; text: string } | undefined
-  const calls: Array<{ idx: number; id: string; call_id: string; name: string; args: string; custom: boolean }> = []
+  const calls: Array<{ idx: number; id: string; call_id: string; name: string; seedArgs: string; args: string; custom: boolean }> = []
   const blockToState = new Map<number, { kind: "thinking" | "text" | "tool_use"; callIndex?: number }>()
   const output: any[] = []
+  const allocOutputIndex = () => {
+    const idx = output.length
+    output.push(null)
+    return idx
+  }
 
   let startUsage: UsageSnapshot | undefined
   let deltaUsage: UsageSnapshot | undefined
@@ -92,7 +107,7 @@ export async function* toAnthropicResponsesEvents(
       content: [{ type: "reasoning_text", text: reasoning.text }],
       ...(encodedSig ? { encrypted_content: encodedSig } : {}),
     }
-    output.push(item)
+    output[reasoning.idx] = item
     yield { type: "response.output_item.done", output_index: reasoning.idx, item }
   }
 
@@ -101,7 +116,7 @@ export async function* toAnthropicResponsesEvents(
     const item = { type: "message", id: message.id, role: "assistant", status: "completed", content: [{ type: "output_text", text: message.text }] }
     const idx = message.idx
     message = undefined
-    output.push(item)
+    output[idx] = item
     yield { type: "response.output_item.done", output_index: idx, item }
   }
 
@@ -134,8 +149,9 @@ export async function* toAnthropicResponsesEvents(
         const blockIndex = typeof ev.index === "number" ? ev.index : blockToState.size
         if (!block || typeof block !== "object") continue
         if (block.type === "thinking") {
+          yield* closeMessage()
           if (!reasoning || reasoning.closed) {
-            reasoning = { idx: nextOutputIndex++, id: uid("rs"), text: "", signature: "", closed: false }
+            reasoning = { idx: allocOutputIndex(), id: uid("rs"), text: "", signature: "", closed: false }
             yield { type: "response.output_item.added", output_index: reasoning.idx, item: { type: "reasoning", id: reasoning.id, summary: [], content: [] } }
           }
           blockToState.set(blockIndex, { kind: "thinking" })
@@ -148,7 +164,7 @@ export async function* toAnthropicResponsesEvents(
         } else if (block.type === "text") {
           yield* closeReasoning()
           if (!message) {
-            message = { idx: nextOutputIndex++, id: uid("msg"), text: "" }
+            message = { idx: allocOutputIndex(), id: uid("msg"), text: "" }
             yield { type: "response.output_item.added", output_index: message.idx, item: { type: "message", id: message.id, role: "assistant", status: "in_progress", content: [] } }
             yield { type: "response.content_part.added", item_id: message.id, output_index: message.idx, content_index: 0, part: { type: "output_text", text: "" } }
           }
@@ -167,16 +183,17 @@ export async function* toAnthropicResponsesEvents(
           yield* closeReasoning()
           yield* closeMessage()
           const callIndex = calls.length
+          const seedArgs = block.input && typeof block.input === "object" && Object.keys(block.input).length > 0
+            ? JSON.stringify(block.input)
+            : ""
           const call = {
-            idx: nextOutputIndex++,
+            idx: allocOutputIndex(),
             id: uid("fc"),
             call_id: String(block.id ?? uid("call")),
             name: String(block.name ?? ""),
+            seedArgs,
             args: "",
             custom: customTools.has(String(block.name ?? "")),
-          }
-          if (block.input && typeof block.input === "object" && Object.keys(block.input).length > 0) {
-            call.args = JSON.stringify(block.input)
           }
           calls.push(call)
           blockToState.set(blockIndex, { kind: "tool_use", callIndex })
@@ -194,8 +211,9 @@ export async function* toAnthropicResponsesEvents(
         const state = blockToState.get(blockIndex)
         const d = ev.delta ?? {}
         if (d.type === "thinking_delta" && typeof d.thinking === "string") {
+          yield* closeMessage()
           if (!reasoning || reasoning.closed) {
-            reasoning = { idx: nextOutputIndex++, id: uid("rs"), text: "", signature: "", closed: false }
+            reasoning = { idx: allocOutputIndex(), id: uid("rs"), text: "", signature: "", closed: false }
             yield { type: "response.output_item.added", output_index: reasoning.idx, item: { type: "reasoning", id: reasoning.id, summary: [], content: [] } }
           }
           trackTextBytes(d.thinking)
@@ -206,7 +224,7 @@ export async function* toAnthropicResponsesEvents(
         } else if (d.type === "text_delta" && typeof d.text === "string") {
           yield* closeReasoning()
           if (!message) {
-            message = { idx: nextOutputIndex++, id: uid("msg"), text: "" }
+            message = { idx: allocOutputIndex(), id: uid("msg"), text: "" }
             yield { type: "response.output_item.added", output_index: message.idx, item: { type: "message", id: message.id, role: "assistant", status: "in_progress", content: [] } }
             yield { type: "response.content_part.added", item_id: message.id, output_index: message.idx, content_index: 0, part: { type: "output_text", text: "" } }
           }
@@ -282,23 +300,34 @@ export async function* toAnthropicResponsesEvents(
 
     if (outcome === "incomplete") {
       for (const call of calls) {
+        const rawArgs = call.args || call.seedArgs
         const item = !call.custom
-          ? { type: "function_call", id: call.id, call_id: call.call_id, name: call.name, arguments: call.args, status: "incomplete" }
-          : { type: "custom_tool_call", id: call.id, call_id: call.call_id, name: call.name, input: call.args, status: "incomplete" }
-        output.push(item)
+          ? { type: "function_call", id: call.id, call_id: call.call_id, name: call.name, arguments: rawArgs, status: "incomplete" }
+          : { type: "custom_tool_call", id: call.id, call_id: call.call_id, name: call.name, input: rawArgs, status: "incomplete" }
+        output[call.idx] = item
       }
     } else {
+      const malformedCall = calls.find((call) => !call.custom && !isValidJsonObjectString(call.args || call.seedArgs))
+      if (malformedCall) {
+        await settleOnce({ outcome: "incomplete", rawUsage, reason: "malformed_tool_arguments" })
+        yield {
+          type: "response.failed",
+          response: { id: responseId, object: "response", status: "failed", model, output: [], error: { code: "server_error", message: `模型返回的工具调用（${malformedCall.name || "unknown"}）参数不是合法 JSON，可重试。` } },
+        }
+        return
+      }
       for (const call of calls) {
+        const rawArgs = call.args || call.seedArgs
         if (!call.custom) {
-          const finalArgs = call.args === "" ? "{}" : call.args
+          const finalArgs = rawArgs.trim() ? rawArgs : "{}"
           const item = { type: "function_call", id: call.id, call_id: call.call_id, name: call.name, arguments: finalArgs, status: "completed" }
-          output.push(item)
+          output[call.idx] = item
           yield { type: "response.function_call_arguments.done", item_id: call.id, output_index: call.idx, arguments: finalArgs }
           yield { type: "response.output_item.done", output_index: call.idx, item }
         } else {
-          const finalInput = unwrapCustomInput(call.args)
+          const finalInput = unwrapCustomInput(rawArgs)
           const item = { type: "custom_tool_call", id: call.id, call_id: call.call_id, name: call.name, input: finalInput, status: "completed" }
-          output.push(item)
+          output[call.idx] = item
           yield { type: "response.custom_tool_call_input.done", item_id: call.id, output_index: call.idx, input: finalInput }
           yield { type: "response.output_item.done", output_index: call.idx, item }
         }
@@ -353,7 +382,7 @@ export async function* toAnthropicResponsesEvents(
         status: "failed",
         model,
         error: { code: failureCode, message: safeError(rawMsg) },
-        output,
+        output: output.filter(Boolean),
       },
     }
   } finally {

@@ -133,13 +133,13 @@ export function ProjectsDataSettings() {
 
   return (
     <div className="min-w-0 flex-1 space-y-6 px-6 pb-6 max-sm:px-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold text-ink">项目与数据</h2>
         <button
           type="button"
           disabled={demo}
           onClick={() => setModal({ kind: "create" })}
-          className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-medium text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-medium text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <FolderPlus size={14} aria-hidden />
           <span>创建项目</span>
@@ -190,7 +190,7 @@ export function ProjectsDataSettings() {
                   className="rounded-2xl border border-line bg-card/70 px-4 py-3 shadow-2xs transition-colors hover:border-line-strong"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <div className="flex min-w-[min(12rem,100%)] flex-1 items-start gap-2.5">
                       <span
                         aria-hidden
                         className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-sunk text-soft"
@@ -215,7 +215,7 @@ export function ProjectsDataSettings() {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <div className="flex max-w-full flex-wrap items-center gap-1.5">
                       {!isCurrent ? (
                         <button
                           type="button"
@@ -264,14 +264,14 @@ export function ProjectsDataSettings() {
       </section>
 
       <section aria-label="已归档研究" className="space-y-2.5 border-t border-line/80 pt-5">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[13.5px] font-semibold text-ink">已归档研究</h3>
           {workspaces.length > 1 ? (
             <select
               aria-label="选择查看归档的项目"
               value={archivedWsId}
               onChange={(e) => setArchivedWsId(e.target.value)}
-              className="h-8 max-w-48 cursor-pointer rounded-xl border border-line bg-sunk/80 px-2.5 text-xs font-medium text-ink outline-none focus:border-accent"
+              className="h-8 max-w-full cursor-pointer rounded-xl border border-line bg-sunk/80 px-2.5 text-xs font-medium text-ink outline-none focus:border-accent sm:max-w-48"
             >
               {workspaces.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -295,7 +295,7 @@ export function ProjectsDataSettings() {
         ) : (
           <div className="divide-y divide-line/70 overflow-hidden rounded-xl border border-line bg-card/60">
             {archivedList.map((t) => (
-              <div key={t.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
                 <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{t.title || "未命名研究"}</span>
                 <button
                   type="button"
@@ -313,16 +313,16 @@ export function ProjectsDataSettings() {
       </section>
 
       <section aria-label="本地存储" className="border-t border-line/80 pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-sunk/40 px-4 py-3">
-          <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-sunk/40 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <HardDrive size={15} aria-hidden className="shrink-0 text-soft" />
-            <span className="text-[13px] font-medium text-ink">本地存储目录</span>
+            <span className="truncate text-[13px] font-medium text-ink">本地存储目录</span>
           </div>
           <button
             type="button"
             disabled={demo || openingStorage}
             onClick={() => void handleRevealStorage()}
-            className={actionBtn}
+            className={`${actionBtn} max-w-full`}
           >
             <FolderOpen size={12} aria-hidden />
             <span>{REVEAL_STORAGE_LABEL}</span>

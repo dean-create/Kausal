@@ -305,7 +305,7 @@ function verify(observed: any, record: any, run: { version: 1 | 2 | 3; resultKin
     need(Object.values(environment).every(v=>typeof v==="string"&&!!v.trim()&&Buffer.byteLength(v)<=4096&&!/[\x00-\x1f\x7f]/.test(v)&&Buffer.from(v).toString("utf8")===v))
     return fit
   }
-  const model=plan.model; need(isSupportedFeolsEngine(model.engine))
+  const model=plan.model; if(model.engine==="killstata.ar_f@1"||!isSupportedFeolsEngine(model.engine)) throw new ManagedRunError("run_invalid")
   fields(record, "schema_version library library_version model_class spec dependent label coefficients vcov nobs df fixed_effects clusters sample r2 r2_within environment identity analysis_sample inference evidence")
   const fit = fields(observed.fit, "schema version library library_version entrypoint input expected actual input_mapping used_mapping expected_positions used_positions dropped_positions physical_count statistical_nobs column_map term_map dropped_terms has_intercept parameters extracted inference")
   const declared = components.get(plan.data)!; need(declared && fit.schema === "killstata_managed_fit_observations" && fit.version === 1 && fit.library === "pyfixest" && isMinPackageVersion(fit.library_version, [0, 60, 0]) && fit.entrypoint === "fit_managed_feols")

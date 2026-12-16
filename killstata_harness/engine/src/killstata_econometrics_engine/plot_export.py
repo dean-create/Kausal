@@ -1,4 +1,7 @@
-"""确定性矢量系数图与事件研究图 PDF 导出（无头 Agg 后端，无 pyplot 全局状态）。"""
+"""确定性矢量顶刊图表 PDF 导出（无头 Agg 后端，无 pyplot 全局状态）。
+
+100% 向后兼容旧版 {title, points, style}，同时支持 kausal_plot_spec@1 四类顶刊图与离群断轴箭头。
+"""
 from __future__ import annotations
 
 import base64
@@ -8,6 +11,16 @@ import math
 import re
 import sys
 from typing import Any
+
+from .plot_export_kinds import (
+    DEFAULT_KIND_TITLES,
+    figure_size_for_kind,
+    render_event_study_axes,
+    render_placebo_density_axes,
+    render_rdd_binscatter_axes,
+    render_scm_trajectory_axes,
+)
+from .plot_spec import validate_plot_spec
 
 __all__ = ["export_plot_pdf"]
 
@@ -113,9 +126,77 @@ def _safe_filename(title: str) -> str:
     return f"{stem or 'coefficient_plot'}.pdf"
 
 
+def _validate_style(raw_style: Any) -> tuple[dict[str, Any] | None, str | None]:
+    if raw_style is None:
+        raw_style = {}
+    if not isinstance(raw_style, dict):
+        return None, "style 必须是对象。"
+    palette_name = raw_style.get("palette", "aer")
+    if not isinstance(palette_name, str) or palette_name not in _PALETTES:
+        return None, f"不支持的配色 palette：{palette_name!r}。"
+    ci_level = raw_style.get("ciLevel", 95)
+    if type(ci_level) is not int or ci_level not in _CI_Z_SCORES:
+        return None, f"ciLevel 仅支持 90、95 或 99，收到：{ci_level!r}。"
+    ref_line = raw_style.get("refLine", "dashed")
+    if not isinstance(ref_line, str) or ref_line not in _REF_LINE_STYLES:
+        return None, f"refLine 仅支持 dashed、solid 或 none，收到：{ref_line!r}。"
+    ref_value = raw_style.get("refValue", 0.0)
+    if not _is_finite_num(ref_value):
+        return None, "refValue 必须是有限数值。"
+    show_values = raw_style.get("showValues", False)
+    if type(show_values) is not bool:
+        return None, "showValues 必须是布尔值。"
+    return {
+        "palette": _PALETTES[palette_name],
+        "ciLevel": ci_level,
+        "z": _CI_Z_SCORES[ci_level],
+        "refLineName": ref_line,
+        "refLineStyle": _REF_LINE_STYLES[ref_line],
+        "refValue": float(ref_value),
+        "showValues": show_values,
+    }, None
+
+
 def _validate_plot_params(params: Any) -> tuple[dict[str, Any] | None, str | None]:
     if not isinstance(params, dict):
         return None, "绘图参数必须是 JSON 对象。"
+    clip_outliers = params.get("clipOutliers", True)
+    if type(clip_outliers) is not bool:
+        return None, "clipOutliers 必须是布尔值。"
+    style, err = _validate_style(params.get("style"))
+    if err or style is None:
+        return None, err
+
+    raw_plot_spec = params.get("plotSpec")
+    if raw_plot_spec is not None:
+        plot_spec, err = validate_plot_spec(raw_plot_spec)
+        if err or plot_spec is None:
+            return None, err
+        title, err = _clean_text(params.get("title"), "title", 160)
+        if err:
+            return None, err
+        subtitle, err = _clean_text(params.get("subtitle"), "subtitle", 200)
+        if err:
+            return None, err
+        x_label, err = _clean_text(params.get("xLabel"), "xLabel", 120)
+        if err:
+            return None, err
+        y_label, err = _clean_text(params.get("yLabel"), "yLabel", 120)
+        if err:
+            return None, err
+        kind = str(plot_spec["kind"])
+        return {
+            "kind": kind,
+            "plotSpec": plot_spec,
+            "points": plot_spec.get("points") or [],
+            "title": title or str(plot_spec.get("title") or DEFAULT_KIND_TITLES.get(kind, "图表")),
+            "subtitle": subtitle or str(plot_spec.get("subtitle") or ""),
+            "xLabel": x_label or str(plot_spec.get("xLabel") or ""),
+            "yLabel": y_label or str(plot_spec.get("yLabel") or ""),
+            "clipOutliers": clip_outliers,
+            **style,
+        }, None
+
     title, err = _clean_text(params.get("title"), "title", 160, required=True)
     if err:
         return None, err
@@ -165,39 +246,16 @@ def _validate_plot_params(params: Any) -> tuple[dict[str, Any] | None, str | Non
             "period": period,
         })
 
-    raw_style = params.get("style")
-    if raw_style is None:
-        raw_style = {}
-    if not isinstance(raw_style, dict):
-        return None, "style 必须是对象。"
-    palette_name = raw_style.get("palette", "aer")
-    if not isinstance(palette_name, str) or palette_name not in _PALETTES:
-        return None, f"不支持的配色 palette：{palette_name!r}。"
-    ci_level = raw_style.get("ciLevel", 95)
-    if type(ci_level) is not int or ci_level not in _CI_Z_SCORES:
-        return None, f"ciLevel 仅支持 90、95 或 99，收到：{ci_level!r}。"
-    ref_line = raw_style.get("refLine", "dashed")
-    if not isinstance(ref_line, str) or ref_line not in _REF_LINE_STYLES:
-        return None, f"refLine 仅支持 dashed、solid 或 none，收到：{ref_line!r}。"
-    ref_value = raw_style.get("refValue", 0.0)
-    if not _is_finite_num(ref_value):
-        return None, "refValue 必须是有限数值。"
-    show_values = raw_style.get("showValues", False)
-    if type(show_values) is not bool:
-        return None, "showValues 必须是布尔值。"
-
     return {
+        "kind": "event_study",
+        "plotSpec": None,
         "title": title,
         "subtitle": subtitle,
         "xLabel": x_label,
         "yLabel": y_label,
         "points": points,
-        "palette": _PALETTES[palette_name],
-        "ciLevel": ci_level,
-        "z": _CI_Z_SCORES[ci_level],
-        "refLineStyle": _REF_LINE_STYLES[ref_line],
-        "refValue": float(ref_value),
-        "showValues": show_values,
+        "clipOutliers": clip_outliers,
+        **style,
     }, None
 
 
@@ -208,12 +266,14 @@ def _render_figure_pdf(spec: dict[str, Any]) -> bytes:
     from matplotlib.backends.backend_pdf import FigureCanvasPdf
     from matplotlib.figure import Figure
 
+    kind = spec["kind"]
     points = spec["points"]
+    plot_spec = spec["plotSpec"]
     pal = spec["palette"]
     z = spec["z"]
     ref_ls = spec["refLineStyle"]
     ref_val = spec["refValue"]
-    is_event = bool(points) and all(p["period"] is not None for p in points)
+    is_event = kind == "event_study" and bool(points) and all(p.get("period") is not None for p in points)
     n = len(points)
 
     rc = {
@@ -224,51 +284,25 @@ def _render_figure_pdf(spec: dict[str, Any]) -> bytes:
         "ps.fonttype": 42,
     }
     with matplotlib.rc_context(rc):
-        if is_event:
-            width = min(14.0, max(6.8, 0.52 * n + 2.4))
-            height = 4.6
-        else:
-            width = 7.0
-            height = min(22.0, max(3.6, 0.44 * n + 1.8))
-
+        width, height = figure_size_for_kind(kind, plot_spec or spec, is_event=is_event)
         fig = Figure(figsize=(width, height), facecolor=pal["bg"])
         canvas = FigureCanvasPdf(fig)
         ax = fig.add_subplot(111)
         ax.set_facecolor(pal["bg"])
 
-        if is_event:
-            all_num_period = all(type(p["period"]) is float for p in points)
-            xs = [p["period"] for p in points] if all_num_period else list(range(n))
-            if ref_ls is not None:
-                ax.axhline(ref_val, color=pal["zero"], linestyle=ref_ls, linewidth=0.95, zorder=1)
-            for x, p in zip(xs, points):
-                if p["isRef"]:
-                    ax.axvline(x, color=pal["ref"], linestyle=":", linewidth=0.85, zorder=1)
-                half = z * p["se"]
-                if half > 0.0:
-                    ax.errorbar(
-                        x, p["estimate"], yerr=half, fmt="none",
-                        ecolor=pal["ci"], elinewidth=1.25, capsize=3.0, capthick=1.1, zorder=2,
-                    )
-                ax.scatter(
-                    [x], [p["estimate"]], s=36, zorder=3,
-                    facecolor=pal["bg"] if p["isRef"] else pal["primary"],
-                    edgecolor=pal["primary"], linewidth=1.35,
-                )
-                if spec["showValues"]:
-                    ax.annotate(
-                        f"{p['estimate']:.3f}", (x, p["estimate"] + half),
-                        textcoords="offset points", xytext=(0, 5),
-                        ha="center", va="bottom", fontsize=7.5, color=pal["text"],
-                    )
-            ax.set_xticks(xs)
-            rotation = 35 if n > 10 or any(len(p["label"]) > 8 for p in points) else 0
-            ax.set_xticklabels(
-                [p["label"] for p in points],
-                fontsize=8.5, color=pal["text"], rotation=rotation,
-                ha="right" if rotation else "center",
+        footer_note = ""
+        if kind == "placebo_density" and plot_spec is not None:
+            footer_note = render_placebo_density_axes(ax, plot_spec, pal, ref_ls=ref_ls, ref_val=ref_val)
+        elif kind == "rdd_binscatter" and plot_spec is not None:
+            footer_note = render_rdd_binscatter_axes(ax, plot_spec, pal, z=z, ref_ls=ref_ls)
+        elif kind == "scm_trajectory" and plot_spec is not None:
+            footer_note = render_scm_trajectory_axes(ax, plot_spec, pal, ref_ls=ref_ls)
+        elif is_event:
+            extra = render_event_study_axes(
+                ax, points, pal, z=z, ref_ls=ref_ls, ref_line_name=spec["refLineName"],
+                ref_val=ref_val, show_values=spec["showValues"], clip_outliers=spec["clipOutliers"],
             )
-            ax.grid(axis="y", color=pal["grid"], linewidth=0.6, zorder=0)
+            footer_note = f"{spec['ciLevel']}% CI" + (f" · {extra}" if extra else "")
         else:
             ys = list(range(n - 1, -1, -1))
             if ref_ls is not None:
@@ -282,7 +316,7 @@ def _render_figure_pdf(spec: dict[str, Any]) -> bytes:
                     )
                 ax.scatter(
                     [p["estimate"]], [y], s=36, zorder=3,
-                    facecolor=pal["bg"] if p["isRef"] else pal["primary"],
+                    facecolor=pal["bg"] if p.get("isRef") else pal["primary"],
                     edgecolor=pal["primary"], linewidth=1.35,
                 )
                 if spec["showValues"]:
@@ -294,6 +328,7 @@ def _render_figure_pdf(spec: dict[str, Any]) -> bytes:
             ax.set_yticks(ys)
             ax.set_yticklabels([p["label"] for p in points], fontsize=8.8, color=pal["text"])
             ax.grid(axis="x", color=pal["grid"], linewidth=0.6, zorder=0)
+            footer_note = f"{spec['ciLevel']}% CI"
 
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
@@ -313,7 +348,10 @@ def _render_figure_pdf(spec: dict[str, Any]) -> bytes:
             ax.set_title(spec["title"], fontsize=11.5, fontweight="bold", color=pal["text"], pad=11)
             rect = (0.0, 0.04, 1.0, 1.0)
 
-        fig.text(0.5, 0.012, f"{spec['ciLevel']}% CI", ha="center", va="bottom", fontsize=7.5, color=pal["muted"])
+        spec_note = str(plot_spec.get("note") or "") if plot_spec else ""
+        final_footer = " · ".join(p for p in (footer_note, spec_note) if p)
+        if final_footer:
+            fig.text(0.5, 0.012, final_footer[:180], ha="center", va="bottom", fontsize=7.5, color=pal["muted"])
         fig.tight_layout(rect=rect)
 
         buf = io.BytesIO()

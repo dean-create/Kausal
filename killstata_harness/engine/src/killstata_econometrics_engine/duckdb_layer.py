@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import codecs
+from collections import deque
 import csv
 import datetime as _dt
 import hashlib
@@ -222,6 +223,98 @@ def should_use_duckdb(path: str | os.PathLike[str], fmt: str | None = None) -> b
     return meta["numRows"] is not None and meta["numRows"] >= DUCKDB_ROW_THRESHOLD
 
 
+def _resolve_csv_read_opts(spec: dict[str, Any] | None, read_options: dict[str, Any] | None) -> tuple[int, int, str | None, int, list[str], list[int], list[str]]:
+    opts = read_options or {}
+    sp = spec or {}
+    raw_hr = opts.get("header_rows") if opts.get("header_rows") is not None else sp.get("headerRows")
+    raw_fr = opts.get("footer_rows") if opts.get("footer_rows") is not None else sp.get("footerRows")
+    raw_nr = opts.get("name_row") if opts.get("name_row") is not None else sp.get("nameRow")
+    raw_mode = opts.get("names_mode") if opts.get("names_mode") is not None else sp.get("namesMode")
+    hr = 1 if raw_hr is None else int(raw_hr)
+    fr = 0 if raw_fr is None else int(raw_fr)
+    nr = (1 if raw_nr is None else int(raw_nr)) if hr else 0
+    mode = ("combine" if raw_mode == "combine" else "row") if hr else None
+    if not 0 <= hr <= 20 or not 0 <= fr <= 200 or (hr and not 1 <= nr <= hr):
+        raise EngineError("INVALID_ARGUMENT", f"读取参数越界：headerRows={hr}，nameRow={nr}，footerRows={fr}。")
+    raw_tc = opts.get("text_columns") if opts.get("text_columns") is not None else sp.get("textColumns")
+    text_cols = sorted({str(c) for c in (raw_tc or []) if isinstance(c, str) and c})
+    text_idxs = sorted({int(i) for i in (sp.get("textColumnIndexes") or [])})
+    raw_na = opts.get("na_markers") if opts.get("na_markers") is not None else sp.get("naMarkers")
+    na_list = sorted({str(m) for m in (NA_MARKERS if raw_na is None else raw_na)})
+    return hr, nr, mode, fr, text_cols, text_idxs, na_list
+
+
+def _dedup_col_names(raw_names: list[str]) -> list[str]:
+    seen: dict[str, int] = {}
+    out: list[str] = []
+    for n in raw_names:
+        if n in seen:
+            seen[n] += 1
+            out.append(f"{n}_{seen[n]}")
+        else:
+            seen[n] = 1
+            out.append(n)
+    return out
+
+
+def _prepare_csv_for_duckdb(
+    read_path: Path, stage_dir: Path, cache_key: str, *, enc_used: str, delim: str, hr: int, nr: int, mode: str | None, fr: int,
+) -> tuple[Path, Path | None, list[str]]:
+    from .tables import _python_codec
+
+    if enc_used in {"utf-8", "utf-8-sig"} and hr == 1 and fr == 0:
+        with open(read_path, "r", encoding="utf-8-sig", newline="") as fin:
+            first_row = next(csv.reader(fin, delimiter=delim), [])
+        return read_path, None, [c.strip() for c in first_row]
+
+    staged = stage_dir / f".{cache_key}.{uuid.uuid4().hex}.utf8.csv"
+    with open(read_path, "r", encoding=_python_codec(enc_used), newline="") as fin:
+        reader = csv.reader(fin, delimiter=delim)
+        header_rows: list[list[str]] = []
+        for _ in range(hr):
+            row = next(reader, None)
+            if row is None:
+                break
+            header_rows.append(row)
+        first_body = next(reader, None) if hr == 0 else None
+        ncols = max([len(r) for r in header_rows] + ([len(first_body)] if first_body is not None else []) + [0])
+        raw_names: list[str] = []
+        for j in range(ncols):
+            if not header_rows:
+                name = f"col_{j + 1}"
+            elif mode == "combine":
+                parts: list[str] = []
+                for r in header_rows:
+                    cell = re.sub(r"\s+", " ", (r[j] if j < len(r) else "").replace("　", " ")).strip()
+                    if cell and (not parts or parts[-1] != cell):
+                        parts.append(cell)
+                name = "_".join(parts) or f"col_{j + 1}"
+            else:
+                cell = header_rows[nr - 1][j] if nr - 1 < len(header_rows) and j < len(header_rows[nr - 1]) else ""
+                name = re.sub(r"\s+", " ", cell.replace("　", " ")).strip() or f"col_{j + 1}"
+            raw_names.append(name)
+        names = _dedup_col_names(raw_names)
+        with open(staged, "w", encoding="utf-8", newline="") as fout:
+            writer = csv.writer(fout, delimiter=delim, lineterminator="\n")
+            if names:
+                writer.writerow(names)
+            tail: deque[list[str]] = deque(maxlen=fr) if fr > 0 else deque()
+
+            def _emit(rec: list[str]) -> None:
+                if fr > 0:
+                    if len(tail) == fr:
+                        writer.writerow(tail.popleft())
+                    tail.append(rec)
+                else:
+                    writer.writerow(rec)
+
+            if first_body is not None:
+                _emit(first_body)
+            for rec in reader:
+                _emit(rec)
+    return staged, staged, names
+
+
 @contextmanager
 def _stage_to_parquet(
     read_path: Path,
@@ -229,6 +322,9 @@ def _stage_to_parquet(
     fmt: str,
     source_sha256: str,
     encoding: str | None,
+    use_value_labels: bool = False,
+    spec: dict[str, Any] | None = None,
+    read_options: dict[str, Any] | None = None,
     cache: bool = True,
 ):
     """确保待分析数据源具备本地 Parquet 视图（.parquet 原文件直读，大 .dta/.sav/.csv 流式转存缓存或临时目录）。"""
@@ -267,25 +363,24 @@ def _stage_to_parquet(
             columns = cols_stub
 
         var_labels, val_labels, raw_val_map = _extract_pyreadstat_labels(_ColsStub(), meta_full)
+        csv_opts = None
     else:
         actual_enc = _validate_encoding(actual_enc) if actual_enc is not None else _detect_csv_encoding(read_path)
         delim = "\t" if fmt == "tsv" else _sniff_csv_delimiter(read_path, actual_enc)
+        csv_opts = _resolve_csv_read_opts(spec, read_options)
 
     cache_dir = _safe_cache_dir("duckdb") if cache else None
     ephemeral_ctx = tempfile.TemporaryDirectory(prefix="ks_duckdb_stage_") if cache_dir is None else nullcontext(None)
     with ephemeral_ctx as tmp_stage_dir:
         stage_dir = Path(tmp_stage_dir) if tmp_stage_dir is not None else cache_dir
         assert stage_dir is not None
-        key_src = json.dumps(
-            {
-                "v": 3,
-                "sha": source_sha256,
-                "fmt": fmt,
-                "enc": actual_enc,
-                **({"delim": delim, "na": list(NA_MARKERS)} if fmt in {"csv", "tsv"} else {}),
-            },
-            sort_keys=True,
-        )
+        key_payload: dict[str, Any] = {"v": 4, "sha": source_sha256, "fmt": fmt, "enc": actual_enc}
+        if fmt in {"dta", "sav"}:
+            key_payload["useLabels"] = bool(use_value_labels)
+        elif csv_opts is not None:
+            hr, nr, mode, fr, text_cols, text_idxs, na_list = csv_opts
+            key_payload.update({"delim": delim, "hr": hr, "nr": nr if hr else None, "mode": mode, "fr": fr, "textCols": text_cols, "textIdx": text_idxs, "na": na_list})
+        key_src = json.dumps(key_payload, sort_keys=True)
         cache_key = hashlib.sha256(key_src.encode("utf-8")).hexdigest()[:24]
         pq_path = stage_dir / f"{cache_key}.parquet"
         if cache_dir is not None and pq_path.exists() and not pq_path.is_symlink():
@@ -303,53 +398,58 @@ def _stage_to_parquet(
                 writer = None
                 try:
                     for df_chunk, _ in pyreadstat.read_file_in_chunks(
-                        reader_fn,
-                        str(read_path),
-                        chunksize=50_000,
+                        reader_fn, str(read_path), chunksize=50_000,
                         encoding=_pyreadstat_codec(actual_enc or "utf-8"),
-                        apply_value_formats=False,
-                        formats_as_category=False,
+                        apply_value_formats=False, formats_as_category=False,
                     ):
+                        if use_value_labels and raw_val_map:
+                            df_chunk = _apply_value_labels(df_chunk, raw_val_map)
                         table = pa.Table.from_pandas(df_chunk, preserve_index=False)
                         if writer is None:
                             writer = pq.ParquetWriter(tmp_pq, table.schema)
+                        elif table.schema != writer.schema:
+                            table = table.cast(writer.schema)
                         writer.write_table(table)
                 finally:
                     if writer is not None:
                         writer.close()
                 if writer is None:
-                    # 0-row fallback
                     df_empty, _ = reader_fn(str(read_path), encoding=_pyreadstat_codec(actual_enc or "utf-8"), apply_value_formats=False, formats_as_category=False)
+                    if use_value_labels and raw_val_map:
+                        df_empty = _apply_value_labels(df_empty, raw_val_map)
                     pq.write_table(pa.Table.from_pandas(df_empty, preserve_index=False), tmp_pq)
             else:
-                # CSV / TSV streaming via DuckDB
                 import duckdb
-                from .tables import _python_codec
 
                 enc_used = actual_enc or "utf-8-sig"
-                assert delim is not None
+                assert delim is not None and csv_opts is not None
+                hr, nr, mode, fr, text_cols, text_idxs, na_list = csv_opts
                 with _open_duckdb(threads=1) as con:
-                    src_for_duckdb = read_path
-                    transcoded: Path | None = None
-                    if enc_used not in {"utf-8", "utf-8-sig"}:
-                        transcoded = stage_dir / f".{cache_key}.{uuid.uuid4().hex}.utf8.csv"
-                        with open(read_path, "r", encoding=_python_codec(enc_used)) as fin, open(transcoded, "w", encoding="utf-8") as fout:
-                            while True:
-                                block = fin.read(1 << 20)
-                                if not block:
-                                    break
-                                fout.write(block)
-                        src_for_duckdb = transcoded
+                    src_for_duckdb, staged_tmp, col_names = _prepare_csv_for_duckdb(
+                        read_path, stage_dir, cache_key, enc_used=enc_used, delim=delim, hr=hr, nr=nr, mode=mode, fr=fr,
+                    )
                     try:
-                        nullstr_lit = ", ".join(_sql_str(m) for m in NA_MARKERS)
+                        eff_text_cols = set(text_cols)
+                        for c_idx in text_idxs:
+                            if not 0 <= c_idx < len(col_names):
+                                raise EngineError("DATA_COLUMN_MISSING", f"确认的按文本读取列序号 {c_idx + 1} 超出了列数 {len(col_names)}。", field="textColumnIndexes")
+                            eff_text_cols.add(col_names[c_idx])
+                        unknown_tc = eff_text_cols - set(col_names)
+                        if unknown_tc and col_names:
+                            raise EngineError("DATA_COLUMN_MISSING", f"按文本读取的列不存在：{'、'.join(sorted(unknown_tc))}", field="textColumns")
+                        nullstr_opt = f"nullstr=[{', '.join(_sql_str(m) for m in na_list)}]" if na_list else "nullstr=''"
+                        types_opt = (
+                            ", types={" + ", ".join(f"{_sql_str(c)}: 'VARCHAR'" for c in sorted(eff_text_cols)) + "}"
+                            if eff_text_cols else ""
+                        )
                         con.execute(
-                            f"COPY (SELECT * FROM read_csv({_sql_str(str(src_for_duckdb))}, delim={_sql_str(delim)}, header=true, all_varchar=false, auto_detect=true, nullstr=[{nullstr_lit}])) TO {_sql_str(str(tmp_pq))} (FORMAT PARQUET)"
+                            f"COPY (SELECT * FROM read_csv({_sql_str(str(src_for_duckdb))}, delim={_sql_str(delim)}, header=true, all_varchar=false, auto_detect=true, sample_size=-1, {nullstr_opt}{types_opt})) TO {_sql_str(str(tmp_pq))} (FORMAT PARQUET)"
                         )
                     except duckdb.Error as err:
                         raise EngineError("DATA_FORMAT_UNSUPPORTED", f"DuckDB 读取或转存 CSV/TSV 失败：{err}") from err
                     finally:
-                        if transcoded is not None and transcoded.exists():
-                            transcoded.unlink(missing_ok=True)
+                        if staged_tmp is not None and staged_tmp.exists():
+                            staged_tmp.unlink(missing_ok=True)
                 actual_enc = enc_used
 
             if not pq_path.exists():
@@ -368,6 +468,8 @@ def preview_table_duckdb(
     fmt: str,
     encoding: str | None = None,
     use_value_labels: bool = False,
+    spec: dict[str, Any] | None = None,
+    read_options: dict[str, Any] | None = None,
     offset: int = 0,
     limit: int = 50,
     col_offset: int = 0,
@@ -382,7 +484,8 @@ def preview_table_duckdb(
     clamped_limit = min(limit, MAX_PREVIEW_LIMIT)
     with _stage_to_parquet(
         read_path, fmt=fmt, source_sha256=source_sha256, encoding=encoding,
-    ) as (pq_path, actual_enc, var_labels, val_labels, raw_val_map, _, _):
+        use_value_labels=use_value_labels, spec=spec, read_options=read_options,
+    ) as (pq_path, actual_enc, var_labels, val_labels, _, _, _):
         try:
             with _open_duckdb(threads=1) as con:
                 pq_lit = _sql_str(str(pq_path))
@@ -390,53 +493,24 @@ def preview_table_duckdb(
                 schema_rel = con.execute(f"SELECT * FROM read_parquet({pq_lit}) LIMIT 0")
                 all_cols = [str(d[0]) for d in schema_rel.description]
                 total_cols = len(all_cols)
-                if col_limit is None:
-                    cols = all_cols[col_offset:]
-                    eff_col_limit = total_cols
-                else:
-                    cols = all_cols[col_offset: col_offset + col_limit]
-                    eff_col_limit = col_limit
+                cols = all_cols[col_offset:] if col_limit is None else all_cols[col_offset: col_offset + col_limit]
+                eff_col_limit = total_cols if col_limit is None else col_limit
                 if cols:
                     select_expr = ", ".join(_quote_ident(c) for c in cols)
-                    rel = con.execute(f"SELECT {select_expr} FROM read_parquet({pq_lit}) LIMIT ? OFFSET ?", [clamped_limit, offset])
-                    raw_rows = rel.fetchall()
+                    raw_rows = con.execute(f"SELECT {select_expr} FROM read_parquet({pq_lit}) LIMIT ? OFFSET ?", [clamped_limit, offset]).fetchall()
                 else:
-                    page_count = max(0, min(clamped_limit, total_rows - offset))
-                    raw_rows = [() for _ in range(page_count)]
+                    raw_rows = [() for _ in range(max(0, min(clamped_limit, total_rows - offset)))]
         except Exception as err:
             raise EngineError("DATA_FORMAT_UNSUPPORTED", f"无法通过 DuckDB 预览 {display_name}：{err}") from err
 
-    if use_value_labels and raw_val_map and cols:
-        import pandas as pd
-        df_slice = pd.DataFrame(raw_rows, columns=cols)
-        df_slice = _apply_value_labels(df_slice, raw_val_map)
-        rows_out = [
-            {col: _serialize_preview_cell(df_slice.iloc[i][col]) for col in cols}
-            for i in range(len(df_slice))
-        ]
-    else:
-        rows_out = [
-            {cols[j]: _serialize_preview_cell(row[j]) for j in range(len(cols))}
-            for row in raw_rows
-        ]
+    rows_out = [{cols[j]: _serialize_preview_cell(row[j]) for j in range(len(cols))} for row in raw_rows]
     return {
-        "schema": "killstata_input_preview",
-        "version": 1,
-        "path": display_name,
-        "format": fmt,
-        "encoding": actual_enc,
-        "labels": "labels" if use_value_labels else "raw",
-        "hasValueLabels": bool(val_labels),
-        "duckdbBacked": True,
-        "totalRows": total_rows,
-        "offset": offset,
-        "limit": clamped_limit,
-        "colOffset": col_offset,
-        "colLimit": eff_col_limit,
-        "totalCols": total_cols,
-        "columns": cols,
-        **({"variableLabels": var_labels} if var_labels else {}),
-        "rows": rows_out,
+        "schema": "killstata_input_preview", "version": 1, "path": display_name, "format": fmt,
+        "encoding": actual_enc, "labels": "labels" if use_value_labels else "raw",
+        "hasValueLabels": bool(val_labels), "duckdbBacked": True, "totalRows": total_rows,
+        "offset": offset, "limit": clamped_limit, "colOffset": col_offset, "colLimit": eff_col_limit,
+        "totalCols": total_cols, "columns": cols,
+        **({"variableLabels": var_labels} if var_labels else {}), "rows": rows_out,
     }
 
 
@@ -506,22 +580,18 @@ def profile_table_duckdb(
     spec: dict[str, Any] | None,
     encoding: str | None = None,
     use_value_labels: bool = False,
+    read_options: dict[str, Any] | None = None,
     max_rows: int = 20000,
     key_candidates: list[list[str]] | None = None,
     time_columns: list[str] | None = None,
     cache: bool = True,
 ) -> dict[str, Any]:
-    from .data_profile import (
-        PROFILER_VERSION,
-        _calculator_versions,
-        _canonical,
-        _is_entity,
-        _policy,
-    )
+    from .data_profile import PROFILER_VERSION, _calculator_versions, _canonical, _is_entity, _policy
 
     with (
         _stage_to_parquet(
-            read_path, fmt=fmt, source_sha256=source_sha256, encoding=encoding, cache=cache,
+            read_path, fmt=fmt, source_sha256=source_sha256, encoding=encoding,
+            use_value_labels=use_value_labels, spec=spec, read_options=read_options, cache=cache,
         ) as (pq_path, actual_enc, var_labels, val_labels, _, _, delim),
         _open_duckdb(threads=1) as con,
     ):
@@ -912,47 +982,23 @@ def profile_table_duckdb(
                         [fmt_str],
                     ).fetchone()
                     ent_cov.append({
-                        "column": ecol,
-                        "entitiesObserved": int(ec_row[0] or 0),
-                        "periodsObserved": int(d_row[2] or 0),
+                        "column": ecol, "entitiesObserved": int(ec_row[0] or 0), "periodsObserved": int(d_row[2] or 0),
                         "minEntitiesPerPeriod": int(ec_row[1]) if ec_row[1] is not None else None,
                         "maxEntitiesPerPeriod": int(ec_row[2]) if ec_row[2] is not None else None,
                         "entitiesInEveryObservedPeriod": int(ec_row[3] or 0),
                     })
                 time_coverage_out.append({
-                    "column": tcol,
-                    "encoding": "datetime" if is_dt else "iso_date",
-                    "parsed": t_present,
-                    "missing": t_missing,
-                    "unparsed": 0,
-                    "min": str(d_row[0]),
-                    "max": str(d_row[1]),
-                    "uniquePeriods": int(d_row[2] or 0),
-                    "yearCounts": year_counts,
-                    "monthDayCounts": month_day_counts,
+                    "column": tcol, "encoding": "datetime" if is_dt else "iso_date", "parsed": t_present,
+                    "missing": t_missing, "unparsed": 0, "min": str(d_row[0]), "max": str(d_row[1]),
+                    "uniquePeriods": int(d_row[2] or 0), "yearCounts": year_counts, "monthDayCounts": month_day_counts,
                     "entityCoverage": ent_cov,
                 })
                 continue
             time_coverage_out.append({
-                "column": tcol,
-                "encoding": "unparsed",
-                "parsed": 0,
-                "missing": t_missing,
-                "unparsed": t_present,
-                "min": None,
-                "max": None,
-                "uniquePeriods": 0,
-                "yearCounts": {},
-                "monthDayCounts": {},
+                "column": tcol, "encoding": "unparsed", "parsed": 0, "missing": t_missing, "unparsed": t_present,
+                "min": None, "max": None, "uniquePeriods": 0, "yearCounts": {}, "monthDayCounts": {},
                 "entityCoverage": [
-                    {
-                        "column": ecol,
-                        "entitiesObserved": 0,
-                        "periodsObserved": 0,
-                        "minEntitiesPerPeriod": None,
-                        "maxEntitiesPerPeriod": None,
-                        "entitiesInEveryObservedPeriod": 0,
-                    }
+                    {"column": ecol, "entitiesObserved": 0, "periodsObserved": 0, "minEntitiesPerPeriod": None, "maxEntitiesPerPeriod": None, "entitiesInEveryObservedPeriod": 0}
                     for ecol in entities
                 ],
             })
@@ -1028,53 +1074,27 @@ def profile_table_duckdb(
                     else:
                         tr_expr = f"CAST({qtr} AS DOUBLE)"
                     st_rows = con.execute(
-                        f"""
-                        WITH sub AS (
-                          SELECT {qe} AS e, {qt} AS t, {tr_expr} AS tr
-                          FROM tbl
-                          WHERE {qe} IS NOT NULL AND {qt} IS NOT NULL AND {qtr} IS NOT NULL
-                        ),
-                        valid_sub AS (
-                          SELECT e, t, tr FROM sub WHERE tr IN (0.0, 1.0)
-                        ),
-                        units AS (SELECT COUNT(DISTINCT e) AS n_units FROM valid_sub),
-                        firsts AS (SELECT e, MIN(t) AS first_t FROM valid_sub WHERE tr = 1.0 GROUP BY e)
-                        SELECT (SELECT COUNT(*) FROM valid_sub), (SELECT n_units FROM units), COUNT(*), COUNT(DISTINCT first_t)
-                        FROM firsts
-                        """
+                        f"WITH sub AS (SELECT {qe} AS e, {qt} AS t, {tr_expr} AS tr FROM tbl WHERE {qe} IS NOT NULL AND {qt} IS NOT NULL AND {qtr} IS NOT NULL),"
+                        f" valid_sub AS (SELECT e, t, tr FROM sub WHERE tr IN (0.0, 1.0)),"
+                        f" units AS (SELECT COUNT(DISTINCT e) AS n_units FROM valid_sub),"
+                        f" firsts AS (SELECT e, MIN(t) AS first_t FROM valid_sub WHERE tr = 1.0 GROUP BY e)"
+                        f" SELECT (SELECT COUNT(*) FROM valid_sub), (SELECT n_units FROM units), COUNT(*), COUNT(DISTINCT first_t) FROM firsts"
                     ).fetchone()
-                    valid_rows = int(st_rows[0] or 0)
-                    total_units = int(st_rows[1] or 0)
-                    treated_units = int(st_rows[2] or 0)
-                    cohort_cnt = int(st_rows[3] or 0)
+                    valid_rows, total_units, treated_units, cohort_cnt = int(st_rows[0] or 0), int(st_rows[1] or 0), int(st_rows[2] or 0), int(st_rows[3] or 0)
                     if valid_rows >= 4 and cohort_cnt >= 2 and treated_units > 0:
                         cohort_vals_rows = con.execute(
-                            f"""
-                            WITH sub AS (
-                              SELECT {qe} AS e, {qt} AS t, {tr_expr} AS tr
-                              FROM tbl
-                              WHERE {qe} IS NOT NULL AND {qt} IS NOT NULL AND {qtr} IS NOT NULL
-                            ),
-                            firsts AS (SELECT MIN(t) AS first_t FROM sub WHERE tr = 1.0 GROUP BY e)
-                            SELECT DISTINCT first_t FROM firsts ORDER BY 1 LIMIT 20
-                            """
+                            f"WITH sub AS (SELECT {qe} AS e, {qt} AS t, {tr_expr} AS tr FROM tbl WHERE {qe} IS NOT NULL AND {qt} IS NOT NULL AND {qtr} IS NOT NULL),"
+                            f" firsts AS (SELECT MIN(t) AS first_t FROM sub WHERE tr = 1.0 GROUP BY e)"
+                            f" SELECT DISTINCT first_t FROM firsts ORDER BY 1 LIMIT 20"
                         ).fetchall()
-                        cohorts_json: list[int | str] = []
-                        for (cv,) in cohort_vals_rows:
-                            if isinstance(cv, int):
-                                cohorts_json.append(cv)
-                            elif isinstance(cv, float) and cv.is_integer():
-                                cohorts_json.append(int(cv))
-                            else:
-                                cohorts_json.append(str(cv)[:64])
+                        cohorts_json: list[int | str] = [
+                            cv if isinstance(cv, int) else (int(cv) if isinstance(cv, float) and cv.is_integer() else str(cv)[:64])
+                            for (cv,) in cohort_vals_rows
+                        ]
                         staggered_trait = {
-                            "treatmentColumn": tr_col,
-                            "entityColumn": ent_col,
-                            "timeColumn": t_col,
-                            "cohortCount": cohort_cnt,
-                            "treatedUnits": treated_units,
-                            "neverTreatedUnits": max(0, total_units - treated_units),
-                            "cohorts": cohorts_json,
+                            "treatmentColumn": tr_col, "entityColumn": ent_col, "timeColumn": t_col,
+                            "cohortCount": cohort_cnt, "treatedUnits": treated_units,
+                            "neverTreatedUnits": max(0, total_units - treated_units), "cohorts": cohorts_json,
                         }
                         break
                 if staggered_trait is not None:
@@ -1142,76 +1162,44 @@ def profile_table_duckdb(
             if len(collinear_pairs) >= 20:
                 break
 
-    versions = _versions()
-    python_version = sys.version.split()[0]
+    versions, python_version = _versions(), sys.version.split()[0]
+    if fmt in {"csv", "tsv"}:
+        hr_eff, nr_eff, mode_eff, fr_eff, tc_eff, tidx_eff, na_eff = _resolve_csv_read_opts(spec, read_options)
+        tc_set = set(tc_eff)
+        eff_text_idxs = sorted({j for j, n in enumerate(col_names) if n in tc_set} | set(tidx_eff))
+    else:
+        hr_eff, nr_eff, mode_eff, fr_eff, eff_text_idxs = 0, None, None, 0, []
+        raw_na_opt = (read_options or {}).get("na_markers")
+        na_eff = sorted({str(m) for m in (NA_MARKERS if raw_na_opt is None else raw_na_opt)})
     eff_read_spec = {
-        "schema": "killstata_effective_read_spec",
-        "version": 1,
-        "format": fmt,
-        "sheet": None,
-        "headerRows": 0,
-        "nameRow": None,
-        "namesMode": None,
-        "footerRows": 0,
-        "textColumnIndexes": [],
-        "naMarkers": sorted(NA_MARKERS),
-        "encoding": actual_enc,
-        "delimiter": delim,
-        "useValueLabels": bool(use_value_labels),
-        "sourcePositionBase": 1,
-        "sourcePositionUnit": "record",
-        "mergedHeaderAvailable": False,
-        "rules": dict(_READ_RULES),
-        "versions": versions,
-        "pythonVersion": python_version,
+        "schema": "killstata_effective_read_spec", "version": 1, "format": fmt, "sheet": None,
+        "headerRows": hr_eff, "nameRow": (nr_eff if hr_eff else None), "namesMode": mode_eff,
+        "footerRows": fr_eff, "textColumnIndexes": eff_text_idxs, "naMarkers": na_eff,
+        "encoding": actual_enc, "delimiter": delim, "useValueLabels": bool(use_value_labels),
+        "sourcePositionBase": 1, "sourcePositionUnit": "csv_record" if fmt in {"csv", "tsv"} else "record",
+        "mergedHeaderAvailable": False, "rules": dict(_READ_RULES), "versions": versions, "pythonVersion": python_version,
     }
     read_hash = make_read_identity(source_sha256, eff_read_spec, [])["read_sha256"]
-
-    dynamic_traits = {
-        "staggeredTreatment": staggered_trait,
-        "clusterCandidates": cluster_candidates,
-        "dependentCandidates": dependent_candidates,
-        "collinearPairs": collinear_pairs,
-    }
-
+    dynamic_traits = {"staggeredTreatment": staggered_trait, "clusterCandidates": cluster_candidates,
+                      "dependentCandidates": dependent_candidates, "collinearPairs": collinear_pairs}
     profile: dict[str, Any] = {
-        "schema": "killstata_data_profile",
-        "version": 2,
-        "inputSHA256": source_sha256,
-        "readSpecHash": read_hash,
-        "effectiveReadSpec": eff_read_spec,
-        "calculator": {
-            "version": PROFILER_VERSION,
-            **_calculator_versions(),
-            "policy": _policy(effective_max_rows),
-        },
+        "schema": "killstata_data_profile", "version": 2, "inputSHA256": source_sha256,
+        "readSpecHash": read_hash, "effectiveReadSpec": eff_read_spec,
+        "calculator": {"version": PROFILER_VERSION, **_calculator_versions(), "policy": _policy(effective_max_rows)},
         "evidence": {"computation": "owned_reader_call", "sourceAuthentication": "unverified"},
         "table": {"rows": total_rows, "columns": len(columns_out), "droppedEmptyRows": 0},
         "scope": {
-            "kind": "full",
-            "populationRows": total_rows,
-            "observedRows": total_rows,
-            "strategy": "all",
+            "kind": "full", "populationRows": total_rows, "observedRows": total_rows, "strategy": "all",
             "positionsSha256": hashlib.sha256(f"KillStata.duckdb-positions.v1\0{total_rows}".encode("utf-8")).hexdigest(),
         },
-        "columns": columns_out,
-        "keyCandidates": key_candidates_out,
-        "timeCoverage": time_coverage_out,
-        "suspicions": suspicions,
-        "dynamicTraits": dynamic_traits,
-        "format": fmt,
-        "encoding": actual_enc,
-        "hasValueLabels": bool(val_labels),
-        "duckdbBacked": True,
+        "columns": columns_out, "keyCandidates": key_candidates_out, "timeCoverage": time_coverage_out,
+        "suspicions": suspicions, "dynamicTraits": dynamic_traits, "format": fmt, "encoding": actual_enc,
+        "hasValueLabels": bool(val_labels), "duckdbBacked": True,
         **({"variableLabels": var_labels} if var_labels else {}),
         **({"valueLabels": val_labels} if val_labels else {}),
         "readDiagnostics": {
-            "scope": "full_read",
-            "confirmedByUser": spec is not None,
-            "fullReadRows": total_rows,
-            "warnings": [],
-            "warningSummary": {"total": 0, "included": 0, "omitted": 0, "truncated": 0},
-            "warningOmissionReason": None,
+            "scope": "full_read", "confirmedByUser": spec is not None, "fullReadRows": total_rows,
+            "warnings": [], "warningSummary": {"total": 0, "included": 0, "omitted": 0, "truncated": 0}, "warningOmissionReason": None,
         },
     }
     _canonical({k: v for k, v in profile.items() if k != "readDiagnostics"})
@@ -1363,6 +1351,7 @@ def query_readonly_table(
     *,
     limit: int = 50,
     encoding: str | None = None,
+    use_value_labels: bool | None = None,
 ) -> dict[str, Any]:
     """在隔离内存 DuckDB 中仅挂载单一工作区数据表 `data`，锁定配置并禁绝外部文件访问后执行只读 SELECT。"""
     if type(limit) is not int or not 1 <= limit <= MAX_READONLY_SQL_LIMIT:
@@ -1387,6 +1376,7 @@ def query_readonly_table(
         eff_enc = encoding if encoding is not None else (spec.get("encoding") if spec else None)
         if eff_enc is not None:
             eff_enc = _validate_encoding(eff_enc)
+        eff_use_labels = use_value_labels if use_value_labels is not None else bool(spec.get("useValueLabels") if spec else False)
 
         use_duckdb_file = fmt == "parquet" or (fmt in {"dta", "sav", "csv", "tsv"} and should_use_duckdb(read_path, fmt))
         with _open_duckdb(threads=1) as con:
@@ -1394,10 +1384,11 @@ def query_readonly_table(
                 if use_duckdb_file:
                     with _stage_to_parquet(
                         read_path, fmt=fmt, source_sha256=source_sha256, encoding=eff_enc,
+                        use_value_labels=eff_use_labels, spec=spec,
                     ) as (pq_path, _, _, _, _, _, _):
                         con.execute(f"CREATE TEMP TABLE data AS SELECT * FROM read_parquet({_sql_str(str(pq_path))})")
                 else:
-                    df = read_table(p, encoding=eff_enc, cache=False, verbose=False, row_id_column=None)
+                    df = read_table(p, encoding=eff_enc, use_value_labels=use_value_labels, cache=False, verbose=False, row_id_column=None)
                     con.register("_ks_df", df)
                     con.execute("CREATE TEMP TABLE data AS SELECT * FROM _ks_df")
                     con.unregister("_ks_df")

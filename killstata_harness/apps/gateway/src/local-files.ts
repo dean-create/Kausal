@@ -15,7 +15,41 @@ export class LocalFileError extends Error { constructor(readonly status: number,
 export type LocalRoots = { home: string; denied: string[] }
 /** 和网页“上传数据/参考资料”能选的类型一致。 */
 export const IMPORT_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq", ".do", ".pdf", ".docx", ".txt", ".json"])
+/** 项目工作目录内受系统只读保护的原始数据文件扩展名集合（local-files 与 codex-home 共用）。 */
+export const SOURCE_RAW_DATA_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq", ".rds", ".rdata", ".rda", ".duckdb"])
 const MAX_ENTRIES = 500
+
+/** Codex 沙箱（Linux bwrap / macOS Seatbelt / Windows Sandbox）禁止访问的用户敏感凭据与 Kausal 运行时目录。
+ * 注意：不包含 OS 系统运行目录（POSIX `/etc`、Windows `C:\Windows`），以免 Linux bwrap 以 `000` tmpfs 覆盖 `/etc` 导致动态链接/SSL 瘫痪。 */
+export function sandboxDeniedRootsFor(opts: {
+  platform?: NodeJS.Platform
+  home?: string
+  env?: NodeJS.ProcessEnv
+  data?: string
+  runtime?: string
+} = {}): string[] {
+  const platform = opts.platform ?? process.platform
+  const home = opts.home ?? homedir()
+  const env = opts.env ?? process.env
+  const data = opts.data ?? dataDir()
+  const runtime = opts.runtime ?? runtimeDir()
+  const join = platform === "win32" ? path.win32.join : path.join
+  const commonDenied = [[".ssh"], [".gnupg"], [".aws"], [".azure"], [".codex"], [".config"], [".kube"], [".docker"], ["Library", "Keychains"]].map((parts) => join(home, ...parts))
+  if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA || env.LocalAppData || join(home, "AppData", "Local")
+    const appData = env.APPDATA || env.AppData || join(home, "AppData", "Roaming")
+    const winCredDenied = [
+      join(localAppData, "Microsoft", "Credentials"),
+      join(localAppData, "Microsoft", "Vault"),
+      join(appData, "Microsoft", "Credentials"),
+      join(appData, "Microsoft", "Protect"),
+      join(appData, "Microsoft", "SystemCertificates"),
+    ]
+    return [...commonDenied, ...winCredDenied, data, runtime]
+  }
+  return [...commonDenied, data, runtime]
+}
+export const sandboxDeniedRoots = () => sandboxDeniedRootsFor()
 
 export function defaultRootsFor(opts: {
   platform?: NodeJS.Platform
@@ -27,25 +61,12 @@ export function defaultRootsFor(opts: {
   const platform = opts.platform ?? process.platform
   const home = opts.home ?? homedir()
   const env = opts.env ?? process.env
-  const data = opts.data ?? dataDir()
-  const runtime = opts.runtime ?? runtimeDir()
-  const join = platform === "win32" ? path.win32.join : path.join
-  const commonDenied = [[".ssh"], [".gnupg"], [".aws"], [".azure"], [".codex"], [".config"], [".kube"], [".docker"], ["Library", "Keychains"]].map((parts) => join(home, ...parts))
+  const credDenied = sandboxDeniedRootsFor(opts)
   if (platform === "win32") {
-    const localAppData = env.LOCALAPPDATA || env.LocalAppData || join(home, "AppData", "Local")
-    const appData = env.APPDATA || env.AppData || join(home, "AppData", "Roaming")
     const sysRoot = env.SystemRoot || env.SYSTEMROOT || env.WINDIR || "C:\\Windows"
-    const winDenied = [
-      join(localAppData, "Microsoft", "Credentials"),
-      join(localAppData, "Microsoft", "Vault"),
-      join(appData, "Microsoft", "Credentials"),
-      join(appData, "Microsoft", "Protect"),
-      join(appData, "Microsoft", "SystemCertificates"),
-      sysRoot,
-    ]
-    return { home, denied: [...commonDenied, ...winDenied, data, runtime] }
+    return { home, denied: [...credDenied, sysRoot] }
   }
-  return { home, denied: [...commonDenied, "/etc", "/private/etc", data, runtime] }
+  return { home, denied: [...credDenied, "/etc", "/private/etc"] }
 }
 export const defaultRoots = () => defaultRootsFor()
 
@@ -60,7 +81,25 @@ function absolute(arg: string): string {
   if (!path.isAbsolute(arg)) throw new LocalFileError(400, "需要绝对路径")
   return path.normalize(arg)
 }
-const resolved = (p: string) => { try { return realpathSync(p) } catch { return path.resolve(p) } }
+function resolvedFor(p: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== process.platform) {
+    return platform === "win32" ? path.win32.normalize(p.replaceAll("/", "\\")) : path.posix.normalize(p)
+  }
+  let cur = path.resolve(p)
+  const tail: string[] = []
+  while (true) {
+    try {
+      cur = realpathSync(cur)
+      break
+    } catch {
+      const parent = path.dirname(cur)
+      if (parent === cur) break
+      tail.push(path.basename(cur))
+      cur = parent
+    }
+  }
+  return tail.length ? path.join(cur, ...tail.reverse()) : cur
+}
 function normalizeForInside(x: string, platform: NodeJS.Platform): string {
   if (platform === "win32") {
     let n = path.win32.normalize(x.replaceAll("/", "\\"))
@@ -73,6 +112,15 @@ function normalizeForInside(x: string, platform: NodeJS.Platform): string {
   while (n.length > rootLen && n.endsWith("/")) n = n.slice(0, -1)
   return n
 }
+export function isFilesystemRoot(p: string, platform: NodeJS.Platform = process.platform): boolean {
+  if (!p) return false
+  const norm = normalizeForInside(p, platform)
+  const api = platform === "win32" ? path.win32 : path.posix
+  const root = api.parse(norm).root
+  if (!root) return false
+  const normRoot = normalizeForInside(root, platform)
+  return norm === normRoot || api.dirname(norm) === norm
+}
 export function isPathInside(p: string, root: string, platform: NodeJS.Platform = process.platform): boolean {
   if (!p || !root) return false
   const sep = platform === "win32" ? path.win32.sep : path.sep
@@ -81,18 +129,42 @@ export function isPathInside(p: string, root: string, platform: NodeJS.Platform 
   return np === nr || np.startsWith(nr.endsWith(sep) ? nr : nr + sep)
 }
 const inside = (p: string, root: string) => isPathInside(p, root)
-function denied(realPath: string, roots: LocalRoots) { return roots.denied.some((d) => inside(realPath, resolved(d))) }
+function denied(realPath: string, roots: LocalRoots, platform: NodeJS.Platform = process.platform) {
+  return roots.denied.some((d) => isPathInside(realPath, resolvedFor(d, platform), platform))
+}
 
 export type LocalFolderCandidate = { path: string; name: string }
 const MAX_SOURCE_DEPTH = 3
 
-function deniedWithExtra(realPath: string, roots: LocalRoots, extraDenied?: string[]): boolean {
-  if (denied(realPath, roots)) return true
-  if (extraDenied?.length) return extraDenied.some((d) => inside(realPath, resolved(d)))
+export function deniedWithExtra(
+  realPath: string,
+  roots: LocalRoots = defaultRoots(),
+  extraDenied?: string[],
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (denied(realPath, roots, platform)) return true
+  if (extraDenied?.length) return extraDenied.some((d) => isPathInside(realPath, resolvedFor(d, platform), platform))
   return false
 }
 
-/** 校验用户选中的本机目录（非符号链接、非禁区、可读），作为只读项目工作目录绑定，绝不预先读取文件。 */
+/** 双向禁区拦截：同时拒绝落入禁区内、身为任一禁区祖先、$HOME 本身/祖先以及文件系统根目录（含 Windows 盘符根）。 */
+export function isDeniedOrAncestor(
+  realTarget: string,
+  deniedDirs: readonly string[],
+  opts: { home?: string; platform?: NodeJS.Platform } = {},
+): boolean {
+  const platform = opts.platform ?? process.platform
+  const target = resolvedFor(realTarget, platform)
+  if (isFilesystemRoot(target, platform)) return true
+  if (opts.home && isPathInside(resolvedFor(opts.home, platform), target, platform)) return true
+  if (platform === process.platform && isPathInside(resolvedFor(homedir(), platform), target, platform)) return true
+  return deniedDirs.some((d) => {
+    const rd = resolvedFor(d, platform)
+    return isPathInside(target, rd, platform) || isPathInside(rd, target, platform)
+  })
+}
+
+/** 校验用户选中的本机目录（非符号链接、非禁区/禁区祖先、可读），作为只读项目工作目录绑定，绝不预先读取文件。 */
 export function inspectLocalFolderForWorkspace(
   dir: string,
   opts: LocalRoots | { roots?: LocalRoots; extraDenied?: string[] } = defaultRoots(),
@@ -108,13 +180,15 @@ export function inspectLocalFolderForWorkspace(
   if (lst.isSymbolicLink()) throw new LocalFileError(400, "不能打开符号链接目录")
   if (!lst.isDirectory()) throw new LocalFileError(400, "不是目录")
   const target = real(raw)
-  if (deniedWithExtra(target, roots, extraDenied)) throw new LocalFileError(403, "这个目录不能作为工作区打开")
+  if (isDeniedOrAncestor(target, [...roots.denied, ...(extraDenied ?? [])], { home: roots.home })) {
+    throw new LocalFileError(403, "这个目录不能作为工作区打开")
+  }
   try { readdirSync(target) } catch { throw new LocalFileError(403, "没有权限读取这个目录") }
   const baseName = path.basename(target).replace(/[\x00-\x1f\x7f]/g, "").trim()
   return { path: target, name: baseName || "本地项目" }
 }
 
-/** 运行时复验已绑定的本地工作目录；失效、被替换为符号链接或落入禁区时 fail-closed 返回 undefined。 */
+/** 运行时复验已绑定的本地工作目录；失效、被替换为符号链接或落入禁区/禁区祖先时 fail-closed 返回 undefined。 */
 export function validateBoundSourceDir(
   rawPath: unknown,
   opts: { roots?: LocalRoots; extraDenied?: string[] } = {},
@@ -127,8 +201,124 @@ export function validateBoundSourceDir(
   let target: string
   try { target = realpathSync(rawPath) } catch { return undefined }
   if (target !== path.normalize(rawPath) && target !== rawPath) return undefined
-  if (deniedWithExtra(target, roots, opts.extraDenied)) return undefined
+  if (isDeniedOrAncestor(target, [...roots.denied, ...(opts.extraDenied ?? [])], { home: roots.home })) return undefined
   return target
+}
+
+const DEFAULT_RAW_SCAN_MAX_DEPTH = 16
+const DEFAULT_RAW_SCAN_MAX_ENTRIES = 2000
+
+/**
+ * 完整、fail-closed 扫描已绑定项目工作目录内需只读保护的原始数据路径。
+ * - 打破旧深度 3 截断；触达深度/条目上限、读取失败或遇到含内容的隐藏子目录时，一律将未展开父目录本身加入只读列表。
+ * - 检查全部真实目录项（含 .py/.R/.md/.do 等），仅当非根子目录内全部普通文件均为原始数据且未发生截断时才折叠为目录级 read。
+ */
+export function scanSourceRawDataReadonly(
+  sourceDir: string,
+  rawExts: ReadonlySet<string> = SOURCE_RAW_DATA_EXTS,
+  opts: {
+    aiGenerated?: ReadonlySet<string>
+    roots?: LocalRoots
+    extraDenied?: string[]
+    maxDepth?: number
+    maxEntries?: number
+  } = {},
+): string[] {
+  const valid = validateBoundSourceDir(sourceDir, { roots: opts.roots, extraDenied: opts.extraDenied })
+  if (!valid) return []
+  const roots = opts.roots ?? defaultRoots()
+  const aiGenerated = opts.aiGenerated ?? new Set<string>()
+  const maxDepth = Math.max(0, Math.floor(opts.maxDepth ?? DEFAULT_RAW_SCAN_MAX_DEPTH))
+  const maxEntries = Math.max(1, Math.floor(opts.maxEntries ?? DEFAULT_RAW_SCAN_MAX_ENTRIES))
+  let scanned = 0
+
+  const safeReal = (p: string): string => {
+    try { return realpathSync(p) } catch { return p }
+  }
+  const hasContentOrUnreadable = (dir: string): boolean => {
+    try { return readdirSync(dir).length > 0 } catch { return true }
+  }
+
+  type WalkResult = { hasProtected: boolean; allProtected: boolean; truncated: boolean; paths: string[] }
+  const walk = (dir: string, prefix: string, depth: number): WalkResult => {
+    let entries
+    try { entries = readdirSync(dir, { withFileTypes: true }) } catch {
+      return { hasProtected: true, allProtected: false, truncated: true, paths: [safeReal(dir)] }
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+    if (scanned + entries.length > maxEntries) {
+      scanned = maxEntries
+      return { hasProtected: true, allProtected: false, truncated: true, paths: [safeReal(dir)] }
+    }
+    scanned += entries.length
+
+    let hasProtected = false
+    let allProtected = true
+    let truncated = false
+    const locked: string[] = []
+    const subDirs: Array<{ full: string; rel: string }> = []
+
+    for (const e of entries) {
+      const full = path.join(dir, e.name)
+      const rel = prefix ? `${prefix}/${e.name}` : e.name
+      let st
+      try { st = lstatSync(full) } catch {
+        return { hasProtected: true, allProtected: false, truncated: true, paths: [safeReal(dir)] }
+      }
+      if (st.isSymbolicLink()) {
+        allProtected = false
+        continue
+      }
+      if (st.isDirectory()) {
+        if (deniedWithExtra(safeReal(full), roots, opts.extraDenied)) {
+          allProtected = false
+          continue
+        }
+        if (e.name.startsWith(".")) {
+          allProtected = false
+          if (hasContentOrUnreadable(full)) {
+            hasProtected = true
+            truncated = true
+            locked.push(safeReal(full))
+          }
+          continue
+        }
+        subDirs.push({ full, rel })
+      } else if (st.isFile()) {
+        const isProtectedRaw = rawExts.has(path.extname(e.name).toLowerCase()) && !aiGenerated.has(rel)
+        if (isProtectedRaw) {
+          hasProtected = true
+          locked.push(safeReal(full))
+        } else {
+          allProtected = false
+        }
+      } else {
+        allProtected = false
+      }
+    }
+
+    for (const sub of subDirs) {
+      if (depth >= maxDepth || scanned >= maxEntries) {
+        hasProtected = true
+        allProtected = false
+        truncated = true
+        locked.push(safeReal(sub.full))
+        continue
+      }
+      const child = walk(sub.full, sub.rel, depth + 1)
+      if (child.hasProtected) hasProtected = true
+      if (!child.allProtected || !child.hasProtected || child.truncated) allProtected = false
+      if (child.truncated) truncated = true
+      locked.push(...child.paths)
+    }
+
+    if (depth > 0 && hasProtected && allProtected && !truncated) {
+      return { hasProtected: true, allProtected: true, truncated: false, paths: [safeReal(dir)] }
+    }
+    return { hasProtected, allProtected: hasProtected && allProtected && !truncated, truncated, paths: locked }
+  }
+
+  return [...new Set(walk(valid, "", 0).paths)].sort()
 }
 
 /** 仅扫描已绑定工作目录内的数据/参考文件元数据（深度 <= 3，上限 500 条），绝不打开或读取文件内容。 */
@@ -240,6 +430,9 @@ export function resolveSafeSourceFile(
   }
   const realFile = real(cursor)
   if (!inside(realFile, valid) || realFile === valid) throw new LocalFileError(403, "文件路径超出工作目录范围")
+  if (deniedWithExtra(realFile, opts.roots ?? defaultRoots(), opts.extraDenied)) {
+    throw new LocalFileError(403, "这个位置的文件不能访问")
+  }
   return { full: realFile, rel, size: lstatSync(realFile).size }
 }
 

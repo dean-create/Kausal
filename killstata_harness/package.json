@@ -20,6 +20,7 @@
     "lint:ts": "bun --no-env-file scripts/lint-ts.ts",
     "lint:py": "bun --no-env-file scripts/lint-py.ts",
     "check:arch": "bun --no-env-file scripts/check-arch.ts",
+    "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p tsconfig.release.json && tsc -p apps/web/tsconfig.json --noEmit",
     "typecheck:release": "tsc -p tsconfig.release.json",
     "test:py": "bun --no-env-file scripts/test-py.ts",
     "test:py:public": "bun --no-env-file scripts/test-py.ts --suite=public",

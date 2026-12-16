@@ -154,6 +154,138 @@ def test_svd_spec_collinearity_precheck_detects_exact_nullspace(tmp_path: Path) 
     assert ok["rank"] == 3
 
 
+def test_spec_collinearity_detects_exact_fe_absorbed_time_invariant_columns(tmp_path: Path) -> None:
+    rows = []
+    for i in range(1, 21):
+        female = i % 2
+        for t in range(2015, 2020):
+            treat = 1 if (i > 10 and t >= 2017) else 0
+            x1 = float((i * 3 + t) % 11)
+            rows.append({
+                "row_id": f"r_{i}_{t}",
+                "entity_id": f"e_{i}",
+                "year": t,
+                "female": female,
+                "post": 1 if t >= 2017 else 0,
+                "treat": treat,
+                "x1": x1,
+                "y": 1.0 + 0.5 * treat + 0.2 * x1,
+            })
+    csv_path = tmp_path / "panel_fe.csv"
+    pd.DataFrame(rows).to_csv(csv_path, index=False)
+
+    # 1. Single time-invariant regressor under entity FE MUST be deterministically blocked
+    single_abs = check_spec_collinearity(csv_path, ["female"], fixed_effects=["entity_id"])
+    assert single_abs["ok"] is True
+    assert single_abs["collinear"] is True
+    assert single_abs["dropCandidates"] == ["female"]
+    assert single_abs["feAbsorbedCols"] == [{"column": "female", "fixedEffect": "entity_id"}]
+
+    # 2. Time-invariant control alongside time-varying treatment under two-way FE
+    twfe_abs = check_spec_collinearity(csv_path, ["treat", "female", "post"], fixed_effects=["entity_id", "year"])
+    assert twfe_abs["collinear"] is True
+    assert set(twfe_abs["dropCandidates"]) >= {"female", "post"}
+    assert "treat" not in twfe_abs["dropCandidates"]
+
+    # 3. Genuine time-varying regressors MUST NOT trigger false positives
+    clean = check_spec_collinearity(csv_path, ["treat", "x1"], fixed_effects=["entity_id", "year"])
+    assert clean["ok"] is True
+    assert clean["collinear"] is False
+    assert clean["feAbsorbedCols"] == []
+
+    # 4. Missing/derived FE column or unique singleton ID column MUST NOT trigger false positives
+    derived_fe = check_spec_collinearity(csv_path, ["female"], fixed_effects=["entity_x_year"])
+    assert derived_fe["collinear"] is False
+    singleton_fe = check_spec_collinearity(csv_path, ["x1"], fixed_effects=["row_id"])
+    assert singleton_fe["collinear"] is False
+
+    # 5. CLI subprocess path (--fixed-effects) matches worker.ts invocation end-to-end
+    import json
+    import subprocess
+    import sys
+
+    cli_blocked = subprocess.run(
+        [
+            sys.executable, "-m", "killstata_econometrics_engine.inspect_tool",
+            "spec-collinearity", "--input", str(csv_path),
+            "--columns", '["female"]', "--fixed-effects", '["entity_id"]',
+        ],
+        capture_output=True, text=True, check=False,
+    )
+    assert cli_blocked.returncode == 0, cli_blocked.stderr
+    payload = json.loads(cli_blocked.stdout)
+    assert payload["collinear"] is True
+    assert payload["feAbsorbedCols"] == [{"column": "female", "fixedEffect": "entity_id"}]
+
+    cli_clean = subprocess.run(
+        [
+            sys.executable, "-m", "killstata_econometrics_engine.inspect_tool",
+            "spec-collinearity", "--input", str(csv_path),
+            "--columns", '["treat", "x1"]', "--fixed-effects", '["entity_id", "year"]',
+        ],
+        capture_output=True, text=True, check=False,
+    )
+    assert cli_clean.returncode == 0, cli_clean.stderr
+    assert json.loads(cli_clean.stdout)["collinear"] is False
+
+    # 6. [P1-3] Tiny-scale & wide-magnitude time-varying columns MUST NOT be falsely flagged
+    scale_csv = tmp_path / "scale_panel.csv"
+    pd.DataFrame({
+        "fe": ["e1", "e1", "e2", "e2"],
+        "gdp_yuan": [1e9, 1e9 + 50.0, 1e13, 1e13 + 500.0],
+        "rate_tiny": [1e-11, 5e-11, 2e-11, 8e-11],
+    }).to_csv(scale_csv, index=False)
+    for col_name in ("gdp_yuan", "rate_tiny"):
+        scale_res = check_spec_collinearity(scale_csv, [col_name], fixed_effects=["fe"])
+        assert scale_res["collinear"] is False, (col_name, scale_res)
+        assert scale_res["feAbsorbedCols"] == []
+
+    # 7. [P1-4] Multi-table --inputs-dir prioritizes table matching fe_cols (no false block or miss; ambiguous tie skips)
+    multi_a = tmp_path / "multi_a"
+    multi_a.mkdir()
+    pd.DataFrame({"entity_id": ["e1", "e1", "e2", "e2"], "treat": [1, 1, 0, 0], "dept": ["a", "a", "b", "b"]}).to_csv(multi_a / "a_aux_entities.csv", index=False)
+    pd.DataFrame({"entity_id": ["e1", "e1", "e2", "e2"], "year": [2020, 2021, 2020, 2021], "treat": [0, 1, 0, 0], "y": [1, 2, 3, 4]}).to_csv(multi_a / "b_main_panel.csv", index=False)
+    cli_multi_ok = subprocess.run(
+        [sys.executable, "-m", "killstata_econometrics_engine.inspect_tool", "spec-collinearity", "--inputs-dir", str(multi_a), "--columns", '["treat"]', "--fixed-effects", '["entity_id", "year"]'],
+        capture_output=True, text=True, check=False,
+    )
+    assert cli_multi_ok.returncode == 0, cli_multi_ok.stderr
+    assert json.loads(cli_multi_ok.stdout)["collinear"] is False
+
+    multi_b = tmp_path / "multi_b"
+    multi_b.mkdir()
+    pd.DataFrame({"female": [0, 1], "count": [10, 12]}).to_csv(multi_b / "a_summary.csv", index=False)
+    pd.DataFrame({"entity_id": ["e1", "e1", "e2", "e2"], "year": [2020, 2021, 2020, 2021], "female": [1, 1, 0, 0]}).to_csv(multi_b / "b_panel.csv", index=False)
+    cli_multi_hit = subprocess.run(
+        [sys.executable, "-m", "killstata_econometrics_engine.inspect_tool", "spec-collinearity", "--inputs-dir", str(multi_b), "--columns", '["female"]', "--fixed-effects", '["entity_id", "year"]'],
+        capture_output=True, text=True, check=False,
+    )
+    assert cli_multi_hit.returncode == 0, cli_multi_hit.stderr
+    assert json.loads(cli_multi_hit.stdout)["collinear"] is True
+
+    # 8. [P2-1/P2-2/P2-3] Unhashable/complex dtype safety, whitespace empty FE array, and consistent reduced rank
+    from killstata_econometrics_engine.inspect_tool import _detect_fe_absorbed_columns
+
+    weird_df = pd.DataFrame({
+        "fe": ["e1", "e1", "e2", "e2"],
+        "nested": [[1, 2], [1, 2], [3], [3]],
+        "cplx": [1 + 1j, 1 + 2j, 2 + 1j, 2 + 2j],
+        "const_in_fe": [5.0, 5.0, 9.0, 9.0],
+    })
+    assert _detect_fe_absorbed_columns(weird_df, ["nested", "cplx", "const_in_fe"], ["fe"]) == [{"column": "const_in_fe", "fixedEffect": "fe"}]
+
+    cli_empty_fe = subprocess.run(
+        [sys.executable, "-m", "killstata_econometrics_engine.inspect_tool", "spec-collinearity", "--input", str(csv_path), "--columns", '["treat", "x1"]', "--fixed-effects", "[ ]"],
+        capture_output=True, text=True, check=False,
+    )
+    assert cli_empty_fe.returncode == 0, cli_empty_fe.stderr
+    assert json.loads(cli_empty_fe.stdout)["collinear"] is False
+
+    multi_fe_rank = check_spec_collinearity(csv_path, ["treat", "female"], fixed_effects=["entity_id"])
+    assert multi_fe_rank["collinear"] is True
+    assert multi_fe_rank["rank"] == 1 and multi_fe_rank["numCols"] == 2
+
+
 def test_wild_cluster_bootstrap_genuine_wcr_inference() -> None:
     rng = np.random.default_rng(1234)
     rows = []

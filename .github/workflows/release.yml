@@ -11,7 +11,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -21,20 +21,20 @@ jobs:
         run: git config --global core.autocrlf false
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.5"
 
       - name: Setup Python 3.12
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           version: "0.11.26"
 
@@ -145,6 +145,12 @@ jobs:
           $smokeDir = Join-Path $env:TEMP "kausal-win-smoke"
           if (Test-Path $smokeDir) { Remove-Item -Recurse -Force $smokeDir }
           $zipAbs = (Resolve-Path ".cache/releases/Kausal-win-x64/Kausal-win-x64.zip").Path
+          $sumLines = Get-Content ".cache/releases/Kausal-win-x64/SHA256SUMS.txt"
+          $zipSumLine = $sumLines | Where-Object { $_ -match '^\s*([a-f0-9]{64})\s+\*?Kausal-win-x64\.zip\s*$' } | Select-Object -First 1
+          if (-not $zipSumLine) { throw "Missing Kausal-win-x64.zip digest in SHA256SUMS.txt" }
+          $expectedZipSha = ($zipSumLine -split '\s+')[0].ToLowerInvariant()
+          $actualZipSha = (Get-FileHash -Algorithm SHA256 -Path $zipAbs).Hash.ToLowerInvariant()
+          if ($actualZipSha -ne $expectedZipSha) { throw "Kausal-win-x64.zip SHA-256 mismatch: $actualZipSha vs $expectedZipSha" }
           Expand-Archive -Path $zipAbs -DestinationPath $smokeDir -Force
 
           # Real Windows Explorer (zipfldr.dll) extraction smoke test on codex.exe (guards against 0x80004005)
@@ -246,12 +252,13 @@ jobs:
             if (Test-Path $defaultIscc) { $iscc = $defaultIscc }
           }
           if (-not $iscc) {
-            choco install innosetup -y --no-progress
+            choco install innosetup -y --no-progress --require-checksums
             $defaultIscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
             if (Test-Path $defaultIscc) { $iscc = $defaultIscc }
             else { $iscc = (Get-Command iscc).Source }
           }
-          Write-Host "Using Inno Setup compiler: $iscc"
+          $isccSha = (Get-FileHash -Algorithm SHA256 -Path $iscc).Hash.ToLowerInvariant()
+          Write-Host "Using Inno Setup compiler: $iscc (SHA-256: $isccSha)"
 
           $pkg = Get-Content "packages/launcher/package.json" -Raw | ConvertFrom-Json
           $appVer = "$($pkg.version)".Trim()
@@ -302,10 +309,11 @@ jobs:
           Remove-Item -Recurse -Force $installTestDir -ErrorAction SilentlyContinue
 
           $setupHash = (Get-FileHash -Algorithm SHA256 -Path $setupExe).Hash.ToLowerInvariant()
-          Add-Content -Path ".cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt" -Value "$setupHash  Kausal-Setup-x64.exe"
+          $sumWinPath = (Resolve-Path ".cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt").Path
+          [System.IO.File]::AppendAllText($sumWinPath, "$setupHash  Kausal-Setup-x64.exe`n", [System.Text.UTF8Encoding]::new($false))
 
       - name: Upload Windows artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kausal-windows-x64
           retention-days: 1
@@ -320,10 +328,10 @@ jobs:
     runs-on: macos-15
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.5"
 
@@ -393,6 +401,7 @@ jobs:
         working-directory: killstata_harness
         run: |
           set -euo pipefail
+          (cd .cache/releases/Kausal-macOS-arm64 && shasum -a 256 -c SHA256SUMS-macos-arm64.txt)
           DMG=".cache/releases/Kausal-macOS-arm64/Kausal-macOS-arm64.dmg"
           MOUNT_DIR="$(mktemp -d)"
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MOUNT_DIR"
@@ -405,7 +414,7 @@ jobs:
           test -n "$VER"
 
       - name: Upload macOS artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kausal-macos-arm64
           retention-days: 1
@@ -417,10 +426,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.5"
 
@@ -434,7 +443,7 @@ jobs:
           (cd .cache/releases/web-dist && sha256sum Kausal-web-dist.zip > SHA256SUMS-web-dist.txt)
 
       - name: Upload Web dist
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kausal-web-dist
           retention-days: 1
@@ -446,22 +455,25 @@ jobs:
     needs: [build-windows, build-macos, build-web-dist]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.publish == true
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: release-assets
           merge-multiple: true
 
-      - name: Combine SHA256SUMS.txt
+      - name: Combine and verify SHA256SUMS.txt
         working-directory: release-assets
         run: |
-          cat SHA256SUMS-win-x64.txt SHA256SUMS-macos-arm64.txt SHA256SUMS-web-dist.txt > SHA256SUMS.txt
+          cat SHA256SUMS-win-x64.txt SHA256SUMS-macos-arm64.txt SHA256SUMS-web-dist.txt | tr -d '\r' > SHA256SUMS.txt
           rm -f SHA256SUMS-win-x64.txt SHA256SUMS-macos-arm64.txt SHA256SUMS-web-dist.txt
+          sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           draft: ${{ !startsWith(github.ref, 'refs/tags/v') }}
           generate_release_notes: true

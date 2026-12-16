@@ -1,7 +1,7 @@
 import { ArrowUp, ChevronRight, FileSpreadsheet, Folder, FolderPlus, House, X } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { api, type LocalListing } from "../api"
-import { useModalFocus } from "../focus"
+import { isImeComposing, useModalFocus } from "../focus"
 import { tidyPaths } from "../hygiene"
 import { createWorkspace, openLocalFolderAsWorkspace } from "../store"
 
@@ -175,7 +175,7 @@ export function CreateProjectDialog({ onClose, initialTab = "blank" }: { onClose
                     value={typed}
                     onChange={(e) => setTyped(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      if (e.key === "Enter" && !isImeComposing(e)) {
                         e.preventDefault()
                         e.stopPropagation()
                         if (typed.trim()) void go(typed.trim())

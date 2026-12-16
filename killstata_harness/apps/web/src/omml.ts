@@ -1,7 +1,7 @@
 // Markdown / 模型结果一键按 Word 格式复制：学术三线表 + 原生可编辑 OMML 公式，严格转义不可信内容。
 import katex from "katex"
 import type { SavedResult } from "../../../packages/contract/src"
-import { splitMarkdownMath } from "./math"
+import { escapeCurrencyDollars, splitMarkdownMath } from "./math"
 
 const HTML_ESCAPE_MAP: Record<string, string> = {
   "&": "&amp;",
@@ -216,6 +216,9 @@ function mathMlToOmml(node: XmlNode): string {
     case "mover": {
       const base = kids[0] ? mathMlToOmml(kids[0]) : ""
       const overText = kids[1] ? nodeText(kids[1]).trim() : ""
+      if (overText === "‾" || (overText === "¯" && kids[1]?.attrs.stretchy === "true")) {
+        return `<m:bar><m:barPr><m:pos m:val="top"/></m:barPr><m:e>${base}</m:e></m:bar>`
+      }
       if (overText && ACCENT_CHARS.has(overText)) {
         return `<m:acc><m:accPr><m:chr m:val="${escapeXml(overText)}"/></m:accPr><m:e>${base}</m:e></m:acc>`
       }
@@ -228,6 +231,10 @@ function mathMlToOmml(node: XmlNode): string {
         return `<m:nary><m:naryPr><m:chr m:val="${escapeXml(nary.chr)}"/></m:naryPr><m:sub>${nary.sub ? mathMlToOmml(nary.sub) : ""}</m:sub><m:sup/><m:e/></m:nary>`
       }
       const base = kids[0] ? mathMlToOmml(kids[0]) : ""
+      const underText = kids[1] ? nodeText(kids[1]).trim() : ""
+      if (underText === "‾" || underText === "_" || underText === "̲") {
+        return `<m:bar><m:barPr><m:pos m:val="bot"/></m:barPr><m:e>${base}</m:e></m:bar>`
+      }
       const under = kids[1] ? mathMlToOmml(kids[1]) : ""
       return `<m:limLow><m:e>${base}</m:e><m:lim>${under}</m:lim></m:limLow>`
     }
@@ -281,7 +288,9 @@ export function latexToOmml(latex: string, displayMode = false): string {
     if (!tree) throw new Error("invalid mathml")
     const inner = mathMlToOmml(tree) || ommlRun(trimmed)
     const omath = `<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">${inner}</m:oMath>`
-    return displayMode ? `<m:oMathPara>${omath}</m:oMathPara>` : omath
+    return displayMode
+      ? `<m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">${omath}</m:oMathPara>`
+      : omath
   } catch {
     const escaped = escapeHtml(trimmed)
     return displayMode
@@ -341,22 +350,63 @@ function renderInlineMarkdownToWord(line: string): string {
 }
 
 function parseTableCells(rowLine: string): string[] {
-  const trimmed = rowLine.trim().replace(/^\|/, "").replace(/\|$/, "")
+  const s = escapeCurrencyDollars(rowLine.trim())
   const out: string[] = []
   let cur = ""
-  for (let i = 0; i < trimmed.length; i++) {
-    const ch = trimmed[i]!
-    if (ch === "\\" && i + 1 < trimmed.length) {
-      cur += trimmed[i + 1] === "|" ? "|" : "\\" + trimmed[i + 1]
-      i++
+  let i = s[0] === "|" ? 1 : 0
+  const n = s.length
+  while (i < n) {
+    const ch = s[i]!
+    if (ch === "`") {
+      let ticks = 1
+      while (i + ticks < n && s[i + ticks] === "`") ticks++
+      const closer = "`".repeat(ticks)
+      let search = i + ticks
+      let closeAt = -1
+      while (search < n) {
+        const idx = s.indexOf(closer, search)
+        if (idx < 0) break
+        let runLen = ticks
+        while (idx + runLen < n && s[idx + runLen] === "`") runLen++
+        if (runLen === ticks) { closeAt = idx + ticks; break }
+        search = idx + runLen
+      }
+      if (closeAt > 0) { cur += s.slice(i, closeAt); i = closeAt; continue }
+    }
+    if (ch === "$" && s[i + 1] === "$") {
+      let search = i + 2
+      let closeAt = -1
+      while (search < n) {
+        if (s[search] === "\\" && search + 1 < n) { search += 2; continue }
+        if (s[search] === "$" && s[search + 1] === "$") { closeAt = search + 2; break }
+        search++
+      }
+      if (closeAt > 0) { cur += s.slice(i, closeAt); i = closeAt; continue }
+    }
+    if (ch === "$") {
+      let search = i + 1
+      let closeAt = -1
+      while (search < n) {
+        if (s[search] === "\\" && search + 1 < n) { search += 2; continue }
+        if (s[search] === "$") { closeAt = search + 1; break }
+        search++
+      }
+      if (closeAt > i + 1) { cur += s.slice(i, closeAt); i = closeAt; continue }
+    }
+    if (ch === "\\" && i + 1 < n) {
+      cur += s[i + 1] === "|" ? "|" : "\\" + s[i + 1]
+      i += 2
       continue
     }
     if (ch === "|") {
       out.push(cur.trim())
+      if (i === n - 1) return out
       cur = ""
+      i++
       continue
     }
     cur += ch
+    i++
   }
   out.push(cur.trim())
   return out
@@ -403,7 +453,7 @@ const STANDALONE_MULTI_DOLLAR_RE = /^[ \t]*\$\$(?:[ \t]*\$\$|\$+)[ \t\r]*$/
 
 /** 将 Markdown（含 GFM 表格与 LaTeX 公式）转换为 Word 兼容 HTML（三线表 + 原生 OMML，严格转义防 XSS）。 */
 export function markdownToWordHtml(markdown: string): string {
-  const lines = markdown.replace(/\r\n?/g, "\n").split("\n")
+  const lines = markdown.replace(/\r\n?|\u2028|\u2029/g, "\n").split("\n")
   const htmlParts: string[] = []
   let i = 0
 
@@ -481,7 +531,7 @@ export function markdownToWordHtml(markdown: string): string {
     }
 
     // 4. 标题
-    const hMatch = /^(#{1,6})\s+(.+)$/.exec(trimmed)
+    const hMatch = /^(#{1,6})\s+([\s\S]+)$/.exec(trimmed)
     if (hMatch) {
       const lvl = hMatch[1]!.length
       const size = lvl === 1 ? "14pt" : lvl === 2 ? "12.5pt" : "11pt"
@@ -513,13 +563,16 @@ export function markdownToWordHtml(markdown: string): string {
       htmlParts.push(`<ul style="margin:4pt 0;padding-left:18pt;">${items.join("")}</ul>`)
       continue
     }
-    if (/^\s*\d+\.\s+/.test(line)) {
+    const olStart = /^\s*(\d+)\.\s+/.exec(line)
+    if (olStart) {
+      const startNum = Number.parseInt(olStart[1]!, 10)
+      const startAttr = Number.isFinite(startNum) && startNum !== 1 ? ` start="${startNum}"` : ""
       const items: string[] = []
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i]!)) {
         items.push(`<li>${renderInlineMarkdownToWord(lines[i]!.replace(/^\s*\d+\.\s+/, ""))}</li>`)
         i++
       }
-      htmlParts.push(`<ol style="margin:4pt 0;padding-left:18pt;">${items.join("")}</ol>`)
+      htmlParts.push(`<ol${startAttr} style="margin:4pt 0;padding-left:18pt;">${items.join("")}</ol>`)
       continue
     }
 
@@ -541,6 +594,10 @@ export function markdownToWordHtml(markdown: string): string {
       !/^\s*\d+\.\s+/.test(lines[i]!) &&
       !(lines[i]!.includes("|") && i + 1 < lines.length && TABLE_SEP_RE.test(lines[i + 1]!))
     ) {
+      paraLines.push(lines[i]!)
+      i++
+    }
+    if (paraLines.length === 0) {
       paraLines.push(lines[i]!)
       i++
     }

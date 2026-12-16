@@ -139,7 +139,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
   }
   const captureWorkerUpstream = () => inGatewayDataDir(dataRoot, () =>
     experiment
-      ? { upstream: experiment.upstream, binding: { provider: experiment.providerId, model: experiment.upstream.model ?? "" } }
+      ? { upstream: experiment.upstream, binding: { provider: experiment.providerId ?? "deepseek", model: experiment.upstream.model ?? "" } }
       : buildLiveUpstream(),
   )
   const adapter = startAdapter({
@@ -448,8 +448,22 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
       const origin = req.headers.get("origin")
       const allowHeadIcon = !origin && req.method === "HEAD" && PUBLIC_STATIC_ICONS.has(url.pathname)
       if (origin ? origin !== `http://${authority}` : (req.method !== "GET" && !allowHeadIcon)) return fail(403, "Origin 无效")
+      const unauthorizedHtml = (title: string, subtitle: string) => {
+        const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kausal</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f8f8f7;color:#1f2328}@media(prefers-color-scheme:dark){body{background:#121316;color:#e6edf3}.card{background:#1b1d22;border-color:#2d3139}.sub{color:#9ca3af}}.card{max-width:380px;margin:16px;padding:28px 24px;border-radius:16px;border:1px solid #e5e7eb;background:#fff;text-align:center}.t{margin:0 0 8px;font-size:16px;font-weight:600}.sub{margin:0;font-size:13px;line-height:1.6;color:#57606a}</style></head><body><main class="card"><h1 class="t">${title}</h1><p class="sub">${subtitle}</p></main></body></html>`
+        return new Response(req.method === "HEAD" ? null : html, {
+          status: 401,
+          headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" },
+        })
+      }
       if (url.pathname === "/" && url.searchParams.has("token")) {
-        if (launchTokenUsed || !same(url.searchParams.get("token")!, launchToken)) return fail(401, "启动链接无效")
+        if (authed(req) && (req.method === "GET" || req.method === "HEAD")) {
+          return new Response(null, { status: 302, headers: { location: "/", "cache-control": "no-store" } })
+        }
+        if (launchTokenUsed || !same(url.searchParams.get("token")!, launchToken)) {
+          const wantsHtml = (req.headers.get("accept") ?? "").includes("text/html") && (req.method === "GET" || req.method === "HEAD")
+          if (wantsHtml) return unauthorizedHtml("启动链接已失效", "该一次性启动链接已使用或无效。请直接打开本机工作台，或从桌面图标与终端重新启动 Kausal。")
+          return fail(401, "启动链接无效")
+        }
         launchTokenUsed = true
         return new Response(null, { status: 302, headers: { location: "/", "cache-control": "no-store", "set-cookie": `ks_session=${session}; HttpOnly; SameSite=Strict; Path=/` } })
       }
@@ -458,11 +472,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
         if (url.pathname.startsWith("/api/")) return fail(401, "未认证")
         const wantsHtml = (req.headers.get("accept") ?? "").includes("text/html") && (req.method === "GET" || req.method === "HEAD")
         if (!wantsHtml) return new Response("请使用启动链接打开", { status: 401 })
-        const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kausal</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f8f8f7;color:#1f2328}@media(prefers-color-scheme:dark){body{background:#121316;color:#e6edf3}.card{background:#1b1d22;border-color:#2d3139}.sub{color:#9ca3af}}.card{max-width:380px;margin:16px;padding:28px 24px;border-radius:16px;border:1px solid #e5e7eb;background:#fff;text-align:center}.t{margin:0 0 8px;font-size:16px;font-weight:600}.sub{margin:0;font-size:13px;line-height:1.6;color:#57606a}</style></head><body><main class="card"><h1 class="t">请使用启动链接打开</h1><p class="sub">为保护本机研究数据，请从桌面图标或终端重新启动 Kausal，系统会自动带上安全会话。</p></main></body></html>`
-        return new Response(req.method === "HEAD" ? null : html, {
-          status: 401,
-          headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" },
-        })
+        return unauthorizedHtml("请使用启动链接打开", "为保护本机研究数据，请从桌面图标或终端重新启动 Kausal，系统会自动带上安全会话。")
       }
       if (!url.pathname.startsWith("/api/")) return staticFile(url, req.method, req)
       try { return await inGatewayDataDir(dataRoot, () => api(req, url)) }

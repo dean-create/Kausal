@@ -14,6 +14,7 @@ import { api, isDemoReadOnly, isRevisionConflictError } from "../api"
 import { tidyPaths } from "../hygiene"
 import { getPrefs } from "../prefs"
 import { CredibilityBadge, DeliveryProvenanceBadge } from "./Items"
+import { Table1Panel } from "./Table1Panel"
 
 const SECTION_TITLES: Record<EvidenceMatrixSectionKey, string> = {
   baseline: "基准回归",
@@ -305,6 +306,7 @@ export function EvidenceMatrixPanel({
       ) : null}
       {error ? <p role="alert" className="rounded-lg bg-danger-soft px-2.5 py-2 text-danger">{error}</p> : null}
       {notice ? <p role="status" className="rounded-lg bg-ok-soft px-2.5 py-2 text-ok">{notice}</p> : null}
+      <Table1Panel workspaceId={workspaceId} preset={preset} decimals={precision} refreshKey={deliveries.length + reloadSeq * 1000} />
 
       {isEmptyState ? (
         <p className="rounded-xl border border-line bg-card px-3.5 py-3 leading-relaxed text-mute">

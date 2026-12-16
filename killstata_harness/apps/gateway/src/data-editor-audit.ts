@@ -8,6 +8,7 @@ import type {
   Delivery,
 } from "../../../packages/contract/src"
 import { listDeliveries, snapshotFile } from "./delivery"
+import { checkSampleFlow } from "./ledger"
 import { reconcileDeliveryProse } from "./worker-notices"
 import type { WorkspacePaths } from "./workspaces"
 
@@ -164,10 +165,21 @@ function checkSampleFlowConservation(delivery: Delivery, main: ParsedMainResult 
       evidence: { present: false },
     }
   }
+  const flowProblems = checkSampleFlow(flow)
+  if (flowProblems.length > 0) {
+    return {
+      id: "sample_flow_conservation",
+      title: "样本流转守恒",
+      status: "fail",
+      detail: `样本流转校验未通过：${flowProblems[0]}`,
+      evidence: { startRows: flow.startRows, finalRows: flow.finalRows, problemCount: flowProblems.length },
+    }
+  }
   let cursor = flow.startRows
   for (let i = 0; i < flow.steps.length; i++) {
     const step = flow.steps[i]!
-    if (step.before !== cursor || step.before - step.dropped !== step.after || step.dropped < 0 || step.after < 0) {
+    const allowsExpansion = step.merge !== undefined && step.merge !== null
+    if (step.before !== cursor || step.before - step.dropped !== step.after || (!allowsExpansion && step.dropped < 0) || step.after < 0) {
       return {
         id: "sample_flow_conservation",
         title: "样本流转守恒",
@@ -196,12 +208,16 @@ function checkSampleFlowConservation(delivery: Delivery, main: ParsedMainResult 
       evidence: { nobs: main.nobs, finalRows: flow.finalRows },
     }
   }
+  const deltaRows = flow.finalRows - flow.startRows
   const dropRatio = flow.startRows > 0 ? (flow.startRows - flow.finalRows) / flow.startRows : 0
+  const changeSummary = deltaRows > 0
+    ? `净增 ${deltaRows} 行${flow.startRows > 0 ? `（+${((deltaRows / flow.startRows) * 100).toFixed(1)}%）` : ""}`
+    : `删样 ${(dropRatio * 100).toFixed(1)}%`
   return {
     id: "sample_flow_conservation",
     title: "样本流转守恒",
     status: "pass",
-    detail: `共 ${flow.steps.length} 步流转逐行守恒：${flow.startRows} → ${flow.finalRows} 行（删样 ${(dropRatio * 100).toFixed(1)}%）。`,
+    detail: `共 ${flow.steps.length} 步流转逐行守恒：${flow.startRows} → ${flow.finalRows} 行（${changeSummary}）。`,
     evidence: { startRows: flow.startRows, finalRows: flow.finalRows, steps: flow.steps.length, dropPct: Number((dropRatio * 100).toFixed(1)) },
   }
 }

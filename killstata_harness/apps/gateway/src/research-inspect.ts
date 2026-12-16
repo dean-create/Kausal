@@ -309,14 +309,14 @@ export const inspectToolSpec = {
         enum: ["files", "profile", "sample", "merge_check", "collinearity", "missing_audit", "panel_coverage", "sql", "references", "skill", "methods"],
       },
       inputName: { type: "string", minLength: 1, maxLength: 200 },
-      columns: { type: "array", maxItems: MAX_INSPECT_COLUMNS, items: { type: "string", minLength: 1, maxLength: 200 } },
+      columns: { type: "array", minItems: 1, maxItems: MAX_INSPECT_COLUMNS, items: { type: "string", minLength: 1, maxLength: 200 }, description: "列名列表（collinearity 需 2–20 列）" },
       idColumns: {
         type: "array",
         minItems: 1,
         maxItems: MAX_INSPECT_ID_COLUMNS,
         items: { type: "string", minLength: 1, maxLength: 200 },
       },
-      sections: { type: "array", maxItems: 4, items: { type: "string", enum: SECTIONS } },
+      sections: { type: "array", minItems: 1, maxItems: 4, items: { type: "string", enum: SECTIONS } },
       rows: { type: "integer", minimum: 1, maximum: MAX_INSPECT_SAMPLE_ROWS },
       leftInput: { type: "string", minLength: 1, maxLength: 200 },
       rightInput: { type: "string", minLength: 1, maxLength: 200 },
@@ -327,7 +327,7 @@ export const inspectToolSpec = {
       groupColumn: { type: "string", minLength: 1, maxLength: 200 },
       treatmentColumn: { type: "string", minLength: 1, maxLength: 200 },
       sql: { type: "string", minLength: 1, maxLength: 4000 },
-      limit: { type: "integer", minimum: 1, maximum: 200 },
+      limit: { type: "integer", minimum: 1, maximum: 200, description: "返回条数上限（sql 1–200；methods 1–30）" },
       skillName: { type: "string", pattern: SKILL_NAME.source, maxLength: 80 },
       query: { type: "string", maxLength: 200 },
       methodId: { type: "string", pattern: "^[a-z0-9_]{1,64}$", maxLength: 64 },
@@ -349,7 +349,7 @@ const ZH_METHOD_SYNONYMS: ReadonlyArray<readonly [string, readonly string[]]> = 
 ]
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v)
-const invalid = (msg?: string): never => { throw new ResearchInspectError("inspect_invalid", msg) }
+function invalid(msg?: string): never { throw new ResearchInspectError("inspect_invalid", msg) }
 
 function checkFields(v: Record<string, any>, required: string[], optional: string[] = []) {
   for (const key of required) if (!Object.hasOwn(v, key)) invalid()
@@ -519,12 +519,14 @@ function validReadonlySql(raw: unknown): string {
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i]!
     const next = tokens[i + 1]
-    if (tok.kind === "word" || tok.kind === "qident") {
+    if (tok.kind === "word") {
       const upper = tok.text.toUpperCase()
       if (FORBIDDEN_SQL_KEYWORD.has(upper)) invalid("只读 SQL 包含禁止的操作或外部读取函数。")
-      if (next?.text === "(" && FORBIDDEN_SQL_FUNC_OR_TABLE.test(tok.text)) {
-        invalid(`只读 SQL 不允许调用受限函数：${tok.text}`)
-      }
+      if (next?.text === "(" && FORBIDDEN_SQL_FUNC_OR_TABLE.test(tok.text)) invalid(`只读 SQL 不允许调用受限函数：${tok.text}`)
+    } else if (tok.kind === "qident") {
+      const upper = tok.text.toUpperCase()
+      if (upper === "INFORMATION_SCHEMA" || upper === "PG_CATALOG") invalid("只读 SQL 包含禁止的操作或外部读取函数。")
+      if (next?.text === "(" && (FORBIDDEN_SQL_FUNC_OR_TABLE.test(tok.text) || FORBIDDEN_SQL_KEYWORD.has(upper))) invalid(`只读 SQL 不允许调用受限函数：${tok.text}`)
     }
     if (tok.text === "(") {
       const prev = tokens[i - 1]
@@ -751,48 +753,74 @@ function parsePythonResult(run: ExecResult, expectedSchema: string) {
   return parsed
 }
 
-/** 生成最小可运行实证脚本骨架，减少中等模型试错调参步数。 */
+function sanitizePythonCallExpr(expr: string): string {
+  return expr
+    .replace(/,?\s*\.\.\.\s*\(\+\d+\s+params\)/g, "")
+    .replace(/([,(])\s*\*\s*(?=,|\))/g, "$1")
+    .replace(/([,(])\s*\/\s*(?=,|\))/g, "$1")
+    .replace(/,\s*,+/g, ", ").replace(/\(\s*,/g, "(").replace(/,\s*\)/g, ")")
+    .replace(/=true(?=[,)\s]|$)/g, "=True").replace(/=false(?=[,)\s]|$)/g, "=False").replace(/=null(?=[,)\s]|$)/g, "=None")
+}
+function hasBrokenBlockIndent(code: string): boolean {
+  const lines = code.split(/\r?\n/)
+  for (let i = 0; i < lines.length; i++) {
+    const cur = lines[i]!, trimmed = cur.trimEnd()
+    if (!trimmed || trimmed.trimStart().startsWith("#") || !trimmed.endsWith(":") || /["']\s*:\s*$/.test(trimmed)) continue
+    const curIndent = cur.length - cur.trimStart().length
+    for (let j = i + 1; j < lines.length; j++) {
+      const nxt = lines[j]!
+      if (!nxt.trim() || nxt.trimStart().startsWith("#")) continue
+      if (nxt.length - nxt.trimStart().length <= curIndent) return true
+      break
+    }
+  }
+  return false
+}
+function prepareExampleBlock(rawExample: string | undefined, isSdk: boolean, sdkFnName: string): { lines: string[]; resultVar: string; usesSp: boolean } | null {
+  const raw = (rawExample ?? "").trim()
+  if (!raw || hasBrokenBlockIndent(raw)) return null
+  const filtered = raw.split(/\r?\n/).filter((ln) => {
+    const t = ln.trim()
+    return !!t && !/^import\s+statspai\s+as\s+sp\b/.test(t) && !/^from\s+killstata_econometrics_engine\./.test(t) && !/^df\s*=\s*sp\.datasets\.[A-Za-z0-9_]+\([^)]*\)\s*$/.test(t)
+  })
+  if (!filtered.length || (isSdk && !filtered.some((ln) => ln.includes(`${sdkFnName}(`)))) return null
+  let resultVar = "res", hasTopStmt = false
+  for (const ln of filtered) {
+    const assign = /^([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)/.exec(ln)
+    if (assign) { resultVar = assign[1]!; hasTopStmt = true }
+    else if (/^(?:import|from|for|if|while|def|class|with|try|return|raise|assert|del)\b/.test(ln)) hasTopStmt = true
+  }
+  if (!hasTopStmt) { filtered[0] = `res = ${filtered[0]}`; resultVar = "res" }
+  return { lines: filtered, resultVar, usesSp: /\bsp\./.test(filtered.join("\n")) }
+}
+/** 生成最小可运行实证脚本骨架，优先复用有效 method.example 并确保 100% 合法 Python 语法。 */
 export function buildMethodRunnableSnippet(
   method: Pick<UnifiedMethodEntry, "fn" | "label" | "signature" | "preferredImpl" | "example">,
 ): string {
   const impl = (method.preferredImpl || `statspai.${method.fn}`).trim()
-  const sig = (method.signature || `${method.fn}(df, ...)`).trim()
+  const sig = sanitizePythonCallExpr((method.signature || `${method.fn}(df, ...)`).trim())
   const isDid2s = method.fn === "did2s" || impl.startsWith("pyfixest.")
   const isSdk = !isDid2s && impl.startsWith("killstata_econometrics_engine.")
   const labelSafe = (method.label || method.fn).replace(/[\\"\r\n]/g, " ").slice(0, 48)
   const sdkFnName = isSdk ? (impl.split(".").pop() || method.fn) : ""
   const importLine = isSdk
-    ? (() => {
-        const parts = impl.split(".")
-        const fnName = parts.pop() || method.fn
-        const modPath = parts.join(".")
-        return `from ${modPath} import ${fnName}`
-      })()
-    : isDid2s
-      ? "import pyfixest as pf"
-      : "import statspai as sp"
-  const callExpr = isSdk
-    ? (sig.startsWith(`${sdkFnName}(`) ? sig : `${sdkFnName}(df, ...)`)
-    : isDid2s
-      ? (sig.startsWith("pf.") ? sig : `pf.${sig}`)
-      : sig.startsWith("sp.")
-        ? sig
-        : `sp.${sig}`
+    ? `from ${impl.split(".").slice(0, -1).join(".")} import ${sdkFnName}`
+    : isDid2s ? "import pyfixest as pf" : "import statspai as sp"
+  const exBlock = prepareExampleBlock(method.example, isSdk, sdkFnName)
+  const extraSpImport = exBlock?.usesSp && !importLine.includes("statspai") ? ["import statspai as sp"] : []
+  const callLines = exBlock ? exBlock.lines : [`res = ${isSdk ? (sig.startsWith(`${sdkFnName}(`) ? sig : `${sdkFnName}(df, ...)`) : isDid2s ? (sig.startsWith("pf.") ? sig : `pf.${sig}`) : (sig.startsWith("sp.") ? sig : `sp.${sig}`)}`]
+  const resVar = exBlock?.resultVar ?? "res"
   const postLine = method.fn === "callaway_santanna"
-    ? "ag = sp.aggte(res, type=\"simple\")\nsave_result(ag, \"main_result.json\", data=df, label=\"交错 DID 总体 ATT\")"
-    : `save_result(res, "main_result.json", data=df, label=${JSON.stringify(labelSafe)})`
+    ? `ag = sp.aggte(${resVar}, type="simple")\nsave_result(ag, "main_result.json", data=df, label="交错 DID 总体 ATT")`
+    : `save_result(${resVar}, "main_result.json", data=df, label=${JSON.stringify(labelSafe)})`
   return [
-    "from killstata_econometrics_engine.tables import read_table",
-    "from killstata_econometrics_engine.ledger import SampleFlow",
-    "from killstata_econometrics_engine.save_result import save_result",
-    importLine,
-    "",
+    "from killstata_econometrics_engine.research import read_table, SampleFlow, save_result",
+    importLine, ...extraSpImport, "",
     "df = read_table(\"数据文件名\")  # 已确认读法的输入文件",
     "flow = SampleFlow(df, \"原始输入样本\")",
     "df = df.sort_values([\"实体列\", \"年份列\"], kind=\"mergesort\").reset_index(drop=True)  # 面板/随机方法先确定性排序",
     "flow.save(\"sample_flow.json\")",
-    `res = ${callExpr}`,
-    postLine,
+    ...callLines, postLine,
   ].join("\n")
 }
 

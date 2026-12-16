@@ -1,6 +1,8 @@
 import { AlertTriangle, Check, ChevronDown, Globe, Lock, Package, ShieldAlert, ShieldCheck, X } from "lucide-react"
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { LazyBoundary, retryableLazy } from "./ErrorBoundary"
 import type { Interaction, PendingValidator } from "../../../../packages/contract/src"
+import { isImeComposing } from "../focus"
 import { tidyPaths } from "../hygiene"
 import { getCachedWorkspaceColumns } from "../data-profile"
 import { studioApi } from "../lib/studio-api"
@@ -8,7 +10,7 @@ import { answer, cancelInteraction, useStore } from "../store"
 import { ThreadModelSwitcher } from "./ModelChip"
 import { visiblePendingValidators } from "./WorkflowHealth"
 
-const CausalDagDrawer = lazy(() => import("./CausalDagDrawer").then((m) => ({ default: m.CausalDagDrawer })))
+const CausalDagDrawer = retryableLazy(() => import("./CausalDagDrawer").then((m) => ({ default: m.CausalDagDrawer })))
 
 const btn = "rounded-xl px-3.5 py-1.5 text-[13px] font-medium transition-all duration-100 ease-out active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 motion-reduce:active:scale-100"
 const primary = `${btn} bg-accent text-accent-ink hover:opacity-90`
@@ -225,9 +227,9 @@ function SpecCardView({ card, onApplyDagAdjustment }: { card: { title: string; r
           const controls = (parseListItems(byLabel.get("控制变量") ?? "") ?? []).filter((v) => v !== "（无）" && v !== "无" && v !== treatment && v !== outcome)
           return treatment && outcome && treatment !== outcome ? (
             <div className="border-t border-line bg-card/60 px-3 py-2">
-              <Suspense fallback={null}>
+              <LazyBoundary label="因果图" compact fallback={null}>
                 <CausalDagDrawer treatment={treatment} outcome={outcome} initialVariables={controls} availableColumns={availableColumns} initialControls={controls} defaultOpen={false} onAnalyze={(payload) => studioApi.analyzeCausalDag(wsId, payload)} onApplyToSpec={onApplyDagAdjustment} />
-              </Suspense>
+              </LazyBoundary>
             </div>
           ) : null
         })() : null}
@@ -476,7 +478,7 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
   useEffect(() => {
     if (!keyboard || !activeQ) return
     const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.defaultPrevented || isImeComposing(e) || e.metaKey || e.ctrlKey || e.altKey) return
       const el = e.target as HTMLElement | null
       const tag = typeof el?.tagName === "string" ? el.tagName.toUpperCase() : ""
       const inputType = tag === "INPUT" ? ((el as HTMLInputElement).type || "").toLowerCase() : ""
@@ -699,7 +701,7 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
                         setValues((prev) => ({ ...prev, [activeQ.id]: e.target.value }))
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                        if (e.key === "Enter" && !isImeComposing(e)) {
                           e.preventDefault()
                           if (ready) void submit()
                           else if (values[activeQ.id]?.trim()) {

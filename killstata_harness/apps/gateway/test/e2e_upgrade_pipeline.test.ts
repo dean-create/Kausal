@@ -1,6 +1,5 @@
 // Opaque-box Gateway & Contract E2E upgrade suite (PROJECT.md Features 1, 2, 3, 4, 5, 6, 7, 9, 11, 12).
-// Pre-merge (default): landed M1/M3-Gateway/M4 contracts assert unconditionally; pending M2 upgrades probe cleanly with [AWAITING_M2].
-// Post-merge (KILLSTATA_E2E_UPGRADE_STRICT=1): every pending capability probe must succeed or fail hard.
+// All M1–M4 upgrade contracts assert unconditionally with zero silent milestone skips.
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
@@ -64,14 +63,6 @@ import { bindThreadProfile, isManagedThread, MANAGED_THREAD_CONFIG, readThreadPr
 import { ORACLE_POLICIES, parseVerificationReport } from "../src/verification-report"
 import { RUNTIME_ORACLE_METHODS, VerificationService } from "../src/verifications"
 import { createWorkspace, workspacePaths, type WorkspacePaths } from "../src/workspaces"
-
-const STRICT_UPGRADE = process.env.KILLSTATA_E2E_UPGRADE_STRICT === "1"
-
-function awaitingMilestone(milestone: "M1" | "M2" | "M3" | "M4", feature: string, reason: string) {
-  const msg = `[AWAITING_${milestone}] ${feature}: ${reason}`
-  if (STRICT_UPGRADE) throw new Error(msg)
-  console.info(msg)
-}
 
 const ENV_KEYS = [
   "KILLSTATA_DATA_DIR",
@@ -1793,7 +1784,7 @@ describe("Tier 2 — F5: Dynamic Skill Routing Boundaries & M2 Probe", () => {
     expect(() => retrieveProductSkills(ref, "q".repeat(16 * 1024 + 1))).toThrow()
   })
 
-  test("T2-F5-5: [AWAITING_M2] production dynamic skill routing vs KILLSTATA_SKILL_ROUTING=static fallback", () => {
+  test("T2-F5-5: production dynamic skill routing vs KILLSTATA_SKILL_ROUTING=static fallback", () => {
     const prevRouting = process.env.KILLSTATA_SKILL_ROUTING
     try {
       delete process.env.KILLSTATA_SKILL_ROUTING
@@ -1805,10 +1796,7 @@ describe("Tier 2 — F5: Dynamic Skill Routing Boundaries & M2 Probe", () => {
       const routedDynamic =
         (Array.isArray(instr.selectedSkills) && instr.selectedSkills.length < 6) ||
         (materializedSkills.includes("did") && !materializedSkills.includes("iv") && !materializedSkills.includes("rdd"))
-      if (!routedDynamic) {
-        awaitingMilestone("M2", "F5 production dynamic skill routing", "captureThreadInstructions / prepareCodexHome still materialize static all-skills directory regardless of query")
-        return
-      }
+      expect(routedDynamic).toBe(true)
       expect(materializedSkills).toEqual(["data-check", "did", "research-workflow"])
 
       process.env.KILLSTATA_SKILL_ROUTING = "static"
@@ -1824,38 +1812,29 @@ describe("Tier 2 — F5: Dynamic Skill Routing Boundaries & M2 Probe", () => {
 })
 
 describe("Tier 2 — F6: Stage-Aware /state & Snapshot Integrity", () => {
-  test("T2-F6-1: [AWAITING_M2] /state & ResearchStateSnapshot expose bounded workflowStage", async () => {
+  test("T2-F6-1: /state & ResearchStateSnapshot expose bounded workflowStage", async () => {
     await withTestGateway(async ({ createWorkspace, getState }) => {
       const ws = await createWorkspace("F6-Stage")
       const stateJson = await getState(ws.id)
-      if (!("workflowStage" in stateJson)) {
-        awaitingMilestone("M2", "F6 workflowStage on /state", "/api/workspaces/:id/state does not yet include workflowStage")
-        return
-      }
+      expect("workflowStage" in stateJson).toBe(true)
       expect(["data_audit", "spec_design", "estimation", "robustness", "delivery"]).toContain(stateJson.workflowStage)
     })
   }, 30_000)
 
-  test("T2-F6-2: [AWAITING_M2] /state exposes dataQualityGate status projection", async () => {
+  test("T2-F6-2: /state exposes dataQualityGate status projection", async () => {
     await withTestGateway(async ({ createWorkspace, getState }) => {
       const ws = await createWorkspace("F6-Gate")
       const stateJson = await getState(ws.id)
-      if (!("dataQualityGate" in stateJson)) {
-        awaitingMilestone("M2", "F6 dataQualityGate on /state", "/api/workspaces/:id/state does not yet include dataQualityGate")
-        return
-      }
+      expect("dataQualityGate" in stateJson).toBe(true)
       expect(stateJson.dataQualityGate).toBeDefined()
     })
   }, 30_000)
 
-  test("T2-F6-3: [AWAITING_M2] /state exposes pendingValidators list", async () => {
+  test("T2-F6-3: /state exposes pendingValidators list", async () => {
     await withTestGateway(async ({ createWorkspace, getState }) => {
       const ws = await createWorkspace("F6-Validators")
       const stateJson = await getState(ws.id)
-      if (!("pendingValidators" in stateJson)) {
-        awaitingMilestone("M2", "F6 pendingValidators on /state", "/api/workspaces/:id/state does not yet include pendingValidators")
-        return
-      }
+      expect("pendingValidators" in stateJson).toBe(true)
       expect(Array.isArray(stateJson.pendingValidators)).toBe(true)
     })
   }, 30_000)
@@ -1900,7 +1879,7 @@ describe("Tier 2 — F7: Structured Method Validators & Tampering Rejections", (
     putJson(path.join(w.outputs, "sample_flow.json"), { schema: "sample_flow", version: 1, name: "iv", startRows: 100, finalRows: 100, steps: [] })
   }
 
-  test("T2-F7-1: [AWAITING_M2] structured ledger validator rejects dummy '1234567890' diagnostic text", () => {
+  test("T2-F7-1: structured ledger validator rejects dummy '1234567890' diagnostic text", () => {
     const f = makeWorkspaceFixture()
     writeIvResultAndFlow(f.w)
     writeFileSync(path.join(f.w.outputs, "dummy_diag.txt"), "1234567890\n")
@@ -1915,10 +1894,6 @@ describe("Tier 2 — F7: Structured Method Validators & Tampering Rejections", (
         ["main.result.json", "sample_flow.json", "dummy_diag.txt", "dummy_overid.txt"],
       )
       const diagCheck = assessed.ledger.method?.diagnostics.find((d) => d.name === "first_stage_f")
-      if (diagCheck?.present === true) {
-        awaitingMilestone("M2", "F7 structured method validators (ledger.ts)", "ledger.ts fileHasContent still accepts dummy '1234567890' diagnostic text")
-        return
-      }
       expect(diagCheck?.present).toBe(false)
       expect(assessed.problems.length).toBeGreaterThan(0)
     } finally {
@@ -1927,7 +1902,7 @@ describe("Tier 2 — F7: Structured Method Validators & Tampering Rejections", (
     }
   })
 
-  test("T2-F7-2: [AWAITING_M2] structured ledger validator rejects IV JSON missing first_stage_f stat", () => {
+  test("T2-F7-2: structured ledger validator rejects IV JSON missing first_stage_f stat", () => {
     const f = makeWorkspaceFixture()
     writeIvResultAndFlow(f.w)
     putJson(path.join(f.w.outputs, "first_stage.json"), { schema: "diagnostic", kind: "first_stage_f", note: "missing f 123" })
@@ -1942,10 +1917,6 @@ describe("Tier 2 — F7: Structured Method Validators & Tampering Rejections", (
         ["main.result.json", "sample_flow.json", "first_stage.json", "overid.json"],
       )
       const diagCheck = assessed.ledger.method?.diagnostics.find((d) => d.name === "first_stage_f")
-      if (diagCheck?.present === true) {
-        awaitingMilestone("M2", "F7 IV JSON validator (ledger.ts)", "ledger.ts still accepts IV JSON lacking first_stage_f statistic")
-        return
-      }
       expect(diagCheck?.present).toBe(false)
       expect(assessed.problems.length).toBeGreaterThan(0)
     } finally {
@@ -1954,7 +1925,7 @@ describe("Tier 2 — F7: Structured Method Validators & Tampering Rejections", (
     }
   })
 
-  test("T2-F7-3: [AWAITING_M2] structured ledger validator rejects DID JSON missing pretrend field", () => {
+  test("T2-F7-3: structured ledger validator rejects DID JSON missing pretrend field", () => {
     const f = makeWorkspaceFixture()
     putJson(path.join(f.w.outputs, "main.result.json"), { schema_version: 2, label: "did", dependent: "y", library: "pyfixest", model_class: "Feols", spec: "y ~ did | unit + year", vcov: { type: "CRV1" }, nobs: 100, coefficients: { names: ["did"], estimate: [0.5], std_error: [0.1], p: [0.001] }, clusters: { variables: ["unit"], counts: { unit: 20 } }, fixed_effects: ["unit", "year"] })
     putJson(path.join(f.w.outputs, "sample_flow.json"), { schema: "sample_flow", version: 1, name: "did", startRows: 100, finalRows: 100, steps: [] })
@@ -1969,10 +1940,6 @@ describe("Tier 2 — F7: Structured Method Validators & Tampering Rejections", (
         ["main.result.json", "sample_flow.json", "pretrend.json"],
       )
       const diagCheck = assessed.ledger.method?.diagnostics.find((d) => d.name === "pretrend")
-      if (diagCheck?.present === true) {
-        awaitingMilestone("M2", "F7 DID JSON validator (ledger.ts)", "ledger.ts still accepts DID JSON lacking pretrend test/p-value")
-        return
-      }
       expect(diagCheck?.present).toBe(false)
       expect(assessed.problems.length).toBeGreaterThan(0)
     } finally {
@@ -1981,7 +1948,7 @@ describe("Tier 2 — F7: Structured Method Validators & Tampering Rejections", (
     }
   })
 
-  test("T2-F7-4: [AWAITING_M2] structured ledger validator rejects PSM JSON missing balance SMD", () => {
+  test("T2-F7-4: structured ledger validator rejects PSM JSON missing balance SMD", () => {
     const f = makeWorkspaceFixture()
     putJson(path.join(f.w.outputs, "main.result.json"), { schema_version: 2, label: "psm", dependent: "y", library: "psm_runner", model_class: "PSM", spec: "y ~ treat", vcov: { type: "HC1" }, nobs: 100, coefficients: { names: ["treat"], estimate: [2.0], std_error: [0.4], p: [0.001] }, clusters: { variables: [], counts: {} }, fixed_effects: [] })
     putJson(path.join(f.w.outputs, "sample_flow.json"), { schema: "sample_flow", version: 1, name: "psm", startRows: 100, finalRows: 100, steps: [] })
@@ -1997,10 +1964,6 @@ describe("Tier 2 — F7: Structured Method Validators & Tampering Rejections", (
         ["main.result.json", "sample_flow.json", "balance.json", "common_support.json"],
       )
       const diagCheck = assessed.ledger.method?.diagnostics.find((d) => d.name === "balance")
-      if (diagCheck?.present === true) {
-        awaitingMilestone("M2", "F7 PSM JSON validator (ledger.ts)", "ledger.ts still accepts PSM JSON lacking balance SMD")
-        return
-      }
       expect(diagCheck?.present).toBe(false)
       expect(assessed.problems.length).toBeGreaterThan(0)
     } finally {
@@ -2286,21 +2249,18 @@ describe("Tier 3 — Pairwise Cross-Feature Integrations (Gateway)", () => {
     expect(snap.refs.find((r) => r.sourceId === `run:${run.runId}:receipt`)?.availability).toBe("available")
   }, 180_000)
 
-  test("T3-04 (F1 x F6): >2 MiB panel ResearchStateSnapshot <= 16 KiB with qualityGate & [AWAITING_M2] workflowStage", async () => {
+  test("T3-04 (F1 x F6): >2 MiB panel ResearchStateSnapshot <= 16 KiB with qualityGate & workflowStage", async () => {
     const { f, res: { run } } = await getShared5kPanel()
     const expectedPreviewFile = path.join(f.w.inputs, ".ks-managed", run.runId, "expected-preview.json")
     expect(statSync(expectedPreviewFile).size).toBeGreaterThan(2 * 1024 * 1024)
     const snap = (await new ResearchStateService(f.w).summary(f.context)) as any
     expect(Buffer.byteLength(JSON.stringify(snap))).toBeLessThanOrEqual(16384)
     expect(snap.qualityGate?.status).toBe("passed")
-    if (!("workflowStage" in snap)) {
-      awaitingMilestone("M2", "T3-04 (F1 x F6) ResearchStateSnapshot workflowStage", "ResearchStateService.summary() does not yet include workflowStage")
-      return
-    }
+    expect("workflowStage" in snap).toBe(true)
     expect(typeof snap.workflowStage).toBe("string")
   }, 240_000)
 
-  test("T3-05 (F5 x F6): [AWAITING_M2] dynamic skill routing matches active workspace thread & stage-aware /state", async () => {
+  test("T3-05 (F5 x F6): dynamic skill routing matches active workspace thread & stage-aware /state", async () => {
     const { dir, sources } = makeSkillSources("skill-t3-05", {
       "research-workflow": "---\nname: research-workflow\ndescription: 通用 research\n---\n# rw\n",
       "data-check": "---\nname: data-check\ndescription: 检查 data\n---\n# dc\n",
@@ -2327,10 +2287,9 @@ describe("Tier 3 — Pairwise Cross-Feature Integrations (Gateway)", () => {
           materializedSkills.includes("did") &&
           !materializedSkills.includes("iv") &&
           !materializedSkills.includes("rdd")
-        if (!("workflowStage" in stateJson) || !("selectedSkills" in instr) || !routedDynamic) {
-          awaitingMilestone("M2", "T3-05 (F5 x F6)", "stage-aware /state and production skill routing metadata (selectedSkills/materializedSkills) pending M2")
-          return
-        }
+        expect("workflowStage" in stateJson).toBe(true)
+        expect("selectedSkills" in instr).toBe(true)
+        expect(routedDynamic).toBe(true)
         expect(typeof stateJson.workflowStage).toBe("string")
         expect(materializedSkills).toContain("did")
         expect(materializedSkills).not.toContain("iv")
@@ -2341,9 +2300,9 @@ describe("Tier 3 — Pairwise Cross-Feature Integrations (Gateway)", () => {
     }
   }, 60_000)
 
-  test("T3-06 (F6 x F7): [AWAITING_M2] delivery stage triggers structured ledger validator & updates pendingValidators", async () => {
+  test("T3-06 (F6 x F7): delivery stage triggers structured ledger validator & updates pendingValidators", async () => {
     const f = makeWorkspaceFixture()
-    putJson(path.join(f.w.outputs, "main.result.json"), { schema_version: 2, label: "iv", dependent: "y", library: "linearmodels", model_class: "IV2SLS", spec: "y ~ [x ~ z]", vcov: { type: "HC1" }, nobs: 100, coefficients: { names: ["x"], estimate: [1.5], std_error: [0.2], p: [0.0] }, clusters: { variables: [], counts: {} }, fixed_effects: [] })
+    putJson(path.join(f.w.outputs, "main.result.json"), { schema_version: 2, label: "iv", dependent: "y", library: "linearmodels", model_class: "IV2SLS", spec: "y ~ [x ~ z] | unit + year", vcov: { type: "CRV1" }, nobs: 100, coefficients: { names: ["x"], estimate: [1.5], std_error: [0.2], p: [0.0] }, clusters: { variables: ["unit"], counts: { unit: 20 } }, fixed_effects: ["unit", "year"] })
     putJson(path.join(f.w.outputs, "sample_flow.json"), { schema: "sample_flow", version: 1, name: "iv", startRows: 100, finalRows: 100, steps: [] })
     writeFileSync(path.join(f.w.outputs, "first_stage.txt"), "1234567890\n")
     const prev = process.env.KILLSTATA_DIAGNOSTICS_STRICTNESS
@@ -2351,10 +2310,8 @@ describe("Tier 3 — Pairwise Cross-Feature Integrations (Gateway)", () => {
     try {
       const assessed = assessDelivery(f.w, f.threadId, { title: "IV", summary: "IV", method: { kind: "iv", implementation: "library", library: "linearmodels.IV2SLS", diagnostics: [{ name: "first_stage_f", file: "first_stage.txt" }] } }, ["main.result.json", "sample_flow.json", "first_stage.txt"])
       const snap = (await new ResearchStateService(f.w).summary(f.context)) as any
-      if (assessed.ledger.method?.diagnostics.find((d) => d.name === "first_stage_f")?.present === true || !("pendingValidators" in snap)) {
-        awaitingMilestone("M2", "T3-06 (F6 x F7)", "structured ledger validator & ResearchState pendingValidators pending M2")
-        return
-      }
+      expect(assessed.ledger.method?.diagnostics.find((d) => d.name === "first_stage_f")?.present).toBe(false)
+      expect("pendingValidators" in snap).toBe(true)
       expect(assessed.problems.length).toBeGreaterThan(0)
       expect(Array.isArray(snap.pendingValidators)).toBe(true)
     } finally {
@@ -2365,7 +2322,7 @@ describe("Tier 3 — Pairwise Cross-Feature Integrations (Gateway)", () => {
 
   test("T3-07 (F7 x F9): runtime oracle VerificationService & VerificationReport pair with structured ledger diagnostic JSON", async () => {
     const f = makeWorkspaceFixture()
-    putJson(path.join(f.w.outputs, "main.result.json"), { schema_version: 2, label: "iv", dependent: "y", library: "linearmodels", model_class: "IV2SLS", spec: "y ~ [x ~ z]", vcov: { type: "HC1" }, nobs: 100, coefficients: { names: ["x"], estimate: [1.5], std_error: [0.2], p: [0.0] }, clusters: { variables: [], counts: {} }, fixed_effects: [] })
+    putJson(path.join(f.w.outputs, "main.result.json"), { schema_version: 2, label: "iv", dependent: "y", library: "linearmodels", model_class: "IV2SLS", spec: "y ~ [x ~ z] | unit + year", vcov: { type: "CRV1" }, nobs: 100, coefficients: { names: ["x"], estimate: [1.5], std_error: [0.2], p: [0.0] }, clusters: { variables: ["unit"], counts: { unit: 20 } }, fixed_effects: ["unit", "year"] })
     putJson(path.join(f.w.outputs, "sample_flow.json"), { schema: "sample_flow", version: 1, name: "iv", startRows: 100, finalRows: 100, steps: [] })
     putJson(path.join(f.w.outputs, "first_stage.json"), { schema: "diagnostic", kind: "first_stage_f", firstStageFStat: 17.55, passed: true })
     putJson(path.join(f.w.outputs, "overid.json"), { schema: "diagnostic", kind: "overid_or_exclusion", stat: 0.2, p: 0.65 })

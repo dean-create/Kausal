@@ -515,7 +515,7 @@ export function ModelsTab({ view, notice, onUpdate }: {
                     <input
                       type="search"
                       aria-label="搜索厂商"
-                      placeholder={tr(lang, "搜索厂商（如 DeepSeek、百炼、豆包）…", "Search providers…")}
+                      placeholder={tr(lang, "搜索厂商…", "Search providers…")}
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       className="w-full rounded-lg border border-line bg-card py-1.5 pr-3 pl-8 text-xs text-ink outline-none focus:border-accent placeholder:text-mute"

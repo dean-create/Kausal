@@ -710,9 +710,14 @@ def winsorize(
             return s.clip(lower=lo, upper=hi).astype("float64")
 
         for col, target in zip(col_list, targets):
-            vals = pd.to_numeric(out[col], errors="coerce").astype("float64")
+            vals = pd.Series(
+                pd.to_numeric(out[col], errors="coerce").to_numpy(dtype="float64", na_value=float("nan")),
+                index=out.index,
+                dtype="float64",
+            )
             if by_cols:
-                out[target] = vals.groupby([out[c] for c in by_cols], sort=False, dropna=False).transform(_clip_group)
+                grp_keys = [pd.factorize(out[c], sort=False, use_na_sentinel=True)[0] for c in by_cols]
+                out[target] = vals.groupby(grp_keys, sort=False).transform(_clip_group)
             else:
                 out[target] = _clip_group(vals)
 

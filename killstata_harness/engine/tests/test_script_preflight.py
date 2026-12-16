@@ -218,6 +218,123 @@ class TestScriptPreflight(unittest.TestCase):
             self.assertEqual(mc["convergedRate"], 1.0)
             self.assertAlmostEqual(mc["meanEstimate"], 2.0, delta=0.1)
 
+    def test_preflight_syncs_readonly_ks_meta_on_confirmed_xlsx(self) -> None:
+        import json
+        import os
+        import stat
+        import pandas as pd
+        from killstata_econometrics_engine.credibility_permute import _sync_temp_read_meta
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            inputs = root / "inputs"
+            outputs = root / "outputs"
+            meta_dir = inputs / ".ks-meta"
+            meta_dir.mkdir(parents=True)
+            outputs.mkdir()
+
+            xlsx_path = inputs / "panel.xlsx"
+            df_full = pd.DataFrame({
+                "id": [i % 20 for i in range(200)],
+                "year": [2010 + (i // 20) for i in range(200)],
+                "y": [1.0 + 0.5 * i for i in range(200)],
+                "x": [float(i % 7) for i in range(200)],
+            })
+            df_full.to_excel(xlsx_path, index=False, sheet_name="Data")
+            full_bytes = xlsx_path.read_bytes()
+            full_sha = hashlib.sha256(full_bytes).hexdigest()
+
+            meta_path = meta_dir / "panel.xlsx.read.json"
+            meta_path.write_text(
+                json.dumps({
+                    "sheet": "Data",
+                    "headerRows": 1,
+                    "nameRow": 1,
+                    "namesMode": "row",
+                    "footerRows": 0,
+                    "sha256": full_sha,
+                    "size": len(full_bytes),
+                }),
+                encoding="utf-8",
+            )
+            # 真实工作区中 inputs/.ks-meta/*.read.json 为 0o444 只读权限
+            os.chmod(xlsx_path, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+            os.chmod(meta_path, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+
+            try:
+                script = outputs / "use_confirmed_xlsx.py"
+                script.write_text(
+                    "import json\n"
+                    "from pathlib import Path\n"
+                    "from killstata_econometrics_engine.tables import read_table\n"
+                    "df = read_table('../inputs/panel.xlsx', cache=False, verbose=False)\n"
+                    "assert len(df) <= 50, len(df)\n"
+                    "Path('result.json').write_text(json.dumps({'nobs': len(df), 'coefficients': {'names': ['x'], 'estimate': [1.0]}}))\n",
+                    encoding="utf-8",
+                )
+                res = preflight_script(script, outputs, inputs, sample_rows=50)
+                self.assertTrue(res["ok"], res)
+                self.assertIsNone(res["runtimeError"])
+                self.assertIn("result.json", res["savedResults"])
+
+                # 直接验证 _sync_temp_read_meta 能覆写 0o444 副本元数据（不静默吞 PermissionError）
+                tmp_copy = root / "tmp_copy"
+                (tmp_copy / ".ks-meta").mkdir(parents=True)
+                target_csv = tmp_copy / "t.csv"
+                target_csv.write_text("a,b\n1,2\n", encoding="utf-8")
+                ro_meta = tmp_copy / ".ks-meta" / "t.csv.read.json"
+                ro_meta.write_text(json.dumps({"sha256": "0" * 64, "size": 999}), encoding="utf-8")
+                os.chmod(ro_meta, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+                _sync_temp_read_meta(target_csv)
+                updated = json.loads(ro_meta.read_text(encoding="utf-8"))
+                self.assertEqual(updated["sha256"], hashlib.sha256(target_csv.read_bytes()).hexdigest())
+                self.assertEqual(updated["size"], target_csv.stat().st_size)
+
+                # [P1-1] 符号链接与子目录 .ks-meta 绝不穿透修改原始 0o444 只读文件
+                if os.name != "nt":
+                    from killstata_econometrics_engine.credibility_permute import _copy_inputs_and_code, _permute_input_inplace
+
+                    sub_inputs = root / "sub_inputs"
+                    (sub_inputs / "sub" / ".ks-meta").mkdir(parents=True)
+                    sub_csv = sub_inputs / "sub" / "panel.csv"
+                    sub_csv.write_text("id,y\n1,10\n2,20\n3,30\n", encoding="utf-8")
+                    sub_meta = sub_inputs / "sub" / ".ks-meta" / "panel.csv.read.json"
+                    orig_meta_text = json.dumps({"sha256": hashlib.sha256(sub_csv.read_bytes()).hexdigest(), "size": sub_csv.stat().st_size})
+                    sub_meta.write_text(orig_meta_text, encoding="utf-8")
+                    os.chmod(sub_meta, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+
+                    out_src = root / "sub_outputs"
+                    out_src.mkdir()
+                    ep = out_src / "run.py"
+                    ep.write_text("print('ok')\n", encoding="utf-8")
+                    tmp_run = root / "tmp_run"
+                    tmp_run.mkdir()
+                    try:
+                        temp_in, _, _ = _copy_inputs_and_code(
+                            inputs_dir=sub_inputs, entrypoint_path=ep, support_paths=[],
+                            outputs_root_src=out_src, temp_root=tmp_run, resample_rel=Path("sub/panel.csv"),
+                        )
+                        copied_meta = temp_in / "sub" / ".ks-meta" / "panel.csv.read.json"
+                        self.assertFalse(copied_meta.is_symlink())
+                        _permute_input_inplace(temp_in / "sub" / "panel.csv", seed=42)
+                        self.assertEqual(stat.S_IMODE(sub_meta.stat().st_mode), 0o444)
+                        self.assertEqual(sub_meta.read_text(encoding="utf-8"), orig_meta_text)
+
+                        # 直接指向 0o444 原文件的 symlink 同样被 _sync_temp_read_meta 拒写
+                        sym_dir = root / "sym_case"
+                        (sym_dir / ".ks-meta").mkdir(parents=True)
+                        sym_csv = sym_dir / "panel.csv"
+                        sym_csv.write_text("id,y\n9,99\n", encoding="utf-8")
+                        os.symlink(sub_meta, sym_dir / ".ks-meta" / "panel.csv.read.json")
+                        _sync_temp_read_meta(sym_csv)
+                        self.assertEqual(stat.S_IMODE(sub_meta.stat().st_mode), 0o444)
+                        self.assertEqual(sub_meta.read_text(encoding="utf-8"), orig_meta_text)
+                    finally:
+                        os.chmod(sub_meta, 0o600)
+            finally:
+                os.chmod(xlsx_path, 0o600)
+                os.chmod(meta_path, 0o600)
+
 
 if __name__ == "__main__":
     unittest.main()

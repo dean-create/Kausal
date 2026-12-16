@@ -267,8 +267,9 @@ export async function generateThreadTitle(opts: GenerateTitleOptions): Promise<s
       headers,
       body: JSON.stringify(body),
       signal: controller.signal,
+      redirect: "manual",
     })
-    if (!res.ok) {
+    if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400) || !res.ok) {
       await res.body?.cancel().catch(() => {})
       return null
     }

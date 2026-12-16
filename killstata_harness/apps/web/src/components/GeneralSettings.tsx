@@ -2,6 +2,7 @@ import { ArrowLeft, Check, ChevronDown, ChevronRight, Globe, Keyboard, Minus, Mo
 import { useEffect, useState } from "react"
 import type { DefaultApprovalPolicy } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
+import { isImeComposing } from "../focus"
 import { requestDesktopNotifyPermission } from "../lib/turn-notify"
 import {
   DEFAULT_SHORTCUTS,
@@ -347,6 +348,17 @@ export function GeneralSettings() {
   const [approvalSaving, setApprovalSaving] = useState(false)
   const [approvalError, setApprovalError] = useState("")
   const [notifyNotice, setNotifyNotice] = useState("")
+  const [fontDraft, setFontDraft] = useState(String(fontSize))
+
+  useEffect(() => { setFontDraft(String(fontSize)) }, [fontSize])
+  const commitFontDraft = (raw: string) => {
+    const trimmed = raw.trim()
+    const parsed = Number(trimmed)
+    if (!trimmed || !Number.isFinite(parsed)) { setFontDraft(String(fontSize)); return }
+    const clamped = Math.min(FONT_MAX, Math.max(FONT_MIN, Math.round(parsed)))
+    setPrefs({ fontSize: clamped })
+    setFontDraft(String(clamped))
+  }
 
   useEffect(() => {
     if (readOnly) return
@@ -450,8 +462,20 @@ export function GeneralSettings() {
               max={FONT_MAX}
               step={1}
               aria-describedby="font-size-desc"
-              value={fontSize}
-              onChange={(e) => { if (e.target.value !== "") setPrefs({ fontSize: Number(e.target.value) }) }}
+              value={fontDraft}
+              onChange={(e) => {
+                const v = e.target.value
+                setFontDraft(v)
+                const n = Number(v)
+                if (v.trim() !== "" && Number.isInteger(n) && n >= FONT_MIN && n <= FONT_MAX) setPrefs({ fontSize: n })
+              }}
+              onBlur={(e) => commitFontDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !isImeComposing(e)) {
+                  commitFontDraft(e.currentTarget.value)
+                  e.currentTarget.blur()
+                }
+              }}
               className="num h-full w-11 border-x border-line/70 bg-transparent text-center text-[13.5px] font-medium text-ink outline-none [appearance:textfield] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
             <button

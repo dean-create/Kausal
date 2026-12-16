@@ -8,6 +8,7 @@ export type McpJsonImportProps = {
   lang: "zh" | "en"
   busy: boolean
   conflict: boolean
+  error?: string
   jsonText: string
   onJsonTextChange: (v: string) => void
   onSubmit: (e: FormEvent) => void
@@ -32,6 +33,9 @@ function McpJsonImportDialog(p: Omit<McpJsonImportProps, "open">) {
             <X size={16} aria-hidden />
           </button>
         </div>
+        {p.error ? (
+          <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger break-words">{p.error}</p>
+        ) : null}
         {p.conflict && (
           <div role="alert" className="flex items-center justify-between gap-2 rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-[12px] text-warn">
             <span>{tr(lang, "内容已被其他窗口更新，请先刷新再保存。", "Updated in another tab. Refresh before saving.")}</span>

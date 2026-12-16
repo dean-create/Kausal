@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { browseLocal, copyIntoInputs, defaultRootsFor, isPathInside, LocalFileError, resolveRevealDirectory, type LocalRoots } from "../src/local-files"
+import { browseLocal, copyIntoInputs, defaultRootsFor, inspectLocalFolderForWorkspace, isPathInside, LocalFileError, resolveRevealDirectory, validateBoundSourceDir, type LocalRoots } from "../src/local-files"
 
 // 选本机目录里的数据文件导入工作区：只读、只能读数据文件、不能进密钥和我们自己的数据目录。
 let home: string, outside: string, inputs: string, roots: LocalRoots
@@ -185,5 +185,25 @@ describe("Windows 敏感路径屏蔽与大小写不敏感校验", () => {
     expect(isPathInside("\\\\Server\\Share2\\sub", "\\\\server\\share", "win32")).toBe(false)
     expect(isPathInside("/Users/Alice/.ssh/id_rsa", "/users/alice/.ssh", "darwin")).toBe(false)
     expect(isPathInside("/Users/alice/.ssh", "/Users/alice/.ssh/", "darwin")).toBe(true)
+  })
+})
+
+describe("inspectLocalFolderForWorkspace / validateBoundSourceDir：拒绝 $HOME、/ 与禁区祖先", () => {
+  test("拒绝绑定 $HOME、文件系统根目录及禁区祖先目录，保留普通子目录可用", () => {
+    const libDir = path.join(home, "Library")
+    const keychains = path.join(libDir, "Keychains")
+    mkdirSync(keychains, { recursive: true })
+    const customRoots: LocalRoots = { home, denied: [...roots.denied, keychains] }
+
+    expect(code(() => inspectLocalFolderForWorkspace(home, customRoots))).toBe(403)
+    expect(validateBoundSourceDir(home, { roots: customRoots })).toBeUndefined()
+    expect(code(() => inspectLocalFolderForWorkspace("/", customRoots))).toBe(403)
+    expect(validateBoundSourceDir("/", { roots: customRoots })).toBeUndefined()
+    expect(code(() => inspectLocalFolderForWorkspace(libDir, customRoots))).toBe(403)
+    expect(validateBoundSourceDir(libDir, { roots: customRoots })).toBeUndefined()
+
+    const safeSub = path.join(home, "data")
+    expect(inspectLocalFolderForWorkspace(safeSub, customRoots).path).toBe(safeSub)
+    expect(validateBoundSourceDir(safeSub, { roots: customRoots })).toBe(safeSub)
   })
 })

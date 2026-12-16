@@ -514,6 +514,21 @@ def _filter_rows_for_indices(rows, col_indices):
     return filtered
 
 
+_TEX_ESCAPES = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
+                "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}", "\n": " ", "\r": " "}
+_TEX_AR_F_ESCAPES = {"∞": r"\ensuremath{\infty}", "∪": r"\ensuremath{\cup}", "∅": r"\ensuremath{\emptyset}"}
+
+
+def _escape_tex(value, *, ar_f=False):
+    escapes = {**_TEX_ESCAPES, **_TEX_AR_F_ESCAPES} if ar_f else _TEX_ESCAPES
+    out = "".join(escapes.get(c, c) for c in value)
+    return out.replace("R²", r"$R^2$").replace("χ²", r"$\chi^2$").replace("χ", r"$\chi$").replace("²", r"$^2$")
+
+
+def _protect_tex_row_start(line):
+    return re.sub(r"^(\s*)\[", r"\1{[}", line, count=1) if line.lstrip().startswith("[") else line
+
+
 def _render_single_grid(models, rows, format, *, ar_f=False, preset="default"):
     if ar_f:
         term_header = "AR-F result"
@@ -555,11 +570,7 @@ def _render_single_grid(models, rows, format, *, ar_f=False, preset="default"):
         lines.insert(1, "| " + " | ".join("---" for _ in headings) + " |")
         return "\n".join(lines) + "\n"
 
-    escapes = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
-               "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}", "\n": " ", "\r": " "}
-    if ar_f:
-        escapes.update({"∞": r"\ensuremath{\infty}", "∪": r"\ensuremath{\cup}", "∅": r"\ensuremath{\emptyset}"})
-    lines = [" & ".join("".join(escapes.get(c, c) for c in v) for v in values) + r" \\" for values, _ in grid]
+    lines = [_protect_tex_row_start(" & ".join(_escape_tex(v, ar_f=ar_f) for v in values) + r" \\") for values, _ in grid]
     if preset == "default":
         return "\\begin{tabular}{l" + "r" * len(models) + "}\n" + "\n".join(lines) + "\n\\end{tabular}\n"
 
@@ -593,8 +604,6 @@ def render_regression_table(table, format):
     model_index = {m["id"]: idx for idx, m in enumerate(table["models"])}
     validated_sections = _validate_sections(sections, set(model_index))
     chunks = []
-    escapes_tex = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
-                   "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}", "\n": " ", "\r": " "}
 
     for sec in validated_sections:
         col_indices = [model_index[mid] for mid in sec["modelIds"]]
@@ -605,8 +614,8 @@ def render_regression_table(table, format):
             sec_title = sec["title"].replace("\\", "\\\\").replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
             chunks.append(f"### {sec_title}\n\n{rendered}")
         elif format == "tex":
-            safe_comment = sec["title"].replace("\r", " ").replace("\n", " ")
-            sec_title_tex = "".join(escapes_tex.get(c, c) for c in sec["title"])
+            safe_comment = sec["title"].replace("\r", " ").replace("\n", " ").replace("²", "^2").replace("χ", "chi")
+            sec_title_tex = _escape_tex(sec["title"], ar_f=ar_f)
             chunks.append(f"% {safe_comment}\n\\subsection*{{{sec_title_tex}}}\n{rendered}")
         else:
             output = io.StringIO(newline="")

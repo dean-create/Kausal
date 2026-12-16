@@ -203,8 +203,10 @@ export function hydrateTurnItemsWithSessionTools(items: any[], buckets: SessionT
   return out
 }
 
+export type TelemetryMetrics = Omit<TurnTelemetry, "turnId" | "phase">
+
 /** 聚合多条回合遥测并保守传递 partial 标记（仅当 source !== "unknown" 且存在部分采样时为 true）。 */
-export function aggregateTurnTelemetry(entries: ReadonlyArray<TurnTelemetry>): TurnTelemetry {
+export function aggregateTurnTelemetry(entries: ReadonlyArray<TelemetryMetrics>): TelemetryMetrics {
   if (entries.length === 0) {
     return {
       elapsedMs: null,
@@ -222,8 +224,7 @@ export function aggregateTurnTelemetry(entries: ReadonlyArray<TurnTelemetry>): T
     return nums.length > 0 ? nums.reduce((a, b) => a + b, 0) : null
   }
   const hasProvider = entries.some((e) => e.source === "provider_reported")
-  const hasCodex = entries.some((e) => e.source === "codex_reported")
-  const source: TurnTelemetry["source"] = hasProvider ? "provider_reported" : hasCodex ? "codex_reported" : "unknown"
+  const source: TurnTelemetry["source"] = hasProvider ? "provider_reported" : "unknown"
   const partial = source !== "unknown" && (
     entries.some((e) => e.partial === true) ||
     entries.some((e) => e.source === "unknown")
@@ -243,7 +244,7 @@ export function aggregateTurnTelemetry(entries: ReadonlyArray<TurnTelemetry>): T
   }
 }
 
-export function markTelemetryPartial(telemetry: TurnTelemetry, hasGap: boolean): TurnTelemetry {
+export function markTelemetryPartial<T extends TelemetryMetrics>(telemetry: T, hasGap: boolean): T {
   if (!hasGap || telemetry.source === "unknown") return telemetry
   return { ...telemetry, partial: true }
 }

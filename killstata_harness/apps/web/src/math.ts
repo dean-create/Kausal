@@ -507,7 +507,11 @@ export function splitMarkdownMath(input: string): MathSegment[] {
           search += 2
           continue
         }
-        if (text[search] === "\n") break
+        if (text[search] === "\n") {
+          let ahead = search + 1
+          while (ahead < n && (text[ahead] === " " || text[ahead] === "\t")) ahead++
+          if (ahead < n && text[ahead] === "\n") break
+        }
         if (text[search] === "$") {
           closeAt = search
           break

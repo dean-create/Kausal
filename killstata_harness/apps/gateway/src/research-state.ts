@@ -1,6 +1,6 @@
 // 可重建只读投影；缓存、模型文本和历史事实均不授予执行权限。
 import { createHash } from "node:crypto"
-import { closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, writeFileSync } from "node:fs"
+import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, writeFileSync } from "node:fs"
 import type { Stats } from "node:fs"
 import path from "node:path"
 import { isSecureFileStat, SAFE_READ_OPEN_FLAGS, SAFE_WRITE_EXCL_FLAGS, safeFchmodSync } from "./lib/file-safety"
@@ -14,7 +14,7 @@ import { needsConfirmation, readState } from "./inputs-read"
 import { readCompletedManagedRun } from "./managed-run"
 import { readThreadInstructions } from "./instruction-snapshots"
 import { readProductSnapshot } from "./execution-snapshot"
-import { computePendingValidators, currentMainSpec, ledgerThreads, parseMainSpec, readLedger } from "./ledger"
+import { computePendingValidators, currentMainSpec, inferMethodKind, ledgerThreads, parseMainSpec, readLedger } from "./ledger"
 import { readActiveMethodRecipesBestEffort } from "./method-packages"
 import { listPlans } from "./plans"
 import { listResults, summarize } from "./results"
@@ -1210,7 +1210,7 @@ function buildDynamicHarnessInternal(
   }
   const shellAllowed = profile === "free"
 
-  const inferredMethodKind = spec?.methodKind
+  const inferredMethodKind = (spec ? inferMethodKind(spec) : null)
     ?? threadDeliveries[0]?.ledger?.method?.kind
     ?? null
   const skillRouting = selectDynamicHarnessSkills(w, {
@@ -1290,7 +1290,7 @@ function buildDynamicHarnessInternal(
         fixedEffects: spec.fixedEffects,
         clusterBy: spec.clusterBy,
         sample: spec.sample,
-        methodKind: spec.methodKind ?? null,
+        methodKind: inferMethodKind(spec) ?? null,
       })).slice(0, 2000)}`)
     }
     const resultItems = threadResults.length > 0

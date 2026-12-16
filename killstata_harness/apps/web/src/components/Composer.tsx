@@ -2,8 +2,9 @@ import { AlertTriangle, ArrowUp, CheckCircle2, ClipboardList, Clock, CornerDownL
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { FileEntry, SkillSourceKind, SkillSummary, TurnMentionRef } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
-import { useModalFocus } from "../focus"
+import { isImeComposing, useModalFocus } from "../focus"
 import { tidyPaths } from "../hygiene"
+import { ComposerMenuPopover } from "../lib/composer-popover"
 import { tr, usePrefs, type BusySend } from "../prefs"
 import { addComposerSkill, attachImages, clearAttachedImages, clearComposerDraft, clearComposerSkills, compactCurrentThread, composerDraftKey, consumeFileMention, editQueued, enqueueTurn, ensureZeroStateWorkspace, fail, getComposerDraft, getCurrentComposerDraftKey, hasPromptedReadConfirm, importSourceFileForMention, isImageFile, markReadConfirmPrompted, newThread, openCanvas, openSettingsTab, recallPendingTurn, removeAttachedImage, removeComposerSkill, removeInput, removeQueued, requestProjectSelection, restoreAttachedImages, saveComposerDraft, send, sendNextQueuedNow, setCachedSkillsCatalog, setDraft, setPlanMode, steer, steerQueuedNow, stemProjectName, stop, upload, useStore, type QueuedPrompt } from "../store"
 import { Dialog } from "./Dialog"
@@ -171,9 +172,9 @@ function slashScore(item: SlashItem, query: string): number {
   return qi === q.length ? 80 : -1
 }
 
-const COMMAND_SKILL_NAMES = new Set(["grill-me", "learn"])
+const HIDDEN_SLASH_SKILL_NAMES = new Set(["grill-me", "learn", "research-workflow", "data-check"])
 
-/** 按查询词过滤并排序斜杠菜单项（常用指令在前、技能在后）。 */
+/** 按查询词过滤并排序斜杠菜单项（常用指令在前、技能在后；隐藏内部系统技能）。 */
 export function matchSlashItems(
   commands: readonly Extract<SlashItem, { kind: "command" }>[],
   skills: readonly SkillSummary[],
@@ -183,7 +184,7 @@ export function matchSlashItems(
   const q = query.trim().toLowerCase()
   const visibleCommands = commands.filter((c) => !(opts?.isManaged && c.id === "plan"))
   const visibleSkills: Extract<SlashItem, { kind: "skill" }>[] = skills
-    .filter((s) => s.effectiveEnabled && !COMMAND_SKILL_NAMES.has(s.name) && !(opts?.isManaged && s.managedCompatible === false))
+    .filter((s) => s.effectiveEnabled && !HIDDEN_SLASH_SKILL_NAMES.has(s.name) && !(opts?.isManaged && s.managedCompatible === false))
     .map((s) => ({
       kind: "skill",
       id: `skill:${s.name}`,
@@ -390,13 +391,15 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
   const composerImages = useStore((s) => s.composerImages)
   const composerSkills = useStore((s) => s.composerSkills) ?? EMPTY_SKILLS
   const pendingRecall = useStore((s) => s.pendingRecall)
+  const sending = useStore((s) => s.sending)
   const modelConfigured = useStore((s) => s.health?.modelConfigured)
+  const currentProvider = useStore((s) => s.health?.provider)
   const uploading = useStore((s) => s.uploading); const draft = useStore((s) => s.draft); const planMode = useStore((s) => s.planMode)
   const isManaged = useStore((s) => (s.threadId ? s.threads.find((t) => t.id === s.threadId)?.profile === "managed" : s.pendingThreadProfile === "managed"))
   const waiting = useStore((s) => s.pending.some((p) => p.threadId === s.threadId))
   const busySend = usePrefs((p) => p.busySend)
   const lang = usePrefs((p) => p.language)
-  const area = useRef<HTMLTextAreaElement>(null); const file = useRef<HTMLInputElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null); const area = useRef<HTMLTextAreaElement>(null); const file = useRef<HTMLInputElement>(null)
   const mountedRef = useRef(true)
   const currentKeyRef = useRef(draftKey)
   currentKeyRef.current = draftKey
@@ -622,7 +625,7 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
     if (!pendingRecall) return
     if (pendingRecall.threadId && pendingRecall.threadId !== threadId) return
     const onWindowKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return
+      if (e.key !== "Escape" || e.defaultPrevented || isImeComposing(e)) return
       if (showSlashMenu || showMentionMenu) return
       if (textRef.current.trim() || composerImages.length > 0) return
       if (document.querySelector("[role=dialog], [role=menu], [role=listbox]")) return
@@ -686,7 +689,7 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
     const skillsToSend = [...new Set([...composerSkills, ...(parsedSlash.kind === "send" ? parsedSlash.extraSkills : [])])]
     const usePlanThisTurn = !isManaged && (planMode || (parsedSlash.kind === "send" && parsedSlash.forcePlan))
     const hadPlanMode = planMode
-    if ((!t && !imgs.length && !skillsToSend.length) || busy || uploading.length || (running && waiting) || (!running && hasBlockingRead)) return
+    if ((!t && !imgs.length && !skillsToSend.length) || busy || sending || uploading.length || (running && waiting) || (!running && hasBlockingRead)) return
     if (!ready) { requestProjectSelection(); return }
     if (!running && modelConfigured === false) {
       if (rawT) saveComposerDraft(draftKey, rawT)
@@ -695,7 +698,8 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
         return
       }
       fail(new Error("当前模型尚未配置密钥，请先填写 API Key 或切换已配置模型"))
-      openSettingsTab("model")
+      if (currentProvider) openSettingsTab("model", currentProvider)
+      else openSettingsTab("model")
       return
     }
     const mentions = extractMentionsFromText(t, mentionCandidates)
@@ -706,7 +710,7 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
     const submitKey = draftKey
     const prevComposerSkills = [...composerSkills]
     setBusy(true); setText(""); clearComposerDraft(submitKey); clearAttachedImages(); clearComposerSkills()
-    if (hadPlanMode && (!running || action === "queue")) setPlanMode(false)
+    if (hadPlanMode) setPlanMode(false)
     try {
       const mode = usePlanThisTurn ? "plan" : "default"
       if (!running) {
@@ -718,7 +722,7 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
         })
       }
       else if (action === "queue") await enqueueTurn(t, mode, imgs, turnOpts)
-      else await steer(t, imgs)
+      else await steer(t, imgs, mode, turnOpts)
     } catch {
       const hadDraft = !!getComposerDraft(submitKey)
       if (rawT && !hadDraft) saveComposerDraft(submitKey, rawT)
@@ -781,13 +785,14 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
   }
   const hasHeaderPills = (planMode && !isManaged) || composerSkills.length > 0
   return (
-    <div className={`relative rounded-3xl border bg-card shadow-card transition-colors focus-within:border-line-strong ${isManaged && !running ? "border-ok/40" : planMode && !running ? "border-accent/40" : "border-line"}`}>
-      {showSlashMenu ? (
-        <div
-          role="listbox"
-          aria-label="斜杠指令与技能"
-          className="absolute right-0 bottom-full left-0 z-30 mb-1.5 max-h-72 overflow-y-auto rounded-2xl border border-line bg-paper p-1.5 shadow-xl"
-        >
+    <div ref={wrapRef} className={`relative rounded-3xl border bg-card shadow-card transition-colors focus-within:border-line-strong ${isManaged && !running ? "border-ok/40" : planMode && !running ? "border-accent/40" : "border-line"}`}>
+      <ComposerMenuPopover
+        anchorRef={wrapRef}
+        open={showSlashMenu}
+        label="斜杠指令与技能"
+        maxHeight={288}
+        onClose={() => { if (slashTrigger) setSlashDismissedAt(slashTrigger.start) }}
+      >
           {slashCommandItems.length > 0 ? (
             <div className="mb-1">
               <div className="px-2.5 py-1 text-[10.5px] font-medium text-mute">常用指令</div>
@@ -838,14 +843,14 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
               })}
             </div>
           ) : null}
-        </div>
-      ) : null}
-      {showMentionMenu ? (
-        <div
-          role="listbox"
-          aria-label="引用项目文件"
-          className="absolute right-0 bottom-full left-0 z-30 mb-1.5 max-h-64 overflow-y-auto rounded-2xl border border-line bg-paper p-1.5 shadow-xl"
-        >
+      </ComposerMenuPopover>
+      <ComposerMenuPopover
+        anchorRef={wrapRef}
+        open={showMentionMenu}
+        label="引用项目文件"
+        maxHeight={256}
+        onClose={() => { if (mentionTrigger) setMentionDismissedAt(mentionTrigger.start) }}
+      >
           {mentionMatches.map((item, idx) => {
             const active = idx === safeMentionIndex
             const isDir = item.kind === "dir"
@@ -874,8 +879,7 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
               </button>
             )
           })}
-        </div>
-      ) : null}
+      </ComposerMenuPopover>
       {queued.length && threadId ? (
         <div role="region" aria-label={tr(lang, "待发队列", "Queued messages")} className="rounded-t-[23px] border-b border-line/80 bg-sunk/55 px-3 py-2">
           <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px] text-mute">
@@ -1033,7 +1037,8 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
           }
         }}
         onKeyDown={(e) => {
-          if (showSlashMenu && !e.nativeEvent.isComposing) {
+          if (isImeComposing(e)) return
+          if (showSlashMenu) {
             if (e.key === "ArrowDown") {
               e.preventDefault()
               setActiveSlashIndex((i) => (i + 1) % slashMatches.length)
@@ -1056,7 +1061,7 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
               return
             }
           }
-          if (showMentionMenu && !e.nativeEvent.isComposing) {
+          if (showMentionMenu) {
             if (e.key === "ArrowDown") {
               e.preventDefault()
               setActiveMentionIndex((i) => (i + 1) % mentionMatches.length)
@@ -1087,7 +1092,6 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
           }
           if (
             e.key === "Escape"
-            && !e.nativeEvent.isComposing
             && !showSlashMenu
             && !showMentionMenu
             && !text.trim()
@@ -1105,7 +1109,7 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
             }
             return
           }
-          if (e.key === "Backspace" && !e.nativeEvent.isComposing && composerSkills.length > 0) {
+          if (e.key === "Backspace" && composerSkills.length > 0) {
             const start = e.currentTarget.selectionStart ?? 0
             const end = e.currentTarget.selectionEnd ?? 0
             if (start === 0 && end === 0) {
@@ -1114,7 +1118,7 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
               return
             }
           }
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+          if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault()
             const alt: BusySend = busySend === "queue" ? "steer" : "queue"
             void submit(e.metaKey || e.ctrlKey ? alt : busySend)
@@ -1139,7 +1143,7 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
         {running ? <button aria-label={tr(lang, "停止", "Stop")} title={tr(lang, "停止本轮研究", "Stop current run")} onClick={() => void stop()} className="grid size-8 place-items-center rounded-full border border-line text-ink transition-all duration-100 ease-out hover:bg-hover active:scale-[0.98] motion-reduce:active:scale-100"><Square size={11} fill="currentColor" /></button> : null}
         {!running || hasContent ? (
           <button aria-label={sendLabel} title={!ready ? tr(lang, "选择一个项目开始研究", "Select a project to start") : running ? (busySend === "queue" ? tr(lang, "加入待发队列（⌘/Ctrl+Enter 立即补充）", "Add to queue (⌘/Ctrl+Enter to steer now)") : tr(lang, "发送补充（⌘/Ctrl+Enter 排队发送）", "Send follow-up (⌘/Ctrl+Enter to queue)")) : sendLabel}
-            disabled={!hasContent || busy || uploading.length > 0 || (running && waiting) || (!running && hasBlockingRead)} onClick={() => void submit()}
+            disabled={!hasContent || busy || sending || uploading.length > 0 || (running && waiting) || (!running && hasBlockingRead)} onClick={() => void submit()}
             className="grid size-8 place-items-center rounded-full bg-ink text-bg transition-all duration-100 ease-out hover:opacity-85 active:scale-[0.98] disabled:opacity-25 disabled:active:scale-100 motion-reduce:active:scale-100">
             {running && busySend === "queue" ? <Clock size={15} /> : <ArrowUp size={17} />}
           </button>

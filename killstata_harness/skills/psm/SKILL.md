@@ -33,7 +33,7 @@ print(res_att.tidy(), res_att.diagnostics)
 ## 方法卡（交付时的 method.kind：psm）
 - **适用条件**：处理不是随机分配，一行一个独立分析单位，且在可观测协变量之后可以认为“可比”（条件独立），处理组与对照组在协变量上有重叠。
 - **识别假设**：给定协变量，处理分配与潜在结果独立；共同支撑成立。匹配不能处理不可观测的混杂。
-- **必做诊断**：`common_support`（倾向得分的重叠范围，剔除了多少样本）、`balance`（匹配前后协变量的标准化差异）。建议：`sensitivity_to_unobservables`（对不可观测混杂的敏感性分析，当前没有现成实现）。
+- **必做诊断**：`common_support`（倾向得分的重叠范围，剔除了多少样本）、`balance`（匹配前后协变量的标准化差异）。建议：`sensitivity_to_unobservables`（不可观测混杂敏感性分析：配对样本可用内置 `sp.rosenbaum_bounds(...)`，线性回归可用 `sp.oster_bounds(...)` 或 `sp.sensemakr(...)`）。
 - **推荐库与函数**：引擎高层 SDK `fit_psm_aipw(..., estimator="nn_matching"|"ipw"|"ra"|"aipw", estimand="ATT"|"ATE", cross_check=True)` + `.save(...)`；需 Stata `psmatch2` 核/半径/近邻口径时用 `sp.psmatch2(...)`（建议 `ties=True` 避免行序依赖），需精确协变量矩平衡时用 `sp.ebalance(...)`，均经 `save_result` 保存；自定义扩展经 `save_structured_result` 保存。
 - **参考结果**：引擎各 PSM 方法在 NSW-DW 数据上与独立的 scipy 参照一致（`engine/tests/test_benchmark_oracles.py` 中 `test_psm_*`），数值不在卡里重复。
 - **出处**：Caliendo–Kopeinig 2008（Journal of Economic Surveys 22(1)；IZA DP 1588）：估计倾向得分、选匹配算法、检查共同支撑、评估匹配质量、敏感性分析。

@@ -30,7 +30,9 @@ export async function enterResearch(page: Page) {
 
 export async function launchApp(opts: { key?: boolean; viewport?: { width: number; height: number }; dark?: boolean; bypassCSP?: boolean; seedWorkspace?: string | false } = {}) {
   needBrowser()
-  process.env.KILLSTATA_DATA_DIR = mkdtempSync(path.join(tmpdir(), "ks-e2e-"))
+  const dataDir = mkdtempSync(path.join(tmpdir(), "ks-e2e-"))
+  process.env.KILLSTATA_DATA_DIR = dataDir
+  process.env.KAUSAL_DATA_DIR = dataDir
   delete process.env.UPSTREAM_BASE_URL
   if (opts.key !== false) process.env.DEEPSEEK_API_KEY = "fake-e2e-key"; else delete process.env.DEEPSEEK_API_KEY
   const script: Reply[] = []; const bodies: any[] = []

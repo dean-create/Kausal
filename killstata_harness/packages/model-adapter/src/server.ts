@@ -249,6 +249,11 @@ export function startAdapter(o: AdapterOptions) {
         const safe = safeError(text).slice(0, 500)
         req.signal.removeEventListener("abort", disconnected)
         try { await terminal({ outcome: "unknown", reason: `http_${upstream.status}` }) } catch { return err(409, "实验预算结算失败，已停止新增实验请求。", "experiment_budget_blocked") }
+        // 上游 HTTP 402（余额不足）不可恢复：普通模式下映射为非重试 400（insufficient_quota）让 Codex 立即快速失败，
+        // 保留原始 402 诊断文案供 Gateway classifyNotice 归类为 insufficient_balance；实验会计模式保留原状态码与 Retry-After。
+        if (!policy && upstream.status === 402) {
+          return err(400, `模型服务返回 402：${safe}`, "insufficient_quota")
+        }
         // 状态码与 Retry-After 原样透传：429/5xx 由 Codex 重试，这不会重复执行已完成的工具。
         const res = err(upstream.ok ? 502 : upstream.status, `模型服务返回 ${upstream.status}：${safe}`, "upstream_error")
         const retry = upstream.headers.get("retry-after"); if (retry) res.headers.set("retry-after", retry)

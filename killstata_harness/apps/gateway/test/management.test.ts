@@ -147,8 +147,8 @@ describe("下载与删除：路径与符号链接反例", () => {
     expect((await del("outputs", "del.txt")).status).toBe(200); expect(existsSync(path.join(out, "del.txt"))).toBe(false)
     const t = readdirSync(path.join(wsRoot, "trash")).find((n) => n.endsWith("-del.txt"))!; expect(t).toMatch(/^\d{8}-\d{6}-del\.txt$/); expect(readFileSync(path.join(wsRoot, "trash", t), "utf8")).toBe("待删")
   })
-  test("反例（删除输入）：穿越被清洗为文件名而不存在；符号链接输入被拒绝；正常输入移入 trash/", async () => {
-    expect((await del("inputs", "..%2Fworkspace.json")).status).toBe(404); expect(existsSync(path.join(wsRoot, "workspace.json"))).toBe(true)
+  test("反例（删除输入）：穿越路径直接 400 拒绝；符号链接输入被拒绝；正常输入移入 trash/", async () => {
+    expect((await del("inputs", "..%2Fworkspace.json")).status).toBe(400); expect(existsSync(path.join(wsRoot, "workspace.json"))).toBe(true)
     expect((await del("inputs", "inlink.csv")).status).toBe(404); expect(readFileSync(path.join(outside, "secret.txt"), "utf8")).toBe("机密")
     expect((await del("inputs", ".hidden")).status).toBe(400)
     expect((await del("inputs", "raw.csv")).status).toBe(200); expect(existsSync(path.join(inp, "raw.csv"))).toBe(false)

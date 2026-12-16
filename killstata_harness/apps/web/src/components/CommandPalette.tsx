@@ -2,7 +2,7 @@ import { BookOpenText, CirclePlus, FileSpreadsheet, FileText, FolderPlus, Messag
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { ThreadSummary, WorkspaceSearchHit } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
-import { useModalFocus } from "../focus"
+import { isImeComposing, useModalFocus } from "../focus"
 import { setPrefs, tr, useLang, usePrefs, type Theme } from "../prefs"
 import { closeCommandPalette, loadAllWorkspaceThreads, newThread, openCanvas, openSettingsTab, openThread, openWorkspace, togglePanel, useStore, type PreviewTarget } from "../store"
 import { CreateProjectDialog } from "./LocalImport"
@@ -342,6 +342,7 @@ export function CommandPaletteDialog({ onOpenCreateProject }: { onOpenCreateProj
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (isImeComposing(e)) return
     if (e.key === "ArrowDown") {
       e.preventDefault()
       moveSelection(1)

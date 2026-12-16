@@ -265,6 +265,55 @@ export type ThreadPlan = { threadId: string; turnId: string; explanation?: strin
 /** 回合模式：plan 先出方案（Codex 协作模式 Plan，方案在 <proposed_plan> 里），default 直接执行。 */
 export type TurnMode = "default" | "plan"
 /** 引擎 save_result 写出的模型结果摘要（过程结果，不是交付；只如实转述文件内容，不判断口径对错）。 */
+export type PlotSpecKind = "event_study" | "placebo_density" | "rdd_binscatter" | "scm_trajectory"
+export type PlotSpecV1 = {
+  schema: "kausal_plot_spec"
+  version: 1
+  kind: PlotSpecKind
+  title?: string
+  subtitle?: string
+  xLabel?: string
+  yLabel?: string
+  note?: string
+  points?: { label: string; estimate: number; se: number; isRef?: boolean; period?: number }[]
+  actualEffect?: number
+  pValue?: number
+  draws?: number[]
+  bins?: { x0: number; x1: number; density: number; count: number }[]
+  kde?: { x: number; y: number }[]
+  cutoff?: number
+  rdBins?: { x: number; y: number; se?: number; n?: number; side: "left" | "right" }[]
+  fitLeft?: { x: number; y: number; ciLow?: number; ciHigh?: number }[]
+  fitRight?: { x: number; y: number; ciLow?: number; ciHigh?: number }[]
+  bandwidth?: number
+  tau?: number
+  tauSe?: number
+  periods?: number[]
+  treated?: number[]
+  synthetic?: number[]
+  treatPeriod?: number
+  treatedLabel?: string
+  syntheticLabel?: string
+  preRmspe?: number
+  postGapMean?: number
+}
+export type Table1SummaryRow = {
+  variable: string; label: string; n: number
+  mean: number | null; sd: number | null; min: number | null
+  p25?: number | null; p50: number | null; p75?: number | null; max: number | null
+}
+export type Table1BalanceRow = {
+  variable: string; label: string
+  nTreated: number; meanTreated: number | null; sdTreated: number | null
+  nControl: number; meanControl: number | null; sdControl: number | null
+  diff: number | null; se: number | null; tStat: number | null; pValue: number | null; smd: number | null
+}
+export type Table1Document = {
+  schema: "kausal_table1"; version: 1; kind: "summary" | "balance"; title: string
+  groupVar?: string | null; treatedLabel?: string; controlLabel?: string
+  nobs: number; nTreated?: number; nControl?: number; omnibusF?: number | null; omnibusP?: number | null
+  summaryRows: Table1SummaryRow[]; balanceRows?: Table1BalanceRow[]; note?: string
+}
 export type ResultTerm = { name: string; estimate: number | null; stdError: number | null; p: number | null }
 export type ResultSummary = {
   label: string | null; dependent: string | null; library: string | null; modelClass: string | null; spec: string | null
@@ -272,6 +321,7 @@ export type ResultSummary = {
   fixedEffects: string[]; terms: ResultTerm[]; termCount: number
   arF?: import("./arci").ArFResult
   keyStats?: { label: string; value: string }[]
+  plotSpec?: PlotSpecV1
 }
 /** itemId：写出这个结果文件的命令条目（commandExecution）。只有文件修改时间落在该命令的运行时间内才记，对不上就不记（不猜）。 */
 export type SavedResult = { id: string; threadId: string; turnId: string; path: string; modifiedAt: number; summary: ResultSummary; itemId?: string }
@@ -302,7 +352,13 @@ export type DecisionReferenceAction =
   | { action: "save"; expectedRevision: number; sourceThreadId: string; sourceDecisionId: string }
   | { action: "forget" | "suggest"; expectedRevision: number; id: string }
 export type DecisionReferenceSuggestion = { status: "suggestion"; workspaceId: string; revision: number; reference: DecisionReference; spec: MainSpec }
-export type SampleFlowStep = { reason: string; kind: string; before: number; after: number; dropped: number }
+export type SampleFlowMergeLineage = {
+  rightName: string; on: string[]; how: "inner" | "left" | "right" | "outer"
+  relationship: "one_to_one" | "many_to_one" | "one_to_many" | "many_to_many"
+  leftRows: number; rightRows: number; matched: number; leftOnly: number; rightOnly: number
+  nullKeyRows?: Record<string, number>
+}
+export type SampleFlowStep = { reason: string; kind: string; before: number; after: number; dropped: number; merge?: SampleFlowMergeLineage }
 export type SampleFlow = { schema: "sample_flow"; version: 1; name: string; startRows: number; finalRows: number; steps: SampleFlowStep[] }
 /** 数据构造证据（引擎 data_checks.json 的摘要）：合并匹配情况、变量校验、报告期构成。 */
 export type DataChecksSummary = {

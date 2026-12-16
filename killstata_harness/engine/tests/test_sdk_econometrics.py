@@ -483,7 +483,7 @@ class SdkEconometricsTest(unittest.TestCase):
             ("iv_2endog", fit_iv_2sls(df_panel, "y_iv", ["e1", "e2"], ["z1", "z2"], controls=["x2"], vcov="clustered", cluster="firm"), df_panel, [0, -1], True),
             ("did_2x2_fe_crv1", fit_did_twfe(df_2x2, "y", "treat", "post", controls=["c"], entity="id", time="t", cluster="id"), df_2x2, [0, 1], True),
             ("did_2x2_hetero", fit_did_twfe(df_2x2, "y", "treat", "post", controls=["c"], vcov="hetero"), df_2x2, [0, -1], True),
-            ("did2s", fit_staggered_did(df_stag, "y", "firm", "year", estimator="did2s", treatment="treat", cluster="firm"), df_stag, [0], False),
+            ("did2s", fit_staggered_did(df_stag, "y", "firm", "year", estimator="did2s", treatment="treat", cluster="firm"), df_stag, [0], True),
             ("did2s_es", fit_staggered_did(df_stag, "y", "firm", "year", estimator="did2s", treatment="treat", rel_time="rel_time", cluster="firm"), df_stag, [0, 1], True),
             ("sun_abraham", fit_staggered_did(df_stag, "y", "firm", "year", estimator="sun_abraham", cohort="cohort", cluster="firm"), df_stag, [0, 1, -1], True),
             ("rdd_sharp", fit_rdd(df_rd, "y_s", "x"), df_rd, [0, 1, 2], False),
@@ -2177,8 +2177,8 @@ class SdkEconometricsTest(unittest.TestCase):
         self.assertEqual(ctx_insuff.exception.code, "INVALID_ARGUMENT")
         self.assertEqual(ctx_insuff.exception.field, "time")
 
-        # 3. fd + cov_type='clustered' + cluster_entity=False synchronizes clusters metadata
-        res_fd_cl_true = fit_panel(
+        # 3. fd + cov_type='clustered' respects user cluster_entity / cluster_time (no silent override)
+        res_fd_cl_ent = fit_panel(
             df_dup,
             "y",
             ["x1", "x2"],
@@ -2187,9 +2187,29 @@ class SdkEconometricsTest(unittest.TestCase):
             model_type="fd",
             cov_type="clustered",
             cluster_entity=True,
+            cluster_time=False,
             cross_check=True,
         )
-        res_fd_cl_false = fit_panel(
+        self.assertEqual(res_fd_cl_ent.vcov_type, "Clustered")
+        self.assertEqual(res_fd_cl_ent.clusters["variables"], ["ent"])
+        self.assertEqual(res_fd_cl_ent.clusters["counts"], {"ent": 6})
+        self.assertEqual(sum(res_fd_cl_ent.sample_mask), res_fd_cl_ent.nobs)
+
+        with self.assertRaises(EngineError) as ctx_fd_no_cl:
+            fit_panel(
+                df_dup,
+                "y",
+                ["x1", "x2"],
+                entity="ent",
+                time="year",
+                model_type="fd",
+                cov_type="clustered",
+                cluster_entity=False,
+                cluster_time=False,
+            )
+        self.assertEqual(ctx_fd_no_cl.exception.code, "INVALID_ARGUMENT")
+
+        res_fd_cl_time = fit_panel(
             df_dup,
             "y",
             ["x1", "x2"],
@@ -2198,16 +2218,18 @@ class SdkEconometricsTest(unittest.TestCase):
             model_type="fd",
             cov_type="clustered",
             cluster_entity=False,
+            cluster_time=True,
             cross_check=True,
         )
-        self.assertEqual(res_fd_cl_false.vcov_type, "Clustered")
-        self.assertEqual(res_fd_cl_false.clusters["variables"], ["ent"])
-        self.assertEqual(res_fd_cl_false.clusters["counts"], {"ent": 6})
-        self.assertIsNone(res_fd_cl_false.clusters["note"])
-        self.assertTrue(res_fd_cl_false.cross_check_report["verified"])
-        self.assertLess(res_fd_cl_false.cross_check_report["max_abs_diff"], 1e-6)
-        se_diff = max(abs(a - b) for a, b in zip(res_fd_cl_true.std_errors, res_fd_cl_false.std_errors))
-        self.assertLess(se_diff, 1e-6)
+        self.assertEqual(res_fd_cl_time.vcov_type, "Clustered")
+        self.assertEqual(res_fd_cl_time.clusters["variables"], ["year"])
+        self.assertEqual(res_fd_cl_time.clusters["counts"], {"year": 3})  # post-difference periods
+        self.assertEqual(sum(res_fd_cl_time.sample_mask), res_fd_cl_time.nobs)
+        self.assertTrue(res_fd_cl_time.cross_check_report["verified"])
+        self.assertGreater(
+            max(abs(a - b) for a, b in zip(res_fd_cl_ent.std_errors, res_fd_cl_time.std_errors)),
+            1e-5,
+        )
 
     def test_save_unified_structured_schema_across_all_estimators(self):
         import json
@@ -2300,13 +2322,12 @@ class SdkEconometricsTest(unittest.TestCase):
         res_unres = wild_cluster_bootstrap(df, y="y", x=["x"], cluster="cl", test_var="x", null_value=0.0, impose_null=False, n_boot=399, seed=7)
 
         self.assertAlmostEqual(res_null["boot_se"], res_unres["boot_se"], places=10)
-        self.assertAlmostEqual(res_null["ci_low"], res_unres["ci_low"], places=10)
-        self.assertAlmostEqual(res_null["ci_high"], res_unres["ci_high"], places=10)
         self.assertLess(res_null["boot_se"], 1.0)
         self.assertLess(res_null["boot_p_value"], 0.05)
         self.assertLessEqual(res_null["ci_low"], res_null["estimate"])
         self.assertLessEqual(res_null["estimate"], res_null["ci_high"])
         self.assertLess(res_null["ci_high"] - res_null["ci_low"], 5.0)
+        self.assertGreater(res_null["ci_low"], 0.0)  # p < 0.05 -> 0 excluded from inverted WCR-t CI
 
     def test_staggered_did_timing_and_sun_abraham_panel_guards(self):
         df_stag = _make_staggered_did_df(seed=515)

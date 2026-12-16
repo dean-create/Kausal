@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import type { ResultSummary, ResultTerm, SavedResult } from "../../../packages/contract/src"
+import type { PlotSpecKind, PlotSpecV1, ResultSummary, ResultTerm, SavedResult } from "../../../packages/contract/src"
 import { parseArFResult, parseArFResultText } from "../../../packages/contract/src/arci"
 import type { WorkspacePaths } from "./workspaces"
 
@@ -19,6 +19,181 @@ function save(w: WorkspacePaths, all: SavedResult[]) { const tmp = file(w) + ".t
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null)
 const str = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 300) : null)
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+const CONTROL_RE = /[\x00-\x1f\x7f]/g
+const PLOT_KINDS = new Set<PlotSpecKind>(["event_study", "placebo_density", "rdd_binscatter", "scm_trajectory"])
+const cleanText = (v: unknown, maxLen: number): string | undefined => {
+  if (typeof v !== "string") return undefined
+  const s = v.replace(CONTROL_RE, " ").trim()
+  return s ? s.slice(0, maxLen) : undefined
+}
+const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v)
+const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0
+
+function sanitizeFitCurve(raw: unknown): { x: number; y: number; ciLow?: number; ciHigh?: number }[] | null | undefined {
+  if (raw === undefined || raw === null) return undefined
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > 500) return null
+  const out: { x: number; y: number; ciLow?: number; ciHigh?: number }[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null
+    const p = item as Record<string, unknown>
+    if (!fin(p.x) || !fin(p.y)) return null
+    const row: { x: number; y: number; ciLow?: number; ciHigh?: number } = { x: p.x, y: p.y }
+    if (p.ciLow !== undefined || p.ciHigh !== undefined) {
+      if (!fin(p.ciLow) || !fin(p.ciHigh) || p.ciLow > p.ciHigh) return null
+      row.ciLow = p.ciLow
+      row.ciHigh = p.ciHigh
+    }
+    out.push(row)
+  }
+  return out
+}
+
+/** 严格校验并清洗 extra.plot_spec（kausal_plot_spec@1）；畸形对象返回 undefined 绝不破坏主摘要。 */
+export function sanitizePlotSpec(raw: unknown): PlotSpecV1 | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined
+  const s = raw as Record<string, unknown>
+  if (s.schema !== "kausal_plot_spec" || s.version !== 1) return undefined
+  if (typeof s.kind !== "string" || !PLOT_KINDS.has(s.kind as PlotSpecKind)) return undefined
+  const kind = s.kind as PlotSpecKind
+  const base: PlotSpecV1 = { schema: "kausal_plot_spec", version: 1, kind }
+  const title = cleanText(s.title, 160), subtitle = cleanText(s.subtitle, 200)
+  const xLabel = cleanText(s.xLabel, 120), yLabel = cleanText(s.yLabel, 120), note = cleanText(s.note, 400)
+  if (title) base.title = title
+  if (subtitle) base.subtitle = subtitle
+  if (xLabel) base.xLabel = xLabel
+  if (yLabel) base.yLabel = yLabel
+  if (note) base.note = note
+
+  if (kind === "event_study") {
+    if (!Array.isArray(s.points) || s.points.length < 1 || s.points.length > 500) return undefined
+    const points: NonNullable<PlotSpecV1["points"]> = []
+    for (const item of s.points) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return undefined
+      const p = item as Record<string, unknown>
+      const label = cleanText(p.label, 80)
+      if (!label || !fin(p.estimate) || !fin(p.se) || p.se < 0) return undefined
+      if (p.isRef !== undefined && typeof p.isRef !== "boolean") return undefined
+      if (p.period !== undefined && !fin(p.period)) return undefined
+      points.push({ label, estimate: p.estimate, se: p.se, ...(p.isRef ? { isRef: true } : {}), ...(fin(p.period) ? { period: p.period } : {}) })
+    }
+    base.points = points
+    return base
+  }
+
+  if (kind === "placebo_density") {
+    if (!fin(s.actualEffect)) return undefined
+    base.actualEffect = s.actualEffect
+    if (s.pValue !== undefined) {
+      if (!fin(s.pValue) || s.pValue < 0 || s.pValue > 1) return undefined
+      base.pValue = s.pValue
+    }
+    if (s.draws !== undefined) {
+      if (!Array.isArray(s.draws) || s.draws.length > 500 || !s.draws.every(fin)) return undefined
+      base.draws = s.draws.slice(0, 200)
+    }
+    if (s.bins !== undefined) {
+      if (!Array.isArray(s.bins) || s.bins.length < 1 || s.bins.length > 200) return undefined
+      const bins: NonNullable<PlotSpecV1["bins"]> = []
+      for (const item of s.bins) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return undefined
+        const b = item as Record<string, unknown>
+        if (!fin(b.x0) || !fin(b.x1) || b.x0 >= b.x1 || !fin(b.density) || b.density < 0 || !nonNegInt(b.count)) return undefined
+        bins.push({ x0: b.x0, x1: b.x1, density: b.density, count: b.count })
+      }
+      base.bins = bins
+    }
+    if (s.kde !== undefined) {
+      if (!Array.isArray(s.kde) || s.kde.length < 2 || s.kde.length > 300) return undefined
+      const kde: NonNullable<PlotSpecV1["kde"]> = []
+      for (const item of s.kde) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return undefined
+        const k = item as Record<string, unknown>
+        if (!fin(k.x) || !fin(k.y) || k.y < 0) return undefined
+        kde.push({ x: k.x, y: k.y })
+      }
+      base.kde = kde
+    }
+    if (!base.bins && !base.kde) return undefined
+    return base
+  }
+
+  if (kind === "rdd_binscatter") {
+    if (!fin(s.cutoff) || !Array.isArray(s.rdBins) || s.rdBins.length < 1 || s.rdBins.length > 500) return undefined
+    const rdBins: NonNullable<PlotSpecV1["rdBins"]> = []
+    for (const item of s.rdBins) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return undefined
+      const b = item as Record<string, unknown>
+      if (!fin(b.x) || !fin(b.y) || (b.side !== "left" && b.side !== "right")) return undefined
+      if (b.se !== undefined && (!fin(b.se) || b.se < 0)) return undefined
+      if (b.n !== undefined && !nonNegInt(b.n)) return undefined
+      rdBins.push({ x: b.x, y: b.y, side: b.side, ...(fin(b.se) ? { se: b.se } : {}), ...(nonNegInt(b.n) ? { n: b.n } : {}) })
+    }
+    const fitLeft = sanitizeFitCurve(s.fitLeft), fitRight = sanitizeFitCurve(s.fitRight)
+    if (fitLeft === null || fitRight === null) return undefined
+    if (s.bandwidth !== undefined && (!fin(s.bandwidth) || s.bandwidth <= 0)) return undefined
+    if (s.tau !== undefined && !fin(s.tau)) return undefined
+    if (s.tauSe !== undefined && (!fin(s.tauSe) || s.tauSe < 0)) return undefined
+    base.cutoff = s.cutoff
+    base.rdBins = rdBins
+    if (fitLeft) base.fitLeft = fitLeft
+    if (fitRight) base.fitRight = fitRight
+    if (fin(s.bandwidth)) base.bandwidth = s.bandwidth
+    if (fin(s.tau)) base.tau = s.tau
+    if (fin(s.tauSe)) base.tauSe = s.tauSe
+    return base
+  }
+
+  if (!Array.isArray(s.periods) || !Array.isArray(s.treated) || !Array.isArray(s.synthetic)) return undefined
+  const n = s.periods.length
+  if (n < 2 || n > 500 || s.treated.length !== n || s.synthetic.length !== n) return undefined
+  if (!s.periods.every(fin) || !s.treated.every(fin) || !s.synthetic.every(fin) || !fin(s.treatPeriod)) return undefined
+  if (s.preRmspe !== undefined && (!fin(s.preRmspe) || s.preRmspe < 0)) return undefined
+  if (s.postGapMean !== undefined && !fin(s.postGapMean)) return undefined
+  base.periods = [...s.periods]
+  base.treated = [...s.treated]
+  base.synthetic = [...s.synthetic]
+  base.treatPeriod = s.treatPeriod
+  const treatedLabel = cleanText(s.treatedLabel, 80), syntheticLabel = cleanText(s.syntheticLabel, 80)
+  if (treatedLabel) base.treatedLabel = treatedLabel
+  if (syntheticLabel) base.syntheticLabel = syntheticLabel
+  if (fin(s.preRmspe)) base.preRmspe = s.preRmspe
+  if (fin(s.postGapMean)) base.postGapMean = s.postGapMean
+  return base
+}
+
+export function extractAllTerms(rec: any): ResultTerm[] {
+  if (!rec || typeof rec !== "object") return []
+  const c = rec.coefficients
+  if (!c || !Array.isArray(c.names) || !Array.isArray(c.estimate)) return []
+  const estimates = arr(c.estimate), stdErrors = arr(c.std_error), pVals = arr(c.p)
+  return c.names.map((rawName: unknown, i: number) => ({
+    name: String(rawName).slice(0, 120),
+    estimate: num(estimates[i]),
+    stdError: num(stdErrors[i]),
+    p: num(pVals[i]),
+  }))
+}
+
+export function readResultAllTerms(w: WorkspacePaths, rel: string): ResultTerm[] | null {
+  if (typeof rel !== "string" || !rel || rel.includes("\0") || path.isAbsolute(rel) || !existsSync(w.outputs)) return null
+  try {
+    const root = realpathSync(w.outputs)
+    const full = path.resolve(root, rel)
+    if (!full.startsWith(root + path.sep)) return null
+    let cursor = full
+    while (cursor !== root) {
+      if (lstatSync(cursor).isSymbolicLink()) return null
+      cursor = path.dirname(cursor)
+    }
+    const st = lstatSync(full)
+    if (!st.isFile() || st.size > MAX_RESULT_BYTES) return null
+    const doc = JSON.parse(readFileSync(full, "utf8"))
+    const all = extractAllTerms(doc)
+    return all.length ? all : null
+  } catch {
+    return null
+  }
+}
 
 /** 仅摘要 save_result 或严格AR-F声明；原始AR-F文本不得先舍入成对象后再验。 */
 export function summarize(rec: any, rawText?: string): ResultSummary | null {
@@ -39,10 +214,8 @@ export function summarize(rec: any, rawText?: string): ResultSummary | null {
   if (!rec || typeof rec !== "object" || typeof rec.schema_version !== "number") return null
   const c = rec.coefficients
   if (!c || !Array.isArray(c.names) || !Array.isArray(c.estimate)) return null
-  const names = c.names.map(String)
-  const terms: ResultTerm[] = names.slice(0, MAX_TERMS).map((name: string, i: number) => ({
-    name: name.slice(0, 120), estimate: num(arr(c.estimate)[i]), stdError: num(arr(c.std_error)[i]), p: num(arr(c.p)[i]),
-  }))
+  const allTerms = extractAllTerms(rec)
+  const terms: ResultTerm[] = allTerms.slice(0, MAX_TERMS)
   const counts: Record<string, number | null> = {}
   for (const [k, v] of Object.entries(rec.clusters?.counts ?? {}).slice(0, 4)) counts[String(k).slice(0, 80)] = num(v)
   const keyStats: { label: string; value: string }[] = []
@@ -55,12 +228,14 @@ export function summarize(rec: any, rawText?: string): ResultSummary | null {
       if (label && value) keyStats.push({ label, value })
     }
   }
+  const plotSpec = sanitizePlotSpec(rec.extra?.plot_spec)
   return {
     label: str(rec.label), dependent: str(rec.dependent), library: str(rec.library), modelClass: str(rec.model_class), spec: str(rec.spec),
     vcovType: str(rec.vcov?.type), nobs: num(rec.nobs),
     clusters: { variables: arr(rec.clusters?.variables).map(String).slice(0, 4), counts },
-    fixedEffects: arr(rec.fixed_effects).map(String).slice(0, 8), terms, termCount: names.length,
+    fixedEffects: arr(rec.fixed_effects).map(String).slice(0, 8), terms, termCount: allTerms.length,
     ...(keyStats.length ? { keyStats } : {}),
+    ...(plotSpec ? { plotSpec } : {}),
   }
 }
 

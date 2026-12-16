@@ -1,5 +1,6 @@
 import { ArrowUpRight, Download, FastForward, Moon, Pause, Play, RotateCcw, ShieldCheck, Sun } from "lucide-react"
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { LazyBoundary, retryableLazy } from "./components/ErrorBoundary"
 import { Logo } from "./components/Logo"
 import { Thread } from "./components/Thread"
 import { WEB_BASE_URL, type DemoManifest, type DemoRecording } from "./demo-format"
@@ -14,14 +15,15 @@ import {
   isLocalRuntime,
   KAUSAL_RELEASES_URL,
   KAUSAL_REPO_URL,
+  sanitizeDemoEvent,
 } from "./demo-showcase-data"
 import { DemoReproPanel, DemoShowcaseSections } from "./DemoShowcaseSections"
 import { beginDemo, closePanel, emitDemoEvent, resetDemo, useStore } from "./store"
 import { enterApp } from "./Welcome"
 
-const PlotStudio = lazy(() => import("./components/PlotStudio").then((m) => ({ default: m.PlotStudio })))
-const CausalDagDrawer = lazy(() => import("./components/CausalDagDrawer").then((m) => ({ default: m.CausalDagDrawer })))
-const LiveManuscriptPanel = lazy(() => import("./components/LiveManuscriptPanel").then((m) => ({ default: m.LiveManuscriptPanel })))
+const PlotStudio = retryableLazy(() => import("./components/PlotStudio").then((m) => ({ default: m.PlotStudio })))
+const CausalDagDrawer = retryableLazy(() => import("./components/CausalDagDrawer").then((m) => ({ default: m.CausalDagDrawer })))
+const LiveManuscriptPanel = retryableLazy(() => import("./components/LiveManuscriptPanel").then((m) => ({ default: m.LiveManuscriptPanel })))
 
 type DemoTab = "results" | "plot" | "dag" | "manuscript"
 
@@ -131,7 +133,7 @@ export default function Demo() {
       const now = performance.now()
       elapsed.current = totalMs > 0 ? Math.min(totalMs, now - baseRef.current) : now - baseRef.current
       while (next.current < list.length && list[next.current]!.t <= elapsed.current) {
-        emitDemoEvent(list[next.current++]!.ev)
+        emitDemoEvent(sanitizeDemoEvent(list[next.current++]!.ev))
       }
       const done = next.current >= list.length
       if (done || now - lastPaint >= 60) {
@@ -153,7 +155,7 @@ export default function Demo() {
     closePanel()
     let idx = 0
     while (idx < list.length && list[idx]!.t <= clamped) {
-      emitDemoEvent(list[idx++]!.ev)
+      emitDemoEvent(sanitizeDemoEvent(list[idx++]!.ev))
     }
     next.current = idx
     elapsed.current = clamped
@@ -462,7 +464,7 @@ export default function Demo() {
                         <p className="text-[11.5px] leading-relaxed text-mute">
                           离线示例数据 · 切换配色、置信水平与标签即时重绘，支持导出 SVG 与 600 DPI PNG；矢量 PDF 在桌面版可用。
                         </p>
-                        <Suspense fallback={<p className="py-6 text-center text-xs text-mute">正在加载图表精修室…</p>}>
+                        <LazyBoundary label="图表精修" compact fallback={<p className="py-6 text-center text-xs text-mute">正在加载图表精修室…</p>}>
                           <PlotStudio
                             points={DEMO_PLOT_POINTS}
                             initialTitle="政策试点对绿色专利的动态效应（示例）"
@@ -470,7 +472,7 @@ export default function Demo() {
                             initialYLabel="处理效应系数"
                             initialStyle={{ palette: "economic_research", ciLevel: 95, refLine: "dashed", refValue: 0 }}
                           />
-                        </Suspense>
+                        </LazyBoundary>
                       </div>
                     ) : null}
 
@@ -479,7 +481,7 @@ export default function Demo() {
                         <p className="text-[11.5px] leading-relaxed text-mute">
                           离线示例数据 · 点击变量胶囊切换控制状态或增删连边，浏览器本地实时运行 d-separation 诊断。
                         </p>
-                        <Suspense fallback={<p className="py-6 text-center text-xs text-mute">正在加载因果图检查…</p>}>
+                        <LazyBoundary label="因果图" compact fallback={<p className="py-6 text-center text-xs text-mute">正在加载因果图检查…</p>}>
                           <CausalDagDrawer
                             defaultOpen
                             treatment={DEMO_DAG_INITIAL.treatment}
@@ -490,7 +492,7 @@ export default function Demo() {
                             initialAnalysis={DEMO_DAG_INITIAL_ANALYSIS}
                             onAnalyze={async (payload) => evaluateDemoDag(payload)}
                           />
-                        </Suspense>
+                        </LazyBoundary>
                       </div>
                     ) : null}
 
@@ -499,22 +501,22 @@ export default function Demo() {
                         <p className="text-[11.5px] leading-relaxed text-mute">
                           离线示例数据 · 主规格变更后同步更新绑定槽位并生成红绿审计单，支持下载示例 Markdown / LaTeX 草稿。
                         </p>
-                        <Suspense fallback={<p className="py-6 text-center text-xs text-mute">正在加载活论文草稿…</p>}>
+                        <LazyBoundary label="活论文草稿" compact fallback={<p className="py-6 text-center text-xs text-mute">正在加载活论文草稿…</p>}>
                           <LiveManuscriptPanel
                             defaultOpen
                             deliveryId="demo-sample-v2"
                             packageSha256={DEMO_MANUSCRIPT_AUDIT.newPackageSha256 ?? undefined}
                             initialAudit={DEMO_MANUSCRIPT_AUDIT}
+                            disabledFormats={{ docx: "Word 内容控件导出请在桌面版中使用" }}
+                            disableRefreshReason="旧草稿回传刷新请在桌面版中使用"
                             onExport={async (fmt) => {
-                              if (fmt === "docx") throw new Error("Word 内容控件导出请在桌面版中使用。")
+                              if (fmt === "docx") return
                               const file = buildDemoManuscriptDownload(fmt)
                               triggerTextDownload(file.filename, file.content, file.mime)
                             }}
-                            onRefresh={async () => {
-                              throw new Error("旧草稿回传刷新请在桌面版中使用，此处仅展示示例变动审计单。")
-                            }}
+                            onRefresh={async () => DEMO_MANUSCRIPT_AUDIT}
                           />
-                        </Suspense>
+                        </LazyBoundary>
                       </div>
                     ) : null}
                   </div>

@@ -2,7 +2,7 @@
 // 把每个部件在每种状态下的样子同时铺开，浅色/深色跟随系统；e2e/gallery.e2e.ts 对它做对比度审计、窄屏检查和视觉回归。
 // 数据是合成的，但形态取自真实录像（e2e/fixtures/sessions）：命令带工作区绝对路径、思考是英文、结果是 save_result 摘要。
 // 注：McpBuiltinCards / McpServerForm / McpJsonImport 为 McpSettings 受控子组件，随设置页测试覆盖。
-// 高阶工作流组件由 GalleryStudio 静态渲染：PlotStudio / LiveManuscriptPanel / RefereePanel / DeliveryDiffModal / CausalDagDrawer / StataMigratePanel / PdfReplicationPanel / RecipeCapsuleModal。
+// 高阶工作流组件由 GalleryStudio 静态渲染：PlotStudio / LiveManuscriptPanel / Table1Panel / RefereePanel / DeliveryDiffModal / CausalDagDrawer / StataMigratePanel / PdfReplicationPanel / RecipeCapsuleModal。
 import { GalleryStudio } from "./GalleryStudio"
 import type {
   ArFResult,
@@ -27,6 +27,7 @@ import { DataEditorAuditCard } from "./components/DataEditorAuditCard"
 import { DataProfileView } from "./components/DataProfile"
 import { DiagnosticsView } from "./components/Diagnostics"
 import { DynamicHarnessCard } from "./components/DynamicHarnessCard"
+import { ErrorBoundary } from "./components/ErrorBoundary"
 import { AgnesFreeGuideBanner } from "./components/FreeTrialGuide"
 import { InteractionCard } from "./components/Interaction"
 import { DecisionCard, DecisionLine, ItemView, NoticeBar, StepGroup, StoppedMark, ThinkingLine, UndeliveredNote } from "./components/Items"
@@ -536,6 +537,11 @@ export default function Gallery() {
         <DiagnosticsView title="运行排错日志" open error="记录已变化，请重新读取后预览。" />
         <DiagnosticsView title="运行排错日志" open view={diagnosticsExample()} preview />
         <DiagnosticsView title="运行排错日志" open view={diagnosticsExample(false, true)} />
+      </Block>
+
+      <Block title="错误边界" note="分包加载失败兜底态（常规 / 紧凑）">
+        <ErrorBoundary label="画布" initialError={new Error("chunk load failed")} />
+        <ErrorBoundary label="图表精修" compact initialError={new Error("chunk load failed")} />
       </Block>
 
       <GalleryStudio />

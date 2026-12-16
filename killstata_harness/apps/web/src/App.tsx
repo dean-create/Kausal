@@ -1,15 +1,19 @@
 import { GitBranch, Menu, PanelLeft, PanelRight } from "lucide-react"
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { LazyBoundary, retryableLazy } from "./components/ErrorBoundary"
 type CanvasComponent = typeof import("./components/Canvas")["Canvas"]
 let resolvedCanvas: CanvasComponent | null = null
 let canvasPromise: Promise<{ default: CanvasComponent }> | null = null
 const loadCanvas = () => (canvasPromise ??= import("./components/Canvas").then((m) => {
   resolvedCanvas = m.Canvas
   return { default: m.Canvas }
+}).catch((err) => {
+  canvasPromise = null
+  throw err
 }))
-const LazyCanvas = lazy(loadCanvas)
-const CommandPalette = lazy(() => import("./components/CommandPalette").then((m) => ({ default: m.CommandPalette })))
-const SettingsDialog = lazy(() => import("./components/Settings").then((m) => ({ default: m.SettingsDialog })))
+const LazyCanvas = retryableLazy(loadCanvas)
+const CommandPalette = retryableLazy(() => import("./components/CommandPalette").then((m) => ({ default: m.CommandPalette })))
+const SettingsDialog = retryableLazy(() => import("./components/Settings").then((m) => ({ default: m.SettingsDialog })))
 
 function CanvasSlot(props: React.ComponentProps<CanvasComponent>) {
   if (resolvedCanvas) {
@@ -17,16 +21,16 @@ function CanvasSlot(props: React.ComponentProps<CanvasComponent>) {
     return <SyncCanvas {...props} />
   }
   return (
-    <Suspense fallback={<div className="grid h-full place-items-center bg-sunk text-xs text-mute">正在加载画布…</div>}>
+    <LazyBoundary label="画布" fallback={<div className="grid h-full place-items-center bg-sunk text-xs text-mute">正在加载画布…</div>}>
       <LazyCanvas {...props} />
-    </Suspense>
+    </LazyBoundary>
   )
 }
 import { getPrefs, matchShortcut } from "./prefs"
 import { Sidebar } from "./components/Sidebar"
 import { Thread } from "./components/Thread"
 import { WorkflowStageBadge } from "./components/WorkflowHealth"
-import { useModalFocus } from "./focus"
+import { isImeComposing, useModalFocus } from "./focus"
 import { tidyPaths } from "./hygiene"
 import { attachImages, boot, closeCommandPalette, closeDrawer, closePanel, closeSettings, ensureZeroStateWorkspace, isImageFile, newThread, openSettings, openThread, stemProjectName, toggleCommandPalette, togglePanel, upload, useStore } from "./store"
 
@@ -192,7 +196,7 @@ export function App() {
   keyState.current = { toggleSidebar, settingsOpen, readOnlyDemo }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return
+      if (e.defaultPrevented || isImeComposing(e)) return
       if (document.querySelector('[data-shortcut-recorder="1"]')) return
       const s = getPrefs().shortcuts
       if (matchShortcut(e, s.toggleSidebar)) { e.preventDefault(); keyState.current.toggleSidebar(); return }
@@ -329,8 +333,8 @@ export function App() {
           <CanvasSlot onClose={closePanel} expanded={canvasExpanded} onToggleExpand={() => setCanvasExpanded((v) => !v)} />
         </aside>
       ) : null}
-      {commandPaletteOpen || paletteLoaded ? <Suspense fallback={null}><CommandPalette /></Suspense> : null}
-      {settingsOpen ? <Suspense fallback={null}><SettingsDialog /></Suspense> : null}
+      {commandPaletteOpen || paletteLoaded ? <LazyBoundary label="快捷面板" compact fallback={null}><CommandPalette /></LazyBoundary> : null}
+      {settingsOpen ? <LazyBoundary label="设置" fallback={null}><SettingsDialog /></LazyBoundary> : null}
       {left ? <Drawer side="left" label="研究列表" onClose={() => setLeft(false)}><Sidebar onPick={() => setLeft(false)} onClose={() => setLeft(false)} /></Drawer> : null}
       {!wide && drawerOpen ? (
         <Drawer side="right" label="交付与文件" wide onClose={closePanel}>
