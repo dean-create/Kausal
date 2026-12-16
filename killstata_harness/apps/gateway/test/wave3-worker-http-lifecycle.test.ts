@@ -636,8 +636,10 @@ describe("Wave 3 G-15: settings.ts forwards reasoningDialect for auto-title and 
   })
 })
 
+const HAS_LOCAL_CODEX_BIN = existsSync(path.resolve(import.meta.dir, "../../../.cache/npm-codex/node_modules/.bin/codex"))
+
 describe("Wave 3 F-09 E2E: real Codex fast-fails on upstream HTTP 402 without multi-round retries", () => {
-  test("upstream 402 hits upstream exactly once and finishes with insufficient_balance notice", async () => {
+  test.skipIf(!HAS_LOCAL_CODEX_BIN)("upstream 402 hits upstream exactly once and finishes with insufficient_balance notice", async () => {
     process.env.KILLSTATA_DATA_DIR = makeTempDir("ks-w3-402-e2e-")
     process.env.DEEPSEEK_API_KEY = "sk-test-402-e2e-key"
     let upstreamHits = 0
