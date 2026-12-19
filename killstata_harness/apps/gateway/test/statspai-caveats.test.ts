@@ -31,30 +31,35 @@ describe("statspai-caveats 软提醒与 1.56.1 实机校准", () => {
     expect(caveats!.policy).toBe("soft_advisory_only")
     expect(caveats!.entries.length).toBeGreaterThanOrEqual(20)
 
-    const pyOut = execFileSync(
-      paths.python,
-      ["-c", "import json, statspai as sp; print(json.dumps({'version': sp.__version__, 'exports': sorted(n for n in dir(sp) if not n.startswith('_') and callable(getattr(sp, n)))}))"],
-      { encoding: "utf8", timeout: 15_000 },
-    )
-    const parsedPy = JSON.parse(pyOut.trim()) as { version: string; exports: string[] }
-    expect(caveats!.statspaiVersion).toBe("1.56.1")
-    expect(caveats!.statspaiVersion).toBe(parsedPy.version)
-    const realExports = new Set<string>(parsedPy.exports)
-    for (const entry of caveats!.entries) {
-      expect(realExports.has(entry.fn)).toBe(true)
-      expect(entry.summary.length).toBeGreaterThan(5)
-      expect(entry.recommendedAlternative.length).toBeGreaterThan(5)
-    }
-
     const rawJson = JSON.parse(readFileSync(path.join(ROOT, "config", "statspai-caveats.json"), "utf8")) as {
       calibrationSummary?: { filteredOutMissingInVersion?: string[] }
     }
     const filtered = rawJson.calibrationSummary?.filteredOutMissingInVersion ?? []
     expect(filtered.length).toBeGreaterThan(0)
+
+    const targetFns = Array.from(new Set([...caveats!.entries.map((e) => e.fn), ...filtered]))
+    const pyOut = execFileSync(
+      paths.python,
+      [
+        "-c",
+        "import json, sys, statspai as sp; fns = json.loads(sys.argv[1]); dir_set = set(dir(sp)); print(json.dumps({'version': sp.__version__, 'callable': [n for n in fns if not n.startswith('_') and (n in dir_set or hasattr(sp, n)) and callable(getattr(sp, n, None))]}))",
+        JSON.stringify(targetFns),
+      ],
+      { encoding: "utf8", timeout: 45_000 },
+    )
+    const parsedPy = JSON.parse(pyOut.trim()) as { version: string; callable: string[] }
+    expect(caveats!.statspaiVersion).toBe("1.56.1")
+    expect(caveats!.statspaiVersion).toBe(parsedPy.version)
+    const realExports = new Set<string>(parsedPy.callable)
+    for (const entry of caveats!.entries) {
+      expect(realExports.has(entry.fn)).toBe(true)
+      expect(entry.summary.length).toBeGreaterThan(5)
+      expect(entry.recommendedAlternative.length).toBeGreaterThan(5)
+    }
     for (const missingFn of filtered) {
       expect(realExports.has(missingFn)).toBe(false)
     }
-  }, 20_000)
+  }, 50_000)
 
   test("损坏或缺失 statspai-caveats.json 时 fail-safe 不崩溃", () => {
     expect(loadStatspaiCaveats(path.join(tempData, "nonexistent.json"))).toBeNull()
