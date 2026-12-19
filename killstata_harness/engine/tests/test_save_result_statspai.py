@@ -31,7 +31,7 @@ def test_save_result_statspai_cs_did_aggte(tmp_path: Path) -> None:
     validate_result_record(rec)
 
     assert rec["library"] == "statspai"
-    assert rec["library_version"] == "1.54.0"
+    assert rec["library_version"] == "1.56.1"
     assert rec["model_class"] == "CausalResult"
     assert rec["dependent"] == "lemp"
     assert rec["clusters"]["note"] != "非聚类标准误"
@@ -583,6 +583,58 @@ def test_save_result_statspai_cluster_vcov_not_nonrobust_and_spreg_square_vm(tmp
     assert all(len(row) == 2 for row in sp_rec["vcov"]["matrix"])
 
 
+def test_save_result_statspai_1561_csdid_method_alias_and_att_property(tmp_path: Path) -> None:
+    import numpy as np
+    import statspai as sp
+    from statspai.exceptions import MethodIncompatibility
 
+    df = sp.datasets.mpdta().copy()
+    rng = np.random.default_rng(123)
+    unit_z = {u: float(rng.normal()) for u in df["countyreal"].unique()}
+    df["z"] = df["countyreal"].map(unit_z)
+
+    gt_dripw = sp.callaway_santanna(
+        data=df, y="lemp", t="year", i="countyreal", g="first_treat", x=["z"], method="dripw", bstrap=False
+    )
+    gt_dr = sp.callaway_santanna(
+        data=df, y="lemp", t="year", i="countyreal", g="first_treat", x=["z"], estimator="dr", bstrap=False
+    )
+    gt_reg = sp.callaway_santanna(
+        data=df, y="lemp", t="year", i="countyreal", g="first_treat", x=["z"], method="reg", bstrap=False
+    )
+    gt_est_reg = sp.callaway_santanna(
+        data=df, y="lemp", t="year", i="countyreal", g="first_treat", x=["z"], estimator="reg", bstrap=False
+    )
+
+    ag_dripw = sp.aggte(gt_dripw, type="simple", bstrap=False)
+    ag_dr = sp.aggte(gt_dr, type="simple", bstrap=False)
+    ag_reg = sp.aggte(gt_reg, type="simple", bstrap=False)
+    ag_est_reg = sp.aggte(gt_est_reg, type="simple", bstrap=False)
+
+    assert gt_dripw.model_info.get("estimator") == "DR"
+    assert gt_reg.model_info.get("estimator") == "REG"
+    assert math.isclose(float(ag_dripw.att), float(ag_dripw.estimate), rel_tol=1e-12)
+    assert math.isclose(float(ag_dripw.estimate), float(ag_dr.estimate), rel_tol=1e-12)
+    assert math.isclose(float(ag_dripw.se), float(ag_dr.se), rel_tol=1e-12)
+    assert math.isclose(float(ag_reg.estimate), float(ag_est_reg.estimate), rel_tol=1e-12)
+    assert not math.isclose(float(ag_reg.estimate), float(ag_dripw.estimate), abs_tol=1e-6)
+
+    rec = save_result(ag_dripw, tmp_path / "cs_dripw.json", data=df, label="cs_dripw")
+    validate_result_record(rec)
+    assert rec["library_version"] == "1.56.1"
+    assert math.isclose(rec["coefficients"]["estimate"][0], float(ag_dripw.att), rel_tol=1e-12)
+
+    # 同时传入 method= 与 estimator= 必须显式抛出 MethodIncompatibility，防止静默覆盖
+    with pytest.raises(MethodIncompatibility, match=r"estimator=.*method="):
+        sp.callaway_santanna(
+            data=df,
+            y="lemp",
+            t="year",
+            i="countyreal",
+            g="first_treat",
+            method="dripw",
+            estimator="dr",
+            bstrap=False,
+        )
 
 

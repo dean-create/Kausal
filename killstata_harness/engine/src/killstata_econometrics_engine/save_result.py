@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 import csv
 from dataclasses import asdict, is_dataclass
 import functools
@@ -20,10 +20,18 @@ import sys
 import sysconfig
 import types
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from .errors import EngineError
-from .result_schema import DEFAULT_MAX_BYTES, _key, validate_result_record
+from .result_schema import DEFAULT_MAX_BYTES, _key, is_deterministic_method, validate_result_record
+from .save_result_helpers import (
+    _STATSPAI_KEY_STATS_SPEC as _STATSPAI_KEY_STATS_SPEC,
+    _extract_bacon_decomposition,
+    _extract_fama_macbeth_extras,
+    _extract_statspai_key_stats as _extract_statspai_key_stats,
+    _format_key_stat as _format_key_stat,
+    _validate_structured_panel,
+)
 
 __all__ = ["save_result", "save_structured_result", "load_result"]
 SCHEMA_VERSION = 2
@@ -433,7 +441,10 @@ def _add_v2_fields(model: Any, rec: dict) -> None:
             declare(_key("/clusters/counts", name), base_src if value is not None else "unknown",
                     None if value is not None else "实际分组信息不足，不能借caller参数补组数。")
     inference = rec["inference"]
-    declare("/inference", "unknown", "该类/方法/版本或推断配置未在当前OLS/FE白名单内，不能猜测。")
+    if rec.get("inference_mode") == "deterministic":
+        declare("/inference", base_src, "确定性非抽样分解/指标结果（inference_mode='deterministic'），无抽样推断分布。")
+    else:
+        declare("/inference", "unknown", "该类/方法/版本或推断配置未在当前OLS/FE白名单内，不能猜测。")
     for name in ("small_sample", "library_config"):
         if inference[name] is not None:
             declare(_key("/inference", name), "library_extracted")
@@ -452,9 +463,13 @@ def _add_v2_fields(model: Any, rec: dict) -> None:
     unknown_nulls(rec)
     if inference["distribution"] == "normal":
         declare("/inference/df", "library_extracted", "normal推断不使用t自由度，null为已知不适用。")
-    if "panel" in rec:
-        declare("/panel/entities", "library_extracted" if rec["panel"]["entities"] is not None else "unknown",
-                None if rec["panel"]["entities"] is not None else "库内entity计数不是非负安全整数，不能取整猜测。")
+    if "panel" in rec and isinstance(rec["panel"], dict):
+        if "entities" in rec["panel"]:
+            declare("/panel/entities", base_src if rec["panel"]["entities"] is not None else "unknown",
+                    None if rec["panel"]["entities"] is not None else "库内entity计数不是非负安全整数，不能取整猜测。")
+        if "periods" in rec["panel"]:
+            declare("/panel/periods", base_src if rec["panel"]["periods"] is not None else "unknown",
+                    None if rec["panel"]["periods"] is not None else "库内period计数不是正安全整数，不能取整猜测。")
     if isinstance(rec.get("extra"), dict) and isinstance(rec["extra"].get("key_stats"), list):
         declare("/extra/key_stats", "library_extracted", "模型对象提取的关键诊断与汇总统计量。")
     rec["evidence"] = evidence
@@ -475,10 +490,18 @@ def _from_pyfixest(m: Any, data: Any, cluster: Any) -> dict:
     fe_tuple = getattr(model_desc, "fixed_effects", None)
     fixed_effects = [str(t).strip() for t in fe_tuple if str(t).strip()] if fe_tuple is not None else []
     nobs = int(sample_info.n_obs if sample_info is not None else m._N)
+    is_did2s = getattr(model_desc, "method", None) == "did2s"
+    raw_depvar = getattr(model_desc, "depvar", None)
+    depvar = (
+        raw_depvar[:-4]
+        if (is_did2s and isinstance(raw_depvar, str) and len(raw_depvar) > 4 and raw_depvar.endswith("_hat"))
+        else raw_depvar
+    )
     rec = {
         "library": "pyfixest", "library_version": _version("pyfixest"), "model_class": type(m).__name__,
+        **({"method": "did2s"} if is_did2s else {}),
         "spec": getattr(model_desc, "model_name", None) or getattr(m, "_fml", None),
-        "dependent": getattr(model_desc, "depvar", None),
+        "dependent": depvar,
         "coefficients": {
             "names": names,
             "estimate": _list(coeftable.estimate if coeftable is not None else m._beta_hat),
@@ -1124,86 +1147,6 @@ def _extract_statspai_fallback_coefs(
     return None
 
 
-_STATSPAI_KEY_STATS_SPEC: tuple[tuple[tuple[str, ...], str, str], ...] = (
-    (("threshold", "gamma", "threshold_hat"), "门槛值", "float"),
-    (("linearity_p", "linearity_pvalue", "lr_p", "lr_pvalue", "boot_p", "f_pvalue", "threshold_p"), "线性/门槛检验 p", "pval"),
-    (("prop_mediated", "proportion_mediated", "mediated_share"), "中介占比", "float"),
-    (("first_stage_f", "kp_f", "f_stat"), "第一阶段 F", "float"),
-    (("ar1_p", "ar1_pvalue"), "AR(1) p", "pval"),
-    (("ar2_p", "ar2_pvalue"), "AR(2) p", "pval"),
-    (("hansen_j_p", "hansen_p", "sargan_p"), "Hansen/Sargan p", "pval"),
-    (("mills_lambda", "imr_lambda", "lambda_imr"), "逆米尔斯比 λ", "float"),
-    (("spatial_rho",), "空间滞后 ρ", "float"),
-    (("rho",), "相关系数 ρ", "float"),
-    (("lambda_", "spatial_lambda"), "空间误差 λ", "float"),
-    (("moran_i", "morans_i"), "Moran's I", "float"),
-    (("moran_p", "morans_p"), "Moran p", "pval"),
-    (("pseudo_r2", "prsquared"), "Pseudo R²", "float"),
-    (("n_treated",), "处理单元", "int"),
-    (("n_control", "n_donors"), "对照单元", "int"),
-    (("pre_rmspe", "rmspe_pre", "rmspe"), "前处理 RMSPE", "float"),
-    (("post_rmspe", "rmspe_post"), "后处理 RMSPE", "float"),
-    (("max_abs_diff", "max_smd"), "最大平衡差", "float"),
-    (("n_instruments",), "工具变量数", "int"),
-    (("n_units", "n_entities", "n_groups"), "个体数", "int"),
-    (("n_periods", "n_time"), "时期数", "int"),
-)
-
-
-def _format_key_stat(val: float, kind: str) -> str:
-    if kind == "int" and float(val).is_integer():
-        return str(int(val))
-    if kind == "pval":
-        if 0.0 <= val < 0.0001:
-            return "<0.0001"
-        return f"{val:.4f}"
-    return f"{val:.4g}"
-
-
-def _extract_statspai_key_stats(r: Any, info: dict[str, Any]) -> list[dict[str, str]]:
-    diag = getattr(r, "diagnostics", None)
-    diag_dict = diag if isinstance(diag, dict) else {}
-    out: list[dict[str, str]] = []
-    seen_labels: set[str] = set()
-    # 空间计量 SDM/SAR/SEM/SpatialPanelResult 的 spatial_param + spatial_param_value
-    sp_param = str(info.get("spatial_param") or getattr(r, "spatial_param", None) or "").strip().lower()
-    sp_val = _num(info.get("spatial_param_value", getattr(r, "spatial_param_value", None)))
-    if sp_val is not None and sp_param in ("rho", "lambda"):
-        sp_label = "空间滞后 ρ" if sp_param == "rho" else "空间误差 λ"
-        out.append({"label": sp_label, "value": _format_key_stat(sp_val, "float")})
-        seen_labels.add(sp_label)
-    for keys, label, kind in _STATSPAI_KEY_STATS_SPEC:
-        if len(out) >= 6:
-            break
-        if label in seen_labels:
-            continue
-        raw: Any = None
-        for k in keys:
-            if k in info and info[k] is not None:
-                raw = info[k]
-                break
-            if k in diag_dict and diag_dict[k] is not None:
-                raw = diag_dict[k]
-                break
-            attr_v = getattr(r, k, None)
-            if attr_v is not None:
-                raw = attr_v
-                break
-        if raw is None or isinstance(raw, bool):
-            continue
-        num = _num(raw)
-        if num is None:
-            continue
-        out.append({"label": label, "value": _format_key_stat(num, kind)})
-        seen_labels.add(label)
-    if len(out) < 6 and "对数似然" not in seen_labels:
-        ll_raw = diag_dict.get("Log-Likelihood", info.get("loglik", getattr(r, "log_likelihood", getattr(r, "llf", None))))
-        ll_num = _num(ll_raw) if not isinstance(ll_raw, bool) else None
-        if ll_num is not None:
-            out.append({"label": "对数似然", "value": _format_key_stat(ll_num, "float")})
-    return out
-
-
 def _from_statspai(r: Any, data: Any, cluster: Any, *, genuine: bool = True) -> tuple[dict, Any]:
     tidy_df = None
     tidy_fn = getattr(r, "tidy", None)
@@ -1224,25 +1167,30 @@ def _from_statspai(r: Any, data: Any, cluster: Any, *, genuine: bool = True) -> 
     elif isinstance(r, dict):
         to_dict_val = dict(r)
 
-    detail_df = getattr(r, "detail", None)
-    detail_extracted = _extract_statspai_table(detail_df) if detail_df is not None else None
-    tidy_extracted = _extract_statspai_table(tidy_df) if tidy_df is not None else None
-
-    extracted = None
-    if detail_extracted is not None and (tidy_extracted is None or len(detail_extracted[0]) > len(tidy_extracted[0])):
-        extracted = detail_extracted
-    elif tidy_extracted is not None:
-        extracted = tidy_extracted
+    bacon_parsed = _extract_bacon_decomposition(r, to_dict_val)
+    if bacon_parsed is not None:
+        extracted, extra_bacon, bacon_stats, bacon_n_units = bacon_parsed
     else:
-        for alt_attr in ("summary_df", "table", "results_df"):
-            alt_df = getattr(r, alt_attr, None)
-            if alt_df is not None:
-                alt_extracted = _extract_statspai_table(alt_df)
-                if alt_extracted is not None:
-                    extracted = alt_extracted
-                    break
-        if extracted is None:
-            extracted = _extract_statspai_fallback_coefs(r, to_dict_val)
+        extra_bacon, bacon_stats, bacon_n_units = None, [], None
+        detail_df = getattr(r, "detail", None)
+        detail_extracted = _extract_statspai_table(detail_df) if detail_df is not None else None
+        tidy_extracted = _extract_statspai_table(tidy_df) if tidy_df is not None else None
+
+        extracted = None
+        if detail_extracted is not None and (tidy_extracted is None or len(detail_extracted[0]) > len(tidy_extracted[0])):
+            extracted = detail_extracted
+        elif tidy_extracted is not None:
+            extracted = tidy_extracted
+        else:
+            for alt_attr in ("summary_df", "table", "results_df"):
+                alt_df = getattr(r, alt_attr, None)
+                if alt_df is not None:
+                    alt_extracted = _extract_statspai_table(alt_df)
+                    if alt_extracted is not None:
+                        extracted = alt_extracted
+                        break
+            if extracted is None:
+                extracted = _extract_statspai_fallback_coefs(r, to_dict_val)
 
     if extracted is None or not extracted[0] or all(v is None for v in extracted[1]):
         raise EngineError("UNSUPPORTED_RESULT", "statspai 结果对象缺少标准系数表。", field="model")
@@ -1411,8 +1359,19 @@ def _from_statspai(r: Any, data: Any, cluster: Any, *, genuine: bool = True) -> 
             violations_list = []
 
     estimand_str = _first_str(getattr(r, "estimand", None))
-    model_class = _first_str(info.get("estimator_label"), info.get("model_type")) or (type(r).__name__.lstrip("_") or type(r).__name__)
+    model_class = (
+        "BaconDecompositionResult"
+        if bacon_parsed is not None
+        else (_first_str(info.get("estimator_label"), info.get("model_type")) or (type(r).__name__.lstrip("_") or type(r).__name__))
+    )
+    if bacon_parsed is not None:
+        spec = "bacon_decomposition"
+    fm_panel, fm_key_stats = _extract_fama_macbeth_extras(r, info, dinfo, nobs)
     key_stats = _extract_statspai_key_stats(r, info)
+    priority_stats = bacon_stats or fm_key_stats
+    if priority_stats:
+        seen_ks = {item["label"] for item in priority_stats}
+        key_stats = [*priority_stats, *(item for item in key_stats if item["label"] not in seen_ks)]
     extra_block: dict[str, Any] = {
         "statspai": {
             "method": spec if genuine else None,
@@ -1423,6 +1382,8 @@ def _from_statspai(r: Any, data: Any, cluster: Any, *, genuine: bool = True) -> 
     }
     if not genuine:
         extra_block["extraction_source"] = "unverified_custom"
+    if extra_bacon is not None:
+        extra_block["bacon_decomposition"] = extra_bacon
     if key_stats:
         extra_block["key_stats"] = key_stats
     inferred_fe: list[str] = []
@@ -1433,15 +1394,29 @@ def _from_statspai(r: Any, data: Any, cluster: Any, *, genuine: bool = True) -> 
             inferred_fe.append(ent_col)
         if eff_kind in ("time", "twoways", "twoway") and time_col:
             inferred_fe.append(time_col)
+    panel_entities = next(
+        (v for src in (info, dinfo) for k in ("n_entities", "n_units") if (v := _safe_count(src.get(k))) and (nobs is None or v <= nobs)),
+        next((v for k in ("n_entities", "n_units") if (v := _safe_count(getattr(r, k, None))) and (nobs is None or v <= nobs)), None),
+    )
+    if panel_entities is None and bacon_n_units is not None and (nobs is None or bacon_n_units <= nobs):
+        panel_entities = bacon_n_units
+    panel_block: dict[str, int] | None = dict(fm_panel) if fm_panel else None
+    if panel_entities is not None:
+        if panel_block is None:
+            panel_block = {"entities": panel_entities}
+        elif "entities" not in panel_block:
+            panel_block["entities"] = panel_entities
     rec: dict[str, Any] = {
         "library": "statspai" if genuine else "unverified_custom",
         "library_version": (_version("StatsPAI") or _version("statspai")) if genuine else None,
         "model_class": model_class, "spec": spec, "dependent": dependent,
+        **({"method": "bacon_decomposition", "inference_mode": "deterministic"} if bacon_parsed is not None else {}),
         "coefficients": {"names": names, "estimate": est, "std_error": se_list, "t": t_vals, "p": p_vals, "ci_low": ci_lo, "ci_high": ci_hi},
         "vcov": {"names": names, "matrix": vcov_mat, "type": vcov_type, "detail": None},
         "nobs": nobs, "df": df_map, "fixed_effects": inferred_fe, "clusters": clusters,
         "r2": _num(getattr(r, "r2", getattr(r, "rsquared", None))),
         "r2_within": _num(getattr(r, "r2_within", None)),
+        **({"panel": panel_block} if panel_block is not None else {}),
         **({"estimand": estimand_str} if estimand_str is not None else {}),
         "extra": extra_block,
     }
@@ -1649,8 +1624,14 @@ def save_result(
             rec, used = _from_statspai_dict(model, data)
         else:
             raise EngineError("UNSUPPORTED_RESULT", f"不支持的结果对象：{module}.{cls.__name__}。支持 pyfixest、linearmodels、statsmodels、rdrobust、statspai（其余估计量请用 save_structured_result）。", field="model")
-    if rec.get("dependent") is None and isinstance(dependent, str) and dependent.strip():
-        rec["dependent"] = dependent.strip()
+    dep_caller_override = False
+    dep_arg = dependent.strip() if isinstance(dependent, str) and dependent.strip() else None
+    if dep_arg is not None:
+        if rec.get("dependent") is None:
+            rec["dependent"] = dep_arg
+        elif rec.get("dependent") == f"{dep_arg}_hat":
+            rec["dependent"] = dep_arg
+            dep_caller_override = True
     if rec.get("estimand") is None and isinstance(estimand, str) and estimand.strip():
         est_clean = estimand.strip()
         rec["estimand"] = est_clean
@@ -1702,6 +1683,11 @@ def save_result(
     rec["label"] = label
     rec["environment"] = {"python": ".".join(map(str, sys.version_info[:3])), "numpy": _version("numpy"), "pandas": _version("pandas"), "scipy": _version("scipy")}
     _add_v2_fields(model, rec)
+    if dep_caller_override:
+        rec["evidence"]["/dependent"] = {
+            "source": "caller_declared",
+            "reason": "调用方显式声明原始因变量名称，消除二阶段 _hat 后缀冲突。",
+        }
     if fe_caller_declared:
         rec["evidence"]["/fixed_effects"] = {
             "source": "caller_declared",
@@ -1846,11 +1832,23 @@ def save_structured_result(
     df: dict[str, float | int | None] | None = None,
     r2: float | None = None,
     r2_within: float | None = None,
+    panel: Mapping[str, Any] | None = None,
+    inference_mode: Literal["inferential", "deterministic"] = "inferential",
     extra: dict[str, Any] | None = None,
     csv_table: bool = True,
 ) -> dict[str, Any]:
     """通用结构化结果持久化接口（schema_version=2），执行严格 fail-closed 数值健全性校验。"""
     _validate_path_arg(path)
+    if not isinstance(inference_mode, str) or inference_mode not in ("inferential", "deterministic"):
+        raise EngineError("INVALID_ARGUMENT", "inference_mode 必须是 'inferential' 或 'deterministic'。", field="inference_mode")
+    clean_method = _nonempty_text(method, "method")
+    clean_model_class = _nonempty_text(model_class, "model_class", nullable=True)
+    if inference_mode == "deterministic" and not is_deterministic_method(clean_model_class, clean_method):
+        raise EngineError(
+            "INVALID_RESULT_FILE",
+            "inference_mode='deterministic' 仅允许用于指数/权重/熵权/主成分/DEA/SBM/分解等确定性非抽样方法，常规统计估计必须提供 std_error > 0 或置信区间。",
+            field="inference_mode",
+        )
 
     raw_terms = _to_seq(terms, "terms")
     if not raw_terms:
@@ -1919,7 +1917,7 @@ def save_structured_result(
             )
             if not is_ref:
                 raise EngineError("INVALID_RESULT_FILE", f"std_errors[{i}] 必须严格大于 0。", field="std_errors")
-        if clean_se[i] is None and not (clean_lo[i] is not None and clean_hi[i] is not None):
+        if clean_se[i] is None and inference_mode != "deterministic" and not (clean_lo[i] is not None and clean_hi[i] is not None):
             raise EngineError("INVALID_RESULT_FILE", f"第 {i} 项必须至少提供有效的 std_error > 0 或置信区间。", field="std_errors")
 
     clean_p: list[float | None] = [None] * k
@@ -1960,12 +1958,10 @@ def save_structured_result(
         clean_lib_ver = None
     else:
         clean_lib_ver = _nonempty_text(library_version, "library_version")
-    clean_method = _nonempty_text(method, "method")
     clean_estimand = _nonempty_text(estimand, "estimand", nullable=True)
     clean_dependent = _nonempty_text(dependent, "dependent", nullable=True)
     clean_label = _nonempty_text(label, "label", nullable=True)
     clean_spec = _nonempty_text(spec, "spec", nullable=True)
-    clean_model_class = _nonempty_text(model_class, "model_class", nullable=True)
     clean_vcov_type = _nonempty_text(vcov_type, "vcov_type", nullable=True)
 
     sanitized_extra: dict[str, Any] | None = None
@@ -2040,35 +2036,40 @@ def save_structured_result(
 
     clean_r2 = None if r2 is None else _real_float(r2, "r2")
     clean_r2_within = None if r2_within is None else _real_float(r2_within, "r2_within")
+    clean_panel = _validate_structured_panel(panel, clean_nobs)
 
     inf_dist, inf_df = "unknown", None
     inf_lib_cfg: dict[str, Any] = {"method": clean_method, "estimand": clean_estimand, "structured": True}
-    lib_l = (clean_library or "").strip().lower()
-    mc_l = (clean_model_class or "").strip().lower()
-    meth_l = (clean_method or "").strip().lower()
-    df_t_v, df_r_v = _positive_df(clean_df.get("t_dist")), _positive_df(clean_df.get("resid"))
-    if lib_l == "statsmodels" and (mc_l == "ols" or meth_l == "ols"):
-        cl_cnts = [v for v in clean_clusters["counts"].values() if isinstance(v, int) and v >= 2]
-        inf_df = df_t_v or (float(min(cl_cnts) - 1) if clean_clusters["variables"] and cl_cnts else df_r_v)
-        if inf_df is not None:
-            sm_cov = "cluster" if clean_clusters["variables"] else ("nonrobust" if (clean_vcov_type or "").lower() in ("", "iid", "nonrobust") else clean_vcov_type)
-            inf_dist = "t"
-            inf_lib_cfg.update({"cov_type": sm_cov, "use_t": True})
-    elif lib_l == "pyfixest" and (mc_l == "feols" or meth_l in ("fe", "feols", "ols")) and df_t_v is not None:
-        vc_det = "CRV1" if clean_clusters["variables"] and (clean_vcov_type or "").lower() in ("", "crv1", "cluster", "clustered") else (clean_vcov_type or "iid")
-        vc_kind = "CRV" if vc_det.upper().startswith("CRV") else ("iid" if vc_det.lower() == "iid" else "hetero")
-        inf_dist, inf_df = "t", df_t_v
-        inf_lib_cfg.update({"method": "feols", "is_iv": False, "has_weights": False, "vcov_type": vc_kind, "vcov_detail": vc_det,
-                            "ssc": {"k_adj": True, "k_fixef": "nonnested", "G_adj": True, "G_df": "min"}})
-    elif lib_l == "rdrobust" or (lib_l == "pyfixest" and mc_l == "fepois"):
-        inf_dist, inf_df = "normal", None
-    elif lib_l == "linearmodels" and df_r_v is not None:
-        inf_dist, inf_df = "t", df_r_v
-    elif df_t_v is not None:
-        inf_dist, inf_df = "t", df_t_v
+    if inference_mode == "deterministic":
+        inf_lib_cfg["inference_mode"] = "deterministic"
+    else:
+        lib_l = (clean_library or "").strip().lower()
+        mc_l = (clean_model_class or "").strip().lower()
+        meth_l = (clean_method or "").strip().lower()
+        df_t_v, df_r_v = _positive_df(clean_df.get("t_dist")), _positive_df(clean_df.get("resid"))
+        if lib_l == "statsmodels" and (mc_l == "ols" or meth_l == "ols"):
+            cl_cnts = [v for v in clean_clusters["counts"].values() if isinstance(v, int) and v >= 2]
+            inf_df = df_t_v or (float(min(cl_cnts) - 1) if clean_clusters["variables"] and cl_cnts else df_r_v)
+            if inf_df is not None:
+                sm_cov = "cluster" if clean_clusters["variables"] else ("nonrobust" if (clean_vcov_type or "").lower() in ("", "iid", "nonrobust") else clean_vcov_type)
+                inf_dist = "t"
+                inf_lib_cfg.update({"cov_type": sm_cov, "use_t": True})
+        elif lib_l == "pyfixest" and (mc_l == "feols" or meth_l in ("fe", "feols", "ols")) and df_t_v is not None:
+            vc_det = "CRV1" if clean_clusters["variables"] and (clean_vcov_type or "").lower() in ("", "crv1", "cluster", "clustered") else (clean_vcov_type or "iid")
+            vc_kind = "CRV" if vc_det.upper().startswith("CRV") else ("iid" if vc_det.lower() == "iid" else "hetero")
+            inf_dist, inf_df = "t", df_t_v
+            inf_lib_cfg.update({"method": "feols", "is_iv": False, "has_weights": False, "vcov_type": vc_kind, "vcov_detail": vc_det,
+                                "ssc": {"k_adj": True, "k_fixef": "nonnested", "G_adj": True, "G_df": "min"}})
+        elif lib_l == "rdrobust" or (lib_l == "pyfixest" and mc_l == "fepois"):
+            inf_dist, inf_df = "normal", None
+        elif lib_l == "linearmodels" and df_r_v is not None:
+            inf_dist, inf_df = "t", df_r_v
+        elif df_t_v is not None:
+            inf_dist, inf_df = "t", df_t_v
 
     rec: dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION, "structured": True, "library": clean_library, "library_version": clean_lib_ver,
+        "schema_version": SCHEMA_VERSION, "structured": True, "inference_mode": inference_mode,
+        "library": clean_library, "library_version": clean_lib_ver,
         "model_class": clean_model_class or clean_method, "method": clean_method, "estimand": clean_estimand, "converged": True,
         "spec": clean_spec, "dependent": clean_dependent, "label": clean_label,
         "coefficients": {"names": clean_terms, "estimate": clean_est, "std_error": clean_se, "t": clean_t, "p": clean_p, "ci_low": clean_lo, "ci_high": clean_hi},
@@ -2087,6 +2088,8 @@ def save_structured_result(
             "small_sample": None, "library_config": inf_lib_cfg,
         },
     }
+    if clean_panel is not None:
+        rec["panel"] = clean_panel
     if sanitized_extra is not None:
         rec["extra"] = sanitized_extra
 
@@ -2094,7 +2097,14 @@ def save_structured_result(
         "": {"source": "caller_declared", "reason": "经 save_structured_result 传入并完成数值健全性校验；不代表后端已独立核验。"},
         "/identity": {"source": "unknown", "reason": "未提供受管执行、规格、输入或代码绑定，忽略模型自填身份属性。"},
         "/analysis_sample": {"source": "unknown", "reason": "未建立受管行身份。"},
-        "/inference": {"source": "caller_declared", "reason": "调用方传入的推断统计量；分布与自由度按已知库口径记录。" if inf_dist != "unknown" else "调用方传入的推断统计量；分布自由度未自动推导。"},
+        "/inference": {
+            "source": "caller_declared",
+            "reason": (
+                "确定性非抽样指标/分解结果（inference_mode='deterministic'），无抽样推断分布。"
+                if inference_mode == "deterministic"
+                else ("调用方传入的推断统计量；分布与自由度按已知库口径记录。" if inf_dist != "unknown" else "调用方传入的推断统计量；分布自由度未自动推导。")
+            ),
+        },
     }
 
     def unknown_nulls(value: Any, pointer: str = "") -> None:
@@ -2119,3 +2129,10 @@ def load_result(path: str | os.PathLike[str]) -> dict[str, Any]:
     from .result_schema import read_result_document
 
     return read_result_document(path).data
+
+
+class _CallableSaveResultModule(types.ModuleType):
+    def __call__(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        return getattr(self, "save_result")(*args, **kwargs)
+if __name__ in sys.modules:
+    sys.modules[__name__].__class__ = _CallableSaveResultModule

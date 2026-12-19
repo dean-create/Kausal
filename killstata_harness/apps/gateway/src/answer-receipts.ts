@@ -14,8 +14,8 @@ export type AnswerReceived = { schema: "killstata_answer_received"; version: 1; 
 export type AnswerDispatch = { schema: "killstata_answer_dispatch"; version: 1; workspaceId: string; threadId: string; interactionId: string; receivedSHA256: string; at: number; gateway: { status: "returned" | "failed"; result: unknown; confirmedSpecId: string | null }; rpc: { status: "written" | "failed" | "not_attempted"; nativeAck: "unknown" } }
 export type AnswerReceiptRecord = { received: AnswerReceived; receivedSHA256: string; dispatch: AnswerDispatch | null; outcome: "unknown" | "gateway_failed" | "rpc_write_failed" | "rpc_write_returned" }
 export class AnswerReceiptError extends Error {
-  constructor(readonly code: "answer_invalid" | "answer_limit" | "answer_receipt_exists" | "answer_receipt_io" | "answer_outcome_unknown") {
-    super(({ answer_invalid: "回答或回答来源无效。", answer_limit: "回答或原问题超过保存限制。", answer_receipt_exists: "这条回答已接收，不能重复提交。", answer_receipt_io: "回答证据无法安全读取或保存。", answer_outcome_unknown: "回答处理结果尚无法完整记录，请先核对原记录，不要重复提交。" })[code])
+  constructor(readonly code: "answer_invalid" | "answer_limit" | "answer_receipt_exists" | "answer_receipt_io" | "answer_outcome_unknown", detail?: string) {
+    super(detail ?? ({ answer_invalid: "回答或回答来源无效。", answer_limit: "回答或原问题超过保存限制。", answer_receipt_exists: "这条回答已接收，不能重复提交。", answer_receipt_io: "回答证据无法安全读取或保存。", answer_outcome_unknown: "回答处理结果尚无法完整记录，请先核对原记录，不要重复提交。" })[code])
   }
 }
 function fail(code: AnswerReceiptError["code"] = "answer_invalid"): never { throw new AnswerReceiptError(code) }

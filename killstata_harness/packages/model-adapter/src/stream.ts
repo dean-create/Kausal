@@ -72,6 +72,13 @@ function isValidJsonObjectString(raw: string): boolean {
   }
 }
 
+function isTruncatedToolCall(name: string, rawArgs: string): boolean {
+  if (!name.trim()) return true
+  const trimmed = rawArgs.trim()
+  if (!trimmed) return true
+  return !isValidJsonObjectString(trimmed)
+}
+
 export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: string, customTools: ReadonlySet<string> = new Set(), onTerminal?: (terminal: UpstreamTerminal) => void | Promise<void>, safeError: (message: string) => string = (s) => s, textOnly = false): AsyncGenerator<Ev> {
   const respId = "resp_" + crypto.randomUUID().replaceAll("-", "").slice(0, 24)
   const output: any[] = []
@@ -214,7 +221,28 @@ export async function* toResponsesEvents(chunks: AsyncIterable<string>, model: s
     }
     yield* closeReasoning(); yield* closeMessage()
     const orderedCalls = [...calls].sort((a, b) => a.idx - b.idx)
-    if (finish !== "length") {
+    if (finish === "length") {
+      const truncatedCall = orderedCalls.find((call) => isTruncatedToolCall(call.name, call.args))
+      if (truncatedCall) {
+        const toolName = safeError(truncatedCall.name.trim() || "unknown").slice(0, 128)
+        await terminal({ outcome: "incomplete", rawUsage: terminalUsage, reason: "truncated_tool_arguments" })
+        yield {
+          type: "response.failed",
+          response: {
+            id: respId,
+            object: "response",
+            status: "failed",
+            model,
+            output: [],
+            error: {
+              code: "server_error",
+              message: `单步输出超限导致工具调用参数截断，请精简思考或缩短单次脚本后重试（工具：${toolName}）。`,
+            },
+          },
+        }
+        return
+      }
+    } else {
       const malformedCall = orderedCalls.find((call) => !customTools.has(call.name) && !isValidJsonObjectString(call.args))
       if (malformedCall) {
         await terminal({ outcome: "incomplete", rawUsage: terminalUsage, reason: "malformed_tool_arguments" })

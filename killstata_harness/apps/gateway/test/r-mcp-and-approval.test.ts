@@ -165,18 +165,20 @@ describe("approval-policy & r-mcp", () => {
       { id: "a-fc", body: { decision: "accept" } },
     ])
 
-    // Network command, permissions, and MCP elicitation STILL require manual approval in "auto"
+    // Network command, sandbox retry (approvalId), humanCommand checkpoint, permissions, and MCP elicitation STILL require manual approval in "auto"
     await (worker as any).onServerRequest({ id: "a-net", method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: "t1", command: "curl https://x", networkApprovalContext: { host: "x" } } })
+    await (worker as any).onServerRequest({ id: "a-retry", method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: "t1", command: "python run.py", approvalId: "sandbox-retry-0179" } })
+    await (worker as any).onServerRequest({ id: "a-human", method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: "t1", command: "python run.py", kind: "humanCommand" } })
     await (worker as any).onServerRequest({ id: "a-fc-root", method: "item/fileChange/requestApproval", params: { threadId: freeId, turnId: "t1", reason: "write outside workspace", grantRoot: "/tmp/other" } })
     await (worker as any).onServerRequest({ id: "a-perm", method: "item/permissions/requestApproval", params: { threadId: freeId, turnId: "t1", permissions: { fs: ["read"] } } })
     await (worker as any).onServerRequest({ id: "a-mcp", method: "mcpServer/elicitation/request", params: { threadId: freeId, turnId: "t1", serverName: "kausal_r", message: "run R?" } })
-    expect(worker.pendingInteractions().map((x) => x.kind)).toEqual(["command", "fileChange", "permissions", "permissions"])
+    expect(worker.pendingInteractions().map((x) => x.kind)).toEqual(["command", "command", "command", "fileChange", "permissions", "permissions"])
     for (const p of [...worker.pendingInteractions()]) worker.reply(p.id, { kind: "decision", approve: false })
 
-    // 2) policy = "workspace_auto": same worker-level gates (offline cmd & fileChange auto-accept; net/perm/elicitation prompt)
+    // 2) policy = "workspace_auto": same worker-level gates (offline cmd & fileChange auto-accept; net/retry/human/perm/elicitation prompt)
     writes.length = 0
     saveDefaultApprovalPolicy("workspace_auto")
-    await (worker as any).onServerRequest({ id: "w-cmd", method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: "t2", command: "python run.py" } })
+    await (worker as any).onServerRequest({ id: "w-cmd", method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: "t2", command: "python run.py", approvalId: null, kind: "command" } })
     await (worker as any).onServerRequest({ id: "w-fc", method: "item/fileChange/requestApproval", params: { threadId: freeId, turnId: "t2" } })
     expect(worker.pendingInteractions()).toHaveLength(0)
     expect(writes).toEqual([
@@ -184,8 +186,10 @@ describe("approval-policy & r-mcp", () => {
       { id: "w-fc", body: { decision: "accept" } },
     ])
     await (worker as any).onServerRequest({ id: "w-net", method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: "t2", command: "curl https://x", networkApprovalContext: { host: "x" } } })
+    await (worker as any).onServerRequest({ id: "w-retry", method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: "t2", command: "python run.py", approvalId: "sandbox-retry-ws" } })
+    await (worker as any).onServerRequest({ id: "w-human", method: "item/commandExecution/requestApproval", params: { threadId: freeId, turnId: "t2", command: "python run.py", kind: "humanCommand" } })
     await (worker as any).onServerRequest({ id: "w-perm", method: "item/permissions/requestApproval", params: { threadId: freeId, turnId: "t2", permissions: { fs: ["write"] } } })
-    expect(worker.pendingInteractions()).toHaveLength(2)
+    expect(worker.pendingInteractions()).toHaveLength(4)
     for (const p of [...worker.pendingInteractions()]) worker.reply(p.id, { kind: "decision", approve: false })
 
     // 3) policy = "ask": offline cmd and fileChange MUST prompt

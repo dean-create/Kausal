@@ -330,7 +330,7 @@ export type QuestionCard = { title: string; rows: { label: string; value: string
 export type InteractionQuestion = { id: string; header: string; question: string; isOther: boolean; options: { label: string; description: string }[]; card?: QuestionCard }
 
 // ---- 研究决定账本（后端记录；谁做的决定由 Gateway 判定，模型自述不算数）----
-export type DecisionKind = "sample_filter" | "variable_construction" | "missing_handling" | "outliers" | "treatment_definition" | "main_spec" | "inference" | "other"
+export type DecisionKind = "sample_filter" | "variable_construction" | "missing_handling" | "outliers" | "treatment_definition" | "main_spec" | "inference" | "estimation" | "other"
 /** user：用户在界面上确认，或模型引用的用户原话经 Gateway 核对确为用户所说；convention：来自研究约定；model_default：模型自己的默认选择。 */
 export type DecisionBy = "user" | "convention" | "model_default"
 /** 主规格卡：用户确认的“这次要估计什么”。clusterBy 为空表示不聚类，具体口径写在 inference 里（口径由用户定，这里不预设）。 */
@@ -352,14 +352,31 @@ export type DecisionReferenceAction =
   | { action: "save"; expectedRevision: number; sourceThreadId: string; sourceDecisionId: string }
   | { action: "forget" | "suggest"; expectedRevision: number; id: string }
 export type DecisionReferenceSuggestion = { status: "suggestion"; workspaceId: string; revision: number; reference: DecisionReference; spec: MainSpec }
+export type SampleFlowMetricValue = number | string | boolean | null
+export type SampleFlowRightFlowSummary = {
+  startRows: number
+  finalRows: number
+  sourceRawRows?: number
+  name?: string
+  stepsCount?: number
+}
 export type SampleFlowMergeLineage = {
   rightName: string; on: string[]; how: "inner" | "left" | "right" | "outer"
   relationship: "one_to_one" | "many_to_one" | "one_to_many" | "many_to_many"
   leftRows: number; rightRows: number; matched: number; leftOnly: number; rightOnly: number
   nullKeyRows?: Record<string, number>
+  rightFlow?: SampleFlowRightFlowSummary
 }
-export type SampleFlowStep = { reason: string; kind: string; before: number; after: number; dropped: number; merge?: SampleFlowMergeLineage }
-export type SampleFlow = { schema: "sample_flow"; version: 1; name: string; startRows: number; finalRows: number; steps: SampleFlowStep[] }
+export type SampleFlowStep = {
+  reason: string; kind: string; before: number; after: number; dropped: number
+  merge?: SampleFlowMergeLineage
+  metrics?: Record<string, SampleFlowMetricValue>
+}
+export type SampleFlow = {
+  schema: "sample_flow"; version: 1; name: string; startRows: number; finalRows: number
+  sourceRawRows?: number
+  steps: SampleFlowStep[]
+}
 /** 数据构造证据（引擎 data_checks.json 的摘要）：合并匹配情况、变量校验、报告期构成。 */
 export type DataChecksSummary = {
   merges: { left: string; right: string; on: string[]; relationship: string; how: string; leftRows: number; rightRows: number; matched: number; leftOnly: number; rightOnly: number; resultRows: number }[]
@@ -691,6 +708,43 @@ export type McpServerUpsertRequest = {
 export type McpImportJsonRequest = {
   jsonText: string
   approvalMode?: McpApprovalMode
+  expectedRevision?: number
+}
+export type McpLocalSourceId = "claude_desktop" | "claude_code" | "codex" | "antigravity"
+export type McpLocalServerPreview = {
+  id: string
+  transport: McpTransportKind
+  summary: string
+  alreadyExists: boolean
+  reserved: boolean
+  hasSecretEnvOrHeaders: boolean
+}
+export type McpLocalSourceSummary = {
+  sourceId: McpLocalSourceId
+  label: string
+  detected: boolean
+  servers: McpLocalServerPreview[]
+}
+export type McpLocalSourcesResponse = {
+  schema: "killstata_mcp_local_sources"
+  version: 1
+  revision: number
+  sources: McpLocalSourceSummary[]
+}
+export type McpImportLocalRequest = {
+  sourceId: McpLocalSourceId
+  serverIds?: string[]
+  approvalMode?: McpApprovalMode
+  expectedRevision?: number
+}
+export type McpImportLocalSkippedReason = "already_exists" | "reserved" | "invalid"
+export type McpImportLocalSummary = {
+  sourceId: McpLocalSourceId
+  importedIds: string[]
+  skipped: Array<{ id: string; reason: McpImportLocalSkippedReason }>
+}
+export type McpImportLocalResponse = McpServersResponse & {
+  importSummary: McpImportLocalSummary
 }
 
 export type TurnSkillRef = { name: string }

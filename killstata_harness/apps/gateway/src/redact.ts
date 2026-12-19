@@ -9,5 +9,5 @@ export function redact(text: string, extra: string[] = []) {
     .replace(/((?:authorization|x-api-key)["']?\s*[:=]\s*["']?(?:bearer\s+)?)[^\s"',}]+/gi, "$1[已脱敏]")
     .replace(/(\bBearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, "$1[已脱敏]")
     .replace(/([?&]token=)[^\s&#"',}]+/gi, "$1[已脱敏]")
-    .replace(/(^|[\s"'([=:,])(?:\/(?:Users|home|private|var\/folders|root)\/[^\s"')\]};:,]+|[A-Za-z]:\\(?:Users|Windows|Program Files|Temp|tmp)\\[^\s"')\]};:,]+)/g, "$1[路径已脱敏]")
+    .replace(/(^|[\s"'([=:,：（）「」『』【】、；，。])(?:\/(?:Users|home|private|var\/folders|root)\/[^\s"')\]};:,：（）「」『』【】、；，。]+|[A-Za-z]:\\(?:Users|Windows|Program Files|Temp|tmp)\\[^\s"')\]};:,：（）「」『』【】、；，。]+)/g, "$1[路径已脱敏]")
 }

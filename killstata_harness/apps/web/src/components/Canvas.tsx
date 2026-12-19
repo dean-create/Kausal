@@ -129,7 +129,7 @@ function Row({ path, bytes, modifiedAt, onOpen, href }: { path: string; bytes: n
   )
 }
 
-const KIND_LABEL: Record<LedgerDecision["kind"], string> = { sample_filter: "样本筛选", variable_construction: "变量构造", missing_handling: "缺失处理", outliers: "极端值", treatment_definition: "处理定义", main_spec: "主规格", inference: "推断方式", other: "其他" }
+const KIND_LABEL: Record<LedgerDecision["kind"], string> = { sample_filter: "样本筛选", variable_construction: "变量构造", missing_handling: "缺失处理", outliers: "极端值", treatment_definition: "处理定义", main_spec: "主规格", inference: "推断方式", estimation: "估计样本", other: "其他" }
 const BY_LABEL: Record<LedgerDecision["decidedBy"], string> = { user: "你确认", convention: "研究约定", model_default: "模型默认" }
 
 /** 一条研究决定：谁做的决定一眼可见；模型默认做出的决定用警示色，不让它混在“你确认”的里面。 */

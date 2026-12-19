@@ -26,6 +26,7 @@ export class McpRegistryError extends Error {
 
 export const MCP_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 export const RESERVED_MCP_IDS = new Set(["adapter", "codex_apps", "kausal_stata", "kausal_r"])
+const FORBIDDEN_RECORD_KEYS = new Set(["__proto__", "constructor", "prototype"])
 export const SECRET_MASK = "••••••••"
 const APPROVAL_MODES = new Set<McpApprovalMode>(["writes", "approve", "prompt"])
 
@@ -67,7 +68,7 @@ function writePrivateJson(filePath: string, data: unknown) {
   atomicWriteFileSync(filePath, JSON.stringify(data, null, 2), { mode: 0o600 })
 }
 
-function assertMcpExpectedRevision(expectedRevision: unknown, currentRevision: number): void {
+export function assertMcpExpectedRevision(expectedRevision: unknown, currentRevision: number): void {
   if (expectedRevision === undefined) return
   if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
     throw new McpRegistryError(400, "expectedRevision 必须是非负整数")
@@ -88,7 +89,7 @@ export function readMcpStore(opts?: McpRegistryOpts): StoredMcpFile {
     const servers: Record<string, StoredMcpServer> = {}
     if (raw?.servers && typeof raw.servers === "object" && !Array.isArray(raw.servers)) {
       for (const [id, entry] of Object.entries(raw.servers)) {
-        if (!MCP_ID_RE.test(id) || RESERVED_MCP_IDS.has(id)) continue
+        if (!MCP_ID_RE.test(id) || RESERVED_MCP_IDS.has(id) || FORBIDDEN_RECORD_KEYS.has(id)) continue
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue
         const s = entry as StoredMcpServer
         if (s.transport !== "stdio" && s.transport !== "http") continue
@@ -111,7 +112,7 @@ export function listConfiguredMcpIds(opts?: McpRegistryOpts): string[] {
 
 function validateId(raw: unknown): string {
   const id = typeof raw === "string" ? raw.trim() : ""
-  if (!MCP_ID_RE.test(id)) throw new McpRegistryError(400, "MCP 服务器 ID 只能包含字母、数字、下划线和连字符（1-64 字符）")
+  if (!MCP_ID_RE.test(id) || FORBIDDEN_RECORD_KEYS.has(id)) throw new McpRegistryError(400, "MCP 服务器 ID 只能包含字母、数字、下划线和连字符（1-64 字符）")
   if (RESERVED_MCP_IDS.has(id)) throw new McpRegistryError(400, `MCP 服务器 ID 不能使用保留名称：${id}`)
   return id
 }
@@ -122,7 +123,7 @@ function validateStringRecord(raw: unknown, label: string): Record<string, strin
   const out: Record<string, string> = {}
   for (const [k, v] of Object.entries(raw)) {
     const key = k.trim()
-    if (!key || /[\r\n\0]/.test(key)) throw new McpRegistryError(400, `${label} 包含非法键名`)
+    if (!key || /[\r\n\0]/.test(key) || FORBIDDEN_RECORD_KEYS.has(key)) throw new McpRegistryError(400, `${label} 包含非法键名`)
     if (typeof v !== "string" || v.includes("\0")) throw new McpRegistryError(400, `${label}.${key} 必须是字符串`)
     out[key] = v
   }
@@ -146,6 +147,19 @@ function mergeMaskedRecord(
   return Object.keys(out).length ? out : undefined
 }
 
+/** 脱敏向前端展示的 MCP HTTP URL：剥离 userinfo、查询参数与片段，保留可编辑的 origin + pathname。 */
+export function redactMcpUrlForView(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    if (!parsed.username && !parsed.password && !parsed.search && !parsed.hash) {
+      return parsed.toString()
+    }
+    return `${parsed.origin}${parsed.pathname}`
+  } catch {
+    return rawUrl
+  }
+}
+
 export function toMcpServerView(server: StoredMcpServer, runtime?: McpRuntimeStatus): McpServerView {
   const envKeys = server.env ? Object.keys(server.env).sort() : undefined
   const envMasked = server.env ? Object.fromEntries(envKeys!.map((k) => [k, SECRET_MASK])) : undefined
@@ -162,7 +176,7 @@ export function toMcpServerView(server: StoredMcpServer, runtime?: McpRuntimeSta
     ...(server.args !== undefined ? { args: server.args } : {}),
     ...(server.cwd !== undefined ? { cwd: server.cwd } : {}),
     ...(envKeys?.length ? { envKeys, envMasked } : {}),
-    ...(server.url !== undefined ? { url: server.url } : {}),
+    ...(server.url !== undefined ? { url: redactMcpUrlForView(server.url) } : {}),
     ...(server.transport === "http" ? { hasBearerToken: Boolean(server.bearerToken) } : {}),
     ...(headerKeys?.length ? { headerKeys, headersMasked } : {}),
     status,
@@ -182,15 +196,12 @@ export function listMcpServers(
     .map((s) => toMcpServerView(s, runtimeStatuses[s.id]))
 }
 
-export function upsertMcpServer(
+function buildStoredMcpServer(
   req: McpServerUpsertRequest,
-  opts?: McpRegistryOpts,
-): McpServerView {
-  const store = readMcpStore(opts)
-  assertMcpExpectedRevision(req.expectedRevision, store.revision)
+  existing: StoredMcpServer | undefined,
+): StoredMcpServer {
   const rawId = req.id?.trim() || req.name?.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "")
   const id = validateId(rawId)
-  const existing = store.servers[id]
   const keepExisting = req.keepExistingSecrets !== false
   const name = String(req.name ?? id).trim() || id
   if (req.transport !== "stdio" && req.transport !== "http") {
@@ -202,7 +213,6 @@ export function upsertMcpServer(
   }
   const enabled = req.enabled ?? existing?.enabled ?? true
 
-  let next: StoredMcpServer
   if (req.transport === "stdio") {
     const command = String(req.command ?? "").trim()
     if (!command || /[\r\n\0]/.test(command)) throw new McpRegistryError(400, "stdio 模式必须提供合法 command")
@@ -217,7 +227,7 @@ export function upsertMcpServer(
     if (cwd && /[\r\n\0]/.test(cwd)) throw new McpRegistryError(400, "cwd 路径无效")
     const incomingEnv = validateStringRecord(req.env, "env")
     const env = mergeMaskedRecord(incomingEnv, existing?.env, keepExisting)
-    next = {
+    return {
       id,
       name,
       transport: "stdio",
@@ -229,39 +239,60 @@ export function upsertMcpServer(
       ...(env ? { env } : {}),
       updatedAt: Date.now(),
     }
-  } else {
-    const urlStr = String(req.url ?? "").trim()
-    let parsedUrl: URL
-    try { parsedUrl = new URL(urlStr) } catch { throw new McpRegistryError(400, "http 模式必须提供合法 URL") }
-    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-      throw new McpRegistryError(400, "MCP URL 仅支持 http:// 或 https://")
-    }
-    let bearerToken: string | undefined
-    if (req.clearBearerToken) {
-      bearerToken = undefined
-    } else if (req.bearerToken === undefined) {
-      bearerToken = keepExisting ? existing?.bearerToken : undefined
-    } else if (req.bearerToken === SECRET_MASK) {
-      bearerToken = keepExisting ? existing?.bearerToken : undefined
-    } else {
-      bearerToken = req.bearerToken.trim() || undefined
-    }
-    const incomingHeaders = validateStringRecord(req.headers, "headers")
-    const headers = mergeMaskedRecord(incomingHeaders, existing?.headers, keepExisting)
-    next = {
-      id,
-      name,
-      transport: "http",
-      enabled: Boolean(enabled),
-      approvalMode,
-      url: parsedUrl.toString(),
-      ...(bearerToken ? { bearerToken } : {}),
-      ...(headers ? { headers } : {}),
-      updatedAt: Date.now(),
-    }
   }
 
-  store.servers[id] = next
+  const urlStr = String(req.url ?? "").trim()
+  let parsedUrl: URL
+  try { parsedUrl = new URL(urlStr) } catch { throw new McpRegistryError(400, "http 模式必须提供合法 URL") }
+  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+    throw new McpRegistryError(400, "MCP URL 仅支持 http:// 或 https://")
+  }
+  const normalizedIncomingUrl = parsedUrl.toString()
+  const preservedUrl = keepExisting
+    && existing?.transport === "http"
+    && existing.url
+    && !parsedUrl.username
+    && !parsedUrl.password
+    && !parsedUrl.search
+    && !parsedUrl.hash
+    && normalizedIncomingUrl === redactMcpUrlForView(existing.url)
+    ? existing.url
+    : normalizedIncomingUrl
+  let bearerToken: string | undefined
+  if (req.clearBearerToken) {
+    bearerToken = undefined
+  } else if (req.bearerToken === undefined) {
+    bearerToken = keepExisting ? existing?.bearerToken : undefined
+  } else if (req.bearerToken === SECRET_MASK) {
+    bearerToken = keepExisting ? existing?.bearerToken : undefined
+  } else {
+    bearerToken = req.bearerToken.trim() || undefined
+  }
+  const incomingHeaders = validateStringRecord(req.headers, "headers")
+  const headers = mergeMaskedRecord(incomingHeaders, existing?.headers, keepExisting)
+  return {
+    id,
+    name,
+    transport: "http",
+    enabled: Boolean(enabled),
+    approvalMode,
+    url: preservedUrl,
+    ...(bearerToken ? { bearerToken } : {}),
+    ...(headers ? { headers } : {}),
+    updatedAt: Date.now(),
+  }
+}
+
+export function upsertMcpServer(
+  req: McpServerUpsertRequest,
+  opts?: McpRegistryOpts,
+): McpServerView {
+  const store = readMcpStore(opts)
+  assertMcpExpectedRevision(req.expectedRevision, store.revision)
+  const rawId = req.id?.trim() || req.name?.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "")
+  const id = validateId(rawId)
+  const next = buildStoredMcpServer({ ...req, id }, Object.hasOwn(store.servers, id) ? store.servers[id] : undefined)
+  store.servers[next.id] = next
   store.revision += 1
   saveMcpStore(store, opts)
   return toMcpServerView(next)
@@ -296,7 +327,10 @@ export function importMcpJson(req: McpImportJsonRequest, opts?: McpRegistryOpts)
   const ids = Object.keys(entries)
   if (!ids.length) throw new McpRegistryError(400, "未在 JSON 中找到任何 MCP 服务器定义")
 
-  const imported: McpServerView[] = []
+  const store = readMcpStore(opts)
+  assertMcpExpectedRevision(req.expectedRevision, store.revision)
+
+  const staged: StoredMcpServer[] = []
   for (const [id, rawCfg] of Object.entries(entries)) {
     if (!rawCfg || typeof rawCfg !== "object" || Array.isArray(rawCfg)) {
       throw new McpRegistryError(400, `服务器 ${id} 配置无效`)
@@ -304,7 +338,8 @@ export function importMcpJson(req: McpImportJsonRequest, opts?: McpRegistryOpts)
     const cfg = rawCfg as Record<string, unknown>
     const isHttp = typeof cfg.url === "string" && cfg.url.trim().length > 0
     const transport: McpTransportKind = cfg.transport === "http" || isHttp ? "http" : "stdio"
-    const view = upsertMcpServer({
+    const existing = Object.hasOwn(store.servers, id) ? store.servers[id] : undefined
+    const next = buildStoredMcpServer({
       id,
       name: typeof cfg.name === "string" && cfg.name.trim() ? cfg.name : id,
       transport,
@@ -328,10 +363,16 @@ export function importMcpJson(req: McpImportJsonRequest, opts?: McpRegistryOpts)
               ? Object.fromEntries(Object.entries(cfg.headers as Record<string, unknown>).map(([k, v]) => [k, String(v)]))
               : undefined,
           }),
-    }, opts)
-    imported.push(view)
+    }, existing)
+    staged.push(next)
   }
-  return imported
+
+  for (const server of staged) {
+    store.servers[server.id] = server
+  }
+  store.revision += 1
+  saveMcpStore(store, opts)
+  return staged.map((s) => toMcpServerView(s))
 }
 
 const q = (s: string) => JSON.stringify(s)

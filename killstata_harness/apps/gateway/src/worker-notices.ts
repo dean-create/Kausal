@@ -1,4 +1,7 @@
 // Gateway 通知分类、脱敏、错误诊断与交互提问归一化（纯无状态辅助模块）。
+import { createHash } from "node:crypto"
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs"
+import path from "node:path"
 import type { DataQualityGateSummary, InteractionQuestion, NoticeMeta } from "../../../packages/contract/src"
 import { redact } from "./redact"
 import { resolveProviderById } from "./settings"
@@ -301,4 +304,215 @@ export function classifyNotice(
 
 export function humanizeNotice(message: string | undefined, final: boolean): string | null {
   return classifyNotice(message, final)?.message ?? null
+}
+
+export const SAMPLE_DROP_APPROVE_LABEL = "确认大比例删样并继续交付"
+export const STATSPAI_APPROVE_LABEL = "确认并继续交付"
+export const MAX_DELIVERY_CONFIRM_REFUSALS_PER_TURN = 2
+export const DELIVERY_REFUSAL_STOP_DIRECTIVE =
+  "用户已明确拒绝本次交付确认，严禁重复调用 research_deliver 或 research_spec 重试；请立即向用户说明原因与替代选项并结束本回合。"
+
+export function formatDeliveryConfirmRefusal(kind: "sample_drop" | "statspai_unverified", circuitTripped = false): string {
+  const subject = kind === "sample_drop"
+    ? "超过 30% 的大比例删样"
+    : "使用暂无与 Stata/R 对数记录的方法"
+  if (circuitTripped) {
+    return `交付被拒绝（熔断拦截）：本回合内用户已明确拒绝确认${subject}达 ${MAX_DELIVERY_CONFIRM_REFUSALS_PER_TURN} 次，系统已停止重复弹窗。${DELIVERY_REFUSAL_STOP_DIRECTIVE}`
+  }
+  return `交付被拒绝：用户未确认${subject}。${DELIVERY_REFUSAL_STOP_DIRECTIVE}`
+}
+
+export function buildSampleDropConfirmQuestion(drop: { startRows: number; finalRows: number; dropRatio: number }): InteractionQuestion {
+  const pct = Math.round(drop.dropRatio * 10000) / 100
+  return {
+    id: "sample_drop_confirm",
+    header: "确认大比例删样",
+    question: `当前样本清洗/筛选后从 ${drop.startRows} 行降至 ${drop.finalRows} 行（流失 ${pct}%，超过 30% 阈值）。请确认是否接受该样本删减并继续正式交付？`,
+    isOther: false,
+    options: [
+      { label: SAMPLE_DROP_APPROVE_LABEL, description: "确认已知悉样本流失比例并放行交付" },
+      { label: "拒绝，取消该操作", description: "不同意大比例删样，拒绝本次交付" },
+    ],
+    card: {
+      title: "大比例删样确认",
+      rows: [
+        { label: "原始样本行数", value: String(drop.startRows) },
+        { label: "保留样本行数", value: String(drop.finalRows) },
+        { label: "流失比例", value: `${pct}%` },
+      ],
+    },
+  }
+}
+
+export function buildStatspaiUnverifiedConfirmQuestion(unverified: string[]): InteractionQuestion {
+  const fnList = unverified.join("、") || "动态调用"
+  return {
+    id: "statspai_unverified_confirm",
+    header: "确认使用暂无对数记录的方法",
+    question: `本次结果用到了暂无与 Stata/R 对数记录的方法：${fnList}。结果会标为需人工复核，是否继续交付？`,
+    isOther: false,
+    options: [
+      { label: STATSPAI_APPROVE_LABEL, description: "知悉该方法暂无 Stata/R 对数记录并放行交付" },
+      { label: "取消交付", description: "拒绝使用暂无对数记录的方法，取消本次交付" },
+    ],
+  }
+}
+
+/** 校验 Gateway 自有封闭选项确认卡（isOther: false 且含非空 options）的回答必须命中给定选项，防止自由文本被静默误判为拒绝。 */
+export function validateClosedToolCardAnswers(
+  interaction: { questions: InteractionQuestion[] },
+  answers: Record<string, string[]>,
+): string | null {
+  for (const q of interaction.questions) {
+    if (q.isOther !== false || q.options.length === 0) continue
+    const allowed = new Set(q.options.map((o) => o.label.trim()).filter(Boolean))
+    if (allowed.size === 0) continue
+    const vals = Object.hasOwn(answers, q.id) ? answers[q.id]! : []
+    if (vals.length !== 1 || !allowed.has(vals[0]!.trim())) {
+      return `确认项「${q.header || q.id}」不支持自定义文本或空选，请从给定选项中选择一项（可选：${[...allowed].join(" / ")}）。`
+    }
+  }
+  return null
+}
+
+/** 对 inputs/ 及 .ks-meta/*.read.json 生成轻量指纹（不跟随符号链接），用于用户改动输入时自动重置单回合拒绝断路器。 */
+export function inputsFingerprint(inputsDir: string): string {
+  if (!existsSync(inputsDir)) return ""
+  const hash = createHash("sha256")
+  const feedFile = (prefix: string, name: string, full: string) => {
+    try {
+      const st = lstatSync(full, { bigint: true })
+      if (!st.isFile() || st.isSymbolicLink()) return
+      hash.update(`${prefix}:${name}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}\n`)
+      if (st.size <= 65_536n) hash.update(readFileSync(full))
+    } catch {}
+  }
+  try {
+    for (const name of readdirSync(inputsDir).sort()) {
+      if (name.startsWith(".")) continue
+      feedFile("in", name, path.join(inputsDir, name))
+    }
+  } catch {}
+  const metaDir = path.join(inputsDir, ".ks-meta")
+  try {
+    if (existsSync(metaDir) && !lstatSync(metaDir).isSymbolicLink()) {
+      for (const name of readdirSync(metaDir).sort()) {
+        if (!name.endsWith(".read.json")) continue
+        feedFile("read", name, path.join(metaDir, name))
+      }
+    }
+  } catch {}
+  return hash.digest("hex").slice(0, 16)
+}
+
+/** 单回合交付确认重复拒绝断路器：按 (threadId, turnScope, ackKey) 计数，跨回合或改主规格/输入自动重置。 */
+export class DeliveryConfirmRefusalGuard {
+  private counts = new Map<string, Map<string, number>>()
+  constructor(private readonly maxRefusals = MAX_DELIVERY_CONFIRM_REFUSALS_PER_TURN) {}
+  private composite(scope: string, ackKey: string) { return `${scope}|${ackKey}` }
+  count(threadId: string, scope: string, ackKey: string): number {
+    return this.counts.get(threadId)?.get(this.composite(scope, ackKey)) ?? 0
+  }
+  isTripped(threadId: string, scope: string, ackKey: string): boolean {
+    return this.count(threadId, scope, ackKey) >= this.maxRefusals
+  }
+  recordRefusal(threadId: string, scope: string, ackKey: string): number {
+    let bucket = this.counts.get(threadId)
+    if (!bucket) {
+      bucket = new Map()
+      this.counts.set(threadId, bucket)
+    }
+    const key = this.composite(scope, ackKey)
+    const next = (bucket.get(key) ?? 0) + 1
+    bucket.set(key, next)
+    return next
+  }
+  clearKey(threadId: string, scope: string, ackKey: string) {
+    const bucket = this.counts.get(threadId)
+    if (!bucket) return
+    bucket.delete(this.composite(scope, ackKey))
+    if (bucket.size === 0) this.counts.delete(threadId)
+  }
+  clearThread(threadId: string) { this.counts.delete(threadId) }
+  clearAll() { this.counts.clear() }
+}
+
+export const MAX_SPEC_REFUSALS_PER_TURN = 2
+export const SPEC_REFUSAL_STOP_DIRECTIVE =
+  "用户已多次拒绝当前主规格，请勿继续循环调用 research_spec，立即向用户说明识别/数据风险并结束本回合。"
+
+export type SpecRefusalTripReason = "no_feedback" | "same_spec"
+
+export function formatSpecRefusalCircuitMessage(reason: SpecRefusalTripReason): string {
+  const cause = reason === "no_feedback"
+    ? `本回合内用户已连续 ${MAX_SPEC_REFUSALS_PER_TURN} 次拒绝主规格且未提供修改意见`
+    : `本回合内同一主规格已被用户拒绝 ${MAX_SPEC_REFUSALS_PER_TURN} 次`
+  return `主规格提交被拦截（熔断保护）：${cause}。${SPEC_REFUSAL_STOP_DIRECTIVE}`
+}
+
+/** 计算主规格对象的规范化确定性指纹，用于识别同回合内重复提交的完全相同规格。 */
+export function specFingerprint(spec: unknown): string {
+  const canonicalize = (v: unknown): unknown => {
+    if (v === null || typeof v !== "object") return v
+    if (Array.isArray(v)) return v.map(canonicalize)
+    const obj = v as Record<string, unknown>
+    const out: Record<string, unknown> = {}
+    for (const k of Object.keys(obj).sort()) {
+      if (obj[k] !== undefined) out[k] = canonicalize(obj[k])
+    }
+    return out
+  }
+  return createHash("sha256").update(JSON.stringify(canonicalize(spec))).digest("hex").slice(0, 16)
+}
+
+type SpecRefusalBucket = {
+  scope: string
+  noFeedbackStreak: number
+  byFingerprint: Map<string, number>
+}
+
+/** 单回合主规格连续拒签断路器：连续 2 次无意见拒签或同一规格指纹重复拒签 2 次后拦截第 3 次；新回合/清理/新意见+改新规格自动重置。 */
+export class SpecRefusalGuard {
+  private states = new Map<string, SpecRefusalBucket>()
+  constructor(private readonly maxRefusals = MAX_SPEC_REFUSALS_PER_TURN) {}
+
+  private bucketFor(threadId: string, scope: string): SpecRefusalBucket | undefined {
+    const existing = this.states.get(threadId)
+    if (!existing || existing.scope !== scope) return undefined
+    return existing
+  }
+
+  checkTripped(threadId: string, scope: string, specFp: string): SpecRefusalTripReason | null {
+    const bucket = this.bucketFor(threadId, scope)
+    if (!bucket) return null
+    if (bucket.noFeedbackStreak >= this.maxRefusals) return "no_feedback"
+    if ((bucket.byFingerprint.get(specFp) ?? 0) >= this.maxRefusals) return "same_spec"
+    return null
+  }
+
+  recordRefusal(
+    threadId: string,
+    scope: string,
+    specFp: string,
+    hasFeedback: boolean,
+  ): { noFeedbackStreak: number; sameSpecCount: number; tripped: SpecRefusalTripReason | null } {
+    let bucket = this.bucketFor(threadId, scope)
+    if (!bucket) {
+      bucket = { scope, noFeedbackStreak: 0, byFingerprint: new Map() }
+      this.states.set(threadId, bucket)
+    }
+    bucket.noFeedbackStreak = hasFeedback ? 0 : bucket.noFeedbackStreak + 1
+    const sameSpecCount = (bucket.byFingerprint.get(specFp) ?? 0) + 1
+    bucket.byFingerprint.set(specFp, sameSpecCount)
+    const tripped: SpecRefusalTripReason | null =
+      bucket.noFeedbackStreak >= this.maxRefusals
+        ? "no_feedback"
+        : sameSpecCount >= this.maxRefusals
+          ? "same_spec"
+          : null
+    return { noFeedbackStreak: bucket.noFeedbackStreak, sameSpecCount, tripped }
+  }
+
+  clearThread(threadId: string) { this.states.delete(threadId) }
+  clearAll() { this.states.clear() }
 }

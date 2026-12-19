@@ -1,7 +1,7 @@
 {
   "schema": "kausal_statspai_caveats",
   "version": 1,
-  "statspaiVersion": "1.54.0",
+  "statspaiVersion": "1.56.1",
   "sourceRepo": "brycewang-stanford/awesome-econometric-books-with-code",
   "sourceCommit": "e5d04a96",
   "policy": "soft_advisory_only",
@@ -11,7 +11,7 @@
     "upstreamAgreeCount": 19210,
     "upstreamBugCategoriesCount": 8,
     "upstreamParityDiffCount": 41,
-    "activeEntriesIn154": 24,
+    "activeEntriesIn156": 24,
     "filteredOutMissingInVersion": [
       "brant_test",
       "ph_test"
@@ -50,7 +50,7 @@
       "kind": "conditional",
       "category": "modern_did",
       "severity": "medium",
-      "summary": "带样本权重（weights）或在非平衡面板使用 weights_period='base' 时，statspai.callaway_santanna 要求平衡面板，与 Stata csdid 存在差异。",
+      "summary": "带样本权重（weights）或在非平衡面板使用 weights_period='base' 时，statspai.callaway_santanna 要求平衡面板，与 Stata csdid 存在差异（1.56.1+ 已兼容 Stata csdid 的 method='dripw'|'drimp'|'reg'|'stdipw'|'ipw' 别名，勿与 estimator= 同传）。",
       "recommendedAlternative": "无权重场景已通过准入验证（建议 bstrap=False 保证可复现）；加权或非平衡基期权重需核对对照组与样本范围。",
       "sourceBooks": ["cunningham-causal-inference-mixtape"]
     },
@@ -185,7 +185,7 @@
       "kind": "conditional",
       "category": "rdd",
       "severity": "info",
-      "summary": "1.50+ 已补齐 support 选项，但分箱边界与核函数默认参数仍可能与 Stata rdplot 略有差异。",
+      "summary": "1.50+ 已补齐 support 选项，1.56.1 已修复 sp.rdrobust(vce='nn', c!=0) 结值最近邻带宽偏差（对齐 R rdrobust 4.0.0 至 2e-9），但 rdplot 分箱边界与核函数默认参数仍可能与 Stata rdplot 略有差异。",
       "recommendedAlternative": "核心断点估计与带宽选择优先使用已锁定的官方 rdrobust==2.1.2 包。",
       "sourceBooks": ["cattaneo-idrobo-titiunik"]
     },

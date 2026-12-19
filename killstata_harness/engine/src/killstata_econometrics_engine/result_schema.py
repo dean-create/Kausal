@@ -12,10 +12,18 @@ from typing import Any, Literal
 
 from .errors import EngineError
 
-__all__ = ["DEFAULT_MAX_BYTES", "ResultDocument", "read_result_bytes", "read_result_document", "validate_result_record"]
+__all__ = [
+    "DEFAULT_MAX_BYTES",
+    "ResultDocument",
+    "is_deterministic_method",
+    "read_result_bytes",
+    "read_result_document",
+    "validate_result_record",
+]
 DEFAULT_MAX_BYTES = 64 * 1024 * 1024
 _MAX_INTEGER = 2**53 - 1
 _SOURCES = {"library_extracted", "managed_execution", "caller_declared", "unknown"}
+_INFERENCE_MODES = ("inferential", "deterministic")
 _VECTORS = ("estimate", "std_error", "t", "p", "ci_low", "ci_high")
 _BASE_FIELDS = {
     "schema_version", "library", "library_version", "model_class", "spec", "dependent",
@@ -23,7 +31,41 @@ _BASE_FIELDS = {
     "sample", "r2", "r2_within", "environment",
 }
 _V2_FIELDS = {"identity", "analysis_sample", "inference", "evidence"}
-_OPTIONAL_V2_FIELDS = {"panel", "structured", "method", "estimand", "converged", "extra"}
+_OPTIONAL_V2_FIELDS = {"panel", "structured", "method", "estimand", "converged", "extra", "inference_mode"}
+_DETERMINISTIC_TOKEN_RE = re.compile(
+    r"(?:^|[^a-z0-9])("
+    r"index|indices|composite|weight|weights|entropy|pca|dea|sbm|malmquist|topsis|ahp|"
+    r"decomposition|decompose|bacon|goodman|shapley"
+    r")(?:$|[^a-z0-9])|(?:指数|权重|熵权|主成分|数据包络|分解)",
+    re.IGNORECASE,
+)
+_PURE_INFERENTIAL_CLASS_RE = re.compile(
+    r"(?:^|[^a-z0-9])("
+    r"ols|wls|gls|feols|fepois|feglm|panelols|panel_fe|randomeffects|firstdifferenceols|"
+    r"iv2sls|2sls|iv|gmm|logit|probit|mnlogit|poisson|ppml|negbin|tobit|heckman|"
+    r"rdd|rdrobust|did|did2s|twfe|psm|aipw|dml|doubleml|qreg|quantile|cox|"
+    r"arima|garch|svar|regression|regress"
+    r")(?:$|[^a-z0-9])|(?:回归)",
+    re.IGNORECASE,
+)
+
+
+def _split_camel(text: str) -> str:
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
+    return re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", s)
+
+
+def is_deterministic_method(model_class: Any, method: Any = None) -> bool:
+    """判定 model_class/method 是否显式属于纯确定性非抽样类（指数/权重/熵权/PCA/DEA/SBM/分解）。"""
+    mc_raw = model_class.strip() if isinstance(model_class, str) else ""
+    m_raw = method.strip() if isinstance(method, str) else ""
+    mc_str = f"{mc_raw} {_split_camel(mc_raw)}" if mc_raw else ""
+    m_str = f"{m_raw} {_split_camel(m_raw)}" if m_raw else ""
+    if not mc_str and not m_str:
+        return False
+    if (mc_str and _PURE_INFERENTIAL_CLASS_RE.search(mc_str)) or (m_str and _PURE_INFERENTIAL_CLASS_RE.search(m_str)):
+        return False
+    return bool((mc_str and _DETERMINISTIC_TOKEN_RE.search(mc_str)) or (m_str and _DETERMINISTIC_TOKEN_RE.search(m_str)))
 
 
 @dataclass(frozen=True)
@@ -210,8 +252,22 @@ def _core_v2(record: dict) -> None:
     for name, value in _object(record["environment"], "/environment").items():
         _text(value, _key("/environment", name), nullable=True)
     if "panel" in record:
-        panel = _object(record["panel"], "/panel", {"entities"}, exact=True)
-        _count(panel["entities"], "/panel/entities", nullable=True)
+        panel = _object(record["panel"], "/panel")
+        _need(bool(panel), "/panel", "panel 不能为空对象。")
+        for pk in sorted(panel.keys() - {"entities", "periods"}):
+            _invalid(_key("/panel", pk), "panel 含不支持的字段。")
+        is_structured = record.get("structured") is True
+        if "entities" in panel:
+            ent = panel["entities"]
+            if ent is None:
+                _need(not is_structured, "/panel/entities", "panel.entities 必须是正安全整数。")
+            else:
+                _need(type(ent) is int and 1 <= ent <= _MAX_INTEGER, "/panel/entities", "panel.entities 必须是正安全整数，不能以布尔或浮点代替。")
+                if record["nobs"] is not None:
+                    _need(ent <= record["nobs"], "/panel/entities", "panel.entities 不能超过模型样本数。")
+        if "periods" in panel:
+            per = panel["periods"]
+            _need(type(per) is int and 1 <= per <= _MAX_INTEGER, "/panel/periods", "panel.periods 必须是正安全整数，不能以布尔或浮点代替。")
     if "structured" in record:
         _need(type(record["structured"]) is bool, "/structured", "structured 必须是布尔值。")
     if "converged" in record:
@@ -220,6 +276,37 @@ def _core_v2(record: dict) -> None:
         _text(record["method"], "/method", nullable=True)
     if "estimand" in record:
         _text(record["estimand"], "/estimand", nullable=True)
+    if "inference_mode" in record:
+        inf_mode = record["inference_mode"]
+        _need(isinstance(inf_mode, str) and inf_mode in _INFERENCE_MODES, "/inference_mode",
+              "inference_mode 必须是 'inferential' 或 'deterministic'。")
+        if inf_mode == "deterministic":
+            _need(is_deterministic_method(record.get("model_class"), record.get("method")), "/inference_mode",
+                  "inference_mode='deterministic' 仅允许用于指数/权重/熵权/主成分/DEA/SBM/分解等确定性非抽样方法。")
+    if record.get("structured") is True:
+        is_det_mode = (
+            record.get("inference_mode") == "deterministic"
+            and is_deterministic_method(record.get("model_class"), record.get("method"))
+        )
+        est_vec = coefficients["estimate"]
+        se_vec = coefficients["std_error"]
+        lo_vec = coefficients["ci_low"]
+        hi_vec = coefficients["ci_high"]
+        has_pos_se = any(s is not None and s > 0 for s in se_vec)
+        for i in range(len(names)):
+            se_i, est_i, lo_i, hi_i = se_vec[i], est_vec[i], lo_vec[i], hi_vec[i]
+            if se_i is not None:
+                is_ref = (
+                    se_i == 0 and est_i == 0 and has_pos_se
+                    and (lo_i is None or lo_i == 0) and (hi_i is None or hi_i == 0)
+                )
+                _need(se_i > 0 or is_ref, _key("/coefficients/std_error", i), "结构化结果 std_error 必须严格大于 0。")
+            elif not is_det_mode:
+                _need(
+                    lo_i is not None and hi_i is not None and est_i is not None and lo_i <= est_i <= hi_i,
+                    _key("/coefficients/std_error", i),
+                    "常规统计估计结果每项必须提供有效的 std_error > 0 或包含点估计的置信区间。",
+                )
     if "extra" in record:
         extra = record["extra"]
         _need(extra is None or isinstance(extra, dict), "/extra", "extra 必须是对象或 null。")

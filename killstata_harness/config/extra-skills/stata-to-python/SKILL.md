@@ -59,11 +59,11 @@ save_result(bjs, "bjs_imputation.json", data=df, label="BJS Imputation")
 save_result(sa, "sa_event.json", data=df, label="Sun-Abraham")
 ```
 
-## 3. 离散选择、面板与时间序列安全路由（按 `statspai==1.54.0` 校准）
+## 3. 离散选择、面板与时间序列安全路由（按 `statspai==1.56.1` 校准）
 
 | Stata 命令 | 首选 Kausal Python 实现 | 避坑与口径要点 |
 |---|---|---|
-| `clogit` / `ologit` / `nbreg` | `statsmodels` 或 `statspai>=1.54.0`（按需交叉核对） | `1.48–1.54.0` 已修复 `sp.clogit`/`sp.ologit`/`sp.nbreg`、`irr=True`/`rrr=True` 比率检验与 CI、加权 `sp.ivreg` 弱工具统计量与近共线 `regress` 误差；`sp.oaxaca(vce="analytic", means="stochastic")` 对齐 Stata 默认 SE，`sp.probit`/`cloglog(information="expected")` 对齐 R |
+| `clogit` / `ologit` / `nbreg` | `statsmodels` 或 `statspai>=1.56.1`（按需交叉核对） | `1.48–1.56.1` 已修复 `sp.clogit`/`sp.ologit`/`sp.nbreg`、`irr=True`/`rrr=True` 比率检验与 CI、`sp.rdrobust(vce="nn", c!=0)` 结值带宽偏差、加权 `sp.ivreg` 弱工具统计量与近共线 `regress` 误差；`sp.callaway_santanna(method="dripw"\|"drimp")` 兼容 Stata `csdid` 别名（勿与 `estimator=` 同传），`sp.oaxaca(vce="analytic", means="stochastic")` 对齐 Stata 默认 SE，`sp.probit`/`cloglog(information="expected")` 对齐 R |
 | `xtprobit y L.y x, re` | `sp.panel_probit`（`1.51.1` 已修复动态 RE 与 CRE 均值） | 动态随机效应 probit 仍建议核验收敛日志并在需要时与 Stata `xtprobit, re` 交叉复核 |
 | `margins` / `predict`（`oprobit` / `melogit`） | `sp.comparisons` / `sp.avg_comparisons` / `sp.predictions`（`1.51.1` 已对齐步长与响应概率） | 有序/混合模型边际效应与预测口径已随 `1.51.1` 校准至 Stata `margins` / `predict, mu` |
 | `xtreg, fe/re/fd` / `xtgls` / `xtscc` | `pyfixest.feols` 或 `linearmodels.PanelOLS` / `FirstDifferenceOLS` | 高维 FE 与多维聚类首选 `pyfixest`/`linearmodels`；异方差/聚类下用 Mundlak 回归替代经典 Hausman |

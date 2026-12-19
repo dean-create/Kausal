@@ -1360,6 +1360,7 @@ def read_table(
     cache: bool = True,
     verbose: bool = True,
     row_id_column: str | None = None,
+    allow_alternate_sheet: bool = False,
 ):
     """按用户确认的方式读取一张研究数据表，返回 pandas.DataFrame；读取回执在 df.attrs["read_receipt"]。
 
@@ -1374,6 +1375,8 @@ def read_table(
         encoding = _validate_encoding(encoding)
     if use_value_labels is not None and type(use_value_labels) is not bool:
         raise _err("INVALID_ARGUMENT", "use_value_labels 必须是布尔值。", field="use_value_labels")
+    if type(allow_alternate_sheet) is not bool:
+        raise _err("INVALID_ARGUMENT", "allow_alternate_sheet 必须是布尔值。", field="allow_alternate_sheet")
     if row_id_column is not None:
         from .research_identity import _text, make_read_identity
         row_id_column = _text(row_id_column, "row_id_column", 256)
@@ -1390,7 +1393,11 @@ def read_table(
         "useValueLabels": use_value_labels,
     }
     shadow_dir = _shadow_cache_dir()
-    snap_kwargs: dict[str, Any] = {"shadow_only": True} if (row_id_column is not None and shadow_dir is not None) else {}
+    snap_kwargs: dict[str, Any] = {}
+    if allow_alternate_sheet:
+        snap_kwargs["allow_alternate_sheet"] = True
+    if row_id_column is not None and shadow_dir is not None:
+        snap_kwargs["shadow_only"] = True
     with stable_source_copy(str(path)) as snapshot:
         read_path = Path(snapshot)
         df = _read_table_from_snapshot(
@@ -1474,7 +1481,10 @@ def _valid_cached_receipt(receipt: Any, frame: Any, fmt: str, source_sha256: str
     if receipt["sheet"] != selected_sheet or type(effective["mergedHeaderAvailable"]) is not bool:
         return False
     count, cols = receipt["rows"], receipt["cols"]
+    raw_rows = receipt.get("raw_rows")
+    raw_rows_ok = raw_rows is None or (type(raw_rows) is int and raw_rows >= count)
     return (type(count) is int and count == len(frame) and type(cols) is int and cols == len(frame.columns)
+            and raw_rows_ok
             and _ordered_integer_positions(effective["textColumnIndexes"], 0, cols - 1)
             and _ordered_integer_positions(receipt["sourcePositions"], hr + 1, 2**63 - 1)
             and len(receipt["sourcePositions"]) == count
@@ -1558,19 +1568,43 @@ def _try_write_cache_pair(cache_dir: Path, key: str, df: Any, receipt: dict[str,
 
 def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
                               asked: dict[str, Any], na_markers: tuple, cache: bool, verbose: bool,
-                              *, ignore_spec_conflict: bool = False, shadow_only: bool = False):
+                              *, ignore_spec_conflict: bool = False, shadow_only: bool = False,
+                              allow_alternate_sheet: bool = False):
     import pandas as pd
 
     fmt = sniff_format(read_path)
     spec = confirmed_spec(path, expected_sha256=source_sha256)
+    if allow_alternate_sheet:
+        if fmt not in EXCEL_FORMATS:
+            raise _err("INVALID_ARGUMENT", "allow_alternate_sheet 仅适用于已确认的 Excel 工作簿。", field="allow_alternate_sheet")
+        if spec is None:
+            raise _err("READ_SPEC_REQUIRED", f"{path.name} 尚未经用户确认，不能使用 allow_alternate_sheet=True 跳过主表读取确认。", field="allow_alternate_sheet")
+        if not isinstance(asked.get("sheet"), str) or not asked["sheet"].strip():
+            raise _err("INVALID_ARGUMENT", "使用 allow_alternate_sheet=True 时必须显式指定目标 sheet 名称。", field="sheet")
+    using_alternate_sheet = bool(allow_alternate_sheet and spec is not None and asked.get("sheet") != spec.get("sheet"))
     if spec is not None:
-        if not ignore_spec_conflict:
+        if not ignore_spec_conflict and not using_alternate_sheet:
             for k, v in asked.items():
                 if v is not None and spec.get(k) is not None and v != spec[k]:
-                    raise _err("READ_SPEC_CONFLICT", f"参数 {k}={v!r} 与用户确认的读取方式（{spec[k]!r}）不一致。要改读取方式，请让用户在界面上重新确认。", field=k)
+                    hint = (
+                        "若需读取同工作簿其他辅助工作表做敏感性/多口径对照，可显式传 allow_alternate_sheet=True；"
+                        "若要更改主表读取方式，请让用户在界面上重新确认。"
+                        if k == "sheet"
+                        else "要改读取方式，请让用户在界面上重新确认。"
+                    )
+                    raise _err("READ_SPEC_CONFLICT", f"参数 {k}={v!r} 与用户确认的读取方式（{spec[k]!r}）不一致。{hint}", field=k)
             eff = {k: (spec.get(k) if spec.get(k) is not None else v) for k, v in asked.items()}
         else:
             eff = {k: (v if v is not None else spec.get(k)) for k, v in asked.items()}
+            if (
+                using_alternate_sheet
+                and asked.get("headerRows") is not None
+                and asked.get("nameRow") is None
+                and eff.get("nameRow") is not None
+                and int(eff["headerRows"]) > 0
+                and int(eff["nameRow"]) > int(eff["headerRows"])
+            ):
+                eff["nameRow"] = 1
     else:
         eff = asked
     if fmt not in EXCEL_FORMATS | {"csv", "tsv"} | TABULAR_BINARY_FORMATS:
@@ -1582,10 +1616,21 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
     versions = _versions()
     python_version = sys.version.split()[0]
     na = set(na_markers)
+    confirmed_for_receipt = spec is not None and not using_alternate_sheet
     key_src = json.dumps({"cacheSchema": 4, "sha": source_sha256, "spec": eff,
-                          "textColumnIndexes": (spec or {}).get("textColumnIndexes") or [],
+                          "textColumnIndexes": [] if using_alternate_sheet else ((spec or {}).get("textColumnIndexes") or []),
                           "na": sorted(na), "v": versions, "pythonVersion": python_version,
-                          "rules": _READ_RULES}, sort_keys=True, ensure_ascii=False, default=str)
+                          "rules": _READ_RULES,
+                          **(
+                              {
+                                  "alternateSheet": True,
+                                  "explicitTextColumns": asked["textColumns"] is not None,
+                                  "confirmedMainSheet": spec.get("sheet"),
+                              }
+                              if using_alternate_sheet and spec is not None
+                              else {}
+                          )},
+                         sort_keys=True, ensure_ascii=False, default=str)
     key = hashlib.sha256(key_src.encode()).hexdigest()[:24]
     shadow_dir = _shadow_cache_dir()
     cache_dir = Path.cwd() / ".ks-cache"
@@ -1594,7 +1639,7 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
     if cache:
         if shadow_dir is not None:
             cached_df, shadow_occupied = _try_read_cache_pair(
-                shadow_dir, key, fmt, source_sha256, versions, python_version, na, path.name, spec is not None
+                shadow_dir, key, fmt, source_sha256, versions, python_version, na, path.name, confirmed_for_receipt
             )
             if cached_df is not None:
                 if verbose:
@@ -1602,7 +1647,7 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
                 return cached_df
         if not shadow_only:
             cached_df, cache_occupied = _try_read_cache_pair(
-                cache_dir, key, fmt, source_sha256, versions, python_version, na, path.name, spec is not None
+                cache_dir, key, fmt, source_sha256, versions, python_version, na, path.name, confirmed_for_receipt
             )
             if cached_df is not None:
                 if verbose:
@@ -1634,6 +1679,7 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
             "footerRows": 0,
             "confirmedByUser": spec is not None,
             "rows": len(df),
+            "raw_rows": len(df),
             "cols": len(df.columns),
             "droppedEmptyRows": 0,
             "labels": {col: [lbl] for col, lbl in var_labels.items()},
@@ -1749,18 +1795,22 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
     source_positions = [position for position, _ in kept]
     body = [r for _, r in kept]
     names, labels = _names(header, ncols, nr, mode, sh.merged)
-    text_cols = set(eff["textColumns"] or [])
-    for i in (spec or {}).get("textColumnIndexes") or []:
-        if not 0 <= int(i) < len(names):
-            raise _err("DATA_COLUMN_MISSING", f"确认的按文本读取列序号 {int(i) + 1} 超出了列数 {len(names)}。", field="textColumnIndexes")
-        text_cols.add(names[int(i)])
+    if using_alternate_sheet and asked["textColumns"] is None:
+        text_cols = {c for c in ((spec or {}).get("textColumns") or []) if c in set(names)}
+    else:
+        text_cols = set(eff["textColumns"] or [])
+    if not using_alternate_sheet:
+        for i in (spec or {}).get("textColumnIndexes") or []:
+            if not 0 <= int(i) < len(names):
+                raise _err("DATA_COLUMN_MISSING", f"确认的按文本读取列序号 {int(i) + 1} 超出了列数 {len(names)}。", field="textColumnIndexes")
+            text_cols.add(names[int(i)])
     unknown = text_cols - set(names)
     if unknown:
         raise _err("DATA_COLUMN_MISSING", f"按文本读取的列不存在：{'、'.join(sorted(unknown))}。现有列：{'、'.join(names[:30])}", field="textColumns")
     receipt = {
         "source": path.name, "sha256": source_sha256, "format": fmt, "sheet": sh.name if fmt in EXCEL_FORMATS else None, **extra,
         "headerRows": hr, "nameRow": nr if hr else None, "namesMode": mode if hr else None, "footerRows": fr,
-        "confirmedByUser": spec is not None, "rows": len(body), "cols": ncols, "droppedEmptyRows": empty_rows,
+        "confirmedByUser": confirmed_for_receipt, "rows": len(body), "raw_rows": len(rows), "cols": ncols, "droppedEmptyRows": empty_rows,
         "labels": labels, "columns": {}, "warnings": [], "versions": versions, "fromCache": False,
         "sourcePositions": source_positions,
         "effectiveReadSpec": {
@@ -1775,6 +1825,12 @@ def _read_table_from_snapshot(path: Path, read_path: Path, source_sha256: str,
             "versions": versions, "pythonVersion": python_version,
         },
     }
+    if using_alternate_sheet and spec is not None:
+        receipt["alternateSheet"] = True
+        receipt["confirmedMainSheet"] = spec.get("sheet")
+        receipt["warnings"].append(
+            f"使用 allow_alternate_sheet=True 读取同工作簿辅助工作表「{sh.name}」（用户确认主表为「{spec.get('sheet')}」），仅用于敏感性/多口径对照。"
+        )
     if fr:
         receipt["footerText"] = [" ".join(_show(v, k) for v, k in r if k != "empty")[:120] for r in rows[len(rows) - fr:]]
     data = {}

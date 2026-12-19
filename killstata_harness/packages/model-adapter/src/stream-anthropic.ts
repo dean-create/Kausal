@@ -32,6 +32,13 @@ function isValidJsonObjectString(raw: string): boolean {
   }
 }
 
+function isTruncatedToolCall(name: string, rawArgs: string): boolean {
+  if (!name.trim()) return true
+  const trimmed = rawArgs.trim()
+  if (!trimmed) return true
+  return !isValidJsonObjectString(trimmed)
+}
+
 function normalizeAnthropicUsage(startUsage: UsageSnapshot | undefined, deltaUsage: UsageSnapshot | undefined) {
   const inputRaw = deltaUsage?.input_tokens ?? startUsage?.input_tokens
   const outputRaw = deltaUsage?.output_tokens
@@ -299,6 +306,26 @@ export async function* toAnthropicResponsesEvents(
     yield* closeMessage()
 
     if (outcome === "incomplete") {
+      const truncatedCall = calls.find((call) => isTruncatedToolCall(call.name, call.args || call.seedArgs))
+      if (truncatedCall) {
+        const toolName = safeError(truncatedCall.name.trim() || "unknown").slice(0, 128)
+        await settleOnce({ outcome: "incomplete", rawUsage, reason: "truncated_tool_arguments" })
+        yield {
+          type: "response.failed",
+          response: {
+            id: responseId,
+            object: "response",
+            status: "failed",
+            model,
+            output: [],
+            error: {
+              code: "server_error",
+              message: `单步输出超限导致工具调用参数截断，请精简思考或缩短单次脚本后重试（工具：${toolName}）。`,
+            },
+          },
+        }
+        return
+      }
       for (const call of calls) {
         const rawArgs = call.args || call.seedArgs
         const item = !call.custom

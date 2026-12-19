@@ -22,17 +22,7 @@ import {
   researchMethodsToolSpec,
   researchStateToolSpec,
 } from "./worker-tool-specs"
-import {
-  classifyNotice,
-  dynamicToolErrorText,
-  formatPreviewFailureError,
-  humanizeNotice,
-  isUnsupportedImageError,
-  normalizeUserInputQuestions,
-  reconcileDeliveryProse,
-  sanitizeJsonValue,
-  stripInternalAdapterNoise,
-} from "./worker-notices"
+import { buildSampleDropConfirmQuestion, buildStatspaiUnverifiedConfirmQuestion, classifyNotice, DeliveryConfirmRefusalGuard, dynamicToolErrorText, formatDeliveryConfirmRefusal, formatPreviewFailureError, formatSpecRefusalCircuitMessage, humanizeNotice, inputsFingerprint, isUnsupportedImageError, normalizeUserInputQuestions, reconcileDeliveryProse, SAMPLE_DROP_APPROVE_LABEL, sanitizeJsonValue, specFingerprint, SpecRefusalGuard, STATSPAI_APPROVE_LABEL, stripInternalAdapterNoise, validateClosedToolCardAnswers } from "./worker-notices"
 import {
   aggregateTurnTelemetry,
   hydrateTurnItemsWithSessionTools,
@@ -707,6 +697,8 @@ export class WorkspaceWorker {
   private autoTitleAttempted = new Set<string>()
   private autoTitleControllers = new Map<string, AbortController>()
   private acknowledgedSampleLossSpecs = new Set<string>()
+  private deliveryRefusals = new DeliveryConfirmRefusalGuard()
+  private specRefusals = new SpecRefusalGuard()
   private specLossAckFile() { return path.join(this.paths.root, "spec-loss-acks.json") }
   private readSpecLossAcks(): Record<string, boolean> {
     try { return existsSync(this.specLossAckFile()) ? JSON.parse(readFileSync(this.specLossAckFile(), "utf8")) : {} } catch { return {} }
@@ -1136,7 +1128,7 @@ export class WorkspaceWorker {
     this.threadSwitchPending.clear()
     this.lastFetchFailedThreads.clear()
     this.networkHaltedTurns.clear()
-    this.sourceTurnTracking.clear()
+    this.sourceTurnTracking.clear(); this.deliveryRefusals.clearAll(); this.specRefusals.clearAll()
     this.cancelAutoTitle()
     for (const command of this.verificationCommands.values()) command.changed()
     this.verificationCommands.clear()
@@ -1181,7 +1173,7 @@ export class WorkspaceWorker {
     this.threadSwitchPending.clear()
     this.lastFetchFailedThreads.clear()
     this.networkHaltedTurns.clear()
-    this.sourceTurnTracking.clear()
+    this.sourceTurnTracking.clear(); this.deliveryRefusals.clearAll(); this.specRefusals.clearAll()
     this.cancelAutoTitle()
     const r = this.rpc, sr = this.startingRpc
     if (sr) this.startingRpc = undefined
@@ -1601,7 +1593,7 @@ export class WorkspaceWorker {
     if (this.active.has(threadId)) throw new TurnInProgressError()
     await this.refreshConfigIfNeeded()
     if (this.active.has(threadId)) throw new TurnInProgressError()
-    this.active.set(threadId, "pending"); this.syncTicker() // 同步占位，期间的第二次提交会被拒绝
+    this.active.set(threadId, "pending"); this.deliveryRefusals.clearThread(threadId); this.specRefusals.clearThread(threadId); this.syncTicker() // 同步占位，期间的第二次提交会被拒绝
     let context: ManagedTurnContext | undefined
     const seededQuery = !this.probe && !this.rpc && this.skillSelection !== "static"
     if (seededQuery) this.pendingSkillQuery = text
@@ -2043,6 +2035,7 @@ export class WorkspaceWorker {
       this.lastQueries.delete(threadId)
       this.userNamedThreads.delete(threadId)
       this.autoTitleAttempted.delete(threadId)
+      this.deliveryRefusals.clearThread(threadId); this.specRefusals.clearThread(threadId)
     })
   }
   private assertThreadIdleForCompact(threadId: string) {
@@ -2074,6 +2067,7 @@ export class WorkspaceWorker {
   }
   async interrupt(threadId: string, turnId: string) {
     specPrefetcher.cancel(this.id)
+    this.deliveryRefusals.clearThread(threadId); this.specRefusals.clearThread(threadId)
     if (!this.rpc) throw new Error("工作区未运行")
     this.observation({ threadId, turnId, source: { kind: "turn", id: turnId }, event: "cancel", phase: "requested", payload: {} })
     if (this.active.get(threadId) === turnId) this.managedCancellation.set(threadId, turnId)
@@ -2108,7 +2102,7 @@ export class WorkspaceWorker {
         if (this.managedCancellation.get(p.threadId) !== turnId) this.managedCancellation.delete(p.threadId)
         const context = this.managedTurnContexts.get(p.threadId)
         if (context && context.rpc === this.rpc && context.turnId === null) context.turnId = turnId
-        this.active.set(p.threadId, p.turn.id); this.syncTicker(); this.monitor.begin(p.threadId, p.turn.id)
+        this.active.set(p.threadId, p.turn.id); this.deliveryRefusals.clearThread(p.threadId); this.specRefusals.clearThread(p.threadId); this.syncTicker(); this.monitor.begin(p.threadId, p.turn.id)
         this.observationTurn(p.threadId, p.turn.id, "started", undefined, sourceRpc)
         this.emit({ type: "turn.started", threadId: p.threadId, turnId: p.turn.id })
         this.usage.beginTurn(p.threadId, p.turn.id, this.monitor.timing(p.threadId)!)
@@ -2126,7 +2120,7 @@ export class WorkspaceWorker {
         if (this.managedTurnContexts.get(p.threadId)?.turnId === p.turn.id) this.managedTurnContexts.delete(p.threadId)
         if (this.managedCancellation.get(p.threadId) === p.turn.id) this.managedCancellation.delete(p.threadId)
         for (const request of this.reportRequests) if (request.rpc === sourceRpc && request.threadId === p.threadId && request.turnId === p.turn.id) { request.cancelled = true; this.reportRequests.delete(request) }
-        this.active.delete(p.threadId); this.syncTicker(); this.activeSkillSelections.delete(p.threadId); this.threadUpstreams.delete(p.threadId); this.threadSwitchPending.delete(p.threadId)
+        this.active.delete(p.threadId); this.deliveryRefusals.clearThread(p.threadId); this.specRefusals.clearThread(p.threadId); this.syncTicker(); this.activeSkillSelections.delete(p.threadId); this.threadUpstreams.delete(p.threadId); this.threadSwitchPending.delete(p.threadId)
         if (this.active.size === 0 && this.captureUpstream) {
           try { this.pinnedUpstream = this.captureUpstream() } catch {}
         }
@@ -2332,7 +2326,7 @@ export class WorkspaceWorker {
             this.rpc?.respond(m.id, { decision: "decline" })
             return
           }
-          const hasEscalation = Boolean(p.networkApprovalContext || (typeof p.reason === "string" && p.reason.trim()) || p.proposedExecpolicyAmendment || (Array.isArray(p.proposedNetworkPolicyAmendments) && p.proposedNetworkPolicyAmendments.length > 0))
+          const hasEscalation = Boolean(p.networkApprovalContext || (typeof p.reason === "string" && p.reason.trim()) || p.proposedExecpolicyAmendment || (Array.isArray(p.proposedNetworkPolicyAmendments) && p.proposedNetworkPolicyAmendments.length > 0) || (typeof p.approvalId === "string" && p.approvalId.trim()) || p.kind === "humanCommand")
           if (!hasEscalation && (readDefaultApprovalPolicy() !== "ask" || this.sessionAllowedOfflineCommands.has(p.threadId))) {
             if (this.rpc) this.observationRPC(this.rpc, m, "interaction", "decision", { kind: "command", choice: "approve" })
             this.rpc?.respond(m.id, { decision: "accept" })
@@ -2693,7 +2687,7 @@ except EngineError as error:
       if (this.rpc === rpc && !request.cancelled) try { this.observedToolResponse(rpc, m, { contentItems: [{ type: "inputText", text: JSON.stringify(value) }], success }) } catch {}
     }
     const failure = (error: unknown) => {
-      if (error instanceof ResearchInspectError) return { code: error.code, message: redact(error.message) }
+      if (error instanceof ResearchInspectError) return { code: error.code, message: redact(error.message), ...(error.suggestions?.length ? { suggestions: error.suggestions } : {}) }
       return { code: "inspect_unavailable", message: redact(error instanceof Error ? error.message : "探查请求失败。") }
     }
     if (!handler || !isCurrent()) return respond(false, failure(new ResearchInspectError("inspect_cancelled")))
@@ -3404,35 +3398,20 @@ except EngineError as error:
         const questions: InteractionQuestion[] = []
         let pendingDrop: { ackKey: string; proof: { flowSha256: string; finalRows: number } } | undefined
         let pendingStatspai: { ackKey: string; proof: { scriptSha256: string } } | undefined
+        const turnScope = `${String(p.turnId)}:${currentMainSpec(this.paths, p.threadId)?.id ?? ""}:${inputsFingerprint(this.paths.inputs)}`
 
         const drop = inspectFreeSampleDrop(this.paths, requestedFiles, precheck.mainResult ?? (typeof p.arguments?.mainResult === "string" ? p.arguments.mainResult : undefined))
-        const effectiveFinal = drop?.finalRows
-        const dropAckKey = drop ? `free-drop:${drop.flowSha256}:${effectiveFinal}` : ""
+        const dropAckKey = drop ? `free-drop:${drop.flowSha256}:${drop.finalRows}` : ""
         if (drop?.needsConfirm) {
           const dropProof = { flowSha256: drop.flowSha256, finalRows: drop.finalRows }
           if (this.isSampleLossAcknowledged(p.threadId, dropAckKey)) {
             sampleDropConfirmed = dropProof
+          } else if (this.deliveryRefusals.isTripped(p.threadId, turnScope, dropAckKey)) {
+            appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: "单回合内大比例删样确认连续被拒达到上限，已熔断拦截。" })
+            return respond(false, formatDeliveryConfirmRefusal("sample_drop", true))
           } else {
-            const pct = Math.round(drop.dropRatio * 10000) / 100
             pendingDrop = { ackKey: dropAckKey, proof: dropProof }
-            questions.push({
-              id: "sample_drop_confirm",
-              header: "确认大比例删样",
-              question: `当前样本清洗/筛选后从 ${drop.startRows} 行降至 ${drop.finalRows} 行（流失 ${pct}%，超过 30% 阈值）。请确认是否接受该样本删减并继续正式交付？`,
-              isOther: false,
-              options: [
-                { label: "确认大比例删样并继续交付", description: "确认已知悉样本流失比例并放行交付" },
-                { label: "拒绝，取消该操作", description: "不同意大比例删样，拒绝本次交付" },
-              ],
-              card: {
-                title: "大比例删样确认",
-                rows: [
-                  { label: "原始样本行数", value: String(drop.startRows) },
-                  { label: "保留样本行数", value: String(drop.finalRows) },
-                  { label: "流失比例", value: `${pct}%` },
-                ],
-              },
-            })
+            questions.push(buildSampleDropConfirmQuestion(drop))
           }
         }
 
@@ -3449,19 +3428,12 @@ except EngineError as error:
             const spProof = { scriptSha256: spCheck.scriptSha256 }
             if (this.isSampleLossAcknowledged(p.threadId, spAckKey)) {
               statspaiUnverifiedConfirmed = spProof
+            } else if (this.deliveryRefusals.isTripped(p.threadId, turnScope, spAckKey)) {
+              appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: "单回合内未核验方法确认连续被拒达到上限，已熔断拦截。" })
+              return respond(false, formatDeliveryConfirmRefusal("statspai_unverified", true))
             } else {
               pendingStatspai = { ackKey: spAckKey, proof: spProof }
-              const fnList = spCheck.unverified.join("、") || "动态调用"
-              questions.push({
-                id: "statspai_unverified_confirm",
-                header: "确认使用暂无对数记录的方法",
-                question: `本次结果用到了暂无与 Stata/R 对数记录的方法：${fnList}。结果会标为需人工复核，是否继续交付？`,
-                isOther: false,
-                options: [
-                  { label: "确认并继续交付", description: "知悉该方法暂无 Stata/R 对数记录并放行交付" },
-                  { label: "取消交付", description: "拒绝使用暂无对数记录的方法，取消本次交付" },
-                ],
-              })
+              questions.push(buildStatspaiUnverifiedConfirmQuestion(spCheck.unverified))
             }
           }
         }
@@ -3481,27 +3453,31 @@ except EngineError as error:
             finish: async (answers) => {
               let nextDrop = sampleDropConfirmed
               let nextSp = statspaiUnverifiedConfirmed
+              let dropRefused = false
+              let spRefused = false
               if (pendingDrop) {
-                const choice = (answers.sample_drop_confirm?.[0] ?? "").trim()
-                if (rpc) this.observationRPC(rpc, m, "interaction", "decision", { kind: "sample_drop_confirm", choice: choice === "确认大比例删样并继续交付" ? "approve" : "refuse" })
-                if (choice !== "确认大比例删样并继续交付") {
-                  appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: "用户拒绝了超过 30% 的大比例删样，未发布交付。" })
-                  return { contentItems: [{ type: "inputText", text: "交付被拒绝：用户未确认超过 30% 的大比例删样。" }], success: false }
-                }
-                nextDrop = pendingDrop.proof
+                const ok = (answers.sample_drop_confirm?.[0] ?? "").trim() === SAMPLE_DROP_APPROVE_LABEL
+                if (rpc) this.observationRPC(rpc, m, "interaction", "decision", { kind: "sample_drop_confirm", choice: ok ? "approve" : "refuse" })
+                if (!ok) { dropRefused = true; this.deliveryRefusals.recordRefusal(p.threadId, turnScope, pendingDrop.ackKey) }
+                else nextDrop = pendingDrop.proof
               }
               if (pendingStatspai) {
-                const choice = (answers.statspai_unverified_confirm?.[0] ?? "").trim()
-                if (rpc) this.observationRPC(rpc, m, "interaction", "decision", { kind: "statspai_unverified_confirm", choice: choice === "确认并继续交付" ? "approve" : "refuse" })
-                if (choice !== "确认并继续交付") {
-                  appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: "用户拒绝使用暂无与 Stata/R 对数记录的方法，未发布交付。" })
-                  return { contentItems: [{ type: "inputText", text: "交付被拒绝：用户未确认使用暂无与 Stata/R 对数记录的方法。" }], success: false }
-                }
-                nextSp = pendingStatspai.proof
+                const ok = (answers.statspai_unverified_confirm?.[0] ?? "").trim() === STATSPAI_APPROVE_LABEL
+                if (rpc) this.observationRPC(rpc, m, "interaction", "decision", { kind: "statspai_unverified_confirm", choice: ok ? "approve" : "refuse" })
+                if (!ok) { spRefused = true; this.deliveryRefusals.recordRefusal(p.threadId, turnScope, pendingStatspai.ackKey) }
+                else nextSp = pendingStatspai.proof
+              }
+              if (dropRefused) {
+                appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: "用户拒绝了超过 30% 的大比例删样，未发布交付。" })
+                return { contentItems: [{ type: "inputText", text: formatDeliveryConfirmRefusal("sample_drop") }], success: false }
+              }
+              if (spRefused) {
+                appendOutcome(this.paths, { at: Date.now(), kind: "delivery_refused", threadId: p.threadId, turnId: String(p.turnId), reason: "用户拒绝使用暂无与 Stata/R 对数记录的方法，未发布交付。" })
+                return { contentItems: [{ type: "inputText", text: formatDeliveryConfirmRefusal("statspai_unverified") }], success: false }
               }
               // 全部确认通过后再统一持久化确认状态，避免半同意时提前落盘
-              if (pendingDrop) this.markSampleLossAcknowledged(p.threadId, pendingDrop.ackKey)
-              if (pendingStatspai) this.markSampleLossAcknowledged(p.threadId, pendingStatspai.ackKey)
+              if (pendingDrop) { this.deliveryRefusals.clearKey(p.threadId, turnScope, pendingDrop.ackKey); this.markSampleLossAcknowledged(p.threadId, pendingDrop.ackKey) }
+              if (pendingStatspai) { this.deliveryRefusals.clearKey(p.threadId, turnScope, pendingStatspai.ackKey); this.markSampleLossAcknowledged(p.threadId, pendingStatspai.ackKey) }
               const res = await finalizeDelivery(nextDrop, nextSp)
               return { contentItems: [{ type: "inputText", text: res.text }], success: res.success }
             },
@@ -3563,6 +3539,9 @@ except EngineError as error:
       }
     }
     let spec; try { spec = parseMainSpec(p.arguments) } catch (e) { return respond(false, { error: "主规格卡无效：" + (e as Error).message }) }
+    const specScope = `${typeof p.turnId === "string" ? p.turnId : ""}|${inputsFingerprint(this.paths.inputs)}`, specFp = specFingerprint(spec)
+    const specTrip = typeof p.threadId === "string" ? this.specRefusals.checkTripped(p.threadId, specScope, specFp) : null
+    if (specTrip) return respond(false, { confirmed: false, circuitTripped: true, code: "spec_refusal_circuit_tripped", error: formatSpecRefusalCircuitMessage(specTrip) })
     const specCols = [...new Set([...spec.explanatory, ...spec.controls].map((c) => c.trim()).filter(Boolean))]
     const feCols = [...new Set(spec.fixedEffects.map((c) => c.trim()).filter(Boolean))]
     if ((specCols.length >= 2 || (specCols.length >= 1 && feCols.length >= 1)) && existsSync(this.paths.inputs)) {
@@ -3706,6 +3685,7 @@ except EngineError as error:
           if (binding) checkPreview()
           if (referenceDigest && currentReferenceDigest() !== referenceDigest) return result(false, { confirmed: false, error: "等待确认时数据含义已变化，请重新提交主规格卡。" })
           const d = confirmMainSpec(this.paths, p.threadId, p.turnId, spec, binding, referenceDigest)
+          this.deliveryRefusals.clearThread(p.threadId); this.specRefusals.clearThread(p.threadId)
           if (hasExcessiveSampleLoss) this.markSampleLossAcknowledged(p.threadId, d.id)
           this.emit({ type: "decision.recorded", threadId: p.threadId, decision: d })
           const note = binding
@@ -3715,7 +3695,11 @@ except EngineError as error:
         } catch (error) { return result(false, { confirmed: false, error: redact((error as Error).message) }) }
       }
       const feedback = a === "需要修改" || !a ? "" : a
-      return { contentItems: [{ type: "inputText", text: JSON.stringify({ confirmed: false, userFeedback: feedback, note: feedback ? "用户没有确认，请按反馈修改后再次调用 research_spec。" : "用户选了“需要修改”但没写具体意见：先用 request_user_input 问清要改什么，再重新提交。" }) }], success: true }
+      const refusal = typeof p.threadId === "string" ? this.specRefusals.recordRefusal(p.threadId, specScope, specFp, Boolean(feedback)) : null
+      const refusalNote = refusal?.tripped
+        ? formatSpecRefusalCircuitMessage(refusal.tripped)
+        : feedback ? "用户没有确认，请按反馈修改后再次调用 research_spec。" : "用户选了“需要修改”但没写具体意见：先用 request_user_input 问清要改什么，再重新提交。"
+      return { contentItems: [{ type: "inputText", text: JSON.stringify({ confirmed: false, userFeedback: feedback, note: refusalNote }) }], success: true }
     } })
   }
   private ledgerSig = new Map<string, string>()
@@ -3751,7 +3735,12 @@ except EngineError as error:
     }
     let result: unknown
     if (interaction.kind === "question") {
-      const answer = parseAnswerReply(reply, interaction), saved = saveAnswerReceived(this.paths, interaction, p.source, answer.answers, p.nativeQuestions)
+      const answer = parseAnswerReply(reply, interaction)
+      if (p.finish && p.method === "item/tool/call") {
+        const closedErr = validateClosedToolCardAnswers(interaction, answer.answers)
+        if (closedErr) throw new AnswerReceiptError("answer_invalid", closedErr)
+      }
+      const saved = saveAnswerReceived(this.paths, interaction, p.source, answer.answers, p.nativeQuestions)
       this.observationPending(p, "received", { kind: "question" })
       if (this.configDirty || this.threadSwitchPending.has(interaction.threadId)) this.refreshThreadUpstream(interaction.threadId)
       this.pending.delete(interactionId); this.waitingChanged(interaction.threadId)

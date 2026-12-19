@@ -13,10 +13,13 @@ _REGISTRY_EXPORTS = frozenset({
 })
 
 _RESEARCH_EXPORTS = frozenset({
+    "DataChecks",
     "EconometricResult",
     "ResearchWorkspace",
+    "SampleFlow",
     "bin_quantiles",
     "check_result_sanity",
+    "checked_merge",
     "cluster_wald_f",
     "compare_pairings",
     "create_row_identity",
@@ -44,6 +47,8 @@ _RESEARCH_EXPORTS = frozenset({
     "make_read_identity",
     "match_rows_one_to_one",
     "pct_change",
+    "read_table",
+    "record_decision",
     "rolling_stat",
     "save_result",
     "save_structured_result",
@@ -59,6 +64,7 @@ __all__ = [
     "PROTOCOL_VERSION", "REGISTRY_VERSION", "get_method", "method_catalog", "search_methods",
     "describe_method", "execute_method", "create_row_identity", "compare_pairings",
     "ResearchWorkspace", "match_rows_one_to_one",
+    "SampleFlow", "read_table", "DataChecks", "checked_merge", "record_decision",
     "make_read_identity", "hash_row_identities", "fit_statsmodels_ols", "fit_linearmodels_panel",
     "save_result", "save_structured_result", "load_result", "smoke_check", "sun_abraham_es", "cluster_wald_f", "wild_cluster_bootstrap",
     "EconometricResult", "check_result_sanity", "dual_verify",

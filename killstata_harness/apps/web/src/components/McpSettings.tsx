@@ -1,14 +1,14 @@
-import { ChevronDown, ChevronRight, FileJson, Pencil, Plug, Plus, RefreshCw, Trash2 } from "lucide-react"
+import { ChevronDown, ChevronRight, Download, FileJson, Pencil, Plug, Plus, RefreshCw, Trash2, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type { BuiltinRMcpView, BuiltinStataMcpView, McpApprovalMode, McpServerView, McpTransportKind } from "../../../../packages/contract/src"
+import type { BuiltinRMcpView, BuiltinStataMcpView, McpApprovalMode, McpLocalSourceId, McpServerView, McpTransportKind } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly, isRevisionConflictError } from "../api"
 import { tr, useLang } from "../prefs"
 import { useStore } from "../store"
 import { extractBuiltinR, extractBuiltinStata, formatBuiltinRStatus, formatBuiltinStataStatus, formatMcpStatus, formatRProbeLabel, formatStataProbeLabel, McpBuiltinCards, McpToolList, SwitchButton } from "./McpBuiltinCards"
-import { McpJsonImport } from "./McpJsonImport"
+import { formatLocalImportResult, McpJsonImport, McpLocalImport } from "./McpJsonImport"
 import { buildMcpUpsertPayload, formatMcpArgs, type KvRow, MASKED_SECRET, McpServerForm, parseMcpArgs } from "./McpServerForm"
 
-export { buildMcpUpsertPayload, formatBuiltinRStatus, formatBuiltinStataStatus, formatMcpArgs, formatMcpStatus, formatRProbeLabel, formatStataProbeLabel, MASKED_SECRET, parseMcpArgs }
+export { buildMcpUpsertPayload, formatBuiltinRStatus, formatBuiltinStataStatus, formatLocalImportResult, formatMcpArgs, formatMcpStatus, formatRProbeLabel, formatStataProbeLabel, MASKED_SECRET, parseMcpArgs }
 
 export function McpSettings() {
   const lang = useLang()
@@ -40,6 +40,8 @@ export function McpSettings() {
   const [formOpen, setFormOpen] = useState(false)
   const [editingServer, setEditingServer] = useState<McpServerView | null>(null)
   const [jsonModalOpen, setJsonModalOpen] = useState(false)
+  const [localModalOpen, setLocalModalOpen] = useState(false)
+  const [localFeedback, setLocalFeedback] = useState("")
 
   const [name, setName] = useState("")
   const [transport, setTransport] = useState<McpTransportKind>("stdio")
@@ -274,16 +276,17 @@ export function McpSettings() {
     await updateBuiltin(kind, `${kind}:approval`, { approvalMode, ...(customPath ? { customPath } : {}) })
   }
 
-  const mutateServer = async (key: string, fn: () => Promise<{ servers: McpServerView[]; revision?: number }>, onSuccess?: () => void) => {
+  const mutateServer = async <T extends { servers: McpServerView[]; revision?: number }>(key: string, fn: () => Promise<T>, onSuccess?: (res: T) => void) => {
     if (readOnly || busyKey) return
     setBusyKey(key)
     setError("")
     setConflict(false)
+    setLocalFeedback("")
     try {
       const res = await fn()
       setServers(res.servers)
       setRevision(res.revision)
-      onSuccess?.()
+      onSuccess?.(res)
     } catch (e: unknown) {
       if (isRevisionConflictError(e)) setConflict(true)
       else setError(e instanceof Error ? e.message : String(e))
@@ -296,8 +299,9 @@ export function McpSettings() {
     mutateServer(`toggle:${server.id}`, () =>
       api.updateMcpServer(server.id, {
         id: server.id, name: server.name, transport: server.transport, enabled: !server.enabled,
-        approvalMode: server.approvalMode, command: server.command, args: server.args, url: server.url,
-        keepExistingSecrets: true, ...(revision !== undefined ? { expectedRevision: revision } : {}),
+        approvalMode: server.approvalMode, command: server.command, args: server.args,
+        ...(server.cwd ? { cwd: server.cwd } : {}),
+        url: server.url, keepExistingSecrets: true, ...(revision !== undefined ? { expectedRevision: revision } : {}),
       }, workspaceId),
     )
 
@@ -305,8 +309,9 @@ export function McpSettings() {
     mutateServer(`approval:${server.id}`, () =>
       api.updateMcpServer(server.id, {
         id: server.id, name: server.name, transport: server.transport, enabled: server.enabled,
-        approvalMode: nextMode, command: server.command, args: server.args, url: server.url,
-        keepExistingSecrets: true, ...(revision !== undefined ? { expectedRevision: revision } : {}),
+        approvalMode: nextMode, command: server.command, args: server.args,
+        ...(server.cwd ? { cwd: server.cwd } : {}),
+        url: server.url, keepExistingSecrets: true, ...(revision !== undefined ? { expectedRevision: revision } : {}),
       }, workspaceId),
     )
 
@@ -324,6 +329,7 @@ export function McpSettings() {
         command, argsText, envRows, url, bearerToken,
         hadBearerToken: Boolean(editingServer?.hasBearerToken), headerRows,
       }),
+      ...(transport === "stdio" && editingServer?.cwd ? { cwd: editingServer.cwd } : {}),
       ...(revision !== undefined ? { expectedRevision: revision } : {}),
     }
     await mutateServer("save-form", () =>
@@ -344,11 +350,22 @@ export function McpSettings() {
     )
   }
 
+  const openLocalImport = () => {
+    if (readOnly) return
+    setAddMenuOpen(false); setError(""); setConflict(false); setLocalFeedback(""); setLocalModalOpen(true)
+  }
+
+  const handleImportLocal = (sourceId: McpLocalSourceId, serverIds: string[]) =>
+    void mutateServer("import-local", () =>
+      api.importLocalMcp({ sourceId, serverIds, ...(revision !== undefined ? { expectedRevision: revision } : {}) }, workspaceId),
+      (res) => { setLocalModalOpen(false); setLocalFeedback(formatLocalImportResult(res.importSummary, lang)) },
+    )
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <h2 className="text-lg font-semibold text-ink">MCP</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={readOnly || busyKey === "reload"}
@@ -357,6 +374,15 @@ export function McpSettings() {
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-card px-2.5 text-[13px] text-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
           >
             <RefreshCw size={14} aria-hidden className={busyKey === "reload" ? "animate-spin" : ""} />
+          </button>
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={openLocalImport}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-card px-3 text-[13px] text-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+          >
+            <Download size={14} aria-hidden />
+            <span>{tr(lang, "从本机导入", "Import local")}</span>
           </button>
           <div ref={addMenuRef} className="relative">
             <button
@@ -400,6 +426,15 @@ export function McpSettings() {
         <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
           {error}
         </p>
+      ) : null}
+
+      {localFeedback ? (
+        <div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-line bg-sunk/70 px-3 py-2 text-[12.5px] text-soft">
+          <span>{localFeedback}</span>
+          <button type="button" aria-label={tr(lang, "关闭提示", "Dismiss")} onClick={() => setLocalFeedback("")} className="rounded p-0.5 text-mute hover:bg-hover hover:text-ink">
+            <X size={13} aria-hidden />
+          </button>
+        </div>
       ) : null}
 
       {!loading ? McpBuiltinCards({
@@ -505,48 +540,32 @@ export function McpSettings() {
 
       {formOpen ? (
         <McpServerForm
-          open={formOpen}
-          lang={lang}
-          editingServer={editingServer}
-          busy={busyKey === "save-form"}
-          conflict={conflict}
-          error={error}
-          name={name}
-          onNameChange={setName}
-          transport={transport}
-          onTransportChange={setTransport}
-          approvalMode={approvalMode}
-          onApprovalModeChange={setApprovalMode}
-          command={command}
-          onCommandChange={setCommand}
-          argsText={argsText}
-          onArgsTextChange={setArgsText}
-          envRows={envRows}
-          onEnvRowsChange={setEnvRows}
-          url={url}
-          onUrlChange={setUrl}
-          bearerToken={bearerToken}
-          onBearerTokenChange={setBearerToken}
-          headerRows={headerRows}
-          onHeaderRowsChange={setHeaderRows}
-          onSubmit={(e) => void handleSaveForm(e)}
-          onClose={() => { setError(""); setFormOpen(false) }}
+          open={formOpen} lang={lang} editingServer={editingServer} busy={busyKey === "save-form"} conflict={conflict} error={error}
+          name={name} onNameChange={setName} transport={transport} onTransportChange={setTransport}
+          approvalMode={approvalMode} onApprovalModeChange={setApprovalMode}
+          command={command} onCommandChange={setCommand} argsText={argsText} onArgsTextChange={setArgsText}
+          envRows={envRows} onEnvRowsChange={setEnvRows} url={url} onUrlChange={setUrl}
+          bearerToken={bearerToken} onBearerTokenChange={setBearerToken} headerRows={headerRows} onHeaderRowsChange={setHeaderRows}
+          onSubmit={(e) => void handleSaveForm(e)} onClose={() => { setError(""); setFormOpen(false) }}
           onRefreshConflict={() => { setConflict(false); setError(""); setFormOpen(false); setReloadSeq((n) => n + 1) }}
         />
       ) : null}
 
       {jsonModalOpen ? (
         <McpJsonImport
-          open={jsonModalOpen}
-          lang={lang}
-          busy={busyKey === "import-json"}
-          conflict={conflict}
-          error={error}
-          jsonText={jsonText}
-          onJsonTextChange={setJsonText}
-          onSubmit={(e) => void handleImportJson(e)}
+          open={jsonModalOpen} lang={lang} busy={busyKey === "import-json"} conflict={conflict} error={error}
+          jsonText={jsonText} onJsonTextChange={setJsonText} onSubmit={(e) => void handleImportJson(e)}
           onClose={() => { setError(""); setJsonModalOpen(false) }}
           onRefreshConflict={() => { setConflict(false); setError(""); setJsonModalOpen(false); setReloadSeq((n) => n + 1) }}
+        />
+      ) : null}
+
+      {localModalOpen ? (
+        <McpLocalImport
+          open={localModalOpen} lang={lang} busy={busyKey === "import-local"} conflict={conflict} error={error}
+          onRevisionSync={setRevision} onImport={handleImportLocal}
+          onClose={() => { setError(""); setLocalModalOpen(false) }}
+          onRefreshConflict={() => { setConflict(false); setError(""); setLocalModalOpen(false); setReloadSeq((n) => n + 1) }}
         />
       ) : null}
     </div>

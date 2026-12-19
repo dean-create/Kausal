@@ -343,3 +343,121 @@ describe("Wave 3 F-09: upstream HTTP 402 fast-fail", () => {
     expect(pRes.headers.get("retry-after")).toBe("5")
   })
 })
+
+describe("Opencode #72241: quota errors (429 / 402) preserve collected usage window across requests", () => {
+  test("OpenAI & Anthropic normal mode: 429/402 mid-session never clears prior reported usage, keeps distinct requestIds, and does not poison max_tokens cache or subsequent requests", async () => {
+    for (const protocol of ["openai-completions", "anthropic-messages"] as const) {
+      const seenMaxTokens: number[] = []
+      const observed: Array<{ requestId: string; terminal: UpstreamTerminal }> = []
+      let step = 0
+      const adapter = startAdapter({
+        resolve: () => ({
+          baseURL: "http://quota-test.local/v1",
+          apiKey: "sk-QUOTA-SECRET-1234567890",
+          model: protocol === "anthropic-messages" ? "claude-test" : "deepseek-chat",
+          protocol,
+          maxOutputTokens: 16384,
+        }),
+        observe: {
+          started() {},
+          finished(meta, terminal) {
+            observed.push({ requestId: meta.requestId, terminal })
+          },
+        },
+        fetchImpl: (async (_url, init) => {
+          step++
+          const reqBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, any>
+          if (typeof reqBody.max_tokens === "number") seenMaxTokens.push(reqBody.max_tokens)
+          // Step 1: 正常成功并回报 usage (120 tokens)
+          if (step === 1) {
+            const body = protocol === "anthropic-messages"
+              ? anthropicSse(
+                  { event: "message_start", data: { type: "message_start", message: { usage: { input_tokens: 100, output_tokens: 1 } } } },
+                  { event: "content_block_start", data: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } },
+                  { event: "content_block_delta", data: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "ok1" } } },
+                  { event: "content_block_stop", data: { type: "content_block_stop", index: 0 } },
+                  { event: "message_delta", data: { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 20 } } },
+                  { event: "message_stop", data: { type: "message_stop" } },
+                )
+              : openaiSse(
+                  { choices: [{ index: 0, delta: { content: "ok1" }, finish_reason: "stop" }], usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } },
+                  "[DONE]",
+                )
+            return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } })
+          }
+          // Step 2: HTTP 429 限流
+          if (step === 2) {
+            return new Response('{"error":{"message":"Rate limit reached"}}', { status: 429, headers: { "retry-after": "12" } })
+          }
+          // Step 3: HTTP 402 余额不足
+          if (step === 3) {
+            return new Response('{"error":{"message":"Insufficient Balance"}}', { status: 402 })
+          }
+          // Step 4+5: 先 400 max_tokens 超限触发降额重试，重试命中 429（不应将未验证降额写入缓存）
+          if (step === 4) {
+            return new Response('{"error":{"message":"max_tokens must be <= 8192"}}', { status: 400 })
+          }
+          if (step === 5) {
+            return new Response('{"error":{"message":"Too Many Requests"}}', { status: 429, headers: { "retry-after": "3" } })
+          }
+          // Step 6: 恢复正常，回报 80 tokens，且 max_tokens 未被 Step 4->5 的失败重试锁死
+          const body = protocol === "anthropic-messages"
+            ? anthropicSse(
+                { event: "message_start", data: { type: "message_start", message: { usage: { input_tokens: 60, output_tokens: 1 } } } },
+                { event: "content_block_start", data: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } },
+                { event: "content_block_delta", data: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "ok2" } } },
+                { event: "content_block_stop", data: { type: "content_block_stop", index: 0 } },
+                { event: "message_delta", data: { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 20 } } },
+                { event: "message_stop", data: { type: "message_stop" } },
+              )
+            : openaiSse(
+                { choices: [{ index: 0, delta: { content: "ok2" }, finish_reason: "stop" }], usage: { prompt_tokens: 60, completion_tokens: 20, total_tokens: 80 } },
+                "[DONE]",
+              )
+          return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } })
+        }) as unknown as typeof fetch,
+      })
+      services.push(adapter)
+
+      const sendOne = () =>
+        fetch(`http://127.0.0.1:${adapter.port}/v1/responses`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "hi" }] }] }),
+        })
+
+      const r1 = await sendOne()
+      expect(r1.status).toBe(200)
+      expect(await r1.text()).toContain("response.completed")
+
+      const r2 = await sendOne()
+      expect(r2.status).toBe(429)
+      expect(r2.headers.get("retry-after")).toBe("12")
+
+      const r3 = await sendOne()
+      expect(r3.status).toBe(400)
+      expect(((await r3.json()) as any).error?.code).toBe("insufficient_quota")
+
+      const r4 = await sendOne()
+      expect(r4.status).toBe(429)
+      expect(r4.headers.get("retry-after")).toBe("3")
+
+      const r5 = await sendOne()
+      expect(r5.status).toBe(200)
+      expect(await r5.text()).toContain("response.completed")
+
+      // 5 次适配层调用各自独立 requestId，前序与后续已采集 usage 完整保真，中间 429/402 均不造假 0 用量
+      expect(observed).toHaveLength(5)
+      expect(new Set(observed.map((x) => x.requestId)).size).toBe(5)
+      expect(observed[0]!.terminal.outcome).toBe("completed")
+      expect(parseReportedUsage(observed[0]!.terminal.rawUsage)).toMatchObject({ input: 100, output: 20, total: 120 })
+      expect(observed[1]!.terminal).toEqual({ outcome: "unknown", reason: "http_429" })
+      expect(observed[2]!.terminal).toEqual({ outcome: "unknown", reason: "http_402" })
+      expect(observed[3]!.terminal).toEqual({ outcome: "unknown", reason: "http_429" })
+      expect(observed[4]!.terminal.outcome).toBe("completed")
+      expect(parseReportedUsage(observed[4]!.terminal.rawUsage)).toMatchObject({ input: 60, output: 20, total: 80 })
+      // 400->429 降额重试未成功，不污染 fallbackMaxTokensCache：第 5 次请求仍按配置发 16384
+      expect(seenMaxTokens).toEqual([16384, 16384, 16384, 16384, 8192, 16384])
+    }
+  })
+})

@@ -1,6 +1,6 @@
 // S2：用 Codex 自带沙箱（命名权限档案）验证反例。需要 .cache/npm-codex 与受管 Python。
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
 import { CodexRpc, harnessRoot } from "../src/rpc"
@@ -42,6 +42,20 @@ describe("Codex 自带沙箱（research 档案）", () => {
     const r = await exec(["/bin/sh", "-c", `echo x > ${inputs}/raw.csv`]); expect(r.code).not.toBe(0)
     expect(readFileSync(path.join(inputs, "raw.csv"), "utf8")).toBe("a\n1\n")
     const d = await exec(["/bin/rm", path.join(inputs, "raw.csv")]); expect(d.code).not.toBe(0); expect(existsSync(path.join(inputs, "raw.csv"))).toBe(true)
+  })
+  test("反例：经可写目录内符号链接仍改不了只读原始数据（Codex 0.179 Seatbelt 跨符号链接只读保护）", async () => {
+    const fileLink = path.join(outputs, "alias-raw.csv")
+    const dirLink = path.join(outputs, "alias-inputs")
+    symlinkSync(path.join(inputs, "raw.csv"), fileLink)
+    symlinkSync(inputs, dirLink)
+    // 读取只读数据允许，但写入/追加/删改目标必须被内核级沙箱拒绝
+    const rd = await exec(["/bin/cat", fileLink]); expect(rd.code).toBe(0); expect(rd.out).toContain("a\n1")
+    const wf = await exec(["/bin/sh", "-c", `echo tampered > ${fileLink}`]); expect(wf.code).not.toBe(0)
+    const wd = await exec(["/bin/sh", "-c", `echo tampered > ${dirLink}/raw.csv`]); expect(wd.code).not.toBe(0)
+    const nc = await exec(["/bin/sh", "-c", `echo extra > ${dirLink}/injected.csv`]); expect(nc.code).not.toBe(0)
+    const rm = await exec(["/bin/rm", `${dirLink}/raw.csv`]); expect(rm.code).not.toBe(0)
+    expect(readFileSync(path.join(inputs, "raw.csv"), "utf8")).toBe("a\n1\n")
+    expect(existsSync(path.join(inputs, "injected.csv"))).toBe(false)
   })
   test("反例：写不了输出目录之外（含主目录）", async () => {
     const r = await exec(["/bin/sh", "-c", `echo x > ${homedir()}/killstata-probe.txt`]); expect(r.code).not.toBe(0); expect(existsSync(homedir() + "/killstata-probe.txt")).toBe(false)

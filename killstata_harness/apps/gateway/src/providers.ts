@@ -13,6 +13,8 @@ export type Provider = {
   envKeys: string[]; regions: Region[]; defaultModel: string
   /** 请求体里限制输出长度的字段名。 */
   maxTokensField: "max_tokens" | "max_completion_tokens"
+  /** 厂商默认模型的保守输出上限（当 modelInfo 未声明 maxOutputTokens 时用于思考型默认上限兜底）。 */
+  maxOutputTokens?: number
   /** 合并进每个请求体的固定字段；若配置 extraBodyProtocols 则仅对指定协议生效。 */
   extraBody?: Record<string, unknown>
   extraBodyProtocols?: ModelProtocol[]
@@ -92,7 +94,7 @@ export const providers: Provider[] = [
     reasoningDialect: "openai-effort",
     regions: [{ id: "cn", label: "国内", baseURL: "https://api.hunyuan.cloud.tencent.com/v1" }],
     notes: "腾讯云混元大模型官方 OpenAI 兼容接口。" },
-  { id: "stepfun", name: "阶跃星辰（Step）", category: "official", status: "untested", builtin: true, apiKeyURL: "https://platform.stepfun.com/interface-key", aliases: ["阶跃", "阶跃星辰", "stepfun", "step"], envKeys: ["STEPFUN_API_KEY"], defaultModel: "step-2-16k", maxTokensField: "max_tokens",
+  { id: "stepfun", name: "阶跃星辰（Step）", category: "official", status: "untested", builtin: true, apiKeyURL: "https://platform.stepfun.com/interface-key", aliases: ["阶跃", "阶跃星辰", "stepfun", "step"], envKeys: ["STEPFUN_API_KEY"], defaultModel: "step-2-16k", maxTokensField: "max_tokens", maxOutputTokens: 8192,
     protocols: ["openai-completions", "anthropic-messages"], defaultProtocol: "openai-completions",
     protocolBaseURLs: { "anthropic-messages": { coding: "https://api.stepfun.ai/step_plan" } },
     reasoningDialect: "openai-effort",

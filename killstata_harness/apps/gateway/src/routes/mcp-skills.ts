@@ -1,4 +1,5 @@
 // MCP 服务器、内置 Stata/R MCP 与 Skills 管理路由。
+import { importLocalMcpSource, probeLocalMcpSources } from "../mcp-local-sources"
 import { deleteMcpServer, importMcpJson, listMcpServers, McpRegistryError, readMcpStore, upsertMcpServer, type McpRuntimeStatus } from "../mcp-registry"
 import { BUILTIN_R_MCP_ID, getBuiltinRView, getBuiltinRViewAsync, isBuiltinREnabled, probeLocalRAsync, readBuiltinRConfig, updateBuiltinRConfig, validateCustomRPath } from "../r-mcp"
 import { deleteCustomSkill, getSkillDetail, importGithubSkill, importLocalSkill, listSkillsCatalog, setSyncExternalDirs, SkillRegistryError, toggleSkill, upsertCustomSkill } from "../skills-registry"
@@ -131,7 +132,7 @@ export async function handleMcpSkillsRoutes(req: Request, url: URL, ctx: RouteCo
       }
       return runtimeStatuses
     }
-    const mcpListResponse = async (status = 200, ensureIfEnabled = true) => {
+    const mcpListResponse = async (status = 200, ensureIfEnabled = true, extra?: Record<string, unknown>) => {
       const runtimeStatuses = await collectRuntimeStatuses(ensureIfEnabled)
       const [builtinStata, builtinR] = await Promise.all([
         getBuiltinStataViewAsync(runtimeStatuses[BUILTIN_STATA_MCP_ID]),
@@ -144,10 +145,21 @@ export async function handleMcpSkillsRoutes(req: Request, url: URL, ctx: RouteCo
         servers: listMcpServers(runtimeStatuses),
         builtinStata,
         builtinR,
+        ...(extra ?? {}),
       }, status)
     }
     try {
       if (p === "/api/mcp" && m === "GET") return await mcpListResponse(200, false)
+      if (p === "/api/mcp/local-sources" && m === "GET") {
+        return json(probeLocalMcpSources(), 200)
+      }
+      if (p === "/api/mcp/import-local" && m === "POST") {
+        const body = (await readBoundedJson(req).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })) as any
+        if (!body || typeof body !== "object" || Array.isArray(body)) return fail(400, "请求体格式无效")
+        const importSummary = importLocalMcpSource(body)
+        if (importSummary.importedIds.length > 0) await reloadAllWorkersMcp()
+        return await mcpListResponse(importSummary.importedIds.length > 0 ? 201 : 200, false, { importSummary })
+      }
       if (p === "/api/mcp" && m === "POST") {
         const body = (await readBoundedJson(req).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })) as any
         if (!body || typeof body !== "object" || Array.isArray(body)) return fail(400, "请求体格式无效")

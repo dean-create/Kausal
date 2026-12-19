@@ -73,6 +73,7 @@ from .credibility_statspai_scan import (
     _scan_stochastic_script_calls as _scan_stochastic_script_calls,
     scan_statspai_calls as scan_statspai_calls,
 )
+from .result_schema import is_deterministic_method
 from .sdk_types import check_result_sanity
 
 _FORGED_KEYS = frozenset({
@@ -194,7 +195,13 @@ def _sanity_from_doc(doc: dict[str, Any], max_rows: int | None = None) -> tuple[
             issues.append("sample.mask 必须是布尔数组")
         elif type(nobs) is int and sum(mask) != nobs:
             issues.append(f"sample.mask 计数({sum(mask)})与 nobs({nobs}) 不一致")
-    if doc.get("structured") is True and isinstance(se, list) and isinstance(lo, list) and isinstance(hi, list):
+    inf_mode = doc.get("inference_mode")
+    is_det = inf_mode == "deterministic" and is_deterministic_method(doc.get("model_class"), doc.get("method"))
+    if inf_mode is not None and inf_mode not in ("inferential", "deterministic"):
+        issues.append(f"inference_mode 无效: {inf_mode}")
+    elif inf_mode == "deterministic" and not is_det:
+        issues.append("inference_mode='deterministic' 仅允许用于指数/权重/熵权/主成分/DEA/SBM/分解等确定性非抽样方法")
+    if doc.get("structured") is True and not is_det and isinstance(se, list) and isinstance(lo, list) and isinstance(hi, list):
         for i, term in enumerate(names):
             se_i = se[i] if i < len(se) else None
             lo_i = lo[i] if i < len(lo) else None

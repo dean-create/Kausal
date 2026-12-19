@@ -55,6 +55,7 @@ export const notifications: Record<string, Entry> = {
   "thread/goal/updated": ign("goals 功能已关闭", "config", "goals = false"),
   "thread/goal/cleared": ign("goals 功能已关闭", "config", "goals = false"),
   "thread/prediction/updated": notUsed("提示预测"),
+  "thread/sample/textDelta": notUsed("线程采样（thread/sample）的流式增量"),
   "thread/queue/changed": notUsed("线程消息排队（我们用 steer 补充，不用排队）"),
   "thread/attachment/updated": notUsed("线程附件（上传走 Gateway 自己的输入目录）"),
   "thread/project/updated": notUsed("Codex 项目管理"),

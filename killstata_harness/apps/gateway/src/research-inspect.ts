@@ -7,6 +7,15 @@ import type { DataProfileManager } from "./data-profile"
 import { paths } from "./config"
 import { getStatspaiCaveatsForFn, loadStatspaiCaveats } from "./statspai-caveats"
 import { loadStatspaiCatalog, loadUnifiedMethodCatalog, type UnifiedMethodEntry } from "./statspai-tiers"
+import {
+  findMethodById,
+  KAUSAL_SDK_METHODS,
+  SDK_WORKFLOW_UTIL_FNS,
+  suggestClosestMethods,
+  ZH_METHOD_SYNONYMS,
+  type MethodSuggestion,
+  type SearchableMethod,
+} from "./research-inspect-catalog"
 import { readState, unconfirmed } from "./inputs-read"
 import { listSourceDirFiles } from "./local-files"
 import type { ExecResult } from "./repro"
@@ -24,218 +33,7 @@ const PROFILE_POLL_MS = 100
 const PYTHON_TIMEOUT_MS = 30_000
 const SECTIONS: DataProfileSection[] = ["columns", "keyCandidates", "timeCoverage", "suspicions"]
 const SKILL_NAME = /^[A-Za-z0-9_-]+$/
-
-const KAUSAL_SDK_METHODS: UnifiedMethodEntry[] = [
-  {
-    id: "sdk_fit_ols",
-    fn: "fit_ols",
-    label: "线性回归（OLS / WLS）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "regression",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "fit_ols(df, y, x, *, controls=None, weights=None, vcov='HC1', cluster=None, intercept=True)",
-    description: "Kausal 自研 OLS / WLS 线性回归接口，内置 HC1/HC3/CRV1 稳健与聚类标准误、自动共线性审计及 save_result 同构输出。",
-    example: "from killstata_econometrics_engine.research import fit_ols\nres = fit_ols(df, y='y', x=['x'], controls=['z'], vcov='HC1')",
-    assumptions: ["条件均值外生性 E[u|X]=0", "解释变量无完全共线性", "聚类稳健标准误需保证聚类数充足（建议 >= 30）"],
-    requiredDiagnostics: ["collinearity_check", "robust_se"],
-    failureModes: ["完全共线性 -> 自动剔除共线列并在结果中标明"],
-    preferredImpl: "killstata_econometrics_engine.research.fit_ols",
-    companions: ["cluster_wald_f", "wild_cluster_bootstrap"],
-    citation: "Wooldridge (2010), Econometric Analysis of Cross Section and Panel Data.",
-  },
-  {
-    id: "sdk_fit_fe",
-    fn: "fit_fe",
-    label: "高维固定效应（FE / TWFE / HDFE）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "panel",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "fit_fe(df, y, x, *, controls=None, fe, cluster=None, vcov='CRV1', weights=None, fixef_rm='singleton', backend='pyfixest')",
-    description: "Kausal 自研高维固定效应（HDFE / 双向固定效应）接口，自动剔除单观测组（singletons）并记录组内自由度。",
-    example: "from killstata_econometrics_engine.research import fit_fe\nres = fit_fe(df, y='y', x=['treat'], fe=['firm_id', 'year'], cluster='firm_id')",
-    assumptions: ["严格外生性：给定固定效应与控制变量，误差项与各期解释变量正交", "聚类层级与处理分配层级一致"],
-    requiredDiagnostics: ["singleton_drop_report", "within_r2"],
-    failureModes: ["单观测固定效应组导致自由度失真 -> 自动剔除并报告样本流转"],
-    preferredImpl: "killstata_econometrics_engine.research.fit_fe",
-    companions: ["cluster_wald_f", "wild_cluster_bootstrap"],
-    citation: "Correia (2016), Linear Models with High-Dimensional Fixed Effects (reghdfe).",
-  },
-  {
-    id: "sdk_fit_panel",
-    fn: "fit_panel",
-    label: "面板固定/随机/一阶差分效应（FE / RE / FD + Hausman）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "panel",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "fit_panel(df, y, x, *, entity, time, controls=None, model_type='fe', entity_effects=True, time_effects=False, cov_type='clustered', hausman=False)",
-    description: "Kausal 自研面板回归接口，统一支持 FE、Swamy-Arora 随机效应 RE、一阶差分 FD 与内嵌 Hausman 检验。",
-    example: "from killstata_econometrics_engine.research import fit_panel\nres = fit_panel(df, y='y', x=['x'], entity='id', time='year', model_type='re', hausman=True)",
-    assumptions: ["RE 需满足个体未观测效应与解释变量正交（可用 Hausman 检验核查）", "FD 需满足严格外生性且样本跨期连续"],
-    requiredDiagnostics: ["hausman_test"],
-    failureModes: ["Hausman 检验拒绝 RE -> 改用固定效应 FE 并按个体聚类"],
-    preferredImpl: "killstata_econometrics_engine.research.fit_panel",
-    companions: ["fit_fe", "wild_cluster_bootstrap"],
-    citation: "Wooldridge (2010), Econometric Analysis of Cross Section and Panel Data.",
-  },
-  {
-    id: "sdk_fit_iv_2sls",
-    fn: "fit_iv_2sls",
-    label: "工具变量两阶段最小二乘（IV / 2SLS）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "causal",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "fit_iv_2sls(df, y, endog, instruments, *, controls=None, fe=None, cluster=None, vcov='robust', include_ar_f=False)",
-    description: "Kausal 自研 IV / 2SLS 接口，自动报告第一阶段有效 F 统计量、过度识别检验与弱工具稳健推断。",
-    example: "from killstata_econometrics_engine.research import fit_iv_2sls\nres = fit_iv_2sls(df, y='y', endog=['x'], instruments=['z'], controls=['w'], cluster='id', vcov='clustered')",
-    assumptions: ["工具相关性（第一阶段足够强，有效 F >= 10）", "排他性约束：工具仅通过内生变量影响结果", "单调性（LATE 解释）"],
-    requiredDiagnostics: ["first_stage_f", "overid_test", "anderson_rubin"],
-    failureModes: ["弱工具变量（F < 10）-> 开启 include_ar_f=True 补充 Anderson-Rubin 稳健置信区间"],
-    preferredImpl: "killstata_econometrics_engine.research.fit_iv_2sls",
-    companions: [],
-    citation: "Angrist & Pischke (2009), Mostly Harmless Econometrics; Olea & Pflueger (2013).",
-  },
-  {
-    id: "sdk_fit_did_twfe",
-    fn: "fit_did_twfe",
-    label: "经典双重差分与双向固定效应（2x2 DID / TWFE）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "causal",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "fit_did_twfe(df, y, treat, post=None, *, controls=None, entity=None, time=None, fe=None, cluster=None, vcov='CRV1')",
-    description: "Kausal 自研经典 2x2 DID 与双向固定效应（TWFE）估计器，若检测到交错处理时点会自动给出负权重提示。",
-    example: "from killstata_econometrics_engine.research import fit_did_twfe\nres = fit_did_twfe(df, y='y', treat='did', entity='city', time='year', cluster='city')",
-    assumptions: ["平行趋势假设", "无预期效应", "多期交错设计存在异质性处理效应时应改用 fit_staggered_did 或 callaway_santanna"],
-    requiredDiagnostics: ["pretrend", "event_study"],
-    failureModes: ["交错时点存在负权重偏误 -> 切换 fit_staggered_did(estimator='did2s') 或 sp.callaway_santanna"],
-    preferredImpl: "killstata_econometrics_engine.research.fit_did_twfe",
-    companions: ["fit_staggered_did", "cluster_wald_f"],
-    citation: "Goodman-Bacon (2021), Journal of Econometrics 225(2), 254-277.",
-  },
-  {
-    id: "sdk_fit_staggered_did",
-    fn: "fit_staggered_did",
-    label: "交错双重差分（Staggered DID / DID2S / Sun-Abraham）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "causal",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "fit_staggered_did(df, y, entity, time, *, estimator='did2s', treatment=None, cohort=None, rel_time=None, controls=None, cluster=None, ref_period=-1)",
-    description: "Kausal 自研异质性稳健交错 DID 接口，支持 Gardner DID2S 与 Sun-Abraham 交互加权事件研究，规避 TWFE 负权重偏误。",
-    example: "from killstata_econometrics_engine.research import fit_staggered_did\nres = fit_staggered_did(df, y='y', entity='id', time='year', treatment='did', cohort='first_treat', estimator='did2s', cluster='id')",
-    assumptions: ["平行趋势假设", "无预期效应", "处理不可逆（交错吸收设计）"],
-    requiredDiagnostics: ["pretrend", "event_study"],
-    failureModes: ["处理前趋势联合检验显著 -> 核查分组或补充 HonestDiD 敏感性分析"],
-    preferredImpl: "killstata_econometrics_engine.research.fit_staggered_did",
-    companions: ["callaway_santanna", "honest_did"],
-    citation: "Gardner (2022), Two-Stage Differences in Differences; Sun & Abraham (2021).",
-  },
-  {
-    id: "sdk_fit_rdd",
-    fn: "fit_rdd",
-    label: "断点回归（Sharp / Fuzzy RDD）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "causal",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "fit_rdd(df, y, running, cutoff=0.0, *, fuzzy=None, covariates=None, cluster=None, p=1, kernel='triangular', bwselect='mserd')",
-    description: "Kausal 自研断点回归接口（封装 rdrobust 偏差校正与稳健置信区间），支持 Sharp 与 Fuzzy RDD 及带宽敏感性诊断。",
-    example: "from killstata_econometrics_engine.research import fit_rdd\nres = fit_rdd(df, y='y', running='score', cutoff=0.0)",
-    assumptions: ["断点处潜在结果条件期望连续", "驱动变量无精确操纵（McCrary/rddensity 密度连续）"],
-    requiredDiagnostics: ["density_test", "bandwidth_sensitivity", "covariate_balance"],
-    failureModes: ["断点处样本堆积操纵 -> 核查密度检验并考虑 donut RDD"],
-    preferredImpl: "killstata_econometrics_engine.research.fit_rdd",
-    companions: [],
-    citation: "Calonico, Cattaneo & Titiunik (2014), Econometrica 82(6), 2295-2326.",
-  },
-  {
-    id: "sdk_fit_psm_aipw",
-    fn: "fit_psm_aipw",
-    label: "倾向得分匹配与双稳健估计（PSM / IPW / AIPW）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "causal",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "fit_psm_aipw(df, y, treat, covariates, *, estimator='aipw', estimand='ATE', unit=None, overlap_bounds=(0.05, 0.95), caliper_sd=0.2)",
-    description: "Kausal 自研观测研究因果效应接口，支持倾向得分匹配（PSM）、逆概率加权（IPW）与双稳健（AIPW）估计。",
-    example: "from killstata_econometrics_engine.research import fit_psm_aipw\nres = fit_psm_aipw(df, y='y', treat='d', covariates=['x1', 'x2'], estimator='aipw')",
-    assumptions: ["条件独立（CIA / 无未观测混杂）", "共同支撑 / 重叠性（0 < e(X) < 1）", "SUTVA"],
-    requiredDiagnostics: ["common_support", "balance"],
-    failureModes: ["极端倾向得分导致权重爆炸 -> 调整 overlap_bounds 修剪极端样本或改用熵平衡"],
-    preferredImpl: "killstata_econometrics_engine.research.fit_psm_aipw",
-    companions: ["ebalance", "psmatch2"],
-    citation: "Imbens & Rubin (2015); Glynn & Quinn (2010).",
-  },
-  {
-    id: "sdk_fit_discrete_count",
-    fn: "fit_discrete_count",
-    label: "离散选择与计数模型（Logit / Probit / MNL / OLogit / PPML / NB）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "regression",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "fit_discrete_count(df, y, x, *, controls=None, model_type='logit', fe=None, cluster=None, vcov=None)",
-    description: "Kausal 自研离散选择与计数回归统一接口，覆盖 Logit、Probit、多项 Logit、有序 Logit、PPML（含高维固定效应）与负二项回归。",
-    example: "from killstata_econometrics_engine.research import fit_discrete_count\nres = fit_discrete_count(df, y='y', x=['x'], model_type='ppml', fe=['id', 'year'], cluster='id')",
-    assumptions: ["正确设定连接函数与分布族", "无完全或准完全分离"],
-    requiredDiagnostics: ["marginal_effects", "separation_check"],
-    failureModes: ["完全分离导致 MLE 发散 -> 核查稀疏类别或使用 Firth/惩罚似然"],
-    preferredImpl: "killstata_econometrics_engine.research.fit_discrete_count",
-    companions: [],
-    citation: "Wooldridge (2010); Silva & Tenreyro (2006), The Log of Gravity.",
-  },
-  {
-    id: "sdk_wild_cluster_bootstrap",
-    fn: "wild_cluster_bootstrap",
-    label: "野聚类自助法（Wild Cluster Bootstrap）— Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "inference",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "wild_cluster_bootstrap(data, *, y, x, cluster, test_var=None, fixed_effects=None, weights_type='rademacher', n_boot=999, seed=42)",
-    description: "Kausal 自研少聚类稳健推断（WCR Wild Cluster Bootstrap），适用于聚类数 G < 30 的面板与横截面聚类回归。",
-    example: "from killstata_econometrics_engine.research import wild_cluster_bootstrap\nres = wild_cluster_bootstrap(df, y='y', x=['d', 'ctrl'], cluster='state', test_var='d', fixed_effects=['state', 'year'], n_boot=999)",
-    assumptions: ["聚类簇间误差独立，允许簇内任意自相关与异方差"],
-    requiredDiagnostics: ["few_clusters"],
-    failureModes: ["极少聚类（G < 12）-> 改用 weights_type='webb' 6 点权重"],
-    preferredImpl: "killstata_econometrics_engine.research.wild_cluster_bootstrap",
-    companions: [],
-    citation: "Cameron, Gelbach & Miller (2008), Review of Economics and Statistics 90(3), 414-427.",
-  },
-  {
-    id: "sdk_cluster_wald_f",
-    fn: "cluster_wald_f",
-    label: "聚类稳健 Wald F 联合检验 — Kausal 自研 SDK",
-    family: "kausal_sdk",
-    familyLabel: "Kausal 自研核心",
-    category: "inference",
-    tier: 1,
-    validationStatus: "certified",
-    signature: "cluster_wald_f(model, terms, n_clusters=None)",
-    description: "Kausal 自研聚类稳健 Wald F(q, G-1) 联合显著性检验，避免 pyfixest wald_test 静默回退为 chi2。",
-    example: "from killstata_econometrics_engine.research import cluster_wald_f\nstat = cluster_wald_f(fit, ['lead_2', 'lead_3'])",
-    assumptions: ["系数估计渐近正态且协方差矩阵按聚类正确估计"],
-    requiredDiagnostics: ["pretrend"],
-    failureModes: ["聚类自由度不足 -> 核查聚类数 G 与联合约束个数 q"],
-    preferredImpl: "killstata_econometrics_engine.research.cluster_wald_f",
-    companions: [],
-    citation: "Cameron & Miller (2015), A Practitioner's Guide to Cluster-Robust Inference.",
-  },
-]
+const METHOD_ID_RE = /^[A-Za-z0-9_.-]{1,80}$/
 
 export type ResearchInspectErrorCode =
   | "inspect_invalid"
@@ -247,7 +45,8 @@ export type ResearchInspectErrorCode =
   | "inspect_limit"
 
 export class ResearchInspectError extends Error {
-  constructor(readonly code: ResearchInspectErrorCode, message?: string) {
+  readonly suggestions?: MethodSuggestion[]
+  constructor(readonly code: ResearchInspectErrorCode, message?: string, suggestions?: MethodSuggestion[]) {
     super(
       message ??
         ({
@@ -260,6 +59,7 @@ export class ResearchInspectError extends Error {
           inspect_limit: "只读数据探查结果超过限制。",
         })[code],
     )
+    if (suggestions?.length) this.suggestions = suggestions
   }
 }
 
@@ -330,23 +130,10 @@ export const inspectToolSpec = {
       limit: { type: "integer", minimum: 1, maximum: 200, description: "返回条数上限（sql 1–200；methods 1–30）" },
       skillName: { type: "string", pattern: SKILL_NAME.source, maxLength: 80 },
       query: { type: "string", maxLength: 200 },
-      methodId: { type: "string", pattern: "^[a-z0-9_]{1,64}$", maxLength: 64 },
+      methodId: { type: "string", pattern: "^[A-Za-z0-9_.-]{1,80}$", maxLength: 80 },
     },
   },
 }
-
-const ZH_METHOD_SYNONYMS: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ["双重机器学习", ["dml"]],
-  ["因果森林", ["causal_forest"]],
-  ["因果冲击", ["causal_impact"]],
-  ["合成双重差分", ["sdid"]],
-  ["广义合成控制", ["gsynth"]],
-  ["空间杜宾", ["sdm"]],
-  ["门槛", ["threshold"]],
-  ["样本选择", ["heckman"]],
-  ["熵平衡", ["ebalance"]],
-  ["因果中介", ["mediate"]],
-]
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v)
 function invalid(msg?: string): never { throw new ResearchInspectError("inspect_invalid", msg) }
@@ -662,7 +449,15 @@ export function parseInspectRequest(raw: unknown): ResearchInspectRequest {
       }
       let methodId: string | undefined
       if (Object.hasOwn(raw, "methodId")) {
-        if (typeof raw.methodId !== "string" || !/^[a-z0-9_]{1,64}$/.test(raw.methodId)) invalid("methodId 无效。")
+        if (
+          typeof raw.methodId !== "string" ||
+          !METHOD_ID_RE.test(raw.methodId) ||
+          raw.methodId.includes("..") ||
+          raw.methodId.startsWith(".") ||
+          raw.methodId.endsWith(".")
+        ) {
+          invalid("methodId 无效。")
+        }
         methodId = raw.methodId
       }
       let limit: number | undefined
@@ -806,6 +601,10 @@ export function buildMethodRunnableSnippet(
   const importLine = isSdk
     ? `from ${impl.split(".").slice(0, -1).join(".")} import ${sdkFnName}`
     : isDid2s ? "import pyfixest as pf" : "import statspai as sp"
+  if (isSdk && SDK_WORKFLOW_UTIL_FNS.has(method.fn)) {
+    const utilBlock = prepareExampleBlock(method.example, true, sdkFnName)
+    return [importLine, ...(utilBlock ? utilBlock.lines : [`res = ${sig}`])].join("\n")
+  }
   const exBlock = prepareExampleBlock(method.example, isSdk, sdkFnName)
   const extraSpImport = exBlock?.usesSp && !importLine.includes("statspai") ? ["import statspai as sp"] : []
   const callLines = exBlock ? exBlock.lines : [`res = ${isSdk ? (sig.startsWith(`${sdkFnName}(`) ? sig : `${sdkFnName}(df, ...)`) : isDid2s ? (sig.startsWith("pf.") ? sig : `pf.${sig}`) : (sig.startsWith("sp.") ? sig : `sp.${sig}`)}`]
@@ -1043,19 +842,20 @@ export class ResearchInspectService {
         const catalog = loadStatspaiCatalog()
         const caveatsCatalog = loadStatspaiCaveats()
         const unified = loadUnifiedMethodCatalog({ catalog })
-        type SearchableMethod = UnifiedMethodEntry & { isSdk: boolean }
         const allMethods: SearchableMethod[] = [
           ...KAUSAL_SDK_METHODS.map((m) => ({ ...m, isSdk: true })),
           ...unified.map((m) => ({ ...m, isSdk: false })),
         ]
 
         if (request.methodId !== undefined) {
-          const mid = request.methodId
-          const hit =
-            allMethods.find((m) => m.id === mid) ??
-            allMethods.find((m) => m.isSdk && m.fn === mid) ??
-            allMethods.find((m) => m.fn === mid)
-          if (!hit) throw new ResearchInspectError("inspect_missing", `内置方法不存在：${request.methodId}`)
+          const hit = findMethodById(allMethods, request.methodId)
+          if (!hit) {
+            const suggestions = suggestClosestMethods(allMethods, request.methodId, 3)
+            const hint = suggestions.length
+              ? `；最接近候选：${suggestions.map((s) => `${s.fn} (${s.id})`).join("、")}`
+              : ""
+            throw new ResearchInspectError("inspect_missing", `内置方法不存在：${request.methodId}${hint}`, suggestions)
+          }
           const { isSdk, ...methodDetail } = hit
           const caveats = isSdk ? [] : getStatspaiCaveatsForFn(hit.fn, caveatsCatalog)
           return {

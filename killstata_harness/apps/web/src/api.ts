@@ -7,7 +7,7 @@ import type { MethodCheckRequest, MethodCheckRecord, MethodChecksResponse, Metho
 import type { CapabilityProbeView, CapabilityProbeStart, CapabilityProbeCancel } from "../../../packages/contract/src"
 import type { DiagnosticsExport, DiagnosticsExportRequest, DiagnosticsView } from "../../../packages/contract/src"
 import type { DecisionReferenceAction, DecisionReferenceIndex, DecisionReferenceSuggestion } from "../../../packages/contract/src"
-import type { BuiltinRMcpUpdateRequest, BuiltinRMcpView, BuiltinRProbeRequest, BuiltinRProbeResult, BuiltinStataMcpUpdateRequest, BuiltinStataMcpView, BuiltinStataProbeRequest, BuiltinStataProbeResult, DataEditorAuditReport, DefaultApprovalPolicy, FastModelSetting, McpImportJsonRequest, McpServerUpsertRequest, McpServersResponse, SkillDetailView, SkillImportGithubRequest, SkillImportLocalRequest, SkillToggleRequest, SkillUpsertRequest, SkillsCatalogView, SpecCurveRequest, SpecCurveResult, ThreadCompactResponse, TurnMentionRef, WorkspaceThreadsSummaryResponse } from "../../../packages/contract/src"
+import type { BuiltinRMcpUpdateRequest, BuiltinRMcpView, BuiltinRProbeRequest, BuiltinRProbeResult, BuiltinStataMcpUpdateRequest, BuiltinStataMcpView, BuiltinStataProbeRequest, BuiltinStataProbeResult, DataEditorAuditReport, DefaultApprovalPolicy, FastModelSetting, McpImportJsonRequest, McpImportLocalRequest, McpImportLocalResponse, McpLocalSourcesResponse, McpServerUpsertRequest, McpServersResponse, SkillDetailView, SkillImportGithubRequest, SkillImportLocalRequest, SkillToggleRequest, SkillUpsertRequest, SkillsCatalogView, SpecCurveRequest, SpecCurveResult, ThreadCompactResponse, TurnMentionRef, WorkspaceThreadsSummaryResponse } from "../../../packages/contract/src"
 
 let demoReadOnly = false
 export const setDemoReadOnly = (value: boolean) => { demoReadOnly = value }
@@ -349,6 +349,9 @@ export const api = {
   },
   importMcpJson: (body: McpImportJsonRequest & { expectedRevision?: number }, workspaceId?: string) =>
     post<McpServersResponse>(`/api/mcp/import-json${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, body),
+  mcpLocalSources: (signal?: AbortSignal) => req<McpLocalSourcesResponse>("/api/mcp/local-sources", { signal }),
+  importLocalMcp: (body: McpImportLocalRequest, workspaceId?: string) =>
+    post<McpImportLocalResponse>(`/api/mcp/import-local${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`, body),
   reloadMcpServers: (workspaceId?: string) =>
     post<McpServersResponse>(`/api/mcp/reload${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`),
   probeBuiltinStata: (body: BuiltinStataProbeRequest = {}, workspaceId?: string | null) =>

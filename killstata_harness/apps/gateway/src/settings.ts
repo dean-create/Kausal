@@ -908,13 +908,30 @@ export function resolveThreadSettingsPatch(patch: Partial<Settings>, baseStored?
     contextWindow: u.contextWindow, images: u.images }
 }
 
+export const DEFAULT_REASONING_MAX_OUTPUT_TOKENS = 32_768
+const REASONING_MODEL_RE =
+  /(?:^|[/:_-])(?:reasoner|r1|thinking|qwq|o1|o3|o4|deepseek-flash|deepseek-v4|minimax-m4|minimax-m3\.1|glm-5|hunyuan-t1|step-r1|kimi-k2-thinking|grok-3-mini)(?:$|[/:_.-])/i
+
+export function isReasoningModelActive(
+  exec: { reasoningDialect: ReasoningDialect; reasoningEffort: ReasoningEffort | null },
+  modelId: string,
+): boolean {
+  if (exec.reasoningDialect === "none" || exec.reasoningEffort === "off") return false
+  return exec.reasoningEffort !== null || REASONING_MODEL_RE.test(modelId)
+}
+
 export function resolveEffectiveMaxOutputTokens(u: Pick<ReturnType<typeof resolveUpstreamConfig>, "provider" | "settings">): number | undefined {
   const configured = u.settings.maxOutputTokens ?? null
   const declared = u.settings.modelInfo.maxOutputTokens ?? null
-  const proto = u.settings.protocol ?? providerDefaultProtocol(u.provider)
+  const providerCap = typeof u.provider.maxOutputTokens === "number" && positive(u.provider.maxOutputTokens) ? u.provider.maxOutputTokens : null
+  const exec = resolveUpstreamExecution(u)
   if (configured !== null && declared !== null) return Math.min(configured, declared)
   if (configured !== null) return configured
-  if (proto === "anthropic-messages" && declared !== null) return Math.min(8192, declared)
+  if (isReasoningModelActive(exec, u.settings.model)) {
+    const ceiling = declared ?? providerCap ?? DEFAULT_REASONING_MAX_OUTPUT_TOKENS
+    return Math.min(DEFAULT_REASONING_MAX_OUTPUT_TOKENS, ceiling)
+  }
+  if (exec.protocol === "anthropic-messages" && declared !== null) return Math.min(8192, declared)
   return undefined
 }
 

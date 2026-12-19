@@ -12,7 +12,7 @@ async function run(chunks: object[]) {
   for await (const event of toResponsesEvents(input(), "synthetic", new Set(["apply_patch"]), async value => {
     terminal.push(value); await Promise.resolve(); settled = true
   })) {
-    if (["response.completed", "response.incomplete"].includes(event.type)) expect(settled).toBe(true)
+    if (["response.completed", "response.incomplete", "response.failed"].includes(event.type)) expect(settled).toBe(true)
     events.push(event)
   }
   return { events, terminal, final: events.at(-1) }
@@ -45,11 +45,28 @@ test("length：合法 JSON 的并行 function/custom 也不能完成派发，kno
   expect(result.events.filter(event => event.type === "response.output_item.done").map(event => event.item.type)).toEqual(["reasoning", "message"])
 })
 
-test("length：片段/空参数不补全，缺失/null/partial 最终 usage 保持 unknown 且回调恰一次", async () => {
+test("length：截断/空参数转为单终态可恢复 response.failed，缺失/null/partial 最终 usage 仍保持 unknown 且回调恰一次", async () => {
   const fragment = '{"input":"*** Begin Patch'
   for (const rawUsage of [undefined, null, { prompt_tokens: 19 }]) {
     const result = await run([
       delta({ tool_calls: [tool(0, "empty", "inspect", ""), tool(1, "partial", "apply_patch", fragment)] }, null, { usage: known }),
+      delta({}, "length", rawUsage === undefined ? {} : { usage: rawUsage }),
+    ])
+    expect(result.terminal).toEqual([{ outcome: "incomplete", rawUsage, reason: "truncated_tool_arguments" }])
+    expect(parseReportedUsage(result.terminal[0]!.rawUsage)).toBeUndefined()
+    noExecutableCompletion(result.events)
+    expect(result.events.filter(event => ["response.completed", "response.incomplete", "response.failed"].includes(event.type))).toHaveLength(1)
+    expect(result.final.type).toBe("response.failed")
+    expect(result.final.response.error.code).toBe("server_error")
+    expect(result.final.response.error.message).toContain("单步输出超限导致工具调用参数截断，请精简思考或缩短单次脚本后重试")
+    expect(result.final.response.output).toEqual([])
+  }
+})
+
+test("length：完整合法 JSON 工具调用伴随缺失/null/partial 最终 usage 保持 response.incomplete 与 unknown 记账且回调恰一次", async () => {
+  for (const rawUsage of [undefined, null, { prompt_tokens: 19 }]) {
+    const result = await run([
+      delta({ tool_calls: [tool(0, "valid", "inspect", "{}")] }, null, { usage: known }),
       delta({}, "length", rawUsage === undefined ? {} : { usage: rawUsage }),
     ])
     expect(result.terminal).toEqual([{ outcome: "incomplete", rawUsage }])
@@ -58,7 +75,7 @@ test("length：片段/空参数不补全，缺失/null/partial 最终 usage 保�
     expect(result.final.type).toBe("response.incomplete")
     expect(result.final.response.incomplete_details).toEqual({ reason: "max_output_tokens" })
     expect(result.final.response.output.map((item: any) => [item.call_id, item.arguments ?? item.input, item.status])).toEqual([
-      ["empty", "", "incomplete"], ["partial", fragment, "incomplete"],
+      ["valid", "{}", "incomplete"],
     ])
   }
 })

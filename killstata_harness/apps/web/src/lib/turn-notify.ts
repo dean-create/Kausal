@@ -15,6 +15,7 @@ export type DesktopNotifyOptions = {
   title: string
   body: string
   tag?: string
+  archived?: boolean
 }
 
 const PROGRESS_LINE_RE = /^KS_PROGRESS\s+(\{.*\})$/
@@ -70,7 +71,7 @@ function parseProgressObject(rawJson: string): KsProgress | null {
 /** 从输出文本中提取最后一条合法的 `KS_PROGRESS {...}` 进度行，畸形内容安全返回 null。 */
 export function parseKsProgress(raw: string): KsProgress | null {
   if (typeof raw !== "string" || !raw.includes("KS_PROGRESS")) return null
-  const lines = raw.split(/\r?\n/)
+  const lines = raw.split(/\r\n?|\n/)
   for (let i = lines.length - 1; i >= 0; i--) {
     const trimmed = lines[i]?.trim() ?? ""
     if (!trimmed.startsWith("KS_PROGRESS")) continue
@@ -108,10 +109,49 @@ export async function requestDesktopNotifyPermission(): Promise<DesktopNotifyPer
   }
 }
 
-/** 仅在启用、已授权且标签页处于后台时发送桌面通知，点击后聚焦窗口。 */
+/** 汇总已归档及归档中的线程 ID，供待办过滤与通知门禁复用。 */
+export function collectArchivedThreadIds(
+  archived: readonly { id: string }[],
+  ...extras: readonly ReadonlySet<string>[]
+): Set<string> {
+  const ids = new Set<string>()
+  for (const item of archived) {
+    if (item && typeof item.id === "string" && item.id) ids.add(item.id)
+  }
+  for (const set of extras) {
+    for (const id of set) {
+      if (id) ids.add(id)
+    }
+  }
+  return ids
+}
+
+/** 仅保留未归档线程的待确认项，防止已归档研究混入待办计数与标题提醒。 */
+export function filterActivePending<T extends { threadId: string }>(
+  pending: readonly T[],
+  archivedIds: ReadonlySet<string>,
+): T[] {
+  if (!archivedIds.size || !pending.length) return [...pending]
+  return pending.filter((item) => !archivedIds.has(item.threadId))
+}
+
+/** 过滤掉已归档线程 ID（用于 runningIds 等活跃状态投影）。 */
+export function filterActiveThreadIds(ids: readonly string[], archivedIds: ReadonlySet<string>): string[] {
+  if (!archivedIds.size || !ids.length) return [...ids]
+  return ids.filter((id) => !archivedIds.has(id))
+}
+
+/** 按活跃待办数量变化同步页签标题：有活跃待办标 `[待确认]`，由非空清零时复位 `idle`。 */
+export function syncTitleForPending(baseTitle: string, prevCount: number, nextCount: number): void {
+  if (nextCount > 0) syncDocumentTitle(baseTitle, "waiting_input")
+  else if (prevCount > 0) syncDocumentTitle(baseTitle, "idle")
+}
+
+/** 仅在启用、未归档、已授权且标签页处于后台时发送桌面通知，点击后聚焦窗口。 */
 export function maybeSendDesktopNotify(opts: DesktopNotifyOptions): boolean {
   if (
     !opts.enabled ||
+    opts.archived ||
     typeof Notification === "undefined" ||
     Notification.permission !== "granted" ||
     typeof document === "undefined" ||

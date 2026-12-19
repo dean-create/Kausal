@@ -50,20 +50,48 @@ export class ReportsError extends Error {
     this.status = ({ report_invalid: 400, report_missing: 404, report_spec_missing: 409, report_changed: 409, report_cancelled: 409, report_failed: 422, report_io: 500 })[code]
   }
 }
+function sanitizeReportText(raw: string): string {
+  const pathRedacted = raw
+    .replace(/(^|[\s"'`(=:,：（）「」『』【】、；，。])\/(?!\/)(?:[^\s"'`),;:\]：（）「」『』【】、；，。/]+\/)+[^\s"'`),;:\]：（）「」『』【】、；，。/]+/g, "$1[路径]")
+    .replace(/(^|[\s"'`(=:,：（）「」『』【】、；，。])[A-Za-z]:\\[^\s"'`),;:\]：（）「」『』【】、；，。]+/g, "$1[路径]")
+  return redact(pathRedacted).replace(/\s+/g, " ").trim()
+}
+function parseStructuredReportError(stdout: string): string | undefined {
+  const trimmed = stdout.trim()
+  if (!trimmed) return undefined
+  const candidates = [trimmed]
+  const lastLine = trimmed.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).at(-1)
+  if (lastLine && lastLine !== trimmed) candidates.push(lastLine)
+  for (const text of candidates) {
+    try {
+      const parsed = JSON.parse(text) as Record<string, unknown>
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue
+      const msgZh = typeof parsed.message_zh === "string" ? parsed.message_zh.trim() : ""
+      const msgEn = typeof parsed.message === "string" ? parsed.message.trim() : ""
+      const code = typeof parsed.code === "string" ? parsed.code.trim() : (typeof parsed.error === "string" ? parsed.error.trim() : "")
+      const field = typeof parsed.field === "string" ? parsed.field.trim() : ""
+      const msg = msgZh || (code ? msgEn : "")
+      if (!msg) continue
+      const tag = code ? (field ? `[${code.slice(0, 40)}:${field.slice(0, 40)}] ` : `[${code.slice(0, 40)}] `) : ""
+      return `${tag}${msg}`
+    } catch {}
+  }
+  return undefined
+}
 export function extractReportFailureDetail(result: { timedOut?: boolean; exitCode?: number | null; stdout?: unknown; stderr?: unknown }): string | undefined {
   let raw: string | undefined
   if (result.timedOut) raw = "导出超时"
   else if (typeof result.stdout === "string" && result.stdout.trim()) {
-    try {
-      const parsed = JSON.parse(result.stdout.trim()) as { error?: unknown; message?: unknown }
-      if (typeof parsed?.error === "string" && typeof parsed?.message === "string" && parsed.message.trim()) {
-        raw = parsed.message.trim()
-      }
-    } catch {}
+    raw = parseStructuredReportError(result.stdout)
+  }
+  if (!raw && typeof result.stderr === "string" && result.stderr.trim()) {
+    const lines = result.stderr.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0 && !/^[-=^~]+$/.test(l))
+    const tail = lines.at(-1)
+    if (tail) raw = tail
   }
   if (!raw && typeof result.exitCode === "number" && result.exitCode !== 0) raw = `退出码 ${result.exitCode}`
   if (!raw) return undefined
-  return redact(raw).replace(/\s+/g, " ").trim().slice(0, 200) || undefined
+  return sanitizeReportText(raw).slice(0, 200) || undefined
 }
 export function need(value: unknown, code: Code = "report_invalid"): asserts value { if (!value) throw new ReportsError(code) }
 export function guard<T>(run: () => T): T { try { return run() } catch (error) { if (error instanceof ReportsError) throw error; throw new ReportsError("report_io") } }

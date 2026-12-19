@@ -269,6 +269,12 @@ export type StatspaiAgentCardSignature = {
   }
 }
 
+export type StatspaiAgentCardReturns = {
+  class?: string
+  description?: string
+  fields?: Record<string, string>
+}
+
 export type StatspaiAgentCard = {
   name: string
   category?: string
@@ -276,7 +282,9 @@ export type StatspaiAgentCard = {
   example?: string
   assumptions?: string[]
   failure_modes?: Array<string | StatspaiAgentCardFailureMode>
+  limitations?: string[]
   reference?: string
+  returns?: StatspaiAgentCardReturns | string
   signature?: StatspaiAgentCardSignature | string
   validation_status?: string
   alternatives?: string[]
@@ -300,6 +308,9 @@ export type UnifiedMethodEntry = {
   preferredImpl: string
   companions: string[]
   citation: string
+  returnSummary?: string
+  returnFields?: string[]
+  limitations?: string[]
 }
 
 let cachedAgentCards: { path: string; mtimeMs: number; data: StatspaiAgentCard[] } | null = null
@@ -364,7 +375,18 @@ export function loadStatspaiAgentCards(pythonPath = paths.python): StatspaiAgent
   }
 }
 
-function formatCardSignature(fn: string, sig: StatspaiAgentCard["signature"]): string {
+const PRIORITY_OPTIONAL_PARAMS = new Set([
+  "cluster", "clusters", "clustervars", "vce", "cov_type", "vcov",
+  "absorb", "fe", "fixed_effects", "effects",
+  "n_boot", "n_reps", "reps", "boot",
+  "seed", "random_state",
+  "ref_p", "ref_period", "base_period",
+  "method", "estimator", "model",
+  "covariates", "controls", "xformla",
+  "robust", "weights", "weight", "alpha",
+])
+
+export function formatCardSignature(fn: string, sig: StatspaiAgentCard["signature"]): string {
   if (typeof sig === "string") return sig.trim()
   if (!sig || typeof sig !== "object") return `${fn}(...)`
   const params = sig.parameters
@@ -377,15 +399,60 @@ function formatCardSignature(fn: string, sig: StatspaiAgentCard["signature"]): s
     parts.push(name)
   }
   const optionalKeys = Object.keys(props).filter((k) => !requiredSet.has(k))
-  const maxOptional = 8
-  for (const key of optionalKeys.slice(0, maxOptional)) {
+  const maxOptional = 18
+  let selectedKeys: string[]
+  if (optionalKeys.length <= maxOptional) {
+    selectedKeys = optionalKeys
+  } else {
+    const keep = new Set<string>()
+    for (const key of optionalKeys) {
+      if (PRIORITY_OPTIONAL_PARAMS.has(key) && keep.size < maxOptional) keep.add(key)
+    }
+    for (const key of optionalKeys) {
+      if (keep.size >= maxOptional) break
+      keep.add(key)
+    }
+    selectedKeys = optionalKeys.filter((k) => keep.has(k))
+  }
+  for (const key of selectedKeys) {
     const def = props[key]?.default
     parts.push(def !== undefined ? `${key}=${JSON.stringify(def)}` : `${key}=...`)
   }
-  if (optionalKeys.length > maxOptional) {
-    parts.push(`... (+${optionalKeys.length - maxOptional} params)`)
+  if (optionalKeys.length > selectedKeys.length) {
+    parts.push(`... (+${optionalKeys.length - selectedKeys.length} params)`)
   }
   return `${fn}(${parts.join(", ")})`
+}
+
+function formatCardReturns(raw: StatspaiAgentCard["returns"]): { returnSummary?: string; returnFields?: string[] } {
+  if (!raw) return {}
+  if (typeof raw === "string") {
+    const clean = raw.replace(/\s+/g, " ").trim()
+    return clean ? { returnSummary: clean.slice(0, 260) } : {}
+  }
+  if (typeof raw !== "object" || Array.isArray(raw)) return {}
+  const cls = typeof raw.class === "string" ? raw.class.trim() : ""
+  const desc = typeof raw.description === "string" ? raw.description.replace(/\s+/g, " ").trim() : ""
+  const summaryRaw = cls && desc && !desc.toLowerCase().startsWith(cls.toLowerCase()) ? `${cls}: ${desc}` : (desc || cls)
+  const fieldsObj = raw.fields && typeof raw.fields === "object" && !Array.isArray(raw.fields) ? raw.fields : null
+  const fields: string[] = []
+  if (fieldsObj) {
+    for (const [k, v] of Object.entries(fieldsObj)) {
+      if (!k || k.startsWith("_")) continue
+      const typeLabel = typeof v === "string" && v.trim() && v.trim() !== "Any" ? ` (${v.trim().slice(0, 32)})` : ""
+      fields.push(`${k}${typeLabel}`)
+      if (fields.length >= 16) break
+    }
+  }
+  return {
+    ...(summaryRaw ? { returnSummary: summaryRaw.slice(0, 260) } : {}),
+    ...(fields.length ? { returnFields: fields } : {}),
+  }
+}
+
+function formatCardLimitations(raw: StatspaiAgentCard["limitations"]): string[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim()).slice(0, 8)
 }
 
 function formatFailureModes(raw: StatspaiAgentCard["failure_modes"]): string[] {
@@ -443,6 +510,8 @@ export function loadUnifiedMethodCatalog(options?: {
     const preferredImpl = Object.hasOwn(overlapPreferred, m.fn)
       ? overlapPreferred[m.fn]!
       : m.preferredImpl || `statspai.${m.fn}`
+    const ret = formatCardReturns(card?.returns)
+    const limitations = formatCardLimitations(card?.limitations)
     out.push({
       id: m.id,
       fn: m.fn,
@@ -465,6 +534,8 @@ export function loadUnifiedMethodCatalog(options?: {
       preferredImpl,
       companions: Array.isArray(m.companions) ? m.companions : [],
       citation: m.citation || (typeof card?.reference === "string" ? card.reference.trim() : ""),
+      ...ret,
+      ...(limitations.length ? { limitations } : {}),
     })
   }
 
@@ -480,6 +551,8 @@ export function loadUnifiedMethodCatalog(options?: {
     const tier: 2 | 3 = validationStatus === "certified" ? 2 : 3
     const description = typeof card.description === "string" ? card.description.trim() : ""
     const preferredImpl = Object.hasOwn(overlapPreferred, fn) ? overlapPreferred[fn]! : `statspai.${fn}`
+    const ret = formatCardReturns(card.returns)
+    const limitations = formatCardLimitations(card.limitations)
     out.push({
       id: `statspai_${fn}`,
       fn,
@@ -498,6 +571,8 @@ export function loadUnifiedMethodCatalog(options?: {
       preferredImpl,
       companions: [],
       citation: typeof card.reference === "string" ? card.reference.trim() : "",
+      ...ret,
+      ...(limitations.length ? { limitations } : {}),
     })
   }
 

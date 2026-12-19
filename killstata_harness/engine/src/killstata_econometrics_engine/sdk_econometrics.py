@@ -18,7 +18,11 @@ from .sdk_features import (
     _validate_col_name,
     _validate_df,
 )
-from .sdk_types import EconometricResult
+from .sdk_types import (
+    EconometricResult,
+    _compute_hausman_test,
+    _extract_linearmodels_panel,
+)
 
 if TYPE_CHECKING:
     import numpy as np
@@ -298,6 +302,7 @@ def _build_linearmodels_result(
     vcov_override: Any = None,
     vcov_type_override: str | None = None,
     include_r2_within: bool = False,
+    panel: dict[str, Any] | None = None,
 ) -> EconometricResult:
     import numpy as np
 
@@ -318,6 +323,7 @@ def _build_linearmodels_result(
     elif len(cluster_cols) >= 2:
         vcov_mat, se_l, t_l, p_l, lo_l, hi_l = _apply_twoway_psd(est_l, se_l, t_l, p_l, lo_l, hi_l, vcov_mat, float(lm_fit.df_resid), diagnostics, warns)
     raw_r2w = float(getattr(lm_fit, "rsquared_within", float("nan"))) if include_r2_within else float("nan")
+    panel_meta = panel if panel is not None else _extract_linearmodels_panel(lm_fit)
     return EconometricResult(
         method=method, estimand=estimand, library="linearmodels", library_version=_pkg_version("linearmodels"),
         model_class=type(lm_fit).__name__, dependent=dependent, terms=terms,
@@ -327,7 +333,7 @@ def _build_linearmodels_result(
         vcov_matrix=vcov_mat.tolist(), vcov_type=vcov_type_override or str(lm_fit._cov_type),
         df={"resid": float(lm_fit.df_resid), "model": float(lm_fit.df_model)},
         r2=float(lm_fit.rsquared), r2_within=raw_r2w if math.isfinite(raw_r2w) else None,
-        diagnostics=diagnostics, warnings=warns, model=lm_fit,
+        diagnostics=diagnostics, warnings=warns, model=lm_fit, panel=panel_meta,
     )
 
 
@@ -2229,7 +2235,6 @@ def fit_panel(
     import pandas as pd
     import statsmodels.api as sm
     from linearmodels.panel import FirstDifferenceOLS, PanelOLS, RandomEffects
-    from scipy.stats import chi2
 
     _validate_df(df)
     _check_flow(df, flow)
@@ -2382,21 +2387,7 @@ def fit_panel(
             diff_b = (fe_h.params[common] - re_h.params[common]).to_numpy(dtype=np.float64)
             fe_cov = fe_h.cov.loc[common, common].to_numpy(dtype=np.float64)
             re_cov = re_h.cov.loc[common, common].to_numpy(dtype=np.float64)
-            v_diff = 0.5 * ((fe_cov - re_cov) + (fe_cov - re_cov).T)
-            scale = np.sqrt(np.maximum.reduce([np.abs(np.diag(fe_cov)), np.abs(np.diag(re_cov)), np.abs(np.diag(v_diff))]))
-            scale = np.where(scale > 0.0, scale, 1.0)
-            v_norm = v_diff / np.outer(scale, scale)
-            d_norm = diff_b / scale
-            eigvals, eigvecs = np.linalg.eigh(v_norm)
-            max_eig = float(np.max(eigvals)) if eigvals.size else 0.0
-            pos = eigvals > 1e-12 * max(1.0, max_eig)
-            if bool(pos.any()):
-                proj = eigvecs[:, pos].T @ d_norm
-                h_stat = float(np.sum((proj * proj) / eigvals[pos]))
-                h_df = int(pos.sum())
-                diag["hausman"] = {"applicable": True, "statistic": h_stat, "df": h_df, "p_value": float(1.0 - chi2.cdf(h_stat, h_df))}
-            else:
-                diag["hausman"] = {"applicable": False, "statistic": None, "df": 0, "p_value": None, "reason": "V_FE - V_RE 非正定"}
+            diag["hausman"] = _compute_hausman_test(diff_b, fe_cov, re_cov)
         else:
             diag["hausman"] = {"applicable": False, "statistic": None, "df": 0, "p_value": None, "reason": "实体数不足以估计 RE 组间方差" if re_h is None else "FE 与 RE 无共同可比斜率"}
 
@@ -2409,10 +2400,14 @@ def fit_panel(
     cl_vars = [entity] if cov_type == "clustered" and cluster_entity_eff else []
     if cov_type == "clustered" and cluster_time_eff:
         cl_vars.append(time)
+    panel_meta: dict[str, int] | None = None
     if model_type == "fd":
         fd_kept = pwork.loc[lm_fit.resids.index]
         eff_mask = _sample_mask_from_positions(len(df), [int(v) for v in fd_kept[orig_pos_col].tolist()])
         cl_counts = {c: int(fd_kept[c].nunique()) for c in cl_vars}
+        n_fd_ent = int(fd_kept[entity].nunique())
+        if n_fd_ent > 0:
+            panel_meta = {"entities": n_fd_ent}
     else:
         eff_mask = mask
         cl_counts = {c: int(work[c].nunique()) for c in cl_vars}
@@ -2433,7 +2428,7 @@ def fit_panel(
     res = _build_linearmodels_result(
         lm_fit, method=f"panel_{model_type}", estimand="Coefficient", dependent=y, sample_mask=eff_mask,
         fixed_effects=fe_list, cluster_cols=cl_vars, cluster_counts=cl_counts, diagnostics=diag,
-        vcov_override=vcov_ov, vcov_type_override=vcov_type_ov, include_r2_within=True,
+        vcov_override=vcov_ov, vcov_type_override=vcov_type_ov, include_r2_within=True, panel=panel_meta,
     )
     res._verify_context = {"y": y, "regressors": regressors, "entity": entity, "time": time, "time_coerce_kind": time_coerce_kind, "model_type": model_type, "entity_effects": entity_effects, "time_effects": time_effects, "cov_type": cov_type, "add_constant": use_const, "used_mask": mask}
     return _maybe_cross_check(res, df, cross_check, "fit_panel")

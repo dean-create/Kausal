@@ -33,17 +33,42 @@ export type AdapterOptions = {
 const err = (status: number, message: string, type = "adapter_error") =>
   Response.json({ error: { message, type, code: type } }, { status })
 
-function extractFallbackMaxTokens(errorText: string, sentCap: number): number | null {
+const MAX_FALLBACK_CAP_CACHE = 256
+const MAX_TOKEN_FIELD_SRC = "(?:max_tokens|max_completion_tokens|max_output_tokens|最大输出(?:长度|token(?:数)?|令牌数?)?|输出(?:长度|token(?:数)?|上限))"
+const MAX_TOKEN_LIMIT_CUE_SRC = "(?:exceed|greater|<=|≤|less than|maximum|at most|too large|must be|range|limit|不能超过|不得超过|不可超过|不超过|不能大于|不得大于|不可大于|不大于|超过|超出|大于|最大(?:值|限制|上限|为|是|允许|支持)|上限|范围|区间|小于(?:等于)?|至多|在\\s*\\d+\\s*(?:到|至|~|～|-)\\s*\\d+)"
+const MAX_TOKEN_FIELD_THEN_CUE_RE = new RegExp(`${MAX_TOKEN_FIELD_SRC}[^\\n]{0,120}${MAX_TOKEN_LIMIT_CUE_SRC}`, "i")
+const MAX_TOKEN_CUE_THEN_FIELD_RE = new RegExp(`${MAX_TOKEN_LIMIT_CUE_SRC}[^\\n]{0,120}${MAX_TOKEN_FIELD_SRC}`, "i")
+const STRICT_LESS_EN_RE = /\bless than\s+(?!or\s+equal\b)(\d{1,7})\b/gi
+const STRICT_LESS_ZH_RE = /(?:必须|须|需|应)?小于(?!等于)[\s:：(（]*(\d{1,7})(?!\d)/g
+const EXPLICIT_CAP_EN_RE = /(?:<=|at most|less than\s+or\s+equal(?:\s+to)?|max(?:imum)?(?:\s+allowed)?(?:\s*(?:of|is|:))?|limit(?:\s*(?:of|is|:))?)[\s(]*(\d{1,7})\b/gi
+const EXPLICIT_CAP_ZH_RE = /(?:≤|不能超过|不得超过|不可超过|不超过|不能大于|不得大于|不可大于|不大于|小于等于|至多(?:为|是)?|最大(?:允许|支持|输出|可输出)?(?:长度|token(?:数)?|值|限制|上限)?(?:为|是|[:：])?|上限(?:为|是|[:：])?|超过(?:上限|最大值|最大限制|限制)?(?:为|是|[:：])?|超出(?:上限|最大值|最大限制|限制)?(?:为|是|[:：])?)[\s:：(（]*(\d{1,7})(?!\d)/g
+const BRACKET_RANGE_RE = /(?:\[|\(|【|（)\s*\d+\s*(?:,|，|-|~|～|\.\.|到|至)\s*(\d{1,7})\s*(?:\]|\)|】|）)/g
+const KEYWORD_RANGE_RE = /(?:\bfrom\b|\bbetween\b|范围(?:为|是|[:：])?|区间(?:为|是|[:：])?|在)\s*(?:\[|\(|【|（)?\s*\d+\s*(?:,|，|-|~|～|\.\.|and|to|到|至)\s*(\d{1,7})(?!\d)/gi
+const TILDE_RANGE_RE = /(?<!\d)\d{1,6}\s*[~～]\s*(\d{1,7})(?!\d)/g
+const CONTEXT_OVERFLOW_RE = /context(?:_|\s+)?length|上下文/i
+
+export function extractFallbackMaxTokens(errorText: string, sentCap: number): number | null {
   if (!Number.isSafeInteger(sentCap) || sentCap <= 1) return null
-  const looksLikeMaxTokenLimit =
-    /(?:max_tokens|max_completion_tokens|max_output_tokens)[^\n]{0,120}(?:exceed|greater|<=|less than|maximum|at most|too large|must be|range|limit)/i.test(errorText) ||
-    /(?:exceed|maximum|limit)[^\n]{0,120}(?:max_tokens|max_completion_tokens|max_output_tokens)/i.test(errorText)
-  if (!looksLikeMaxTokenLimit) return null
-  const rangeMatch = /(?:\[|\bfrom\b|\bbetween\b)\s*\d+\s*(?:,|-|\.\.|and|to)\s*(\d{1,7})\b/i.exec(errorText)
-  const strictLessMatch = /\bless than\s+(?!or\s+equal\b)(\d{1,7})\b/i.exec(errorText)
-  const capMatch = /(?:<=|at most|less than\s+or\s+equal(?:\s+to)?|max(?:imum)?(?:\s+allowed)?(?:\s*(?:of|is|:))?|limit(?:\s*(?:of|is|:))?)\s*(\d{1,7})\b/i.exec(errorText)
-  const parsed = strictLessMatch ? Number(strictLessMatch[1]) - 1 : Number(capMatch?.[1] ?? rangeMatch?.[1] ?? NaN)
-  if (Number.isSafeInteger(parsed) && parsed >= 1 && parsed < sentCap) return parsed
+  const text = errorText.slice(0, 4096)
+  if (!MAX_TOKEN_FIELD_THEN_CUE_RE.test(text) && !MAX_TOKEN_CUE_THEN_FIELD_RE.test(text)) return null
+
+  const firstBelowSent = (re: RegExp, adjust = 0): number | null => {
+    for (const match of text.matchAll(re)) {
+      const parsed = Number(match[1]) + adjust
+      if (Number.isSafeInteger(parsed) && parsed >= 1 && parsed < sentCap) return parsed
+    }
+    return null
+  }
+
+  const strictLess = firstBelowSent(STRICT_LESS_EN_RE, -1) ?? firstBelowSent(STRICT_LESS_ZH_RE, -1)
+  if (strictLess !== null) return strictLess
+
+  const explicitCap = firstBelowSent(EXPLICIT_CAP_EN_RE) ?? firstBelowSent(EXPLICIT_CAP_ZH_RE)
+  if (explicitCap !== null) return explicitCap
+
+  const rangeCap = firstBelowSent(BRACKET_RANGE_RE) ?? firstBelowSent(KEYWORD_RANGE_RE) ?? firstBelowSent(TILDE_RANGE_RE)
+  if (rangeCap !== null) return rangeCap
+
   const halved = Math.min(4096, Math.floor(sentCap / 2))
   return halved >= 1 && halved < sentCap ? halved : Math.max(1, sentCap - 1)
 }
@@ -62,6 +87,15 @@ function notifyProbe(callback: () => unknown) {
 export function startAdapter(o: AdapterOptions) {
   const doFetch = o.fetchImpl ?? fetch
   const cacheControlUnsupported = new Set<string>()
+  const fallbackMaxTokensCache = new Map<string, number>()
+  const rememberFallbackMaxTokens = (cacheKey: string, cap: number) => {
+    if (fallbackMaxTokensCache.has(cacheKey)) fallbackMaxTokensCache.delete(cacheKey)
+    fallbackMaxTokensCache.set(cacheKey, cap)
+    if (fallbackMaxTokensCache.size > MAX_FALLBACK_CAP_CACHE) {
+      const oldest = fallbackMaxTokensCache.keys().next().value
+      if (oldest !== undefined) fallbackMaxTokensCache.delete(oldest)
+    }
+  }
   const textOnly = !!o.textOnly, fixedText = typeof o.textOnly === "object" ? o.textOnly.expectedUserText : undefined
   if (typeof o.textOnly === "object" && (typeof fixedText !== "string" || !fixedText || Buffer.byteLength(fixedText) > 256 * 1024)) throw new TypeError("提案文本无效。")
   const targetCurrent = () => {
@@ -130,6 +164,17 @@ export function startAdapter(o: AdapterOptions) {
         for (const key of ["tools", "tool_choice", "parallel_tool_calls", "functions", "function_call"]) delete chat[key]
       }
       const policy = o.accounting, field = isAnthropic ? "max_tokens" : (up.maxTokensField ?? "max_tokens")
+      const applyCachedMaxTokens = (chat: Record<string, any>) => {
+        if (policy) return
+        const cachedCap = fallbackMaxTokensCache.get(cacheControlKey)
+        if (cachedCap === undefined) return
+        fallbackMaxTokensCache.delete(cacheControlKey)
+        fallbackMaxTokensCache.set(cacheControlKey, cachedCap)
+        if (typeof chat[field] === "number" && chat[field] > cachedCap) {
+          chat[field] = cachedCap
+        }
+      }
+      applyCachedMaxTokens(translated.chat)
       if (policy) {
         if (haltedAccounting.has(policy)) return err(409, "实验预算状态未知或结算失败，不会新增上游调用。", "experiment_budget_blocked")
         const cap = policy.maxOutputTokens, chat = translated.chat
@@ -210,6 +255,7 @@ export function startAdapter(o: AdapterOptions) {
           const retryEncoded = JSON.stringify(translated.chat)
           try {
             upstream = await fetchWithConnectTimeout(retryEncoded)
+            if (upstream.ok && !CONTEXT_OVERFLOW_RE.test(firstText)) rememberFallbackMaxTokens(cacheControlKey, fallbackCap)
           } catch (error) { upstream = error instanceof Error ? error : new Error("上游请求失败") }
         } else if (sentCacheControl && isCacheControlError(firstText)) {
           if (!targetCurrent()) {
@@ -220,6 +266,7 @@ export function startAdapter(o: AdapterOptions) {
           const explicitCacheControlErr = /cache_control/i.test(firstText)
           if (explicitCacheControlErr) cacheControlUnsupported.add(cacheControlKey)
           const retryTranslated = toAnthropicRequest(body, { ...anthropicOpts, disableCacheControl: true })
+          applyCachedMaxTokens(retryTranslated.chat)
           if (textOnly) {
             if (fixedText !== undefined) retryTranslated.chat.messages = [{ role: "user", content: [{ type: "text", text: fixedText }] }]
             for (const k of ["tools", "tool_choice", "parallel_tool_calls", "functions", "function_call"]) delete retryTranslated.chat[k]

@@ -46,6 +46,7 @@ _KIND_LABELS_ZH: dict[str, str] = {
     "treatment_definition": "处理定义",
     "main_spec": "主规格",
     "inference": "推断方式",
+    "estimation": "模型估计",
     "other": "其他",
 }
 _KIND_LABELS_EN: dict[str, str] = {
@@ -56,6 +57,7 @@ _KIND_LABELS_EN: dict[str, str] = {
     "treatment_definition": "Treatment Definition",
     "main_spec": "Main Spec",
     "inference": "Inference",
+    "estimation": "Model Estimation",
     "other": "Other",
 }
 _REL_LABELS_ZH: dict[str, str] = {
@@ -129,6 +131,34 @@ def _fmt_null_keys(merge: dict[str, Any]) -> str:
     return "; ".join(parts) if parts else "0"
 
 
+def _fmt_metrics_brief(metrics: Any) -> str:
+    if not isinstance(metrics, dict) or not metrics:
+        return ""
+    parts: list[str] = []
+    for k in sorted(metrics.keys())[:6]:
+        v = metrics[k]
+        if type(v) is int:
+            val_s = _fmt_int(v)
+        elif type(v) is float:
+            val_s = f"{v:.4g}"
+        else:
+            val_s = _clean_cell(v, 40)
+        parts.append(f"{_clean_cell(k, 32)}={val_s}")
+    return "; ".join(parts)
+
+
+def _fmt_right_flow_brief(rf: Any, is_zh: bool) -> str:
+    if not isinstance(rf, dict):
+        return ""
+    sr, fr, rr = rf.get("startRows"), rf.get("finalRows"), rf.get("sourceRawRows")
+    if type(sr) is not int or type(fr) is not int:
+        return ""
+    if sr == fr and type(rr) is not int:
+        return ""
+    chain = f"{_fmt_int(rr)}→{_fmt_int(sr)}→{_fmt_int(fr)}" if (type(rr) is int and rr != sr) else f"{_fmt_int(sr)}→{_fmt_int(fr)}"
+    return f"；右表前置 {chain}" if is_zh else f"; right flow {chain}"
+
+
 def _fmt_merge_cell(merge: dict[str, Any], is_zh: bool) -> str:
     right_name = _clean_cell(merge.get("rightName") or ("右表" if is_zh else "Right Table"), 80)
     keys = ", ".join(_clean_cell(k, 40) for k in merge["on"])
@@ -136,13 +166,14 @@ def _fmt_merge_cell(merge: dict[str, Any], is_zh: bool) -> str:
     rel = _REL_LABELS_ZH.get(str(merge["relationship"]), str(merge["relationship"]))
     rate, is_cov = _merge_match_rate(merge)
     matched = _fmt_int(int(merge["matched"]))
+    rf_note = _fmt_right_flow_brief(merge.get("rightFlow"), is_zh)
     if is_zh:
         if is_cov:
-            return f"{right_name}（键：{keys}；{rel}/{how}；匹配 {matched} 行，左覆盖 {rate}）"
-        return f"{right_name}（键：{keys}；{rel}/{how}；匹配率 {rate}）"
+            return f"{right_name}（键：{keys}；{rel}/{how}；匹配 {matched} 行，左覆盖 {rate}{rf_note}）"
+        return f"{right_name}（键：{keys}；{rel}/{how}；匹配率 {rate}{rf_note}）"
     if is_cov:
-        return f"{right_name} [on: {keys}; {rel}/{how}; {matched} matched, left cov. {rate}]"
-    return f"{right_name} [on: {keys}; {rel}/{how}; match {rate}]"
+        return f"{right_name} [on: {keys}; {rel}/{how}; {matched} matched, left cov. {rate}{rf_note}]"
+    return f"{right_name} [on: {keys}; {rel}/{how}; match {rate}{rf_note}]"
 
 
 def _escape_md(value: str) -> str:
@@ -232,9 +263,13 @@ def build_appendix_a1_data(
         else:
             merge_cell = "—"
 
+        reason_cell = _clean_cell(step.get("reason") or "—", 240)
+        metrics_brief = _fmt_metrics_brief(step.get("metrics"))
+        if metrics_brief:
+            reason_cell = _clean_cell(f"{reason_cell} ({metrics_brief})", 280)
         main_rows.append([
             str(idx),
-            _clean_cell(step.get("reason") or "—", 240),
+            reason_cell,
             kind_label,
             merge_cell,
             _fmt_int(before),
@@ -264,6 +299,13 @@ def build_appendix_a1_data(
         notes.append(
             "Notes: Deterministically generated from frozen sample_flow.json. Net Change (Attrition) is measured relative to observations before each step; Retention is measured relative to the initial sample. Accounting consistency does not certify causal identification."
         )
+
+    source_raw = sample_flow.get("sourceRawRows")
+    if type(source_raw) is int and source_raw > 0 and source_raw != start_rows:
+        if is_zh:
+            notes.append(f"原始数据文件物理行数：{_fmt_int(source_raw)} 行（裁剪表头/表尾后初始样本为 {_fmt_int(start_rows)} 行）。")
+        else:
+            notes.append(f"Raw source rows: {_fmt_int(source_raw)} ({_fmt_int(start_rows)} rows after header/footer trimming).")
 
     key_check = sample_flow.get("keyCheck")
     if isinstance(key_check, dict) and isinstance(key_check.get("key"), list):

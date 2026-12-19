@@ -385,11 +385,11 @@ def try_read_csv_fast(
     del tbl
 
     if n_body_raw == 0:
-        empty_rows, n_rows, source_positions = 0, 0, []
+        empty_rows, n_rows, raw_rows, source_positions = 0, 0, 1, []
     else:
         has_data = pc.not_equal(body_cols[0], "")
         if bool(pc.all(has_data).as_py()):
-            empty_rows, n_rows, source_positions = 0, n_body_raw, list(range(2, n_body_raw + 2))
+            empty_rows, n_rows, raw_rows, source_positions = 0, n_body_raw, 1 + n_body_raw, list(range(2, n_body_raw + 2))
         else:
             for j in range(1, ncols):
                 has_data = pc.or_(has_data, pc.not_equal(body_cols[j], ""))
@@ -397,11 +397,11 @@ def try_read_csv_fast(
                     break
             nz = np.flatnonzero(has_data.combine_chunks().to_numpy(zero_copy_only=False).astype(np.bool_, copy=False))
             if len(nz) == 0:
-                empty_rows, n_rows, source_positions = 0, 0, []
+                empty_rows, n_rows, raw_rows, source_positions = 0, 0, 1, []
                 body_cols = [c.slice(0, 0) for c in body_cols]
             else:
                 eff_len = int(nz[-1]) + 1
-                empty_rows, n_rows, source_positions = eff_len - int(len(nz)), int(len(nz)), (nz + 2).tolist()
+                empty_rows, n_rows, raw_rows, source_positions = eff_len - int(len(nz)), int(len(nz)), 1 + eff_len, (nz + 2).tolist()
                 if empty_rows > 0:
                     idx_pa = pa.array(nz, type=pa.int64())
                     body_cols = [pc.take(c, idx_pa) for c in body_cols]
@@ -412,7 +412,7 @@ def try_read_csv_fast(
     receipt: dict[str, Any] = {
         "source": path.name, "sha256": source_sha256, "format": fmt, "sheet": None,
         "encoding": enc, "delimiter": delim, "headerRows": 1, "nameRow": 1, "namesMode": mode, "footerRows": 0,
-        "confirmedByUser": spec is not None, "rows": n_rows, "cols": ncols, "droppedEmptyRows": empty_rows,
+        "confirmedByUser": spec is not None, "rows": n_rows, "raw_rows": raw_rows, "cols": ncols, "droppedEmptyRows": empty_rows,
         "labels": labels, "columns": {}, "warnings": [], "versions": versions, "fromCache": False,
         "sourcePositions": source_positions,
         "effectiveReadSpec": {

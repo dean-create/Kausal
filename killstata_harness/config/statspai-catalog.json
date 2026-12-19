@@ -3,7 +3,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_did.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "平行趋势：在无处理反事实下，各处理队列与从未处理（或尚未处理）对照组结果变化平行",
         "无预期效应：处理发生前个体未提前改变行为",
@@ -31,7 +31,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_did.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "平行趋势：各处理队列与对照组在未处理状态下趋势平行",
         "无预期效应：处理前各相对期系数应接近 0",
@@ -60,7 +60,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_did.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "未处理潜在结果服从双向固定效应平行趋势模型",
         "无预期效应：仅使用未处理观测估计个体与时间固定效应",
@@ -89,7 +89,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_did.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "平衡面板且处理为交错吸收型二元变量（0→1 不退回）",
         "用于诊断传统 TWFE 中“已处理组作对照”所占权重与负权重风险"
@@ -113,7 +113,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_did.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "输入事件研究估计量具有渐近正态性与显式联合协方差矩阵",
         "允许平行趋势在平滑度（Delta^SD(M)）或相对幅度约束下适度偏离"
@@ -136,7 +136,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_synth.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "平衡面板且存在充足的从未处理对照个体与处理前时期",
         "经个体权重与时间权重双重加权后，处理组与合成对照在处理前趋势匹配且外推结构稳定",
@@ -161,7 +161,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_synth.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "未处理潜在结果服从低维交互固定效应因子模型（单位与时间固定效应加潜在因子载荷）",
         "处理前时期数与对照个体数足以通过交叉验证稳定识别因子数 r 与因子载荷",
@@ -186,7 +186,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_synth.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "处理个体处理前结果与预测特征位于对照池凸包内（非负权重且和为 1，无外推）",
         "对照池个体不受政策干预溢出影响，且处理前无显著预期效应",
@@ -212,7 +212,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_matching.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "条件独立（可观测选择）：给定处理前协变量，潜在结果与处理分配独立",
         "共同支撑：对照组协变量支撑能够覆盖处理组目标矩，避免极端权重集中",
@@ -237,7 +237,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_matching.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "条件独立（CIA）：给定处理前协变量（倾向得分），处理分配与潜在结果独立",
         "共同支撑（Overlap）：处理组与对照组在倾向得分分布上存在充分重叠",
@@ -262,7 +262,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "空间权重矩阵 W 外生给定且与样本行顺序严格一致，平稳性要求 |rho| < 1",
         "结果变量与解释变量均可能存在空间溢出效应（包含 Wy 与 WX 项）",
@@ -292,7 +292,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "空间权重矩阵 W 外生给定，且空间滞后项 WX（及高阶滞后）作为 Wy 的有效工具变量",
         "排除外生解释变量空间滞后直接进入结果方程（否则应考虑 SDM）",
@@ -322,7 +322,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_spatial.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "空间相关性仅通过误差项传导（u = lambda W u + eps），不包含因变量空间滞后 Wy",
         "空间权重矩阵 W 外生给定且满足平稳性条件 |lambda| < 1",
@@ -351,7 +351,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_dml.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "条件无混淆（PLR/IRM）或有效工具变量排他性（PLIV/IIVM），且二元处理/工具变量满足重叠支撑条件",
         "Neyman 正交得分函数与 K 折交叉拟合（cross-fitting）控制高维干扰函数正则化偏误",
@@ -382,7 +382,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_dml.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "严格外生性：给定个体（及时间）固定效应与时变协变量，处理变量与各期误差项正交",
         "按个体（cluster）划分交叉拟合折，防止同一单元跨期泄露导致过拟合",
@@ -412,7 +412,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "选择方程与结果方程的误差项服从二元联合正态分布",
         "存在有效排他性约束变量（影响进入样本概率但不直接进入结果方程），否则仅靠函数形式识别",
@@ -437,7 +437,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "潜变量误差项严格服从同方差正态分布（异方差或非正态会导致 MLE 不一致）",
         "删失阈值已知且观测值在阈值处截断堆积（角点解或数据删失），区别于样本选择缺失"
@@ -461,7 +461,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "因变量为至少 3 个具有自然顺序的离散类别",
         "比例优势（平行回归）假设：协变量对各类别累积对数几率的影响系数相同，仅截点不同",
@@ -490,7 +490,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "因变量为无序离散多分类，数据为一人一行（若原始为长表须先按选中方案筛选）",
         "无关方案独立性（IIA）：任意两类别的相对几率比不受其余备选类别增减影响",
@@ -519,7 +519,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_limited_dep.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "因变量为二元 0/1，内生解释变量为连续变量且一阶段约简式误差与结构潜变量误差联合正态",
         "工具变量满足相关性（一阶段足够强）与排他性约束（仅通过内生变量影响潜变量结果）",
@@ -545,7 +545,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_dynamic_panel.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "大 N、短/中 T 动态面板结构，一阶差分消除不随时间变化的个体固定效应",
         "差分方程误差项不存在二阶序列相关（AR(2) 检验不应拒绝原假设），以确保滞后两期及以上水平变量作为工具变量有效",
@@ -571,7 +571,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "锐利零假设（Sharp Null）：处理对每个个体的处理效应均为 0（或已知常数）",
         "重排分布与实际随机分配机制一致（含聚类或分层分配结构）"
@@ -595,7 +595,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "不可观测变量与可观测控制变量对处理变量的选择呈比例关系（比例参数 δ）",
         "给定理论最大拟合优度 R_max（常见基准 min(1, 1.3·R̃²)），系数在合理 δ 区间内保持符号稳健"
@@ -622,7 +622,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_robustness.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "误差项在聚类簇间相互独立，允许簇内任意自相关与异方差",
         "少聚类（G < 30）下在零假设约束（WCR）下通过 Rademacher/Webb 权重构造渐近精化 t 分布"
@@ -650,7 +650,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "序列可忽略性（Sequential Ignorability）：给定处理前协变量，处理分配独立于潜在中介与潜在结果",
         "给定处理与处理前协变量，中介变量独立于潜在结果（无未观测的中介–结果混杂因素）",
@@ -678,7 +678,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "条件分位数函数在指定分位点 τ 处对解释变量呈线性关系",
         "响应变量在条件分位数附近具有正连续条件密度，以保证三明治（NID）标准误渐近有效"
@@ -702,7 +702,7 @@
     {
       "admissionTest": "engine/tests/test_statspai_admission_mechanism.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "样本按外生门槛变量 q_i 相对未知门槛 γ 划分为不同区制，区制内斜率恒定",
         "门槛搜索在两端留有足够修剪比例（trim），并检验是否存在门槛效应（而非线性模型退化）"
@@ -726,7 +726,7 @@
     {
       "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "三重差分平行趋势：处理组与对照组在目标子群体与非目标子群体间的相对趋势差在无处理反事实下保持平行",
         "无预期效应与跨组政策溢出"
@@ -749,7 +749,7 @@
     {
       "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "无混杂性（Unconfoundedness）与共同支撑（Overlap）",
         "诚实分裂（Honest Splitting）保证条件平均处理效应（CATE）渐近正态与有效置信区间"
@@ -770,7 +770,7 @@
     {
       "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "外生份额假设（Goldsmith-Pinkham et al. 2020）或外生冲击假设（Borusyak et al. 2022）至少成立其一",
         "工具变量与内生解释变量强相关（第一阶段有效 F 充足）"
@@ -793,7 +793,7 @@
     {
       "admissionTest": "engine/tests/test_top40_pipeline_matrix.py",
       "admitted": true,
-      "admittedVersion": "1.54.0",
+      "admittedVersion": "1.56.1",
       "assumptions": [
         "两组结果方程为线性可加模型，可分解为特征差异（可解释部分）与系数差异（不可解释部分）",
         "组间特征支撑充分重叠且基准系数口径明确（Twofold / Threefold）"
@@ -897,6 +897,10 @@
     },
     "AnalysisMatches": {
       "category": "other",
+      "status": "api_stable"
+    },
+    "AnalysisProtocol": {
+      "category": "agent",
       "status": "api_stable"
     },
     "AssimilationResult": {
@@ -2771,6 +2775,14 @@
       "category": "structural",
       "status": "api_stable"
     },
+    "ProtocolRun": {
+      "category": "agent",
+      "status": "api_stable"
+    },
+    "ProtocolVerification": {
+      "category": "agent",
+      "status": "api_stable"
+    },
     "Provenance": {
       "category": "output",
       "status": "api_stable"
@@ -3531,6 +3543,10 @@
       "category": "diagnostics",
       "status": "validated"
     },
+    "analysis_protocol": {
+      "category": "agent",
+      "status": "api_stable"
+    },
     "ancova": {
       "category": "other",
       "status": "certified"
@@ -3558,6 +3574,10 @@
     "aple": {
       "category": "spatial",
       "status": "certified"
+    },
+    "approve_step": {
+      "category": "agent",
+      "status": "api_stable"
     },
     "ar_yw": {
       "category": "timeseries",
@@ -6671,6 +6691,10 @@
       "category": "workflow",
       "status": "api_stable"
     },
+    "load_protocol": {
+      "category": "agent",
+      "status": "api_stable"
+    },
     "local_gp": {
       "category": "nonparametric",
       "status": "certified"
@@ -8683,6 +8707,10 @@
       "category": "regression",
       "status": "validated"
     },
+    "run_protocol": {
+      "category": "agent",
+      "status": "api_stable"
+    },
     "runtest": {
       "category": "timeseries",
       "status": "validated"
@@ -9679,6 +9707,10 @@
       "category": "smart",
       "status": "api_stable"
     },
+    "verify_protocol": {
+      "category": "agent",
+      "status": "api_stable"
+    },
     "verify_recommendation": {
       "category": "smart",
       "status": "api_stable"
@@ -9905,7 +9937,7 @@
     }
   },
   "schema": "kausal_statspai_catalog",
-  "statspaiVersion": "1.54.0",
+  "statspaiVersion": "1.56.1",
   "version": 1,
   "violationTemplates": {
     "balance": "匹配或加权后协变量标准化均值差偏大（SMD > 0.10），建议调整匹配卡尺或改用熵平衡。",

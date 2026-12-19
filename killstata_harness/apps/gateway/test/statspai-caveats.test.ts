@@ -23,8 +23,8 @@ afterAll(() => {
   else process.env.KILLSTATA_DATA_DIR = originalData
 })
 
-describe("statspai-caveats 软提醒与 1.54.0 实机校准", () => {
-  test("config/statspai-caveats.json 结构完整，且每条 fn 均在本机 statspai==1.54.0 中真实存在", () => {
+describe("statspai-caveats 软提醒与 1.56.1 实机校准", () => {
+  test("config/statspai-caveats.json 结构完整，且每条 fn 均在本机 statspai==1.56.1 中真实存在", () => {
     const caveats = loadStatspaiCaveats()
     expect(caveats).not.toBeNull()
     expect(caveats!.schema).toBe("kausal_statspai_caveats")
@@ -37,7 +37,7 @@ describe("statspai-caveats 软提醒与 1.54.0 实机校准", () => {
       { encoding: "utf8", timeout: 15_000 },
     )
     const parsedPy = JSON.parse(pyOut.trim()) as { version: string; exports: string[] }
-    expect(caveats!.statspaiVersion).toBe("1.54.0")
+    expect(caveats!.statspaiVersion).toBe("1.56.1")
     expect(caveats!.statspaiVersion).toBe(parsedPy.version)
     const realExports = new Set<string>(parsedPy.exports)
     for (const entry of caveats!.entries) {

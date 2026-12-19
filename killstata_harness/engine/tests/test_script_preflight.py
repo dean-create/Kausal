@@ -85,11 +85,12 @@ class TestScriptPreflight(unittest.TestCase):
             before = _sha256_tree(inputs)
             script = outputs / "good.py"
             script.write_text(
-                "import json\n"
+                "import json, os\n"
                 "from pathlib import Path\n"
                 "import pandas as pd\n"
+                "assert os.environ.get('KAUSAL_PREFLIGHT') == '1'\n"
                 "df = pd.read_csv('../inputs/panel.csv')\n"
-                "assert len(df) <= 50, f'expected sampled rows, got {len(df)}'\n"
+                "assert len(df) == 400, f'expected full small table (<=5000 rows), got {len(df)}'\n"
                 "Path('results').mkdir(exist_ok=True)\n"
                 "Path('results/main.json').write_text(json.dumps({'nobs': len(df), 'coefficients': {'names': ['x'], 'estimate': [2.0]}}))\n",
                 encoding="utf-8",
@@ -268,7 +269,7 @@ class TestScriptPreflight(unittest.TestCase):
                     "from pathlib import Path\n"
                     "from killstata_econometrics_engine.tables import read_table\n"
                     "df = read_table('../inputs/panel.xlsx', cache=False, verbose=False)\n"
-                    "assert len(df) <= 50, len(df)\n"
+                    "assert len(df) == 200, len(df)\n"
                     "Path('result.json').write_text(json.dumps({'nobs': len(df), 'coefficients': {'names': ['x'], 'estimate': [1.0]}}))\n",
                     encoding="utf-8",
                 )
@@ -276,6 +277,23 @@ class TestScriptPreflight(unittest.TestCase):
                 self.assertTrue(res["ok"], res)
                 self.assertIsNone(res["runtimeError"])
                 self.assertIn("result.json", res["savedResults"])
+
+                # 强制走抽样路径时，确认 0o444 副本 .ks-meta 哈希被同步更新且 read_table 可读
+                from killstata_econometrics_engine.script_preflight import _sample_data_file
+                from killstata_econometrics_engine.tables import read_table
+
+                sampled_dir = root / "sampled_xlsx_check"
+                (sampled_dir / ".ks-meta").mkdir(parents=True)
+                shutil_meta = sampled_dir / ".ks-meta" / "panel.xlsx.read.json"
+                shutil_meta.write_text(meta_path.read_text(encoding="utf-8"), encoding="utf-8")
+                os.chmod(shutil_meta, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+                try:
+                    was_sub = _sample_data_file(xlsx_path, sampled_dir / "panel.xlsx", 50, full_copy_max_rows=0)
+                    self.assertTrue(was_sub)
+                    df_sub = read_table(sampled_dir / "panel.xlsx", cache=False, verbose=False)
+                    self.assertLessEqual(len(df_sub), 50)
+                finally:
+                    os.chmod(shutil_meta, 0o600)
 
                 # 直接验证 _sync_temp_read_meta 能覆写 0o444 副本元数据（不静默吞 PermissionError）
                 tmp_copy = root / "tmp_copy"

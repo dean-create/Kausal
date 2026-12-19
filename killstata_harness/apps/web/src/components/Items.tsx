@@ -18,6 +18,10 @@ import { parseKsProgress } from "../lib/turn-notify"
 import { tr, useLang, usePrefs, type Language } from "../prefs"
 import { clearFocusStep, editAndForkAt, executePlan, forkAt, isSafeImageDataUrl, openCanvas, openDeliveryReferee, openEvidenceMatrix, setDraft, setPlanMode, triggerDeliveryMonteCarlo, useStore, type Decision, type Item } from "../store"
 
+/** 归一化 Windows `\r\n` 与孤立 `\r` 换行，保留文本语义且无 `\r` 时零分配。 */
+export function normalizeLineEndings(text: string): string {
+  return text.includes("\r") ? text.replace(/\r\n?/g, "\n") : text
+}
 const remarkPlugins = [remarkGfm, remarkMath]
 const rehypePlugins = [[rehypeKatex, { throwOnError: false, strict: false }]] as any
 const NUMERIC_CELL_RE = /^[+\-\u2212]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:[eE][+\-\u2212]?\d+)?%?\*{0,3}(?:\s*\([^)]+\))?$/
@@ -54,7 +58,7 @@ function CodeBlock({ children, readOnly, node: _node, ...rest }: React.Component
     const m = /language-([A-Za-z0-9_+-]+)/.exec(cls)
     if (m?.[1]) lang = m[1]
   }
-  const codeText = extractCellText(children).replace(/\n$/, "")
+  const codeText = normalizeLineEndings(extractCellText(children)).replace(/\n$/, "")
   const copyCode = async () => {
     try {
       await navigator.clipboard?.writeText(codeText)
@@ -108,7 +112,7 @@ export const MdBlock = memo(function MdBlock({ text, readOnly }: { text: string;
 })
 export const Md = memo(({ text, live }: { text: string; live?: boolean }) => {
   const readOnly = useStore((s) => s.readOnlyDemo)
-  const blocks = splitMarkdownBlocks(text)
+  const blocks = splitMarkdownBlocks(normalizeLineEndings(text))
   return (
     <div className={`prose-ks min-w-0${live ? " live" : ""}`}>
       {blocks.map((block, i) => (
@@ -365,8 +369,9 @@ export function CrossCheckBadge({
 
 /** Codex 把命令包成 `/bin/zsh -lc "..."`，展示时还原成用户可读的原命令。 */
 export function displayCommand(raw: string) {
-  const m = /^\S*\/(?:ba|z)?sh -l?c (.*)$/s.exec(raw)
-  if (!m) return raw
+  const clean = normalizeLineEndings(raw)
+  const m = /^\S*\/(?:ba|z)?sh -l?c (.*)$/s.exec(clean)
+  if (!m) return clean
   const body = m[1]!
   if (body.startsWith('"') && body.endsWith('"')) return body.slice(1, -1).replace(/\\(["\\$`])/g, "$1")
   if (body.startsWith("'") && body.endsWith("'")) return body.slice(1, -1).replaceAll("'\\''", "'")
@@ -377,8 +382,8 @@ export const reasoningText = (i: Item) => {
     .map((x: any) => (typeof x === "string" ? x : x?.text ?? ""))
     .filter((s: string) => s.length > 0)
     .join("\n\n")
-  if (fromFields.trim()) return fromFields
-  return typeof i.liveReasoning === "string" && i.liveReasoning.trim() ? i.liveReasoning : ""
+  if (fromFields.trim()) return normalizeLineEndings(fromFields)
+  return typeof i.liveReasoning === "string" && i.liveReasoning.trim() ? normalizeLineEndings(i.liveReasoning) : ""
 }
 export const stepFailed = (i: Item) =>
   (i.type === "commandExecution" && i.status !== "inProgress" && (i.status === "failed" || (i.exitCode ?? 0) !== 0)) ||
@@ -429,13 +434,14 @@ export function toolFailureDetail(item: Item): string | undefined {
       }
     } catch { /* 非完整 JSON 时保留原文，避免丢失失败上下文。 */ }
   }
-  const cleaned = tidyPaths(message).trim()
+  const cleaned = normalizeLineEndings(tidyPaths(message)).trim()
   return cleaned || undefined
 }
 const MAX_TOOL_DETAIL_CHARS = 8000
 function truncateToolDetail(text: string): string {
-  if (text.length <= MAX_TOOL_DETAIL_CHARS) return text
-  return `${text.slice(0, MAX_TOOL_DETAIL_CHARS)}\n…（内容较长，已截断）`
+  const normalized = normalizeLineEndings(text)
+  if (normalized.length <= MAX_TOOL_DETAIL_CHARS) return normalized
+  return `${normalized.slice(0, MAX_TOOL_DETAIL_CHARS)}\n…（内容较长，已截断）`
 }
 function formatToolPayload(val: unknown): string | undefined {
   if (val == null) return undefined
@@ -503,11 +509,11 @@ const VERB = { look: "查看", run: "运行", organize: "整理", exec: "执行"
 const verb = (cmd: string) => VERB[commandKind(cmd)]
 function formatMcpPayload(val: unknown): string {
   if (val == null) return ""
-  if (typeof val === "string") return tidyPaths(val).trim()
+  if (typeof val === "string") return normalizeLineEndings(tidyPaths(val)).trim()
   try {
-    return tidyPaths(JSON.stringify(val, null, 2)).trim()
+    return normalizeLineEndings(tidyPaths(JSON.stringify(val, null, 2))).trim()
   } catch {
-    return tidyPaths(String(val)).trim()
+    return normalizeLineEndings(tidyPaths(String(val))).trim()
   }
 }
 /** 一个过程步骤属于哪一类（思考不算操作，返回 undefined）：过程组收起后的标题按它来写。 */
@@ -561,10 +567,11 @@ function CopyWordButton({ text }: { text: string }) {
 }
 
 /** 可滚动的输出区必须能用键盘聚焦（否则键盘用户没法滚动查看长输出），并有名称。 */
-const Pre = ({ text, label = "命令输出" }: { text: string; label?: string }) => {
-  const lines = text.split("\n").length
+export const Pre = ({ text, label = "命令输出" }: { text: string; label?: string }) => {
+  const normalized = normalizeLineEndings(text)
+  const lines = normalized.split("\n").length
   return <>
-    <pre tabIndex={0} role="group" aria-label={label} className="thin-scroll max-h-72 overflow-auto rounded-lg border border-line bg-sunk px-3 py-2 font-mono text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-soft">{text}</pre>
+    <pre tabIndex={0} role="group" aria-label={label} className="thin-scroll max-h-72 overflow-auto rounded-lg border border-line bg-sunk px-3 py-2 font-mono text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-soft">{normalized}</pre>
     {lines > 15 ? <p className="mt-1 text-xs text-mute">共 {lines} 行，在框内滚动查看</p> : null}
   </>
 }
@@ -652,7 +659,7 @@ const Step = memo(function Step({ item, live }: { item: Item; live: boolean }) {
       break
     }
     case "agentMessage": {
-      const text = String(item.text ?? "").trim(); if (!text) return null
+      const text = normalizeLineEndings(String(item.text ?? "")).trim(); if (!text) return null
       const first = text.split("\n").find((l) => l.trim())?.trim() ?? text
       icon = <span className="block size-1.5 rounded-full bg-mute" />
       label = <span className="text-mute">{first}</span>
@@ -1078,7 +1085,7 @@ function UserMessage({ item }: { item: Item }) {
   const [editImages, setEditImages] = useState<string[]>([])
   const editArea = useRef<HTMLTextAreaElement>(null)
   const content: any[] = Array.isArray(item.content) ? item.content : []
-  const text = content.map((c: any) => c?.text ?? "").join("")
+  const text = normalizeLineEndings(content.map((c: any) => c?.text ?? "").join(""))
   const skills = [...new Set(
     content
       .filter((c: any) => c?.type === "skill" && typeof c.name === "string" && c.name.trim())

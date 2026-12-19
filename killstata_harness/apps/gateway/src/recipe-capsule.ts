@@ -46,6 +46,7 @@ const DECISION_KIND_LABELS: Record<DecisionKind, string> = {
   treatment_definition: "界定处理变量与对照组范围",
   main_spec: "确认主回归设定并完成基准估计",
   inference: "设定与研究设计匹配的标准误推断方式",
+  estimation: "记录模型估计后有效入模样本与单例剔除审计",
   other: "记录关键研究口径决策",
 }
 

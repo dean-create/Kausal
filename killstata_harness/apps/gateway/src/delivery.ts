@@ -12,6 +12,7 @@ import { getSharedReadonlyPythonPool } from "./readonly-python-pool"
 import { paths } from "./config"
 import { collectReferencedWorkdirFiles, NOTE, hashInputs, environmentInfo, planReproduction, reproduce, type Exec } from "./repro"
 import { applyRecompute, assessDelivery, buildEvidence, currentMainSpec } from "./ledger"
+import { isDeterministicMethod } from "./ledger-helpers"
 import { assessManagedDelivery, hasManagedEstimationResults } from "./managed-delivery"
 import { readCompletedManagedRun } from "./managed-run"
 import { reproduceManaged } from "./managed-repro"
@@ -191,19 +192,31 @@ function assertResultMathSanity(w: WorkspacePaths, rel: string, sampleFlow?: Sam
     const sum = mask.filter(Boolean).length
     if (sum !== nobs) throw new Error(`主结果 ${rel} sample.mask 计数(${sum})与 nobs(${nobs}) 不一致。`)
   }
+  const rawMode = doc.inference_mode
+  if (rawMode !== undefined && rawMode !== null && rawMode !== "inferential" && rawMode !== "deterministic") {
+    throw new Error(`主结果 ${rel} 的 inference_mode 必须是 inferential 或 deterministic。`)
+  }
+  const isDet = rawMode === "deterministic"
+  if (isDet && !isDeterministicMethod(doc.model_class, doc.method)) {
+    throw new Error(`主结果 ${rel} 声明了 inference_mode=deterministic，但方法/模型类不符合非抽样确定性指标规范，禁止绕过标准误校验。`)
+  }
   let sePresentCount = 0
   let positiveSeCount = 0
+  let validCiCount = 0
   for (let i = 0; i < k; i++) {
     const est = coefs.estimate[i]
     if (typeof est !== "number" || !Number.isFinite(est)) throw new Error(`主结果 ${rel} 包含非有限估计值。`)
     const se = Array.isArray(coefs.std_error) ? coefs.std_error[i] : undefined
+    let rowHasValidSe = false
     if (se !== undefined && se !== null) {
       sePresentCount++
       if (typeof se !== "number" || !Number.isFinite(se) || se < 0) throw new Error(`主结果 ${rel} 标准误必须为非负有限数。`)
       if (se === 0) {
         if (est !== 0) throw new Error(`主结果 ${rel} 非零系数的标准误必须严格大于 0 且有限。`)
+        rowHasValidSe = true
       } else {
         positiveSeCount++
+        rowHasValidSe = true
       }
     }
     const pv = Array.isArray(coefs.p) ? coefs.p[i] : undefined
@@ -212,14 +225,25 @@ function assertResultMathSanity(w: WorkspacePaths, rel: string, sampleFlow?: Sam
     }
     const lo = Array.isArray(coefs.ci_low) ? coefs.ci_low[i] : undefined
     const hi = Array.isArray(coefs.ci_high) ? coefs.ci_high[i] : undefined
+    let rowHasValidCi = false
     if (lo !== undefined && lo !== null && hi !== undefined && hi !== null) {
       if (typeof lo !== "number" || typeof hi !== "number" || !Number.isFinite(lo) || !Number.isFinite(hi) || lo > est || est > hi) {
         throw new Error(`主结果 ${rel} 置信区间 [${lo}, ${hi}] 未包含点估计 ${est}。`)
       }
+      if (lo < hi || (est === 0 && lo === 0 && hi === 0)) {
+        validCiCount++
+        rowHasValidCi = true
+      }
+    }
+    if (doc.structured === true && !isDet && !rowHasValidSe && !rowHasValidCi) {
+      throw new Error(`主结果 ${rel} 缺少有效标准误（std_error > 0）或有限置信区间，不能正式交付。`)
     }
   }
   if (sePresentCount > 0 && positiveSeCount === 0) {
     throw new Error(`主结果 ${rel} 全部系数标准误均为 0，不能作为有效估计结果正式交付。`)
+  }
+  if (doc.structured === true && !isDet && positiveSeCount === 0 && validCiCount === 0) {
+    throw new Error(`主结果 ${rel} 缺少有效标准误（std_error > 0）或有限置信区间，不能正式交付。`)
   }
 }
 

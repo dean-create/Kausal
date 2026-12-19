@@ -43,7 +43,7 @@ def _unpenalized_logit() -> LogisticRegression:
 def test_statspai_pinned_version() -> None:
     import statspai as sp
 
-    assert sp.__version__ == "1.54.0"
+    assert sp.__version__ == "1.56.1"
 
 
 def test_admission_dml_plr_matches_golden() -> None:

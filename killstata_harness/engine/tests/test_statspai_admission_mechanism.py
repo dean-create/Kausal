@@ -45,7 +45,7 @@ def _region_variance(fit: object, name: str) -> float:
 def test_statspai_pinned_version_and_overrides_fragment() -> None:
     import statspai as sp
 
-    assert sp.__version__ == "1.54.0"
+    assert sp.__version__ == "1.56.1"
     reg = set(sp.list_functions())
     frag = json.loads((FIXTURES / "overrides.json").read_text(encoding="utf-8"))
     methods = frag["methods"]
