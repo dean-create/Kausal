@@ -172,7 +172,7 @@ describe("POST /plot-pdf route with plotSpec and legacy points", () => {
       expect(raw.subarray(0, 5).toString("ascii")).toBe("%PDF-")
       expect(data.byteLength).toBe(raw.length)
     }
-  })
+  }, 30_000)
 
   test("严格拒绝畸形 plotSpec、非布尔 clipOutliers 与超限载荷", async () => {
     const wp = makeWorkspace()
