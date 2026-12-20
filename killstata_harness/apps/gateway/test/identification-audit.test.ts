@@ -615,4 +615,100 @@ describe("ledger + data-editor-audit + verifiable-review-html 端到端贯通", 
     })
     expect(ivNotApp).toEqual([])
   })
+
+  test("真模型回归：pretrend_joint_wald_f 别名、p_value 字段与 evt_m4/m3/m2 事前领先项命中识别警报", () => {
+    expect(extractPreLeadPeriod("evt_m4")).toBe(-4)
+    expect(extractPreLeadPeriod("evt_m2")).toBe(-2)
+    expect(extractPreLeadPeriod("evt_m1")).toBeNull()
+    expect(extractPreLeadPeriod("evt_p1")).toBeNull()
+    expect(extractPreLeadPeriod("dm2")).toBeNull()
+    expect(extractPreLeadPeriod("t_m3")).toBe(-3)
+
+    const jointHit = extractDiagnosticCaveatsFromDoc("pretrend_joint_wald_f", "pretrend_joint_test.json", {
+      test: "pretrend_joint_wald_F",
+      F_stat: 78.831,
+      p_value: 0.0,
+      reject_parallel_trend_at_5pct: true,
+    })
+    expect(jointHit).toHaveLength(1)
+    expect(jointHit[0]!.code).toBe("pretrend_rejected")
+    expect(jointHit[0]!.severity).toBe("high")
+    expect(jointHit[0]!.value).toBe(0)
+
+    const evtHit = extractDiagnosticCaveatsFromDoc("event_study", "event_study_result.json", {
+      schema_version: 2,
+      coefficients: {
+        names: ["did", "evt_m4", "evt_m3", "evt_m2", "evt_m1", "evt_p1"],
+        p: [0.0, 0.0, 2.2e-16, 9.5e-9, 0.0033, 0.627],
+      },
+    })
+    expect(evtHit).toHaveLength(1)
+    expect(evtHit[0]!.code).toBe("pretrend_rejected")
+
+    // 端到端 assessDelivery：使用 pretrend_joint_wald_f 键 + p_value=0.0 时既满足 pretrend 必做诊断又触发警报
+    const w = makeTempWorkspace()
+    const threadId = randomUUID()
+    confirmMainSpec(w, threadId, "turn-1", {
+      dependent: "y",
+      explanatory: ["did"],
+      controls: ["x_size"],
+      sample: "全样本",
+      fixedEffects: ["firm_id", "year"],
+      clusterBy: ["firm_id"],
+      inference: "按 firm_id 聚类",
+      identification: "DID",
+    })
+    writeFileSync(
+      path.join(w.outputs, "sample_flow.json"),
+      JSON.stringify({
+        schema: "sample_flow",
+        version: 1,
+        name: "panel",
+        startRows: 606,
+        steps: [{ kind: "drop", reason: "去重", before: 606, after: 600, dropped: 6 }],
+        finalRows: 600,
+      }),
+    )
+    writeFileSync(
+      path.join(w.outputs, "main.json"),
+      JSON.stringify({
+        schema_version: 2,
+        method: "fe",
+        nobs: 600,
+        dependent: "y",
+        fixed_effects: ["firm_id", "year"],
+        vcov_type: "CRV1",
+        clusters: { variables: ["firm_id"], counts: { firm_id: 60 } },
+        coefficients: { names: ["did"], estimate: [3.65], std_error: [0.06], t: [60.8], p: [0.0], ci_low: [3.53], ci_high: [3.77] },
+      }),
+    )
+    writeFileSync(
+      path.join(w.outputs, "pretrend_joint_test.json"),
+      JSON.stringify({
+        test: "pretrend_joint_wald_F",
+        F_stat: 78.831,
+        p_value: 0.0,
+        reject_parallel_trend_at_5pct: true,
+      }),
+    )
+    const assessed = assessDelivery(
+      w,
+      threadId,
+      {
+        title: "DID",
+        summary: "主回归结果",
+        method: {
+          kind: "did",
+          implementation: "library",
+          library: "pyfixest",
+          diagnostics: [{ name: "pretrend_joint_wald_f", file: "pretrend_joint_test.json" }],
+        },
+      },
+      ["main.json", "sample_flow.json", "pretrend_joint_test.json"],
+    )
+    expect(assessed.problems).toEqual([])
+    expect(assessed.ledger.checks.find((c) => c.name === "diagnostic_pretrend")?.ok).toBe(true)
+    expect(assessed.ledger.identificationCaveats).toHaveLength(1)
+    expect(assessed.ledger.identificationCaveats![0]!.code).toBe("pretrend_rejected")
+  })
 })

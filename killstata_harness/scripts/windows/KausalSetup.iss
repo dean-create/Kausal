@@ -5,7 +5,7 @@
 ; and clean silent install/uninstall smoke testing on Windows CI.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.2.15"
+  #define MyAppVersion "0.2.16"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\.cache\releases\Kausal-win-x64\extracted"

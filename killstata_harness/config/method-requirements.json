@@ -90,13 +90,22 @@
       "textKeywordsAny": ["anderson", "rubin", "weak", "tf", "confidence", "弱工具"]
     },
     "pretrend": {
-      "aliases": ["event_study"],
+      "aliases": [
+        "event_study",
+        "pre_trend",
+        "pretrend_test",
+        "pretrend_wald",
+        "pretrend_joint_test",
+        "pretrend_joint_wald_f",
+        "parallel_trend",
+        "parallel_trends"
+      ],
       "anyOfGroups": [
         [
-          { "anyField": ["p", "pValue", "pval", "pretrendPValue", "waldPValue", "jointPValue"], "type": "number", "min": 0, "max": 1 }
+          { "anyField": ["p", "p_value", "pValue", "pval", "pretrend_p", "pretrendPValue", "wald_p", "waldPValue", "joint_p", "jointPValue"], "type": "number", "min": 0, "max": 1 }
         ],
         [
-          { "anyField": ["leads", "preCoefficients", "coefficients", "events"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["coef", "estimate", "beta", "p", "pValue"] }
+          { "anyField": ["leads", "preCoefficients", "coefficients", "events"], "type": "nonEmptyArray", "itemRequiresNumberAny": ["coef", "estimate", "beta", "p", "p_value", "pValue"] }
         ],
         [
           { "path": "schema_version", "type": "integer", "equals": 2 },
@@ -108,7 +117,10 @@
         "stat": { "type": "number", "min": 0 },
         "statistic": { "type": "number", "min": 0 },
         "waldStat": { "type": "number", "min": 0 },
+        "wald_stat": { "type": "number", "min": 0 },
         "fStat": { "type": "number", "min": 0 },
+        "f_stat": { "type": "number", "min": 0 },
+        "F_stat": { "type": "number", "min": 0 },
         "df": { "type": "integer", "min": 1 },
         "nobs": { "type": "integer", "min": 1 },
         "passed": { "type": "boolean" }
@@ -186,7 +198,7 @@
     "density_test": {
       "anyOfGroups": [
         [
-          { "anyField": ["p", "pValue", "pval"], "type": "number", "min": 0, "max": 1 }
+          { "anyField": ["p", "p_value", "pValue", "pval"], "type": "number", "min": 0, "max": 1 }
         ]
       ],
       "optionalFieldChecks": {
@@ -302,7 +314,7 @@
       "aliases": ["placebo_inference"],
       "anyOfGroups": [
         [
-          { "anyField": ["p", "pValue", "pval", "coef", "estimate", "att", "meanEstimate"], "type": "number" }
+          { "anyField": ["p", "p_value", "pValue", "pval", "coef", "estimate", "att", "meanEstimate"], "type": "number" }
         ],
         [
           { "anyField": ["simulations", "placebos", "results", "estimates"], "type": "nonEmptyCollection" }

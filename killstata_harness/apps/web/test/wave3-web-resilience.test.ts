@@ -988,7 +988,7 @@ describe("F-09, F-10, F-13, F-14, F-15: 弹窗错显 / Demo 清理 / 菜单翻�
         inputSHA256: "a".repeat(64),
         readSpecHash: "b".repeat(64),
         effectiveReadSpec: { format: "csv", encoding: "utf-8", delimiter: ",", naMarkers: ["NA"], headerRows: 1, nameRow: 1, namesMode: "row", footerRows: 0, textColumns: [] },
-        calculator: { engineVersion: "0.2.15", pythonVersion: "3.12", libraries: {} },
+        calculator: { engineVersion: "0.2.16", pythonVersion: "3.12", libraries: {} },
         evidence: { computation: "owned_reader_call", sourceAuthentication: "unverified" },
         table: { rows: 100, columns: 3, droppedEmptyRows: 0 },
         scope: { kind: "full", observedRows: 100, populationRows: 100, fullTableCovered: true, sampled: false },

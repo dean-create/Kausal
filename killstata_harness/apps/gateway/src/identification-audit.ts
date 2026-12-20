@@ -65,6 +65,7 @@ const DOUBLE_COLON_NEG_RE = /::\s*\[?\s*[-−](\d+)\s*\]?(?:$|[^0-9])/
 const TREATMENT_BRACKET_NEG_RE = /\[T\.\s*[-−](\d+)\s*\]/i
 const REL_PREFIX_NEG_RE =
   /(?:^|[^a-z0-9_])(?:rel(?:ative)?_?(?:time|year|period|yr|t)?|event_?(?:time|year|period|t)?|period|tau|et|k|d|treat)[_\s:=]+[-−](\d+)(?:$|[^0-9])/i
+const EVT_M_NEG_RE = /(?:^|[^a-z0-9_])(?:(?:evt|event|rel)_?m|(?:t|tau|d|treat)_m)(\d+)(?:$|[^0-9])/i
 
 /** 仅识别明确的政策前领先项（period <= -2），严格排除基准期 t-1/-1、政策后 >= 0 项与截距项。 */
 export function extractPreLeadPeriod(rawName: string): number | null {
@@ -77,6 +78,7 @@ export function extractPreLeadPeriod(rawName: string): number | null {
     DOUBLE_COLON_NEG_RE,
     TREATMENT_BRACKET_NEG_RE,
     REL_PREFIX_NEG_RE,
+    EVT_M_NEG_RE,
   ]
   for (const re of patterns) {
     const m = re.exec(s)
@@ -285,8 +287,12 @@ export function extractDiagnosticCaveatsFromDoc(
   const filePart = file ? { file } : {}
 
   // 1. 平行趋势 / 事件研究
-  if (key === "pretrend" || key === "event_study") {
-    const paths = key === "pretrend"
+  const isPretrendTest =
+    key === "pretrend" ||
+    /^pre_?trend(?:_|$)/.test(key) ||
+    /^parallel_?trends?(?:_|$)/.test(key)
+  if (isPretrendTest || key === "event_study") {
+    const paths = isPretrendTest
       ? [...EXPLICIT_PRETREND_P_PATHS, ...GENERIC_P_PATHS]
       : EXPLICIT_PRETREND_P_PATHS
     const jointP = firstFiniteInRange(doc, paths, 0, 1)
