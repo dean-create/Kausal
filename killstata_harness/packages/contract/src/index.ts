@@ -383,11 +383,29 @@ export type DataChecksSummary = {
   variables: { column: string; unit?: string; rows: number; missing: number; belowMin?: number; aboveMax?: number; magnitudeSpread?: number; notAllowed?: number }[]
   periods: { column: string; monthDayCounts: Record<string, number> }[]
 }
+export type MethodDiagnosticSummary = { name: string; required: boolean; present: boolean; file?: string; note: string; recomputed?: boolean }
 export type MethodSummary = {
   kind: string; label: string; implementation: "library" | "handwritten"; library?: string
-  diagnostics: { name: string; required: boolean; present: boolean; file?: string; note: string; recomputed?: boolean }[]
+  diagnostics: MethodDiagnosticSummary[]
   validation?: { kind: "recovery" | "crosscheck" | "smoke"; file: string; passed: boolean; summary: string; recomputed?: boolean }[]
   strictness: "flag" | "refuse"
+}
+export type IdentificationCaveat = {
+  code:
+    | "pretrend_rejected"
+    | "weak_iv"
+    | "overid_rejected"
+    | "rdd_manipulation"
+    | "dynamic_panel_ar2"
+    | "dynamic_panel_overfit"
+    | "psm_imbalance"
+  severity: "high" | "warn"
+  diagnostic: string
+  file?: string
+  metric: string
+  value: number
+  threshold: string
+  message: string
 }
 /** 证据清单的一行：present=有，absent=没有，not_applicable=这种情形不适用。后端只能检查“有没有”，检查不了“做得对不对”。 */
 export type EvidenceItem = { name: string; label: string; status: "present" | "absent" | "not_applicable"; note: string }
@@ -407,6 +425,8 @@ export type DeliveryLedger = {
   dataChecks?: DataChecksSummary
   /** 模型声明的方法与后端核对结果：必做诊断是否在交付里、手写估计量的验证文件是否自洽并通过。 */
   method?: MethodSummary
+  /** 确定性解析诊断 JSON 得到的识别假设警报（可复现不等于因果成立；无警报时省略）。 */
+  identificationCaveats?: IdentificationCaveat[]
   search?: SearchLog
   evidence?: EvidenceItem[]
   /** 与已确认主规格对上的结果文件。 */

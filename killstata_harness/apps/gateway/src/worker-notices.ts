@@ -2,38 +2,74 @@
 import { createHash } from "node:crypto"
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
-import type { DataQualityGateSummary, InteractionQuestion, NoticeMeta } from "../../../packages/contract/src"
+import type { DataQualityGateSummary, IdentificationCaveat, InteractionQuestion, NoticeMeta } from "../../../packages/contract/src"
+import { caveatShortLabel } from "./identification-audit"
 import { redact } from "./redact"
 import { resolveProviderById } from "./settings"
+
+const CAUSAL_OVERCLAIM_RE =
+  /(?:显著促进|显著提升|显著提高|显著降低|显著抑制|验证了(?:研究)?假设|证实了.{0,8}因果|表明.{0,12}带来.{0,6}显著|支持.{0,8}因果效应|因果效应(?:成立|稳健|显著))/g
+const SENTENCE_DELIM_RE = /[。！？!?；;\n]/
+const PREFIX_NEG_RE = /(?:不|未|无|并非|未能|未见|没有|并未)\s*$/
+const WINDOW_HEDGE_RE =
+  /(?:并非|未能|未见|没有|并未|并不|不能|不可|不会|不敢|不易|不宜|不足|不是|并无|尚无|暂无|无法|无从|难以|难言|不显著|不支持|不成立|不代表|不等同|不等于|不具有|不具备|不构成|不存在|未通过|不通过|未验证|未证实|未支持|未带来|未发现|未显示|无证据|无充分|受限|谨慎|审慎|存疑|质疑|偏误|不足以|有待|尚难|不能认定|无法确认|仅作参考|非因果)/
+
+function hasUnhedgedCausalClaim(text: string): boolean {
+  CAUSAL_OVERCLAIM_RE.lastIndex = 0
+  for (const m of text.matchAll(CAUSAL_OVERCLAIM_RE)) {
+    const start = m.index ?? 0
+    const end = start + m[0].length
+    let winStart = start
+    const minStart = Math.max(0, start - 24)
+    while (winStart > minStart && !SENTENCE_DELIM_RE.test(text[winStart - 1]!)) winStart--
+    let winEnd = end
+    const maxEnd = Math.min(text.length, end + 28)
+    while (winEnd < maxEnd && !SENTENCE_DELIM_RE.test(text[winEnd]!)) winEnd++
+    const prefix = text.slice(winStart, start)
+    const windowText = text.slice(winStart, winEnd)
+    if (PREFIX_NEG_RE.test(prefix) || WINDOW_HEDGE_RE.test(windowText)) continue
+    return true
+  }
+  return false
+}
 
 export function reconcileDeliveryProse(
   text: string | undefined,
   mainResult: { nobs?: number | null; terms?: Array<{ name: string; p?: number | null }> } | null,
   allNobs: number[] = [],
+  identificationCaveats: IdentificationCaveat[] = [],
 ): string | null {
-  if (!text || !mainResult) return null
+  if (!text) return null
+  const highCaveats = identificationCaveats.filter((c) => c.severity === "high")
+  if (!mainResult && highCaveats.length === 0) return null
   const issues: string[] = []
-  const validNobs = new Set<number>(allNobs.filter((n) => Number.isFinite(n) && n > 0))
-  if (typeof mainResult.nobs === "number" && Number.isFinite(mainResult.nobs) && mainResult.nobs > 0) {
-    validNobs.add(mainResult.nobs)
-  }
-  if (validNobs.size > 0) {
-    const nMatches = [...text.matchAll(/(?:样本量[为是：:\s]*|[Nn]\s*[=＝]\s*)(\d[\d,]*)/g)]
-    const cited = nMatches.map((m) => Number(m[1]!.replaceAll(",", ""))).filter((n) => Number.isFinite(n) && n >= 10)
-    if (cited.length > 0 && cited.every((n) => !validNobs.has(n))) {
-      issues.push(`正文提及样本量 ${cited[0]} 与冻结结果样本量（${[...validNobs].join("/")}）不一致`)
+  if (mainResult) {
+    const validNobs = new Set<number>(allNobs.filter((n) => Number.isFinite(n) && n > 0))
+    if (typeof mainResult.nobs === "number" && Number.isFinite(mainResult.nobs) && mainResult.nobs > 0) {
+      validNobs.add(mainResult.nobs)
+    }
+    if (validNobs.size > 0) {
+      const nMatches = [...text.matchAll(/(?:样本量[为是：:\s]*|[Nn]\s*[=＝]\s*)(\d[\d,]*)/g)]
+      const cited = nMatches.map((m) => Number(m[1]!.replaceAll(",", ""))).filter((n) => Number.isFinite(n) && n >= 10)
+      if (cited.length > 0 && cited.every((n) => !validNobs.has(n))) {
+        issues.push(`正文提及样本量 ${cited[0]} 与冻结结果样本量（${[...validNobs].join("/")}）不一致`)
+      }
+    }
+    const terms = (mainResult.terms ?? []).filter((t) => !/^(?:intercept|const|_cons|\(intercept\))$/i.test(t.name))
+    const pVals = terms.map((t) => t.p).filter((p): p is number => typeof p === "number" && Number.isFinite(p))
+    if (pVals.length > 0 && pVals.every((p) => p >= 0.1)) {
+      const positiveSig = /(?:显著促进|显著提升|显著提高|显著降低|显著抑制|显著正向|显著负向|在\s*(?:1|5|10)%\s*(?:的)?水平上显著)/g
+      for (const m of text.matchAll(positiveSig)) {
+        const prefix = text.slice(Math.max(0, (m.index ?? 0) - 8), m.index ?? 0)
+        if (/(?:不|未|无|并非|未能|未见|没有|并未)\s*$/.test(prefix)) continue
+        issues.push("冻结主结果核心项 p 值均 >= 0.10，但正文存在统计显著性表述，请以结果表与冻结 JSON 为准")
+        break
+      }
     }
   }
-  const terms = (mainResult.terms ?? []).filter((t) => !/^(?:intercept|const|_cons|\(intercept\))$/i.test(t.name))
-  const pVals = terms.map((t) => t.p).filter((p): p is number => typeof p === "number" && Number.isFinite(p))
-  if (pVals.length > 0 && pVals.every((p) => p >= 0.1)) {
-    const positiveSig = /(?:显著促进|显著提升|显著提高|显著降低|显著抑制|显著正向|显著负向|在\s*(?:1|5|10)%\s*(?:的)?水平上显著)/g
-    for (const m of text.matchAll(positiveSig)) {
-      const prefix = text.slice(Math.max(0, (m.index ?? 0) - 8), m.index ?? 0)
-      if (/(?:不|未|无|并非|未能|未见|没有|并未)\s*$/.test(prefix)) continue
-      issues.push("冻结主结果核心项 p 值均 >= 0.10，但正文存在统计显著性表述，请以结果表与冻结 JSON 为准")
-      break
-    }
+  if (highCaveats.length > 0 && hasUnhedgedCausalClaim(text)) {
+    const labels = [...new Set(highCaveats.map(caveatShortLabel))].join("、")
+    issues.push(`识别诊断未通过（${labels}），正文存在无保留因果表述，可复现不等于因果成立，请审慎解读`)
   }
   return issues.length > 0 ? `结果自动核对提示：${issues.join("；")}。` : null
 }

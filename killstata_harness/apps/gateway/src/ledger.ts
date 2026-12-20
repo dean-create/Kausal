@@ -12,6 +12,7 @@ import { readReadyDataProfileSnapshots } from "./data-profile"
 import { collectFormulaTokens, selectActiveDataProfiles } from "./lib/dynamic-profile-match"
 import { looksLikeRegressionResult } from "./gate-rule"
 import { resolveOutput } from "./delivery"
+import { evaluateIdentificationCaveats } from "./identification-audit"
 import { paths } from "./config"
 import { extractAllTerms, listResults, summarize } from "./results"
 import { executionPlanSchema, executionRows, parseExecutionPlan } from "./execution-plan"
@@ -1139,6 +1140,8 @@ export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summ
       summary.validation = vals
     } else add("library_named", typeof m.library === "string" && m.library.trim().length > 0, m.library ? `库：${clip(m.library, 60)}` : "没有写明用的库与函数")
     ledger.method = summary
+    const caveats = evaluateIdentificationCaveats(w, summary.diagnostics)
+    if (caveats.length > 0) ledger.identificationCaveats = caveats
   }
 
   if (managed) {

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import type { DataEditorAuditStatus, Delivery } from "../../../packages/contract/src"
 import { buildDataEditorAudit, findDeliveryOrThrow, loadDeliveryMainResult } from "./data-editor-audit"
 import { snapshotFile } from "./delivery"
+import { evaluateIdentificationCaveats } from "./identification-audit"
 import type { WorkspacePaths } from "./workspaces"
 
 export const REVIEW_HTML_CSP =
@@ -71,6 +72,9 @@ export function buildVerifiableReviewHtml(w: WorkspacePaths, deliveryId: string)
   const main = loadDeliveryMainResult(w, delivery)
   const code = readEntrypointSnippet(w, delivery)
   const flow = delivery.ledger?.sampleFlow ?? null
+  const caveats = delivery.ledger?.identificationCaveats?.length
+    ? delivery.ledger.identificationCaveats
+    : evaluateIdentificationCaveats(w, delivery.ledger?.method?.diagnostics ?? [], { delivery })
   const envEntries = Object.entries(delivery.environment ?? {}).slice(0, 40)
 
   const payload = {
@@ -95,6 +99,7 @@ export function buildVerifiableReviewHtml(w: WorkspacePaths, deliveryId: string)
       ciHigh: t.ciHigh,
     })),
     sampleFlow: flow,
+    identificationCaveats: caveats,
   }
 
   const coeffRows = (main?.terms ?? [])
@@ -157,6 +162,18 @@ export function buildVerifiableReviewHtml(w: WorkspacePaths, deliveryId: string)
     )
     .join("")
 
+  const caveatSectionHtml = caveats.length > 0
+    ? `<section class="caveat-box" aria-label="识别假设警报">
+      <h2>识别假设警报（可复现 ≠ 因果成立）</h2>
+      <ul class="caveat-list">${caveats
+        .map(
+          (c) =>
+            `<li><span class="badge ${c.severity === "high" ? "fail" : "warn"}">${c.severity === "high" ? "高风险" : "提醒"}</span> <strong>${escapeHtml(c.diagnostic)}</strong>：${escapeHtml(c.message)}${c.file ? ` <span class="mono">(${escapeHtml(c.file)})</span>` : ""}</li>`,
+        )
+        .join("")}</ul>
+    </section>`
+    : ""
+
   const codeHtml = code
     ? code.lines
         .map((line, i) => `<div class="code-line"><span class="ln">${i + 1}</span><span>${escapeHtml(line)}</span></div>`)
@@ -193,6 +210,8 @@ export function buildVerifiableReviewHtml(w: WorkspacePaths, deliveryId: string)
     .badge.pass { background: #dcfce7; color: var(--pass); }
     .badge.warn { background: #fef3c7; color: var(--warn); }
     .badge.fail { background: #fee2e2; color: var(--fail); }
+    .caveat-box { border-color: #f59e0b; background: #fffbeb; }
+    .caveat-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
     .inspector { margin-top: 14px; padding: 12px 14px; border-radius: 8px; background: #f8fafc; border: 1px solid var(--border); font-size: 13px; }
     .code-box { max-height: 300px; overflow: auto; background: #f5f5f4; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
     .code-line { display: flex; gap: 12px; white-space: pre; }
@@ -211,6 +230,8 @@ export function buildVerifiableReviewHtml(w: WorkspacePaths, deliveryId: string)
       </div>
       ${delivery.summary ? `<p class="muted">${escapeHtml(delivery.summary)}</p>` : ""}
     </header>
+
+    ${caveatSectionHtml}
 
     <section>
       <h2>回归结果三线表（点击任意系数行查看代码与样本溯源）</h2>

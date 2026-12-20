@@ -40,6 +40,47 @@ export const DEMO_PLOT_POINTS: PlotPoint[] = [
   { label: "t+4", period: 4, estimate: 0.214, se: 0.037 },
 ]
 
+export type DemoCounterexampleVerdict = {
+  kind: "ok" | "warn"
+  text: string
+}
+
+export type DemoCounterexample = {
+  title: string
+  subtitle: string
+  pretrendWaldF: number
+  pretrendWaldP: number
+  points: PlotPoint[]
+  verdicts: readonly DemoCounterexampleVerdict[]
+  originalClaim: string
+  guardNotice: string
+}
+
+export const DEMO_COUNTEREXAMPLE: DemoCounterexample = {
+  title: "事件研究反例：平行趋势未通过",
+  subtitle: "合成面板 · 政策前已存在明显上升趋势，代码完全可复现但因果识别不成立",
+  pretrendWaldF: 5.84,
+  pretrendWaldP: 0.004,
+  points: [
+    { label: "t-4", period: -4, estimate: -0.095, se: 0.036 },
+    { label: "t-3", period: -3, estimate: -0.068, se: 0.029 },
+    { label: "t-2", period: -2, estimate: -0.042, se: 0.020 },
+    { label: "t-1", period: -1, estimate: 0, se: 0, isRef: true },
+    { label: "t+0", period: 0, estimate: 0.052, se: 0.023 },
+    { label: "t+1", period: 1, estimate: 0.088, se: 0.028 },
+    { label: "t+2", period: 2, estimate: 0.116, se: 0.031 },
+    { label: "t+3", period: 3, estimate: 0.132, se: 0.035 },
+    { label: "t+4", period: 4, estimate: 0.145, se: 0.039 },
+  ],
+  verdicts: [
+    { kind: "ok", text: "无网干净目录 100% 逐字节重放通过" },
+    { kind: "warn", text: "识别警报：平行趋势联合检验 F = 5.84，p = 0.004 < 0.05" },
+    { kind: "warn", text: "正文对账拦截：已自动标注「可复现 ≠ 因果成立，因果解读受限」" },
+  ],
+  originalClaim: "原模型摘要：「政策实施后显著促进了地区产出增长（t+2 系数 0.116）」",
+  guardNotice: "系统复核拦截：事前三期（t-4 至 t-2）系数已单调显著偏离零线，平行趋势假设被拒绝（p = 0.004）。结果虽可逐字节复现，但不能作无保留因果解读。",
+}
+
 export const DEMO_DAG_INITIAL: {
   treatment: string
   outcome: string

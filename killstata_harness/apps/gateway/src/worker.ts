@@ -75,6 +75,8 @@ import { isSkillEnabledForContext, listSkillsCatalog, SKILL_NAME_RE, upsertCusto
 import { readReadyDataProfileSnapshots } from "./data-profile"
 import { readActiveMethodRecipesBestEffort } from "./method-packages"
 import { createDelivery, deliverToolSpec, freeDeliverToolSpec, inspectFreeSampleDrop, inspectFreeStatspai, precheckFreeDelivery, snapshotFile, writeDeliveryManifestAtomic, type SampleDropConfirmation, type StatspaiUnverifiedConfirmation } from "./delivery"
+import { buildPanelKeyPolicyQuestion, formatPanelKeyAlertRow, resolvePanelKeyDecision, runPanelKeyPrecheck } from "./panel-key-precheck"
+import { buildResumeArtifactHint } from "./resume-hint"
 import { atomicWriteFileSync, safeRmSync } from "./lib/file-safety"
 import { ReproCache, type ReproCacheKeyInput } from "./repro-cache"
 import { runScriptPreflight } from "./script-preflight"
@@ -724,7 +726,7 @@ export class WorkspaceWorker {
   }
   gateHook = false
   /** 回合 → 最后一条助手消息（回合结束时判断是否像估计结果）。 */
-  private lastText = new Map<string, string>()
+  private lastText = new Map<string, string>(); private turnDeliveries = new Map<string, Delivery>()
   /** 线程 → 本回合开始前的输出目录快照（只把本回合新写出的结果文件推给前端）。 */
   private turnStart = new Map<string, OutputSnapshot>()
   /** 线程 → 本回合项目工作目录快照与命令时间窗（区分 AI 生成产出与用户中途拖入的原始数据）。 */
@@ -1128,7 +1130,7 @@ export class WorkspaceWorker {
     this.threadSwitchPending.clear()
     this.lastFetchFailedThreads.clear()
     this.networkHaltedTurns.clear()
-    this.sourceTurnTracking.clear(); this.deliveryRefusals.clearAll(); this.specRefusals.clearAll()
+    this.sourceTurnTracking.clear(); this.deliveryRefusals.clearAll(); this.specRefusals.clearAll(); this.lastText.clear(); this.turnDeliveries.clear()
     this.cancelAutoTitle()
     for (const command of this.verificationCommands.values()) command.changed()
     this.verificationCommands.clear()
@@ -1173,7 +1175,7 @@ export class WorkspaceWorker {
     this.threadSwitchPending.clear()
     this.lastFetchFailedThreads.clear()
     this.networkHaltedTurns.clear()
-    this.sourceTurnTracking.clear(); this.deliveryRefusals.clearAll(); this.specRefusals.clearAll()
+    this.sourceTurnTracking.clear(); this.deliveryRefusals.clearAll(); this.specRefusals.clearAll(); this.lastText.clear(); this.turnDeliveries.clear()
     this.cancelAutoTitle()
     const r = this.rpc, sr = this.startingRpc
     if (sr) this.startingRpc = undefined
@@ -1752,7 +1754,8 @@ export class WorkspaceWorker {
       const researchBriefing = !this.probe && !isLightChat
         ? buildWorkspaceResearchBriefing(this.paths, threadId)
         : null
-      const needCollab = this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev || emitConventions || convChanged || emitTypography || typoChanged || Boolean(interactiveCardBlock) || interactiveCardChanged || isLightChat || lightChatChanged || emitStata || stataGuidanceChanged || emitR || rGuidanceChanged || Boolean(researchBriefing)
+      const resumeHint = !this.probe && !isLightChat ? buildResumeArtifactHint(this.paths, { hasPriorTurns: prevConvHash !== undefined || this.modes()[threadId] !== undefined || readLedger(this.paths, threadId).length > 0 || listResults(this.paths).some((r) => r.threadId === threadId) }) : ""
+      const needCollab = this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev || emitConventions || convChanged || emitTypography || typoChanged || Boolean(interactiveCardBlock) || interactiveCardChanged || isLightChat || lightChatChanged || emitStata || stataGuidanceChanged || emitR || rGuidanceChanged || Boolean(researchBriefing) || Boolean(resumeHint)
       const baseStageGuidance = isLightChat
         ? LIGHTWEIGHT_CHAT_TURN_INSTRUCTIONS
         : !this.probe && (this.managedRunTool || this.dataChanges || this.reportTool || mode !== prev)
@@ -1764,7 +1767,7 @@ export class WorkspaceWorker {
       const stageWithBriefing = isLightChat
         ? baseStageGuidance
         : composeStageGuidanceWithBriefing(baseStageGuidance, researchBriefing)
-      const preStataGuidance = [stageWithBriefing, convBlockToEmit, typoBlockToEmit, interactiveCardBlock].filter(Boolean).join("")
+      const preStataGuidance = [stageWithBriefing, resumeHint ? `\n\n${resumeHint}` : "", convBlockToEmit, typoBlockToEmit, interactiveCardBlock].filter(Boolean).join("")
       const stageGuidance = isLightChat
         ? [baseStageGuidance, convBlockToEmit].filter(Boolean).join("\n\n") || null
         : [preStataGuidance, stataToEmit, rToEmit].filter(Boolean).join("\n\n") || null
@@ -2141,16 +2144,15 @@ export class WorkspaceWorker {
             const turnText = this.lastText.get(p.turn.id)
             if (recordIfUndelivered(this.paths, p.threadId, p.turn.id, turnText)) this.emit({ type: "delivery.missing", threadId: p.threadId, turnId: p.turn.id })
             try {
-              if (turnScanned.length > 0) {
-                const mainSum = turnScanned[0]!.summary
-                const threadNobs = listResults(this.paths)
-                  .filter((r) => r.threadId === p.threadId)
-                  .map((r) => r.summary.nobs)
-                  .filter((n): n is number => typeof n === "number")
+              const caveats = this.turnDeliveries.get(p.turn.id)?.ledger?.identificationCaveats ?? []
+              if (turnScanned.length > 0 || caveats.length > 0) {
+                const mainSum = turnScanned[0]?.summary
+                const threadNobs = listResults(this.paths).filter((r) => r.threadId === p.threadId).map((r) => r.summary.nobs).filter((n): n is number => typeof n === "number")
                 const note = reconcileDeliveryProse(
                   turnText,
-                  { nobs: mainSum.nobs, terms: readResultAllTerms(this.paths, turnScanned[0]!.path) ?? mainSum.terms },
+                  mainSum ? { nobs: mainSum.nobs, terms: readResultAllTerms(this.paths, turnScanned[0]!.path) ?? mainSum.terms } : null,
                   [...turnScanned.map((r) => r.summary.nobs).filter((n): n is number => typeof n === "number"), ...threadNobs],
+                  caveats,
                 )
                 if (note) this.emit({ type: "notice", threadId: p.threadId, level: "warning", message: note })
               }
@@ -2158,7 +2160,7 @@ export class WorkspaceWorker {
           }
           if (readWorkspaceSourceDir(this.paths)) this.emit({ type: "files.changed" })
         }
-        this.lastText.delete(p.turn.id)
+        this.lastText.delete(p.turn.id); this.turnDeliveries.delete(p.turn.id)
         const classified = p.turn.error?.message
           ? classifyNotice(p.turn.error.message, true, turnBinding)
           : wasNetworkHalted
@@ -3328,6 +3330,7 @@ except EngineError as error:
         await this.autoVerifyDelivery(p.threadId, delivery, rpc, isCurrent)
         appendOutcome(this.paths, { at: Date.now(), kind: "delivery_created", threadId: p.threadId, turnId: String(p.turnId), deliveryId: delivery.id, reproduction: delivery.reproduction.status,
           badFiles: delivery.reproduction.files.filter((f) => f.result === "mismatch" || f.result === "missing").map((f) => `${f.result}:${f.path}`), failedChecks: (delivery.ledger?.checks ?? []).filter((c) => !c.ok).map((c) => c.name), estimation: delivery.ledger?.estimation === true })
+        this.turnDeliveries.set(String(p.turnId), delivery)
         this.emit({ type: "delivery.created", delivery })
         const r = delivery.reproduction
         const requestedFiles = Array.isArray(p.arguments?.files) ? [...new Set<string>(p.arguments.files.map(String))] : []
@@ -3345,6 +3348,8 @@ except EngineError as error:
             )
           : {}
         const notes: string[] = []
+        const idCaveats = delivery.ledger?.identificationCaveats ?? []
+        if (idCaveats.some((c) => c.severity === "high")) notes.push(`识别假设警报（${idCaveats.map((c) => c.message).join("；")}）：可复现不等于因果成立，请在最终总结中如实说明识别受限，严禁下无保留因果结论。`)
         if (r.status === "mismatch" || r.status === "failed") notes.push("复现没有通过，请修正入口脚本后重新交付；不要声称已复现。")
         if (r.status === "reproduced") {
           notes.push(
@@ -3663,23 +3668,27 @@ except EngineError as error:
       finally { this.preparingSpecs.delete(request) }
       if (!isCurrent()) return respond(false, { confirmed: false, error: "主规格请求已结束。" })
     }
+    let panelKeyCheck: Awaited<ReturnType<typeof runPanelKeyPrecheck>> = null
+    if (!spec.execution) {
+      if ([...this.preparingSpecs].some((r) => r.rpcId === m.id && r.threadId === p.threadId) || [...this.pending.values()].some((r) => r.rpcId === m.id && r.interaction.threadId === p.threadId)) return
+      this.preparingSpecs.add(request)
+      try { panelKeyCheck = await runPanelKeyPrecheck({ spec, inputsDir: this.paths.inputs, reproDir: this.paths.repro, profiles: readReadyDataProfileSnapshots(this.paths), exec: (cmd, cwd, timeoutMs) => this.exec(cmd, cwd, timeoutMs, {}, rpc) }) }
+      finally { this.preparingSpecs.delete(request) }
+      if (!isTurnActive()) return respond(false, { confirmed: false, error: "主规格请求已结束。" })
+    }
+    const hasPanelDup = Boolean(panelKeyCheck && panelKeyCheck.duplicateRows > 0)
+    if (hasPanelDup) card.rows.push(formatPanelKeyAlertRow(panelKeyCheck!))
     const id = randomUUID()
     const interaction: Interaction = { id, threadId: p.threadId, turnId: p.turnId, kind: "question", questions: [{
       id: "spec", header: "确认主规格", question: "请确认这次要估计的主规格。确认后才能交付估计结果；不对的话选“需要修改”并写下要改什么。", isOther: true,
-      options: [{ label: CONFIRM_LABEL, description: "按这张卡估计和交付" }, { label: "需要修改", description: "在下面写明要改什么" }], card }] }
-    if (!this.probe && existsSync(this.paths.inputs)) {
-      try {
-        specPrefetcher.schedule(
-          this.id,
-          readdirSync(this.paths.inputs).map((n) => path.join(this.paths.inputs, n)),
-          { tableCacheDir: workspaceTableCacheDir(this.paths) },
-        )
-      } catch {}
-    }
+      options: [{ label: CONFIRM_LABEL, description: "按这张卡估计和交付" }, { label: "需要修改", description: "在下面写明要改什么" }], card }, ...(hasPanelDup ? [buildPanelKeyPolicyQuestion(panelKeyCheck!)] : [])] }
+    if (!this.probe && existsSync(this.paths.inputs)) try { specPrefetcher.schedule(this.id, readdirSync(this.paths.inputs).map((n) => path.join(this.paths.inputs, n)), { tableCacheDir: workspaceTableCacheDir(this.paths) }) } catch {}
     this.addInteraction(m, interaction, { ...(binding ? { isCurrent } : {}), finish: (answers) => {
       specPrefetcher.cancel(this.id)
       const a = (answers.spec?.[0] ?? "").trim()
+      const pkDecision = resolvePanelKeyDecision(panelKeyCheck, answers)
       if (rpc) this.observationRPC(rpc, m, "interaction", "decision", { kind: "spec", choice: a === CONFIRM_LABEL ? "approve" : a === "需要修改" ? "refuse" : "unknown" })
+      if (pkDecision.action === "pause") { const msg = [a === CONFIRM_LABEL || a === "需要修改" || !a ? "" : a, pkDecision.feedback ?? ""].filter(Boolean).join("；"); return result(true, { confirmed: false, panelKeyPolicy: "pause", userFeedback: msg, note: msg }) }
       if (a === CONFIRM_LABEL) {
         try {
           if (binding) checkPreview()
@@ -3688,10 +3697,10 @@ except EngineError as error:
           this.deliveryRefusals.clearThread(p.threadId); this.specRefusals.clearThread(p.threadId)
           if (hasExcessiveSampleLoss) this.markSampleLossAcknowledged(p.threadId, d.id)
           this.emit({ type: "decision.recorded", threadId: p.threadId, decision: d })
-          const note = binding
+          const baseNote = binding
             ? "用户已确认主规格卡。请直接将此 specId 传给 research_run 执行受管估计并调用 research_deliver 交付。"
             : "用户已确认主规格卡。若使用不熟悉的 statspai 方法，先调用 research_inspect(action=\"methods\", query=...) 获取精确签名与示例（严禁用 inspect.getsource 翻大段源码）。请编写单一可复现脚本（如 analysis.py）从 ../inputs/ 读取原始数据并按此规格完成估计，用 save_result 保存主结果 JSON 及 SampleFlow 生成 sample_flow.json；按标准流水线「脚本跑通 → research_preflight 预检 → research_deliver（必须提供 entrypoint、mainResult 与 method，由后端在干净目录逐字节重跑校验后正式交付）→ research_report 生成标准论文表图」推进（多规格敏感性扫描可调 research_spec_curve）。交付与出表完成后立即简明中文总结收尾，不再追加额外命令。要改设定须先重新提交主规格卡确认。"
-          return result(true, { confirmed: true, specId: d.id, ...(mergePreview ? { mergePreview } : {}), note })
+          return result(true, { confirmed: true, specId: d.id, ...(mergePreview ? { mergePreview } : {}), ...(pkDecision.action !== "none" ? { panelKeyPolicy: pkDecision.action } : {}), note: pkDecision.note ? `${baseNote} ${pkDecision.note}` : baseNote })
         } catch (error) { return result(false, { confirmed: false, error: redact((error as Error).message) }) }
       }
       const feedback = a === "需要修改" || !a ? "" : a

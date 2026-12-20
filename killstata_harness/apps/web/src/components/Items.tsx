@@ -920,6 +920,7 @@ export function DeliverySummaryCard({ delivery }: { delivery: Delivery }) {
   const readOnlyDemo = useStore((s) => s.readOnlyDemo)
   const running = useStore((s) => !!s.turnId)
   const followUps = !readOnlyDemo && !running ? suggestFollowUpActions(delivery) : []
+  const caveats = delivery.ledger?.identificationCaveats ?? []
   return (
     <div className="rise rounded-xl border border-line bg-card px-3.5 py-3 shadow-card">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -941,6 +942,15 @@ export function DeliverySummaryCard({ delivery }: { delivery: Delivery }) {
         </div>
       </div>
       <L3MonteCarloControl delivery={delivery} />
+      {caveats.length > 0 ? (
+        <div role="alert" className="mt-2.5 flex items-start gap-2 rounded-lg border border-warn/30 bg-warn-soft px-2.5 py-2 text-[12px] leading-relaxed text-warn">
+          <TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0" />
+          <div className="min-w-0 flex-1 space-y-0.5 break-words">
+            <p className="font-medium">可复现 ≠ 因果成立：检测到 {caveats.length} 项识别警报</p>
+            {caveats.map((c, idx) => <p key={`${c.code}-${idx}`} className="text-[11.5px]">{tidyPaths(c.message)}</p>)}
+          </div>
+        </div>
+      ) : null}
       {followUps.length ? (
         <div aria-label="后续动作" className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-2">
           <span className="text-[11px] font-medium text-mute">后续动作</span>

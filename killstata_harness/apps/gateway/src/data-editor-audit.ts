@@ -6,8 +6,10 @@ import type {
   DataEditorAuditReport,
   DataEditorAuditStatus,
   Delivery,
+  IdentificationCaveat,
 } from "../../../packages/contract/src"
 import { listDeliveries, snapshotFile } from "./delivery"
+import { caveatShortLabel, evaluateIdentificationCaveats } from "./identification-audit"
 import { checkSampleFlow } from "./ledger"
 import { reconcileDeliveryProse } from "./worker-notices"
 import type { WorkspacePaths } from "./workspaces"
@@ -130,7 +132,12 @@ function mkCheck(
   return { id, title, status, detail, ...(evidence ? { evidence } : {}) }
 }
 
-function checkNumericProvenance(w: WorkspacePaths, delivery: Delivery, main: ParsedMainResult | null): DataEditorAuditCheck {
+function checkNumericProvenance(
+  w: WorkspacePaths,
+  delivery: Delivery,
+  main: ParsedMainResult | null,
+  caveats: IdentificationCaveat[] = [],
+): DataEditorAuditCheck {
   const isEstimation = delivery.ledger?.estimation === true
   if (!main) {
     if (isEstimation) {
@@ -148,7 +155,7 @@ function checkNumericProvenance(w: WorkspacePaths, delivery: Delivery, main: Par
   }
   if (!main.hashMatched) return mkCheck("numeric_provenance", "数值溯源与哈希绑定", "fail", `主结果 ${main.path} 磁盘 SHA-256 与冻结清单不一致。`, { path: main.path, hashMatched: false })
   if (!main.allFinite) return mkCheck("numeric_provenance", "数值溯源与哈希绑定", "fail", `主结果 ${main.path} 包含非有限（NaN/Inf）或缺失系数。`, { path: main.path, allFinite: false })
-  const proseNote = reconcileDeliveryProse(delivery.summary, { nobs: main.nobs, terms: main.terms })
+  const proseNote = reconcileDeliveryProse(delivery.summary, { nobs: main.nobs, terms: main.terms }, [], caveats)
   if (proseNote) return mkCheck("numeric_provenance", "数值溯源与哈希绑定", "warn", `主结果哈希核对通过，但摘要存在口径提醒：${proseNote}`, { path: main.path, hashMatched: true, nobs: main.nobs, terms: main.terms.length })
   return mkCheck("numeric_provenance", "数值溯源与哈希绑定", "pass", `主结果 ${main.path} 冻结哈希一致，共 ${main.terms.length} 项有限系数（N=${main.nobs ?? "—"}）。`, { path: main.path, sha256: main.sha256.slice(0, 12), nobs: main.nobs, terms: main.terms.length })
 }
@@ -318,7 +325,11 @@ function checkCredibilityVerification(delivery: Delivery): DataEditorAuditCheck 
   }
 }
 
-function checkMethodDiagnostics(delivery: Delivery): DataEditorAuditCheck {
+function checkMethodDiagnostics(
+  w: WorkspacePaths,
+  delivery: Delivery,
+  caveats?: IdentificationCaveat[],
+): DataEditorAuditCheck {
   const method = delivery.ledger?.method
   const isEstimation = delivery.ledger?.estimation === true
   if (!method) {
@@ -353,6 +364,25 @@ function checkMethodDiagnostics(delivery: Delivery): DataEditorAuditCheck {
       status: "warn",
       detail: `全部 ${required.length} 项必做诊断已提交，但 ${notRecomputed.length} 项未标为重算一致。`,
       evidence: { method: method.kind, requiredCount: required.length, notRecomputed: notRecomputed.length },
+    }
+  }
+  const resolvedCaveats = caveats ?? (delivery.ledger?.identificationCaveats?.length
+    ? delivery.ledger.identificationCaveats
+    : evaluateIdentificationCaveats(w, method.diagnostics, { delivery }))
+  const highCaveats = resolvedCaveats.filter((c) => c.severity === "high")
+  if (highCaveats.length > 0) {
+    const labels = [...new Set(highCaveats.map(caveatShortLabel))].join("、")
+    return {
+      id: "method_diagnostics",
+      title: "方法学必做诊断",
+      status: "warn",
+      detail: `必做诊断齐备，但存在识别警报（${labels}）；可复现不等于因果成立。`,
+      evidence: {
+        method: method.kind,
+        implementation: method.implementation,
+        requiredCount: required.length,
+        identificationCaveatCount: resolvedCaveats.length,
+      },
     }
   }
   return {
@@ -419,12 +449,15 @@ function checkEnvironmentAndClusters(delivery: Delivery, main: ParsedMainResult 
 export function buildDataEditorAudit(w: WorkspacePaths, deliveryId: string): DataEditorAuditReport {
   const delivery = findDeliveryOrThrow(w, deliveryId)
   const main = loadDeliveryMainResult(w, delivery)
+  const caveats = delivery.ledger?.identificationCaveats?.length
+    ? delivery.ledger.identificationCaveats
+    : evaluateIdentificationCaveats(w, delivery.ledger?.method?.diagnostics ?? [], { delivery })
   const checks: DataEditorAuditCheck[] = [
-    checkNumericProvenance(w, delivery, main),
+    checkNumericProvenance(w, delivery, main, caveats),
     checkSampleFlowConservation(delivery, main),
     checkReproducibilityAst(w, delivery),
     checkCredibilityVerification(delivery),
-    checkMethodDiagnostics(delivery),
+    checkMethodDiagnostics(w, delivery, caveats),
     checkEnvironmentAndClusters(delivery, main),
   ]
   const passedCount = checks.filter((c) => c.status === "pass").length

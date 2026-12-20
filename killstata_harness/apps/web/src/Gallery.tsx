@@ -30,7 +30,7 @@ import { DynamicHarnessCard } from "./components/DynamicHarnessCard"
 import { ErrorBoundary } from "./components/ErrorBoundary"
 import { AgnesFreeGuideBanner } from "./components/FreeTrialGuide"
 import { InteractionCard } from "./components/Interaction"
-import { DecisionCard, DecisionLine, ItemView, NoticeBar, StepGroup, StoppedMark, ThinkingLine, UndeliveredNote } from "./components/Items"
+import { DecisionCard, DecisionLine, DeliverySummaryCard, ItemView, NoticeBar, StepGroup, StoppedMark, ThinkingLine, UndeliveredNote } from "./components/Items"
 import { CoefPlot, ResultCard, ResultsCompare } from "./components/Results"
 import { SpecCurvePanel } from "./components/SpecCurvePanel"
 import { WorkflowAuditCard } from "./components/WorkflowHealth"
@@ -285,6 +285,30 @@ function deliveryExample(mismatch = false): Delivery {
   }
 }
 
+function deliveryWithCaveatExample(): Delivery {
+  const base = deliveryExample(false)
+  return {
+    ...base,
+    id: "del-caveat",
+    title: "事件研究回归（含识别假设警报示例）",
+    ledger: {
+      ...base.ledger!,
+      identificationCaveats: [
+        {
+          code: "pretrend_rejected",
+          severity: "high",
+          diagnostic: "pretrend",
+          file: "pretrend.json",
+          metric: "pretrend_wald.p_value",
+          value: 0.004,
+          threshold: "p < 0.05",
+          message: "平行趋势联合检验未通过（pretrend_wald.p_value = 0.004 < 0.05），政策前已存在显著趋势差异",
+        },
+      ],
+    },
+  }
+}
+
 const specQuestion: Interaction = {
   id: id(),
   threadId: "g",
@@ -508,7 +532,8 @@ export default function Gallery() {
         <DataDictionary workspaceId="gallery" inputName="合成面板.csv" active={false} initialResponse={dictionaryExample()} defaultOpen />
       </Block>
 
-      <Block title="交付卡片" note="已复现含异常告警 / 复现不一致与路径脱敏；静态零请求">
+      <Block title="交付卡片" note="已复现含异常告警 / 识别假设警报 / 复现不一致与路径脱敏；静态零请求">
+        <DeliverySummaryCard delivery={deliveryWithCaveatExample()} />
         <DeliveryPanelCard ws="gallery" d={deliveryExample(false)} staticView />
         <DeliveryPanelCard ws="gallery" d={deliveryExample(true)} staticView />
       </Block>

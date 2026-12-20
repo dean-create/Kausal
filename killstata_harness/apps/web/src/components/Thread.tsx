@@ -138,7 +138,7 @@ function Empty() {
         </div>
         {noFallbackNeedsKey ? (
           <div role="status" className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl border border-line bg-sunk/60 px-3.5 py-2 text-xs text-soft">
-            <span>{sampleNeedsKey ? tr(lang, "示例数据已载入 · 尚未配置模型密钥", "Sample data loaded · Model key not configured") : tr(lang, "尚未配置模型密钥", "Model key not configured")}</span>
+            <span>{sampleNeedsKey ? tr(lang, "示例数据已载入，可先离线查看体检 · 配置密钥后即可运行估计", "Sample loaded for local profiling · Add a key to run models") : tr(lang, "尚未配置模型密钥 · 可先拖入数据离线体检与排查重复键", "No model key yet · Drop data for free local profiling")}</span>
             <button type="button" onClick={() => setFreeGuideOpen(true)} className="inline-flex items-center gap-1 font-medium text-accent underline-offset-2 hover:underline">
               <KeyRound size={12} aria-hidden /><span>{tr(lang, "免费试用", "Free trial")}</span>
             </button>

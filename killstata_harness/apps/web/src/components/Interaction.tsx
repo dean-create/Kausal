@@ -113,8 +113,8 @@ function SpecCardView({ card, onApplyDagAdjustment }: { card: { title: string; r
   const fe = formatCardValue(byLabel.get("固定效应") ?? "（无）")
   const estimand = (byLabel.get("目标估计量") ?? "").trim()
   const coreRows = card.rows.filter((r) => CORE_SPEC_LABELS.has(r.label))
-  const lossAlertRow = card.rows.find((r) => r.label === "⚠️ 高样本流失预警")
-  const auditRows = card.rows.filter((r) => !CORE_SPEC_LABELS.has(r.label) && r.label !== "⚠️ 高样本流失预警")
+  const alertRows = card.rows.filter((r) => r.label.startsWith("⚠️ "))
+  const auditRows = card.rows.filter((r) => !CORE_SPEC_LABELS.has(r.label) && !r.label.startsWith("⚠️ "))
   const mergeRow = auditRows.find((r) => /^处理 \d+ · merge/.test(r.label))
   const formula = dep && exp ? `${dep} ~ ${exp}${ctrl !== "（无）" ? ` + ${ctrl}` : ""}${fe !== "（无）" ? ` | FE: ${fe}` : ""}` : ""
 
@@ -138,15 +138,15 @@ function SpecCardView({ card, onApplyDagAdjustment }: { card: { title: string; r
         </div>
       ) : null}
 
-      {lossAlertRow ? (
-        <div role="note" className="flex items-start gap-2 border-b border-warn/35 bg-warn-soft/80 px-3.5 py-2 text-xs leading-relaxed text-warn">
+      {alertRows.map((alertRow, idx) => (
+        <div key={`${alertRow.label}-${idx}`} role="note" className="flex items-start gap-2 border-b border-warn/35 bg-warn-soft/80 px-3.5 py-2 text-xs leading-relaxed text-warn">
           <AlertTriangle size={14} aria-hidden className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
-            <span className="font-semibold">{lossAlertRow.label.replace(/^⚠️\s*/, "")}：</span>
-            <span>{tidyPaths(lossAlertRow.value)}</span>
+            <span className="font-semibold">{alertRow.label.replace(/^⚠️\s*/, "")}：</span>
+            <span>{tidyPaths(alertRow.value)}</span>
           </div>
         </div>
-      ) : null}
+      ))}
 
       {validators.length > 0 ? (
         <div role="note" className="flex flex-wrap items-start gap-1.5 border-b border-warn/30 bg-warn-soft/45 px-3.5 py-2 text-[11.5px] text-warn">

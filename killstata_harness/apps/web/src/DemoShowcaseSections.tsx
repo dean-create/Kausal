@@ -1,5 +1,5 @@
 // 公开演示页的结果复现面板与下方说明分段；严禁硬编码版本号，下载入口统一走 releases/latest。
-import { ArrowUpRight, Check, Copy, Download } from "lucide-react"
+import { ArrowUpRight, Check, Copy, Download, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import type { Interaction } from "../../../packages/contract/src"
 import { InteractionCard } from "./components/Interaction"
@@ -8,6 +8,7 @@ import { ResultsCompare } from "./components/Results"
 import type { DemoManifest, DemoRecording } from "./demo-format"
 import { demoFileURL } from "./demo-loader"
 import {
+  DEMO_COUNTEREXAMPLE,
   DEMO_REPRO_FILES,
   formatDemoBytes,
   KAUSAL_MAC_DMG_URL,
@@ -72,6 +73,97 @@ const EVIDENCE_STEPS: ReadonlyArray<{ step: string; title: string; detail: strin
     detail: "结合跨库独立复算、行顺序打乱不变性与合成真值冒烟完成核验，导出离线复现包与伴随 Stata .do 参考脚本。",
   },
 ]
+
+export type DemoCaseMode = "pass" | "counterexample"
+
+export function DemoCaseToggle({ value, onChange }: { value: DemoCaseMode; onChange: (next: DemoCaseMode) => void }) {
+  const baseBtn = "flex-1 whitespace-nowrap rounded-md px-2.5 py-1 text-[11.5px] transition-colors sm:flex-none"
+  return (
+    <div role="group" aria-label="演示案例切换" className="flex flex-wrap gap-1 rounded-lg border border-line bg-card p-0.5">
+      <button type="button" aria-pressed={value === "pass"} onClick={() => onChange("pass")}
+        className={`${baseBtn} ${value === "pass" ? "bg-sunk font-semibold text-ink" : "text-soft hover:text-ink"}`}>
+        通过案例：双向固定效应
+      </button>
+      <button type="button" aria-pressed={value === "counterexample"} onClick={() => onChange("counterexample")}
+        className={`${baseBtn} ${value === "counterexample" ? "bg-warn-soft font-semibold text-warn" : "text-soft hover:text-ink"}`}>
+        警报反例：平行趋势未通过
+      </button>
+    </div>
+  )
+}
+
+export function DemoCounterexamplePanel() {
+  const { points, pretrendWaldF, pretrendWaldP, verdicts, originalClaim, guardNotice } = DEMO_COUNTEREXAMPLE
+  const left = 46, right = 442, top = 20, bottom = 152, yMin = -0.20, yMax = 0.25
+  const xAt = (idx: number) => left + (idx / Math.max(1, points.length - 1)) * (right - left)
+  const yAt = (val: number) => bottom - ((val - yMin) / (yMax - yMin)) * (bottom - top)
+  const cutoffX = (xAt(3) + xAt(4)) / 2
+  const linePath = points.map((pt, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(pt.estimate).toFixed(1)}`).join(" ")
+
+  return (
+    <div className="space-y-3.5 text-xs text-soft">
+      <div role="alert" className="flex items-start gap-2 rounded-xl border border-warn/35 bg-warn-soft px-3 py-2.5 text-warn">
+        <TriangleAlert size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+        <div className="min-w-0 flex-1 space-y-0.5 break-words">
+          <p className="text-[12.5px] font-semibold">可复现 ≠ 因果成立：平行趋势检验未通过</p>
+          <p className="num text-[11.5px]">事前联合 Wald 检验 F = {pretrendWaldF.toFixed(2)}，p = {pretrendWaldP.toFixed(3)} &lt; 0.05</p>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-line bg-card p-3">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[12px] font-semibold text-ink">事件研究动态系数（95% 置信区间）</span>
+          <span className="num font-mono text-[11px] text-warn">Wald p = {pretrendWaldP.toFixed(3)}</span>
+        </div>
+        <svg viewBox="0 0 460 182" role="img" aria-label="事件研究平行趋势未通过反例系数图" className="h-auto w-full">
+          <rect x={left - 10} y={top} width={xAt(2) - left + 22} height={bottom - top} rx={6} fill="var(--color-warn-soft)" stroke="var(--color-warn)" strokeOpacity="0.35" strokeDasharray="3 3" />
+          <text x={left - 2} y={top + 13} fill="var(--color-warn)" fontSize="10" fontWeight="600">事前趋势显著偏离</text>
+          {[-0.15, 0, 0.15].map((tick) => (
+            <g key={tick}>
+              <line x1={left} x2={right} y1={yAt(tick)} y2={yAt(tick)} stroke={tick === 0 ? "var(--color-line-strong)" : "var(--color-line)"} strokeDasharray={tick === 0 ? "4 3" : undefined} strokeWidth={tick === 0 ? 1.2 : 0.8} />
+              <text x={left - 7} y={yAt(tick) + 3.5} textAnchor="end" fill="var(--color-mute)" fontSize="10">{tick === 0 ? "0.00" : tick > 0 ? `+${tick.toFixed(2)}` : tick.toFixed(2)}</text>
+            </g>
+          ))}
+          <line x1={cutoffX} x2={cutoffX} y1={top} y2={bottom} stroke="var(--color-mute)" strokeDasharray="3 3" strokeWidth="1" />
+          <path d={linePath} fill="none" stroke="var(--color-line-strong)" strokeWidth="1.25" />
+          {points.map((pt, idx) => {
+            const cx = xAt(idx), cy = yAt(pt.estimate), isPre = (pt.period ?? 0) <= -2
+            const color = isPre ? "var(--color-warn)" : "var(--color-accent)"
+            const ciLo = yAt(pt.estimate - 1.96 * pt.se), ciHi = yAt(pt.estimate + 1.96 * pt.se)
+            return (
+              <g key={pt.label}>
+                {!pt.isRef && pt.se > 0 ? (
+                  <>
+                    <line x1={cx} x2={cx} y1={ciHi} y2={ciLo} stroke={color} strokeWidth="1.5" />
+                    <line x1={cx - 3.5} x2={cx + 3.5} y1={ciHi} y2={ciHi} stroke={color} strokeWidth="1.3" />
+                    <line x1={cx - 3.5} x2={cx + 3.5} y1={ciLo} y2={ciLo} stroke={color} strokeWidth="1.3" />
+                  </>
+                ) : null}
+                <circle cx={cx} cy={cy} r={pt.isRef ? 3.5 : 3.8} fill={pt.isRef ? "var(--color-card)" : color} stroke={pt.isRef ? "var(--color-mute)" : "var(--color-card)"} strokeWidth={pt.isRef ? 1.6 : 1.1} />
+                <text x={cx} y={bottom + 18} textAnchor="middle" fill={isPre ? "var(--color-warn)" : "var(--color-mute)"} fontSize="10">{pt.label}</text>
+              </g>
+            )
+          })}
+          <text x={cutoffX + 5} y={top + 13} fill="var(--color-mute)" fontSize="9.5">政策时点</text>
+        </svg>
+      </div>
+
+      <div className="divide-y divide-line rounded-xl border border-line bg-card">
+        {verdicts.map((item) => (
+          <div key={item.text} className="flex items-start gap-2 px-3 py-2 text-[12px]">
+            <span className={`mt-0.5 shrink-0 font-semibold ${item.kind === "ok" ? "text-ok" : "text-warn"}`} aria-hidden="true">{item.kind === "ok" ? "✓" : "⚠"}</span>
+            <span className="min-w-0 flex-1 break-words text-ink">{item.text}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-1 rounded-xl border border-line bg-card px-3 py-2.5 text-[11.5px] leading-relaxed">
+        <p className="text-mute line-through">{originalClaim}</p>
+        <p className="text-ink">{guardNotice}</p>
+      </div>
+    </div>
+  )
+}
 
 export function DemoReproPanel({
   manifest,

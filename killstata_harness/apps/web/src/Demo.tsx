@@ -17,7 +17,7 @@ import {
   KAUSAL_REPO_URL,
   sanitizeDemoEvent,
 } from "./demo-showcase-data"
-import { DemoReproPanel, DemoShowcaseSections } from "./DemoShowcaseSections"
+import { DemoCaseToggle, DemoCounterexamplePanel, DemoReproPanel, DemoShowcaseSections, type DemoCaseMode } from "./DemoShowcaseSections"
 import { beginDemo, closePanel, emitDemoEvent, resetDemo, useStore } from "./store"
 import { enterApp } from "./Welcome"
 
@@ -70,6 +70,7 @@ export default function Demo() {
   const [playing, setPlaying] = useState(false)
   const [elapsedMs, setElapsedMs] = useState(0)
   const [activeTab, setActiveTab] = useState<DemoTab>("results")
+  const [demoCase, setDemoCase] = useState<DemoCaseMode>("pass")
   const [resultsCollapsed, setResultsCollapsed] = useState(false)
   const [downloadingPkg, setDownloadingPkg] = useState(false)
   const [downloadErr, setDownloadErr] = useState("")
@@ -120,6 +121,7 @@ export default function Demo() {
   useEffect(() => {
     if (opened) {
       setActiveTab("results")
+      setDemoCase("pass")
       setResultsCollapsed(false)
     }
   }, [opened])
@@ -443,20 +445,27 @@ export default function Demo() {
 
                   <div className="thin-scroll min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-4">
                     {activeTab === "results" ? (
-                      <DemoReproPanel
-                        manifest={loaded.manifest}
-                        recording={loaded.recording}
-                        confirmations={confirmations}
-                        hasResults={results.length > 0}
-                        showResults={showResults}
-                        onToggleResults={() => {
-                          setResultsCollapsed(showResults)
-                          closePanel()
-                        }}
-                        onJumpToEnd={() => seekTo(totalMs, false)}
-                        downloadingPkg={downloadingPkg}
-                        onDownloadPackage={() => void downloadPackage()}
-                      />
+                      <div className="space-y-3">
+                        <DemoCaseToggle value={demoCase} onChange={setDemoCase} />
+                        {demoCase === "counterexample" ? (
+                          <DemoCounterexamplePanel />
+                        ) : (
+                          <DemoReproPanel
+                            manifest={loaded.manifest}
+                            recording={loaded.recording}
+                            confirmations={confirmations}
+                            hasResults={results.length > 0}
+                            showResults={showResults}
+                            onToggleResults={() => {
+                              setResultsCollapsed(showResults)
+                              closePanel()
+                            }}
+                            onJumpToEnd={() => seekTo(totalMs, false)}
+                            downloadingPkg={downloadingPkg}
+                            onDownloadPackage={() => void downloadPackage()}
+                          />
+                        )}
+                      </div>
                     ) : null}
 
                     {activeTab === "plot" ? (
