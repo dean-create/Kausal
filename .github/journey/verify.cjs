@@ -10,6 +10,7 @@ async function run(){
  step('launch visible Edge')
  const edge=path.join(process.env['ProgramFiles(x86)'],'Microsoft/Edge/Application/msedge.exe')
  const profile=path.join(dir,'EdgeProfile')
+ cp.execFileSync('reg.exe',['add','HKLM\\Software\\Policies\\Microsoft\\Edge','/v','UserDataDir','/t','REG_SZ','/d',profile,'/f'],{stdio:'ignore'})
  ctx=await chromium.launchPersistentContext(profile,{executablePath:edge,headless:false,acceptDownloads:true,locale:'zh-CN',viewport:{width:1440,height:900}})
  page=ctx.pages()[0]||await ctx.newPage()
  page.setDefaultTimeout(15000)
@@ -41,7 +42,7 @@ async function run(){
  step('default browser authenticated landing')
  console.log('DIAG default-tab',!!appPage())
  if(!appPage()){
-   const titles=cp.execFileSync('powershell.exe',['-NoProfile','-Command',"(Get-Process msedge -ErrorAction SilentlyContinue).MainWindowTitle"],{encoding:'utf8'})
+   await sleep(3000);const titles=cp.execFileSync('powershell.exe',['-NoProfile','-Command',"(Get-Process msedge -ErrorAction SilentlyContinue).MainWindowTitle"],{encoding:'utf8'})
    console.log('DIAG default-edge-title',titles.includes('Kausal'))
  }
  page=await until(appPage,25000);page.setDefaultTimeout(15000)
@@ -53,13 +54,14 @@ async function run(){
  await btn('使用自己的模型开始').click()
  step('new user settings')
  await btn('模型设置').click()
- await btn('模型').click()
+ await page.locator('nav[aria-label="设置分类"]').getByText('模型',{exact:true}).click()
+ if(!await btn('配置 Agnes AI').isVisible())await page.getByText('更多模型提供商',{exact:true}).first().click()
  await btn('配置 Agnes AI').click()
  step('read encrypted fixture')
  const secret=JSON.parse(fs.readFileSync('transport.json','utf8'))
  fs.unlinkSync('transport.json')
- const res=await fetch(secret.url)
- if(!res.ok)throw Error('transport')
+ const res=await fetch(secret.url,{signal:AbortSignal.timeout(30000)})
+ if(!res.ok){console.log('STATUS transport',res.status);throw Error('transport')}
  const buf=Buffer.from(await res.text(),'base64')
  const decipher=crypto.createDecipheriv('aes-256-gcm',Buffer.from(secret.key,'hex'),buf.subarray(0,12))
  decipher.setAuthTag(buf.subarray(12,28))
@@ -87,6 +89,7 @@ async function run(){
  await page.getByLabel('研究问题',{exact:true}).first().fill(payload.prompt)
  await btn('发送').click()
  step('wait for specification')
+ let failures=0
  let approved=false
  await until(async()=>{
    const choice=page.locator('label').filter({hasText:'确认，按此规格执行'}).first()
@@ -96,13 +99,14 @@ async function run(){
      await choice.click();await btn('提交回答').click();approved=true;step('specification confirmed')
    }
    const text=await page.locator('body').innerText()
+   if(/重试|网络连接失败|余额不足|限流/.test(text)&&++failures>15)throw Error('turn')
    return approved&&/查看结果|已复现|下载复现包/.test(text)
  },360000)
  step('inspect delivery')
  const view=btn('查看结果');if(await view.isVisible())await view.click()
  const tab=page.getByText('产物',{exact:true}).first()
  if(await tab.isVisible())await tab.click()
- const pack=page.getByText('下载复现包',{exact:true}).first()
+ const pack=page.getByText(/下载复现包|完整研究复现包/).first()
  await pack.waitFor({timeout:60000})
  const [result]=await Promise.all([page.waitForEvent('download',{timeout:60000}),pack.click()])
  await result.saveAs(path.join(dir,'result.zip'))
