@@ -1,0 +1,42 @@
+name: Windows installed user journey
+on:
+  push:
+    branches: [codex/kausal-v0218-journey]
+permissions:
+  contents: read
+jobs:
+  journey:
+    runs-on: windows-latest
+    timeout-minutes: 16
+    environment: kausal-v0218-journey
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/journey
+      - name: Prepare Edge driver
+        shell: pwsh
+        run: |
+          Set-Location .github/journey
+          npm install --no-audit --no-fund --ignore-scripts playwright-core@1.56.1
+      - name: Installed Windows journey
+        shell: pwsh
+        env:
+          MATERIAL: ${{ secrets.JOURNEY_MATERIAL }}
+        run: |
+          Set-Location .github/journey
+          [IO.File]::WriteAllText((Join-Path $pwd 'transport.json'), $env:MATERIAL)
+          Remove-Item Env:MATERIAL
+          node verify.cjs
+      - name: Clear temporary user profile and inputs
+        if: always()
+        shell: pwsh
+        run: |
+          Get-Process -Name Kausal,msedge,bun,codex,uv,python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          foreach ($path in @("$env:USERPROFILE\.kausal","$env:LOCALAPPDATA\Kausal","$env:LOCALAPPDATA\Kausal-state","$env:LOCALAPPDATA\Microsoft\Edge\User Data","$pwd\.github\journey")) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue }
+          }
+          if ((Test-Path "$env:USERPROFILE\.kausal\credentials.json") -or (Test-Path ".github\journey\study.xlsx")) { throw "Cleanup incomplete" }
+          exit 0
