@@ -13,6 +13,8 @@ const harnessRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const PYTHON_VERSION = "3.12.13"
 export const PYTHON_BUILD_TAG = "20260623"
 const PYTHON_ARCHIVE_NAME = "python-3.12-win32-x64.zip"
+// Windows 目标解析漏掉 StatsPAI 的 AMD64 标记，显式选取其 Rust extra。
+const WINDOWS_WHEEL_EXTRA = "statspai[rust]"
 const UV_ZIP_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-pc-windows-msvc.zip`
 const BUN_ZIP_URL = (version: string) => `https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-windows-x64-baseline.zip`
 
@@ -423,9 +425,9 @@ function ensureWheelhouse(root: string, stagingDir: string, offlineOnly: boolean
   const reqSha = sha256File(path.join(root, "engine/requirements.lock"))
   if (existsSync(metaPath) && existsSync(lockPath)) {
     try {
-      const meta = JSON.parse(readFileSync(metaPath, "utf8")) as { requirementsSha256?: string; lockCount?: number }
+      const meta = JSON.parse(readFileSync(metaPath, "utf8")) as { requirementsSha256?: string; lockCount?: number; extra?: string }
       const wheels = readdirSync(wheelhouseDir).filter((n) => n.toLowerCase().endsWith(".whl"))
-      if (meta.requirementsSha256 === reqSha && meta.lockCount && wheels.length === meta.lockCount) {
+      if (meta.requirementsSha256 === reqSha && meta.extra === WINDOWS_WHEEL_EXTRA && meta.lockCount && wheels.length === meta.lockCount) {
         for (const w of wheels) assertZipFileMagic(path.join(wheelhouseDir, w))
         return { wheelhouseDir, wheelhouseLockPath: lockPath, wheelCount: wheels.length }
       }
@@ -448,12 +450,15 @@ function ensureWheelhouse(root: string, stagingDir: string, offlineOnly: boolean
       "x86_64-pc-windows-msvc",
       "--python-version",
       "3.12",
+      "--only-binary=:all:",
       "-o",
       tmpLock,
       path.join(root, "engine/requirements.lock"),
-    ], { stdio: "inherit", timeout: 120000 })
+      "-",
+    ], { input: `${WINDOWS_WHEEL_EXTRA}\n`, stdio: ["pipe", "inherit", "inherit"], timeout: 120000 })
     const lockEntries = readFileSync(tmpLock, "utf8").split(/\r?\n/).filter((l) => /^[A-Za-z0-9._-]+==/.test(l))
     if (lockEntries.length === 0) throw new Error("win-requirements.lock 为空")
+    if (!lockEntries.some((entry) => /^statspai-hdfe==/i.test(entry))) throw new Error("Windows 离线依赖锁缺少 statspai-hdfe")
     const tmpWheels = path.join(tmpDir, "wheels")
     mkdirSync(tmpWheels, { recursive: true })
     const indices = resolveMirrorUrls().pypiIndices
@@ -501,7 +506,7 @@ function ensureWheelhouse(root: string, stagingDir: string, offlineOnly: boolean
     mkdirSync(wheelhouseDir, { recursive: true })
     for (const w of wheels) renameSync(path.join(tmpWheels, w), path.join(wheelhouseDir, w))
     renameSync(tmpLock, lockPath)
-    writeFileSync(metaPath, JSON.stringify({ requirementsSha256: reqSha, lockCount: wheels.length, createdAt: new Date().toISOString() }, null, 2) + "\n")
+    writeFileSync(metaPath, JSON.stringify({ requirementsSha256: reqSha, extra: WINDOWS_WHEEL_EXTRA, lockCount: wheels.length, createdAt: new Date().toISOString() }, null, 2) + "\n")
     return { wheelhouseDir, wheelhouseLockPath: lockPath, wheelCount: wheels.length }
   } finally {
     rmSync(tmpDir, { recursive: true, force: true })

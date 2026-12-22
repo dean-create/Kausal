@@ -320,6 +320,7 @@ jobs:
               throw "Clean Windows startup did not reach the authenticated Gateway"
             }
             if ($output -match '[?&]token=') { throw "Windows launcher exposed a startup token" }
+            Write-Host "Clean Windows first startup passed (offline wheelhouse, authenticated Gateway)"
           } finally {
             if ($launcher -and -not $launcher.HasExited) { taskkill /PID $launcher.Id /T /F | Out-Null }
             $env:LOCALAPPDATA = $oldLocalAppData
