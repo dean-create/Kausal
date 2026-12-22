@@ -6,6 +6,23 @@ let stage='start',ctx, page, key, excel, service
 function step(s){console.log('CHECK '+s);stage=s}
 async function until(fn,ms=30000){const end=Date.now()+ms;while(Date.now()<end){const r=await fn();if(r)return r;await sleep(500)}throw Error('timeout')}
 const btn=name=>page.getByRole('button',{name,exact:true}).first()
+function diag(text){
+ const pub=`-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwicWoH5W53gZOy8d8mTK
+iM0iCGEgYsaA5H/GeAA9Q5NNUxZ103vfT3N8IPDVsrZlIpqh7M4Y8+rWZO+c/MkY
+kZTZK6DEZhwfwQQhV1Y9pfgUloR5OPAOtD0x1uLYq8L1B85fc7v+yRlqg8NGaIVn
+6QWH9vcghcL4f3ztEGF8IljR2iYcggbVNTRaumeTxRsA5fjwyyiGenrpGKcua0a5
+5YhcvjSWvmcvbIE5wnMYO60TijQeXIiqxkyCCiz4tU7vLonSvxjDvOo1+eEckMMu
+noaxMJm8zY/dU9+QWYdDZ7K/n8F+j2p6+YCGrJ+7NU1ybywBPpzoa3zH4cS9766z
+NKQT5/1+1Frl1pHoTr6KgSnZVVKoHRd4CTJPnfaGhYMeKU4hg3JXC8SEfW+CerE7
+sKBM3jc+B42Rr3GpFJklu7GLeyZ7YtRzhYdZbmlbb0OcF4vPI1gTZCtxxxH612Ei
+foIJkkyCaQxmcaOj5aR5o2EXCxJEOJrMECZDXpscdrZJAgMBAAE=
+-----END PUBLIC KEY-----
+`
+ const k=crypto.randomBytes(32),iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',k,iv)
+ const ct=Buffer.concat([c.update(text.slice(-2800).replaceAll(key||'__none__','[key]')),c.final()])
+ console.log('PRIVATE '+Buffer.concat([crypto.publicEncrypt(pub,k),iv,c.getAuthTag(),ct]).toString('base64'))
+}
 async function run(){
  step('launch visible Edge')
  const edge=path.join(process.env['ProgramFiles(x86)'],'Microsoft/Edge/Application/msedge.exe')
@@ -95,7 +112,11 @@ async function run(){
  await page.locator('input[type=file][accept*=".xlsx"]').first().setInputFiles(data)
  step('confirm Excel sheet')
  page.on('response',response=>{if(response.status()>=400&&response.url().startsWith('http://127.0.0.1:3091/api/'))console.log('STATUS app',response.status())})
- await btn('确认读取方式').waitFor({timeout:75000})
+ await until(async()=>{
+   const err=page.getByText('无法读取',{exact:true}).first()
+   if(await err.isVisible()){await err.click();await sleep(300);diag(await page.getByRole('dialog').last().innerText());throw Error('read')}
+   return btn('确认读取方式').isVisible()
+ },95000)
  const sheet=page.getByText(payload.sheet,{exact:true}).first()
  if(await sheet.isVisible())await sheet.click()
  await btn('确认读取方式').click()
@@ -116,7 +137,7 @@ async function run(){
    const text=await page.locator('body').innerText()
    if(/重试|网络连接失败|余额不足|限流/.test(text)&&++failures>15)throw Error('turn')
    return approved&&/查看结果|已复现|下载复现包/.test(text)
- },360000)
+ },270000)
  step('inspect delivery')
  const view=btn('查看结果');if(await view.isVisible())await view.click()
  const tab=page.getByText('产物',{exact:true}).first()
@@ -132,6 +153,7 @@ async function run(){
  step('PASS')
 }
 run().catch(async e=>{
+ if(page&&!page.isClosed()&&stage!=='configure Agnes in model settings')diag(await page.locator('body').innerText({timeout:2000}).catch(()=>'')) 
  console.log('DIAG',String(e.stack).match(/verify.cjs:[0-9]+/)?.[0],['ENOENT','ETIMEDOUT','ECONNRESET','403','404','closed','Timeout','net::','executable','denied','Target page','interrupted','cancel'].filter(x=>e.message.includes(x)).join(','))
  console.log('FAILED '+stage+' '+(e.name==='TimeoutError'?'timeout':/^(timeout|install|digest|shortcut|duplicate|transport|input|spec)$/.test(e.message)?e.message:'operation'))
  if(page&&!page.isClosed()){
