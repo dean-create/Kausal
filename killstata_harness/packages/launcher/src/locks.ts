@@ -3,8 +3,10 @@ import { closeSync, existsSync, ftruncateSync, lstatSync, openSync, readFileSync
 import path from "node:path"
 import { safeTarget } from "./install"
 import { processGroupRunning } from "./process-group"
+import { isReopenAddress, type ReopenAddress } from "./reopen"
 
 export const STARTING_LOCK_STALE_MS = 30_000
+export class LauncherBusy extends Error {}
 
 export type RecoverOptions = {
   startingLockStaleMs?: number
@@ -27,7 +29,7 @@ function ownedRoot(root: string) {
 function acquire(file: string, schema: string) {
   let fd: number
   try { fd = openSync(file, "wx", 0o600) }
-  catch (e) { if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new Error("Kausal is already running or preparation was interrupted; return to the existing window or run repair after it exits"); throw e }
+  catch (e) { if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new LauncherBusy("Kausal is already running or preparation was interrupted; return to the existing window or run repair after it exits"); throw e }
   let contents = Buffer.from(JSON.stringify({ schema, version: 1, pid: process.pid, state: "idle" }) + "\n")
   try { writeFileSync(fd, contents) } catch (error) { closeSync(fd); unlinkSync(file); throw error }
   let released = false
@@ -44,13 +46,27 @@ function acquire(file: string, schema: string) {
     closeSync(fd)
     if (shouldUnlink) unlinkSync(file)
   }
-  const setProcess = (group: number | null) => {
-    if (released || (group !== null && (!Number.isSafeInteger(group) || (group !== 0 && group <= 1)))) throw new Error("Invalid launcher process group")
+  const update = (changes: Record<string, unknown>) => {
+    if (released) throw new Error("Launcher lock released")
     if (!read(file).equals(contents)) throw new Error("Launcher lock changed; refusing to overwrite")
-    const next = Buffer.from(JSON.stringify({ schema, version: 1, pid: process.pid, state: group === 0 ? "starting" : group === null ? "idle" : "running", ...(group ? { processGroup: group } : {}) }) + "\n")
+    const next = Buffer.from(JSON.stringify({ ...JSON.parse(contents.toString()), ...changes }) + "\n")
     ftruncateSync(fd, 0); writeSync(fd, next, 0, next.length, 0); contents = next
   }
-  return { release, setProcess }
+  const setProcess = (group: number | null) => {
+    if (group !== null && (!Number.isSafeInteger(group) || (group !== 0 && group <= 1))) throw new Error("Invalid launcher process group")
+    update({ state: group === 0 ? "starting" : group === null ? "idle" : "running", processGroup: group || undefined, reopen: undefined })
+  }
+  return { release, setProcess, setReopen: (reopen: ReopenAddress) => update({ reopen }) }
+}
+
+export function readLauncherOwner(root: string): { alive: boolean; reopen?: ReopenAddress } {
+  const owner = JSON.parse(read(path.join(ownedRoot(root), ".run.lock")).toString())
+  if (owner.schema !== "killstata_launcher_lock" || owner.version !== 1 || !Number.isSafeInteger(owner.pid) || owner.pid <= 1 || !["idle", "starting", "running"].includes(owner.state)) {
+    throw new Error("Invalid launcher lock owner")
+  }
+  try { process.kill(owner.pid, 0) }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ESRCH") return { alive: false }; throw error }
+  return { alive: true, ...(isReopenAddress(owner.reopen) ? { reopen: owner.reopen } : {}) }
 }
 export function acquireLauncherLock(installRoot: string) {
   const root = ownedRoot(installRoot)

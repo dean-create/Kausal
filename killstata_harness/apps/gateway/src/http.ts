@@ -74,7 +74,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
   const selectedModel = () => experiment?.upstream.model ?? model.id
   const selectedProvider = () => experiment ? experiment.providerId === undefined ? "deepseek" : experiment.providerId : model.provider
   const selectedKey = () => experiment ? experiment.upstream.apiKey : model.apiKey()
-  const launchToken = randomBytes(24).toString("base64url")
+  let launchToken = randomBytes(24).toString("base64url")
   let launchTokenUsed = false
   const session = randomBytes(32).toString("base64url")
   const adapterToken = randomBytes(24).toString("base64url")
@@ -457,6 +457,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
       }
       if (url.pathname === "/" && url.searchParams.has("token")) {
         if (authed(req) && (req.method === "GET" || req.method === "HEAD")) {
+          if (same(url.searchParams.get("token")!, launchToken)) launchTokenUsed = true
           return new Response(null, { status: 302, headers: { location: "/", "cache-control": "no-store" } })
         }
         if (launchTokenUsed || !same(url.searchParams.get("token")!, launchToken)) {
@@ -496,6 +497,13 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
     dropEventStreams(opts: { resync?: boolean } = {}) { if (opts.resync) for (const w of workers.values()) w.forceResync(); for (const d of [...streams]) d() },
     closeMethodChecks,
     workers, server, launchUrl: `http://127.0.0.1:${server.port}/?token=${launchToken}`, session, adapter,
+    renewLaunchUrl() {
+      if (launchTokenUsed) {
+        launchToken = randomBytes(24).toString("base64url")
+        launchTokenUsed = false
+      }
+      return `http://127.0.0.1:${server.port}/?token=${launchToken}`
+    },
     stop() { clearInterval(idleReaper); closeSharedReadonlyPythonPool(); inGatewayDataDir(dataRoot, () => { void closeMethodChecks().catch(() => console.error("本地方法检查清理未确认。")); for (const w of workers.values()) w.stop(); server.stop(true); adapter.stop(true) }) },
     async stopAndWait() {
       clearInterval(idleReaper)

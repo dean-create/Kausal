@@ -1,5 +1,6 @@
 // 已准备发行物的进程入口；POSIX经专用FD就绪、Windows经原子临时文件就绪，退出等待自有进程组/进程树结算。
-import { spawn } from "node:child_process"
+import { spawn, type ChildProcess } from "node:child_process"
+import { randomUUID } from "node:crypto"
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -20,7 +21,7 @@ export type StartOptions = {
   onProcess?: (group: number | null) => void
   readyMode?: "fd" | "file"
 }
-export type StartedRelease = { origin: string; launchUrl: string; pid: number; exited: Promise<ProcessExit>; stop(): Promise<void> }
+export type StartedRelease = { origin: string; launchUrl: string; pid: number; exited: Promise<ProcessExit>; stop(): Promise<void>; renewLaunchUrl?(): Promise<string> }
 const MAX_READY_BYTES = 64 * 1024, READY_TIMEOUT_MS = 15000
 const TRANSIENT_READY_FILE_CODES = new Set(["EBUSY", "EACCES", "EPERM", "ENOENT"])
 
@@ -54,6 +55,31 @@ function readyMessage(bytes: Buffer, pid: number, port: number) {
     || !token || !/^[A-Za-z0-9_-]+$/.test(token) || launch.search !== `?token=${token}`
     || value.launchUrl !== `${value.origin}/?token=${token}`) throw new Error("Invalid Gateway ready URL")
   return { origin: value.origin as string, launchUrl: value.launchUrl as string }
+}
+
+function renewLaunchUrl(child: ChildProcess, origin: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const request = `kausal-open:${randomUUID()}`
+    const finish = (url?: string) => {
+      clearTimeout(timer)
+      child.off("message", onMessage)
+      child.off("disconnect", onDisconnect)
+      if (url) resolve(url)
+      else reject(new Error("无法从运行中的 Kausal 打开工作台。"))
+    }
+    const onDisconnect = () => finish()
+    const onMessage = (message: unknown) => {
+      if (!message || typeof message !== "object" || !("request" in message) || message.request !== request) return
+      const url = "launchUrl" in message ? message.launchUrl : undefined
+      if (typeof url !== "string" || !url.startsWith(`${origin}/?token=`) || !/^[A-Za-z0-9_-]+$/.test(url.slice(origin.length + 8))) finish()
+      else finish(url)
+    }
+    const timer = setTimeout(onDisconnect, 2000)
+    if (!child.connected) { finish(); return }
+    child.on("message", onMessage)
+    child.once("disconnect", onDisconnect)
+    try { child.send(request, (error) => { if (error) finish() }) } catch { finish() }
+  })
 }
 
 function relay(stream: Readable, name: "stdout" | "stderr", callback: StartOptions["onOutput"], onError: (error: Error) => void) {
@@ -127,7 +153,8 @@ export async function startPreparedRelease(ready: ReadyRelease, options: StartOp
       cwd: directory,
       detached: true,
       windowsHide: process.platform === "win32",
-      stdio: useReadyFile ? ["ignore", "pipe", "pipe"] : ["ignore", "pipe", "pipe", "pipe"],
+      stdio: useReadyFile ? ["ignore", "pipe", "pipe", "ipc"] : ["ignore", "pipe", "pipe", "pipe"],
+      ...(useReadyFile ? { serialization: "json" as const } : {}),
       env: childEnv,
     })
   } catch (error) { cleanupReadyDir(); options.onProcess?.(null); throw error }
@@ -174,7 +201,7 @@ export async function startPreparedRelease(ready: ReadyRelease, options: StartOp
           if (child.pid === undefined || closed) throw new Error("Gateway exited before ready")
           const message = readyMessage(bytes, child.pid, port)
           settled = true; cleanup()
-          resolve({ ...message, pid: child.pid, exited, stop })
+          resolve({ ...message, pid: child.pid, exited, stop, renewLaunchUrl: () => renewLaunchUrl(child, message.origin) })
         } catch (error) {
           if (isTransientReadyFileError(error)) return
           fail(new Error("Invalid Gateway ready protocol"))

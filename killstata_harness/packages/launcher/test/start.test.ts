@@ -70,6 +70,23 @@ function fakeEntry(body: string) {
   return `import { writeSync, closeSync } from 'node:fs';\nconst origin='http://127.0.0.1:12345';\nconst value={schema:'killstata_gateway_ready',version:1,pid:process.pid,origin,launchUrl:origin+'/?token=synthetic_ready_token'};\n${body}\nsetInterval(()=>{},1000);\n`
 }
 
+test("文件就绪的 Launcher 可为丢失会话的浏览器重新领取一次性链接", async () => {
+  const f = await fixture()
+  await runNode(f, `const service=await start({readyMode:'file'});
+    const open = (url) => fetch(url,{redirect:'manual'});
+    assert.equal((await open(service.launchUrl)).status,302);
+    assert.equal((await open(service.launchUrl)).status,401);
+    const fresh=await service.renewLaunchUrl();
+    assert.notEqual(fresh,service.launchUrl);
+    const response=await open(fresh); assert.equal(response.status,302);
+    assert.match(response.headers.get('set-cookie'),/HttpOnly/);
+    assert.equal((await open(fresh)).status,401);
+    const fromExistingBrowser=await service.renewLaunchUrl();
+    const cookie=response.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(fromExistingBrowser,{redirect:'manual',headers:{cookie}})).status,302);
+    assert.equal((await open(fromExistingBrowser)).status,401);`)
+}, 20000)
+
 test("Node消费者通过真实Gateway的FD就绪，认证一次性链接并真正停止worker", async () => {
   const f = await fixture()
   const bundled = await Bun.build({ entrypoints: [path.join(root, "packages/launcher/src/start.ts")], target: "node", format: "esm", packages: "bundle" })

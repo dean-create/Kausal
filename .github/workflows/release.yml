@@ -288,6 +288,45 @@ jobs:
           bun --no-env-file scripts/release.ts verify $installTestDir | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "verifyRelease failed on installed directory" }
 
+          # Start the installed executable once with a clean runtime and no browser.
+          # A bundled dependency failure is fatal here because the full pack never uses a package index.
+          $firstRun = Join-Path $env:RUNNER_TEMP ("kausal-first-run-" + [guid]::NewGuid())
+          New-Item -ItemType Directory -Path $firstRun | Out-Null
+          $stdout = Join-Path $firstRun "stdout.txt"
+          $stderr = Join-Path $firstRun "stderr.txt"
+          $oldLocalAppData = $env:LOCALAPPDATA
+          $oldPause = $env:KAUSAL_NO_PAUSE
+          $launcher = $null
+          try {
+            $env:LOCALAPPDATA = $firstRun
+            $env:KAUSAL_NO_PAUSE = "1"
+            $exe = Join-Path $installTestDir "Kausal.exe"
+            $dataDir = Join-Path $firstRun "data"
+            $launcher = Start-Process -FilePath $exe -ArgumentList "--no-open", "--port", "0", "--data-dir", "`"$dataDir`"" -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+            $deadline = [DateTime]::UtcNow.AddMinutes(4)
+            $handshake = $false
+            do {
+              $output = Get-Content -LiteralPath $stdout -Raw -ErrorAction SilentlyContinue
+              if ($output -match 'http://127\.0\.0\.1:(\d+)）') {
+                $health = Invoke-WebRequest -Uri "http://127.0.0.1:$($Matches[1])/api/health" -SkipHttpErrorCheck -TimeoutSec 5
+                $handshake = $health.StatusCode -eq 401
+                break
+              }
+              if ($launcher.HasExited) { break }
+              Start-Sleep -Milliseconds 500
+            } while ([DateTime]::UtcNow -lt $deadline)
+            if (-not $handshake) {
+              Get-Content -LiteralPath $stderr -ErrorAction SilentlyContinue
+              throw "Clean Windows startup did not reach the authenticated Gateway"
+            }
+            if ($output -match '[?&]token=') { throw "Windows launcher exposed a startup token" }
+          } finally {
+            if ($launcher -and -not $launcher.HasExited) { taskkill /PID $launcher.Id /T /F | Out-Null }
+            $env:LOCALAPPDATA = $oldLocalAppData
+            $env:KAUSAL_NO_PAUSE = $oldPause
+            Remove-Item -LiteralPath $firstRun -Recurse -Force -ErrorAction SilentlyContinue
+          }
+
           # Simulate a stale asset from an older version and verify silent in-place upgrade cleans it
           $staleDir = Join-Path $installTestDir "apps\web\dist\assets"
           New-Item -ItemType Directory -Force -Path $staleDir | Out-Null

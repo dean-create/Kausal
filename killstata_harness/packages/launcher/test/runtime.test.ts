@@ -166,9 +166,9 @@ test("Windows venv路径与最小受管引导环境变量保留核心Win32键且
   expect(winEnv.CUSTOM_TOKEN).toBeUndefined()
 })
 
-test("离线随包Python与wheelhouse零外网建环，支持runtimeRoot覆盖并校验SHA-256", async () => {
+test.each([false, true])("随包锁离线建环（模拟 uv 失败=%s）", async (dependencyFails) => {
   const { Zip, ZipPassThrough } = await import("fflate")
-  const f = await fixture()
+  const f = await fixture(dependencyFails ? "fail" : "success")
   const dir = mkdtempSync(path.join(cache, "offline-release-"))
   dirs.push(dir)
   const { cpSync } = await import("node:fs")
@@ -192,30 +192,42 @@ test("离线随包Python与wheelhouse零外网建环，支持runtimeRoot覆盖�
   mkdirSync(whDir, { recursive: true })
   const whFile = path.join(whDir, "synthetic-1.0.0-py3-none-any.whl")
   writeFileSync(whFile, "PK\x03\x04synthetic-wheel")
+  const lockPath = "runtime/wheelhouse/win-requirements.lock"
+  const lock = Buffer.from("synthetic==1.0\n")
+  writeFileSync(path.join(dir, lockPath), lock)
   m.files.push(
     { path: "runtime/python-3.12-fixture.zip", mode: 0o644, size: pyZipBytes.length, sha256: pyZipSha },
     { path: "runtime/wheelhouse/synthetic-1.0.0-py3-none-any.whl", mode: 0o644, size: readFileSync(whFile).length, sha256: sha(readFileSync(whFile)) },
+    { path: lockPath, mode: 0o644, size: lock.length, sha256: sha(lock) },
   )
   m.python.bundledPython = { path: "runtime/python-3.12-fixture.zip", sha256: pyZipSha, version: "3.12.13" }
-  m.python.wheelhouse = { dir: "runtime/wheelhouse", count: 1 }
+  m.python.wheelhouse = { dir: "runtime/wheelhouse", count: 1, lockPath, lockSha256: sha(lock) }
   writeFileSync(path.join(dir, "release-manifest.json"), JSON.stringify(m))
   const expectedSha = sha(readFileSync(path.join(dir, "release-manifest.json")))
 
   const customRuntime = path.join(f.temp, "portable-runtime")
   const statuses: string[] = []
-  const ready = await f.prepareLocalRelease(dir, {
+  const preparation = f.prepareLocalRelease(dir, {
     ...f.options,
     expectedManifestSha256: expectedSha,
     inPlace: true,
     runtimeRoot: customRuntime,
-    offlineOnly: true,
     onStatus: (msg) => statuses.push(msg),
   })
+  if (dependencyFails) {
+    await expect(preparation).rejects.toThrow(/随包计算环境安装失败.*\n.*synthetic-dependency-failure/s)
+    const uvCalls = readFileSync(path.join(customRuntime, "cache/uv-calls.log"), "utf8")
+    expect(uvCalls.split("\n").filter((line) => line.startsWith("pip install"))).toHaveLength(1)
+    expect(statuses.join("\n")).not.toContain("镜像")
+    return
+  }
+  const ready = await preparation
   expect(ready.runtimeRoot).toBe(customRuntime)
   expect(ready.release.directory).toBe(realpathSyncOrRaw(dir))
   const uvCalls = readFileSync(path.join(customRuntime, "cache/uv-calls.log"), "utf8")
   expect(uvCalls).toContain("--offline --no-python-downloads --python")
   expect(uvCalls).toContain("--offline --no-index --find-links")
+  expect(uvCalls).toContain(`-r ${path.join(ready.release.directory, lockPath)}`)
   expect(statuses.some((s) => s.includes("正在解压随包 Python"))).toBe(true)
   expect(statuses.some((s) => s.includes("正在创建隔离计算环境"))).toBe(true)
   expect(statuses.some((s) => s.includes("正在离线安装"))).toBe(true)

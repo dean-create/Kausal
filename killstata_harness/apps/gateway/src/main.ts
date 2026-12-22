@@ -26,7 +26,13 @@ if (readyValue !== undefined || readyFile !== undefined) {
     }
   }
 }
-console.log(`Kausal 已启动，请打开：\n${g.launchUrl}`)
+if (!readyFile && readyValue === undefined) console.log(`Kausal 已启动，请打开：\n${g.launchUrl}`)
+if (readyFile && process.send && process.connected) {
+  process.on("message", (message: unknown) => {
+    if (typeof message !== "string" || !/^kausal-open:[a-f0-9-]{36}$/.test(message) || !process.connected) return
+    process.send?.({ request: message, launchUrl: g.renewLaunchUrl() }, undefined, undefined, () => {})
+  })
+}
 if (!process.env.DEEPSEEK_API_KEY) console.log("提示：未设置 DEEPSEEK_API_KEY，研究请求会被拒绝。")
 let stopping = false
 const signals = process.platform === "win32" ? (["SIGINT", "SIGTERM", "SIGBREAK"] as const) : (["SIGINT", "SIGTERM"] as const)
