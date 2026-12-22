@@ -9,9 +9,13 @@ const btn=name=>page.getByRole('button',{name,exact:true}).first()
 async function run(){
  step('launch visible Edge')
  const edge=path.join(process.env['ProgramFiles(x86)'],'Microsoft/Edge/Application/msedge.exe')
- const profile=path.join(process.env.LOCALAPPDATA,'Microsoft','Edge','User Data')
- cp.spawnSync('taskkill',['/F','/IM','msedge.exe'],{stdio:'ignore'})
- ctx=await chromium.launchPersistentContext(profile,{executablePath:edge,headless:false,acceptDownloads:true,locale:'zh-CN',viewport:{width:1440,height:900},timeout:25000})
+ const profile=path.join(dir,'EdgeProfile')
+ ctx=await chromium.launchPersistentContext(profile,{executablePath:edge,headless:false,acceptDownloads:true,locale:'zh-CN',viewport:{width:1440,height:900}})
+ const edgeOpen='"'+edge+'" --user-data-dir="'+profile+'" --no-first-run "%1"'
+ for(const cls of ['MSEdgeHTM','http']){
+   const reg='HKCU\\Software\\Classes\\'+cls+'\\shell\\open\\command'
+   cp.execFileSync('reg.exe',['add',reg,'/ve','/t','REG_SZ','/d',edgeOpen,'/f'],{stdio:'ignore'})
+ }
  page=ctx.pages()[0]||await ctx.newPage()
  page.setDefaultTimeout(15000)
  step('open published release')
@@ -45,7 +49,7 @@ async function run(){
    await sleep(3000);const titles=cp.execFileSync('powershell.exe',['-NoProfile','-Command',"(Get-Process msedge -ErrorAction SilentlyContinue).MainWindowTitle"],{encoding:'utf8'})
    console.log('DIAG default-edge-title',titles.includes('Kausal'))
  }
- page=await until(appPage,25000);page.setDefaultTimeout(15000)
+ page=await until(appPage,18000);page.setDefaultTimeout(15000)
  await btn('使用自己的模型开始').waitFor()
  step('close and reopen via shortcut')
  await page.close()
@@ -54,7 +58,7 @@ async function run(){
  page=await until(appPage,25000);page.setDefaultTimeout(18000)
  await btn('使用自己的模型开始').click()
  step('new user settings')
- await btn('模型设置').click()
+ await page.locator('button[aria-label="模型设置"]').first().click()
  await page.locator('nav[aria-label="设置分类"]').getByText('模型',{exact:true}).click()
  if(!await btn('配置 Agnes AI').isVisible())await page.getByText('更多模型提供商',{exact:true}).first().click()
  await btn('配置 Agnes AI').click()
@@ -71,6 +75,7 @@ async function run(){
  if(crypto.createHash('sha256').update(excel).digest('hex')!==payload.sha)throw Error('input')
  fs.writeFileSync(data,excel)
  step('configure Agnes in model settings')
+ if(new URL(page.url()).origin!=='http://127.0.0.1:3090')throw Error('origin')
  await page.getByPlaceholder('粘贴 API 密钥',{exact:true}).first().fill(key)
  await btn('测试连接').click()
  await page.getByText(/模型列表读取成功/).first().waitFor({timeout:40000})
