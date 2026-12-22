@@ -68,9 +68,12 @@ async function run(){
  const py=path.join(envs,fs.readdirSync(envs).find(k=>fs.existsSync(path.join(envs,k,'ready.json'))),'venv','Scripts','python.exe')
  const ready=path.join(dir,'ready.json')
  const manifest=JSON.parse(fs.readFileSync(path.join(app,'release-manifest.json'),'utf8'))
+ step('test candidate Gateway with installed runtime')
+ const candidate=path.join(app,'apps/gateway/src/candidate.js')
+ fs.copyFileSync(path.join(dir,'candidate.js'),candidate)
  const env={...process.env,KAUSAL_APP_ROOT:app,KAUSAL_RUNTIME_DIR:runtime,KAUSAL_PYTHON:py,KAUSAL_DATA_DIR:path.join(dir,'isolated-data'),KAUSAL_READY_FILE:ready,PORT:'3091'}
  step('open installed Gateway in controlled Edge')
- service=cp.spawn(path.join(app,manifest.bun.path),['--no-env-file',path.join(app,manifest.entrypoint)],{cwd:app,env,stdio:'ignore'})
+ service=cp.spawn(path.join(app,manifest.bun.path),['--no-env-file',candidate],{cwd:app,env,stdio:'ignore'})
  await until(()=>fs.existsSync(ready),20000)
  const boot=JSON.parse(fs.readFileSync(ready,'utf8'))
  fs.unlinkSync(ready)
@@ -125,7 +128,7 @@ async function run(){
  await page.getByLabel('研究问题',{exact:true}).first().fill(payload.prompt)
  await btn('发送').click()
  step('wait for specification')
- let failures=0
+ let failures=0;let lastStep=Date.now()
  let approved=false
  await until(async()=>{
    const choice=page.locator('label').filter({hasText:'确认，按此规格执行'}).first()
@@ -136,6 +139,7 @@ async function run(){
    }
    const text=await page.locator('body').innerText()
    if(/重试|网络连接失败|余额不足|限流/.test(text)&&++failures>15)throw Error('turn')
+   if(Date.now()-lastStep>70000){diag(text);lastStep=Date.now()}
    return approved&&/查看结果|已复现|下载复现包/.test(text)
  },270000)
  step('inspect delivery')
