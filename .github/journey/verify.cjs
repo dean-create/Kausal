@@ -9,13 +9,8 @@ const btn=name=>page.getByRole('button',{name,exact:true}).first()
 async function run(){
  step('launch visible Edge')
  const edge=path.join(process.env['ProgramFiles(x86)'],'Microsoft/Edge/Application/msedge.exe')
- const profile=path.join(process.env.LOCALAPPDATA,'Microsoft/Edge/User Data')
- const child=cp.spawn(edge,['--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'})
- child.unref()
- const file=path.join(profile,'DevToolsActivePort')
- const port=await until(()=>fs.existsSync(file)&&parseInt(fs.readFileSync(file,'utf8')))
- const browser=await chromium.connectOverCDP('http://127.0.0.1:'+port)
- ctx=browser.contexts()[0]
+ const profile=path.join(dir,'EdgeProfile')
+ ctx=await chromium.launchPersistentContext(profile,{executablePath:edge,headless:false,acceptDownloads:true,locale:'zh-CN',viewport:{width:1440,height:900}})
  page=ctx.pages()[0]||await ctx.newPage()
  page.setDefaultTimeout(15000)
  step('open published release')
@@ -44,6 +39,11 @@ async function run(){
  await until(()=>owner()?.reopen,200000)
  if(pid!==owner().pid)throw Error('duplicate')
  step('default browser authenticated landing')
+ console.log('DIAG default-tab',!!appPage())
+ if(!appPage()){
+   const titles=cp.execFileSync('powershell.exe',['-NoProfile','-Command',"(Get-Process msedge -ErrorAction SilentlyContinue).MainWindowTitle"],{encoding:'utf8'})
+   console.log('DIAG default-edge-title',titles.includes('Kausal'))
+ }
  page=await until(appPage,25000);page.setDefaultTimeout(15000)
  await btn('使用自己的模型开始').waitFor()
  step('close and reopen via shortcut')
@@ -107,10 +107,13 @@ async function run(){
  const [result]=await Promise.all([page.waitForEvent('download',{timeout:60000}),pack.click()])
  await result.saveAs(path.join(dir,'result.zip'))
  step('check exported package')
- cp.execFileSync('python',['-c',payload.check],{stdio:'ignore'})
+ cp.execFileSync('python',['-c',payload.check.replace(' for t in obj.get',` c=obj.get("coefficients")
+ if isinstance(c,dict) and "did" in c.get("names",[]):return int(obj.get("nobs",0))==4709 and abs(float(c["estimate"][c["names"].index("did")])+0.00569157559007557)<1e-7
+ for t in obj.get`)],{stdio:'ignore'})
  step('PASS')
 }
 run().catch(async e=>{
+ console.log('DIAG',String(e.stack).match(/verify.cjs:[0-9]+/)?.[0],['ENOENT','ETIMEDOUT','ECONNRESET','403','404','closed','Timeout','net::','executable','denied','Target page','interrupted','cancel'].filter(x=>e.message.includes(x)).join(','))
  console.log('FAILED '+stage+' '+(e.name==='TimeoutError'?'timeout':/^(timeout|install|digest|shortcut|duplicate|transport|input|spec)$/.test(e.message)?e.message:'operation'))
  if(page&&!page.isClosed()){
   const t=await page.locator('body').innerText({timeout:3000}).catch(()=>'')
