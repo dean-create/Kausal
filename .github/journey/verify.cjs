@@ -139,6 +139,7 @@ async function run(){
    }
    const text=await page.locator('body').innerText()
    if(/重试|网络连接失败|余额不足|限流/.test(text)&&++failures>15)throw Error('turn')
+   if(/前置安全钩子没有正常完成/.test(text)){diag(text);throw Error('hook')}
    if(Date.now()-lastStep>70000){diag(text);lastStep=Date.now()}
    return approved&&/查看结果|已复现|下载复现包/.test(text)
  },270000)

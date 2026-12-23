@@ -15,7 +15,7 @@ const pretoolHookScript = () =>
 export const gateEnabled = () => (process.env.KAUSAL_GATE ?? process.env.KILLSTATA_GATE) !== "off"
 const hookTimeout = () => Number(process.env.KAUSAL_GATE_TIMEOUT_SEC ?? process.env.KILLSTATA_GATE_TIMEOUT_SEC) || HOOK_TIMEOUT_SEC
 export function quoteHookArg(s: string, platform: NodeJS.Platform = process.platform): string {
-  if (platform === "win32") return `"${s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`
+  if (platform === "win32") return "'" + s.replaceAll("'", "''") + "'"
   return `'${s.replaceAll("'", `'\\''`)}'`
 }
 /** 写进 hooks.json 的命令；信任时要与它逐字一致，不信任任何别的命令。 */
@@ -24,13 +24,13 @@ export const hookCommandFor = (
   platform: NodeJS.Platform = process.platform,
   execPath = process.execPath,
   script = hookScript(),
-) => `${quoteHookArg(execPath, platform)} ${quoteHookArg(script, platform)} ${quoteHookArg(gateDir(w), platform)}`
+) => `${platform === "win32" ? "& " : ""}${quoteHookArg(execPath, platform)} ${quoteHookArg(script, platform)} ${quoteHookArg(gateDir(w), platform)}`
 export const hookCommand = (w: WorkspacePaths) => hookCommandFor(w)
 export const pretoolHookCommandFor = (
   platform: NodeJS.Platform = process.platform,
   execPath = process.execPath,
   script = pretoolHookScript(),
-) => `${quoteHookArg(execPath, platform)} ${quoteHookArg(script, platform)}`
+) => `${platform === "win32" ? "& " : ""}${quoteHookArg(execPath, platform)} ${quoteHookArg(script, platform)}`
 export const pretoolHookCommand = () => pretoolHookCommandFor()
 export const HOOK_TIMEOUT_SEC = 10
 
