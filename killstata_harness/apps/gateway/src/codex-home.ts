@@ -33,6 +33,8 @@ export const TOOL_OUTPUT_TOKEN_LIMIT = 4000
  * 固定 PYTHONHASHSEED=0 后 20/20 一致；线程数（NUMBA/OMP/RAYON）不是原因。研究环境与复现环境必须一致，所以放在这一处共用。
  */
 export const DETERMINISM_ENV = { PYTHONHASHSEED: "0" }
+// Windows 管道默认使用系统代码页，中文表名可能在输出 JSON 时编码失败。
+const WINDOWS_PYTHON_UTF8 = { PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }
 
 export const PROBE_INSTRUCTIONS = "当前是独立模型自检。只完成本次合成任务，不进行研究，不读取私有工作区之外的数据，不请求额外权限或用户决定。"
 export type SkillSelectionMode = "dynamic" | "static"
@@ -740,6 +742,7 @@ function renderConfigWithProduct(w: WorkspacePaths, adapterURL: string, options:
   const pyDelimiter = process.platform === "win32" ? ";" : ":"
   const env = {
     PATH: buildExecutionPath(paths.python),
+    ...(process.platform === "win32" ? WINDOWS_PYTHON_UTF8 : {}),
     ...(probe ? {} : { PYTHONPATH: [path.join(paths.engine, "src"), ...(pydepsDir ? [pydepsDir] : [])].join(pyDelimiter), KILLSTATA_ENGINE_METHOD_ROOT: path.join(paths.engine, "python"), ...(tableCacheDir ? { KAUSAL_TABLE_CACHE_DIR: tableCacheDir } : {}) }),
     MPLBACKEND: "Agg",
     MPLCONFIGDIR: researchCache.mpl,
@@ -869,6 +872,7 @@ export const reproEnv = (platform: NodeJS.Platform = process.platform, env: Node
   const pythonPath = [path.join(paths.engine, "src"), ...(options?.pydepsDir ? [options.pydepsDir] : [])].join(pyDelimiter)
   return {
     ...winCore,
+    ...(platform === "win32" ? WINDOWS_PYTHON_UTF8 : {}),
     ...(platform !== "win32" && tmp ? { TMPDIR: tmp, TEMP: tmp, TMP: tmp } : {}),
     PATH: buildExecutionPath(paths.python, platform, env),
     PYTHONPATH: pythonPath,
