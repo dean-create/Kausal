@@ -1,5 +1,6 @@
 import { ArrowUpRight, Download, FastForward, Moon, Pause, Play, RotateCcw, ShieldCheck, Sun } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { DesktopTitlebar } from "./components/DesktopTitlebar"
 import { LazyBoundary, retryableLazy } from "./components/ErrorBoundary"
 import { Logo } from "./components/Logo"
 import { Thread } from "./components/Thread"
@@ -214,7 +215,9 @@ export default function Demo() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => e.preventDefault()}
     >
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/92 backdrop-blur-sm">
+      <div className="sticky top-0 z-30">
+        <DesktopTitlebar />
+        <header className="border-b border-line bg-bg/92 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-[1320px] items-center justify-between gap-2 px-3.5 sm:gap-3 sm:px-8">
           <a href="#workbench" className="inline-flex shrink-0 items-center gap-1.5 text-ink sm:gap-2">
             <Logo size={20} className="sm:size-[22px]" />
@@ -279,6 +282,7 @@ export default function Demo() {
           </div>
         </div>
       </header>
+      </div>
 
       <div id="workbench" className="demo-stage mx-auto max-w-[1320px] px-4 pt-5 sm:px-8 sm:pt-7">
         <div className="flex flex-col gap-4 pb-4 sm:pb-5 lg:flex-row lg:items-end lg:justify-between">

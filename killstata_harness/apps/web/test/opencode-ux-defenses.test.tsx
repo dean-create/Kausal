@@ -294,7 +294,7 @@ describe("#72139 归档线程不计入待办/提醒与桌面通知", () => {
     api.readThread = async () => ({ turns: [] })
     api.archiveThread = async () => archiveReq.promise
     api.workspaceThreadsSummary = async () => { throw new Error("fallback") }
-    api.health = async () => ({ ok: true, version: "0.2.16", model: "m", modelConfigured: true })
+    api.health = async () => ({ ok: true, version: "0.2.18", model: "m", modelConfigured: true })
     api.workspaces = async () => [{ id: WS_A, name: "A", createdAt: 1 }, { id: WS_B, name: "B", createdAt: 2 }]
 
     await storeMod.boot()

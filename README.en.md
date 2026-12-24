@@ -8,7 +8,7 @@
 
 [简体中文](README.md) · **English**
 
-[![Version](https://img.shields.io/badge/version-v0.2.16-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.19-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20.dmg-111827?style=flat-square&logo=apple)](https://github.com/dean-create/Kausal/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-x64%20Setup%20.exe%20%2F%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
@@ -96,8 +96,8 @@ Open [https://dean-create.github.io/Kausal/?demo=1](https://dean-create.github.i
 
 Visit [GitHub Releases](https://github.com/dean-create/Kausal/releases/latest):
 
-- **macOS (Apple Silicon `arm64`)**: Download `Kausal-macOS-arm64.dmg` → drag **Kausal** to Applications → double-click to launch (runs quietly in the menu bar, bootstraps an isolated Python 3.12 runtime on first launch, and opens the local workbench).
-- **Windows (x64 Setup Wizard, Recommended)**: Download `Kausal-Setup-x64.exe` (bundles standalone Python 3.12 and offline scientific wheels — no pre-installed Python or Node required) → run the wizard to choose any install drive/folder (C:, D:, etc.) with Desktop/Start Menu shortcuts and standard uninstall; portable `Kausal-win-x64.zip` is also provided.
+- **macOS (Apple Silicon `arm64`)**: Download the slim native desktop package `Kausal-macOS-arm64.dmg` → drag **Kausal** to Applications → double-click to open the standalone desktop app (no browser tab hopping, unified light/dark titlebar, native file pickers, and on-demand two-layer reuse/isolation of local Python 3.12+ environments).
+- **Windows (x64 Native Desktop Setup Wizard, Recommended)**: Download the slim installer `Kausal-Setup-x64.exe` (no 300MB+ offline wheel bloat, zero console popups) → choose any install drive/folder (C:, D:, etc.) and launch as a standalone native desktop app; detects local Python 3.12+ / Conda / venv environments in milliseconds and provisions an isolated runtime on demand with in-app progress UI.
 
 <details>
 <summary><b>First-Launch OS Security Prompt Guide (macOS Gatekeeper / Windows SmartScreen, 10s)</b></summary>
@@ -134,7 +134,7 @@ bun run start          # Start local workbench; add your API key in Settings →
 ## Architecture
 
 ```text
-Browser (React + KaTeX + 4-Tab Research Canvas)
+Native Desktop App (Tauri 2) / Browser (React + KaTeX + 4-Tab Research Canvas)
    │  HTTP / SSE (127.0.0.1 loopback + one-time launch token session cookie)
    ▼
 Gateway (apps/gateway) ──▶ codex app-server (JSON-RPC) ──▶ Model Adapter ──▶ 26 Providers / Ollama

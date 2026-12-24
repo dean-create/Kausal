@@ -12,7 +12,9 @@
       "!**/codex",
       "!**/trash",
       "!**/evals/results",
-      "!**/evals/report-evidence"
+      "!**/evals/report-evidence",
+      "!**/src-tauri/target",
+      "!**/src-tauri/resources"
     ]
   },
   "formatter": {

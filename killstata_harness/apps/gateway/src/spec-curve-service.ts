@@ -247,6 +247,7 @@ async function runSpecCurveCliFallback(payload: Record<string, unknown>, cwd: st
     const proc = spawn(paths.python, ["-P", "-m", "killstata_econometrics_engine.spec_curve"], {
       cwd,
       env,
+      windowsHide: process.platform === "win32",
       stdio: ["pipe", "pipe", "pipe"],
     })
     let stdout = ""

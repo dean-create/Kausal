@@ -64,6 +64,8 @@ describe("codex-home Windows 兼容配置", () => {
     expect(winEnv.TMP).toBe(winEnv.TEMP)
     expect(winEnv.DEEPSEEK_API_KEY).toBeUndefined()
     expect(winEnv.PYTHONHASHSEED).toBe("0")
+    expect(winEnv.PYTHONIOENCODING).toBe("utf-8")
+    expect(winEnv.PYTHONUTF8).toBe("1")
   })
 
   test("materializeProductSkills 可清理上次物化的只读(0444)技能目录而不报权限错", () => {

@@ -20,6 +20,7 @@ import { paths } from "../config"
 import { ConventionsRevisionConflict, ConventionsTooLarge, MAX_CONVENTIONS_BYTES, readGlobalConventionsView, saveGlobalConventions } from "../conventions"
 import { resolveDataDir } from "../env"
 import { LocalFileError, revealDirectory } from "../local-files"
+import { handlePythonRuntimeRoutes } from "../python-runtime"
 import { providerBaseURL, providerDefaultProtocol, providerProtocols, type Provider } from "../providers"
 import { redact } from "../redact"
 import { readLockedCorePackages, readWorkspacePydepsManifest } from "../research-packages"
@@ -345,6 +346,10 @@ export async function handleSettingsRoutes(req: Request, url: URL, ctx: RouteCon
       throw e
     }
   }
+  const pythonRuntimeRes = await handlePythonRuntimeRoutes(req, url, () => {
+    for (const w of ctx.workers.values()) w.markConfigChanged()
+  })
+  if (pythonRuntimeRes) return pythonRuntimeRes
   if (p === "/api/runtime/environment" && m === "GET") {
     const wsRaw = url.searchParams.get("workspaceId")?.trim() || null
     if (wsRaw && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(wsRaw)) return fail(400, "项目标识格式无效")
@@ -353,7 +358,7 @@ export async function handleSettingsRoutes(req: Request, url: URL, ctx: RouteCon
     let pythonReady = false
     try {
       const res = await promisify(execFile)(paths.python, ["-c", "import sys; print(sys.version.split()[0])"], {
-        env: sanitizedPythonEnv(), timeout: 3000, maxBuffer: 4096,
+        env: sanitizedPythonEnv(), timeout: 3000, maxBuffer: 4096, windowsHide: process.platform === "win32",
       })
       const ver = String(res.stdout ?? "").trim()
       if (/^\d+\.\d+(?:\.\d+)?/.test(ver)) { pythonVersion = ver; pythonReady = true }

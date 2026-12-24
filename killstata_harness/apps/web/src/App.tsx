@@ -26,12 +26,17 @@ function CanvasSlot(props: React.ComponentProps<CanvasComponent>) {
     </LazyBoundary>
   )
 }
-import { getPrefs, matchShortcut } from "./prefs"
+import { getPrefs, matchShortcut, usePrefs } from "./prefs"
+import type { PythonRuntimeStatusView } from "../../../packages/contract/src"
+import { DesktopTitlebar } from "./components/DesktopTitlebar"
+import { PythonSetupModal, PythonSetupPill } from "./components/PythonRuntimePanel"
 import { Sidebar } from "./components/Sidebar"
 import { Thread } from "./components/Thread"
 import { WorkflowStageBadge } from "./components/WorkflowHealth"
 import { isImeComposing, useModalFocus } from "./focus"
 import { tidyPaths } from "./hygiene"
+import { isTauriDesktop, openExternalUrl, setDesktopWindowTheme, syncDesktopBusyState } from "./lib/desktop-bridge"
+import { pythonRuntimeApi } from "./lib/python-runtime-api"
 import { attachImages, boot, closeCommandPalette, closeDrawer, closePanel, closeSettings, ensureZeroStateWorkspace, isImageFile, newThread, openSettings, openThread, stemProjectName, toggleCommandPalette, togglePanel, upload, useStore } from "./store"
 
 const SIDEBAR_KEY = "ks.sidebar"
@@ -172,6 +177,18 @@ export function App() {
   const [paletteLoaded, setPaletteLoaded] = useState(false)
   useEffect(() => { if (commandPaletteOpen) setPaletteLoaded(true) }, [commandPaletteOpen])
   const readOnlyDemo = useStore((s) => s.readOnlyDemo)
+  const theme = usePrefs((p) => p.theme)
+  const [pythonStatus, setPythonStatus] = useState<PythonRuntimeStatusView | null>(null)
+  const [pythonModalOpen, setPythonModalOpen] = useState(false)
+  const [pendingUploadFiles, setPendingUploadFiles] = useState<File[] | null>(null)
+  const pendingUploadFilesRef = useRef<File[] | null>(null)
+  pendingUploadFilesRef.current = pendingUploadFiles
+  const pythonInstalling = Boolean(
+    pythonStatus &&
+      ["probing", "downloading_python", "creating_venv", "installing_packages", "verifying"].includes(
+        pythonStatus.install.phase,
+      ),
+  )
   const runningTurnId = useStore((s) => s?.turnId)
   const runningIds = useStore((s) => s?.runningIds)
   const hasRunningWork = !readOnlyDemo && (!!runningTurnId || (runningIds?.length ?? 0) > 0)
@@ -187,6 +204,90 @@ export function App() {
     window.addEventListener("beforeunload", onBeforeUnload)
     return () => window.removeEventListener("beforeunload", onBeforeUnload)
   }, [hasRunningWork])
+
+  // 桌面端集成：同步窗口亮/暗主题、繁忙关闭守卫、外部链接用系统浏览器打开。
+  useEffect(() => {
+    if (!isTauriDesktop()) return
+    void setDesktopWindowTheme(theme === "system" ? null : theme)
+  }, [theme])
+  useEffect(() => {
+    if (!isTauriDesktop()) return
+    const reason = pythonInstalling ? "正在准备计算环境" : hasRunningWork ? "当前有正在进行的研究任务" : ""
+    void syncDesktopBusyState(hasRunningWork || pythonInstalling, reason)
+  }, [hasRunningWork, pythonInstalling])
+  useEffect(() => {
+    if (!isTauriDesktop()) return
+    const onDocClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null
+      if (!a) return
+      const href = a.getAttribute("href") ?? ""
+      if (!/^https?:\/\//i.test(href)) return
+      try {
+        if (new URL(href, window.location.origin).origin === window.location.origin) return
+      } catch {
+        return
+      }
+      e.preventDefault()
+      void openExternalUrl(href)
+    }
+    document.addEventListener("click", onDocClick)
+    return () => document.removeEventListener("click", onDocClick)
+  }, [])
+
+  // 启动后仅做极速只读探测，绝不偷跑下载；同时监听设置页中的运行时变更保持顶栏同步。
+  useEffect(() => {
+    if (!booted || readOnlyDemo) return
+    const ctrl = new AbortController()
+    const syncStatus = (ev?: Event) => {
+      const detail = (ev as CustomEvent<PythonRuntimeStatusView> | undefined)?.detail
+      if (detail && detail.schema === "killstata_python_runtime") {
+        setPythonStatus(detail)
+        return
+      }
+      void pythonRuntimeApi.status(false, ctrl.signal).then((s) => {
+        if (!ctrl.signal.aborted) setPythonStatus(s)
+      }).catch(() => {})
+    }
+    syncStatus()
+    window.addEventListener("ks-python-runtime-changed", syncStatus)
+    return () => {
+      ctrl.abort()
+      window.removeEventListener("ks-python-runtime-changed", syncStatus)
+    }
+  }, [booted, readOnlyDemo])
+
+  const workspaceIdRef = useRef(workspaceId)
+  workspaceIdRef.current = workspaceId
+  const flushPendingUploadRef = useRef((files: File[]) => {
+    const firstData = files[0]
+    if (!firstData) return
+    if (!workspaceIdRef.current) {
+      void ensureZeroStateWorkspace(stemProjectName(firstData.name)).then((wsId) => {
+        if (wsId) void upload(files)
+      })
+    } else {
+      void upload(files)
+    }
+  })
+
+  useEffect(() => {
+    if (!pythonInstalling) return
+    return pythonRuntimeApi.subscribeInstall((progress) => {
+      setPythonStatus((cur) => (cur ? { ...cur, install: progress } : cur))
+      if (progress.phase === "ready") {
+        void pythonRuntimeApi.status(true).then((fresh) => {
+          setPythonStatus(fresh)
+          setPythonModalOpen(false)
+          const queued = pendingUploadFilesRef.current
+          if (queued?.length) {
+            pendingUploadFilesRef.current = null
+            setPendingUploadFiles(null)
+            flushPendingUploadRef.current(queued)
+          }
+        }).catch(() => {})
+      }
+    })
+  }, [pythonInstalling])
 
   const toggleSidebar = () => {
     autoCollapsedSidebarRef.current = false
@@ -243,19 +344,27 @@ export function App() {
     try { localStorage.removeItem(CANVAS_WIDTH_KEY) } catch { /* 无痕模式下不记忆 */ }
   }
 
-  if (!booted) return <div className="grid h-full place-items-center text-sm text-mute">正在连接本地服务…</div>
+  if (!booted) return (
+    <div className="flex h-full flex-col bg-bg">
+      <DesktopTitlebar />
+      <div className="grid flex-1 place-items-center text-sm text-mute">正在连接本地服务…</div>
+    </div>
+  )
   if (bootError) return (
-    <div className="grid h-full place-items-center bg-bg px-4">
-      <div role="alert" className="flex w-full max-w-sm flex-col items-center rounded-2xl border border-line bg-card p-6 text-center shadow-card">
-        <p className="text-sm font-medium text-ink">无法连接本地服务</p>
-        <p className="mt-1.5 break-words text-xs leading-relaxed text-soft">{tidyPaths(bootError)}</p>
-        <button
-          type="button"
-          onClick={() => void boot()}
-          className="mt-4 rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-accent-ink hover:opacity-90"
-        >
-          重试
-        </button>
+    <div className="flex h-full flex-col bg-bg">
+      <DesktopTitlebar />
+      <div className="grid flex-1 place-items-center px-4">
+        <div role="alert" className="flex w-full max-w-sm flex-col items-center rounded-2xl border border-line bg-card p-6 text-center shadow-card">
+          <p className="text-sm font-medium text-ink">无法连接本地服务</p>
+          <p className="mt-1.5 break-words text-xs leading-relaxed text-soft">{tidyPaths(bootError)}</p>
+          <button
+            type="button"
+            onClick={() => void boot()}
+            className="mt-4 rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-accent-ink hover:opacity-90"
+          >
+            重试
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -265,7 +374,9 @@ export function App() {
     : undefined
 
   return (
-    <div className={`relative flex h-full bg-bg ${resizingCanvas ? "select-none" : ""}`}
+    <div className={`flex h-full flex-col bg-bg ${resizingCanvas ? "select-none" : ""}`}>
+      <DesktopTitlebar />
+      <div className="relative flex min-h-0 flex-1 bg-bg"
       onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(true) } }}
       onDragLeave={(e) => { if (!e.relatedTarget) setDrag(false) }}
       onDrop={(e) => {
@@ -274,14 +385,12 @@ export function App() {
         const imgs = files.filter(isImageFile)
         const dataFiles = files.filter((f) => !isImageFile(f))
         if (imgs.length) void attachImages(imgs)
-        const firstData = dataFiles[0]
-        if (firstData) {
-          if (!workspaceId) {
-            void ensureZeroStateWorkspace(stemProjectName(firstData.name)).then((wsId) => {
-              if (wsId) void upload(dataFiles)
-            })
+        if (dataFiles.length) {
+          if (pythonStatus && !pythonStatus.ready && !readOnlyDemo) {
+            setPendingUploadFiles(dataFiles)
+            setPythonModalOpen(true)
           } else {
-            void upload(dataFiles)
+            flushPendingUploadRef.current(dataFiles)
           }
         }
       }}>
@@ -302,6 +411,7 @@ export function App() {
             </div>
           ) : null}
           <ModeBadge /><ForkOrigin /><StatusChip /><span className="min-w-1 flex-1" />
+          <PythonSetupPill status={pythonStatus} onOpen={() => setPythonModalOpen(true)} />
           <WorkflowStageBadge />
           <CanvasButton open={wide ? panelOpen : drawerOpen} />
         </header>
@@ -341,7 +451,51 @@ export function App() {
           <CanvasSlot onClose={closePanel} />
         </Drawer>
       ) : null}
+      {pythonModalOpen && pythonStatus ? (
+        <PythonSetupModal
+          status={pythonStatus}
+          onStart={() => {
+            void pythonRuntimeApi.startInstall().then((progress) => {
+              setPythonStatus((cur) => (cur ? { ...cur, install: progress } : cur))
+            }).catch((err) => {
+              setPythonStatus((cur) =>
+                cur
+                  ? {
+                      ...cur,
+                      install: {
+                        phase: "error",
+                        percent: 0,
+                        message: "无法启动环境准备",
+                        error: err instanceof Error ? err.message : String(err),
+                      },
+                    }
+                  : cur,
+              )
+            })
+          }}
+          onCancel={() => {
+            void pythonRuntimeApi.cancelInstall().then((progress) => {
+              setPythonStatus((cur) => (cur ? { ...cur, install: progress } : cur))
+            }).catch(() => {})
+          }}
+          onClose={() => {
+            setPythonModalOpen(false)
+            setPendingUploadFiles(null)
+          }}
+          onContinueWithoutSetup={
+            pendingUploadFiles?.length
+              ? () => {
+                  const files = pendingUploadFiles
+                  setPendingUploadFiles(null)
+                  setPythonModalOpen(false)
+                  flushPendingUploadRef.current(files)
+                }
+              : undefined
+          }
+        />
+      ) : null}
       {drag ? <div className="pointer-events-none absolute inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-bg/90 text-sm font-medium text-accent">松开以上传到输入目录（原始数据只读）</div> : null}
+      </div>
     </div>
   )
 }

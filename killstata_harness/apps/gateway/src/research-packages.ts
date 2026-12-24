@@ -19,6 +19,7 @@ import {
 } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
+import { pythonBin as resolveActivePythonBin } from "./env"
 import {
   buildPythonSubprocessEnv,
   copyFileReflinkSync,
@@ -47,7 +48,7 @@ export function probePythonAbiFingerprint(pythonBin: string): string {
   let abi = `unknown:${process.platform}:${process.arch}`
   try {
     const code = "import sys,sysconfig,platform; print(f'{sys.version_info[0]}.{sys.version_info[1]}:{sysconfig.get_config_var(\"SOABI\") or sys.implementation.cache_tag or \"\"}:{sys.platform}:{platform.machine()}')"
-    const out = execFileSync(pythonBin, ["-I", "-c", code], { encoding: "utf8", timeout: 5_000 }).trim()
+    const out = execFileSync(pythonBin, ["-I", "-c", code], { encoding: "utf8", timeout: 5_000, windowsHide: process.platform === "win32" }).trim()
     if (out) abi = out
   } catch {}
   pythonAbiCache.set(pythonBin, { sig, abi })
@@ -416,6 +417,7 @@ function runUvCommand(
     const child = spawn(uvBin, args, {
       cwd: opts.cwd,
       env: opts.env,
+      windowsHide: process.platform === "win32",
       stdio: ["pipe", "pipe", "pipe"],
     })
     const outChunks: Buffer[] = []
@@ -580,6 +582,9 @@ export function createResearchPackagesHandler(opts: {
 }): ResearchPackagesToolHandler {
   const resolveWorkspace = (workspaceId: string): WorkspacePaths =>
     typeof opts.workspace === "function" ? opts.workspace(workspaceId) : opts.workspace
+  const initialDefaultPythonBin = resolveActivePythonBin()
+  const getActivePythonBin = (): string =>
+    opts.pythonBin === initialDefaultPythonBin ? resolveActivePythonBin() : opts.pythonBin
 
   const coreLocked = readLockedCorePackages(opts.engineDir)
   const staticProtected = new Set<string>([CORE_ENGINE_PACKAGE, "within-py", "within", ...Object.keys(coreLocked)])
@@ -664,16 +669,17 @@ export function createResearchPackagesHandler(opts: {
     mkdirSync(stagingSite, { recursive: true, mode: 0o700 })
     mkdirSync(uvCacheDir, { recursive: true, mode: 0o700 })
 
+    const activePythonBin = getActivePythonBin()
     const totalBudgetMs = opts.uvTimeoutMs ?? DEFAULT_UV_TIMEOUT_MS
     const deadline = Date.now() + totalBudgetMs
     const remainingMs = () => Math.max(0, deadline - Date.now())
-    const env = buildIsolatedUvEnv(opts.pythonBin, uvCacheDir)
+    const env = buildIsolatedUvEnv(activePythonBin, uvCacheDir)
 
     try {
       // 1. Freeze base venv packages -> build protectedSet & constraints.txt
       const freezeRes = await runUvCommand(
         uvBin,
-        ["pip", "freeze", "--no-config", "--python", opts.pythonBin],
+        ["pip", "freeze", "--no-config", "--python", activePythonBin],
         { env, cwd: stagingDir, timeoutMs: Math.min(30_000, remainingMs()), signal: callOpts.signal },
       )
       if (freezeRes.aborted || callOpts.signal?.aborted) {
@@ -731,7 +737,7 @@ export function createResearchPackagesHandler(opts: {
             "--no-annotate",
             "--only-binary=:all:",
             "--python",
-            opts.pythonBin,
+            activePythonBin,
             "--constraints",
             constraintsFile,
             "--index-url",
@@ -785,7 +791,7 @@ export function createResearchPackagesHandler(opts: {
 
       // 4. Install filtered pins with --no-deps --only-binary=:all: into staging
       const casRoot = path.join(path.dirname(w.root), ".pydeps-cas")
-      const casKey = computePydepsCasKey(opts.pythonBin, targetPins.map((p) => p.raw))
+      const casKey = computePydepsCasKey(activePythonBin, targetPins.map((p) => p.raw))
       const casEntry = path.join(casRoot, casKey)
       let casHit = false
       if (existsSync(path.join(casEntry, ".ready"))) {
@@ -822,7 +828,7 @@ export function createResearchPackagesHandler(opts: {
             "--no-deps",
             "--only-binary=:all:",
             "--python",
-            opts.pythonBin,
+            activePythonBin,
             "--index-url",
             usedMirror,
             "--target",

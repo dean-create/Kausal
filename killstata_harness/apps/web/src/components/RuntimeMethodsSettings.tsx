@@ -8,6 +8,7 @@ import type {
 } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
 import { setDynamicHarness, useStore } from "../store"
+import { PythonRuntimeSection } from "./PythonRuntimePanel"
 
 const PACKAGE_GROUPS: { id: RuntimePackageGroup; label: string }[] = [
   { id: "econometrics", label: "面板与因果推断" },
@@ -303,6 +304,7 @@ export function RuntimeMethodsSettings() {
 
         {envOpen ? (
           <div className="space-y-3.5 border-t border-line/80 px-4 py-3.5">
+            <PythonRuntimeSection onChanged={() => void fetchEnvironment()} />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {env ? (

@@ -1,6 +1,6 @@
-# Kausal Windows 实机终验清单（0.2.16）
+# Kausal Windows 实机终验清单（0.2.19）
 
-本清单用于规范 **Kausal `0.2.16`** 在 **Windows 10/11 x64 实机** 上的最终开箱验收。受限于当前构建与自动化测试在 macOS arm64 宿主完成，本清单明确区分「已完成跨平台构建与模拟验证」与「必须在 Windows 实机逐项核验」两部分。
+本清单用于规范 **Kausal `0.2.19`** 在 **Windows 10/11 x64 实机** 上的最终开箱验收。受限于当前构建与自动化测试在 macOS arm64 宿主完成，本清单明确区分「已完成跨平台构建与模拟验证」与「必须在 Windows 实机逐项核验」两部分。
 
 ---
 
@@ -43,7 +43,8 @@
   - 直接双击解压目录中的 `Kausal.exe`。
   - **预期结果**：控制台输出中文准备进度（`检查发行物与环境…` → `准备独立Python…` → `安装科学计算依赖…` → `验证Python与引擎…` → `环境已就绪…`），约 10–20 秒内离线解压随包 Python 3.12 并通过 `uv.exe` 从 `runtime\wheelhouse` 安装全部 77 个轮子，生成 `%LOCALAPPDATA%\Kausal\runtime\environments\<envId>\venv\Scripts\python.exe`，期间**无外网请求、无 Winsock `10106` 崩溃**。
 - [ ] **2.2 就绪握手与默认浏览器自动访问 `127.0.0.1:3090`**
-  - **预期结果**：控制台打印 `Kausal 已启动，请打开：http://127.0.0.1:3090/?token=...`，随后 `Kausal.exe` 通过 `rundll32.exe` 自动打开 Windows 默认浏览器访问 `http://127.0.0.1:3090/`；一次性令牌正常兑换为 HttpOnly 会话 Cookie，页面标题显示 `Kausal`，版本为 `0.2.16`，临时 `KAUSAL_READY_FILE` 已清理；刷新页面后界面仍保持可用。
+  - **预期结果**：默认浏览器自动打开 Kausal，控制台只显示本机地址和退出提示。一次性链接兑换为 HttpOnly 会话 Cookie 后跳回 `http://127.0.0.1:3090/`，临时就绪文件已清理。
+  - 在首次准备期间再点一次图标，应看到「Kausal 正在启动，请稍候」。启动后关闭浏览器再点一次，应由原实例重新打开工作台。确认原服务仍在运行，控制台未打印启动令牌。
 - [ ] **2.3 含中文与空格路径启动复核**
   - 在含中文与空格的解压路径（如 `C:\Users\<用户名>\实证 测试\Kausal`）重复运行 `Kausal.exe`，核验 `KAUSAL_APP_ROOT` 解析、Python 运行与网页加载均正常。
 - [ ] **2.4 可选 `--install` 安装模式与快捷方式**
@@ -61,7 +62,7 @@
 - [ ] **3.3 `did.xlsx` 双模式全链路（标准模式 `free` 与严格受管 `managed`）**
   - 新建工作区并导入实证 Excel 数据（例如 `did.xlsx`），完成数据读取确认（ReadConfirm）与主规格确认，分别完整跑通**标准模式**与**严格受管模式**研究：
     - [ ] **Codex 进程与环境继承**：`codex.exe app-server --listen stdio://` 正常启动并完成多轮工具调用，默认省略 `[windows]` 沙箱可稳定执行。
-    - [ ] **Stop Hook（`cmd.exe /C`）**：模型未交付直接结束回合时，`gate.ts` 通过 `cmd.exe /C` 调用 `bun.exe` 执行 `apps\gateway\hooks\delivery-gate.ts` 正常拦截或提示续跑。
+    - [ ] **Windows 研究 Hook**：确认中文工作表和列名能用 UTF-8 回传，普通命令通过 PreToolUse，回合未正式交付时 Stop Hook 能提示续跑。
     - [ ] **NTFS 目录联接（`"junction"`）与 `0o444` 只读文件删除**：`repro.ts` 在干净重放目录创建 `"junction"` 联接不报错；交付/缓存/工作区中生成的 `0o444` 只读文件（NTFS `FILE_ATTRIBUTE_READONLY`）在清理或删除工作区时先清除只读位再执行删除，不出现 `EPERM` 权限错误（原始输入文件保持只读不变）。
 - [ ] **3.4 工作区隔离扩展包（`research_packages` + 清华 TUNA 镜像）**
   - 在**标准模式**下让模型通过 `research_packages` 申请安装一个底座未包含的扩展计量包（如 `lifelines` 或 `wildboottest`）。

@@ -255,6 +255,7 @@ export class ReadonlyPythonPool {
       : (baseEnv.PYTHONPATH || srcDir)
     return spawn(pythonBin, ["-P", "-m", "killstata_econometrics_engine.readonly_worker"], {
       stdio: ["pipe", "pipe", "ignore"],
+      windowsHide: process.platform === "win32",
       env: { ...baseEnv, PYTHONPATH: pythonPath, PYTHONHASHSEED: baseEnv.PYTHONHASHSEED ?? "0" },
     })
   }

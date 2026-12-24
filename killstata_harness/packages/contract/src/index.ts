@@ -543,6 +543,66 @@ export type MethodCatalogItem = {
   assumptions?: string[]
   fn?: string
 }
+export type PythonCandidateSource = "env_override" | "selected" | "kausal_venv" | "conda" | "pyenv" | "system"
+export type PythonCandidateStatus = "ready" | "missing_packages" | "incompatible_version" | "unusable"
+export type PythonIncompatiblePackage = { name: string; installed: string; minRequired: string }
+export type PythonCandidateInfo = {
+  path: string
+  version: string | null
+  source: PythonCandidateSource
+  label: string
+  status: PythonCandidateStatus
+  compatible: boolean
+  installedCoreCount: number
+  requiredCoreCount: number
+  missingPackages: string[]
+  incompatiblePackages: PythonIncompatiblePackage[]
+}
+export type PythonInstallPhase =
+  | "idle"
+  | "probing"
+  | "downloading_python"
+  | "creating_venv"
+  | "installing_packages"
+  | "verifying"
+  | "ready"
+  | "error"
+  | "cancelled"
+export type PythonInstallProgress = {
+  phase: PythonInstallPhase
+  percent: number
+  message: string
+  detail?: string
+  startedAt?: number
+  finishedAt?: number
+  error?: string
+  targetPython?: string
+}
+export type PythonRuntimeMode = "reused_local" | "isolated_venv" | "env_override" | "missing"
+export type PythonRuntimeStatusView = {
+  schema: "killstata_python_runtime"
+  version: 1
+  platform: string
+  arch: string
+  ready: boolean
+  mode: PythonRuntimeMode
+  activePython: string | null
+  activeVersion: string | null
+  activeSource: PythonCandidateSource | null
+  activeLabel: string | null
+  selectedPython: string | null
+  isolatedVenvPath: string
+  uvAvailable: boolean
+  requiredCoreCount: number
+  missingPackages: string[]
+  incompatiblePackages: PythonIncompatiblePackage[]
+  candidates: PythonCandidateInfo[]
+  install: PythonInstallProgress
+  probedAt: number
+}
+export type PythonSelectRequest = { pythonPath: string | null }
+export type PythonInstallRequest = { basePythonPath?: string | null; forceReinstall?: boolean }
+
 export type RuntimeEnvironmentView = {
   schema: "killstata_runtime_environment"
   version: 1
@@ -550,6 +610,7 @@ export type RuntimeEnvironmentView = {
   arch: string
   pythonVersion: string | null
   pythonReady: boolean
+  pythonRuntime?: PythonRuntimeStatusView
   corePackages: RuntimePackageEntry[]
   workspaceId: string | null
   workspacePydeps: WorkspacePydepsEntry[]

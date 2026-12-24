@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "splash",
+  "description": "Kausal desktop local splash retry capability",
+  "local": true,
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-desktop-retry-gateway"
+  ]
+}

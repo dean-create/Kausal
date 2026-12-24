@@ -95,7 +95,7 @@ export function environmentInfo(w?: WorkspacePaths): Record<string, string> {
     const info: Record<string, string> = { model: "", platform: `${process.platform}-${process.arch}` }
     try {
       const code = "import sys,importlib.metadata as m\nprint('python',sys.version.split()[0])\nfor n in ['pydantic','pandas','numpy','scipy','statsmodels','linearmodels','pyfixest','rdrobust','statspai','stata-code','matplotlib','scikit-learn','pyarrow','openpyxl','xlrd','python-docx','duckdb','pyreadstat','pypdf','charset-normalizer']:\n    try: print(n,m.version(n))\n    except Exception: pass"
-      for (const line of execFileSync(currentPython, ["-I", "-c", code], { encoding: "utf8", timeout: 20000 }).trim().split(/\r?\n/)) { const [k, v] = line.trim().split(" "); if (k && v) info[k.trim()] = v.trim() }
+      for (const line of execFileSync(currentPython, ["-I", "-c", code], { encoding: "utf8", timeout: 20000, windowsHide: process.platform === "win32" }).trim().split(/\r?\n/)) { const [k, v] = line.trim().split(" "); if (k && v) info[k.trim()] = v.trim() }
     } catch { info.python = "unknown" }
     envCache = { python: currentPython, info }
   }

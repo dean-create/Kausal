@@ -33,6 +33,7 @@ export class CodexRpc {
       ? options.spawnChild()
       : spawn(codexLauncherPath(harnessRoot), ["app-server", "--listen", "stdio://"], {
         env: codexProcessEnv(home, env),
+        windowsHide: process.platform === "win32",
         stdio: ["pipe", "pipe", "inherit"], cwd })
     this.child.on("exit", (code) => {
       this.closed = true

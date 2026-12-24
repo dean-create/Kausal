@@ -25,7 +25,7 @@ describe("Windows Inno Setup 安装向导脚本校验", () => {
     expect(raw[2]).toBe(0xbf)
 
     const text = raw.toString("utf8")
-    expect(text).toContain('#define MyAppVersion "0.2.16"')
+    expect(text).toContain('#define MyAppVersion "0.2.19"')
     expect(text).toContain("OutputBaseFilename=Kausal-Setup-x64")
     expect(text).toContain("DisableDirPage=no")
     expect(text).toContain("UsePreviousAppDir=yes")
@@ -70,16 +70,16 @@ describe("Windows Inno Setup 安装向导脚本校验", () => {
     expect(swift).toContain('"repair"')
   })
 
-  test("release.yml 编译资源图标、真机静默安装/原地升级/卸载冒烟并发布 Kausal-Setup-x64.exe", () => {
+  test("release.yml 构建轻量 Tauri 2 NSIS 安装包、真机静默安装/Gateway 握手/卸载冒烟并发布 Kausal-Setup-x64.exe", () => {
     const yml = readFileSync(RELEASE_YML_PATH, "utf8")
-    expect(yml).toContain("scripts\\windows\\KausalSetup.iss")
-    expect(yml).toContain("kausal_stub.rc")
-    expect(yml).toContain("rc /nologo")
-    expect(yml).toContain("windres")
+    expect(yml).toContain("scripts/build-desktop.ts --strict-bins")
+    expect(yml).toContain("@tauri-apps/cli@2.13.1 build --bundles nsis")
+    expect(yml).toContain("@tauri-apps/cli@2.13.1 build --bundles dmg,app")
     expect(yml).toContain("Kausal-Setup-x64.exe")
-    expect(yml).toContain("/VERYSILENT")
-    expect(yml).toContain("old-stale-upgrade-test.js")
-    expect(yml).toContain("unins000.exe")
+    expect(yml).toContain('"/S", "/D=$installDir"')
+    expect(yml).toContain("uninstall.exe")
+    expect(yml).toContain("KAUSAL_READY_FILE")
+    expect(yml).toContain("prerelease:")
     expect(yml).toContain("release-assets/Kausal-Setup-x64.exe")
   })
 

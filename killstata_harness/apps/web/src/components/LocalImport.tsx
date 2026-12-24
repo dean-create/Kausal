@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { api, type LocalListing } from "../api"
 import { isImeComposing, useModalFocus } from "../focus"
 import { tidyPaths } from "../hygiene"
+import { isTauriDesktop, pickNativeDirectory } from "../lib/desktop-bridge"
 import { createWorkspace, openLocalFolderAsWorkspace } from "../store"
 
 // 创建项目（单页合一形态）：顶部填写项目名称，下方可选绑定本机源文件夹作为只读工作目录。
@@ -27,6 +28,7 @@ export function CreateProjectDialog({ onClose, initialTab = "blank" }: { onClose
   const [loading, setLoading] = useState(false)
   const [typed, setTyped] = useState("")
   const [busy, setBusy] = useState(false)
+  const desktop = isTauriDesktop()
 
   const syncAutoName = useCallback((dirPath: string) => {
     const folderBase = baseNameOf(dirPath)
@@ -39,6 +41,20 @@ export function CreateProjectDialog({ onClose, initialTab = "blank" }: { onClose
       return cur
     })
   }, [])
+
+  const openFolderPicker = useCallback(async () => {
+    if (desktop) {
+      const picked = await pickNativeDirectory("选择项目源文件夹")
+      if (picked) {
+        setSelectedDir(picked)
+        setBrowsing(false)
+        setError(undefined)
+        syncAutoName(picked)
+      }
+      return
+    }
+    setBrowsing(true)
+  }, [desktop, syncAutoName])
 
   const go = useCallback(async (dir?: string) => {
     setLoading(true); setError(undefined)
@@ -141,7 +157,7 @@ export function CreateProjectDialog({ onClose, initialTab = "blank" }: { onClose
                     <p className="mt-1 text-xs text-mute">已绑定项目文件夹，打开时不预先读取文件</p>
                     <button
                       type="button"
-                      onClick={() => setBrowsing(true)}
+                      onClick={() => void openFolderPicker()}
                       className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-ink shadow-card hover:bg-hover"
                     >
                       <FolderPlus size={13} aria-hidden />
@@ -154,7 +170,7 @@ export function CreateProjectDialog({ onClose, initialTab = "blank" }: { onClose
                     <button
                       type="button"
                       aria-label="添加源文件夹"
-                      onClick={() => setBrowsing(true)}
+                      onClick={() => void openFolderPicker()}
                       className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3.5 py-1.5 text-xs font-medium text-ink shadow-card hover:bg-hover"
                     >
                       <FolderPlus size={13} aria-hidden />

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { gateDir, gateEnabled, hookCommandFor, quoteHookArg } from "../src/gate"
+import { gateDir, gateEnabled, hookCommandFor, pretoolHookCommandFor, quoteHookArg } from "../src/gate"
 import type { WorkspacePaths } from "../src/workspaces"
 
 const ENV_KEYS = ["KAUSAL_GATE", "KILLSTATA_GATE"] as const
@@ -12,23 +12,17 @@ afterEach(() => {
   }
 })
 
-describe("gate Windows cmd.exe /C 引号与 KAUSAL_GATE* 兼容", () => {
-  test("quoteHookArg 在 win32 使用双引号并按 CommandLineToArgvW 转义末尾反斜杠，在 POSIX 保持单引号转义", () => {
-    expect(quoteHookArg("C:\\Program Files\\Kausal\\bun.exe", "win32")).toBe('"C:\\Program Files\\Kausal\\bun.exe"')
-    expect(quoteHookArg('C:\\a "quoted"\\b', "win32")).toBe('"C:\\a \\"quoted\\"\\b"')
-    expect(quoteHookArg("C:\\Users\\alice\\gate\\", "win32")).toBe('"C:\\Users\\alice\\gate\\\\"')
-    expect(quoteHookArg('C:\\a\\"b\\\\', "win32")).toBe('"C:\\a\\\\\\"b\\\\\\\\"')
+describe("gate Windows PowerShell 引号与 KAUSAL_GATE* 兼容", () => {
+  test("PowerShell 使用调用运算符并按字面量传递含空格、引号与美元符号的路径", () => {
+    const w = { codexHome: "C:\\Users\\Alice Smith\\.kausal" } as WorkspacePaths
+    const exe = "C:\\Program Files\\Kausal\\bun.exe"
+    const script = "C:\\O'Brien\\$test\\hook.ts"
+    expect(quoteHookArg(script, "win32")).toBe("'C:\\O''Brien\\$test\\hook.ts'")
+    const expected = "& 'C:\\Program Files\\Kausal\\bun.exe' 'C:\\O''Brien\\$test\\hook.ts'"
+    expect(pretoolHookCommandFor("win32", exe, script)).toBe(expected)
+    expect(quoteHookArg("O’Brien", "win32")).toBe("'O’’Brien'")
+    expect(hookCommandFor(w, "win32", exe, script)).toBe(expected + " '" + gateDir(w) + "'")
     expect(quoteHookArg("/a'b/c", "darwin")).toBe("'/a'\\''b/c'")
-  })
-
-  test("hookCommandFor 在 win32 生成三个双引号参数以适配 cmd.exe /C", () => {
-    const w = { codexHome: "C:\\Users\\Alice Smith\\.kausal\\workspaces\\1\\codex-home" } as WorkspacePaths
-    const cmd = hookCommandFor(w, "win32", "C:\\Program Files\\Kausal\\bun.exe", "C:\\Program Files\\Kausal\\delivery-gate.ts")
-    expect(cmd).toBe(
-      `"C:\\Program Files\\Kausal\\bun.exe" "C:\\Program Files\\Kausal\\delivery-gate.ts" "${gateDir(w)}"`,
-    )
-    expect(cmd.startsWith('"')).toBe(true)
-    expect(cmd.includes("'")).toBe(false)
   })
 
   test("gateEnabled 优先读取 KAUSAL_GATE 并回退到 KILLSTATA_GATE", () => {

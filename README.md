@@ -8,7 +8,7 @@
 
 **简体中文** · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.2.16-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.19-2563eb?style=flat-square)](https://github.com/dean-create/Kausal/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20.dmg-111827?style=flat-square&logo=apple)](https://github.com/dean-create/Kausal/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-x64%20Setup%20.exe%20%2F%20.zip-0078d4?style=flat-square&logo=windows)](https://github.com/dean-create/Kausal/releases/latest)
@@ -96,8 +96,8 @@
 
 前往 [GitHub Releases](https://github.com/dean-create/Kausal/releases/latest) 下载对应平台安装包：
 
-- **macOS（Apple Silicon `arm64`）**：下载 `Kausal-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 **Kausal** 启动（常驻顶部菜单栏，首次启动自动配置独立 Python 3.12 环境并打开本机工作台）。
-- **Windows（x64 图形安装向导，推荐）**：下载 `Kausal-Setup-x64.exe`（内置免安装 Python 3.12 与离线科学计算轮子，无需预装 Python/Node）→ 双击按向导自由选择安装到 C 盘/D 盘等任意目录，自动创建桌面快捷方式并支持常规卸载；另提供绿色便携版 `Kausal-win-x64.zip`（完整解压后双击 `Kausal.exe` 或 `start.bat` 启动）。
+- **macOS（Apple Silicon `arm64`）**：下载轻量原生桌面包 `Kausal-macOS-arm64.dmg` → 拖入「应用程序」→ 双击 **Kausal** 直接进入独立桌面窗口（秒开不跳转浏览器，支持深浅色一体化标题栏、原生文件选择与按需两层复用/隔离安装本机 Python 3.12+ 计量环境）。
+- **Windows（x64 原生桌面安装向导，推荐）**：下载轻量安装包 `Kausal-Setup-x64.exe`（不再捆绑 300MB+ 离线轮子，全程零黑框弹窗）→ 双击按向导自由选择安装到 C 盘/D 盘等任意目录，直接以独立原生桌面应用运行；启动后仅做毫秒级只读探测，优先复用本机 Python 3.12+ 或已就绪的 Conda/venv 环境，缺包时可在应用内一键图形化隔离补齐。
 
 <details>
 <summary><b>首次打开如遇 macOS / Windows「未知开发者」安全提示（10 秒放行指南）</b></summary>
@@ -134,7 +134,7 @@ bun run start          # 启动本机工作台，在网页「设置 → 模型�
 ## 架构概览
 
 ```text
-浏览器（React + KaTeX + 4 标签研究画布）
+原生桌面应用（Tauri 2）/ 浏览器（React + KaTeX + 4 标签研究画布）
    │  HTTP / SSE（本机回环 127.0.0.1 + 一次性令牌会话认证）
    ▼
 Gateway（apps/gateway）──▶ codex app-server（JSON-RPC）──▶ Model Adapter ──▶ 26 家模型服务商 / Ollama

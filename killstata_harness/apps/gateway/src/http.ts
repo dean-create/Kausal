@@ -74,7 +74,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
   const selectedModel = () => experiment?.upstream.model ?? model.id
   const selectedProvider = () => experiment ? experiment.providerId === undefined ? "deepseek" : experiment.providerId : model.provider
   const selectedKey = () => experiment ? experiment.upstream.apiKey : model.apiKey()
-  const launchToken = randomBytes(24).toString("base64url")
+  let launchToken = randomBytes(24).toString("base64url")
   let launchTokenUsed = false
   const session = randomBytes(32).toString("base64url")
   const adapterToken = randomBytes(24).toString("base64url")
@@ -390,6 +390,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
     "/kausal-shark-64.png", "/kausal-shark-180.png",
     "/kausal-shark-icon-512.png", "/kausal-shark-touch-180.png", "/kausal-shark-mask.svg",
   ])
+  const isDesktop = process.env.KAUSAL_DESKTOP === "1"
   const gzipAssetCache = new Map<string, { etag: string; gz: Uint8Array }>()
   const staticFile = async (url: URL, method = "GET", req?: Request) => {
     let rel: string
@@ -415,7 +416,9 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
       ...(isHashedAsset ? { "cache-control": "public, max-age=31536000, immutable", etag } : {}),
       ...(isPublicIcon ? { "cache-control": "public, max-age=86400", etag } : {}),
       ...(file.endsWith(".ico") ? { "content-type": "image/x-icon" } : {}),
-      "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'",
+      "content-security-policy": isDesktop
+        ? "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
+        : "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'",
     }
     if (!isIndexHtml && req?.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers })
     if (method === "HEAD") {
@@ -449,7 +452,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
       const allowHeadIcon = !origin && req.method === "HEAD" && PUBLIC_STATIC_ICONS.has(url.pathname)
       if (origin ? origin !== `http://${authority}` : (req.method !== "GET" && !allowHeadIcon)) return fail(403, "Origin 无效")
       const unauthorizedHtml = (title: string, subtitle: string) => {
-        const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kausal</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f8f8f7;color:#1f2328}@media(prefers-color-scheme:dark){body{background:#121316;color:#e6edf3}.card{background:#1b1d22;border-color:#2d3139}.sub{color:#9ca3af}}.card{max-width:380px;margin:16px;padding:28px 24px;border-radius:16px;border:1px solid #e5e7eb;background:#fff;text-align:center}.t{margin:0 0 8px;font-size:16px;font-weight:600}.sub{margin:0;font-size:13px;line-height:1.6;color:#57606a}</style></head><body><main class="card"><h1 class="t">${title}</h1><p class="sub">${subtitle}</p></main></body></html>`
+        const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kausal</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f8f8f7;color:#1f2328}.card{max-width:380px;margin:16px;padding:28px 24px;border-radius:16px;border:1px solid #e5e7eb;background:#fff;text-align:center}.t{margin:0 0 8px;font-size:16px;font-weight:600}.sub{margin:0;font-size:13px;line-height:1.6;color:#57606a}@media(prefers-color-scheme:dark){body{background:#121316;color:#e6edf3}.card{background:#1b1d22;border-color:#2d3139}.sub{color:#9ca3af}}</style></head><body><main class="card"><h1 class="t">${title}</h1><p class="sub">${subtitle}</p></main></body></html>`
         return new Response(req.method === "HEAD" ? null : html, {
           status: 401,
           headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" },
@@ -457,6 +460,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
       }
       if (url.pathname === "/" && url.searchParams.has("token")) {
         if (authed(req) && (req.method === "GET" || req.method === "HEAD")) {
+          if (same(url.searchParams.get("token")!, launchToken)) launchTokenUsed = true
           return new Response(null, { status: 302, headers: { location: "/", "cache-control": "no-store" } })
         }
         if (launchTokenUsed || !same(url.searchParams.get("token")!, launchToken)) {
@@ -465,7 +469,24 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
           return fail(401, "启动链接无效")
         }
         launchTokenUsed = true
-        return new Response(null, { status: 302, headers: { location: "/", "cache-control": "no-store", "set-cookie": `ks_session=${session}; HttpOnly; SameSite=Strict; Path=/` } })
+        const cookieHeader = `ks_session=${session}; HttpOnly; SameSite=Strict; Path=/`
+        if (isDesktop && req.method === "GET") {
+          // Tauri WKWebView/WebView2 从 tauri:// 跨站跳转后若直接 302，WebKit 不会在重定向链携带 SameSite=Strict Cookie；
+          // 先以 200 OK 在同源落盘 Cookie，再用 meta refresh 发起纯同源跳转到 /，保持 SameSite=Strict 与零 ?token= 残留。
+          const handoffHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>Kausal</title><style>html,body{margin:0;height:100%;background:#ffffff}@media(prefers-color-scheme:dark){html,body{background:#0e1014}}</style></head><body></body></html>`
+          return new Response(handoffHtml, {
+            status: 200,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "cache-control": "no-store",
+              "set-cookie": cookieHeader,
+              "x-content-type-options": "nosniff",
+              "x-frame-options": "DENY",
+              "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+            },
+          })
+        }
+        return new Response(null, { status: 302, headers: { location: "/", "cache-control": "no-store", "set-cookie": cookieHeader } })
       }
       if ((req.method === "GET" || req.method === "HEAD") && PUBLIC_STATIC_ICONS.has(url.pathname)) return staticFile(url, req.method)
       if (!authed(req)) {
@@ -496,6 +517,13 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
     dropEventStreams(opts: { resync?: boolean } = {}) { if (opts.resync) for (const w of workers.values()) w.forceResync(); for (const d of [...streams]) d() },
     closeMethodChecks,
     workers, server, launchUrl: `http://127.0.0.1:${server.port}/?token=${launchToken}`, session, adapter,
+    renewLaunchUrl() {
+      if (launchTokenUsed) {
+        launchToken = randomBytes(24).toString("base64url")
+        launchTokenUsed = false
+      }
+      return `http://127.0.0.1:${server.port}/?token=${launchToken}`
+    },
     stop() { clearInterval(idleReaper); closeSharedReadonlyPythonPool(); inGatewayDataDir(dataRoot, () => { void closeMethodChecks().catch(() => console.error("本地方法检查清理未确认。")); for (const w of workers.values()) w.stop(); server.stop(true); adapter.stop(true) }) },
     async stopAndWait() {
       clearInterval(idleReaper)

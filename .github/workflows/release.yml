@@ -6,9 +6,17 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish artifacts to GitHub Release (requires tag or creates draft)"
+        description: "Publish artifacts to GitHub Release"
         type: boolean
         default: false
+      prerelease:
+        description: "Mark GitHub Release as Pre-release (never overrides Latest)"
+        type: boolean
+        default: true
+      tag_name:
+        description: "Release tag when dispatching manually (e.g. v0.2.19)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -28,289 +36,129 @@ jobs:
         with:
           bun-version: "1.4.5"
 
-      - name: Setup Python 3.12
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: "3.12"
-
       - name: Setup uv
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           version: "0.11.26"
 
+      - name: Verify Rust toolchain
+        run: rustc --version && cargo --version
+
       - name: Install JS dependencies
         working-directory: killstata_harness
         run: bun install --frozen-lockfile
+
+      - name: Setup Codex runtime for Windows x64
+        working-directory: killstata_harness
+        run: bun --no-env-file scripts/setup.ts codex
 
       - name: Build Web UI
         working-directory: killstata_harness
         run: bun --no-env-file run build:web
 
-      - name: Compile native Win32 C launcher stub (Kausal.exe)
+      - name: Stage slim Tauri desktop runtime (no offline wheels or bundled Python)
+        working-directory: killstata_harness
+        run: bun --no-env-file scripts/build-desktop.ts --strict-bins
+
+      - name: Run Tauri Rust unit tests
+        working-directory: killstata_harness/apps/desktop/src-tauri
+        run: cargo test
+
+      - name: Build Windows x64 slim NSIS installer (Tauri 2)
+        working-directory: killstata_harness/apps/desktop
+        run: bun x @tauri-apps/cli@2.13.1 build --bundles nsis
+
+      - name: Package & smoke-test Kausal-Setup-x64.exe
         working-directory: killstata_harness
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          New-Item -ItemType Directory -Force -Path ".cache/win-staging/stub" | Out-Null
-          $stubOut = Join-Path (Resolve-Path ".cache/win-staging/stub").Path "Kausal.exe"
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vcvars = $null
-          if (Test-Path $vswhere) {
-            $vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
-            if ($vsPath) {
-              $candidate = Join-Path $vsPath.Trim() "VC\Auxiliary\Build\vcvars64.bat"
-              if (Test-Path $candidate) { $vcvars = $candidate }
-            }
-          }
-          $objDir = Join-Path (Resolve-Path ".cache/win-staging/stub").Path "obj"
-          New-Item -ItemType Directory -Force -Path $objDir | Out-Null
-          $pkg = Get-Content "packages/launcher/package.json" -Raw | ConvertFrom-Json
-          $verMatch = [regex]::Match("$($pkg.version)".Trim(), '^(\d+)\.(\d+)\.(\d+)')
-          $vMaj = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { "0" }
-          $vMin = if ($verMatch.Success) { $verMatch.Groups[2].Value } else { "2" }
-          $vPat = if ($verMatch.Success) { $verMatch.Groups[3].Value } else { "9" }
-          @(
-            "#define KAUSAL_VER_MAJOR $vMaj"
-            "#define KAUSAL_VER_MINOR $vMin"
-            "#define KAUSAL_VER_PATCH $vPat"
-            "#define KAUSAL_VER_STR `"$vMaj.$vMin.$vPat.0`""
-          ) | Set-Content -Path (Join-Path $objDir "kausal_version.h") -Encoding ASCII
-          if ($vcvars) {
-            Write-Host "Compiling Kausal.exe stub with MSVC cl.exe (/MT static CRT, x64)"
-            $objOut = Join-Path $objDir "kausal_stub.obj"
-            $resOut = Join-Path $objDir "kausal_stub.res"
-            $buildCmd = Join-Path $objDir "build_stub.cmd"
-            @(
-              "@echo off"
-              "call `"$vcvars`""
-              "if errorlevel 1 exit /b 1"
-              "where rc >nul 2>nul"
-              "if errorlevel 1 goto :compile_no_res"
-              "rc /nologo /DKAUSAL_GENERATED_VERSION /i `"$objDir`" /i scripts\windows /fo `"$resOut`" scripts\windows\kausal_stub.rc"
-              "if errorlevel 1 exit /b 1"
-              "cl /nologo /O2 /MT /W4 /WX scripts\windows\kausal_stub.c `"$resOut`" /Fo`"$objOut`" /Fe`"$stubOut`" shell32.lib"
-              "exit /b %errorlevel%"
-              ":compile_no_res"
-              "cl /nologo /O2 /MT /W4 /WX scripts\windows\kausal_stub.c /Fo`"$objOut`" /Fe`"$stubOut`" shell32.lib"
-            ) | Set-Content -Path $buildCmd -Encoding ASCII
-            & cmd.exe /d /s /c $buildCmd
-          } else {
-            $gcc = Get-Command gcc -ErrorAction SilentlyContinue
-            if (-not $gcc) { throw "Neither Visual Studio MSVC (vcvars64.bat) nor gcc found on windows-latest" }
-            Write-Host "Compiling Kausal.exe stub with MinGW gcc (-m64 -static -static-libgcc)"
-            $resOut = Join-Path $objDir "kausal_stub.res.o"
-            $windres = Get-Command windres -ErrorAction SilentlyContinue
-            $gccArgs = @("-O2", "-Wall", "-Wextra", "-Werror", "-m64", "-static", "-static-libgcc", "-s", "scripts/windows/kausal_stub.c")
-            if ($windres) {
-              Write-Host "Compiling scripts/windows/kausal_stub.rc with MinGW windres"
-              & $windres.Source -DKAUSAL_GENERATED_VERSION -I $objDir -I "scripts/windows" "scripts/windows/kausal_stub.rc" -O coff -o $resOut
-              if ($LASTEXITCODE -ne 0) { throw "Failed to compile scripts/windows/kausal_stub.rc with windres" }
-              $gccArgs += $resOut
-            }
-            $gccArgs += @("-lshell32", "-o", $stubOut)
-            & $gcc.Source @gccArgs
-          }
-          if ($LASTEXITCODE -ne 0) { throw "Failed to compile scripts/windows/kausal_stub.c" }
-          $stubSize = (Get-Item $stubOut).Length
-          Write-Host "Compiled native Kausal.exe stub: $stubSize bytes"
-          if ($stubSize -le 0 -or $stubSize -ge 524288) {
-            throw "Kausal.exe stub size ($stubSize bytes) exceeds 512 KB ceiling"
-          }
-          # Verify PE32+ x64 (0x8664) header and ensure no MinGW runtime DLL dependencies leaked into Kausal.exe
-          $env:KAUSAL_STUB_PATH = $stubOut
-          bun --no-env-file -e '
-            import { readFileSync } from "node:fs";
-            import { assertWindowsPeExecutable } from "./scripts/release";
-            const p = process.env.KAUSAL_STUB_PATH!;
-            assertWindowsPeExecutable(p, "x64", "Kausal.exe");
-            const raw = readFileSync(p).toString("latin1").toLowerCase();
-            for (const dll of ["libgcc_s", "libwinpthread", "libstdc++"]) {
-              if (raw.includes(dll)) throw new Error(`Forbidden dynamic MinGW runtime dependency in Kausal.exe: ${dll}`);
-            }
-            console.log("KAUSAL_STUB_PE_X64_STATIC_OK");
-          '
-          if ($LASTEXITCODE -ne 0) { throw "Kausal.exe PE/static-CRT verification failed" }
+          $nsisDir = "apps/desktop/src-tauri/target/release/bundle/nsis"
+          $nsisExe = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $nsisExe) { throw "Missing NSIS setup executable in $nsisDir" }
 
-      - name: Build Windows x64 offline release
-        working-directory: killstata_harness
-        run: bun --no-env-file scripts/release-win.ts --launcher-exe .cache/win-staging/stub/Kausal.exe
+          $outDir = ".cache/releases/Kausal-win-x64"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $setupExe = Join-Path (Resolve-Path $outDir).Path "Kausal-Setup-x64.exe"
+          Copy-Item -Path $nsisExe.FullName -Destination $setupExe -Force
 
-      - name: Real Windows smoke test (extract, CLI, desktop.ini, launcher tests)
-        working-directory: killstata_harness
-        shell: pwsh
-        env:
-          KAUSAL_NO_PAUSE: "1"
-        run: |
-          $ErrorActionPreference = "Stop"
-          $smokeDir = Join-Path $env:TEMP "kausal-win-smoke"
-          if (Test-Path $smokeDir) { Remove-Item -Recurse -Force $smokeDir }
-          $zipAbs = (Resolve-Path ".cache/releases/Kausal-win-x64/Kausal-win-x64.zip").Path
-          $sumLines = Get-Content ".cache/releases/Kausal-win-x64/SHA256SUMS.txt"
-          $zipSumLine = $sumLines | Where-Object { $_ -match '^\s*([a-f0-9]{64})\s+\*?Kausal-win-x64\.zip\s*$' } | Select-Object -First 1
-          if (-not $zipSumLine) { throw "Missing Kausal-win-x64.zip digest in SHA256SUMS.txt" }
-          $expectedZipSha = ($zipSumLine -split '\s+')[0].ToLowerInvariant()
-          $actualZipSha = (Get-FileHash -Algorithm SHA256 -Path $zipAbs).Hash.ToLowerInvariant()
-          if ($actualZipSha -ne $expectedZipSha) { throw "Kausal-win-x64.zip SHA-256 mismatch: $actualZipSha vs $expectedZipSha" }
-          Expand-Archive -Path $zipAbs -DestinationPath $smokeDir -Force
-
-          # Real Windows Explorer (zipfldr.dll) extraction smoke test on codex.exe (guards against 0x80004005)
-          $manifestObj = Get-Content (Join-Path $smokeDir "release-manifest.json") -Raw | ConvertFrom-Json
-          if ($manifestObj.files | Where-Object { $_.path -like "*/codex-code-mode-host.exe" -or $_.path -like "*/voice/*" }) {
-            throw "Stripped Codex artifacts (codex-code-mode-host.exe or voice/) unexpectedly present in release-manifest.json"
+          $sizeMb = [math]::Round((Get-Item $setupExe).Length / 1MB, 1)
+          Write-Host "Slim Windows installer built: Kausal-Setup-x64.exe ($sizeMb MB)"
+          if ((Get-Item $setupExe).Length -gt 260MB) {
+            throw "Slim installer unexpectedly exceeded 260 MB ceiling ($sizeMb MB)"
           }
-          $expectedEntry = $manifestObj.files | Where-Object { $_.path -like "*/bin/codex.exe" } | Select-Object -First 1
-          if (-not $expectedEntry) { throw "Missing codex.exe entry in release-manifest.json" }
-          $relParentWin = (Split-Path -Path ($expectedEntry.path -replace "/", "\") -Parent)
-          $shellSmokeDir = Join-Path $env:TEMP "kausal-win-shell-zipfldr"
-          if (Test-Path $shellSmokeDir) { Remove-Item -Recurse -Force $shellSmokeDir }
-          New-Item -ItemType Directory -Path $shellSmokeDir | Out-Null
-          $shell = New-Object -ComObject Shell.Application
-          $binFolder = $shell.NameSpace("$zipAbs\$relParentWin")
-          if (-not $binFolder) { throw "zipfldr.dll failed to open Codex bin folder inside Kausal-win-x64.zip ($relParentWin)" }
-          $codexItem = $binFolder.ParseName("codex.exe")
-          if (-not $codexItem) { throw "zipfldr.dll failed to locate codex.exe inside Kausal-win-x64.zip" }
-          $destNs = $shell.NameSpace($shellSmokeDir)
-          # 0x0414 = FOF_SILENT (0x04) | FOF_NOCONFIRMATION (0x10) | FOF_NOERRORUI (0x0400)
-          $destNs.CopyHere($codexItem, 0x0414)
-          $extractedCodex = Join-Path $shellSmokeDir "codex.exe"
-          $verified = $false
-          $lastHash = ""
-          $deadline = (Get-Date).AddSeconds(60)
-          while ((Get-Date) -lt $deadline) {
-            if ((Test-Path $extractedCodex) -and ((Get-Item $extractedCodex).Length -eq $expectedEntry.size)) {
-              try {
-                $lastHash = (Get-FileHash -Algorithm SHA256 -Path $extractedCodex -ErrorAction Stop).Hash.ToLowerInvariant()
-                if ($lastHash -eq $expectedEntry.sha256) { $verified = $true; break }
-              } catch {
-                # CopyHere handle still flushing; retry until unlocked
+
+          # Verify silent install into custom directory (e.g. D:\Kausal equivalent) and bundled Gateway startup
+          $installDir = Join-Path $env:RUNNER_TEMP "kausal-nsis-smoke"
+          if (Test-Path $installDir) { Remove-Item -Recurse -Force $installDir }
+          $installProc = Start-Process -FilePath $setupExe -ArgumentList "/S", "/D=$installDir" -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) { throw "NSIS silent install failed with exit code $($installProc.ExitCode)" }
+
+          $appExe = Join-Path $installDir "kausal-desktop.exe"
+          if (-not (Test-Path $appExe)) {
+            $appExe = Get-ChildItem -Path $installDir -Filter "*.exe" | Where-Object { $_.Name -notlike "uninstall*" } | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $appExe -or -not (Test-Path $appExe)) { throw "Installed Kausal desktop executable not found in $installDir" }
+
+          $runtimeRoot = Join-Path $installDir "runtime"
+          if (-not (Test-Path (Join-Path $runtimeRoot "apps\gateway\src\main.js"))) {
+            throw "Bundled Gateway entry missing under $runtimeRoot"
+          }
+          if (-not (Test-Path (Join-Path $runtimeRoot "runtime\bun.exe"))) {
+            throw "Bundled bun.exe missing under $runtimeRoot"
+          }
+          if (-not (Test-Path (Join-Path $runtimeRoot "runtime\uv.exe"))) {
+            throw "Bundled uv.exe missing under $runtimeRoot"
+          }
+          $whls = Get-ChildItem -Path $runtimeRoot -Recurse -Filter "*.whl" -ErrorAction SilentlyContinue
+          if ($whls) { throw "Slim desktop bundle unexpectedly contains offline wheels" }
+
+          # Smoke-test bundled Gateway authenticated ready handshake
+          $readyFile = Join-Path $env:RUNNER_TEMP "kausal-win-ready.json"
+          if (Test-Path $readyFile) { Remove-Item -Force $readyFile }
+          $dataDir = Join-Path $env:RUNNER_TEMP "kausal-win-data"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = Join-Path $runtimeRoot "runtime\bun.exe"
+          $psi.Arguments = "--no-env-file `"$runtimeRoot\apps\gateway\src\main.js`""
+          $psi.WorkingDirectory = $runtimeRoot
+          $psi.UseShellExecute = $false
+          $psi.CreateNoWindow = $true
+          $psi.EnvironmentVariables["PORT"] = "0"
+          $psi.EnvironmentVariables["KAUSAL_READY_FILE"] = $readyFile
+          $psi.EnvironmentVariables["KAUSAL_DATA_DIR"] = $dataDir
+          $gw = [System.Diagnostics.Process]::Start($psi)
+          try {
+            $deadline = [DateTime]::UtcNow.AddSeconds(20)
+            $ok = $false
+            while ([DateTime]::UtcNow -lt $deadline) {
+              if (Test-Path $readyFile) {
+                $payload = Get-Content -LiteralPath $readyFile -Raw | ConvertFrom-Json
+                if ($payload.launchUrl -and $payload.launchUrl.StartsWith("http://127.0.0.1:")) {
+                  $uri = [Uri]$payload.launchUrl
+                  $health = Invoke-WebRequest -Uri "$($uri.Scheme)://$($uri.Authority)/api/health" -SkipHttpErrorCheck -TimeoutSec 5
+                  $ok = $health.StatusCode -eq 401
+                  break
+                }
               }
+              Start-Sleep -Milliseconds 200
             }
-            Start-Sleep -Milliseconds 300
+            if (-not $ok) { throw "Bundled Gateway failed ready handshake on Windows" }
+            Write-Host "Windows bundled Gateway handshake verified (HTTP 401 auth enforced)"
+          } finally {
+            if ($gw -and -not $gw.HasExited) { $gw.Kill() }
+            Remove-Item -Force $readyFile -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue
           }
-          if (-not $verified) {
-            if (-not (Test-Path $extractedCodex)) { throw "Windows Explorer zipfldr.dll failed to extract codex.exe" }
-            throw "zipfldr.dll extracted codex.exe hash mismatch or remained locked: $lastHash vs $($expectedEntry.sha256)"
+
+          $uninst = Join-Path $installDir "uninstall.exe"
+          if (Test-Path $uninst) {
+            Start-Process -FilePath $uninst -ArgumentList "/S" -Wait | Out-Null
           }
-          Write-Host "Windows Explorer zipfldr.dll extraction verified (codex.exe SHA-256 match)"
-          Remove-Item -Recurse -Force $shellSmokeDir -ErrorAction SilentlyContinue
-
-          $codexBin = Join-Path $smokeDir ($expectedEntry.path -replace "/", "\")
-          $codexVer = (& $codexBin --version).Trim()
-          Write-Host "codex.exe --version => $codexVer"
-          if ($LASTEXITCODE -ne 0 -or -not $codexVer) { throw "codex.exe --version failed" }
-          & $codexBin app-server --help | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "codex.exe app-server --help failed" }
-
-          $ver = (& (Join-Path $smokeDir "Kausal.exe") --version).Trim()
-          Write-Host "Kausal.exe --version => $ver"
-          if (-not $ver) { throw "Kausal.exe --version returned empty output" }
-
-          & (Join-Path $smokeDir "Kausal.exe") --help | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "Kausal.exe --help failed" }
-
-          $bunVer = (& (Join-Path $smokeDir "runtime/bun.exe") --no-env-file (Join-Path $smokeDir "apps/launcher/cli.js") --version).Trim()
-          if ($bunVer -ne $ver) { throw "Fallback bun launcher version mismatch: $bunVer vs $ver" }
-
-          Set-Content -Path (Join-Path $smokeDir "desktop.ini") -Value "[.ShellClassInfo]"
-          bun --no-env-file scripts/release.ts verify $smokeDir | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "verifyRelease failed with desktop.ini present" }
-
-          bun --no-env-file test packages/launcher/test/cli.test.ts packages/launcher/test/args.test.ts packages/launcher/test/process-group.test.ts
-          if ($LASTEXITCODE -ne 0) { throw "Windows launcher unit tests failed" }
-
-          bun --no-env-file -e '
-            import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-            import { tmpdir } from "node:os";
-            import path from "node:path";
-            import { acquireLauncherLock } from "./packages/launcher/src/locks";
-            const dir = mkdtempSync(path.join(tmpdir(), "kausal-win-lock-"));
-            try {
-              writeFileSync(path.join(dir, ".killstata-install.json"), "{\"schema\":\"killstata_install_root\",\"version\":1}");
-              const lock = acquireLauncherLock(dir);
-              lock.release();
-              if (existsSync(path.join(dir, ".run.lock"))) throw new Error(".run.lock still exists after release on Windows");
-              console.log("WINDOWS_LOCK_RELEASE_OK");
-            } finally {
-              rmSync(dir, { recursive: true, force: true });
-            }
-          '
-          if ($LASTEXITCODE -ne 0) { throw "Windows lock release test failed" }
-
-          Remove-Item -Recurse -Force $smokeDir
-          Copy-Item ".cache/releases/Kausal-win-x64/SHA256SUMS.txt" ".cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt"
-
-      - name: Build & smoke-test Windows Setup Wizard (Kausal-Setup-x64.exe)
-        working-directory: killstata_harness
-        shell: pwsh
-        env:
-          KAUSAL_NO_PAUSE: "1"
-        run: |
-          $ErrorActionPreference = "Stop"
-          $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
-          if (-not $iscc) {
-            $defaultIscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-            if (Test-Path $defaultIscc) { $iscc = $defaultIscc }
-          }
-          if (-not $iscc) {
-            choco install innosetup -y --no-progress --require-checksums
-            $defaultIscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-            if (Test-Path $defaultIscc) { $iscc = $defaultIscc }
-            else { $iscc = (Get-Command iscc).Source }
-          }
-          $isccSha = (Get-FileHash -Algorithm SHA256 -Path $iscc).Hash.ToLowerInvariant()
-          Write-Host "Using Inno Setup compiler: $iscc (SHA-256: $isccSha)"
-
-          $pkg = Get-Content "packages/launcher/package.json" -Raw | ConvertFrom-Json
-          $appVer = "$($pkg.version)".Trim()
-          if (-not $appVer) { throw "Missing version in packages/launcher/package.json" }
-          $stageDir = Join-Path $env:TEMP "kausal-setup-stage"
-          if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
-          Expand-Archive -Path ".cache/releases/Kausal-win-x64/Kausal-win-x64.zip" -DestinationPath $stageDir -Force
-
-          $outDir = (Resolve-Path ".cache/releases/Kausal-win-x64").Path
-          $repoRoot = (Resolve-Path "..").Path
-          & $iscc "/DMyAppVersion=$appVer" "/DSourceDir=$stageDir" "/DOutputDir=$outDir" "/DRepoRoot=$repoRoot" "scripts\windows\KausalSetup.iss"
-          if ($LASTEXITCODE -ne 0) { throw "ISCC compilation failed" }
-
-          $setupExe = Join-Path $outDir "Kausal-Setup-x64.exe"
-          if (-not (Test-Path $setupExe)) { throw "Missing Kausal-Setup-x64.exe after ISCC build" }
-
-          # Real Windows silent install to custom folder (simulating user choosing D:\Kausal etc.)
-          $installTestDir = Join-Path $env:TEMP "kausal-wizard-install-test"
-          if (Test-Path $installTestDir) { Remove-Item -Recurse -Force $installTestDir }
-          $installProc = Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$installTestDir`"" -Wait -PassThru
-          if ($installProc.ExitCode -ne 0) { throw "Kausal-Setup-x64.exe silent install failed with exit code $($installProc.ExitCode)" }
-
-          $installedVer = (& (Join-Path $installTestDir "Kausal.exe") --version).Trim()
-          Write-Host "Installed Kausal.exe --version => $installedVer"
-          if (-not $installedVer) { throw "Installed Kausal.exe --version returned empty output" }
-
-          bun --no-env-file scripts/release.ts verify $installTestDir | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "verifyRelease failed on installed directory" }
-
-          # Simulate a stale asset from an older version and verify silent in-place upgrade cleans it
-          $staleDir = Join-Path $installTestDir "apps\web\dist\assets"
-          New-Item -ItemType Directory -Force -Path $staleDir | Out-Null
-          $staleAsset = Join-Path $staleDir "old-stale-upgrade-test.js"
-          Set-Content -Path $staleAsset -Value "// simulated stale asset from previous Kausal version"
-          $upgradeProc = Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$installTestDir`"" -Wait -PassThru
-          if ($upgradeProc.ExitCode -ne 0) { throw "Kausal-Setup-x64.exe silent in-place upgrade failed with exit code $($upgradeProc.ExitCode)" }
-          if (Test-Path $staleAsset) { throw "Stale asset survived in-place upgrade: $staleAsset" }
-          bun --no-env-file scripts/release.ts verify $installTestDir | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "verifyRelease failed after in-place upgrade" }
-          Write-Host "In-place upgrade smoke test verified (stale asset removed, verifyRelease passed)"
-
-          $uninstaller = Join-Path $installTestDir "unins000.exe"
-          if (-not (Test-Path $uninstaller)) { throw "Uninstaller unins000.exe not found" }
-          $uninstProc = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
-          if ($uninstProc.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($uninstProc.ExitCode)" }
-
-          Remove-Item -Recurse -Force $stageDir -ErrorAction SilentlyContinue
-          Remove-Item -Recurse -Force $installTestDir -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force $installDir -ErrorAction SilentlyContinue
 
           $setupHash = (Get-FileHash -Algorithm SHA256 -Path $setupExe).Hash.ToLowerInvariant()
-          $sumWinPath = (Resolve-Path ".cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt").Path
-          [System.IO.File]::AppendAllText($sumWinPath, "$setupHash  Kausal-Setup-x64.exe`n", [System.Text.UTF8Encoding]::new($false))
+          $sumWinPath = Join-Path (Resolve-Path $outDir).Path "SHA256SUMS-win-x64.txt"
+          [System.IO.File]::WriteAllText($sumWinPath, "$setupHash  Kausal-Setup-x64.exe`n", [System.Text.UTF8Encoding]::new($false))
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -319,10 +167,7 @@ jobs:
           retention-days: 1
           path: |
             killstata_harness/.cache/releases/Kausal-win-x64/Kausal-Setup-x64.exe
-            killstata_harness/.cache/releases/Kausal-win-x64/Kausal-win-x64.zip
             killstata_harness/.cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt
-            killstata_harness/.cache/releases/Kausal-win-x64/install.md
-            killstata_harness/.cache/releases/Kausal-win-x64/windows-acceptance-checklist.md
 
   build-macos:
     runs-on: macos-15
@@ -334,6 +179,14 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.5"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.11.26"
+
+      - name: Verify Rust toolchain
+        run: rustc --version && cargo --version
 
       - name: Install JS dependencies
         working-directory: killstata_harness
@@ -347,71 +200,82 @@ jobs:
         working-directory: killstata_harness
         run: bun --no-env-file run build:web
 
-      - name: Import Apple Developer ID certificate (if configured)
-        id: apple_cert
-        env:
-          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
-          APPLE_CERT_P12_PASSWORD: ${{ secrets.APPLE_CERT_P12_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set -euo pipefail
-          if [ -n "${APPLE_CERT_P12_BASE64:-}" ] && [ -n "${APPLE_CERT_P12_PASSWORD:-}" ]; then
-            KEYCHAIN_PATH="$RUNNER_TEMP/kausal-signing.keychain-db"
-            KEYCHAIN_PASS="$(openssl rand -hex 24)"
-            echo "$APPLE_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
-            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
-            security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERT_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
-            security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
-            rm -f "$RUNNER_TEMP/cert.p12"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-            if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
-              echo "notarize=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "notarize=false" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "notarize=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build macOS arm64 Kausal.app & DMG
+      - name: Stage slim Tauri desktop runtime (no offline wheels or bundled Python)
         working-directory: killstata_harness
+        run: bun --no-env-file scripts/build-desktop.ts --strict-bins
+
+      - name: Run Tauri Rust unit tests
+        working-directory: killstata_harness/apps/desktop/src-tauri
+        run: cargo test
+
+      - name: Build macOS arm64 slim Kausal.app & DMG (Tauri 2)
+        working-directory: killstata_harness/apps/desktop
         env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERT_P12_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set -euo pipefail
-          ARGS=()
-          if [ "${{ steps.apple_cert.outputs.signed }}" != "true" ]; then
-            ARGS+=(--unsigned)
-          fi
-          if [ "${{ steps.apple_cert.outputs.notarize }}" = "true" ]; then
-            ARGS+=(--notarize)
-          fi
-          bun --no-env-file scripts/release-mac.ts "${ARGS[@]}"
+        run: bun x @tauri-apps/cli@2.13.1 build --bundles dmg,app
 
-      - name: Real macOS smoke test (mount DMG, codesign, verifyRelease, CLI)
+      - name: Package & smoke-test Kausal-macOS-arm64.dmg
         working-directory: killstata_harness
         run: |
           set -euo pipefail
-          (cd .cache/releases/Kausal-macOS-arm64 && shasum -a 256 -c SHA256SUMS-macos-arm64.txt)
-          DMG=".cache/releases/Kausal-macOS-arm64/Kausal-macOS-arm64.dmg"
+          DMG_SRC="$(find apps/desktop/src-tauri/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' | head -n 1)"
+          test -n "$DMG_SRC"
+          OUT_DIR=".cache/releases/Kausal-macOS-arm64"
+          mkdir -p "$OUT_DIR"
+          DMG="$OUT_DIR/Kausal-macOS-arm64.dmg"
+          cp "$DMG_SRC" "$DMG"
+          (cd "$OUT_DIR" && shasum -a 256 Kausal-macOS-arm64.dmg > SHA256SUMS-macos-arm64.txt)
+          (cd "$OUT_DIR" && shasum -a 256 -c SHA256SUMS-macos-arm64.txt)
+
           MOUNT_DIR="$(mktemp -d)"
+          READY_FILE="$(mktemp -u)/kausal-mac-ready.json"
+          DATA_DIR="$(mktemp -d)"
+          GW_PID=""
+          cleanup() {
+            if [ -n "$GW_PID" ]; then kill "$GW_PID" 2>/dev/null || true; wait "$GW_PID" 2>/dev/null || true; fi
+            rm -rf "$DATA_DIR" "$(dirname "$READY_FILE")" 2>/dev/null || true
+            hdiutil detach "$MOUNT_DIR" -quiet || true
+            rmdir "$MOUNT_DIR" 2>/dev/null || true
+          }
+          trap cleanup EXIT
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MOUNT_DIR"
-          trap 'hdiutil detach "$MOUNT_DIR" -quiet || true; rmdir "$MOUNT_DIR" || true' EXIT
-          codesign --verify --deep --strict --verbose=2 "$MOUNT_DIR/Kausal.app"
-          REL="$MOUNT_DIR/Kausal.app/Contents/Resources/release"
-          bun --no-env-file scripts/release.ts verify "$REL" >/dev/null
-          VER="$("$REL/runtime/bun" --no-env-file "$REL/apps/launcher/cli.js" --version)"
-          echo "macOS bundled launcher version => $VER"
-          test -n "$VER"
+          test -d "$MOUNT_DIR/Kausal.app"
+          RUNTIME="$MOUNT_DIR/Kausal.app/Contents/Resources/runtime"
+          test -f "$RUNTIME/apps/gateway/src/main.js"
+          test -x "$RUNTIME/runtime/bun"
+          test -x "$RUNTIME/runtime/uv"
+          test -x "$RUNTIME/.cache/npm-codex/node_modules/.bin/codex"
+          test -z "$(find "$RUNTIME" -name '*.whl' | head -n 1)"
+
+          # Verify bundled Codex wrapper works without host Node.js on PATH
+          PATH="/usr/bin:/bin" "$RUNTIME/.cache/npm-codex/node_modules/.bin/codex" --version
+
+          # Verify bundled Gateway ready handshake & loopback auth enforcement
+          mkdir -p "$(dirname "$READY_FILE")"
+          (
+            cd "$RUNTIME"
+            PORT=0 KAUSAL_READY_FILE="$READY_FILE" KAUSAL_DATA_DIR="$DATA_DIR" \
+              "$RUNTIME/runtime/bun" --no-env-file "$RUNTIME/apps/gateway/src/main.js" >/dev/null 2>&1
+          ) &
+          GW_PID=$!
+          OK=0
+          for _ in $(seq 1 40); do
+            if [ -f "$READY_FILE" ]; then
+              ORIGIN="$("$RUNTIME/runtime/bun" -e "const d = JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); console.log(d.origin || '');" "$READY_FILE")"
+              if [ -n "$ORIGIN" ]; then
+                CODE="$(curl -s -o /dev/null -w '%{http_code}' "$ORIGIN/api/health" || true)"
+                if [ "$CODE" = "401" ]; then OK=1; break; fi
+              fi
+            fi
+            sleep 0.25
+          done
+          test "$OK" = "1"
+          echo "macOS slim DMG verified (Codex + Gateway auth OK): $(du -h "$DMG" | awk '{print $1}')"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -475,13 +339,13 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
-          draft: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag_name }}
+          target_commitish: ${{ github.sha }}
+          draft: ${{ !startsWith(github.ref, 'refs/tags/v') && inputs.tag_name == '' }}
+          prerelease: ${{ contains(github.ref_name, '-') || inputs.prerelease == true }}
           generate_release_notes: true
           files: |
             release-assets/Kausal-Setup-x64.exe
-            release-assets/Kausal-win-x64.zip
             release-assets/Kausal-macOS-arm64.dmg
             release-assets/Kausal-web-dist.zip
             release-assets/SHA256SUMS.txt
-            release-assets/install.md
-            release-assets/windows-acceptance-checklist.md

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { EventEmitter } from "node:events"
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
 const root = path.resolve(import.meta.dir, "../../..")
@@ -28,7 +28,7 @@ test("Node消费端无全局Bun仍可显示帮助与版本", () => {
   expect(helpText).not.toContain("KillStata")
   expect(helpText).not.toContain("开发预览")
   expect(helpText).not.toContain("此本地包未发布")
-  const version = run(["--version"]); expect(version.exitCode).toBe(0); expect(version.stdout.toString().trim()).toBe("0.2.16")
+  const version = run(["--version"]); expect(version.exitCode).toBe(0); expect(version.stdout.toString().trim()).toBe("0.2.19")
 })
 test("坏输入在创建目录前拒绝且错误不泄露环境密钥", () => {
   const install = path.join(base, "not-created")
@@ -109,9 +109,71 @@ test("win32 便携双击模式就地校验并在 LOCALAPPDATA\\Kausal\\runtime �
     expect(spawnCalls[0]!.opts.windowsHide).toBe(true)
     expect(logs.some((l) => l.includes("正在校验本地便携发行包"))).toBe(true)
     expect(logs.some((l) => l.includes("正在解压随包 Python"))).toBe(true)
+    expect(logs.join("\n")).not.toContain("portable_tok_1")
   } finally {
     if (prevFlag === undefined) delete process.env.KAUSAL_CLI_TEST_IMPORT
     else process.env.KAUSAL_CLI_TEST_IMPORT = prevFlag
+  }
+})
+
+test("Windows 重复点击在准备中正常返回，就绪后经原实例重新打开", async () => {
+  const previous = process.env.KAUSAL_CLI_TEST_IMPORT
+  process.env.KAUSAL_CLI_TEST_IMPORT = "1"
+  const { runLauncher } = await import("../src/cli")
+  const dir = mkdtempSync(path.join(base, "reopen-"))
+  writeFileSync(path.join(dir, "release-manifest.json"), "{}")
+  const logs: string[] = [], opened: string[] = []
+  let verifications = 0
+  const preparing = Promise.withResolvers<void>(), prepared = Promise.withResolvers<void>()
+  const firstOpen = Promise.withResolvers<void>(), exit = Promise.withResolvers<{ code: number; signal: null }>()
+  const origin = "http://127.0.0.1:3090"
+  const deps = {
+    platform: "win32" as const,
+    execPath: path.join(dir, "Kausal.exe"),
+    env: { LOCALAPPDATA: path.join(dir, "LocalAppData"), USERPROFILE: dir },
+    verifyRelease: async () => { verifications++; return {} as any },
+    log: (msg: string) => logs.push(msg), errorLog: (msg: string) => logs.push(msg),
+    prepareLocalRelease: async () => { preparing.resolve(); await prepared.promise; return {} as any },
+    startPreparedRelease: async () => ({ origin, launchUrl: `${origin}/?token=initial`, pid: 4242,
+      renewLaunchUrl: async () => `${origin}/?token=fresh`, exited: exit.promise, stop: async () => {} }),
+    spawn: ((_file: string, args: string[]) => {
+      opened.push(args.at(-1)!)
+      firstOpen.resolve()
+      const child = new EventEmitter()
+      queueMicrotask(() => child.emit("exit", 0))
+      return child
+    }) as any,
+  }
+  const running = runLauncher([], deps)
+  try {
+    await preparing.promise
+    await runLauncher([], deps)
+    expect(logs).toContain("Kausal 正在启动，请稍候。")
+    expect(opened).toEqual([])
+    prepared.resolve()
+    await firstOpen.promise
+    const { requestReopen } = await import("../src/reopen")
+    const lockFile = path.join(dir, "LocalAppData", "Kausal", ".run.lock")
+    const lock = JSON.parse(readFileSync(lockFile, "utf8"))
+    expect(await requestReopen({ ...lock.reopen, key: "0".repeat(64) })).toBe(false)
+    expect(opened).toHaveLength(1)
+    await runLauncher([], deps)
+    expect(opened).toEqual([`${origin}/?token=initial`, `${origin}/?token=fresh`])
+    expect(verifications).toBe(1)
+
+    exit.resolve({ code: 0, signal: null })
+    await running
+    const ended = Bun.spawn([process.execPath, "--no-env-file", "-e", "process.exit(0)"])
+    await ended.exited
+    writeFileSync(lockFile, JSON.stringify({ schema: "killstata_launcher_lock", version: 1, pid: ended.pid, state: "idle" }))
+    await runLauncher([], deps)
+    expect(opened.at(-1)).toBe(`${origin}/?token=initial`)
+    expect(verifications).toBe(2)
+    expect(existsSync(lockFile)).toBe(false)
+  } finally {
+    prepared.resolve(); exit.resolve({ code: 0, signal: null }); await running
+    if (previous === undefined) delete process.env.KAUSAL_CLI_TEST_IMPORT
+    else process.env.KAUSAL_CLI_TEST_IMPORT = previous
   }
 })
 

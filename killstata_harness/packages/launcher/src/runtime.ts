@@ -89,7 +89,7 @@ function run(file: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, 
   if (signal?.aborted) return Promise.reject(new Error("Preparation cancelled"))
   onProcess?.(0)
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { cwd, env, detached: true, windowsHide: process.platform === "win32", stdio: ["ignore", "pipe", "pipe"] })
+    const child = spawn(file, args, { cwd, env, detached: process.platform !== "win32", windowsHide: process.platform === "win32", stdio: ["ignore", "pipe", "pipe"] })
     let stdout = "", stderr = "", failure: Error | undefined, stopping: Promise<void> | undefined
     let notifyClosed!: () => void
     const closed = new Promise<void>((done) => notifyClosed = done)
@@ -305,10 +305,14 @@ export async function prepareLocalRelease(source: string, options: PrepareOption
       const whDir = path.join(release.directory, spec.wheelhouse.dir)
       if (!existsSync(whDir) || lstatSync(whDir).isSymbolicLink() || !lstatSync(whDir).isDirectory()) throw new Error("Release wheelhouse directory is missing or unsafe")
       status(`正在离线安装 ${reqLabel}计量依赖…`)
+      const bundledLock = spec.wheelhouse.lockPath
       try {
-        await run(provisioner, ["pip", "install", "--offline", "--no-index", "--find-links", whDir, "--python", python, "-r", requirementsPath], release.directory, env, options.signal, undefined, recordProcess)
+        await run(provisioner, ["pip", "install", "--offline", "--no-index", "--find-links", whDir, "--only-binary=:all:", "--python", python, "-r", bundledLock ? path.join(release.directory, bundledLock) : requirementsPath], release.directory, env, options.signal, undefined, recordProcess)
       } catch (error) {
-        if (options.signal?.aborted || options.offlineOnly) throw error
+        if (options.signal?.aborted || (error as NodeJS.ErrnoException).code === "PREPARATION_UNCERTAIN") throw error
+        if (bundledLock || options.offlineOnly) {
+          throw new Error(`随包计算环境安装失败。请检查磁盘空间和写入权限，或重新下载安装包后重试。\n${(error as Error).message}`)
+        }
         status("离线依赖安装未完成，正在通过清华 TUNA 镜像补齐依赖…")
         try {
           await run(provisioner, ["pip", "install", "--find-links", whDir, "--index-url", TUNA_PYPI_INDEX, "--python", python, "-r", requirementsPath], release.directory, env, options.signal, undefined, recordProcess)

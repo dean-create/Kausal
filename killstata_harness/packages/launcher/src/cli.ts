@@ -7,11 +7,12 @@ import { activatePreparedRelease, currentRelease } from "./activation"
 import { browserOpenerSpec, defaultLauncherDirs, knownLauncherInstallRoots, parseArguments, WINDOWS_SHORTCUT_PS_SCRIPT, windowsShortcutPaths } from "./args"
 import { downloadArchive, extractReleaseArchive, makeWritableBeforeRemove } from "./archive"
 import { installLocalRelease, prepareInstallRoot } from "./install"
-import { acquireLauncherLock, recoverInterruptedPreparation } from "./locks"
+import { acquireLauncherLock, LauncherBusy, readLauncherOwner, recoverInterruptedPreparation } from "./locks"
+import { requestReopen, serveReopen } from "./reopen"
 import { prepareLocalRelease, type PreparationPhase } from "./runtime"
 import { startPreparedRelease, type StartedRelease } from "./start"
 
-const help = `Kausal 本地Web启动器（0.2.16）
+const help = `Kausal 本地Web启动器（0.2.19）
   kausal run --from <发行目录> --manifest-sha <可信SHA256>
   kausal run --archive <ZIP路径或HTTPS地址> --archive-sha <可信SHA256> --manifest-sha <可信SHA256>
   kausal run       启动当前已安装版本（Windows 发行目录内直接双击启动便携版）
@@ -42,7 +43,7 @@ export type CliDeps = {
   currentRelease?: typeof currentRelease
   installLocalRelease?: typeof installLocalRelease
   prepareInstallRoot?: typeof prepareInstallRoot
-  acquireLauncherLock?: typeof acquireLauncherLock
+  acquireLauncherLock?: (root: string) => Pick<ReturnType<typeof acquireLauncherLock>, "release" | "setProcess"> & Partial<Pick<ReturnType<typeof acquireLauncherLock>, "setReopen">>
   recoverInterruptedPreparation?: typeof recoverInterruptedPreparation
   log?: (message: string) => void
   errorLog?: (message: string) => void
@@ -105,7 +106,7 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
 
   const args = parseArguments(argv, { platform, env })
   if (args.command === "help") { log(help); return }
-  if (args.command === "version") { log("0.2.16"); return }
+  if (args.command === "version") { log("0.2.19"); return }
   if (!["darwin", "linux", "win32"].includes(platform)) throw new Error("Kausal 启动器当前尚未支持此操作系统")
   const options = { installRoot: path.resolve(args.installRoot), dataRoot: path.resolve(args.dataRoot) }
   const adjacentReleaseDir = resolveAdjacentReleaseDir(execPath)
@@ -152,14 +153,12 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
     return
   }
 
+  const desktopLaunch = platform === "win32" && (argv.length === 0 || (argv.length === 1 && argv[0] === "run"))
   let source = args.from ? path.resolve(args.from) : undefined, expected = args.manifestSha256
   if (source) {
     if (!args.install) await doInstall(source, { ...options, expectedManifestSha256: expected! })
     else await doVerify(source, { expectedManifestSha256: expected! })
   } else if (portableMode) {
-    log("正在校验本地便携发行包…")
-    expected = sha256(readFileSync(adjacentManifest))
-    await doVerify(adjacentReleaseDir!, { expectedManifestSha256: expected })
     source = adjacentReleaseDir!
   } else if (args.install && !args.archive) {
     if (!hasAdjacentRelease) throw new Error("未找到可安装的发行目录；请在发行包目录内运行 --install，或指定 --from / --archive。")
@@ -174,11 +173,34 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
     )
   }
 
-  const root = doPrepareRoot(options), launcherLock = doAcquireLock(root)
+  const root = doPrepareRoot(options)
+  let launcherLock: ReturnType<typeof doAcquireLock>
+  try { launcherLock = doAcquireLock(root) }
+  catch (error) {
+    if (!desktopLaunch || !(error instanceof LauncherBusy)) throw error
+    let owner: ReturnType<typeof readLauncherOwner>
+    try { owner = readLauncherOwner(root) }
+    catch { log("Kausal 正在启动或退出，请稍候重试。若持续出现，请在开始菜单运行「修复启动锁」。"); return }
+    if (owner.alive) {
+      if (!owner.reopen) log("Kausal 正在启动，请稍候。")
+      else if (await requestReopen(owner.reopen)) log("已请求打开 Kausal 工作台。")
+      else log("Kausal 已在运行。若浏览器未打开，请稍候重试。")
+      return
+    }
+    // 自动恢复只处理可确认退出的阶段。未知子进程交由显式 repair。
+    try { doRecover(root, { startingLockStaleMs: Number.POSITIVE_INFINITY }); launcherLock = doAcquireLock(root) }
+    catch { throw new Error("暂时无法恢复上次启动。请关闭原 Kausal 窗口，稍候重试或运行「修复启动锁」。") }
+  }
   let scratch: string | undefined
+  let reopen: Awaited<ReturnType<typeof serveReopen>> | undefined
   process.on("SIGINT", interrupt); process.on("SIGTERM", interrupt)
   if (platform === "win32") process.on("SIGBREAK", interrupt)
   try {
+    if (portableMode) {
+      log("正在校验本地便携发行包…")
+      expected = sha256(readFileSync(adjacentManifest))
+      await doVerify(source!, { expectedManifestSha256: expected })
+    }
     const before = doCurrent(root)
     if (args.archive) {
       scratch = mkdtempSync(path.join(root, ".download-"))
@@ -253,16 +275,37 @@ export async function runLauncher(argv: string[], deps: CliDeps = {}): Promise<v
     })
     if (ctrl.signal.aborted) throw new Error("启动已取消")
     if (!portableMode) doActivate(ready, { expectedCurrentSha256: before?.sha256 ?? null })
-    log(`Kausal 已启动，请打开：\n${started.launchUrl}\n按 Ctrl+C 停止本次本地服务。`)
-    if (args.open) {
-      const spec = browserOpenerSpec(started.launchUrl, platform)
+    const openWorkbench = (url: string) => new Promise<boolean>((resolve) => {
+      const spec = browserOpenerSpec(url, platform)
       const opener = runSpawn(spec.file, spec.args, { stdio: "ignore", ...(spec.windowsHide ? { windowsHide: true } : {}) })
-      opener.once("error", () => errorLog("无法自动打开浏览器，请使用上面的启动链接。"))
-      opener.once("exit", (code) => { if (code) errorLog("无法自动打开浏览器，请使用上面的启动链接。") })
+      const timer = setTimeout(() => resolve(false), 3000)
+      const finish = (ok: boolean) => { clearTimeout(timer); resolve(ok) }
+      opener.once("error", () => finish(false))
+      opener.once("exit", (code) => finish(code === 0))
+    })
+    if (platform === "win32") {
+      const service = started
+      const renew = service.renewLaunchUrl
+      if (renew && launcherLock.setReopen) {
+        reopen = await serveReopen(async () => {
+          const url = await renew()
+          return !ctrl.signal.aborted && await openWorkbench(url)
+        })
+        launcherLock.setReopen(reopen.address)
+      }
+      log(`Kausal 已启动（${started.origin}）。\n按 Ctrl+C 退出 Kausal。`)
+    } else {
+      log(`Kausal 已启动，请打开：\n${started.launchUrl}\n按 Ctrl+C 停止本次本地服务。`)
+    }
+    if (args.open) {
+      void openWorkbench(started.launchUrl).catch(() => false).then((ok) => {
+        if (!ok) errorLog(platform === "win32" ? "无法打开默认浏览器。请确认 Windows 已设置默认浏览器，再点击 Kausal 图标。" : "无法自动打开浏览器，请使用上面的启动链接。")
+      })
     }
     const outcome = await started.exited
     if (!ctrl.signal.aborted && (outcome.code !== 0 || outcome.signal)) throw new Error(`本地服务异常退出（${outcome.code ?? outcome.signal}）；研究文件已保留。`)
   } finally {
+    reopen?.close()
     let cleanupConfirmed = false
     try { await started?.stop(); cleanupConfirmed = true }
     finally {

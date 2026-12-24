@@ -297,6 +297,13 @@ test("S-10: kausal_stub.c、KausalLauncher.swift 与 release.yml 满足 Job Obje
   expect(writeMatches).toHaveLength(1)
   expect(yml).toMatch(/publish-release:[\s\S]*?permissions:\n\s+contents:\s*write/)
 
+  // Tauri 2 原生桌面壳同样通过 Win32 Job Object 与 CREATE_NO_WINDOW 保障零黑框和退出零孤儿进程
+  const sidecarRs = readFileSync(path.join(harnessRoot, "apps/desktop/src-tauri/src/sidecar.rs"), "utf8")
+  expect(sidecarRs).toContain("CreateJobObjectW")
+  expect(sidecarRs).toContain("JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE")
+  expect(sidecarRs).toContain("AssignProcessToJobObject")
+  expect(sidecarRs).toContain("CREATE_NO_WINDOW")
+
   // 全部 uses: 均锁定至 40 位十六进制 commit SHA
   const usesLines = [...yml.matchAll(/^\s*uses:\s*(\S+)/gm)].map((m) => m[1]!)
   expect(usesLines.length).toBeGreaterThanOrEqual(10)
@@ -304,10 +311,10 @@ test("S-10: kausal_stub.c、KausalLauncher.swift 与 release.yml 满足 Job Obje
     expect(ref, `Unpinned action ref: ${ref}`).toMatch(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}$/)
   }
 
-  // 外部工具与产物完整性校验（含纯 LF 防 macOS shasum -c 报 \r 错误）
-  expect(yml).toContain("--require-checksums")
+  // 产物完整性校验（含纯 LF 防 macOS shasum -c 报 \r 错误）与轻量无 wheel 门禁
+  expect(yml).toContain("build-desktop.ts --strict-bins")
   expect(yml).toContain("tr -d '\\r' > SHA256SUMS.txt")
-  expect(yml).toContain("AppendAllText")
+  expect(yml).toContain("SHA256SUMS-win-x64.txt")
   expect(yml).toContain("sha256sum -c SHA256SUMS.txt")
   expect(yml).toContain("shasum -a 256 -c SHA256SUMS-macos-arm64.txt")
 })
