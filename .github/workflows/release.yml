@@ -17,12 +17,17 @@ on:
         description: "Release tag when dispatching manually (e.g. v0.2.19)"
         type: string
         default: ""
+      publish_run_id:
+        description: "Optional existing workflow run ID to republish verified artifacts without rebuilding"
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
   build-windows:
+    if: inputs.publish_run_id == ''
     runs-on: windows-latest
     steps:
       - name: Disable Git autocrlf on Windows
@@ -170,7 +175,8 @@ jobs:
             killstata_harness/.cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt
 
   build-macos:
-    runs-on: macos-15
+    if: inputs.publish_run_id == ''
+    runs-on: macos-14
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -287,6 +293,7 @@ jobs:
             killstata_harness/.cache/releases/Kausal-macOS-arm64/SHA256SUMS-macos-arm64.txt
 
   build-web-dist:
+    if: inputs.publish_run_id == ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -317,21 +324,45 @@ jobs:
 
   publish-release:
     needs: [build-windows, build-macos, build-web-dist]
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish == true
+    if: >-
+      always() && (
+        (
+          (startsWith(github.ref, 'refs/tags/v') || (inputs.publish == true && inputs.publish_run_id == ''))
+          && needs.build-windows.result == 'success'
+          && needs.build-macos.result == 'success'
+          && needs.build-web-dist.result == 'success'
+        )
+        || (inputs.publish == true && inputs.publish_run_id != '')
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
-      - name: Download all artifacts
+      - name: Download all artifacts (current run)
+        if: inputs.publish_run_id == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Download verified artifacts from existing run
+        if: inputs.publish_run_id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.publish_run_id }}
           path: release-assets
           merge-multiple: true
 
       - name: Combine and verify SHA256SUMS.txt
         working-directory: release-assets
         run: |
-          cat SHA256SUMS-win-x64.txt SHA256SUMS-macos-arm64.txt SHA256SUMS-web-dist.txt | tr -d '\r' > SHA256SUMS.txt
+          if [ -f SHA256SUMS-macos-arm64.txt ]; then
+            cat SHA256SUMS-win-x64.txt SHA256SUMS-macos-arm64.txt SHA256SUMS-web-dist.txt | tr -d '\r' > SHA256SUMS.txt
+          else
+            cat SHA256SUMS-win-x64.txt SHA256SUMS-web-dist.txt | tr -d '\r' > SHA256SUMS.txt
+          fi
           rm -f SHA256SUMS-win-x64.txt SHA256SUMS-macos-arm64.txt SHA256SUMS-web-dist.txt
           sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
@@ -346,6 +377,6 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/Kausal-Setup-x64.exe
-            release-assets/Kausal-macOS-arm64.dmg
+            release-assets/Kausal-macOS-*.dmg
             release-assets/Kausal-web-dist.zip
             release-assets/SHA256SUMS.txt
