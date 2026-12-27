@@ -225,7 +225,7 @@ function OrdinaryResultCard({ r, cmd, delivery }: { r: SavedResult; cmd: unknown
   const allPlottable = extractPlottableTerms(s.terms)
   const plotTerms = allPlottable.slice(0, 6)
   const hasPlot = plotTerms.length > 0 || Boolean(s.plotSpec), isPlotView = view === "plot" && hasPlot
-  const directSpecPlot = Boolean(s.plotSpec) && (!plotTerms.length || s.plotSpec!.kind !== "event_study")
+  const directSpecPlot = Boolean(s.plotSpec)
   const openStudio = studioOpen || directSpecPlot
   const shownCount = isPlotView ? plotTerms.length : shown.length
   return (
@@ -385,7 +385,7 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
   const plotTerms = allPlotTerms.slice(0, 8)
   const singlePlotSpec = single?.summary.plotSpec, hasSinglePlot = plotTerms.length > 0 || Boolean(singlePlotSpec)
   const showPlot = isSingle && view === "plot" && hasSinglePlot
-  const directSingleSpec = Boolean(singlePlotSpec) && (!plotTerms.length || singlePlotSpec!.kind !== "event_study")
+  const directSingleSpec = Boolean(singlePlotSpec)
   const showStudio = showPlot && (studioOpen || directSingleSpec)
 
   const toggleId = (id: string) => {
@@ -464,7 +464,11 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
             {single ? (
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                 <h4 className="min-w-0 truncate text-xs font-semibold text-ink" title={single.path}>
-                  {showPlot ? `${singlePlotSpec?.title || "95% 置信区间系数图"} · ${title(single)}` : title(single)}
+                  {showStudio
+                    ? (singlePlotSpec?.title || title(single))
+                    : showPlot
+                      ? `${singlePlotSpec?.title || "95% 置信区间系数图"} · ${title(single)}`
+                      : title(single)}
                 </h4>
                 {singleDelivery && singleHasProvenance ? <DeliveryProvenanceBadge delivery={singleDelivery} /> : null}
                 {singleDelivery && singleDelivery.ledger?.mainResult === single.path ? <CrossCheckBadge delivery={singleDelivery} /> : null}

@@ -69,6 +69,29 @@ export function getCachedWorkspaceColumns(workspaceId?: string): string[] {
   return [...seen]
 }
 
+const TABULAR_INPUT_RE = /\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq)$/i
+
+/** 按需拉取工作区表格输入文件的数据画像列名并写入内存缓存（静默容错，供因果图与配方映射复用）。 */
+export async function loadWorkspaceProfileColumns(
+  workspaceId: string,
+  inputs: ReadonlyArray<{ path: string }>,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  if (!workspaceId) return []
+  const tabular = inputs.filter((f) => TABULAR_INPUT_RE.test(f.path)).slice(0, 6)
+  if (!tabular.length) return getCachedWorkspaceColumns(workspaceId)
+  await Promise.allSettled(
+    tabular.map((f) =>
+      api.dataProfile(workspaceId, f.path, { signal }).then((res) => {
+        if (res.status === "ready" && res.profile.columns?.length) {
+          recordWorkspaceProfileColumns(workspaceId, f.path, res.profile.columns.map((c) => c.name))
+        }
+      }),
+    ),
+  )
+  return getCachedWorkspaceColumns(workspaceId)
+}
+
 /** 一张卡的一次请求/轮询生命周期；取消客户端等待，不授权限或声称取消后端计算。 */
 export function watchDataProfile(o: {
   workspaceId: string; inputName: string; jobId?: string; columns?: string[]; refresh?: boolean

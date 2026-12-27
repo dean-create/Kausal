@@ -79,10 +79,10 @@ function computeLayout(nodes: DagNode[], treatment: string, outcome: string, rol
   }
 
   const maxStack = Math.max(1, left.length, mediators.length, outcomeAnc.length)
-  const topOffset = colliders.length > 0 ? 74 : 26
-  const rowGap = 54
-  const bodyH = Math.max(116, maxStack * rowGap)
-  const height = topOffset + bodyH + 34
+  const topOffset = colliders.length > 0 ? 74 : 24
+  const rowGap = maxStack >= 4 ? 44 : 52
+  const bodyH = Math.max(108, maxStack * rowGap)
+  const height = topOffset + bodyH + 30
   const width = 580
   const midY = topOffset + bodyH / 2
   const pos = new Map<string, { x: number; y: number }>()
@@ -182,6 +182,26 @@ export function CausalDagDrawer({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const reqSeq = useRef(0)
+  const sectionRef = useRef<HTMLElement>(null)
+  const prevOpenRef = useRef(open)
+
+  useEffect(() => {
+    const justOpened = open && !prevOpenRef.current
+    prevOpenRef.current = open
+    if (!justOpened || !sectionRef.current || typeof window === "undefined") return
+    let p = sectionRef.current.parentElement
+    while (p && p !== document.body) {
+      const ov = window.getComputedStyle(p).overflowY
+      if ((ov === "auto" || ov === "scroll") && p.scrollHeight > p.clientHeight) {
+        const sRect = sectionRef.current.getBoundingClientRect()
+        const pRect = p.getBoundingClientRect()
+        const delta = sRect.bottom - pRect.bottom + 12
+        if (delta > 0) p.scrollTop += Math.min(delta, Math.max(0, sRect.top - pRect.top))
+        break
+      }
+      p = p.parentElement
+    }
+  }, [open])
 
   useEffect(() => {
     setAnalysis(initialAnalysis)
@@ -296,7 +316,7 @@ export function CausalDagDrawer({
   }
 
   return (
-    <section aria-label="因果图检查" className="min-w-0 max-w-full rounded-xl border border-line bg-card p-3 shadow-card">
+    <section ref={sectionRef} aria-label="因果图检查" className="min-w-0 max-w-full rounded-xl border border-line bg-card p-3 shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -451,14 +471,14 @@ export function CausalDagDrawer({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <select aria-label="连边起点" value={fromId} onChange={(e) => setFromId(e.target.value)} className="h-7 min-w-0 rounded-md border border-line bg-card px-2 font-mono text-[11px] text-ink">
+            <select aria-label="连边起点" value={fromId} onChange={(e) => setFromId(e.target.value)} className="h-7 max-w-full min-w-0 rounded-md border border-line bg-card px-2 font-mono text-[11px] text-ink">
               {nodes.map((n) => <option key={n.id} value={n.id}>{n.label || n.id}</option>)}
             </select>
-            <select aria-label="连边类型" value={kind} onChange={(e) => setKind(e.target.value as DagEdgeKind)} className="h-7 rounded-md border border-line bg-card px-2 text-[11px] text-ink">
+            <select aria-label="连边类型" value={kind} onChange={(e) => setKind(e.target.value as DagEdgeKind)} className="h-7 max-w-full rounded-md border border-line bg-card px-2 text-[11px] text-ink">
               <option value="directed">因果 →</option>
               <option value="bidirected">未观测 ↔</option>
             </select>
-            <select aria-label="连边终点" value={toId} onChange={(e) => setToId(e.target.value)} className="h-7 min-w-0 rounded-md border border-line bg-card px-2 font-mono text-[11px] text-ink">
+            <select aria-label="连边终点" value={toId} onChange={(e) => setToId(e.target.value)} className="h-7 max-w-full min-w-0 rounded-md border border-line bg-card px-2 font-mono text-[11px] text-ink">
               {nodes.map((n) => <option key={n.id} value={n.id}>{n.label || n.id}</option>)}
             </select>
             <button type="button" disabled={!canAddEdge} onClick={handleAddEdge} className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-sunk px-2 text-[11px] font-medium text-ink hover:bg-hover disabled:opacity-45">
@@ -466,6 +486,10 @@ export function CausalDagDrawer({
               <span>添加连边</span>
             </button>
           </div>
+
+          {edges.length === 0 && !analysis ? (
+            <p className="text-[11px] text-mute">先添加变量因果连边，即可检查混淆与碰撞偏误。</p>
+          ) : null}
 
           {edges.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">

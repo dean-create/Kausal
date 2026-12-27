@@ -484,6 +484,27 @@ class TestIntegerPrecision(Base):
             read_table(p.name, text_columns=["missing"], cache=False, verbose=False)
         self.assertEqual(e.exception.code, "DATA_COLUMN_MISSING")
 
+    def test_code_column_warning_excludes_did_and_ordinary_words(self):
+        from killstata_econometrics_engine.tables import profile_workbook
+        wb = Workbook(); ws = wb.active; ws.title = "Data"
+        ws.append(["did", "DID", "valid", "COVID", "firm_id", "firmId", "firmID", "cityID", "id", "stkcd"])
+        ws.append([0, 1, 1, 0, 101, 201, 301, 401, 1, 600001])
+        ws.append([1, 0, 1, 1, 102, 202, 302, 402, 2, 600002])
+        p = self.root / "inputs" / "did_code_warn.xlsx"; wb.save(p)
+        prof = profile_workbook(p)
+        warns = prof["sheets"][0]["warnings"]
+        warn_text = "\n".join(warns)
+        self.assertNotIn("「did」像代码列", warn_text)
+        self.assertNotIn("「DID」像代码列", warn_text)
+        self.assertNotIn("「valid」像代码列", warn_text)
+        self.assertNotIn("「COVID」像代码列", warn_text)
+        self.assertIn("「firm_id」像代码列", warn_text)
+        self.assertIn("「firmId」像代码列", warn_text)
+        self.assertIn("「firmID」像代码列", warn_text)
+        self.assertIn("「cityID」像代码列", warn_text)
+        self.assertIn("「id」像代码列", warn_text)
+        self.assertIn("「stkcd」像代码列", warn_text)
+
 
 if __name__ == "__main__":
     unittest.main()

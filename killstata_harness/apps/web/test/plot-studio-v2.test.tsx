@@ -5,6 +5,7 @@ import type { PlotSpecV1, SavedResult } from "../../../packages/contract/src"
 import { PlotStudio, type PlotPdfPayload } from "../src/components/PlotStudio"
 import { ResultsCompare } from "../src/components/Results"
 import { computeOutlierBreakDomain, PLOT_CI_Z, sanitizePlotSpec } from "../src/lib/plot-spec"
+import { parseEventPeriod } from "../src/lib/plot-utils"
 
 function renderStateful<T>(renderFn: () => T) {
   const internal = (React as unknown as { __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { H: unknown } })
@@ -333,5 +334,83 @@ describe("PlotStudio v2: 四类顶刊图 + 离群断轴箭头 + 交互读数", (
     const html = renderToStaticMarkup(tree)
     // t+2 在 95% CI 上界为 -0.04 + 1.96*0.065 = 0.0874，不应出现指向 0.09 的虚假上箭头
     expect(html).not.toContain("↑ 0.09")
+  })
+
+  test("parseEventPeriod 兼容浮点 .0 后缀与 pre/post/lead/lag/evt_m/current 命名并拒绝小数与普通控制变量", () => {
+    expect(parseEventPeriod("C(rel_time)[T.-3.0]")).toBe(-3)
+    expect(parseEventPeriod("C(rel_time, Treatment(reference=-1.0))[T.2.0]")).toBe(2)
+    expect(parseEventPeriod("rel_time::-4.0")).toBe(-4)
+    expect(parseEventPeriod("rel_time::-2.0:treat")).toBe(-2)
+    expect(parseEventPeriod("rel_time[-1.0]")).toBe(-1)
+    expect(parseEventPeriod("rel_time=-3.0")).toBe(-3)
+    expect(parseEventPeriod("pre_3")).toBe(-3)
+    expect(parseEventPeriod("pre4")).toBe(-4)
+    expect(parseEventPeriod("lead_2")).toBe(-2)
+    expect(parseEventPeriod("post_2")).toBe(2)
+    expect(parseEventPeriod("lag_1")).toBe(1)
+    expect(parseEventPeriod("evt_m4")).toBe(-4)
+    expect(parseEventPeriod("evt_p2")).toBe(2)
+    expect(parseEventPeriod("rel_m3")).toBe(-3)
+    expect(parseEventPeriod("d_m2")).toBe(-2)
+    expect(parseEventPeriod("current")).toBe(0)
+    expect(parseEventPeriod("treat:current")).toBe(0)
+    expect(parseEventPeriod("event_-9")).toBe(-9)
+    expect(parseEventPeriod("event_+0")).toBe(0)
+    expect(parseEventPeriod("event_+9")).toBe(9)
+    expect(parseEventPeriod("event_10")).toBe(10)
+    expect(parseEventPeriod("event_12")).toBe(12)
+    expect(parseEventPeriod("event_-10")).toBe(-10)
+    expect(parseEventPeriod("rel_10")).toBe(10)
+    expect(parseEventPeriod("rel_12")).toBe(12)
+    expect(parseEventPeriod("evt_10")).toBe(10)
+    expect(parseEventPeriod("es_10")).toBe(10)
+    expect(parseEventPeriod("rel_es::-5")).toBe(-5)
+    expect(parseEventPeriod("rel_es::-12")).toBe(-12)
+    expect(parseEventPeriod("rel_es::+5")).toBe(5)
+    expect(parseEventPeriod("rel_es::-2:treat")).toBe(-2)
+    expect(parseEventPeriod("C(rel_es)[T.-5]")).toBe(-5)
+    // 严格拒绝非整数小数、超大整数与普通变量
+    expect(parseEventPeriod(`t_${"9".repeat(5000)}`)).toBeUndefined()
+    expect(parseEventPeriod("rel_time=-3.5")).toBeUndefined()
+    expect(parseEventPeriod("C(rel_time)[T.1.5]")).toBeUndefined()
+    expect(parseEventPeriod("current_assets")).toBeUndefined()
+    expect(parseEventPeriod("post")).toBeUndefined()
+    expect(parseEventPeriod("pre")).toBeUndefined()
+    expect(parseEventPeriod("post_2020")).toBeUndefined()
+    expect(parseEventPeriod("经济发展水平")).toBeUndefined()
+  })
+
+  test("ResultsCompare 在带有 event_study plotSpec 且切换图视图时直接进入 PlotStudio 完整渲染且外层标题不硬编码 95%", () => {
+    const esResult: SavedResult = {
+      id: "r-es",
+      threadId: "t1",
+      turnId: "u1",
+      path: "outputs/event_study.json",
+      modifiedAt: 200,
+      summary: {
+        label: "动态事件研究",
+        dependent: "y",
+        library: "pyfixest",
+        modelClass: "Feols",
+        spec: null,
+        vcovType: "CRV1",
+        nobs: 500,
+        clusters: { variables: ["id"], counts: { id: 50 } },
+        fixedEffects: ["id", "year"],
+        terms: [{ name: "pre_3", estimate: 0.01, stdError: 0.02, p: 0.6 }],
+        termCount: 15,
+        plotSpec: {
+          schema: "kausal_plot_spec",
+          version: 1,
+          kind: "event_study",
+          title: "动态事件研究",
+          points: OUTLIER_EVENT_POINTS,
+        },
+      },
+    }
+    const html = renderToStaticMarkup(<ResultsCompare results={[esResult]} defaultView="plot" />)
+    expect(html).toContain("图表精修")
+    expect(html).not.toContain("仅绘制前")
+    expect(html).not.toContain("95% 置信区间系数图")
   })
 })

@@ -711,4 +711,190 @@ describe("ledger + data-editor-audit + verifiable-review-html 端到端贯通", 
     expect(assessed.ledger.identificationCaveats).toHaveLength(1)
     expect(assessed.ledger.identificationCaveats![0]!.code).toBe("pretrend_rejected")
   })
+
+  test("嵌套 pretrend_tests.json 通过必做诊断校验且正确捕获嵌套 p_f/pvalue 拒斥；review.html 回显 vcov.type；数值溯源兼容同交付稳健性样本量", () => {
+    const w = makeTempWorkspace()
+    const threadId = randomUUID()
+    confirmMainSpec(w, threadId, "turn-1", {
+      dependent: "y",
+      explanatory: ["did"],
+      controls: ["x_size"],
+      sample: "2005-2021 面板",
+      fixedEffects: ["region", "year"],
+      clusterBy: ["region"],
+      inference: "地区聚类稳健标准误",
+      identification: "交错 DID",
+    })
+    const flowJson = JSON.stringify({
+      schema: "sample_flow",
+      version: 1,
+      name: "panel",
+      startRows: 4709,
+      steps: [],
+      finalRows: 4709,
+    })
+    const mainJson = JSON.stringify({
+      schema_version: 2,
+      method: "fe",
+      nobs: 4709,
+      dependent: "y",
+      fixed_effects: ["region", "year"],
+      vcov: { type: "CRV1", detail: "cluster" },
+      clusters: { variables: ["region"], counts: { region: 277 } },
+      coefficients: { names: ["did"], estimate: [0.12], std_error: [0.03], t: [4.0], p: [0.0001], ci_low: [0.06], ci_high: [0.18] },
+    })
+    const robJson = JSON.stringify({
+      schema_version: 2,
+      method: "fe",
+      nobs: 4675,
+      dependent: "y",
+      fixed_effects: ["region", "prov_year"],
+      vcov: { type: "CRV1" },
+      clusters: { variables: ["region"], counts: { region: 277 } },
+      coefficients: { names: ["did"], estimate: [0.11], std_error: [0.03], t: [3.6], p: [0.0003], ci_low: [0.05], ci_high: [0.17] },
+    })
+    const nestedPretrendOk = JSON.stringify({
+      twfe_event_study_pretrend_wald: { f_stat: 1.12, p_f: 0.34 },
+      sun_abraham_pretrend_wald: { f_stat: 0.98, p_f: 0.42 },
+      cs_pretrend_test: { statistic: 3.1, pvalue: 0.28 },
+    })
+    const nestedPretrendBad = JSON.stringify({
+      twfe_event_study_pretrend_wald: { f_stat: 1.12, p_f: 1.5 },
+    })
+    writeFileSync(path.join(w.outputs, "sample_flow.json"), flowJson)
+    writeFileSync(path.join(w.outputs, "main.json"), mainJson)
+    writeFileSync(path.join(w.outputs, "robust_prov_year.json"), robJson)
+    writeFileSync(path.join(w.outputs, "pretrend_tests.json"), nestedPretrendOk)
+    writeFileSync(path.join(w.outputs, "pretrend_bad.json"), nestedPretrendBad)
+
+    // 1. 合法嵌套 pretrend_tests.json 通过诊断校验且无 pretrend_rejected 误报
+    const assessed = assessDelivery(
+      w,
+      threadId,
+      {
+        title: "交错 DID 交付",
+        summary: "主规格结果显著，省份×年份固定效应稳健性检验（N=4675）结论保持一致。",
+        method: {
+          kind: "did",
+          implementation: "library",
+          library: "pyfixest",
+          diagnostics: [{ name: "pretrend", file: "pretrend_tests.json" }],
+        },
+      },
+      ["main.json", "robust_prov_year.json", "sample_flow.json", "pretrend_tests.json"],
+    )
+    expect(assessed.problems).toEqual([])
+    expect(assessed.ledger.checks.find((c) => c.name === "diagnostic_pretrend")?.ok).toBe(true)
+    expect(assessed.ledger.identificationCaveats ?? []).toEqual([])
+
+    // 1b. 非法嵌套 p_f > 1 仍被拒绝
+    const badAssessed = assessDelivery(
+      w,
+      threadId,
+      {
+        title: "非法平行趋势",
+        summary: "测试",
+        method: { kind: "did", implementation: "library", library: "pyfixest", diagnostics: [{ name: "pretrend", file: "pretrend_bad.json" }] },
+      },
+      ["main.json", "sample_flow.json", "pretrend_bad.json"],
+    )
+    expect(badAssessed.ledger.checks.find((c) => c.name === "diagnostic_pretrend")?.ok).toBe(false)
+
+    // 1c. 嵌套对象中任一 p_f/pvalue < 0.05 必须触发 pretrend_rejected
+    const rejectedCaveats = extractDiagnosticCaveatsFromDoc("pretrend", "pretrend_tests.json", {
+      twfe_event_study_pretrend_wald: { f_stat: 1.12, p_f: 0.34 },
+      cs_pretrend_test: { statistic: 18.4, pvalue: 0.008 },
+    })
+    expect(rejectedCaveats).toHaveLength(1)
+    expect(rejectedCaveats[0]).toMatchObject({ code: "pretrend_rejected", severity: "high", value: 0.008 })
+
+    // 2. 冻结交付并核验 review.html 回显 vcov.type + 数值溯源放行同交付稳健性样本量 4675
+    const delivId = randomUUID()
+    const filesDir = path.join(w.deliveries, delivId, "files")
+    mkdirSync(filesDir, { recursive: true })
+    writeFileSync(path.join(filesDir, "main.json"), mainJson)
+    writeFileSync(path.join(filesDir, "robust_prov_year.json"), robJson)
+    writeFileSync(path.join(filesDir, "sample_flow.json"), flowJson)
+    const delivery: Delivery = {
+      id: delivId,
+      threadId,
+      title: "交错 DID 交付",
+      summary: "省份×年份固定效应稳健性检验（N=4675）结论保持一致。",
+      createdAt: Date.now(),
+      files: [
+        { path: "main.json", size: Buffer.byteLength(mainJson), sha256: sha256(mainJson), role: "result" },
+        { path: "robust_prov_year.json", size: Buffer.byteLength(robJson), sha256: sha256(robJson), role: "result" },
+        { path: "sample_flow.json", size: Buffer.byteLength(flowJson), sha256: sha256(flowJson), role: "result" },
+      ],
+      verification: "unverified",
+      provenance: "script_reproduced",
+      reproduction: { status: "reproduced", reason: "ok", files: [], note: "ok" },
+      ledger: assessed.ledger,
+    }
+    writeDeliveryManifestAtomic(w, delivery)
+    const audit = buildDataEditorAudit(w, delivId)
+    expect(audit.checks.find((c) => c.id === "numeric_provenance")?.status).toBe("pass")
+
+    const reviewHtml = buildVerifiableReviewHtml(w, delivId)
+    expect(reviewHtml).toContain("CRV1")
+    expect(reviewHtml).not.toContain("标准误口径：—")
+
+    // 2b. 摘要编造不存在的样本量 9999 仍必须报警
+    const badSummaryDelivery: Delivery = { ...delivery, id: randomUUID(), summary: "伪造样本量 N=9999 显著。" }
+    const badDir = path.join(w.deliveries, badSummaryDelivery.id, "files")
+    mkdirSync(badDir, { recursive: true })
+    writeFileSync(path.join(badDir, "main.json"), mainJson)
+    writeFileSync(path.join(badDir, "robust_prov_year.json"), robJson)
+    writeFileSync(path.join(badDir, "sample_flow.json"), flowJson)
+    writeDeliveryManifestAtomic(w, badSummaryDelivery)
+    const badAudit = buildDataEditorAudit(w, badSummaryDelivery.id)
+    expect(badAudit.checks.find((c) => c.id === "numeric_provenance")?.status).toBe("warn")
+
+    // 3. 审查回归：显式 pretrend_wald 通过但同文件嵌套 cs_pretrend_test 显著 -> 不得被 ?? 短路漏报
+    const mixedCaveats = extractDiagnosticCaveatsFromDoc("pretrend", "pretrend_tests.json", {
+      pretrend_wald: { p_value: 0.42 },
+      cs_pretrend_test: { statistic: 19.5, pvalue: 0.002 },
+    })
+    expect(mixedCaveats).toHaveLength(1)
+    expect(mixedCaveats[0]).toMatchObject({ code: "pretrend_rejected", severity: "high", value: 0.002 })
+
+    // 3b. 嵌套 lead_* 键与 wald_p/joint_p 字段对齐
+    const leadCaveats = extractDiagnosticCaveatsFromDoc("pretrend", "pretrend_tests.json", {
+      lead_joint_check: { wald_p: 0.01 },
+    })
+    expect(leadCaveats).toHaveLength(1)
+    expect(leadCaveats[0]).toMatchObject({ code: "pretrend_rejected", value: 0.01 })
+
+    // 3c. applicable=false 的嵌套对象不得绕过必做诊断
+    writeFileSync(
+      path.join(w.outputs, "pretrend_inapplicable.json"),
+      JSON.stringify({ twfe_pretrend_wald: { applicable: false, p_f: 0.4 } }),
+    )
+    const inappAssessed = assessDelivery(
+      w,
+      threadId,
+      {
+        title: "不适用平行趋势",
+        summary: "测试",
+        method: { kind: "did", implementation: "library", library: "pyfixest", diagnostics: [{ name: "pretrend", file: "pretrend_inapplicable.json" }] },
+      },
+      ["main.json", "sample_flow.json", "pretrend_inapplicable.json"],
+    )
+    expect(inappAssessed.ledger.checks.find((c) => c.name === "diagnostic_pretrend")?.ok).toBe(false)
+
+    // 3d. 兄弟结果文件磁盘内容被篡改（SHA-256 不一致）时，不得信任其 nobs
+    const tamperedDelivery: Delivery = {
+      ...delivery,
+      id: randomUUID(),
+      summary: "稳健性检验（N=4675）成立。",
+    }
+    const tamperedDir = path.join(w.deliveries, tamperedDelivery.id, "files")
+    mkdirSync(tamperedDir, { recursive: true })
+    writeFileSync(path.join(tamperedDir, "main.json"), mainJson)
+    writeFileSync(path.join(tamperedDir, "robust_prov_year.json"), JSON.stringify({ nobs: 4675, tampered: true }))
+    writeFileSync(path.join(tamperedDir, "sample_flow.json"), flowJson)
+    writeDeliveryManifestAtomic(w, tamperedDelivery)
+    const tamperedAudit = buildDataEditorAudit(w, tamperedDelivery.id)
+    expect(tamperedAudit.checks.find((c) => c.id === "numeric_provenance")?.status).toBe("warn")
+  })
 })

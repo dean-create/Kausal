@@ -195,7 +195,14 @@ test("model-default main spec cannot replace the recent user decision and privat
 
 test("typed source metadata rejects malformed result fields and wrong ledger binding", async () => {
   const { ResearchStateService } = await api()
-  for (const bad of [{ ...summary, nobs: "1" }, { ...summary, clusters: { variables: "firm", counts: {} } }, { ...summary, terms: [{ name: "x", estimate: "2", stdError: null, p: null }] }]) {
+  const basePlot = { schema: "kausal_plot_spec", version: 1, kind: "event_study", points: [{ label: "t0", period: 0, estimate: 0.1, se: 0.02 }] }
+  for (const bad of [
+    { ...summary, nobs: "1" },
+    { ...summary, clusters: { variables: "firm", counts: {} } },
+    { ...summary, terms: [{ name: "x", estimate: "2", stdError: null, p: null }] },
+    { ...summary, plotSpec: { ...basePlot, extraUnknown: 1 } },
+    { ...summary, plotSpec: { ...basePlot, title: "bad\nctrl" } },
+  ]) {
     const f = fixture(); put(path.join(f.w.root, "results.json"), [{ id: "1".repeat(16), threadId: f.threadId, turnId: "turn", path: "model.json", modifiedAt: 1, summary: bad }]); await rejects(new ResearchStateService(f.w).summary(f.context), "state_invalid")
   }
   const f = fixture(); put(f.ledger, [{ ...f.decision, executionBinding: { preparedRunId: "../../settings" } }]); await rejects(new ResearchStateService(f.w).summary(f.context), "state_invalid")

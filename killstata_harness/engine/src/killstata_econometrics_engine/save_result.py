@@ -1544,6 +1544,9 @@ def _from_statspai_dict(raw: dict[str, Any], data: Any) -> tuple[dict, Any]:
 
 
 def _write_result_files(rec: dict[str, Any], path: str | os.PathLike[str], *, csv_table: bool) -> None:
+    from .plot_spec_infer import maybe_attach_event_study_plot_spec
+
+    maybe_attach_event_study_plot_spec(rec)
     validate_result_record(rec)
     try:
         raw = (json.dumps(rec, ensure_ascii=False, indent=2, allow_nan=False, sort_keys=True) + "\n").encode("utf-8")

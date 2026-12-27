@@ -1249,6 +1249,8 @@ def fit_staggered_did(
 
         eff_mask = _sample_mask_from_positions(len(df), sa["used_positions"])
         dropped_missing = int(sa["dropped_missing_rows"])
+        from .plot_spec_infer import infer_event_study_plot_spec
+        sa_plot_spec = infer_event_study_plot_spec({"label": f"{y} 事件研究 (Sun-Abraham)", "coefficients": {"names": terms, "estimate": est_l, "std_error": se_l}})
         res = EconometricResult(
             method="staggered_did_sa",
             estimand="ATT",
@@ -1283,6 +1285,7 @@ def fit_staggered_did(
                 "cohort_effects": sa["cohort_effects"].to_dict("records"),
                 "control_estimates": sa["control_estimates"],
                 "att": sa["att"],
+                **({"plot_spec": sa_plot_spec} if sa_plot_spec is not None else {}),
             },
         )
         res._verify_context = {"estimator": "sun_abraham", "y": y, "entity": entity, "time": time, "cohort": cohort, "controls": ctrl_cols, "cluster": cl_col, "ref_period": ref_period, "used_mask": eff_mask}

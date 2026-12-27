@@ -44,6 +44,7 @@ export type RefereeFollowupOption = {
 export type RefereePanelProps = {
   deliveryId: string
   candidates: RefereeCandidate[]
+  loadingCandidates?: boolean
   initialReview?: RefereeReviewRecord | null
   followupOptions?: RefereeFollowupOption[]
   onSimulate: (opts: { journal: RefereeJournal; providerId?: string; model?: string }) => Promise<RefereeReviewRecord>
@@ -85,6 +86,7 @@ function pickDefaultCandidate(candidates: RefereeCandidate[], review?: RefereeRe
 export function RefereePanel({
   deliveryId,
   candidates,
+  loadingCandidates = false,
   initialReview,
   followupOptions = [],
   onSimulate,
@@ -124,10 +126,10 @@ export function RefereePanel({
   }, [candidates, selectedKey, review])
 
   const selectedCandidate = candidates.find((c) => candidateKey(c) === selectedKey)
-  const showSameModelTag = review?.blindMode === "same_model_isolated" || candidates.length <= 1
+  const showSameModelTag = review?.blindMode === "same_model_isolated" || (!loadingCandidates && candidates.length === 1)
 
   const handleSimulate = async () => {
-    if (running || exporting) return
+    if (running || exporting || loadingCandidates) return
     const reqDelivery = deliveryId
     setError("")
     setFilledId(null)
@@ -228,14 +230,18 @@ export function RefereePanel({
 
         <button
           type="button"
-          disabled={running || exporting}
+          disabled={running || exporting || loadingCandidates}
           onClick={() => void handleSimulate()}
           className="inline-flex h-8 items-center gap-1 rounded-lg bg-accent px-3 text-xs font-medium text-accent-ink hover:opacity-90 disabled:opacity-45"
         >
           <Play size={11} aria-hidden />
-          <span>{running ? "审稿中…" : "开始盲审"}</span>
+          <span>{running ? "审稿中…" : loadingCandidates ? "加载中…" : "开始盲审"}</span>
         </button>
       </div>
+
+      {!loadingCandidates && candidates.length === 0 && !review ? (
+        <p className="mt-2 text-xs text-mute">请先在设置中配置模型。</p>
+      ) : null}
 
       {error ? <p role="alert" className="mt-2 text-xs text-danger">{error}</p> : null}
 

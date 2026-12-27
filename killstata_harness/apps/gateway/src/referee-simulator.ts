@@ -9,7 +9,7 @@ import { diffWorkspaceDeliveries } from "./delivery-diff"
 import { atomicWriteFileSync } from "./lib/file-safety"
 import { providerBaseURL, providerDefaultProtocol, providerExtraBody, type Provider } from "./providers"
 import { redact } from "./redact"
-import { apiKeyFor, listAllProviders, resolveAuxiliaryTarget, resolveProviderById, resolveUpstreamConfig } from "./settings"
+import { apiKeyFor, isReasoningModelActive, listAllProviders, resolveAuxiliaryTarget, resolveProviderById, resolveUpstreamConfig, resolveUpstreamExecution } from "./settings"
 import type { WorkspacePaths } from "./workspaces"
 
 export type RefereeJournal = "economic_research" | "aer" | "qje"
@@ -42,6 +42,10 @@ export class RefereeError extends Error {
 
 const REVIEWS_DIR = "referee-reviews"
 const DEFAULT_TIMEOUT_MS = 90_000
+const STANDARD_MAX_TOKENS = 4096
+const REASONING_MAX_TOKENS = 8192
+const REFEREE_REASONING_MODEL_RE =
+  /(?:^|[/:_-])(?:reasoner|r1|thinking|qwq|o1|o3|o4|gpt-5|deepseek-flash|deepseek-v4|minimax-m4|minimax-m3\.1|glm-5|hunyuan-t1|step-r1|kimi-k2-thinking|grok-3-mini)(?:$|[/:_.-])/i
 const MAX_RESPONSE_BYTES = 1024 * 1024
 const MAX_FOLLOWUPS = 20
 const KEYLESS_SENTINEL = "ks-keyless-local-token"
@@ -96,7 +100,7 @@ export function listRefereeCandidates(): RefereeCandidate[] {
 }
 
 function selectTargetProvider(input: SimulateRefereeInput): {
-  provider: Provider; model: string; protocol: ModelProtocol; baseURL: string; apiKey: string; blindMode: RefereeBlindMode
+  provider: Provider; model: string; protocol: ModelProtocol; baseURL: string; apiKey: string; blindMode: RefereeBlindMode; isReasoning: boolean
 } {
   const active = resolveActiveContext()
   const candidates = listRefereeCandidates()
@@ -119,11 +123,19 @@ function selectTargetProvider(input: SimulateRefereeInput): {
     model = input.model.trim()
   }
   const isCurrent = provider.id === active?.provider.id
-  const region = isCurrent ? active!.settings.region : (provider.regions[0]?.id ?? "default")
-  const baseURL = isCurrent ? active!.baseURL : providerBaseURL(provider, chosen.protocol, region)
+  let aux: ReturnType<typeof resolveAuxiliaryTarget> | null = null
+  try {
+    const resolved = resolveAuxiliaryTarget()
+    if (resolved.source === "auxiliary" && resolved.configured) aux = resolved
+  } catch {}
+  const isAux = !isCurrent && aux?.providerId === provider.id
+  const region = isCurrent ? active!.settings.region : isAux ? aux!.region : (provider.regions[0]?.id ?? "default")
+  const baseURL = isCurrent ? active!.baseURL : isAux ? aux!.baseURL : providerBaseURL(provider, chosen.protocol, region)
   const apiKey = apiKeyFor(provider).key ?? (provider.requiresApiKey === false ? KEYLESS_SENTINEL : "")
   if (!apiKey) throw new RefereeError("referee_unconfigured", `审稿厂商 ${provider.name} 缺少可用密钥。`)
-  return { provider, model, protocol: chosen.protocol, baseURL, apiKey, blindMode: chosen.blindMode }
+  const isReasoning = REFEREE_REASONING_MODEL_RE.test(model)
+    || Boolean(isCurrent && active && isReasoningModelActive(resolveUpstreamExecution(active), model))
+  return { provider, model, protocol: chosen.protocol, baseURL, apiKey, blindMode: chosen.blindMode, isReasoning }
 }
 
 const formatStars = (p: number | null) => (p === null || !Number.isFinite(p) ? "" : p < 0.01 ? "***" : p < 0.05 ? "**" : p < 0.1 ? "*" : "")
@@ -321,10 +333,23 @@ export async function simulateRefereeReview(wp: WorkspacePaths, input: SimulateR
   const headers: Record<string, string> = isAnthropic
     ? { "content-type": "application/json", "x-api-key": target.apiKey, "anthropic-version": "2023-06-01" }
     : { "content-type": "application/json", authorization: `Bearer ${target.apiKey}` }
+  const providerCap = typeof target.provider.maxOutputTokens === "number" && target.provider.maxOutputTokens > 0 ? target.provider.maxOutputTokens : undefined
+  const maxTokens = target.isReasoning
+    ? Math.min(REASONING_MAX_TOKENS, providerCap ?? REASONING_MAX_TOKENS)
+    : Math.min(STANDARD_MAX_TOKENS, providerCap ?? STANDARD_MAX_TOKENS)
   const body = isAnthropic
-    ? { model: target.model, max_tokens: 2048, temperature: 0.3, system: packet.system, messages: [{ role: "user", content: packet.user }] }
+    ? {
+        model: target.model,
+        max_tokens: maxTokens,
+        ...(!target.isReasoning ? { temperature: 0.3 } : {}),
+        system: packet.system,
+        messages: [{ role: "user", content: packet.user }],
+      }
     : {
-        model: target.model, stream: false, temperature: 0.3, [target.provider.maxTokensField]: 2048,
+        model: target.model,
+        stream: false,
+        ...(!target.isReasoning ? { temperature: 0.3 } : {}),
+        [target.provider.maxTokensField]: maxTokens,
         messages: [{ role: "system", content: packet.system }, { role: "user", content: packet.user }],
         ...(providerExtraBody(target.provider, target.protocol) ?? {}),
       }
@@ -357,7 +382,19 @@ export async function simulateRefereeReview(wp: WorkspacePaths, input: SimulateR
   }
   let payload: unknown
   try { payload = JSON.parse(rawText) } catch { throw new RefereeError("referee_parse_error", "审稿模型 HTTP 响应不是有效 JSON。") }
-  const parsed = parseReviewJson(extractModelText(payload, target.protocol), target.apiKey)
+  const doc = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null
+  const isTruncated = isAnthropic
+    ? doc?.stop_reason === "max_tokens"
+    : Array.isArray(doc?.choices) && (doc.choices[0] as Record<string, unknown> | undefined)?.finish_reason === "length"
+  let parsed: { overallDecision: string; summary: string; comments: RefereeComment[] }
+  try {
+    parsed = parseReviewJson(extractModelText(payload, target.protocol), target.apiKey)
+  } catch (err) {
+    if (isTruncated && err instanceof RefereeError && err.code === "referee_parse_error") {
+      throw new RefereeError("referee_parse_error", "审稿模型输出达到长度上限被截断，请重试或切换审稿模型。")
+    }
+    throw err
+  }
 
   const record: RefereeReviewRecord = {
     schema: "kausal_referee_review", version: 1, id: randomUUID(), deliveryId: delivery.id, deliveryTitle: delivery.title,

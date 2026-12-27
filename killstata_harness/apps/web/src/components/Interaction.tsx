@@ -4,7 +4,7 @@ import { LazyBoundary, retryableLazy } from "./ErrorBoundary"
 import type { Interaction, PendingValidator } from "../../../../packages/contract/src"
 import { isImeComposing } from "../focus"
 import { tidyPaths } from "../hygiene"
-import { getCachedWorkspaceColumns } from "../data-profile"
+import { getCachedWorkspaceColumns, loadWorkspaceProfileColumns } from "../data-profile"
 import { studioApi } from "../lib/studio-api"
 import { answer, cancelInteraction, useStore } from "../store"
 import { ThreadModelSwitcher } from "./ModelChip"
@@ -102,7 +102,16 @@ function SpecValue({ text }: { text: string }) {
 function SpecCardView({ card, onApplyDagAdjustment }: { card: { title: string; rows: { label: string; value: string }[] }; onApplyDagAdjustment?: (adjSet: string[]) => void }) {
   const gate = useStore((s) => s?.dataQualityGate ?? null)
   const wsId = useStore((s) => s?.workspaceId)
-  const availableColumns = getCachedWorkspaceColumns(wsId)
+  const inputs = useStore((s) => s?.files?.inputs)
+  const [availableColumns, setAvailableColumns] = useState<string[]>(() => getCachedWorkspaceColumns(wsId))
+  useEffect(() => {
+    if (!wsId) { setAvailableColumns([]); return }
+    const cached = getCachedWorkspaceColumns(wsId); setAvailableColumns(cached)
+    if (cached.length || !inputs?.length) return
+    const ac = new AbortController()
+    void loadWorkspaceProfileColumns(wsId, inputs, ac.signal).then((cols) => { if (!ac.signal.aborted && cols.length) setAvailableColumns(cols) })
+    return () => ac.abort()
+  }, [wsId, inputs])
   const rawValidators = useStore((s) => s?.pendingValidators ?? EMPTY_VALIDATORS)
   const validators = visiblePendingValidators(rawValidators).filter((v) => !(gate && v.kind === "data_quality_gate"))
 
@@ -531,8 +540,64 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
     })
   }
 
+  const pinOptionsInFooter = Boolean(isSpecCard && activeQ.options.length <= 3)
+  const optionsBlock = (
+    <div className={pinOptionsInFooter ? "space-y-0.5" : "mt-2 space-y-0.5"}>
+      {(() => {
+        let shownRecommended = false
+        return activeQ.options.map((o) => {
+          const selected = currentVal === o.label && !otherActive[activeQ.id]
+          const { displayLabel, recommended } = parseOptionRecommended(o.label)
+          const showRecommended = recommended && !shownRecommended
+          if (showRecommended) shownRecommended = true
+          return (
+            <label key={o.label} className={`group flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2 text-[13.5px] transition-colors focus-within:ring-2 focus-within:ring-accent/35 ${selected ? "border-ink bg-card" : "border-transparent hover:bg-hover/65"}`}>
+              <input type="radio" name={activeQ.id} className="sr-only" checked={selected} onChange={() => selectPresetOption(activeQ.id, o.label, safeIdx)} />
+              <span aria-hidden className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${selected ? "border-ink bg-card" : "border-line-strong bg-card group-hover:border-soft"}`}>{selected ? <span className="size-2 rounded-full bg-ink" /> : null}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-1.5 font-medium break-words [overflow-wrap:anywhere] text-ink">
+                  <span>{displayLabel}</span>
+                  {showRecommended ? <span className="inline-flex shrink-0 items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">推荐</span> : null}
+                </span>
+                {o.description ? <span className="mt-0.5 block text-[12.5px] leading-snug break-words [overflow-wrap:anywhere] text-soft">{o.description}</span> : null}
+              </span>
+            </label>
+          )
+        })
+      })()}
+      {activeQ.isOther !== false ? (
+        <div
+          onClick={() => {
+            clearAdvanceTimer(); setOtherActive((prev) => ({ ...prev, [activeQ.id]: true }))
+            if (matchesPreset && !otherActive[activeQ.id]) setValues((prev) => ({ ...prev, [activeQ.id]: "" }))
+            setTimeout(() => otherInputRef.current?.focus(), 0)
+          }}
+          className={`flex cursor-text items-center gap-3 rounded-xl border px-3.5 py-2 text-[13.5px] transition-colors focus-within:border-ink ${isOtherSelected ? "border-ink bg-card" : "border-transparent hover:bg-hover/65"}`}
+        >
+          <span aria-hidden className={`grid size-4 shrink-0 place-items-center rounded-full border ${isOtherSelected ? "border-ink bg-card" : "border-line-strong bg-card"}`}>{isOtherSelected ? <span className="size-2 rounded-full bg-ink" /> : null}</span>
+          <input
+            ref={otherInputRef}
+            aria-label="其他回答"
+            placeholder={activeQ.options.length ? "其他" : "输入你的回答"}
+            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:font-medium placeholder:text-ink/75"
+            value={matchesPreset && !otherActive[activeQ.id] ? "" : currentVal}
+            onFocus={() => { clearAdvanceTimer(); setOtherActive((prev) => ({ ...prev, [activeQ.id]: true })); if (matchesPreset && !otherActive[activeQ.id]) setValues((prev) => ({ ...prev, [activeQ.id]: "" })) }}
+            onChange={(e) => { setSubmitError(null); setOtherActive((prev) => ({ ...prev, [activeQ.id]: true })); setValues((prev) => ({ ...prev, [activeQ.id]: e.target.value })) }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !isImeComposing(e)) {
+                e.preventDefault()
+                if (ready) void submit()
+                else if (values[activeQ.id]?.trim()) { const nextIdx = findNextUnanswered(safeIdx, values); if (nextIdx >= 0) setActiveIdx(nextIdx) }
+              }
+            }}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+
   return (
-    <div ref={box} className="rise flex max-h-[58vh] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-pop">
+    <div ref={box} className={`rise flex ${isSpecCard ? "max-h-[76vh]" : "max-h-[58vh]"} flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-pop`}>
       <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 pt-2.5 pb-0">
         {totalQuestions > 1 ? (
           <div role="tablist" aria-label="待回答问题" className="thin-scroll flex min-w-0 flex-1 items-center gap-4 overflow-x-auto">
@@ -617,106 +682,11 @@ function Questions({ i, keyboard = true }: { i: Extract<Interaction, { kind: "qu
                 )
               ) : null}
 
-              <div className="mt-2 space-y-0.5">
-                {(() => {
-                  let shownRecommended = false
-                  return activeQ.options.map((o) => {
-                    const selected = currentVal === o.label && !otherActive[activeQ.id]
-                    const { displayLabel, recommended } = parseOptionRecommended(o.label)
-                    const showRecommended = recommended && !shownRecommended
-                    if (showRecommended) shownRecommended = true
-                    return (
-                      <label
-                        key={o.label}
-                        className={`group flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2 text-[13.5px] transition-colors focus-within:ring-2 focus-within:ring-accent/35 ${
-                          selected
-                            ? "border-ink bg-card"
-                            : "border-transparent hover:bg-hover/65"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name={activeQ.id}
-                          className="sr-only"
-                          checked={selected}
-                          onChange={() => selectPresetOption(activeQ.id, o.label, safeIdx)}
-                        />
-                        <span
-                          aria-hidden
-                          className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${
-                            selected ? "border-ink bg-card" : "border-line-strong bg-card group-hover:border-soft"
-                          }`}
-                        >
-                          {selected ? <span className="size-2 rounded-full bg-ink" /> : null}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-1.5 font-medium break-words [overflow-wrap:anywhere] text-ink">
-                            <span>{displayLabel}</span>
-                            {showRecommended ? (
-                              <span className="inline-flex shrink-0 items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
-                                推荐
-                              </span>
-                            ) : null}
-                          </span>
-                          {o.description ? <span className="mt-0.5 block text-[12.5px] leading-snug break-words [overflow-wrap:anywhere] text-soft">{o.description}</span> : null}
-                        </span>
-                      </label>
-                    )
-                  })
-                })()}
-                {activeQ.isOther !== false ? (
-                  <div
-                    onClick={() => {
-                      clearAdvanceTimer()
-                      setOtherActive((prev) => ({ ...prev, [activeQ.id]: true }))
-                      if (matchesPreset && !otherActive[activeQ.id]) setValues((prev) => ({ ...prev, [activeQ.id]: "" }))
-                      setTimeout(() => otherInputRef.current?.focus(), 0)
-                    }}
-                    className={`flex cursor-text items-center gap-3 rounded-xl border px-3.5 py-2 text-[13.5px] transition-colors focus-within:border-ink ${
-                      isOtherSelected ? "border-ink bg-card" : "border-transparent hover:bg-hover/65"
-                    }`}
-                  >
-                    <span
-                      aria-hidden
-                      className={`grid size-4 shrink-0 place-items-center rounded-full border ${
-                        isOtherSelected ? "border-ink bg-card" : "border-line-strong bg-card"
-                      }`}
-                    >
-                      {isOtherSelected ? <span className="size-2 rounded-full bg-ink" /> : null}
-                    </span>
-                    <input
-                      ref={otherInputRef}
-                      aria-label="其他回答"
-                      placeholder={activeQ.options.length ? "其他" : "输入你的回答"}
-                      className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:font-medium placeholder:text-ink/75"
-                      value={matchesPreset && !otherActive[activeQ.id] ? "" : currentVal}
-                      onFocus={() => {
-                        clearAdvanceTimer()
-                        setOtherActive((prev) => ({ ...prev, [activeQ.id]: true }))
-                        if (matchesPreset && !otherActive[activeQ.id]) setValues((prev) => ({ ...prev, [activeQ.id]: "" }))
-                      }}
-                      onChange={(e) => {
-                        setSubmitError(null)
-                        setOtherActive((prev) => ({ ...prev, [activeQ.id]: true }))
-                        setValues((prev) => ({ ...prev, [activeQ.id]: e.target.value }))
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !isImeComposing(e)) {
-                          e.preventDefault()
-                          if (ready) void submit()
-                          else if (values[activeQ.id]?.trim()) {
-                            const nextIdx = findNextUnanswered(safeIdx, values)
-                            if (nextIdx >= 0) setActiveIdx(nextIdx)
-                          }
-                        }
-                      }}
-                    />
-                  </div>
-                ) : null}
-              </div>
+              {pinOptionsInFooter ? null : optionsBlock}
             </fieldset>
           </div>
-          <div className="shrink-0 space-y-1.5 px-4 pt-1.5 pb-2.5">
+          <div className={`shrink-0 space-y-1.5 px-4 pt-1.5 pb-2.5 ${pinOptionsInFooter ? "border-t border-line/80 bg-card" : ""}`}>
+            {pinOptionsInFooter ? optionsBlock : null}
             {submitError ? (
               <p role="alert" data-testid="question-submit-error" className="rounded-lg border border-danger/35 bg-danger-soft px-3 py-1.5 text-[12px] text-danger">
                 {submitError}

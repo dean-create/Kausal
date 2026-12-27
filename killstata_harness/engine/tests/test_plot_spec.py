@@ -270,6 +270,78 @@ class TestPlotSpecAndExport(unittest.TestCase):
         self.assertFalse(bad_spec["ok"])
         self.assertEqual(bad_spec["code"], "INVALID_PLOT_INPUT")
 
+    def test_save_structured_result_auto_attaches_event_study_plot_spec(self) -> None:
+        from killstata_econometrics_engine.save_result import save_structured_result
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            es_path = root / "cs_dynamic_att.json"
+            names = ["ATT", *[f"event_{k:+d}" if k >= 0 else f"event_{k}" for k in range(-9, 10)]]
+            rec = save_structured_result(
+                es_path,
+                library="statspai",
+                method="staggered_did",
+                dependent="y",
+                terms=names,
+                estimates=[0.05 + i * 0.01 for i in range(len(names))],
+                std_errors=[0.02 for _ in names],
+                nobs=4709,
+                label="CS 动态 ATT",
+            )
+            on_disk = json.loads(es_path.read_text(encoding="utf-8"))
+            self.assertIn("extra", rec)
+            self.assertEqual(on_disk["extra"]["plot_spec"]["kind"], "event_study")
+            self.assertEqual([p["period"] for p in on_disk["extra"]["plot_spec"]["points"]], list(range(-9, 10)))
+
+            # 普通回归不自动附加 plot_spec
+            ols_path = root / "ols.json"
+            save_structured_result(
+                ols_path,
+                library="statsmodels",
+                method="ols",
+                dependent="y",
+                terms=["did", "size"],
+                estimates=[0.12, 0.03],
+                std_errors=[0.02, 0.01],
+                nobs=100,
+                label="普通 OLS",
+            )
+            ols_disk = json.loads(ols_path.read_text(encoding="utf-8"))
+            self.assertNotIn("plot_spec", ols_disk.get("extra") or {})
+
+            # 两位数事件期（event_10..12, rel_11, evt_10, es_10）不吞位，且超大整数/控制字符不崩溃
+            from killstata_econometrics_engine.plot_spec_infer import maybe_attach_event_study_plot_spec, parse_event_period
+
+            self.assertIsNone(parse_event_period("t_" + ("9" * 5000)))
+            wide_path = root / "wide_es.json"
+            wide_names = ["event_-12", "event_-10", "event_10", "event_12", "rel_11", "evt_10", "es_10", "t_" + ("9" * 500)]
+            save_structured_result(
+                wide_path,
+                library="pyfixest",
+                method="event_study",
+                dependent="y",
+                terms=wide_names,
+                estimates=[0.01 * i for i in range(len(wide_names))],
+                std_errors=[0.02 for _ in wide_names],
+                nobs=200,
+                label="两位数事件期",
+            )
+            wide_disk = json.loads(wide_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                [p["period"] for p in wide_disk["extra"]["plot_spec"]["points"]],
+                [-12, -10, 10, 10, 10, 11, 12],
+            )
+            raw_ctrl_rec = {
+                "label": "\x07\n事件图",
+                "coefficients": {
+                    "names": ["event_-2", ("\x07" * 80) + "event_1", "t_" + ("9" * 5000)],
+                    "estimate": [0.01, 0.05, 0.02],
+                    "std_error": [0.01, 0.01, 0.01],
+                },
+            }
+            maybe_attach_event_study_plot_spec(raw_ctrl_rec)
+            self.assertEqual([p["period"] for p in raw_ctrl_rec["extra"]["plot_spec"]["points"]], [-2, 1])
+
 
 if __name__ == "__main__":
     unittest.main()

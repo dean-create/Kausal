@@ -340,6 +340,36 @@ describe("LiveManuscriptPanel 槽位速查胶囊", () => {
     }
   })
 
+  test("剪贴板不可用或写入失败时显示复制失败而非误报已复制", async () => {
+    const prevNav = globalThis.navigator
+    Object.defineProperty(globalThis, "navigator", {
+      value: { clipboard: { writeText: async () => { throw new Error("denied") } } },
+      configurable: true,
+    })
+    try {
+      const host = renderStateful(() =>
+        LiveManuscriptPanel({
+          deliveryId: "del-1",
+          slots: SAMPLE_SLOTS,
+          onExport: async () => {},
+          onRefresh: async () => EMPTY_AUDIT,
+        }),
+      )
+      let tree = host.render() as React.ReactElement
+      const toggleBtn = findElements(tree, (el) => el.type === "button" && textContent(el).includes("槽位速查"))[0]!
+      await (toggleBtn.props.onClick as () => Promise<void>)()
+      tree = host.render() as React.ReactElement
+      const t1Btn = findElements(tree, (el) => el.type === "button" && el.props["data-slot-key"] === "table1.income.diff_stars")[0]!
+      await (t1Btn.props.onClick as () => Promise<void>)()
+      tree = host.render() as React.ReactElement
+      expect(textContent(tree)).toContain("复制失败")
+      expect(textContent(tree)).not.toContain("已复制")
+      host.unmount()
+    } finally {
+      Object.defineProperty(globalThis, "navigator", { value: prevNav, configurable: true })
+    }
+  })
+
   test("P1-5: 切换 deliveryId 自动收起槽位速查并允许为新交付重新拉取；切换 workspaceId 清空旧表", async () => {
     let activeDelivery = "del-A"
     let loads = 0

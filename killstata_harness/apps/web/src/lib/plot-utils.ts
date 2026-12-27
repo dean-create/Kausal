@@ -1,26 +1,55 @@
 import type { PlotPoint, PlotRefLine } from "../components/PlotStudio"
 
-const EVENT_PATSY_RE = /\bC\(\s*(?:[^()]|\([^()]*\))*(?:rel_?time|event_?time|period|tau|\bk\b|\bt\b)(?:[^()]|\([^()]*\))*\)\s*\[\s*T\.?\s*([+\-\u2212]?\d+)\s*\]/i
-const EVENT_DOUBLE_COLON_RE = /(?:^|[\s_:.[\](,])(?:t|rel(?:_?time)?|event(?:_?time)?|k|period|tau)(?:[^:[\]]*\))?\s*::\s*([+\-\u2212]?\d+)(?:$|[\s_:.[\]),*])/i
-const EVENT_BRACKET_RE = /(?:^|[\s_:.[\](,])(?:t|rel(?:_?time)?|event(?:_?time)?|k|period|tau)\s*\[\s*(?:T\.?\s*)?([+\-\u2212]?\d+)\s*\]/i
-const EVENT_SIMPLE_RE = /(?:^|[\s_:.[\](,])(?:t|rel(?:_?time)?|event(?:_?time)?|k|period|tau)\s*[:=_]?\s*([+\-\u2212]?\d+)(?:$|[\s_:.[\]),*])/i
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/g
+const EVENT_PATSY_RE = /\bC\(\s*(?:[^()]|\([^()]*\))*(?:rel(?:_[a-z]+)?|event(?:_[a-z]+)?|evt(?:_[a-z]+)?|es(?:_[a-z]+)?|period|tau|\bk\b|\bt\b)(?:[^()]|\([^()]*\))*\)\s*\[\s*T\.?\s*([+\-\u2212]?\d{1,5})(?:\.0+)?\s*\]/i
+const EVENT_DOUBLE_COLON_RE = /(?:^|[\s_:.[\](,])(?:t|rel(?:_[a-z]+)?|event(?:_[a-z]+)?|evt(?:_[a-z]+)?|es(?:_[a-z]+)?|k|period|tau)(?:[^:[\]]*\))?\s*::\s*([+\-\u2212]?\d{1,5})(?:\.0+)?(?:$|[\s_:[\]),*]|\.(?!\d))/i
+const EVENT_BRACKET_RE = /(?:^|[\s_:.[\](,])(?:t|rel(?:_[a-z]+)?|event(?:_[a-z]+)?|evt(?:_[a-z]+)?|es(?:_[a-z]+)?|k|period|tau)\s*\[\s*(?:T\.?\s*)?([+\-\u2212]?\d{1,5})(?:\.0+)?\s*\]/i
+const EVENT_SIMPLE_RE = /(?:^|[\s_:.[\](,])(?:t|rel(?:_[a-z]+)?|event(?:_[a-z]+)?|evt(?:_[a-z]+)?|es(?:_[a-z]+)?|k|period|tau)\s*[:=_]?\s*([+\-\u2212]?\d{1,5})(?:\.0+)?(?:$|[\s_:[\]),*]|\.(?!\d))/i
+const EVENT_PRE_RE = /(?:^|[\s:[\](,*])(?:pre|lead|before)_?m?(\d{1,5})(?:\.0+)?(?:$|[\s:[\]),*]|\.(?!\d))/i
+const EVENT_POST_RE = /(?:^|[\s:[\](,*])(?:post|lag|after)_?p?(\d{1,5})(?:\.0+)?(?:$|[\s:[\]),*]|\.(?!\d))/i
+const EVENT_MP_RE = /(?:^|[\s:[\](,*])(?:t|k|d|rel|rel_?time|evt|event|event_?time|did|tau)_?(m|p)(\d{1,5})(?:\.0+)?(?:$|[\s:[\]),*]|\.(?!\d))/i
+const EVENT_CURRENT_RE = /(?:^|[\s:*[\](,])current(?:$|[\s:*[\]),])/i
+const MAX_NAMED_EVENT_OFFSET = 100
+const MAX_PARSED_PERIOD_ABS = 10_000
 
 function cleanTermLabel(name: string): string {
   return name.length >= 2 && name.startsWith('"') && name.endsWith('"') ? name.slice(1, -1) : name
 }
 
-/** 识别事件研究相对时期写法（含 pyfixest `rel_time::-4`、patsy `C(rel_time)[T.-4]`、`t-3`、`event_time_2` 等）。 */
+/** 识别事件研究相对时期写法（含 pyfixest `rel_time::-4.0`、patsy `C(rel_time)[T.-4.0]`、`event_10`/`rel_es::-5`/`pre_3`/`post_2`/`evt_m4`/`current` 等）。 */
 export function parseEventPeriod(rawName: string): number | undefined {
-  const label = cleanTermLabel(rawName).trim()
+  const label = cleanTermLabel(rawName.replace(CONTROL_CHAR_RE, " ")).trim().slice(0, 120)
   if (!label) return undefined
   const m =
     EVENT_PATSY_RE.exec(label)
     ?? EVENT_DOUBLE_COLON_RE.exec(label)
     ?? EVENT_BRACKET_RE.exec(label)
-    ?? EVENT_SIMPLE_RE.exec(label)
-  if (!m?.[1]) return undefined
-  const n = Number(m[1].replace("\u2212", "-"))
-  return Number.isFinite(n) ? n : undefined
+  if (m?.[1]) {
+    const n = Number(m[1].replace("\u2212", "-"))
+    return Number.isFinite(n) && Math.abs(n) <= MAX_PARSED_PERIOD_ABS ? n : undefined
+  }
+  const mp = EVENT_MP_RE.exec(label)
+  if (mp?.[1] && mp[2]) {
+    const n = Number(mp[2])
+    if (Number.isFinite(n) && n <= MAX_NAMED_EVENT_OFFSET) return mp[1].toLowerCase() === "m" ? (n === 0 ? 0 : -n) : n
+  }
+  const simple = EVENT_SIMPLE_RE.exec(label)
+  if (simple?.[1]) {
+    const n = Number(simple[1].replace("\u2212", "-"))
+    return Number.isFinite(n) && Math.abs(n) <= MAX_PARSED_PERIOD_ABS ? n : undefined
+  }
+  const pre = EVENT_PRE_RE.exec(label)
+  if (pre?.[1]) {
+    const n = Number(pre[1])
+    if (Number.isFinite(n) && n <= MAX_NAMED_EVENT_OFFSET) return n === 0 ? 0 : -n
+  }
+  const post = EVENT_POST_RE.exec(label)
+  if (post?.[1]) {
+    const n = Number(post[1])
+    if (Number.isFinite(n) && n <= MAX_NAMED_EVENT_OFFSET) return n
+  }
+  if (EVENT_CURRENT_RE.test(label)) return 0
+  return undefined
 }
 
 /** 将回归项转为 PlotStudio 绘点：只要存在 >=2 个不同事件期即保留其 period，不被单个控制变量清空。 */

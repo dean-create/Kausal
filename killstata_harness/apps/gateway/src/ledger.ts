@@ -22,6 +22,7 @@ import {
   checkSampleFlow,
   extractCoreEstimandTokens,
   isLinearCoefCompatibleSpecEstimand,
+  isNestedPretrendObject,
   normalizeSampleFlow,
   sameEstimand,
   TWO_STAGE_HAT_SPEC_RE,
@@ -236,7 +237,7 @@ type ScalarFieldRule = { type: "number" | "integer" | "boolean" | "nonEmptyStrin
 type ValidatorCondition = {
   anyField?: string[]
   path?: string
-  type: "number" | "integer" | "boolean" | "nonEmptyString" | "nonEmptyArray" | "nonEmptyCollection" | "numberOrNonEmptyCollection" | "saveResultCoefficients" | "heterogeneityRobustResult"
+  type: "number" | "integer" | "boolean" | "nonEmptyString" | "nonEmptyArray" | "nonEmptyCollection" | "numberOrNonEmptyCollection" | "saveResultCoefficients" | "heterogeneityRobustResult" | "nestedPretrendObject"
   min?: number
   max?: number
   exclusiveMin?: boolean
@@ -359,6 +360,7 @@ function matchesConditionValue(value: unknown, cond: ValidatorCondition): boolea
 }
 function matchesCondition(doc: Record<string, any>, cond: ValidatorCondition): boolean {
   if (cond.type === "heterogeneityRobustResult") return isHeterogeneityRobustResult(doc)
+  if (cond.type === "nestedPretrendObject") return isNestedPretrendObject(doc)
   if (cond.path) return matchesConditionValue(readPathValue(doc, cond.path), cond)
   if (cond.anyField?.length) {
     return cond.anyField.some(field => Object.hasOwn(doc, field) && matchesConditionValue(doc[field], cond))

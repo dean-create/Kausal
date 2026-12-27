@@ -1128,7 +1128,7 @@ def profile_workbook(path: str | os.PathLike[str]) -> dict[str, Any]:
                 warnings.append(f"「{c['name']}」有 {c['texts']} 个无法当作数字的文本，例如 {'、'.join(c['examples'])}。")
             if c["errors"]:
                 warnings.append(f"「{c['name']}」有 {c['errors']} 个 Excel 错误值（如 #DIV/0!）。")
-            if c["numbers"] and re.search(r"(代码|code|stkcd|证券|id$)", c["name"], re.I):
+            if c["numbers"] and (re.search(r"(代码|code|stkcd|证券|(?:^|[_\-\s])id$)", c["name"], re.I) or re.search(r"[a-z0-9](?:Id|ID)$", c["name"])):
                 warnings.append(f"「{c['name']}」像代码列但存成了数字，前导零可能已经丢失（如 000001 变成 1），与其他表合并前需要核对。")
         out["sheets"].append({
             "name": sh.name, "hidden": sh.hidden, "rows": len(sh.rows), "cols": sh.ncols, "sampled": sh.truncated,

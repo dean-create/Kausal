@@ -17,7 +17,7 @@ import { readProductSnapshot } from "./execution-snapshot"
 import { computePendingValidators, currentMainSpec, inferMethodKind, ledgerThreads, parseMainSpec, readLedger } from "./ledger"
 import { readActiveMethodRecipesBestEffort } from "./method-packages"
 import { listPlans } from "./plans"
-import { listResults, summarize } from "./results"
+import { listResults, sanitizePlotSpec, summarize } from "./results"
 import { listReports, readReport, readReportFile } from "./reports"
 import { readAnswerReceipt, readAnswerReceipts } from "./answer-receipts"
 import { readExistingDictionary } from "./dictionary-service"
@@ -291,9 +291,13 @@ function results(raw: any): any[] {
   for (const v of raw) {
     exact(v, ["id", "threadId", "turnId", "path", "modifiedAt", "summary"], ["itemId"]); need(decisionID(v.id) && uuid(v.threadId) && id(v.turnId) && typeof v.modifiedAt === "number" && Number.isFinite(v.modifiedAt) && v.modifiedAt >= 0 && (v.itemId === undefined || id(v.itemId))); safeRelative(v.path)
     need(!seen.has(v.threadId + ":" + v.id)); seen.add(v.threadId + ":" + v.id)
-    const s = exact(v.summary, ["label", "dependent", "library", "modelClass", "spec", "vcovType", "nobs", "clusters", "fixedEffects", "terms", "termCount"], ["arF", "keyStats"])
+    const s = exact(v.summary, ["label", "dependent", "library", "modelClass", "spec", "vcovType", "nobs", "clusters", "fixedEffects", "terms", "termCount"], ["arF", "keyStats", "plotSpec"])
     need(["label", "dependent", "library", "modelClass", "spec", "vcovType"].every(k => s[k] === null || text(s[k])) && number(s.nobs) && Array.isArray(s.fixedEffects) && s.fixedEffects.every(text) && Array.isArray(s.terms) && s.terms.length <= 12 && count(s.termCount) && s.termCount >= s.terms.length)
     if (s.arF !== undefined) need(object(s.arF))
+    if (s.plotSpec !== undefined) {
+      const cleanPlot = sanitizePlotSpec(s.plotSpec)
+      need(cleanPlot !== undefined && canonical(cleanPlot) === canonical(s.plotSpec))
+    }
     if (s.keyStats !== undefined) {
       need(Array.isArray(s.keyStats) && s.keyStats.length <= 4)
       s.keyStats.forEach((ks: any) => { exact(ks, ["label", "value"]); need(text(ks.label) && text(ks.value)) })

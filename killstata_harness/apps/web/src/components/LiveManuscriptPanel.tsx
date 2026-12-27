@@ -118,7 +118,7 @@ export function LiveManuscriptPanel({
   const [loadedSlots, setLoadedSlots] = useState<ManuscriptSlotItem[] | null>(null)
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [slotsError, setSlotsError] = useState("")
-  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [copyState, setCopyState] = useState<{ key: string; ok: boolean } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const activeDeliveryRef = useRef(deliveryId)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -134,7 +134,7 @@ export function LiveManuscriptPanel({
     setLoadingSlots(false)
     setSlotsError("")
     setSlotQuery("")
-    setCopiedKey(null)
+    setCopyState(null)
   }, [deliveryId, initialAudit])
 
   useEffect(() => {
@@ -192,16 +192,18 @@ export function LiveManuscriptPanel({
 
   const handleCopySlot = async (item: ManuscriptSlotItem) => {
     const snippet = slotSyntax === "md" ? item.mustache : item.latex
+    let ok = false
     try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      if (typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function") {
         await navigator.clipboard.writeText(snippet)
+        ok = true
       }
     } catch {
-      // 无剪贴板权限时仍保持无崩溃与状态反馈
+      ok = false
     }
-    setCopiedKey(item.key)
+    setCopyState({ key: item.key, ok })
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
-    copyTimerRef.current = setTimeout(() => setCopiedKey(null), 1800)
+    copyTimerRef.current = setTimeout(() => setCopyState(null), 1800)
   }
 
   const handleExport = async (fmt: ManuscriptFormat) => {
@@ -250,7 +252,7 @@ export function LiveManuscriptPanel({
   const hasSignFlip = Boolean(audit?.hasSignFlip || audit?.changes.some((c) => c.kind === "sign_flip"))
   const hasSigFlip = Boolean(audit?.hasSignificanceFlip || audit?.changes.some((c) => c.kind === "significance_flip"))
   const busy = exporting !== null || refreshing
-  const pkgShort = shortHash(packageSha256)
+  const pkgShort = shortHash(audit?.newPackageSha256 || packageSha256)
 
   return (
     <section aria-label="活论文草稿" data-delivery-id={deliveryId} className="min-w-0 max-w-full rounded-xl border border-line bg-card p-3 shadow-card">
@@ -380,7 +382,8 @@ export function LiveManuscriptPanel({
                         <p className="truncate text-[10.5px] font-medium text-soft">{group}</p>
                         <div className="flex flex-wrap gap-1.5">
                           {items.map((item) => {
-                            const copied = copiedKey === item.key
+                            const copied = copyState?.key === item.key && copyState.ok
+                            const copyFailed = copyState?.key === item.key && !copyState.ok
                             const snippet = slotSyntax === "md" ? item.mustache : item.latex
                             const { prefix, tail } = splitAuditLabel(item.label || item.key)
                             const shortLabel = prefix === group ? tail : (item.label || item.key)
@@ -395,7 +398,9 @@ export function LiveManuscriptPanel({
                                 className={
                                   copied
                                     ? "inline-flex max-w-full items-center gap-1 rounded-md border border-ok/40 bg-ok-soft px-2 py-1 text-[11px] text-ok"
-                                    : "inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-card px-2 py-1 text-[11px] text-ink hover:border-accent/40 hover:bg-hover"
+                                    : copyFailed
+                                      ? "inline-flex max-w-full items-center gap-1 rounded-md border border-danger/35 bg-danger-soft px-2 py-1 text-[11px] text-danger"
+                                      : "inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-card px-2 py-1 text-[11px] text-ink hover:border-accent/40 hover:bg-hover"
                                 }
                               >
                                 <span className="truncate">{shortLabel}</span>
@@ -404,6 +409,10 @@ export function LiveManuscriptPanel({
                                   <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-ok">
                                     <Check size={10} aria-hidden />
                                     已复制
+                                  </span>
+                                ) : copyFailed ? (
+                                  <span className="inline-flex shrink-0 items-center font-medium text-danger">
+                                    复制失败
                                   </span>
                                 ) : null}
                               </button>

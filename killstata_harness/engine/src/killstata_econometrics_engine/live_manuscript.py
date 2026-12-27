@@ -67,22 +67,22 @@ def _normalize_coefficients(raw: Any) -> list[dict[str, Any]] | None:
     return items
 def _normalize_delivery(delivery: Any) -> tuple[dict[str, Any] | None, str | None]:
     if not isinstance(delivery, dict):
-        return None, "delivery 必须是 JSON 对象。"
+        return None, "交付信息格式无效。"
     delivery_id, raw_results = _xml_safe(str(delivery.get("deliveryId", "")).strip()), delivery.get("results")
     if not delivery_id:
-        return None, "delivery.deliveryId 不能为空。"
+        return None, "缺少交付标识，无法生成活论文草稿。"
     t1_norm, t1_err = normalize_table1(delivery.get("table1"))
     if t1_err:
         return None, t1_err
     if not isinstance(raw_results, list) or (not raw_results and t1_norm is None):
-        return None, "delivery.results 必须是非空数组。"
+        return None, "当前交付缺少可用于生成活论文的回归结果或描述统计表。"
     used_mids, models = set(), []
     for idx, res in enumerate(raw_results):
         if not isinstance(res, dict):
-            return None, f"delivery.results[{idx}] 必须是对象。"
+            return None, f"第 {idx + 1} 份结果文件格式无效。"
         mid, coefs = _unique_slug(res.get("id") or res.get("label"), f"m{idx + 1}", used_mids, idx), _normalize_coefficients(res.get("coefficients"))
         if coefs is None:
-            return None, f"delivery.results[{idx}].coefficients 格式无效或含非有限数值。"
+            return None, f"第 {idx + 1} 份结果文件的系数表格式无效或含非有限数值。"
         models.append({"id": mid, "label": _xml_safe(str(res.get("label") or res.get("id") or mid).strip()), "nobs": _opt_num(res.get("nobs")), "r2": _opt_num(res.get("r2")), "adj_r2": _opt_num(res.get("adj_r2")), "coefficients": coefs})
     return {"deliveryId": delivery_id, "models": models, "table1": t1_norm, **{k: _xml_safe(str(delivery.get(k) or "").strip()) for k in ("title", "summary", "packageSha256", "createdAt")}}, None
 

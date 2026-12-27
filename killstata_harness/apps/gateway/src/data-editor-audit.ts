@@ -112,7 +112,11 @@ export function loadDeliveryMainResult(w: WorkspacePaths, delivery: Delivery): P
       nobs: typeof doc.nobs === "number" && Number.isFinite(doc.nobs) ? doc.nobs : null,
       r2: typeof doc.r2 === "number" && Number.isFinite(doc.r2) ? doc.r2 : null,
       r2Within: typeof doc.r2_within === "number" && Number.isFinite(doc.r2_within) ? doc.r2_within : null,
-      vcovType: typeof doc.vcov_type === "string" ? doc.vcov_type : (typeof doc.vcov === "string" ? doc.vcov : null),
+      vcovType: typeof doc.vcov_type === "string"
+        ? doc.vcov_type
+        : typeof doc.vcov === "string"
+          ? doc.vcov
+          : (doc.vcov && typeof doc.vcov === "object" && typeof doc.vcov.type === "string" ? doc.vcov.type : null),
       clusterCounts,
       terms,
       allFinite,
@@ -130,6 +134,27 @@ function mkCheck(
   evidence?: Record<string, string | number | boolean | null>,
 ): DataEditorAuditCheck {
   return { id, title, status, detail, ...(evidence ? { evidence } : {}) }
+}
+
+function collectDeliveryResultNobs(w: WorkspacePaths, delivery: Delivery): number[] {
+  const out = new Set<number>()
+  const flowFinal = delivery.ledger?.sampleFlow?.finalRows
+  if (typeof flowFinal === "number" && Number.isFinite(flowFinal) && flowFinal > 0) out.add(flowFinal)
+  for (const f of delivery.files) {
+    if (f.role !== "result" || !/\.json$/i.test(f.path)) continue
+    try {
+      const full = snapshotFile(w, delivery, f.path)
+      const st = lstatSync(full)
+      if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_INSPECT_BYTES) continue
+      const buf = readFileSync(full)
+      if (createHash("sha256").update(buf).digest("hex") !== f.sha256) continue
+      const doc = JSON.parse(buf.toString("utf8")) as Record<string, unknown>
+      if (doc && typeof doc === "object" && typeof doc.nobs === "number" && Number.isFinite(doc.nobs) && doc.nobs > 0) {
+        out.add(doc.nobs)
+      }
+    } catch {}
+  }
+  return [...out]
 }
 
 function checkNumericProvenance(
@@ -155,7 +180,8 @@ function checkNumericProvenance(
   }
   if (!main.hashMatched) return mkCheck("numeric_provenance", "数值溯源与哈希绑定", "fail", `主结果 ${main.path} 磁盘 SHA-256 与冻结清单不一致。`, { path: main.path, hashMatched: false })
   if (!main.allFinite) return mkCheck("numeric_provenance", "数值溯源与哈希绑定", "fail", `主结果 ${main.path} 包含非有限（NaN/Inf）或缺失系数。`, { path: main.path, allFinite: false })
-  const proseNote = reconcileDeliveryProse(delivery.summary, { nobs: main.nobs, terms: main.terms }, [], caveats)
+  const allNobs = collectDeliveryResultNobs(w, delivery)
+  const proseNote = reconcileDeliveryProse(delivery.summary, { nobs: main.nobs, terms: main.terms }, allNobs, caveats)
   if (proseNote) return mkCheck("numeric_provenance", "数值溯源与哈希绑定", "warn", `主结果哈希核对通过，但摘要存在口径提醒：${proseNote}`, { path: main.path, hashMatched: true, nobs: main.nobs, terms: main.terms.length })
   return mkCheck("numeric_provenance", "数值溯源与哈希绑定", "pass", `主结果 ${main.path} 冻结哈希一致，共 ${main.terms.length} 项有限系数（N=${main.nobs ?? "—"}）。`, { path: main.path, sha256: main.sha256.slice(0, 12), nobs: main.nobs, terms: main.terms.length })
 }

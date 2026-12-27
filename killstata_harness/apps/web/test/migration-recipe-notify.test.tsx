@@ -265,6 +265,37 @@ describe("StataMigratePanel", () => {
     expect(analyzeCalls).toBe(0)
     view.unmount()
   })
+
+  test("fileCount 为 0 时展示空文件提示并禁用填入迁移任务按钮", () => {
+    const prompts: string[] = []
+    const emptyAnalysis = {
+      ...SAMPLE_ANALYSIS,
+      fileCount: 0,
+      macroCount: 0,
+      dataReadCount: 0,
+      dataWriteCount: 0,
+      hasCycle: false,
+      cyclePaths: [],
+      edges: [],
+      warnings: [],
+      pythonSkeleton: "",
+      agentPrompt: "共 0 个 .do 文件",
+    }
+    const view = renderStateful(() =>
+      StataMigratePanel({
+        initialAnalysis: emptyAnalysis,
+        onAnalyze: async () => emptyAnalysis,
+        onFillPrompt: (p) => prompts.push(p),
+      }),
+    )
+    const tree = view.render()
+    expect(textOf(tree)).toContain("未找到 .do 文件")
+    const fillBtn = findElements(tree, (el) => el.type === "button" && textOf(el).includes("填入迁移任务"))[0]!
+    expect(fillBtn.props.disabled).toBe(true)
+    fillBtn.props.onClick()
+    expect(prompts).toEqual([])
+    view.unmount()
+  })
 })
 
 describe("PdfReplicationPanel", () => {

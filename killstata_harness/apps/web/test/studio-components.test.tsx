@@ -4,8 +4,10 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { CausalDagDrawer, type DagAnalysisResult } from "../src/components/CausalDagDrawer"
 import { DeliveryDiffModal, type DeliveryDiffData } from "../src/components/DeliveryDiffModal"
 import { LiveManuscriptPanel, type ManuscriptRefreshAudit } from "../src/components/LiveManuscriptPanel"
+import { InteractionCard } from "../src/components/Interaction"
 import { PlotStudio } from "../src/components/PlotStudio"
 import { RefereePanel, type RefereeReviewRecord } from "../src/components/RefereePanel"
+import { ReportLinks } from "../src/components/ReportExport"
 
 let nextId = 0
 
@@ -337,6 +339,34 @@ describe("RefereePanel", () => {
     expect(onExportResponse).not.toHaveBeenCalled()
     host.unmount()
   })
+
+  test("候选模型加载中禁用开始盲审且不闪现同模型盲审；无可用模型时不误显同模型盲审", () => {
+    const loadingHtml = renderToStaticMarkup(
+      <RefereePanel
+        deliveryId="del-1"
+        candidates={[]}
+        loadingCandidates
+        initialReview={null}
+        onSimulate={async () => review}
+        onFillPrompt={() => {}}
+      />,
+    )
+    expect(loadingHtml).toContain("加载中")
+    expect(loadingHtml).toContain("disabled")
+    expect(loadingHtml).not.toContain("同模型盲审")
+
+    const emptyHtml = renderToStaticMarkup(
+      <RefereePanel
+        deliveryId="del-1"
+        candidates={[]}
+        initialReview={null}
+        onSimulate={async () => review}
+        onFillPrompt={() => {}}
+      />,
+    )
+    expect(emptyHtml).not.toContain("同模型盲审")
+    expect(emptyHtml).toContain("配置模型")
+  })
 })
 
 describe("DeliveryDiffModal", () => {
@@ -494,5 +524,88 @@ describe("CausalDagDrawer", () => {
     expect(onAnalyze).toHaveBeenCalledTimes(2)
     expect((onAnalyze.mock.calls[1] as unknown as [{ controls: string[] }])[0].controls).toEqual(["conf"])
     host.unmount()
+  })
+
+  test("无初始连边且尚未分析时给出极简连边引导，且连边下拉具备窄屏防溢出约束", () => {
+    const html = renderToStaticMarkup(
+      <CausalDagDrawer
+        treatment="treat"
+        outcome="y"
+        initialVariables={["very_long_control_variable_name_for_narrow_screen"]}
+        onAnalyze={async () => colliderAnalysis}
+        defaultOpen
+      />,
+    )
+    expect(html).toContain("添加")
+    expect(html).toContain("连边")
+    expect(html).toContain("先添加变量因果连边")
+    expect(html).toContain("max-w-full")
+  })
+
+  test("ReportLinks 将主下载按钮置于缩略图上方并限制系数预览图高度", () => {
+    const html = renderToStaticMarkup(
+      <ReportLinks
+        workspaceId="ws-1"
+        report={{
+          schema: "killstata_report",
+          version: 1,
+          id: "rep-1",
+          workspaceId: "ws-1",
+          deliveryId: "del-1",
+          threadId: "th-1",
+          createdAt: 1,
+          rendererFingerprint: "a".repeat(64),
+          options: { title: "主表", interpretation: "", limitations: "", precision: 3, uncertainty: "se", stars: true },
+          models: [{ path: "main.json", label: "M1", role: "main" }],
+          files: [
+            { path: "coefficients.svg", size: 100, sha256: "b".repeat(64) },
+            { path: "table.docx", size: 200, sha256: "c".repeat(64) },
+          ],
+          notice: "ok",
+        }}
+      />,
+    )
+    const btnPos = html.indexOf("下载论文表")
+    const imgPos = html.indexOf("<img")
+    expect(btnPos).toBeGreaterThan(-1)
+    expect(imgPos).toBeGreaterThan(-1)
+    expect(btnPos).toBeLessThan(imgPos)
+    expect(html).toContain("max-h-44")
+  })
+
+  test("主规格确认卡采用更宽松高度并将确认选项固定在滚动区下方避免被因果图顶出可视区", () => {
+    const html = renderToStaticMarkup(
+      <InteractionCard
+        keyboard={false}
+        i={{
+          id: "int-spec",
+          kind: "question",
+          threadId: "th-1",
+          questions: [{
+            id: "spec",
+            header: "确认主规格",
+            question: "请确认这次要估计的主规格",
+            card: {
+              title: "主规格卡",
+              rows: [
+                { label: "被解释变量", value: "y" },
+                { label: "核心解释变量", value: "did" },
+                { label: "控制变量", value: "x1、x2" },
+                { label: "样本范围", value: "2005-2021" },
+                { label: "固定效应", value: "region、year" },
+                { label: "推断方式", value: "聚类稳健" },
+                { label: "识别假设", value: "平行趋势" },
+              ],
+            },
+            options: [{ label: "确认，按此规格执行" }],
+          }],
+        }}
+      />,
+    )
+    expect(html).toContain("max-h-[76vh]")
+    const fieldsetEnd = html.indexOf("</fieldset>")
+    const confirmPos = html.indexOf("确认，按此规格执行")
+    expect(fieldsetEnd).toBeGreaterThan(-1)
+    expect(confirmPos).toBeGreaterThan(fieldsetEnd)
   })
 })

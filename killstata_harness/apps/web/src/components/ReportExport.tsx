@@ -58,9 +58,6 @@ export function ReportLinks({ workspaceId, report, delivery, summaryLabel, child
   const hasRepro = delivery?.id === report.deliveryId && canDownloadReproductionBundle(delivery)
   const hasSampleFlow = Boolean(delivery?.files?.some(f => /(?:^|\/)sample_flow\.json$/i.test(f.path)))
   return <div className="min-w-0 space-y-2 text-xs">
-    {report.files.some(f => f.path === figure) ? <button type="button" aria-label={`放大${figureLabel}图`} onClick={() => open(figure)} className="block w-full overflow-hidden rounded-lg border border-line bg-white">
-      <img src={api.reportFileUrl(workspaceId, report.id, figure, true)} alt={figureLabel} className="h-auto w-full" />
-    </button> : null}
     <div className="flex items-stretch gap-2">
       <a href={primaryTable ? api.reportFileUrl(workspaceId, report.id, primaryTable) : api.reportBundleUrl(workspaceId, report.id)} download
         className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-ink hover:opacity-90">
@@ -72,6 +69,9 @@ export function ReportLinks({ workspaceId, report, delivery, summaryLabel, child
         </a>
       )}
     </div>
+    {report.files.some(f => f.path === figure) ? <button type="button" aria-label={`放大${figureLabel}图`} onClick={() => open(figure)} className="block w-full overflow-hidden rounded-lg border border-line bg-white">
+      <img src={api.reportFileUrl(workspaceId, report.id, figure, true)} alt={figureLabel} className="max-h-44 w-full object-contain" />
+    </button> : null}
     <details className="rounded-lg border border-line bg-sunk/60 px-2.5 py-1.5">
       <summary className="cursor-pointer font-medium text-soft hover:text-ink">{summaryLabel ?? "更多格式与报告详情"}</summary>
       <div className="mt-2 space-y-2 pb-1">

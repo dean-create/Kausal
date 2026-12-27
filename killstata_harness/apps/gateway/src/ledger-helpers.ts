@@ -349,3 +349,30 @@ export function isDeterministicMethod(modelClass: unknown, method?: unknown): bo
   if ((mcStr && INFERENTIAL_METHOD_RE.test(mcStr)) || (mStr && INFERENTIAL_METHOD_RE.test(mStr))) return false
   return Boolean((mcStr && DETERMINISTIC_METHOD_RE.test(mcStr)) || (mStr && DETERMINISTIC_METHOD_RE.test(mStr)))
 }
+
+const NESTED_PRETREND_KEY_RE = /pre_?trend|wald|parallel|event_?study|cs_.*test|joint_?test|lead/i
+const NESTED_PRETREND_P_KEYS = ["p", "p_value", "pValue", "pval", "pvalue", "p_f", "f_pval", "wald_p", "waldPValue", "joint_p", "jointPValue", "pretrend_p", "pretrendPValue"]
+const SKIP_NESTED_KEYS = new Set(["evidence", "environment", "identity", "analysis_sample"])
+
+/** 识别嵌套平行趋势诊断 JSON（如 twfe_event_study_pretrend_wald.{f_stat,p_f}、cs_pretrend_test.{statistic,pvalue}），仍严格拒绝越界或非数值 p。 */
+export function isNestedPretrendObject(doc: Record<string, any>): boolean {
+  let validCount = 0
+  const inspect = (obj: Record<string, any>, inPretrend: boolean, depth: number): boolean => {
+    if (depth > 2) return true
+    for (const [k, v] of Object.entries(obj)) {
+      if (!v || typeof v !== "object" || Array.isArray(v) || SKIP_NESTED_KEYS.has(k)) continue
+      if (v.applicable === false) continue
+      const matchKey = inPretrend || NESTED_PRETREND_KEY_RE.test(k)
+      if (matchKey) {
+        for (const pk of NESTED_PRETREND_P_KEYS) {
+          if (!Object.hasOwn(v, pk) || v[pk] === undefined) continue
+          if (typeof v[pk] !== "number" || !Number.isFinite(v[pk]) || v[pk] < 0 || v[pk] > 1) return false
+          validCount++
+        }
+      }
+      if (!inspect(v, matchKey, depth + 1)) return false
+    }
+    return true
+  }
+  return inspect(doc, false, 0) && validCount > 0
+}

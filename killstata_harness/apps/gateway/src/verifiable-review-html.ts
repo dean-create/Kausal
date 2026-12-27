@@ -241,7 +241,15 @@ export function buildVerifiableReviewHtml(w: WorkspacePaths, deliveryId: string)
               <span>因变量：${escapeHtml(main.dependent ?? "—")}</span>
               <span>样本量 N：${escapeHtml(main.nobs ?? "—")}</span>
               <span>R²：${escapeHtml(fmtNum(main.r2, 4))}</span>
-              <span>标准误口径：${escapeHtml(main.vcovType ?? "—")}</span>
+              <span>标准误口径：${escapeHtml(
+                (() => {
+                  const clusters = Object.entries(main.clusterCounts).map(([k, v]) => `${k} ${v} 组`).join("、")
+                  if (main.vcovType && clusters) return `${main.vcovType}（聚类：${clusters}）`
+                  if (main.vcovType) return main.vcovType
+                  if (clusters) return `聚类稳健（${clusters}）`
+                  return "—"
+                })(),
+              )}</span>
             </div>
             <table>
               <thead><tr><th>变量</th><th class="num">估计值</th><th class="num">标准误</th><th class="num">t 值</th><th class="num">p 值</th><th class="num">95% 置信区间</th></tr></thead>

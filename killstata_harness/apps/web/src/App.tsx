@@ -394,9 +394,9 @@ export function App() {
     : undefined
 
   return (
-    <div className={`flex h-full flex-col bg-bg ${resizingCanvas ? "select-none" : ""}`}>
+    <div className={`flex h-full flex-col overflow-hidden bg-bg ${resizingCanvas ? "select-none" : ""}`}>
       <DesktopTitlebar />
-      <div className="relative flex min-h-0 flex-1 bg-bg"
+      <div className="relative flex min-h-0 flex-1 overflow-hidden bg-bg"
       onDragOver={(e) => {
         if ([...e.dataTransfer.types].includes("Files")) {
           e.preventDefault()
@@ -421,7 +421,7 @@ export function App() {
         }
       }}>
       {sidebar ? <aside aria-label="研究列表" className="hidden w-[256px] shrink-0 border-r border-line lg:block"><Sidebar onToggle={toggleSidebar} /></aside> : null}
-      <div className={`@container flex min-w-0 flex-1 flex-col ${panelOpen && canvasExpanded ? "lg:hidden" : ""}`}>
+      <div className={`@container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${panelOpen && canvasExpanded ? "lg:hidden" : ""}`}>
         <header className="relative flex h-11 shrink-0 items-center gap-1.5 px-2.5">
           <button aria-label="打开研究列表" onClick={() => setLeft(true)} className={`${headerBtn} lg:hidden`}><Menu size={18} /></button>
           {!sidebar ? <button aria-label="展开研究列表" title="研究列表（⌘B）" onClick={toggleSidebar} className={`${headerBtn} hidden lg:grid`}><PanelLeft size={16} /></button> : null}

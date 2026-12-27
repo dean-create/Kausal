@@ -227,7 +227,7 @@ export function StataMigratePanel({
   }
 
   const handleFill = () => {
-    if (!analysis) return
+    if (!analysis || analysis.fileCount === 0) return
     const prompt = analysis.agentPrompt.trim() || buildFallbackPrompt(analysis, relDir.trim())
     onFillPrompt(prompt)
   }
@@ -369,7 +369,9 @@ export function StataMigratePanel({
               <span className="num text-xs text-mute">{analysis.warnings.length} 条</span>
             </div>
             {analysis.warnings.length === 0 ? (
-              <p className="rounded-xl border border-line bg-sunk px-3 py-2 text-xs text-mute">未发现已知口径差异。</p>
+              <p className="rounded-xl border border-line bg-sunk px-3 py-2 text-xs text-mute">
+                {analysis.fileCount === 0 ? "未找到 .do 文件。" : "未发现已知口径差异。"}
+              </p>
             ) : (
               <ul className="space-y-1.5">
                 {analysis.warnings.map((w, idx) => {
@@ -431,8 +433,9 @@ export function StataMigratePanel({
           <div className="flex justify-end">
             <button
               type="button"
+              disabled={analysis.fileCount === 0}
               onClick={handleFill}
-              className="rounded-xl bg-accent px-3.5 py-1.5 text-[13px] font-medium text-accent-ink hover:opacity-95"
+              className="rounded-xl bg-accent px-3.5 py-1.5 text-[13px] font-medium text-accent-ink hover:opacity-95 disabled:opacity-45"
             >
               填入迁移任务
             </button>

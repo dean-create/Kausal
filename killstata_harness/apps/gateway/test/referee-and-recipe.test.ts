@@ -243,6 +243,52 @@ describe("referee-simulator", () => {
       await expect(simulateRefereeReview(wp, { deliveryId, journal: "aer" }, { fetchFn: redirectFetch })).rejects.toThrow(RefereeError)
     })
   })
+
+  test("推理模型放宽输出上限并省略 temperature，普通模型保持 4096 与 temperature=0.3，截断时给明确提示", async () => {
+    const dataRoot = makeTempDir("ks-ref-reasoning-")
+    const wp = makeWorkspace(dataRoot)
+    const deliveryId = seedDelivery(wp, { title: "推理模型盲审测试", coef: 0.18, p: 0.01 })
+    process.env.DEEPSEEK_API_KEY = DEEPSEEK_KEY
+    process.env.OPENAI_API_KEY = "sk-openai-secret-unit-333333333333"
+
+    const okBody = JSON.stringify({
+      overallDecision: "minor_revision",
+      summary: "设计清晰。",
+      comments: [{ id: "R1", severity: "minor", title: "补充稳健性", critique: "换聚类口径。", evidenceRef: "主表", actionPrompt: "换聚类口径重跑。" }],
+    })
+
+    await inGatewayDataDir(dataRoot, async () => {
+      const sentBodies: Array<Record<string, unknown>> = []
+      const captureFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+        sentBodies.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>)
+        return Response.json({ choices: [{ finish_reason: "stop", message: { content: okBody } }] })
+      }) as unknown as typeof fetch
+
+      await simulateRefereeReview(wp, { deliveryId, journal: "aer", providerId: "deepseek", model: "deepseek-flash" }, { fetchFn: captureFetch })
+      await simulateRefereeReview(wp, { deliveryId, journal: "aer", providerId: "deepseek", model: "deepseek-reasoner" }, { fetchFn: captureFetch })
+      await simulateRefereeReview(wp, { deliveryId, journal: "aer", providerId: "openai", model: "o3-mini" }, { fetchFn: captureFetch })
+      await simulateRefereeReview(wp, { deliveryId, journal: "aer", providerId: "deepseek", model: "deepseek-chat" }, { fetchFn: captureFetch })
+
+      // deepseek-flash & deepseek-reasoner: 8192 + 无 temperature
+      expect(sentBodies[0]!.max_tokens).toBe(8192)
+      expect(sentBodies[0]!.temperature).toBeUndefined()
+      expect(sentBodies[1]!.max_tokens).toBe(8192)
+      expect(sentBodies[1]!.temperature).toBeUndefined()
+      // OpenAI o3-mini: max_completion_tokens=8192 + 无 temperature（防 HTTP 400）
+      expect(sentBodies[2]!.max_completion_tokens).toBe(8192)
+      expect(sentBodies[2]!.temperature).toBeUndefined()
+      // 普通非推理模型 deepseek-chat: 4096 + temperature=0.3
+      expect(sentBodies[3]!.max_tokens).toBe(4096)
+      expect(sentBodies[3]!.temperature).toBe(0.3)
+
+      // 输出被长度截断时给出清晰中文截断提示而非泛化 JSON 解析错误
+      const truncatedFetch = (async () =>
+        Response.json({ choices: [{ finish_reason: "length", message: { content: '{"overallDecision":"major_revision","summary":"截断' } }] })) as unknown as typeof fetch
+      await expect(
+        simulateRefereeReview(wp, { deliveryId, journal: "aer", providerId: "deepseek", model: "deepseek-flash" }, { fetchFn: truncatedFetch }),
+      ).rejects.toThrow(/截断|长度上限/)
+    })
+  })
 })
 
 describe("recipe-capsule", () => {

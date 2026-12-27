@@ -214,3 +214,11 @@ def test_refresh_tex_does_not_count_unreferenced_ksdef_macros() -> None:
     tex_v2 = base64.b64decode(ref["contentBase64"]).decode("utf-8")
     assert r"\ksdef{m1.treat.coef_stars}{0.115***}" in tex_v2
     assert r"\ksdef{m1.ctrl.coef_stars}{-0.900***}" in tex_v2
+
+
+def test_export_empty_results_returns_user_friendly_chinese_error() -> None:
+    empty = {"deliveryId": "deliv_empty", "results": []}
+    res = export_live_manuscript({"delivery": empty, "format": "md"})
+    assert res["ok"] is False
+    assert "delivery.results" not in res["message"]
+    assert "回归结果" in res["message"]

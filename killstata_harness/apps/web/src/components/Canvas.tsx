@@ -480,6 +480,14 @@ export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach }
   const [prevWs, setPrevWs] = useState(ws)
   const [prevThreadId, setPrevThreadId] = useState(threadId)
   const [visitedTabs, setVisitedTabs] = useState<CanvasTab[]>([])
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const scrollScope = `${ws ?? ""}:${threadId ?? ""}:${matrixOpen ? "matrix" : tab}`
+  const prevScrollScopeRef = useRef(scrollScope)
+  useEffect(() => {
+    if (prevScrollScopeRef.current === scrollScope) return
+    prevScrollScopeRef.current = scrollScope
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+  }, [scrollScope])
   if (prevWs !== ws) {
     setPrevWs(ws)
     setOutputFilter("")
@@ -583,7 +591,7 @@ export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach }
         ) : null}
         <button aria-label={tr(lang, "关闭面板", "Close panel")} onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><X size={16} /></button>
       </div>
-      <div className="thin-scroll flex-1 space-y-2.5 overflow-y-auto p-3">
+      <div ref={scrollRef} className="thin-scroll flex-1 space-y-2.5 overflow-y-auto p-3">
         {matrixOpen && ws ? (
           <LazyBoundary label="论文三线表" compact fallback={<p className="px-1 py-2 text-xs text-mute">正在加载论文三线表…</p>}>
             <EvidenceMatrixPanel key={ws} workspaceId={ws} deliveries={deliveries} />

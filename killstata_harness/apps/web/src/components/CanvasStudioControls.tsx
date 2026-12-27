@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { LazyBoundary, retryableLazy } from "./ErrorBoundary"
 import type { Delivery, FileEntry, SavedResult } from "../../../../packages/contract/src"
 import { api } from "../api"
-import { getCachedWorkspaceColumns, recordWorkspaceProfileColumns } from "../data-profile"
+import { getCachedWorkspaceColumns, loadWorkspaceProfileColumns } from "../data-profile"
 import { studioApi } from "../lib/studio-api"
 import { listManuscriptSlots } from "../lib/table1-api"
 import { clearPendingRefereeDelivery, closeDrawer, fail, openThread, refreshThreads, setDraft, useStore } from "../store"
@@ -22,10 +22,15 @@ const RecipeCapsuleModal = retryableLazy(() => import("./RecipeCapsuleModal").th
 const pillBtn = "inline-flex items-center gap-1 rounded-md border border-line bg-sunk/60 px-2 py-1 text-[11px] font-medium text-soft transition-colors hover:bg-hover hover:text-ink"
 const activePillBtn = "inline-flex items-center gap-1 rounded-md border border-accent/35 bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent"
 
-const TABULAR_EXT_RE = /\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq)$/i
-
 function formatDeliveryBranchLabel(d: Delivery, currentThreadId?: string): string {
   return currentThreadId && d.threadId && d.threadId !== currentThreadId ? `${d.title}（其他分支）` : d.title
+}
+
+async function computeDeliveryPackageSha256(delivery: Delivery): Promise<string> {
+  if (typeof crypto === "undefined" || !crypto.subtle) return ""
+  const bytes = new TextEncoder().encode(JSON.stringify(delivery.files.map((f) => [f.path, f.sha256])))
+  const digest = await crypto.subtle.digest("SHA-256", bytes)
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
 }
 
 export function DeliveryStudioExtras({
@@ -47,7 +52,21 @@ export function DeliveryStudioExtras({
   const [recipeExportOpen, setRecipeExportOpen] = useState(false)
   const [candidates, setCandidates] = useState<RefereeCandidate[]>([])
   const [review, setReview] = useState<RefereeReviewRecord | null>(null)
+  const [refLoading, setRefLoading] = useState(false)
   const [refError, setRefError] = useState("")
+  const [packageSha256, setPackageSha256] = useState("")
+  const refSimulatedRef = useRef(false)
+  const prevDeliveryIdRef = useRef(delivery.id)
+
+  useEffect(() => {
+    if (prevDeliveryIdRef.current === delivery.id) return
+    prevDeliveryIdRef.current = delivery.id
+    setCandidates([])
+    setReview(null)
+    setRefError("")
+    setPackageSha256("")
+    refSimulatedRef.current = false
+  }, [delivery.id])
 
   useEffect(() => {
     if (pendingRefereeId === delivery.id) {
@@ -57,17 +76,31 @@ export function DeliveryStudioExtras({
   }, [pendingRefereeId, delivery.id])
 
   useEffect(() => {
+    if (active !== "manuscript") return
+    let cancelled = false
+    void computeDeliveryPackageSha256(delivery)
+      .then((hex) => { if (!cancelled && hex) setPackageSha256(hex) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [active, delivery])
+
+  useEffect(() => {
     if (active !== "referee") return
     let cancelled = false
+    refSimulatedRef.current = false
+    setRefLoading(true)
     setRefError("")
     void studioApi.listRefereeReviews(ws, delivery.id)
       .then((res) => {
         if (cancelled) return
         setCandidates(res.candidates)
-        setReview(res.reviews[0] ?? null)
+        if (!refSimulatedRef.current) setReview(res.reviews[0] ?? null)
       })
       .catch((err) => {
         if (!cancelled) setRefError(err instanceof Error ? err.message : "加载审稿信息失败")
+      })
+      .finally(() => {
+        if (!cancelled) setRefLoading(false)
       })
     return () => { cancelled = true }
   }, [active, ws, delivery.id])
@@ -97,6 +130,7 @@ export function DeliveryStudioExtras({
           <LazyBoundary label="活论文草稿" compact fallback={<p className="text-xs text-mute">正在加载…</p>}>
             <LiveManuscriptPanel
               deliveryId={delivery.id}
+              packageSha256={packageSha256 || undefined}
               defaultOpen
               onExport={(fmt) => studioApi.exportManuscript(ws, delivery.id, fmt, delivery.title)}
               onRefresh={(file, fmt) => studioApi.refreshManuscript(ws, delivery.id, file, fmt)}
@@ -112,11 +146,14 @@ export function DeliveryStudioExtras({
             <RefereePanel
               deliveryId={delivery.id}
               candidates={candidates}
+              loadingCandidates={refLoading}
               initialReview={review}
               followupOptions={followups}
               onSimulate={async (opts) => {
-                const next = await studioApi.simulateReferee(ws, { deliveryId: delivery.id, ...opts })
-                setReview(next)
+                const reqDeliveryId = delivery.id
+                refSimulatedRef.current = true
+                const next = await studioApi.simulateReferee(ws, { deliveryId: reqDeliveryId, ...opts })
+                if (prevDeliveryIdRef.current === reqDeliveryId) setReview(next)
                 return next
               }}
               onFillPrompt={fillPrompt}
@@ -240,21 +277,10 @@ export function DataStudioTools({
 
   useEffect(() => {
     if (!recipeImportOpen) return
-    const cached = getCachedWorkspaceColumns(ws)
-    setProfiledColumns(cached)
-    const tabular = inputs.filter((f) => TABULAR_EXT_RE.test(f.path)).slice(0, 6)
-    if (!tabular.length) return
+    setProfiledColumns(getCachedWorkspaceColumns(ws))
     const controller = new AbortController()
-    void Promise.allSettled(
-      tabular.map((f) =>
-        api.dataProfile(ws, f.path, { signal: controller.signal }).then((res) => {
-          if (res.status === "ready" && res.profile.columns?.length) {
-            recordWorkspaceProfileColumns(ws, f.path, res.profile.columns.map((c) => c.name))
-          }
-        }),
-      ),
-    ).then(() => {
-      if (!controller.signal.aborted) setProfiledColumns(getCachedWorkspaceColumns(ws))
+    void loadWorkspaceProfileColumns(ws, inputs, controller.signal).then((cols) => {
+      if (!controller.signal.aborted) setProfiledColumns(cols)
     })
     return () => controller.abort()
   }, [recipeImportOpen, ws, inputs])

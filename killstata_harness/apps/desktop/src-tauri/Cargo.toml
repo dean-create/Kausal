@@ -1,6 +1,6 @@
 [package]
 name = "kausal-desktop"
-version = "0.2.21"
+version = "0.2.22"
 description = "Kausal 实证研究桌面工作台"
 authors = ["Kausal Contributors"]
 license = "MIT"

@@ -11,8 +11,60 @@ export const MAX_RESULT_BYTES = 2 * 1024 * 1024
 const MAX_FILES = 2000, MAX_DEPTH = 4, MAX_TERMS = 12
 const file = (w: WorkspacePaths) => path.join(w.root, "results.json")
 
+const legacyPlotSpecCache = new Map<string, PlotSpecV1 | null>()
+const MAX_LEGACY_PLOT_CACHE = 512
+
+function readResultDocSafe(w: WorkspacePaths, rel: string): any | null {
+  if (typeof rel !== "string" || !rel || rel.includes("\0") || path.isAbsolute(rel) || !existsSync(w.outputs)) return null
+  try {
+    const root = realpathSync(w.outputs)
+    const full = path.resolve(root, rel)
+    if (!full.startsWith(root + path.sep)) return null
+    let cursor = full
+    while (cursor !== root) {
+      if (lstatSync(cursor).isSymbolicLink()) return null
+      cursor = path.dirname(cursor)
+    }
+    const st = lstatSync(full)
+    if (!st.isFile() || st.size > MAX_RESULT_BYTES) return null
+    return JSON.parse(readFileSync(full, "utf8"))
+  } catch {
+    return null
+  }
+}
+
+function readLegacyEventStudyPlotSpec(w: WorkspacePaths, r: SavedResult): PlotSpecV1 | null {
+  const key = `${w.root}|${r.path}|${r.modifiedAt}`
+  if (legacyPlotSpecCache.has(key)) return legacyPlotSpecCache.get(key) ?? null
+  let inferred: PlotSpecV1 | null = null
+  const doc = readResultDocSafe(w, r.path)
+  if (doc && typeof doc === "object") {
+    // 绝不绕过显式提供的 extra.plot_spec（含 null 或畸形对象），仅在未声明时回退推断
+    const hasExplicitPlotSpec = doc.extra && typeof doc.extra === "object" && Object.hasOwn(doc.extra, "plot_spec")
+    if (!hasExplicitPlotSpec) {
+      inferred = inferEventStudyPlotSpec(extractAllTerms(doc), r.summary.label) ?? null
+    }
+  } else {
+    inferred = inferEventStudyPlotSpec(r.summary.terms, r.summary.label) ?? null
+  }
+  if (legacyPlotSpecCache.size >= MAX_LEGACY_PLOT_CACHE) legacyPlotSpecCache.clear()
+  legacyPlotSpecCache.set(key, inferred)
+  return inferred
+}
+
 export function listResults(w: WorkspacePaths): SavedResult[] {
-  try { return existsSync(file(w)) ? JSON.parse(readFileSync(file(w), "utf8")) : [] } catch { return [] }
+  try {
+    if (!existsSync(file(w))) return []
+    const parsed = JSON.parse(readFileSync(file(w), "utf8")) as SavedResult[]
+    if (!Array.isArray(parsed)) return []
+    return parsed.map((r) => {
+      if (!r?.summary || r.summary.plotSpec || r.summary.arF || !Array.isArray(r.summary.terms)) return r
+      const maybeEvent = r.summary.terms.some((t) => typeof t?.name === "string" && parseEventPeriod(t.name) !== undefined) || r.summary.termCount > MAX_TERMS
+      if (!maybeEvent) return r
+      const inferred = readLegacyEventStudyPlotSpec(w, r)
+      return inferred ? { ...r, summary: { ...r.summary, plotSpec: inferred } } : r
+    })
+  } catch { return [] }
 }
 function save(w: WorkspacePaths, all: SavedResult[]) { const tmp = file(w) + ".tmp"; writeFileSync(tmp, JSON.stringify(all)); renameSync(tmp, file(w)) }
 
@@ -21,6 +73,75 @@ const str = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 300) : null
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const CONTROL_RE = /[\x00-\x1f\x7f]/g
 const PLOT_KINDS = new Set<PlotSpecKind>(["event_study", "placebo_density", "rdd_binscatter", "scm_trajectory"])
+const EVENT_PATSY_RE = /\bC\(\s*(?:[^()]|\([^()]*\))*(?:rel(?:_[a-z]+)?|event(?:_[a-z]+)?|evt(?:_[a-z]+)?|es(?:_[a-z]+)?|period|tau|\bk\b|\bt\b)(?:[^()]|\([^()]*\))*\)\s*\[\s*T\.?\s*([+\-\u2212]?\d{1,5})(?:\.0+)?\s*\]/i
+const EVENT_DOUBLE_COLON_RE = /(?:^|[\s_:.[\](,])(?:t|rel(?:_[a-z]+)?|event(?:_[a-z]+)?|evt(?:_[a-z]+)?|es(?:_[a-z]+)?|k|period|tau)(?:[^:[\]]*\))?\s*::\s*([+\-\u2212]?\d{1,5})(?:\.0+)?(?:$|[\s_:[\]),*]|\.(?!\d))/i
+const EVENT_BRACKET_RE = /(?:^|[\s_:.[\](,])(?:t|rel(?:_[a-z]+)?|event(?:_[a-z]+)?|evt(?:_[a-z]+)?|es(?:_[a-z]+)?|k|period|tau)\s*\[\s*(?:T\.?\s*)?([+\-\u2212]?\d{1,5})(?:\.0+)?\s*\]/i
+const EVENT_SIMPLE_RE = /(?:^|[\s_:.[\](,])(?:t|rel(?:_[a-z]+)?|event(?:_[a-z]+)?|evt(?:_[a-z]+)?|es(?:_[a-z]+)?|k|period|tau)\s*[:=_]?\s*([+\-\u2212]?\d{1,5})(?:\.0+)?(?:$|[\s_:[\]),*]|\.(?!\d))/i
+const EVENT_PRE_RE = /(?:^|[\s:[\](,*])(?:pre|lead|before)_?m?(\d{1,5})(?:\.0+)?(?:$|[\s:[\]),*]|\.(?!\d))/i
+const EVENT_POST_RE = /(?:^|[\s:[\](,*])(?:post|lag|after)_?p?(\d{1,5})(?:\.0+)?(?:$|[\s:[\]),*]|\.(?!\d))/i
+const EVENT_MP_RE = /(?:^|[\s:[\](,*])(?:t|k|d|rel|rel_?time|evt|event|event_?time|did|tau)_?(m|p)(\d{1,5})(?:\.0+)?(?:$|[\s:[\]),*]|\.(?!\d))/i
+const EVENT_CURRENT_RE = /(?:^|[\s:*[\](,])current(?:$|[\s:*[\]),])/i
+const MAX_NAMED_EVENT_OFFSET = 100
+const MAX_PARSED_PERIOD_ABS = 10_000
+const MAX_INFERRED_EVENT_POINTS = 500
+
+function parseEventPeriod(rawName: string): number | undefined {
+  const cleaned = rawName.replace(CONTROL_RE, " ").trim()
+  const s = (cleaned.length >= 2 && cleaned.startsWith('"') && cleaned.endsWith('"') ? cleaned.slice(1, -1).trim() : cleaned).slice(0, 120)
+  if (!s) return undefined
+  const m = EVENT_PATSY_RE.exec(s) ?? EVENT_DOUBLE_COLON_RE.exec(s) ?? EVENT_BRACKET_RE.exec(s)
+  if (m?.[1]) {
+    const n = Number(m[1].replace("\u2212", "-"))
+    return Number.isFinite(n) && Math.abs(n) <= MAX_PARSED_PERIOD_ABS ? n : undefined
+  }
+  const mp = EVENT_MP_RE.exec(s)
+  if (mp?.[1] && mp[2]) {
+    const n = Number(mp[2])
+    if (Number.isFinite(n) && n <= MAX_NAMED_EVENT_OFFSET) return mp[1].toLowerCase() === "m" ? (n === 0 ? 0 : -n) : n
+  }
+  const simple = EVENT_SIMPLE_RE.exec(s)
+  if (simple?.[1]) {
+    const n = Number(simple[1].replace("\u2212", "-"))
+    return Number.isFinite(n) && Math.abs(n) <= MAX_PARSED_PERIOD_ABS ? n : undefined
+  }
+  const pre = EVENT_PRE_RE.exec(s)
+  if (pre?.[1]) {
+    const n = Number(pre[1])
+    if (Number.isFinite(n) && n <= MAX_NAMED_EVENT_OFFSET) return n === 0 ? 0 : -n
+  }
+  const post = EVENT_POST_RE.exec(s)
+  if (post?.[1]) {
+    const n = Number(post[1])
+    if (Number.isFinite(n) && n <= MAX_NAMED_EVENT_OFFSET) return n
+  }
+  return EVENT_CURRENT_RE.test(s) ? 0 : undefined
+}
+
+/** 未显式提供 extra.plot_spec 时，从全量系数中识别事件研究动态期并合成完整 event_study plotSpec（避免被 MAX_TERMS=12 截断）。 */
+function inferEventStudyPlotSpec(allTerms: readonly ResultTerm[], titleText: string | null): PlotSpecV1 | undefined {
+  const points: NonNullable<PlotSpecV1["points"]> = []
+  const distinctPeriods = new Set<number>()
+  for (const t of allTerms) {
+    if (points.length >= MAX_INFERRED_EVENT_POINTS) break
+    if (!fin(t.estimate) || !fin(t.stdError) || t.stdError < 0) continue
+    const label = cleanText(t.name.length >= 2 && t.name.startsWith('"') && t.name.endsWith('"') ? t.name.slice(1, -1) : t.name, 80)
+    if (!label) continue
+    const period = parseEventPeriod(label)
+    if (period === undefined) continue
+    distinctPeriods.add(period)
+    points.push({
+      label,
+      period,
+      estimate: t.estimate,
+      se: t.stdError,
+      ...(t.estimate === 0 && t.stdError === 0 ? { isRef: true } : {}),
+    })
+  }
+  if (distinctPeriods.size < 2) return undefined
+  points.sort((a, b) => (a.period ?? 0) - (b.period ?? 0))
+  const cleanTitle = cleanText(titleText, 160)
+  return { schema: "kausal_plot_spec", version: 1, kind: "event_study", ...(cleanTitle ? { title: cleanTitle } : {}), points }
+}
 const cleanText = (v: unknown, maxLen: number): string | undefined => {
   if (typeof v !== "string") return undefined
   const s = v.replace(CONTROL_RE, " ").trim()
@@ -175,24 +296,10 @@ export function extractAllTerms(rec: any): ResultTerm[] {
 }
 
 export function readResultAllTerms(w: WorkspacePaths, rel: string): ResultTerm[] | null {
-  if (typeof rel !== "string" || !rel || rel.includes("\0") || path.isAbsolute(rel) || !existsSync(w.outputs)) return null
-  try {
-    const root = realpathSync(w.outputs)
-    const full = path.resolve(root, rel)
-    if (!full.startsWith(root + path.sep)) return null
-    let cursor = full
-    while (cursor !== root) {
-      if (lstatSync(cursor).isSymbolicLink()) return null
-      cursor = path.dirname(cursor)
-    }
-    const st = lstatSync(full)
-    if (!st.isFile() || st.size > MAX_RESULT_BYTES) return null
-    const doc = JSON.parse(readFileSync(full, "utf8"))
-    const all = extractAllTerms(doc)
-    return all.length ? all : null
-  } catch {
-    return null
-  }
+  const doc = readResultDocSafe(w, rel)
+  if (!doc) return null
+  const all = extractAllTerms(doc)
+  return all.length ? all : null
 }
 
 /** 仅摘要 save_result 或严格AR-F声明；原始AR-F文本不得先舍入成对象后再验。 */
@@ -228,9 +335,12 @@ export function summarize(rec: any, rawText?: string): ResultSummary | null {
       if (label && value) keyStats.push({ label, value })
     }
   }
-  const plotSpec = sanitizePlotSpec(rec.extra?.plot_spec)
+  const label = str(rec.label)
+  const plotSpec = rec.extra?.plot_spec !== undefined
+    ? sanitizePlotSpec(rec.extra.plot_spec)
+    : inferEventStudyPlotSpec(allTerms, label)
   return {
-    label: str(rec.label), dependent: str(rec.dependent), library: str(rec.library), modelClass: str(rec.model_class), spec: str(rec.spec),
+    label, dependent: str(rec.dependent), library: str(rec.library), modelClass: str(rec.model_class), spec: str(rec.spec),
     vcovType: str(rec.vcov?.type), nobs: num(rec.nobs),
     clusters: { variables: arr(rec.clusters?.variables).map(String).slice(0, 4), counts },
     fixedEffects: arr(rec.fixed_effects).map(String).slice(0, 8), terms, termCount: allTerms.length,

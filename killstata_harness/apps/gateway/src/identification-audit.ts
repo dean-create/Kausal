@@ -172,15 +172,20 @@ function collectPreLeads(doc: Record<string, unknown>): PreLeadEntry[] {
 const EXPLICIT_PRETREND_P_PATHS = [
   "pretrend_wald.p_value",
   "pretrend_wald.f_pval",
+  "pretrend_wald.p_f",
+  "pretrend_wald.pvalue",
   "pretrend_wald.p",
   "diagnostics.pretrend_wald.p_value",
   "diagnostics.pretrend_wald.f_pval",
+  "diagnostics.pretrend_wald.p_f",
   "diagnostics.pretrend_wald.p",
   "extra.pretrend_wald.p_value",
   "extra.pretrend_wald.f_pval",
+  "extra.pretrend_wald.p_f",
   "extra.pretrend_wald.p",
   "extra.diagnostics.pretrend_wald.p_value",
   "extra.diagnostics.pretrend_wald.f_pval",
+  "extra.diagnostics.pretrend_wald.p_f",
   "extra.diagnostics.pretrend_wald.p",
   "extra.pretrend_wald_p",
   "pretrend_wald_p",
@@ -191,7 +196,36 @@ const EXPLICIT_PRETREND_P_PATHS = [
   "jointPValue",
 ] as const
 
-const GENERIC_P_PATHS = ["p_value", "pValue", "pval", "p"] as const
+const GENERIC_P_PATHS = ["p_value", "pValue", "pval", "pvalue", "p_f", "f_pval", "p"] as const
+const NESTED_PRETREND_P_KEYS = [
+  "p", "p_value", "pValue", "pval", "pvalue", "p_f", "f_pval",
+  "wald_p", "waldPValue", "joint_p", "jointPValue", "pretrend_p", "pretrendPValue",
+] as const
+const NESTED_PRETREND_KEY_RE = /pre_?trend|wald|parallel|event_?study|cs_.*test|joint_?test|lead/i
+
+function findNestedPretrendMinP(doc: Record<string, unknown>): { metric: string; value: number } | null {
+  let best: { metric: string; value: number } | null = null
+  const visit = (obj: Record<string, unknown>, prefix: string, matched: boolean, depth: number) => {
+    if (depth > 2) return
+    for (const [k, v] of Object.entries(obj)) {
+      if (!isPlainObject(v) || k === "evidence" || k === "environment" || k === "identity" || k === "analysis_sample") continue
+      if (v.applicable === false) continue
+      const nextPrefix = prefix ? `${prefix}.${k}` : k
+      const isMatch = matched || NESTED_PRETREND_KEY_RE.test(k)
+      if (isMatch) {
+        for (const pk of NESTED_PRETREND_P_KEYS) {
+          const val = v[pk]
+          if (typeof val === "number" && Number.isFinite(val) && val >= 0 && val <= 1) {
+            if (!best || val < best.value) best = { metric: `${nextPrefix}.${pk}`, value: val }
+          }
+        }
+      }
+      visit(v, nextPrefix, isMatch, depth + 1)
+    }
+  }
+  visit(doc, "", false, 0)
+  return best
+}
 
 const FIRST_STAGE_F_PATHS = [
   "first_stage_f",
@@ -295,7 +329,9 @@ export function extractDiagnosticCaveatsFromDoc(
     const paths = isPretrendTest
       ? [...EXPLICIT_PRETREND_P_PATHS, ...GENERIC_P_PATHS]
       : EXPLICIT_PRETREND_P_PATHS
-    const jointP = firstFiniteInRange(doc, paths, 0, 1)
+    const directP = firstFiniteInRange(doc, paths, 0, 1)
+    const nestedP = isPretrendTest ? findNestedPretrendMinP(doc) : null
+    const jointP = directP && nestedP ? (nestedP.value < directP.value ? nestedP : directP) : (directP ?? nestedP)
     if (jointP && jointP.value < 0.05) {
       out.push({
         code: "pretrend_rejected",
