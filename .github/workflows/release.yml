@@ -240,17 +240,30 @@ jobs:
       - name: Build macOS arm64 slim Kausal.app & DMG (Tauri 2)
         working-directory: killstata_harness/apps/desktop
         env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERT_P12_BASE64 }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERT_P12_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          KAUSAL_UPDATER_PUBKEY: ${{ secrets.KAUSAL_UPDATER_PUBKEY }}
+          _APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          _APPLE_CERT_P12_PASSWORD: ${{ secrets.APPLE_CERT_P12_PASSWORD }}
+          _APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          _APPLE_ID: ${{ secrets.APPLE_ID }}
+          _APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          _APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          _TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          _TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          _KAUSAL_UPDATER_PUBKEY: ${{ secrets.KAUSAL_UPDATER_PUBKEY }}
         run: |
-          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ] && [ -n "${KAUSAL_UPDATER_PUBKEY:-}" ]; then
+          unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+          if [ -n "${_APPLE_CERT_P12_BASE64:-}" ] && [ -n "${_APPLE_SIGNING_IDENTITY:-}" ]; then
+            export APPLE_CERTIFICATE="$_APPLE_CERT_P12_BASE64"
+            export APPLE_CERTIFICATE_PASSWORD="${_APPLE_CERT_P12_PASSWORD:-}"
+            export APPLE_SIGNING_IDENTITY="$_APPLE_SIGNING_IDENTITY"
+            if [ -n "${_APPLE_ID:-}" ] && [ -n "${_APPLE_APP_PASSWORD:-}" ] && [ -n "${_APPLE_TEAM_ID:-}" ]; then
+              export APPLE_ID="$_APPLE_ID"
+              export APPLE_PASSWORD="$_APPLE_APP_PASSWORD"
+              export APPLE_TEAM_ID="$_APPLE_TEAM_ID"
+            fi
+          fi
+          if [ -n "${_TAURI_SIGNING_PRIVATE_KEY:-}" ] && [ -n "${_KAUSAL_UPDATER_PUBKEY:-}" ]; then
+            export TAURI_SIGNING_PRIVATE_KEY="$_TAURI_SIGNING_PRIVATE_KEY"
+            export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="${_TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}"
             bun x @tauri-apps/cli@2.13.1 build --bundles dmg,app --config '{"bundle":{"createUpdaterArtifacts":true}}'
           else
             bun x @tauri-apps/cli@2.13.1 build --bundles dmg,app
