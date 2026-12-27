@@ -1,3 +1,9 @@
+import {
+  isTauriDesktop,
+  requestNativeDesktopNotificationPermission,
+  sendNativeDesktopNotification,
+} from "./desktop-bridge"
+
 export type KsProgress = {
   stage: string
   label: string
@@ -16,6 +22,8 @@ export type DesktopNotifyOptions = {
   body: string
   tag?: string
   archived?: boolean
+  workspaceId?: string
+  threadId?: string
 }
 
 const PROGRESS_LINE_RE = /^KS_PROGRESS\s+(\{.*\})$/
@@ -95,8 +103,11 @@ export function syncDocumentTitle(baseTitle: string, status: TurnTitleStatus): v
   }
 }
 
-/** 请求浏览器桌面通知权限；不支持或调用失败时安全返回对应状态。 */
+/** 请求桌面通知权限；桌面端走原生系统通知权限，浏览器走 Web Notification API。 */
 export async function requestDesktopNotifyPermission(): Promise<DesktopNotifyPermission> {
+  if (isTauriDesktop()) {
+    return requestNativeDesktopNotificationPermission()
+  }
   if (typeof Notification === "undefined" || typeof Notification.requestPermission !== "function") {
     return "unsupported"
   }
@@ -147,11 +158,29 @@ export function syncTitleForPending(baseTitle: string, prevCount: number, nextCo
   else if (prevCount > 0) syncDocumentTitle(baseTitle, "idle")
 }
 
-/** 仅在启用、未归档、已授权且标签页处于后台时发送桌面通知，点击后聚焦窗口。 */
+/** 仅在启用、未归档且窗口处于后台/失焦时发送桌面通知（桌面端走原生 OS 通知并在宿主侧校验失焦）。 */
 export function maybeSendDesktopNotify(opts: DesktopNotifyOptions): boolean {
+  if (!opts.enabled || opts.archived) return false
+  const title = opts.title.trim()
+  if (!title) return false
+  if (isTauriDesktop()) {
+    // 独立画布副窗口不重复派发系统通知，统一由主窗口发送。
+    if (typeof window !== "undefined" && typeof window.location?.search === "string") {
+      try {
+        if (new URLSearchParams(window.location.search).has("ks-canvas")) return false
+      } catch {
+        // ignore
+      }
+    }
+    void sendNativeDesktopNotification({
+      title,
+      body: opts.body,
+      workspaceId: opts.workspaceId,
+      threadId: opts.threadId,
+    })
+    return true
+  }
   if (
-    !opts.enabled ||
-    opts.archived ||
     typeof Notification === "undefined" ||
     Notification.permission !== "granted" ||
     typeof document === "undefined" ||
@@ -159,8 +188,6 @@ export function maybeSendDesktopNotify(opts: DesktopNotifyOptions): boolean {
   ) {
     return false
   }
-  const title = opts.title.trim()
-  if (!title) return false
   try {
     const notice = new Notification(title, opts.tag ? { body: opts.body, tag: opts.tag } : { body: opts.body })
     notice.onclick = () => {

@@ -1,7 +1,7 @@
 {
   "schema": "kausal_statspai_caveats",
   "version": 1,
-  "statspaiVersion": "1.56.1",
+  "statspaiVersion": "1.62.0",
   "sourceRepo": "brycewang-stanford/awesome-econometric-books-with-code",
   "sourceCommit": "e5d04a96",
   "policy": "soft_advisory_only",
@@ -11,7 +11,7 @@
     "upstreamAgreeCount": 19210,
     "upstreamBugCategoriesCount": 8,
     "upstreamParityDiffCount": 41,
-    "activeEntriesIn156": 24,
+    "activeEntriesIn162": 24,
     "filteredOutMissingInVersion": [
       "brant_test",
       "ph_test"
@@ -122,7 +122,7 @@
       "kind": "conditional",
       "category": "causal_panel",
       "severity": "medium",
-      "summary": "合成控制存在预测变量共线与权重不唯一/局部最优风险，直接比对权重向量往往与 Stata synth 不一致。",
+      "summary": "合成控制存在预测变量共线与权重不唯一/局部最优风险（1.62.0 已为 SVD 失败补充 QR 回退），直接比对权重向量往往与 Stata synth 不一致。",
       "recommendedAlternative": "先剔除共线预测变量，对账时应比较处理前 RMSPE、目标函数值与合成反事实拟合轨迹而非单个权重。",
       "sourceBooks": ["cunningham-causal-inference-mixtape"]
     },
@@ -185,8 +185,8 @@
       "kind": "conditional",
       "category": "rdd",
       "severity": "info",
-      "summary": "1.50+ 已补齐 support 选项，1.56.1 已修复 sp.rdrobust(vce='nn', c!=0) 结值最近邻带宽偏差（对齐 R rdrobust 4.0.0 至 2e-9），但 rdplot 分箱边界与核函数默认参数仍可能与 Stata rdplot 略有差异。",
-      "recommendedAlternative": "核心断点估计与带宽选择优先使用已锁定的官方 rdrobust==2.1.2 包。",
+      "summary": "1.50+ 已补齐 support 选项，1.56.1 已修复 sp.rdrobust(vce='nn', c!=0) 结值最近邻带宽偏差（对齐 R rdrobust 4.0.0 至 2e-9），1.62.0 已修复带 cluster= 时遗漏剔除缺失簇观测，但 rdplot 分箱边界与核函数默认参数仍可能与 Stata rdplot 略有差异。",
+      "recommendedAlternative": "核心断点估计与带宽选择优先使用已锁定的官方 rdrobust==2.1.4 包。",
       "sourceBooks": ["cattaneo-idrobo-titiunik"]
     },
     {
@@ -230,7 +230,7 @@
       "kind": "parity_diff",
       "category": "limited_dependent",
       "severity": "info",
-      "summary": "泊松回归在带频率权重或存在完全分离（separated）观测时，有效样本量 N 与 Stata ppmlhdfe/poisson 可能不同（1.53+ 已修复 irr=True 检验 b=0 与 exp(CI) 及 fweight 过度离散检验）。",
+      "summary": "泊松回归在带频率权重或存在完全分离（separated）观测时，有效样本量 N 与 Stata ppmlhdfe/poisson 可能不同（1.53+ 已修复 irr=True 检验 b=0 与 exp(CI) 及 fweight 过度离散检验；1.62.0 已修复 fepois/feglm 正态置信区间并记录 log 链接函数）。",
       "recommendedAlternative": "含高维固定效应的 PPML 优先使用 pyfixest.fepois（自动检测并披露分离观测）。",
       "sourceBooks": ["cameron-trivedi"]
     }

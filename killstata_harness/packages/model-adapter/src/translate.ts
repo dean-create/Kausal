@@ -11,9 +11,122 @@ const textOf = (content: any): string =>
 
 export type ReasoningEffort = import("../../contract/src").ReasoningEffort
 export type ReasoningDialect = import("../../contract/src").ReasoningDialect
-export type TranslateOptions = { model?: string; imageInput?: boolean; maxTokensField?: "max_tokens" | "max_completion_tokens"; maxOutputTokens?: number | null; extraBody?: Record<string, unknown>; reasoningEffort?: ReasoningEffort | null; reasoningDialect?: ReasoningDialect }
+export type TranslateOptions = { model?: string; imageInput?: boolean; maxTokensField?: "max_tokens" | "max_completion_tokens"; maxOutputTokens?: number | null; contextWindow?: number | null; extraBody?: Record<string, unknown>; reasoningEffort?: ReasoningEffort | null; reasoningDialect?: ReasoningDialect }
 const imageUrl = (c: any): string => (typeof c.image_url === "string" ? c.image_url : c.image_url?.url ?? "")
 const customParams = { type: "object", properties: { input: { type: "string", description: "工具的完整文本输入，按工具说明的格式书写" } }, required: ["input"], additionalProperties: false }
+
+export const MIN_FITTED_OUTPUT_TOKENS = 256
+const IMAGE_TOKEN_ESTIMATE = 1600
+
+function estimateTextTokens(text: unknown): number {
+  if (typeof text !== "string" || !text) return 0
+  let ascii = 0
+  let nonAscii = 0
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) <= 0x7f) ascii++
+    else nonAscii++
+  }
+  return Math.ceil(ascii / 3.5 + nonAscii * 1.3)
+}
+
+function estimateUnknownTokens(value: unknown, depth = 0): number {
+  if (value == null || depth > 32) return 0
+  if (typeof value === "string") return estimateTextTokens(value)
+  if (typeof value === "number" || typeof value === "boolean") return 2
+  if (Array.isArray(value)) {
+    let sum = 2
+    for (const item of value) sum += estimateUnknownTokens(item, depth + 1)
+    return sum
+  }
+  if (typeof value === "object") {
+    let sum = 2
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v === undefined) continue
+      sum += estimateTextTokens(k) + 1 + estimateUnknownTokens(v, depth + 1)
+    }
+    return sum
+  }
+  return 0
+}
+
+function estimateContentTokens(content: unknown, depth = 0): number {
+  if (depth > 16) return 0
+  if (typeof content === "string") return estimateTextTokens(content)
+  if (!Array.isArray(content)) return 0
+  let total = 0
+  for (const part of content) {
+    if (typeof part === "string") { total += estimateTextTokens(part); continue }
+    if (!part || typeof part !== "object") continue
+    const t = (part as any).type
+    if (t === "image_url" || t === "image") total += IMAGE_TOKEN_ESTIMATE
+    else if (t === "text") total += estimateTextTokens((part as any).text)
+    else if (t === "thinking") total += estimateTextTokens((part as any).thinking)
+    else if (t === "tool_use") total += 12 + estimateTextTokens((part as any).name) + estimateUnknownTokens((part as any).input)
+    else if (t === "tool_result") total += 8 + estimateContentTokens((part as any).content, depth + 1)
+    else total += estimateUnknownTokens(part, depth + 1)
+  }
+  return total
+}
+
+/** 估算已转换 OpenAI/Anthropic 请求体的输入 token 数（图片按固定预算计，跳过 Anthropic thinking 签名）。 */
+export function estimateChatInputTokens(chat: Record<string, any>): number {
+  if (!chat || typeof chat !== "object") return 0
+  let total = 0
+  if (typeof chat.system === "string") {
+    total += estimateTextTokens(chat.system) + 4
+  } else if (Array.isArray(chat.system)) {
+    for (const block of chat.system) {
+      if (typeof block?.text === "string") total += estimateTextTokens(block.text) + 2
+    }
+  }
+  if (Array.isArray(chat.messages)) {
+    for (const msg of chat.messages) {
+      if (!msg || typeof msg !== "object") continue
+      total += 4
+      total += estimateContentTokens(msg.content)
+      if (typeof msg.reasoning_content === "string") total += estimateTextTokens(msg.reasoning_content)
+      if (Array.isArray(msg.tool_calls)) {
+        for (const tc of msg.tool_calls) {
+          total += 12 + estimateTextTokens(tc?.function?.name) + estimateTextTokens(tc?.function?.arguments)
+        }
+      }
+    }
+  }
+  if (Array.isArray(chat.tools)) {
+    for (const tool of chat.tools) {
+      if (!tool || typeof tool !== "object") continue
+      total += 16
+      if (tool.function && typeof tool.function === "object") {
+        total += estimateTextTokens(tool.function.name) + estimateTextTokens(tool.function.description) + estimateUnknownTokens(tool.function.parameters)
+      } else {
+        total += estimateTextTokens(tool.name) + estimateTextTokens(tool.description) + estimateUnknownTokens(tool.input_schema)
+      }
+    }
+  }
+  return total
+}
+
+/** 窗口已知且非实验锁定时，当估算输入 + 输出上限超出上下文窗口，动态压低输出上限至剩余窗口（保底 >=1 且永不高于请求上限）。 */
+export function fitOutputTokenCap(
+  requestedCap: number,
+  estimatedInputTokens: number,
+  contextWindow: number | null | undefined,
+): number {
+  if (
+    !Number.isSafeInteger(requestedCap) || requestedCap <= 0
+    || typeof contextWindow !== "number" || !Number.isSafeInteger(contextWindow) || contextWindow <= 0
+  ) {
+    return requestedCap
+  }
+  const inputTokens = Number.isFinite(estimatedInputTokens) && estimatedInputTokens > 0
+    ? Math.ceil(estimatedInputTokens)
+    : 0
+  if (inputTokens + requestedCap <= contextWindow) return requestedCap
+  const remaining = contextWindow - inputTokens
+  const safeFloor = Math.min(requestedCap, MIN_FITTED_OUTPUT_TOKENS, Math.max(1, Math.floor(contextWindow / 8)))
+  if (remaining <= safeFloor) return safeFloor
+  return Math.min(requestedCap, remaining)
+}
 
 function sanitizeFunctionArguments(raw: unknown): string {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
@@ -143,5 +256,12 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
     }
   }
   if (opts.extraBody) Object.assign(chat, opts.extraBody)
+  if (isPositiveSafeInt(opts.contextWindow)) {
+    const capFields = (["max_tokens", "max_completion_tokens"] as const).filter((k) => isPositiveSafeInt(chat[k]))
+    if (capFields.length) {
+      const estimatedInput = estimateChatInputTokens(chat)
+      for (const k of capFields) chat[k] = fitOutputTokenCap(chat[k], estimatedInput, opts.contextWindow)
+    }
+  }
   return { chat, droppedTools: dropped, customTools }
 }

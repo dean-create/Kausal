@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { api, type SettingsView } from "../src/api"
-import { ModelsTab } from "../src/components/ModelsSettings"
+import { decodeAuxiliaryOptionValue, encodeAuxiliaryOptionValue, ModelsTab } from "../src/components/ModelsSettings"
 import { clearPreviewCache, Preview } from "../src/components/Preview"
 
 const origSummary = api.workspaceThreadsSummary
@@ -53,6 +53,60 @@ describe("Issue #3: 极简辅助模型选择器", () => {
     expect(html).toContain("自动（推荐）")
     expect(html).toContain('value=""')
     expect(html).toContain("跟随主模型")
+  })
+
+  test("ModelsTab 支持跨厂商共享辅助模型选项渲染、编解码与未配置厂商优雅降级", () => {
+    const encoded = encodeAuxiliaryOptionValue("custom-relay", "openrouter/anthropic:claude-3.5-haiku")
+    expect(decodeAuxiliaryOptionValue(encoded)).toEqual({
+      providerId: "custom-relay",
+      model: "openrouter/anthropic:claude-3.5-haiku",
+    })
+    expect(decodeAuxiliaryOptionValue("invalid")).toBeNull()
+    expect(decodeAuxiliaryOptionValue("aux::onlymodel")).toBeNull()
+
+    const view = {
+      provider: "minimax",
+      model: "MiniMax-M4",
+      region: "cn",
+      fastModel: null,
+      auxiliaryModel: { providerId: "agnes", model: "agnes-3.0-flash" },
+      providers: [
+        {
+          id: "minimax",
+          name: "MiniMax",
+          status: "tested" as const,
+          notes: "",
+          regions: [{ id: "cn", label: "中国", baseURL: "https://api.minimaxi.com/v1" }],
+          defaultModel: "MiniMax-M4",
+          configured: true,
+          source: "file" as const,
+        },
+        {
+          id: "agnes",
+          name: "Agnes AI",
+          status: "tested" as const,
+          notes: "",
+          regions: [{ id: "default", label: "官方", baseURL: "https://apihub.agnes-ai.com/v1" }],
+          defaultModel: "agnes-3.0-flash",
+          configured: true,
+          source: "file" as const,
+        },
+      ],
+    } as SettingsView
+    const html = renderToStaticMarkup(createElement(ModelsTab, { view, onUpdate: () => {} }))
+    expect(html).toContain('<optgroup label="MiniMax">')
+    expect(html).toContain('<optgroup label="Agnes AI">')
+    expect(html).toContain(`value="${encodeAuxiliaryOptionValue("agnes", "agnes-3.0-flash")}"`)
+    expect(html).toContain("agnes-3.0-flash")
+
+    // 辅助模型指向已断开厂商时展示降级提示项，不崩溃
+    const disconnectedView = {
+      ...view,
+      providers: view.providers.map((p) => (p.id === "agnes" ? { ...p, configured: false, source: null } : p)),
+    } as SettingsView
+    const fallbackHtml = renderToStaticMarkup(createElement(ModelsTab, { view: disconnectedView, onUpdate: () => {} }))
+    expect(fallbackHtml).toContain("Agnes AI · agnes-3.0-flash")
+    expect(fallbackHtml).toContain("未配置")
   })
 })
 

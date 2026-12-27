@@ -37,6 +37,8 @@ import { isImeComposing, useModalFocus } from "./focus"
 import { tidyPaths } from "./hygiene"
 import { isTauriDesktop, openExternalUrl, setDesktopWindowTheme, syncDesktopBusyState } from "./lib/desktop-bridge"
 import { pythonRuntimeApi } from "./lib/python-runtime-api"
+import { maybeSendDesktopNotify } from "./lib/turn-notify"
+import { useDesktopIntegration } from "./lib/use-desktop-integration"
 import { attachImages, boot, closeCommandPalette, closeDrawer, closePanel, closeSettings, ensureZeroStateWorkspace, isImageFile, newThread, openSettings, openThread, stemProjectName, toggleCommandPalette, togglePanel, upload, useStore } from "./store"
 
 const SIDEBAR_KEY = "ks.sidebar"
@@ -275,6 +277,7 @@ export function App() {
     return pythonRuntimeApi.subscribeInstall((progress) => {
       setPythonStatus((cur) => (cur ? { ...cur, install: progress } : cur))
       if (progress.phase === "ready") {
+        maybeSendDesktopNotify({ enabled: getPrefs().desktopNotify, title: "Kausal", body: "计算环境已准备就绪，可以开始数据分析。", tag: "python-ready" })
         void pythonRuntimeApi.status(true).then((fresh) => {
           setPythonStatus(fresh)
           setPythonModalOpen(false)
@@ -283,6 +286,12 @@ export function App() {
             pendingUploadFilesRef.current = null
             setPendingUploadFiles(null)
             flushPendingUploadRef.current(queued)
+          }
+          const queuedPaths = pendingImportPathsRef.current
+          if (queuedPaths?.length) {
+            pendingImportPathsRef.current = null
+            desktopRef.current.clearPendingImport()
+            void desktopRef.current.runPathImportNow(queuedPaths)
           }
         }).catch(() => {})
       }
@@ -293,6 +302,17 @@ export function App() {
     autoCollapsedSidebarRef.current = false
     setSidebar((v) => { try { localStorage.setItem(SIDEBAR_KEY, v ? "0" : "1") } catch { /* 无痕模式下不记忆 */ } return !v })
   }
+  const desktop = useDesktopIntegration({
+    booted,
+    readOnlyDemo,
+    pythonStatus,
+    toggleSidebar,
+    onOpenPythonModal: () => setPythonModalOpen(true),
+  })
+  const desktopRef = useRef(desktop)
+  desktopRef.current = desktop
+  const pendingImportPathsRef = useRef<string[] | null>(null)
+  pendingImportPathsRef.current = desktop.pendingImportPaths
   const keyState = useRef({ toggleSidebar, settingsOpen, readOnlyDemo })
   keyState.current = { toggleSidebar, settingsOpen, readOnlyDemo }
   useEffect(() => {
@@ -377,10 +397,16 @@ export function App() {
     <div className={`flex h-full flex-col bg-bg ${resizingCanvas ? "select-none" : ""}`}>
       <DesktopTitlebar />
       <div className="relative flex min-h-0 flex-1 bg-bg"
-      onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setDrag(true) } }}
+      onDragOver={(e) => {
+        if ([...e.dataTransfer.types].includes("Files")) {
+          e.preventDefault()
+          if (!isTauriDesktop()) setDrag(true)
+        }
+      }}
       onDragLeave={(e) => { if (!e.relatedTarget) setDrag(false) }}
       onDrop={(e) => {
         e.preventDefault(); setDrag(false)
+        if (isTauriDesktop()) return
         const files = [...e.dataTransfer.files]
         const imgs = files.filter(isImageFile)
         const dataFiles = files.filter((f) => !isImageFile(f))
@@ -440,7 +466,7 @@ export function App() {
               <span className={`w-0.5 transition-colors ${resizingCanvas ? "bg-accent" : "bg-transparent group-hover:bg-accent/50"}`} />
             </div>
           ) : null}
-          <CanvasSlot onClose={closePanel} expanded={canvasExpanded} onToggleExpand={() => setCanvasExpanded((v) => !v)} />
+          <CanvasSlot onClose={closePanel} expanded={canvasExpanded} onToggleExpand={() => setCanvasExpanded((v) => !v)} onDetach={desktop.detachCanvas} />
         </aside>
       ) : null}
       {commandPaletteOpen || paletteLoaded ? <LazyBoundary label="快捷面板" compact fallback={null}><CommandPalette /></LazyBoundary> : null}
@@ -481,20 +507,34 @@ export function App() {
           onClose={() => {
             setPythonModalOpen(false)
             setPendingUploadFiles(null)
+            desktop.clearPendingImport()
           }}
           onContinueWithoutSetup={
-            pendingUploadFiles?.length
+            pendingUploadFiles?.length || desktop.pendingImportPaths?.length
               ? () => {
                   const files = pendingUploadFiles
+                  const importPaths = desktop.pendingImportPaths
                   setPendingUploadFiles(null)
+                  desktop.clearPendingImport()
                   setPythonModalOpen(false)
-                  flushPendingUploadRef.current(files)
+                  if (files?.length) flushPendingUploadRef.current(files)
+                  if (importPaths?.length) void desktop.runPathImportNow(importPaths)
                 }
               : undefined
           }
         />
       ) : null}
-      {drag ? <div className="pointer-events-none absolute inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-bg/90 text-sm font-medium text-accent">松开以上传到输入目录（原始数据只读）</div> : null}
+      {drag || desktop.nativeDragOverlay ? (
+        <div className="pointer-events-none absolute inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-bg/90 text-sm font-medium text-accent">
+          {desktop.nativeDragOverlay
+            ? desktop.nativeDragOverlay.dirsCount > 0 && desktop.nativeDragOverlay.filesCount === 0
+              ? "松开以绑定为只读项目目录（零拷贝）"
+              : desktop.nativeDragOverlay.dirsCount > 0
+                ? "松开以绑定目录并导入文件"
+                : "松开以导入到工作区输入目录（原始数据只读）"
+            : "松开以上传到输入目录（原始数据只读）"}
+        </div>
+      ) : null}
       </div>
     </div>
   )

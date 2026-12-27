@@ -41,6 +41,14 @@ pre_terms = [name for name in es.coef().index if "rel_time" in name and "-" in n
 wald = cluster_wald_f(es, pre_terms)
 print(wald["f_stat"], wald["df_num"], wald["df_denom"], wald["p_f"], wald["chi2_stat"])
 ```
+- **平行趋势未通过（`pretrend_rejected`）时的 HonestDiD 敏感性分析**：若事前联合检验显著或识别审计触发 `pretrend_rejected` 警报，严禁照常宣称平行趋势成立；应补充 Rambachan & Roth (2023) 敏感性置信集 `sp.sensitivity_rr`（默认 `method="relative_magnitude"` 对应 $\Delta^{RM}(\bar{M})$，`honestdid_method="Conditional"` 确定性计算无抽样波动），汇报崩溃值 `breakdown_mbar`（允许平行趋势偏离至多多少倍时效应置信集仍不含 0），并将 `.table`/`.to_dict()` 保存为独立诊断产物（不覆盖主结果 JSON）：
+```python
+import statspai as sp
+cs = sp.callaway_santanna(df, y="y", g="first", t="year", i="entity", bstrap=False)
+ag_dyn = sp.aggte(cs, type="dynamic", bstrap=False)
+rr = sp.sensitivity_rr(ag_dyn, Mbar=[0.0, 0.5, 1.0, 2.0], honestdid_method="Conditional")
+print(rr.att, rr.breakdown_mbar)
+```
 - 引擎方法 `did2s`、`did_static`、`did_event_study_saturated` 的参数说明与调用：
 ```python
 from killstata_econometrics_engine.research import describe_method
@@ -55,6 +63,6 @@ print(describe_method("did2s")["description"])
 - **适用条件**：有处理组与对照组、处理前后的观测。**交错处理**（不同单位在不同时点受处理）不能直接用双向固定效应的单一系数。
 - **识别假设**：没有处理时，处理组与对照组的结果会平行变化（平行趋势）；处理前没有预期效应。交错处理下还要求清楚的对照来源（从未处理或尚未处理）。
 - **必做诊断**（交付时在 `method.diagnostics` 里按名字指向文件）：`pretrend`（事件研究的处理前系数或平行趋势联合 Wald 检验，存成文件）；当数据检测到多处理队列/交错上线时，动态验证器将强制要求 `heterogeneity_robust_estimator`（说明用了 `fit_staggered_did`、`sun_abraham_es` 或 `pf.did2s` 等对异质性稳健的估计量）。建议：`bacon_decomposition`、`placebo`。
-- **推荐库与函数**：已装 pyfixest（`pf.did2s`、`pf.event_study`）、引擎自研（`did2s`、`sun_abraham_es`、`cluster_wald_f`）与 StatsPAI（可通过 `research_inspect` 的 `methods` 动作按关键词如 `"交错 DID"` 检索方法目录，调用 `sp.callaway_santanna` + `sp.aggte`、`sp.sun_abraham`、`sp.did_imputation`、`sp.bacon_decomposition`、`sp.honest_did`）。结果统一用 `save_result` 保存；标准误优先解析式（如 `bstrap=False`）或固定随机种子，确保干净目录重放逐字节一致。
+- **推荐库与函数**：已装 pyfixest（`pf.did2s`、`pf.event_study`）、引擎自研（`did2s`、`sun_abraham_es`、`cluster_wald_f`）与 StatsPAI（可通过 `research_inspect` 的 `methods` 动作按关键词如 `"交错 DID"` 检索方法目录，调用 `sp.callaway_santanna` + `sp.aggte`、`sp.sun_abraham`、`sp.did_imputation`、`sp.bacon_decomposition`、`sp.honest_did`、`sp.sensitivity_rr`）。结果统一用 `save_result` 保存；标准误优先解析式（如 `bstrap=False`）或固定随机种子，确保干净目录重放逐字节一致。
 - **参考结果**：引擎的 `did2s` 在 mpdta 数据上与独立的 Gardner 两阶段 GMM 实现一致（`engine/tests/test_benchmark_oracles.py::test_did2s_matches_independent_gardner_gmm_oracle`）。
 - **出处**：Goodman-Bacon 2021（J. Econometrics 225(2)）：双向固定效应是所有 2×2 比较的加权平均，含“已处理单位当对照”的负权重比较；Callaway–Sant'Anna 2021（同刊）：只用干净的 2×2 比较，估计 ATT(g,t) 再汇总。

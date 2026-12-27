@@ -1,5 +1,5 @@
 import type { ReasoningDialect, ReasoningEffort } from "../../contract/src"
-import { AdapterRequestError } from "./translate"
+import { AdapterRequestError, estimateChatInputTokens, fitOutputTokenCap } from "./translate"
 
 const MAX_SIGNATURE_CACHE = 512
 const SCOPED_SIG_PREFIX = "ks-sig-v1:"
@@ -115,6 +115,7 @@ export type AnthropicTranslateOptions = {
   reasoningEffort?: ReasoningEffort | null
   reasoningDialect?: ReasoningDialect
   maxOutputTokens?: number | null
+  contextWindow?: number | null
   defaultMaxTokens?: number
   signatureScope?: string
   disableCacheControl?: boolean
@@ -343,5 +344,8 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
   }
 
   if (opts.extraBody) Object.assign(chat, opts.extraBody)
+  if (isPositiveSafeInt(opts.contextWindow) && isPositiveSafeInt(chat.max_tokens)) {
+    chat.max_tokens = fitOutputTokenCap(chat.max_tokens, estimateChatInputTokens(chat), opts.contextWindow)
+  }
   return { chat, droppedTools, customTools }
 }

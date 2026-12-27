@@ -2006,6 +2006,7 @@ export class WorkspaceWorker {
     this.cancelAutoTitle(threadId)
     return this.trackOp(async () => {
       if (this.active.has(threadId)) throw new TurnInProgressError()
+      specPrefetcher.cancel(this.id)
       await this.ensure()
       const rpc = this.rpc
       if (!rpc) throw researchStateError("state_changed")

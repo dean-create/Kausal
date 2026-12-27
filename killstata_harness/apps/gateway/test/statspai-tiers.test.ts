@@ -13,7 +13,7 @@ describe("statspai-tiers 分类与违背诊断翻译", () => {
 
   test("目录可正常加载且包含现代 DID 方法与注册表", () => {
     expect(catalog).not.toBeNull()
-    expect(catalog!.statspaiVersion).toBe("1.56.1")
+    expect(catalog!.statspaiVersion).toBe("1.62.0")
     expect(catalog!.methods.length).toBeGreaterThanOrEqual(5)
     expect(Object.keys(catalog!.registry).length).toBeGreaterThan(1000)
   })
@@ -40,10 +40,10 @@ describe("statspai-tiers 分类与违背诊断翻译", () => {
   })
 
   test("上游 validated / api_stable / experimental 判为 tier 3 并记入 unverified", () => {
-    const res = classifyStatspaiCalls([{ name: "spec_curve", line: 8 }], [], catalog)
+    const res = classifyStatspaiCalls([{ name: "did_multiplegt_dyn", line: 8 }], [], catalog)
     expect(res.maxTier).toBe(3)
-    expect(res.functions).toEqual(["spec_curve"])
-    expect(res.unverified).toEqual(["spec_curve"])
+    expect(res.functions).toEqual(["did_multiplegt_dyn"])
+    expect(res.unverified).toEqual(["did_multiplegt_dyn"])
   })
 
   test("output/utils 等豁免类别（如 regtable）与显式只读白名单（如 mpdta）判为 tier 0，未登记公开/私有函数一律 fail-closed 判为 tier 3", () => {

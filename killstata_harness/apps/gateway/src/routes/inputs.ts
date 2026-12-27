@@ -21,6 +21,7 @@ import { copyIntoInputs, listSourceDirFiles, listSourceDirFolders, LocalFileErro
 import { buildStructuredPreviewWithEtag, StructuredPreviewError, verifyPdfMagic } from "../preview"
 import { redact } from "../redact"
 import { readWorkspaceSourceDir, trashFile, workspaceExists } from "../workspaces"
+import { executeWorkspaceFileAction, resolveWorkspaceFileAction } from "../workspace-file-actions"
 import {
   BoundedJsonError,
   fail,
@@ -81,6 +82,18 @@ export async function handleInputsRoutes(req: Request, url: URL, wsCtx: Workspac
     try {
       revealDirectory(resolveRevealDirectory(wp, body, { sourceDir: readWorkspaceSourceDir(wp), extraDenied: [paths.harnessRoot] }))
       return json({ ok: true })
+    } catch (e) {
+      if (e instanceof LocalFileError) return fail(e.status, e.message)
+      throw e
+    }
+  }
+
+  if (rest === "/file-action" && m === "POST") {
+    const body = await readBoundedJson(req)
+    try {
+      const resolved = resolveWorkspaceFileAction(wp, body, { sourceDir: readWorkspaceSourceDir(wp), extraDenied: [paths.harnessRoot] })
+      executeWorkspaceFileAction(resolved.full, resolved.action)
+      return json({ ok: true, action: resolved.action })
     } catch (e) {
       if (e instanceof LocalFileError) return fail(e.status, e.message)
       throw e

@@ -287,3 +287,11 @@ export function usePrefs<T>(pick: (p: Prefs) => T): T {
 export const useLang = () => usePrefs((p) => p.language)
 export const tr = (lang: Language, zh: string, en: string) => (lang === "en" ? en : zh)
 if (typeof document !== "undefined") applyPrefs()
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("storage", (e: StorageEvent) => {
+    if (e.key !== KEY) return
+    prefs = load()
+    applyPrefs()
+    listeners.forEach((l) => l())
+  })
+}

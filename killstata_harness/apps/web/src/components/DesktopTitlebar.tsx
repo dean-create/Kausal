@@ -1,14 +1,18 @@
-import { ArrowUpRight, Copy, Minus, Square, X } from "lucide-react"
+import { ArrowDownToLine, ArrowUpRight, Copy, LoaderCircle, Minus, PanelRightClose, Square, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   checkDesktopUpdate,
+  checkDesktopUpdateDetailed,
   closeDesktopWindow,
   type DesktopPlatform,
   type DesktopUpdateInfo,
+  type DesktopUpdateProgress,
   getDesktopInfo,
+  installDesktopUpdate,
   isDesktopWindowMaximized,
   isTauriDesktop,
   minimizeDesktopWindow,
+  onDesktopEvent,
   openExternalUrl,
   startDesktopWindowDragging,
   toggleMaximizeDesktopWindow,
@@ -16,9 +20,14 @@ import {
 import { Logo } from "./Logo"
 
 type DesktopTitlebarProps = {
+  /** 窗口标题（默认 Kausal，独立画布窗可传「Kausal · 研究画布」）。 */
+  title?: string
+  /** 独立画布副窗口的「停靠回主窗口」回调。 */
+  onDockBack?: () => void
   /** 仅用于状态画廊静态预览，线上自动根据宿主判断。 */
   previewPlatform?: DesktopPlatform
   previewUpdate?: DesktopUpdateInfo | null
+  previewUpdateProgress?: DesktopUpdateProgress | null
 }
 
 /**
@@ -27,12 +36,20 @@ type DesktopTitlebarProps = {
  * - macOS：左侧为原生红黄绿按钮预留安全间距，整条支持拖动
  * - Windows / Linux：右侧提供原生风格最小化 / 最大化 / 关闭按钮
  */
-export function DesktopTitlebar({ previewPlatform, previewUpdate }: DesktopTitlebarProps = {}) {
+export function DesktopTitlebar({
+  title = "Kausal",
+  onDockBack,
+  previewPlatform,
+  previewUpdate,
+  previewUpdateProgress,
+}: DesktopTitlebarProps = {}) {
   const isPreview = Boolean(previewPlatform)
   const [desktop, setDesktop] = useState(() => isPreview || isTauriDesktop())
   const [platform, setPlatform] = useState<DesktopPlatform>(previewPlatform ?? "darwin")
   const [maximized, setMaximized] = useState(false)
   const [update, setUpdate] = useState<DesktopUpdateInfo | null>(previewUpdate ?? null)
+  const [updateProgress, setUpdateProgress] = useState<DesktopUpdateProgress | null>(previewUpdateProgress ?? null)
+  const [checkTip, setCheckTip] = useState<string | null>(null)
 
   useEffect(() => {
     if (isPreview) return
@@ -42,6 +59,7 @@ export function DesktopTitlebar({ previewPlatform, previewUpdate }: DesktopTitle
     }
     setDesktop(true)
     let cancelled = false
+    let tipTimer: ReturnType<typeof setTimeout> | undefined
     void getDesktopInfo().then((info) => {
       if (!cancelled && info) setPlatform(info.platform)
     })
@@ -49,10 +67,30 @@ export function DesktopTitlebar({ previewPlatform, previewUpdate }: DesktopTitle
       if (!cancelled) setMaximized(max)
     })
     const updateTimer = setTimeout(() => {
+      if (onDockBack) return
       void checkDesktopUpdate().then((info) => {
         if (!cancelled && info) setUpdate(info)
       })
     }, 3000)
+
+    const onManualCheck = () => {
+      void checkDesktopUpdateDetailed().then((res) => {
+        if (cancelled) return
+        if (res.status === "update" && res.update) {
+          setUpdate(res.update)
+          setCheckTip(null)
+        } else {
+          setCheckTip(res.status === "error" ? (res.error ?? "暂时无法检查更新") : "已是最新版本")
+          clearTimeout(tipTimer)
+          tipTimer = setTimeout(() => { if (!cancelled) setCheckTip(null) }, 3500)
+        }
+      })
+    }
+
+    const unsubDesktop = onDesktopEvent((ev) => {
+      if (cancelled || ev.kind !== "update-progress") return
+      setUpdateProgress(ev.progress)
+    })
 
     const onResize = () => {
       void isDesktopWindowMaximized().then((max) => {
@@ -60,12 +98,16 @@ export function DesktopTitlebar({ previewPlatform, previewUpdate }: DesktopTitle
       })
     }
     window.addEventListener("resize", onResize)
+    window.addEventListener("ks-desktop-check-update", onManualCheck)
     return () => {
       cancelled = true
       clearTimeout(updateTimer)
+      clearTimeout(tipTimer)
+      unsubDesktop()
       window.removeEventListener("resize", onResize)
+      window.removeEventListener("ks-desktop-check-update", onManualCheck)
     }
-  }, [isPreview])
+  }, [isPreview, onDockBack])
 
   if (!desktop) return null
 
@@ -82,28 +124,84 @@ export function DesktopTitlebar({ previewPlatform, previewUpdate }: DesktopTitle
     void startDesktopWindowDragging()
   }
 
+  const onUpdateClick = () => {
+    if (!update || isPreview) return
+    if (update.mode === "in_app") {
+      if (updateProgress?.phase === "downloading" || updateProgress?.phase === "installing") return
+      setUpdateProgress({ phase: "downloading", percent: 0, message: "正在下载更新…" })
+      void installDesktopUpdate().then((res) => {
+        if (!res.ok) {
+          setUpdateProgress(null)
+          if (update.releaseUrl) void openExternalUrl(update.releaseUrl)
+        }
+      })
+      return
+    }
+    void openExternalUrl(update.releaseUrl)
+  }
+
+  const updating = updateProgress?.phase === "downloading" || updateProgress?.phase === "installing"
+
   return (
     <div
-      data-tauri-drag-region=""
       onMouseDown={onDragMouseDown}
       className={`flex h-9 shrink-0 select-none items-center border-b border-line bg-sunk/95 text-xs text-soft ${isMac ? "pl-[78px] pr-3" : "pl-3 pr-0"}`}
     >
       <div className="pointer-events-none flex min-w-0 items-center gap-1.5">
         {!isMac ? <Logo size={15} className="shrink-0" /> : null}
-        <span className="truncate text-[12px] font-medium tracking-[0.01em] text-soft">Kausal</span>
+        <span className="truncate text-[12px] font-medium tracking-[0.01em] text-soft">{title}</span>
       </div>
 
       <div className="min-w-2 flex-1" />
+
+      {onDockBack ? (
+        <button
+          type="button"
+          data-no-drag="1"
+          onClick={onDockBack}
+          className="mr-2 inline-flex h-6 items-center gap-1 rounded-full border border-line bg-card px-2.5 text-[11px] font-medium text-soft transition-colors hover:bg-hover hover:text-ink"
+        >
+          <PanelRightClose size={11.5} aria-hidden />
+          <span>停靠回主窗口</span>
+        </button>
+      ) : null}
+
+      {checkTip && !update ? (
+        <span className="mr-2 inline-flex h-6 items-center rounded-full border border-line bg-card px-2.5 text-[11px] text-mute">
+          {checkTip}
+        </span>
+      ) : null}
 
       {update ? (
         <button
           type="button"
           data-no-drag="1"
-          onClick={() => void openExternalUrl(update.releaseUrl)}
-          className="mr-2 inline-flex h-6 items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-2.5 text-[11px] font-medium text-accent transition-opacity hover:opacity-85"
+          disabled={updating}
+          onClick={onUpdateClick}
+          className="mr-2 inline-flex h-6 items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-2.5 text-[11px] font-medium text-accent transition-opacity hover:opacity-85 disabled:opacity-75"
         >
-          <span>新版本 v{update.latestVersion}</span>
-          <ArrowUpRight size={11} aria-hidden />
+          {updating ? (
+            <>
+              <LoaderCircle size={11} aria-hidden className="spin" />
+              <span>
+                {updateProgress?.phase === "installing"
+                  ? "正在重启…"
+                  : typeof updateProgress?.percent === "number" && updateProgress.percent > 0
+                    ? `更新中 ${Math.round(updateProgress.percent)}%`
+                    : "正在下载…"}
+              </span>
+            </>
+          ) : update.mode === "in_app" ? (
+            <>
+              <ArrowDownToLine size={11} aria-hidden />
+              <span>一键更新 v{update.latestVersion}</span>
+            </>
+          ) : (
+            <>
+              <span>新版本 v{update.latestVersion}</span>
+              <ArrowUpRight size={11} aria-hidden />
+            </>
+          )}
         </button>
       ) : null}
 

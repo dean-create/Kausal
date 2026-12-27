@@ -384,6 +384,7 @@ export async function handleWorkspaceCoreRoutes(req: Request, url: URL, wsCtx: W
           apiKey,
           model: resolved.settings.model,
           imageInput: resolved.images,
+          ...(resolved.contextWindow ? { contextWindow: resolved.contextWindow } : {}),
           maxTokensField: resolved.provider.maxTokensField,
           ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
           extraBody: providerExtraBody(resolved.provider, proto),

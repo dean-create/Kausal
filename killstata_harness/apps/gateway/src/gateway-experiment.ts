@@ -3,5 +3,6 @@ import type { AdapterAccounting } from "../../../packages/model-adapter/src/acco
 import type { Upstream } from "../../../packages/model-adapter/src/server"
 import type { SkillSelectionMode } from "./codex-home"
 import type { ProductSnapshotRef } from "./execution-snapshot"
-export type ExperimentProviderId = "deepseek" | "zhipu" | "qwen" | "moonshot" | "minimax"
+export const EXPERIMENT_PROVIDER_IDS = ["deepseek", "zhipu", "qwen", "moonshot", "minimax", "agnes"] as const
+export type ExperimentProviderId = (typeof EXPERIMENT_PROVIDER_IDS)[number]
 export type GatewayExperiment = { accounting: AdapterAccounting; upstream: Upstream; controlDir: string; providerId?: ExperimentProviderId; product?: ProductSnapshotRef; skillSelection?: SkillSelectionMode }

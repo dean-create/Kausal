@@ -22,9 +22,10 @@ export const checks: { name: string; ok: boolean; detail?: string }[] = []
 export const check = (name: string, ok: boolean, detail?: unknown) => { checks.push({ name, ok, detail: ok ? undefined : String(detail ?? "") }); console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : "  ← " + String(detail ?? "")}`) }
 export function finish() { const bad = checks.filter((c) => !c.ok); console.log(bad.length ? `\n${bad.length}/${checks.length} 项失败` : `\n${checks.length} 项全部通过`); process.exit(bad.length ? 1 : 0) }
 
-/** 研究套件明确选择真实入口；首次导览另由 onboarding.e2e.ts 验证。 */
+/** 桌面端与本机默认直进工作台；若停留在显式首次导览页则点击真实入口。 */
 export async function enterResearch(page: Page) {
-  await page.getByRole("button", { name: "使用自己的模型开始", exact: true }).click()
+  const btn = page.getByRole("button", { name: "使用自己的模型开始", exact: true })
+  if (await btn.isVisible().catch(() => false)) await btn.click()
   await page.waitForSelector("text=今天研究什么")
 }
 

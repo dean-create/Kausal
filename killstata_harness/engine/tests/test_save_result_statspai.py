@@ -31,7 +31,7 @@ def test_save_result_statspai_cs_did_aggte(tmp_path: Path) -> None:
     validate_result_record(rec)
 
     assert rec["library"] == "statspai"
-    assert rec["library_version"] == "1.56.1"
+    assert rec["library_version"] == "1.62.0"
     assert rec["model_class"] == "CausalResult"
     assert rec["dependent"] == "lemp"
     assert rec["clusters"]["note"] != "非聚类标准误"
@@ -621,7 +621,7 @@ def test_save_result_statspai_1561_csdid_method_alias_and_att_property(tmp_path:
 
     rec = save_result(ag_dripw, tmp_path / "cs_dripw.json", data=df, label="cs_dripw")
     validate_result_record(rec)
-    assert rec["library_version"] == "1.56.1"
+    assert rec["library_version"] == "1.62.0"
     assert math.isclose(rec["coefficients"]["estimate"][0], float(ag_dripw.att), rel_tol=1e-12)
 
     # 同时传入 method= 与 estimator= 必须显式抛出 MethodIncompatibility，防止静默覆盖

@@ -388,6 +388,8 @@ export const api = {
   reply: (id: string, i: string, r: InteractionReply) => post(`${ws(id)}/interactions/${i}`, r),
   removeInput: (id: string, name: string) => del<{ ok: true }>(`${ws(id)}/files/inputs/${encodeURIComponent(name)}`),
   revealWorkspaceDir: (id: string, body: { target: "inputs" | "outputs" | "deliveries" | "source"; deliveryId?: string }) => post<{ ok: true }>(`${ws(encodeURIComponent(id))}/reveal`, body),
+  workspaceFileAction: (id: string, body: { scope: "outputs" | "deliveries" | "inputs" | "source"; path: string; action: "open" | "reveal"; deliveryId?: string }) =>
+    post<{ ok: true; action: "open" | "reveal" }>(`${ws(encodeURIComponent(id))}/file-action`, body),
   browseLocal: (dir?: string) => req<LocalListing>(`/api/local/browse${dir ? `?path=${encodeURIComponent(dir)}` : ""}`),
   importLocal: (id: string, paths: string[]) => post<LocalImportResult>(`${ws(id)}/import`, { paths }),
   stageSourceFile: (id: string, relPath: string) => post<{ path: string; size: number }>(`${ws(encodeURIComponent(id))}/source/stage`, { path: relPath }),

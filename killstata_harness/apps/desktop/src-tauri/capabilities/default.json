@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "identifier": "default",
   "description": "Kausal desktop loopback workbench capabilities",
-  "windows": ["main"],
+  "windows": ["main", "canvas"],
   "remote": {
     "urls": [
       "http://127.0.0.1:*"
@@ -16,12 +16,23 @@
     "allow-desktop-window-toggle-maximize",
     "allow-desktop-window-is-maximized",
     "allow-desktop-window-close",
+    "allow-desktop-focus-window",
     "allow-desktop-window-start-dragging",
     "allow-desktop-window-set-theme",
     "allow-desktop-set-busy",
     "allow-desktop-pick-directory",
     "allow-desktop-pick-file",
     "allow-desktop-open-external",
-    "allow-desktop-check-update"
+    "allow-desktop-read-image-bytes",
+    "allow-desktop-has-pending-open-paths",
+    "allow-desktop-take-pending-open-paths",
+    "allow-desktop-request-notify-permission",
+    "allow-desktop-notify",
+    "allow-desktop-open-canvas-window",
+    "allow-desktop-close-canvas-window",
+    "allow-desktop-is-canvas-window-open",
+    "allow-desktop-set-zoom",
+    "allow-desktop-check-update",
+    "allow-desktop-install-update"
   ]
 }

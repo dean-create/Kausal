@@ -16,6 +16,7 @@ import { ReportExport } from "./ReportExport"
 import { canDownloadReproductionBundle, ReproductionDownload } from "./ReproductionDownload"
 import { DataQualityGateAlert, visiblePendingValidators, WorkflowAuditCard } from "./WorkflowHealth"
 import { DataStudioTools, DeliveryDiffTrigger, DeliveryStudioExtras } from "./CanvasStudioControls"
+import { DetachCanvasButton, FileActionIcons } from "./CanvasDesktopActions"
 
 const EvidenceMatrixPanel = retryableLazy(() => import("./EvidenceMatrixPanel").then((m) => ({ default: m.EvidenceMatrixPanel })))
 const Preview = retryableLazy(() => import("./Preview").then((m) => ({ default: m.Preview })))
@@ -111,7 +112,7 @@ function formatShortTime(ts?: number): string | null {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-function Row({ path, bytes, modifiedAt, onOpen, href }: { path: string; bytes: number; modifiedAt?: number; onOpen?: () => void; href?: string }) {
+function Row({ path, bytes, modifiedAt, onOpen, href, extra }: { path: string; bytes: number; modifiedAt?: number; onOpen?: () => void; href?: string; extra?: React.ReactNode }) {
   const canPreview = !!onOpen && previewKind(path) !== null
   const Icon = previewKind(path) === "image" ? ImageIcon : /\.(csv|tsv|xlsx?|xlsm|dta|z?sav|parquet|pq)$/i.test(path) ? FileSpreadsheet : FileText
   const mtime = formatShortTime(modifiedAt)
@@ -124,6 +125,7 @@ function Row({ path, bytes, modifiedAt, onOpen, href }: { path: string; bytes: n
         <span className="num shrink-0 text-xs text-mute">{size(bytes)}</span>
         <Eye size={13} aria-hidden className={`shrink-0 text-soft transition-opacity ${canPreview ? "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" : "invisible"}`} />
       </button>
+      {extra}
       {href ? <a href={href} download aria-label={`下载 ${path}`} className="shrink-0 rounded p-1 text-mute hover:text-ink"><Download size={13} /></a> : null}
     </div>
   )
@@ -184,7 +186,7 @@ export function DeliveryPanelCard({ ws, d, staticView, allDeliveries, currentThr
   const extraImages = Math.max(0, images.length - 2)
   const results = d.files.filter((f) => f.role !== "code"); const code = d.files.filter((f) => f.role === "code")
   const open = (path: string) => { if (!staticView) setPreview({ title: path, url: api.deliveryFileUrl(ws, d.id, path, true), download: api.deliveryFileUrl(ws, d.id, path) }) }
-  const row = (f: Delivery["files"][number]) => <Row key={f.path} path={f.path} bytes={f.size} href={staticView ? undefined : api.deliveryFileUrl(ws, d.id, f.path)} onOpen={staticView ? undefined : () => open(f.path)} />
+  const row = (f: Delivery["files"][number]) => <Row key={f.path} path={f.path} bytes={f.size} href={staticView ? undefined : api.deliveryFileUrl(ws, d.id, f.path)} onOpen={staticView ? undefined : () => open(f.path)} extra={staticView ? undefined : <FileActionIcons workspaceId={ws} scope="deliveries" deliveryId={d.id} path={f.path} />} />
   const summaryLabel = `展开全部（${d.files.length} 个文件与复现详情）`
   const arF = !!d.environment?.ar_f
   const unsupportedReport = arF && (d.environment?.ar_f !== "killstata.ar_f@1" || !d.ledger?.managed?.runId)
@@ -430,6 +432,7 @@ function SourceFileTree({
               <span className="num tabular-nums shrink-0 text-xs text-mute">{size(f.size)}</span>
               <Eye size={13} aria-hidden className="shrink-0 text-soft opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
             </button>
+            <FileActionIcons workspaceId={workspaceId} scope="source" path={f.path} />
             <button
               type="button"
               aria-label={`引用 ${f.path}`}
@@ -458,7 +461,7 @@ function SourceFileTree({
 }
 
 /** 画布：4 个极简两字主标签（数据 / 结果 / 产物 / 审计），零跨页签跳来跳去，面向研究者的产物与内部记录文件分层呈现。 */
-export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => void; expanded?: boolean; onToggleExpand?: () => void }) {
+export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach }: { onClose: () => void; expanded?: boolean; onToggleExpand?: () => void; detached?: boolean; onDetach?: () => void }) {
   const lang = useLang()
   const ws = useStore((s) => s.workspaceId); const threadId = useStore((s) => s.threadId); const tab = useStore((s) => s.canvasTab)
   const deliveries = useStore((s) => s.deliveries); const outputs = useStore((s) => s.files.outputs); const inputs = useStore((s) => s.files.inputs)
@@ -571,6 +574,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
             <span className="hidden @[420px]:inline">{tr(lang, "论文三线表", "Tables")}</span>
           </button>
         ) : null}
+        {!detached && onDetach ? <DetachCanvasButton onDetach={onDetach} /> : null}
         {onToggleExpand ? (
           <button type="button" aria-label={expanded ? tr(lang, "退出全屏", "Exit fullscreen") : tr(lang, "全屏查看", "Expand canvas")} aria-pressed={!!expanded} title={expanded ? tr(lang, "还原画布宽度", "Restore canvas width") : tr(lang, "全屏查看画布", "Expand canvas")} onClick={onToggleExpand}
             className="hidden size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink lg:grid">
@@ -624,7 +628,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
                 ) : null}
                 <div className="rounded-xl border border-line bg-card p-1.5 shadow-card">
                   {visibleOutputs.length ? visibleOutputs.map((f) => (
-                    <Row key={f.path} path={f.path} bytes={f.size} modifiedAt={f.modifiedAt} href={api.outputUrl(ws!, f.path)} onOpen={() => setPreview({ title: f.path, url: api.outputUrl(ws!, f.path, true), download: api.outputUrl(ws!, f.path), previewScope: "files", workspaceId: ws! })} />
+                    <Row key={f.path} path={f.path} bytes={f.size} modifiedAt={f.modifiedAt} href={api.outputUrl(ws!, f.path)} onOpen={() => setPreview({ title: f.path, url: api.outputUrl(ws!, f.path, true), download: api.outputUrl(ws!, f.path), previewScope: "files", workspaceId: ws! })} extra={<FileActionIcons workspaceId={ws} scope="outputs" path={f.path} />} />
                   )) : <p className="px-2 py-2 text-xs text-mute">没有匹配的文件。</p>}
                 </div>
               </div>
@@ -645,7 +649,7 @@ export function Canvas({ onClose, expanded, onToggleExpand }: { onClose: () => v
                 <FoldSection title={`内部记录文件（${internalOutputs.length}）`}>
                   <div className="-mx-1">
                     {internalOutputs.map((f) => (
-                      <Row key={f.path} path={f.path} bytes={f.size} modifiedAt={f.modifiedAt} href={api.outputUrl(ws!, f.path)} onOpen={() => setPreview({ title: f.path, url: api.outputUrl(ws!, f.path, true), download: api.outputUrl(ws!, f.path), previewScope: "files", workspaceId: ws! })} />
+                      <Row key={f.path} path={f.path} bytes={f.size} modifiedAt={f.modifiedAt} href={api.outputUrl(ws!, f.path)} onOpen={() => setPreview({ title: f.path, url: api.outputUrl(ws!, f.path, true), download: api.outputUrl(ws!, f.path), previewScope: "files", workspaceId: ws! })} extra={<FileActionIcons workspaceId={ws} scope="outputs" path={f.path} />} />
                     ))}
                   </div>
                 </FoldSection>

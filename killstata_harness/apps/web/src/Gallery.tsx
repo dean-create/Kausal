@@ -22,6 +22,8 @@ import type {
 } from "../../../packages/contract/src"
 import { ArFResultView } from "./components/ArFResultView"
 import { DeliveryPanelCard } from "./components/Canvas"
+import { CanvasDesktopActionsGalleryPreview } from "./components/CanvasDesktopActions"
+import { CanvasDetachedGalleryPreview } from "./components/CanvasDetachedWindow"
 import { DataDictionary } from "./components/DataDictionary"
 import { DataEditorAuditCard } from "./components/DataEditorAuditCard"
 import { DataProfileView } from "./components/DataProfile"
@@ -571,13 +573,15 @@ export default function Gallery() {
         <ErrorBoundary label="图表精修" compact initialError={new Error("chunk load failed")} />
       </Block>
 
-      <Block title="桌面壳与计算环境" note="Win/Mac 标题栏预览 + Python 双层复用与按需安装进度">
+      <Block title="桌面壳与计算环境" note="Win/Mac 标题栏预览 + 画布拆窗/系统打开动作 + Python 双层复用与按需安装进度">
         <div className="overflow-hidden rounded-xl border border-line">
-          <DesktopTitlebar previewPlatform="win32" previewUpdate={{ hasUpdate: true, currentVersion: "0.2.18", latestVersion: "0.2.19", releaseUrl: "https://github.com/dean-create/Kausal/releases" }} />
+          <DesktopTitlebar previewPlatform="win32" previewUpdate={{ hasUpdate: true, currentVersion: "0.2.19", latestVersion: "0.2.20", releaseUrl: "https://github.com/dean-create/Kausal/releases", mode: "in_app" }} />
         </div>
         <div className="overflow-hidden rounded-xl border border-line">
           <DesktopTitlebar previewPlatform="darwin" />
         </div>
+        <CanvasDetachedGalleryPreview />
+        <CanvasDesktopActionsGalleryPreview />
         <PythonRuntimeGalleryPreview />
       </Block>
 

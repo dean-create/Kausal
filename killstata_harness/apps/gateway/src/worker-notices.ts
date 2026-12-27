@@ -302,7 +302,7 @@ export function classifyNotice(
     const detail = "自动重试后仍然失败。请稍后点“重试”，或切换其他模型。"
     return { message: "模型服务限流，自动重试后仍然失败。请稍后再试。", meta: { ...baseMeta, category: "rate_limited", title, detail, retryable: true } }
   }
-  if (/context window|context length|maximum context/i.test(m)) {
+  if (/context window|context length|maximum context|context limit|input (?:is )?too long|prompt is too long/i.test(m)) {
     const text = "对话超出了模型的上下文长度。可以新建研究，或让模型先压缩较早的内容。"
     return { message: text, meta: { ...baseMeta, category: "context_overflow", title: "超出模型上下文长度", detail: "可以新建研究，或让模型先压缩较早的内容。", retryable: false } }
   }

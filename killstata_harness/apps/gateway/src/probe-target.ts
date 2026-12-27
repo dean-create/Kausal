@@ -5,7 +5,7 @@ import { captureProbeCredential, probeCredentialInfo, resolveUpstreamConfig, ups
 import { providerDefaultProtocol } from "./providers"
 import { anthropicMessagesURL } from "../../../packages/model-adapter/src/translate-anthropic"
 import type { RuntimeIdentity } from "./runtime-identity"
-import type { ExperimentProviderId, GatewayExperiment } from "./gateway-experiment"
+import { EXPERIMENT_PROVIDER_IDS, type ExperimentProviderId, type GatewayExperiment } from "./gateway-experiment"
 import type { Upstream } from "../../../packages/model-adapter/src/server"
 import type { AdapterAccounting } from "../../../packages/model-adapter/src/accounting"
 
@@ -124,7 +124,7 @@ export function createProbeTargetSource(options: { runtime: RuntimeProbe; bootId
     try {
       const context = options.experiment!
       const providerId = context.providerId === undefined ? "deepseek" : context.providerId
-      if (!["deepseek", "zhipu", "qwen", "moonshot", "minimax"].includes(providerId)) throw Error("invalid experiment provider")
+      if (!(EXPERIMENT_PROVIDER_IDS as readonly string[]).includes(providerId)) throw Error("invalid experiment provider")
       const upstream = upstreamCopy(context.upstream, true), accounting = context.accounting, controlDir = context.controlDir
       if (!accounting || !Number.isSafeInteger(accounting.maxOutputTokens) || accounting.maxOutputTokens <= 0 || typeof accounting.reserve !== "function" || typeof accounting.settle !== "function" || !text(controlDir) || !path.isAbsolute(controlDir)) throw Error("invalid experiment")
       experiment = { context, providerId, upstreamRef: context.upstream, upstream, accounting, cap: accounting.maxOutputTokens, reserve: accounting.reserve, settle: accounting.settle, controlDir }

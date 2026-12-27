@@ -71,7 +71,17 @@ jobs:
 
       - name: Build Windows x64 slim NSIS installer (Tauri 2)
         working-directory: killstata_harness/apps/desktop
-        run: bun x @tauri-apps/cli@2.13.1 build --bundles nsis
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          KAUSAL_UPDATER_PUBKEY: ${{ secrets.KAUSAL_UPDATER_PUBKEY }}
+        run: |
+          if ($env:TAURI_SIGNING_PRIVATE_KEY -and $env:KAUSAL_UPDATER_PUBKEY) {
+            bun x @tauri-apps/cli@2.13.1 build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          } else {
+            bun x @tauri-apps/cli@2.13.1 build --bundles nsis
+          }
 
       - name: Package & smoke-test Kausal-Setup-x64.exe
         working-directory: killstata_harness
@@ -165,6 +175,11 @@ jobs:
           $sumWinPath = Join-Path (Resolve-Path $outDir).Path "SHA256SUMS-win-x64.txt"
           [System.IO.File]::WriteAllText($sumWinPath, "$setupHash  Kausal-Setup-x64.exe`n", [System.Text.UTF8Encoding]::new($false))
 
+          $sigSrc = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe.sig" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($sigSrc) {
+            Copy-Item -Path $sigSrc.FullName -Destination (Join-Path (Resolve-Path $outDir).Path "Kausal-Setup-x64.exe.sig") -Force
+          }
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -173,6 +188,14 @@ jobs:
           path: |
             killstata_harness/.cache/releases/Kausal-win-x64/Kausal-Setup-x64.exe
             killstata_harness/.cache/releases/Kausal-win-x64/SHA256SUMS-win-x64.txt
+
+      - name: Upload optional Windows updater signature
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: kausal-windows-x64-sig
+          retention-days: 1
+          if-no-files-found: ignore
+          path: killstata_harness/.cache/releases/Kausal-win-x64/Kausal-Setup-x64.exe.sig
 
   build-macos:
     if: inputs.publish_run_id == ''
@@ -223,7 +246,15 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: bun x @tauri-apps/cli@2.13.1 build --bundles dmg,app
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          KAUSAL_UPDATER_PUBKEY: ${{ secrets.KAUSAL_UPDATER_PUBKEY }}
+        run: |
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ] && [ -n "${KAUSAL_UPDATER_PUBKEY:-}" ]; then
+            bun x @tauri-apps/cli@2.13.1 build --bundles dmg,app --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            bun x @tauri-apps/cli@2.13.1 build --bundles dmg,app
+          fi
 
       - name: Package & smoke-test Kausal-macOS-arm64.dmg
         working-directory: killstata_harness
@@ -283,6 +314,13 @@ jobs:
           test "$OK" = "1"
           echo "macOS slim DMG verified (Codex + Gateway auth OK): $(du -h "$DMG" | awk '{print $1}')"
 
+          MAC_UPDATER_TAR="$(find apps/desktop/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app.tar.gz' | head -n 1 || true)"
+          MAC_UPDATER_SIG="$(find apps/desktop/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app.tar.gz.sig' | head -n 1 || true)"
+          if [ -n "$MAC_UPDATER_TAR" ] && [ -n "$MAC_UPDATER_SIG" ]; then
+            cp "$MAC_UPDATER_TAR" "$OUT_DIR/Kausal-macOS-arm64.app.tar.gz"
+            cp "$MAC_UPDATER_SIG" "$OUT_DIR/Kausal-macOS-arm64.app.tar.gz.sig"
+          fi
+
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -291,6 +329,16 @@ jobs:
           path: |
             killstata_harness/.cache/releases/Kausal-macOS-arm64/Kausal-macOS-arm64.dmg
             killstata_harness/.cache/releases/Kausal-macOS-arm64/SHA256SUMS-macos-arm64.txt
+
+      - name: Upload optional macOS updater artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: kausal-macos-arm64-updater
+          retention-days: 1
+          if-no-files-found: ignore
+          path: |
+            killstata_harness/.cache/releases/Kausal-macOS-arm64/Kausal-macOS-arm64.app.tar.gz
+            killstata_harness/.cache/releases/Kausal-macOS-arm64/Kausal-macOS-arm64.app.tar.gz.sig
 
   build-web-dist:
     if: inputs.publish_run_id == ''
@@ -355,8 +403,11 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Combine and verify SHA256SUMS.txt
+      - name: Combine and verify SHA256SUMS.txt & optional latest.json updater manifest
         working-directory: release-assets
+        env:
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag_name }}
+          REPO: ${{ github.repository }}
         run: |
           if [ -f SHA256SUMS-macos-arm64.txt ]; then
             cat SHA256SUMS-win-x64.txt SHA256SUMS-macos-arm64.txt SHA256SUMS-web-dist.txt | tr -d '\r' > SHA256SUMS.txt
@@ -367,6 +418,37 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+          if [ -n "${RELEASE_TAG:-}" ] && { [ -f Kausal-Setup-x64.exe.sig ] || [ -f Kausal-macOS-arm64.app.tar.gz.sig ]; }; then
+            python3 - <<'PY'
+          import datetime, json, os, pathlib
+          tag = os.environ["RELEASE_TAG"]
+          repo = os.environ["REPO"]
+          base = f"https://github.com/{repo}/releases/download/{tag}"
+          platforms = {}
+          win_sig = pathlib.Path("Kausal-Setup-x64.exe.sig")
+          if win_sig.is_file():
+              platforms["windows-x86_64"] = {
+                  "signature": win_sig.read_text(encoding="utf-8").strip(),
+                  "url": f"{base}/Kausal-Setup-x64.exe",
+              }
+          mac_sig = pathlib.Path("Kausal-macOS-arm64.app.tar.gz.sig")
+          if mac_sig.is_file() and pathlib.Path("Kausal-macOS-arm64.app.tar.gz").is_file():
+              platforms["darwin-aarch64"] = {
+                  "signature": mac_sig.read_text(encoding="utf-8").strip(),
+                  "url": f"{base}/Kausal-macOS-arm64.app.tar.gz",
+              }
+          if platforms:
+              manifest = {
+                  "version": tag.lstrip("vV"),
+                  "notes": f"Kausal {tag}",
+                  "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "platforms": platforms,
+              }
+              pathlib.Path("latest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+              print("Generated signed updater manifest: latest.json")
+          PY
+          fi
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
@@ -375,8 +457,13 @@ jobs:
           draft: ${{ !startsWith(github.ref, 'refs/tags/v') && inputs.tag_name == '' }}
           prerelease: ${{ contains(github.ref_name, '-') || inputs.prerelease == true }}
           generate_release_notes: true
+          fail_on_unmatched_files: false
           files: |
             release-assets/Kausal-Setup-x64.exe
+            release-assets/Kausal-Setup-x64.exe.sig
             release-assets/Kausal-macOS-*.dmg
+            release-assets/Kausal-macOS-*.app.tar.gz
+            release-assets/Kausal-macOS-*.app.tar.gz.sig
             release-assets/Kausal-web-dist.zip
+            release-assets/latest.json
             release-assets/SHA256SUMS.txt

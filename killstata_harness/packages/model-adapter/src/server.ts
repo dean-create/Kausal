@@ -13,7 +13,7 @@ export type ModelProtocol = import("../../contract/src").ModelProtocol
 export type ReasoningEffort = import("../../contract/src").ReasoningEffort
 export type ReasoningDialect = import("../../contract/src").ReasoningDialect
 export type ResolveContext = { threadId: string | null; turnId: string | null }
-export type Upstream = { baseURL: string; apiKey?: string; model?: string; imageInput?: boolean; maxTokensField?: "max_tokens" | "max_completion_tokens"; maxOutputTokens?: number | null; extraBody?: Record<string, unknown>; protocol?: ModelProtocol; reasoningEffort?: ReasoningEffort | null; reasoningDialect?: ReasoningDialect }
+export type Upstream = { baseURL: string; apiKey?: string; model?: string; imageInput?: boolean; maxTokensField?: "max_tokens" | "max_completion_tokens"; maxOutputTokens?: number | null; contextWindow?: number | null; extraBody?: Record<string, unknown>; protocol?: ModelProtocol; reasoningEffort?: ReasoningEffort | null; reasoningDialect?: ReasoningDialect }
 export type ProbeWireObserver = { sent(meta: UpstreamRequestMeta, encodedChat: string): void; finished(meta: UpstreamRequestMeta, terminal: UpstreamTerminal): void }
 export type AdapterOptions = {
   /** 只有可信实验runner注入；普通产品请求没有实验额度控制。 */
@@ -28,7 +28,7 @@ export type AdapterOptions = {
   textOnly?: true | { expectedUserText: string }
   /** 每个请求动态解析上游；提供后覆盖下面的静态字段，保存设置后无需重启。 */
   resolve?: (ctx?: ResolveContext) => Upstream
-  upstreamBaseURL?: string; apiKey?: () => string | undefined; port?: number; model?: string; fetchImpl?: typeof fetch; requireToken?: string; imageInput?: boolean }
+  upstreamBaseURL?: string; apiKey?: () => string | undefined; port?: number; model?: string; fetchImpl?: typeof fetch; requireToken?: string; imageInput?: boolean; contextWindow?: number | null }
 
 const err = (status: number, message: string, type = "adapter_error") =>
   Response.json({ error: { message, type, code: type } }, { status })
@@ -45,7 +45,7 @@ const EXPLICIT_CAP_ZH_RE = /(?:≤|不能超过|不得超过|不可超过|不超
 const BRACKET_RANGE_RE = /(?:\[|\(|【|（)\s*\d+\s*(?:,|，|-|~|～|\.\.|到|至)\s*(\d{1,7})\s*(?:\]|\)|】|）)/g
 const KEYWORD_RANGE_RE = /(?:\bfrom\b|\bbetween\b|范围(?:为|是|[:：])?|区间(?:为|是|[:：])?|在)\s*(?:\[|\(|【|（)?\s*\d+\s*(?:,|，|-|~|～|\.\.|and|to|到|至)\s*(\d{1,7})(?!\d)/gi
 const TILDE_RANGE_RE = /(?<!\d)\d{1,6}\s*[~～]\s*(\d{1,7})(?!\d)/g
-const CONTEXT_OVERFLOW_RE = /context(?:_|\s+)?length|上下文/i
+const CONTEXT_OVERFLOW_RE = /context(?:_|\s+)?(?:length|limit|window)|maximum\s+context|input\s+(?:is\s+)?too\s+long|prompt\s+is\s+too\s+long|上下文/i
 
 export function extractFallbackMaxTokens(errorText: string, sentCap: number): number | null {
   if (!Number.isSafeInteger(sentCap) || sentCap <= 1) return null
@@ -119,7 +119,7 @@ export function startAdapter(o: AdapterOptions) {
       // 适配器只监听回环，但本机其他进程也能访问，因此要求 Gateway 下发的令牌。
       if (o.requireToken && req.headers.get("authorization") !== `Bearer ${o.requireToken}`) return err(401, "适配器令牌无效", "invalid_token")
       const identity = parseRequestIdentity(req.headers)
-      const up: Upstream = o.resolve?.(identity) ?? { baseURL: o.upstreamBaseURL ?? "", apiKey: o.apiKey?.(), model: o.model, imageInput: o.imageInput }
+      const up: Upstream = o.resolve?.(identity) ?? { baseURL: o.upstreamBaseURL ?? "", apiKey: o.apiKey?.(), model: o.model, imageInput: o.imageInput, contextWindow: o.contextWindow }
       const key = up.apiKey
       if (!key) return err(401, "未配置模型密钥", "missing_api_key")
       let body: any
@@ -133,12 +133,13 @@ export function startAdapter(o: AdapterOptions) {
       const signatureScope = isAnthropic
         ? createHash("sha256").update(JSON.stringify([normalizedScopeBase, resolvedModel])).digest("hex").slice(0, 16)
         : undefined
-      const anthropicOpts = { model: up.model, imageInput: up.imageInput, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect, maxOutputTokens: o.accounting ? undefined : up.maxOutputTokens, defaultMaxTokens: o.accounting?.maxOutputTokens, signatureScope }
+      const effectiveContextWindow = o.accounting ? undefined : up.contextWindow
+      const anthropicOpts = { model: up.model, imageInput: up.imageInput, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect, maxOutputTokens: o.accounting ? undefined : up.maxOutputTokens, defaultMaxTokens: o.accounting?.maxOutputTokens, contextWindow: effectiveContextWindow, signatureScope }
       let translated
       try {
         translated = isAnthropic
           ? toAnthropicRequest(body, { ...anthropicOpts, disableCacheControl })
-          : toChatRequest(body, { model: up.model, imageInput: up.imageInput, maxTokensField: up.maxTokensField, maxOutputTokens: o.accounting ? undefined : up.maxOutputTokens, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect })
+          : toChatRequest(body, { model: up.model, imageInput: up.imageInput, maxTokensField: up.maxTokensField, maxOutputTokens: o.accounting ? undefined : up.maxOutputTokens, contextWindow: effectiveContextWindow, extraBody: up.extraBody, reasoningEffort: up.reasoningEffort, reasoningDialect: up.reasoningDialect })
       } catch (e) {
         if (e instanceof AdapterRequestError) return err(400, e.message, "invalid_request")
         throw e

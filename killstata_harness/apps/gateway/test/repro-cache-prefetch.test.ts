@@ -1,10 +1,13 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
+import { randomUUID } from "node:crypto"
 import { existsSync, lstatSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import type { ReadonlyWorkerRequest, ReadonlyWorkerResponse } from "../src/readonly-python-pool"
 import { computeReproCacheKey, ReproCache, type ReproCacheKeyInput } from "../src/repro-cache"
 import { SpeculativePrefetcher } from "../src/speculative-prefetch"
+import { TurnInProgressError, WorkspaceWorker } from "../src/worker"
+import { createWorkspace } from "../src/workspaces"
 
 function makeTempDir(prefix: string): string {
   return mkdtempSync(path.join(tmpdir(), prefix))
@@ -225,6 +228,47 @@ describe("SpeculativePrefetcher", () => {
       expect(n).toBe(2)
     } finally {
       rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test("WorkspaceWorker.archiveThread cancels pending speculative prefetch immediately and skips cancel on TurnInProgressError", async () => {
+    const prevDataDir = process.env.KILLSTATA_DATA_DIR
+    const dataDir = makeTempDir("ks-archive-prefetch-")
+    const cancelSpy = spyOn(SpeculativePrefetcher.prototype, "cancel")
+    try {
+      process.env.KILLSTATA_DATA_DIR = dataDir
+      const ws = createWorkspace("archive prefetch cancel")
+      const worker = new WorkspaceWorker(ws.id, { url: "http://127.0.0.1:1/v1", token: "synthetic", modelId: "synthetic" })
+      const threadId = randomUUID()
+      const events: string[] = []
+      ;(worker as any).rpc = {
+        async request(method: string, params: any) {
+          events.push(`${method}:${params.threadId}`)
+          // 归档 RPC 发出前就应已取消后台预热
+          expect(cancelSpy).toHaveBeenCalledWith(ws.id)
+          return {}
+        },
+      }
+      ;(worker as any).loaded.add(threadId)
+
+      // 1) 运行中的线程拒绝归档（409 TurnInProgressError），不触发预热取消
+      ;(worker as any).active.set(threadId, "turn-1")
+      await expect(worker.archiveThread(threadId)).rejects.toBeInstanceOf(TurnInProgressError)
+      expect(cancelSpy).not.toHaveBeenCalled()
+      expect(events).toEqual([])
+      ;(worker as any).active.delete(threadId)
+
+      // 2) 空闲线程归档立即取消该工作区预热并卸载线程
+      await worker.archiveThread(threadId)
+      expect(cancelSpy).toHaveBeenCalledTimes(1)
+      expect(cancelSpy).toHaveBeenCalledWith(ws.id)
+      expect(events).toEqual([`thread/archive:${threadId}`])
+      expect((worker as any).loaded.has(threadId)).toBe(false)
+    } finally {
+      cancelSpy.mockRestore()
+      if (prevDataDir === undefined) delete process.env.KILLSTATA_DATA_DIR
+      else process.env.KILLSTATA_DATA_DIR = prevDataDir
+      rmSync(dataDir, { recursive: true, force: true })
     }
   })
 })

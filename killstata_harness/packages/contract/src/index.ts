@@ -838,6 +838,14 @@ export type TurnMentionRef = {
 export type ThreadCompactResponse = { ok: true; threadId: string }
 /** 轻量辅助模型配置：空/null 表示跟随主模型，"auto" 表示自动匹配同厂商内置快模，其余为显式模型 ID。 */
 export type FastModelSetting = string | null
+/** 可选跨厂商共享辅助模型槽位（null 表示沿用主模型），用于匿名盲审等轻量非核心任务。 */
+export type AuxiliaryModelSetting = {
+  providerId: string
+  model: string
+}
+export type AuxiliaryModelPatch = {
+  auxiliaryModel?: AuxiliaryModelSetting | null
+}
 export type WorkspaceThreadsSummaryItem = {
   workspaceId: string
   threads: ThreadSummary[]

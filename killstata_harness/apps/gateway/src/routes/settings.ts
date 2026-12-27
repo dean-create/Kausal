@@ -194,9 +194,9 @@ export async function handleSettingsRoutes(req: Request, url: URL, ctx: RouteCon
     if (hasApprovalPolicy && !isDefaultApprovalPolicy(b.defaultApprovalPolicy)) {
       return fail(400, "defaultApprovalPolicy 只能是 ask、auto 或 workspace_auto")
     }
-    const hasModelPatch = ["provider", "model", "modelName", "fastModel", "region", "baseURL", "protocol", "reasoningEffort", "contextWindowLimit", "maxOutputTokens", "modelInfo", "imageInputEnabled"].some((k) => Object.hasOwn(b, k))
+    const hasModelPatch = ["provider", "model", "modelName", "fastModel", "auxiliaryModel", "region", "baseURL", "protocol", "reasoningEffort", "contextWindowLimit", "maxOutputTokens", "modelInfo", "imageInputEnabled"].some((k) => Object.hasOwn(b, k))
     if (hasModelPatch) {
-      try { saveSettings({ provider: b.provider, model: b.model, modelName: b.modelName, fastModel: b.fastModel, region: b.region, baseURL: b.baseURL, protocol: b.protocol, reasoningEffort: b.reasoningEffort, contextWindowLimit: b.contextWindowLimit, maxOutputTokens: b.maxOutputTokens, modelInfo: b.modelInfo, imageInputEnabled: b.imageInputEnabled }) }
+      try { saveSettings({ provider: b.provider, model: b.model, modelName: b.modelName, fastModel: b.fastModel, auxiliaryModel: b.auxiliaryModel, region: b.region, baseURL: b.baseURL, protocol: b.protocol, reasoningEffort: b.reasoningEffort, contextWindowLimit: b.contextWindowLimit, maxOutputTokens: b.maxOutputTokens, modelInfo: b.modelInfo, imageInputEnabled: b.imageInputEnabled }) }
       catch (e) { if ((e as NodeJS.ErrnoException).code === "ERR_INVALID_URL") return fail(400, "地址必须是有效的 http(s) URL"); if ((e as NodeJS.ErrnoException).code) throw e; return fail(400, (e as Error).message) }
       for (const w of workers.values()) w.markConfigChanged()
     }

@@ -756,6 +756,7 @@ function renderConfigWithProduct(w: WorkspacePaths, adapterURL: string, options:
 model_provider = "adapter"
 model_catalog_json = ${q(path.join(w.codexHome, "model-catalog.json"))}
 ${!probe && autoCompact ? `model_auto_compact_token_limit = ${Number(autoCompact)}\n` : ""}approval_policy = "on-request"
+approvals_reviewer = "user"
 compact_prompt = ${q(probe ? PROBE_INSTRUCTIONS : product?.compactPrompt ?? readFileSync(paths.compactPrompt, "utf8"))}
 tool_output_token_limit = ${TOOL_OUTPUT_TOKEN_LIMIT}
 web_search = "disabled"
@@ -775,6 +776,7 @@ enabled = false
 memories = false
 apps = false
 goals = false
+guardian_approval = false
 # Codex 默认在启动时联网同步插件市场（git clone github.com/openai/plugins 等）：本产品不用插件，关闭。
 plugins = false
 default_mode_request_user_input = true

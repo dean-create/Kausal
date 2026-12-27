@@ -1,5 +1,5 @@
 {
- "codexRuntime": "codex-cli 0.179.0",
+ "codexRuntime": "codex-cli 0.180.0",
  "notifications": [
   "account/gatewayOAuth/changed",
   "account/login/completed",

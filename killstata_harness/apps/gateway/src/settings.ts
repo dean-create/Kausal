@@ -6,7 +6,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { configuredDataDir, dataDir, gatewayDataRoot } from "./env"
 import { isSecureFileStat, SAFE_READ_OPEN_FLAGS } from "./lib/file-safety"
 import { providerBaseURL, providerById, providerDefaultProtocol, providerProtocols, providers, type Provider } from "./providers"
-import type { ContextWindowPreset, FastModelSetting, ModelDeclaration, ModelProtocol, ReasoningDialect, ReasoningEffort } from "../../../packages/contract/src"
+import type { AuxiliaryModelSetting, ContextWindowPreset, FastModelSetting, ModelDeclaration, ModelProtocol, ReasoningDialect, ReasoningEffort } from "../../../packages/contract/src"
 
 export type ModelInfo = ModelDeclaration
 export type Settings = {
@@ -14,6 +14,7 @@ export type Settings = {
   model: string
   modelName?: string
   fastModel?: FastModelSetting
+  auxiliaryModel?: AuxiliaryModelSetting | null
   region: string
   baseURL?: string
   protocol?: ModelProtocol
@@ -263,20 +264,17 @@ export function deleteCustomProvider(id: string): void {
   removeStoredApiKey(id)
   const rawSettings = hasSettingsFile() ? readJson<unknown>("settings.json", {}) : {}
   const wasActive = object(rawSettings) && rawSettings.provider === id
+  const wasAux = object(rawSettings) && object(rawSettings.auxiliaryModel) && rawSettings.auxiliaryModel.providerId === id
   writeJson("custom-providers.json", existing.filter((c) => c.id !== id), 0o600)
   if (wasActive) {
     const fallback = providerById("deepseek")!
     saveSettings({
-      provider: fallback.id,
-      model: fallback.defaultModel,
-      modelName: "",
-      region: fallback.regions[0]!.id,
-      baseURL: "",
-      protocol: providerDefaultProtocol(fallback),
-      reasoningEffort: null,
-      modelInfo: unknownInfo(),
-      imageInputEnabled: true,
+      provider: fallback.id, model: fallback.defaultModel, modelName: "", region: fallback.regions[0]!.id,
+      baseURL: "", protocol: providerDefaultProtocol(fallback), reasoningEffort: null, modelInfo: unknownInfo(),
+      imageInputEnabled: true, ...(wasAux ? { auxiliaryModel: null } : {}),
     })
+  } else if (wasAux) {
+    saveSettings({ auxiliaryModel: null })
   }
 }
 
@@ -325,31 +323,16 @@ function declaration(value: unknown, strict: boolean): ModelInfo {
   return out
 }
 const AUTO_FAST_MODELS: Record<string, string> = {
-  deepseek: "deepseek-chat",
-  anthropic: "claude-haiku-4-5",
-  openai: "gpt-4o-mini",
-  google: "gemini-2.5-flash",
-  gemini: "gemini-2.5-flash",
-  qwen: "qwen-turbo",
-  dashscope: "qwen-turbo",
-  zhipu: "glm-4-flash",
-  glm: "glm-4-flash",
-  moonshot: "moonshot-v1-8k",
-  kimi: "moonshot-v1-8k",
-  minimax: "MiniMax-M3.1-Flash",
+  deepseek: "deepseek-chat", anthropic: "claude-haiku-4-5", openai: "gpt-4o-mini", google: "gemini-2.5-flash",
+  gemini: "gemini-2.5-flash", qwen: "qwen-turbo", dashscope: "qwen-turbo", zhipu: "glm-4-flash",
+  glm: "glm-4-flash", moonshot: "moonshot-v1-8k", kimi: "moonshot-v1-8k", minimax: "MiniMax-M3.1-Flash",
 }
 
 /** 解析辅助模型（null 表示跟随主模型）："auto" 匹配同厂商内置快模，显式 ID 校验后原样返回。 */
 export function resolveFastModel(providerId: string, _mainModel: string, fastModel?: FastModelSetting): string | null {
   if (fastModel === undefined || fastModel === null || fastModel === "") return null
-  if (fastModel === "auto") {
-    return Object.hasOwn(AUTO_FAST_MODELS, providerId) ? AUTO_FAST_MODELS[providerId]! : null
-  }
-  try {
-    return modelName(fastModel)
-  } catch {
-    return null
-  }
+  if (fastModel === "auto") return Object.hasOwn(AUTO_FAST_MODELS, providerId) ? AUTO_FAST_MODELS[providerId]! : null
+  try { return modelName(fastModel) } catch { return null }
 }
 
 function parseFastModelSetting(value: unknown, strict: boolean): FastModelSetting | undefined {
@@ -357,15 +340,32 @@ function parseFastModelSetting(value: unknown, strict: boolean): FastModelSettin
   if (value === null || value === "") return null
   if (value === "auto") return "auto"
   if (typeof value === "string") {
-    try {
-      return modelName(value)
-    } catch {
-      if (strict) throw new Error("辅助模型名称不能为空、包含首尾空白或非法字符")
-      return undefined
-    }
+    try { return modelName(value) } catch { if (strict) throw new Error("辅助模型名称不能为空、包含首尾空白或非法字符"); return undefined }
   }
   if (strict) throw new Error("辅助模型配置必须是模型 ID、\"auto\" 或 null")
   return undefined
+}
+
+function parseAuxiliaryModel(value: unknown, strict: boolean): AuxiliaryModelSetting | null | undefined {
+  if (value === undefined) return undefined
+  if (value === null) return null
+  if (!object(value)) { if (strict) throw new Error("辅助模型配置必须是 { providerId, model } 对象或 null"); return undefined }
+  if (strict && Object.keys(value).some((k) => k !== "providerId" && k !== "model")) throw new Error("辅助模型配置包含未知字段")
+  const rawPid = value.providerId
+  if (typeof rawPid !== "string" || !rawPid || rawPid.trim() !== rawPid || hasControlChar(rawPid) || hasLoneSurrogate(rawPid)) {
+    if (strict) throw new Error("辅助模型厂商标识无效")
+    return undefined
+  }
+  const prov = resolveProviderById(rawPid)
+  if (!prov) { if (strict) throw new Error("未知辅助模型厂商"); return undefined }
+  try {
+    const m = modelName(value.model)
+    if (m.length > 200) throw new Error("too long")
+    return { providerId: prov.id, model: m }
+  } catch {
+    if (strict) throw new Error("辅助模型名称不能为空、包含首尾空白或非法字符")
+    return undefined
+  }
 }
 
 function storedSettings(): StoredSettings {
@@ -375,6 +375,7 @@ function storedSettings(): StoredSettings {
   try { model = modelName(s.model === undefined ? p.defaultModel : s.model) } catch { model = p.defaultModel }
   const displayName = optionalModelName(s.modelName, false)
   const fastModel = parseFastModelSetting(s.fastModel, false)
+  const auxiliaryModel = parseAuxiliaryModel(s.auxiliaryModel, false)
   const region = typeof s.region === "string" && p.regions.some((r) => r.id === s.region) ? s.region : p.regions[0]!.id
   let baseURL: string | undefined
   try { baseURL = cleanHttpUrl(s.baseURL, true) } catch { baseURL = undefined }
@@ -384,16 +385,10 @@ function storedSettings(): StoredSettings {
   const maxOutputTokens = isValidMaxOutputTokens(s.maxOutputTokens) ? s.maxOutputTokens : undefined
   const declarationBinding = !Object.hasOwn(s, "declarationBinding") ? undefined : typeof s.declarationBinding === "string" && /^[a-f0-9]{64}$/.test(s.declarationBinding) ? s.declarationBinding : null
   return {
-    provider,
-    model,
-    ...(displayName ? { modelName: displayName } : {}),
-    ...(fastModel ? { fastModel } : {}),
-    region,
-    baseURL,
-    ...(protocol ? { protocol } : {}),
-    ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
-    ...(contextWindowLimit !== undefined ? { contextWindowLimit } : {}),
-    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+    provider, model, region, baseURL,
+    ...(displayName ? { modelName: displayName } : {}), ...(fastModel ? { fastModel } : {}), ...(auxiliaryModel ? { auxiliaryModel } : {}),
+    ...(protocol ? { protocol } : {}), ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
+    ...(contextWindowLimit !== undefined ? { contextWindowLimit } : {}), ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
     modelInfo: declaration(s.modelInfo, false),
     imageInputEnabled: typeof s.imageInputEnabled === "boolean" ? s.imageInputEnabled : true,
     declarationBinding,
@@ -509,20 +504,15 @@ function computePatchedSettings(patch: Partial<Settings>, baseStored?: StoredSet
     if (!isValidMaxOutputTokens(patch.maxOutputTokens)) throw new Error(`最大输出 Token 上限必须是 1–${MAX_OUTPUT_TOKENS} 的整数或 null`)
     maxOutputTokens = patch.maxOutputTokens
   }
+  const auxiliaryModel = patch.auxiliaryModel === undefined
+    ? (cur.auxiliaryModel ?? undefined)
+    : (parseAuxiliaryModel(patch.auxiliaryModel, true) ?? undefined)
   return {
-    provider,
-    model,
-    ...(displayName ? { modelName: displayName } : {}),
-    ...(fastModel ? { fastModel } : {}),
-    region,
-    baseURL,
-    ...(protocol ? { protocol } : {}),
-    ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
-    ...(contextWindowLimit !== undefined ? { contextWindowLimit } : {}),
-    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
-    modelInfo,
-    imageInputEnabled,
-    declarationBinding,
+    provider, model, region, baseURL,
+    ...(displayName ? { modelName: displayName } : {}), ...(fastModel ? { fastModel } : {}), ...(auxiliaryModel ? { auxiliaryModel } : {}),
+    ...(protocol ? { protocol } : {}), ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
+    ...(contextWindowLimit !== undefined ? { contextWindowLimit } : {}), ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+    modelInfo, imageInputEnabled, declarationBinding,
   }
 }
 export function saveSettings(patch: Partial<Settings>): Settings {
@@ -898,6 +888,30 @@ export function resolveUpstream() {
     contextWindow: u.contextWindow, images: u.images }
 }
 
+export type AuxiliaryTarget = {
+  source: "auxiliary" | "primary"; provider: Provider; providerId: string; model: string
+  protocol: ModelProtocol; region: string; baseURL: string; configured: boolean
+}
+
+/** 解析共享辅助模型目标（绝不返回密钥）：若已配置 auxiliaryModel 且厂商可用，则返回该目标，否则回退至主模型。 */
+export function resolveAuxiliaryTarget(settingsOverride?: Settings): AuxiliaryTarget {
+  const u = settingsOverride ? resolveUpstreamFromSettings(settingsOverride) : resolveUpstreamConfig()
+  const primaryProto = u.settings.protocol ?? providerDefaultProtocol(u.provider)
+  const aux = parseAuxiliaryModel(u.settings.auxiliaryModel, false)
+  if (aux) {
+    const auxProv = resolveProviderById(aux.providerId)
+    if (auxProv && (!!apiKeyFor(auxProv).key || auxProv.requiresApiKey === false)) {
+      const samePrimary = auxProv.id === u.provider.id
+      const protocol = samePrimary ? primaryProto : providerDefaultProtocol(auxProv)
+      const region = samePrimary ? u.settings.region : auxProv.regions[0]!.id
+      const baseURL = samePrimary ? u.baseURL : providerBaseURL(auxProv, protocol, region)
+      return { source: "auxiliary", provider: auxProv, providerId: auxProv.id, model: aux.model, protocol, region, baseURL, configured: true }
+    }
+  }
+  const configured = !!apiKeyFor(u.provider).key || u.provider.requiresApiKey === false
+  return { source: "primary", provider: u.provider, providerId: u.provider.id, model: u.settings.model, protocol: primaryProto, region: u.settings.region, baseURL: u.baseURL, configured }
+}
+
 export type ThreadStoredSettings = StoredSettings
 
 /** 校验并解析单线程模型切换补丁，绝不写入或覆写全局 settings.json；支持基于该线程已有覆写叠加局部补丁。 */
@@ -958,6 +972,7 @@ export function publicSettings() {
     ...s,
     fastModel: s.fastModel ?? null,
     resolvedFastModel: resolveFastModel(s.provider, s.model, s.fastModel),
+    auxiliaryModel: s.auxiliaryModel ?? null,
     ...(!credState.ok ? { credentialsError: credState.error.message } : {}),
     providers: listAllProviders().map((p) => {
       const fileKey = credState.ok && Object.hasOwn(credState.creds, p.id) ? credState.creds[p.id] : undefined
@@ -965,24 +980,14 @@ export function publicSettings() {
       const key = (fileKey || undefined) ?? env?.key
       const source: "env" | "file" | null = fileKey ? "file" : env ? "env" : null
       return {
-        id: p.id,
-        name: p.name,
-        category: p.category,
-        status: p.status,
-        builtin: p.builtin !== false,
-        requiresApiKey: p.requiresApiKey !== false,
-        ...(p.apiKeyURL ? { apiKeyURL: p.apiKeyURL } : {}),
-        ...(p.aliases?.length ? { aliases: p.aliases } : {}),
-        notes: p.notes,
-        regions: p.regions,
-        defaultModel: p.defaultModel,
-        protocols: providerProtocols(p),
-        defaultProtocol: providerDefaultProtocol(p),
+        id: p.id, name: p.name, category: p.category, status: p.status,
+        builtin: p.builtin !== false, requiresApiKey: p.requiresApiKey !== false,
+        ...(p.apiKeyURL ? { apiKeyURL: p.apiKeyURL } : {}), ...(p.aliases?.length ? { aliases: p.aliases } : {}),
+        notes: p.notes, regions: p.regions, defaultModel: p.defaultModel,
+        protocols: providerProtocols(p), defaultProtocol: providerDefaultProtocol(p),
         ...(p.protocolBaseURLs ? { protocolBaseURLs: p.protocolBaseURLs } : {}),
         ...(p.reasoningDialect ? { reasoningDialect: p.reasoningDialect } : {}),
-        configured: !!key || (p.requiresApiKey === false && s.provider === p.id),
-        source,
-        writable: true,
+        configured: !!key || (p.requiresApiKey === false && s.provider === p.id), source, writable: true,
       }
     }),
   }

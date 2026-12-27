@@ -34,7 +34,7 @@ def _assert_rel(actual: float, expected: float, rel_tol: float, label: str) -> N
 def test_statspai_pinned_version() -> None:
     import statspai as sp
 
-    assert sp.__version__ == "1.56.1"
+    assert sp.__version__ == "1.62.0"
 
 
 def test_admission_sdid_matches_r_golden() -> None:

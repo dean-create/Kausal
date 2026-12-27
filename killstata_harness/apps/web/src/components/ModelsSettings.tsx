@@ -1,6 +1,6 @@
 import { Check, ChevronRight, CircleAlert, Plus, Search, Trash2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import type { ProviderCategory, ReasoningEffort } from "../../../../packages/contract/src"
+import type { AuxiliaryModelPatch, AuxiliaryModelSetting, ProviderCategory, ReasoningEffort } from "../../../../packages/contract/src"
 import { api, type ProviderView, type SettingsView, type TestResult } from "../api"
 import {
   ALL_EFFORTS,
@@ -51,6 +51,7 @@ export {
   resolveDefaultContextForModel,
 }
 
+type SettingsViewWithAux = SettingsView & AuxiliaryModelPatch
 type CatalogEntry = { loading: boolean; res?: TestResult }
 type ModelRowItem = {
   id: string
@@ -61,6 +62,24 @@ type ModelRowItem = {
   supportedEfforts?: ReasoningEffort[] | null
   defaultEffort?: ReasoningEffort | null
   manual?: boolean
+}
+
+const AUX_VALUE_PREFIX = "aux:"
+export function encodeAuxiliaryOptionValue(providerId: string, model: string): string {
+  return `${AUX_VALUE_PREFIX}${encodeURIComponent(providerId)}:${encodeURIComponent(model)}`
+}
+export function decodeAuxiliaryOptionValue(raw: string): AuxiliaryModelSetting | null {
+  if (!raw.startsWith(AUX_VALUE_PREFIX)) return null
+  const rest = raw.slice(AUX_VALUE_PREFIX.length)
+  const sep = rest.indexOf(":")
+  if (sep <= 0 || sep >= rest.length - 1) return null
+  try {
+    const providerId = decodeURIComponent(rest.slice(0, sep))
+    const model = decodeURIComponent(rest.slice(sep + 1))
+    return providerId && model ? { providerId, model } : null
+  } catch {
+    return null
+  }
 }
 
 export function ModelsTab({ view, notice, onUpdate }: {
@@ -291,11 +310,24 @@ export function ModelsTab({ view, notice, onUpdate }: {
     }
   }
 
-  const applyFastModel = async (val: string) => {
+  const applyAuxiliaryModel = async (val: string) => {
     if (busy) return
     setBusy(true); setLocalMsg(undefined)
     try {
-      const next = await api.saveSettings({ fastModel: val === "" ? null : val })
+      let patch: { fastModel: string | null; auxiliaryModel: AuxiliaryModelSetting | null }
+      if (val === "") {
+        patch = { fastModel: null, auxiliaryModel: null }
+      } else if (val === "auto") {
+        patch = { fastModel: "auto", auxiliaryModel: null }
+      } else {
+        const decoded = decodeAuxiliaryOptionValue(val)
+        if (!decoded) return
+        patch = {
+          auxiliaryModel: decoded,
+          fastModel: decoded.providerId === view.provider ? decoded.model : null,
+        }
+      }
+      const next = await api.saveSettings(patch)
       await refreshHealth()
       onUpdate(next, { ok: true, text: "已更新辅助模型" })
     } catch (e) {
@@ -322,11 +354,36 @@ export function ModelsTab({ view, notice, onUpdate }: {
     return { p, entry, items: listed }
   })
 
-  const currentProviderModels = groups.find((g) => g.p.id === view.provider)?.items ?? []
-  const fastModelValue = view.fastModel === "auto" ? "auto" : (view.fastModel ?? "")
-  const fastModelOptions = fastModelValue && fastModelValue !== "auto" && !currentProviderModels.some((m) => m.id === fastModelValue)
-    ? [{ id: fastModelValue, name: fastModelValue }, ...currentProviderModels]
-    : currentProviderModels
+  const auxSetting = (view as SettingsViewWithAux).auxiliaryModel ?? null
+  const auxSelectValue = auxSetting?.providerId && auxSetting?.model
+    ? encodeAuxiliaryOptionValue(auxSetting.providerId, auxSetting.model)
+    : view.fastModel === "auto"
+      ? "auto"
+      : view.fastModel
+        ? encodeAuxiliaryOptionValue(view.provider, view.fastModel)
+        : ""
+  const auxGroups = groups.map(({ p, items }) => {
+    const seen = new Set<string>()
+    const models: Array<{ id: string; name: string }> = []
+    const pushModel = (id: string, name: string) => {
+      if (!id || seen.has(id)) return
+      seen.add(id)
+      models.push({ id, name })
+    }
+    for (const m of items) pushModel(m.id, m.name)
+    if (auxSetting?.providerId === p.id) pushModel(auxSetting.model, auxSetting.model)
+    if (!auxSetting && p.id === view.provider && view.fastModel && view.fastModel !== "auto") {
+      pushModel(view.fastModel, view.fastModel)
+    }
+    if (models.length === 0 && p.defaultModel) pushModel(p.defaultModel, p.defaultModel)
+    return { p, models }
+  }).filter((g) => g.models.length > 0)
+  const missingAuxOption = auxSetting?.providerId && auxSetting?.model && !connected.some((p) => p.id === auxSetting.providerId)
+    ? {
+        value: encodeAuxiliaryOptionValue(auxSetting.providerId, auxSetting.model),
+        label: `${view.providers.find((p) => p.id === auxSetting.providerId)?.name ?? auxSetting.providerId} · ${auxSetting.model} (${tr(lang, "未配置", "Not configured")})`,
+      }
+    : null
 
   const feedback = localMsg ?? notice
 
@@ -639,20 +696,29 @@ export function ModelsTab({ view, notice, onUpdate }: {
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-card px-3.5 py-2.5">
             <label htmlFor="fast-model-select" className="text-[13.5px] font-medium text-ink">
-              {tr(lang, "辅助模型", "Fast model")}
+              {tr(lang, "辅助模型", "Auxiliary model")}
             </label>
             <select
               id="fast-model-select"
-              aria-label={tr(lang, "辅助模型", "Fast model")}
+              aria-label={tr(lang, "辅助模型", "Auxiliary model")}
               disabled={busy}
-              value={fastModelValue}
-              onChange={(e) => void applyFastModel(e.target.value)}
+              value={auxSelectValue}
+              onChange={(e) => void applyAuxiliaryModel(e.target.value)}
               className="max-w-full rounded-lg border border-line bg-bg px-2.5 py-1 text-xs text-ink outline-none focus:border-accent disabled:opacity-50"
             >
-              <option value="auto">{tr(lang, "自动（推荐）", "Auto (recommended)")}</option>
               <option value="">{tr(lang, "跟随主模型", "Follow main model")}</option>
-              {fastModelOptions.map((m) => (
-                <option key={m.id} value={m.id}>{m.name !== m.id ? `${m.name} (${m.id})` : m.id}</option>
+              <option value="auto">{tr(lang, "自动（推荐）", "Auto (recommended)")}</option>
+              {missingAuxOption ? (
+                <option value={missingAuxOption.value}>{missingAuxOption.label}</option>
+              ) : null}
+              {auxGroups.map(({ p, models }) => (
+                <optgroup key={p.id} label={p.name}>
+                  {models.map((m) => (
+                    <option key={`${p.id}:${m.id}`} value={encodeAuxiliaryOptionValue(p.id, m.id)}>
+                      {m.name !== m.id ? `${m.name} (${m.id})` : m.id}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>

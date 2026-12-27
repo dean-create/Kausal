@@ -19,7 +19,7 @@ import { exportDiagnostics, readDiagnostics } from "./diagnostics"
 import { handleDiagnosticsHTTP } from "./diagnostics-http"
 import { DictionaryService } from "./dictionary-service"
 import { inGatewayDataDir, resolveDataDir } from "./env"
-import type { GatewayExperiment } from "./gateway-experiment"
+import { EXPERIMENT_PROVIDER_IDS, type GatewayExperiment } from "./gateway-experiment"
 import { currentMainSpec } from "./ledger"
 import { runManagedExecution } from "./managed-run"
 import { resolveManagedExecutionSource } from "./managed-source"
@@ -65,7 +65,7 @@ export function startGateway(opts: GatewayOptions = {}) {
 function serveGateway(opts: GatewayOptions, dataRoot: string) {
   try { migrateAllLegacyConventions() } catch {}
   const experiment = opts.experiment
-  if (experiment && experiment.providerId !== undefined && !["deepseek", "zhipu", "qwen", "moonshot", "minimax"].includes(experiment.providerId)) {
+  if (experiment && experiment.providerId !== undefined && !(EXPERIMENT_PROVIDER_IDS as readonly string[]).includes(experiment.providerId)) {
     throw new Error("可信实验厂商无效")
   }
   if (experiment && (!experiment.upstream.model || !experiment.upstream.apiKey || !path.isAbsolute(experiment.controlDir))) {
@@ -130,6 +130,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
     return {
       upstream: {
         baseURL: u.baseURL, apiKey, model: u.settings.model, imageInput: u.images,
+        ...(u.contextWindow ? { contextWindow: u.contextWindow } : {}),
         maxTokensField: u.provider.maxTokensField,
         ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
         extraBody: providerExtraBody(u.provider, proto), ...upstreamRuntimeFields(u),

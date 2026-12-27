@@ -82,9 +82,9 @@ export const notifications: Record<string, Entry> = {
   "model/verification": ign("OpenAI 的模型校验功能，国产模型不适用"),
   "model/safetyBuffering/updated": ign("OpenAI 的安全缓冲功能，国产模型不适用"),
   "turn/moderationMetadata": ign("OpenAI 的内容审核元数据，不适用"),
-  "item/autoApprovalReview/started": ign("自动审批审查没有启用，所有审批交给用户（approval_policy=on-request）", "config", 'approval_policy = "on-request"'),
-  "item/autoApprovalReview/completed": ign("自动审批审查没有启用，所有审批交给用户（approval_policy=on-request）", "config", 'approval_policy = "on-request"'),
-  "autoApprovalReview/strictReviewRequired": ign("自动审批审查没有启用，所有审批交给用户（approval_policy=on-request）", "config", 'approval_policy = "on-request"'),
+  "item/autoApprovalReview/started": ign("自动审批审查已显式关闭（approvals_reviewer=user、guardian_approval=false），所有审批交给用户", "config", 'approvals_reviewer = "user"'),
+  "item/autoApprovalReview/completed": ign("自动审批审查已显式关闭（approvals_reviewer=user、guardian_approval=false），所有审批交给用户", "config", 'approvals_reviewer = "user"'),
+  "autoApprovalReview/strictReviewRequired": ign("自动审批审查已显式关闭（approvals_reviewer=user、guardian_approval=false），所有审批交给用户", "config", "guardian_approval = false"),
   "windows/worldWritableWarning": ign("Windows 沙箱工作目录权限提示，当前工作区由 Gateway 按项目隔离管理"),
   "windowsSandbox/setupCompleted": ign("只在 Windows 沙箱出现"),
   // 线程生命周期：我们发起的操作，结果在接口返回里

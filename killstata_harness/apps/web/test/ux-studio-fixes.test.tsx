@@ -27,7 +27,7 @@ import { Thread } from "../src/components/Thread"
 import { studioApi } from "../src/lib/studio-api"
 import { getPrefs, setPrefs } from "../src/prefs"
 import * as storeMod from "../src/store"
-import Welcome from "../src/Welcome"
+import Welcome, { resolveInitialScreen } from "../src/Welcome"
 
 const savedApi = { ...api }
 const origFetch = globalThis.fetch
@@ -582,6 +582,21 @@ describe("4. SpecCurvePanel 三重数据流修复", () => {
 })
 
 describe("5. 首启 60 秒零密钥体验与 6/7/8/9 Studio 体验修复", () => {
+  test("桌面端与本机运行时打开直进完整工作台，公开站点保留演示与导览入口", () => {
+    // 桌面端（Tauri）与本机回环：即使全新首次启动（welcomed=false），也直接进主工作台，不弹“查看录制演示”拦截页
+    expect(resolveInitialScreen("", { localRuntime: true, desktop: true, welcomed: false })).toBe("app")
+    expect(resolveInitialScreen("", { localRuntime: false, desktop: true, welcomed: false })).toBe("app")
+    expect(resolveInitialScreen("", { localRuntime: true, desktop: false, welcomed: false })).toBe("app")
+    // 公开静态站点（如 GitHub Pages，无本机后端）：未带参数落到导览页，带 ?demo=1 / ?ks-demo=1 进公开演示页
+    expect(resolveInitialScreen("", { localRuntime: false, desktop: false, welcomed: false })).toBe("welcome")
+    expect(resolveInitialScreen("?demo=1", { localRuntime: false, desktop: false, welcomed: false })).toBe("demo")
+    expect(resolveInitialScreen("?ks-demo=1", { localRuntime: true, desktop: true, welcomed: true })).toBe("demo")
+    // 显式参数始终优先生效
+    expect(resolveInitialScreen("?ks-welcome=1", { localRuntime: true, desktop: true, welcomed: true })).toBe("welcome")
+    expect(resolveInitialScreen("?ks-gallery=1", { localRuntime: true, desktop: true, welcomed: true })).toBe("gallery")
+    expect(resolveInitialScreen("?ks-canvas=1", { localRuntime: true, desktop: true, welcomed: true })).toBe("canvas")
+  })
+
   test("Welcome 暴露免费试用入口；零密钥空首页仅渲染单点密钥提示，onRequireKey 温和引导不报红错", async () => {
     const welcomeHtml = renderToStaticMarkup(React.createElement(Welcome))
     expect(welcomeHtml).toContain("免费领额度试用")

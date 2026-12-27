@@ -8,6 +8,7 @@ import {
   createResearchPackagesHandler,
   PACKAGE_MIRRORS,
   packagesToolSpec,
+  readLockedCorePackages,
   readWorkspacePydepsManifest,
   ResearchPackagesError,
 } from "../src/research-packages"
@@ -241,7 +242,16 @@ test("research_packages 在两步安装中支持 TUNA->PyPI 回退、过滤基�
 
   const listedBefore = handler.list(id)
   expect(listedBefore.corePackages.numpy).toBeDefined()
+  expect(listedBefore.corePackages.pyreadstat).toBe("1.3.9")
+  expect(listedBefore.corePackages.rdrobust).toBe("2.1.4")
+  expect(listedBefore.corePackages.statspai).toBe("1.62.0")
   expect(listedBefore.installedPackages).toEqual({})
+
+  // 回退核心锁定清单必须与 engine/requirements.lock 保持一致
+  const fallbackCore = readLockedCorePackages(path.join(root, "nonexistent-engine-dir"))
+  expect(fallbackCore.pyreadstat).toBe("1.3.9")
+  expect(fallbackCore.rdrobust).toBe("2.1.4")
+  expect(fallbackCore.statspai).toBe("1.62.0")
 
   const res = await handler.install(id, ["custom_econ_pkg==2.1.0"])
   expect(res.ok).toBe(true)

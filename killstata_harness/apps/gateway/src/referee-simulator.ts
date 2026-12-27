@@ -9,7 +9,7 @@ import { diffWorkspaceDeliveries } from "./delivery-diff"
 import { atomicWriteFileSync } from "./lib/file-safety"
 import { providerBaseURL, providerDefaultProtocol, providerExtraBody, type Provider } from "./providers"
 import { redact } from "./redact"
-import { apiKeyFor, listAllProviders, resolveProviderById, resolveUpstreamConfig } from "./settings"
+import { apiKeyFor, listAllProviders, resolveAuxiliaryTarget, resolveProviderById, resolveUpstreamConfig } from "./settings"
 import type { WorkspacePaths } from "./workspaces"
 
 export type RefereeJournal = "economic_research" | "aer" | "qje"
@@ -67,19 +67,32 @@ function resolveActiveContext() {
   try { return resolveUpstreamConfig() } catch { return null }
 }
 
-/** 列出全部已配置盲审候选模型，优先将不同于当前活跃厂商的异构候选排在前面（绝不返回密钥）。 */
+/** 列出全部已配置盲审候选模型；若已设置可用的共享辅助模型则置顶，否则优先将不同于当前活跃厂商的异构候选排在前面（绝不返回密钥）。 */
 export function listRefereeCandidates(): RefereeCandidate[] {
   const active = resolveActiveContext()
   const activeId = active?.provider.id ?? null
+  let aux: ReturnType<typeof resolveAuxiliaryTarget> | null = null
+  try {
+    const resolved = resolveAuxiliaryTarget()
+    if (resolved.source === "auxiliary" && resolved.configured) aux = resolved
+  } catch {}
   const out: RefereeCandidate[] = []
   for (const p of listAllProviders()) {
     const isCurrent = p.id === activeId
-    if (!apiKeyFor(p).key && !(p.requiresApiKey === false && isCurrent)) continue
-    const protocol: ModelProtocol = isCurrent ? (active!.settings.protocol ?? providerDefaultProtocol(p)) : providerDefaultProtocol(p)
-    const model = isCurrent ? active!.settings.model : p.defaultModel
+    const isAux = aux?.providerId === p.id
+    if (!apiKeyFor(p).key && !(p.requiresApiKey === false && (isCurrent || isAux))) continue
+    const protocol: ModelProtocol = isAux
+      ? aux!.protocol
+      : isCurrent
+        ? (active!.settings.protocol ?? providerDefaultProtocol(p))
+        : providerDefaultProtocol(p)
+    const model = isAux ? aux!.model : isCurrent ? active!.settings.model : p.defaultModel
     out.push({ providerId: p.id, providerName: p.name, model, protocol, isCurrent, blindMode: isCurrent ? "same_model_isolated" : "heterogeneous" })
   }
-  return out.sort((a, b) => Number(a.isCurrent) - Number(b.isCurrent))
+  return out.sort((a, b) => {
+    const auxDelta = Number(aux?.providerId === b.providerId) - Number(aux?.providerId === a.providerId)
+    return auxDelta !== 0 ? auxDelta : Number(a.isCurrent) - Number(b.isCurrent)
+  })
 }
 
 function selectTargetProvider(input: SimulateRefereeInput): {

@@ -82,9 +82,9 @@ try {
       const b = p === "recording.json" ? bytes : files.get(p)
       await r.fulfill({ status: b ? 200 : 404, contentType: "application/octet-stream", body: b ? Buffer.from(b) : "missing" })
     })
-    await page.goto(origin)
+    await page.goto(`${origin}/?ks-welcome=1`)
     const welcome = await page.getByRole("button", { name: "查看录制演示", exact: true }).isVisible().catch(() => false)
-    check(`首次页${configured ? "有" : "无"}密钥：展示两条入口`, welcome && await page.getByRole("button", { name: "使用自己的模型开始", exact: true }).isVisible())
+    check(`显式导览页${configured ? "有" : "无"}密钥：展示两条入口`, welcome && await page.getByRole("button", { name: "使用自己的模型开始", exact: true }).isVisible())
     await page.waitForTimeout(400)
     check("首次页不请求API、不建立事件流、不创建研究", apiCalls.length === 0 && eventSources.length === 0 && tree(data) === initial)
     if (!welcome) { await ctx.close(); break }
@@ -138,6 +138,16 @@ try {
       check("明确选择真实入口后才启动App，演示内容不串入研究", apiCalls.length > 0 && await page.getByText("合成示例完成：匹配48行，固定效应系数2.5。", { exact: true }).count() === 0 && await page.getByRole("button", { name: "发送", exact: true }).count() === 1)
     }
     await ctx.close()
+  }
+  {
+    const directCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light" })
+    await directCtx.addCookies([{ name: "ks_session", value: g.session, url: origin, httpOnly: true, sameSite: "Strict" }])
+    const directPage = await directCtx.newPage()
+    await directPage.goto(origin)
+    await directPage.getByText("今天研究什么？", { exact: true }).waitFor({ timeout: 15_000 })
+    const sawDemoBtn = await directPage.getByRole("button", { name: "查看录制演示", exact: true }).isVisible().catch(() => false)
+    check("桌面端/本机首次直接访问根路径直达完整工作台（不弹录制演示导览）", !sawDemoBtn)
+    await directCtx.close()
   }
 } finally { await browser.close(); for (const w of g.workers.values()) await w.stopAndWait(); g.stop(); upstream.stop(true) }
 check("全程没有Provider调用", providerCalls === 0)

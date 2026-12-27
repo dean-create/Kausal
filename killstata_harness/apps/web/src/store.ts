@@ -384,9 +384,9 @@ function onEvent(e: GatewayEvent) {
       let reconciled = false
       let reconcileDone: Promise<void> = Promise.resolve()
       if (mine(e.threadId)) {
-        if (!wasRecalled && !isArchived && typeof document !== "undefined" && document.hidden) {
-          if (visiblePending(state.pending).length === 0) syncDocumentTitle("Kausal", "completed")
-          maybeSendDesktopNotify({ enabled: getPrefs().desktopNotify, archived: isArchived, title: "Kausal", body: e.error ? "当前研究已停止，请查看原因。" : "当前研究已完成。", tag: `turn-${e.threadId}` })
+        if (!wasRecalled && !isArchived) {
+          if (typeof document !== "undefined" && document.hidden && visiblePending(state.pending).length === 0) syncDocumentTitle("Kausal", "completed")
+          maybeSendDesktopNotify({ enabled: getPrefs().desktopNotify, archived: isArchived, title: "Kausal", body: e.error ? "当前研究已停止，请查看原因。" : "当前研究已完成。", tag: `turn-${e.threadId}`, workspaceId: wsAtDone, threadId: e.threadId })
         }
         // 回合正常结束时，之前“正在重试”的提示已经过时，一并清掉；已无损撤回的回合不再打“已停止”。
         if (!wasRecalled && e.status === "interrupted" && !state.stopped.includes(e.turnId)) set({ stopped: [...state.stopped, e.turnId] })
@@ -438,7 +438,7 @@ function onEvent(e: GatewayEvent) {
       if (threadArchived(e.interaction.threadId)) break
       set({ pending: state.pending.some((p) => p.id === e.interaction.id) ? state.pending : [...state.pending, e.interaction], ...(mine(e.interaction.threadId) && state.pendingRecall ? { pendingRecall: undefined } : {}) })
       syncDocumentTitle("Kausal", "waiting_input")
-      maybeSendDesktopNotify({ enabled: getPrefs().desktopNotify, title: "Kausal", body: "有待确认事项，返回窗口即可继续。", tag: `wait-${e.interaction.id}` })
+      maybeSendDesktopNotify({ enabled: getPrefs().desktopNotify, title: "Kausal", body: "有待确认事项，返回窗口即可继续。", tag: `wait-${e.interaction.id}`, workspaceId: state.workspaceId, threadId: e.interaction.threadId })
       break
     case "interaction.resolved": {
       const nextPending = visiblePending(state.pending.filter((p) => p.id !== e.interactionId))
