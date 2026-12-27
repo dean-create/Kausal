@@ -17,6 +17,11 @@ const customParams = { type: "object", properties: { input: { type: "string", de
 
 export const MIN_FITTED_OUTPUT_TOKENS = 256
 const IMAGE_TOKEN_ESTIMATE = 1600
+// MiniMax M4 / M3.1 系列在官方 API 强制要求自适应思考，发送 thinking.type="disabled" 或 reasoning_effort="none" 会返回 400 (2013)。
+const ADAPTIVE_THINKING_REQUIRED_MODEL_RE = /(?:^|\/)minimax-m(?:4|3\.1)(?:$|[-_])/i
+export function requiresAdaptiveThinking(modelId: unknown): boolean {
+  return typeof modelId === "string" && ADAPTIVE_THINKING_REQUIRED_MODEL_RE.test(modelId.trim())
+}
 
 function estimateTextTokens(text: unknown): number {
   if (typeof text !== "string" || !text) return 0
@@ -169,6 +174,8 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
   }
   let activeTurn = lastUserInputIndex === -1
 
+  const resolvedModel = opts.model ?? body.model
+  const keepAdaptiveOnOff = opts.reasoningDialect === "openai-effort" && requiresAdaptiveThinking(resolvedModel)
   let pending: { reasoning: string; content: string; calls: any[] } | undefined
   // 工具结果里的图片：Chat 协议的 tool 消息只能是文本，图片要作为 user 消息送达。
   // 同一组并行调用的 tool 消息必须连续，所以图片消息先攒着，等这一组 tool 消息结束后再放出。
@@ -180,7 +187,7 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
     // 纯文本答复及已完成历史轮次省略 reasoning_content，仅在当前活跃轮次包含工具调用且开启推理时附带。
     if (!pending.content && !pending.calls.length) { pending = undefined; return }
     const m: any = { role: "assistant", content: pending.content || null }
-    if (activeTurn && pending.reasoning && pending.calls.length > 0 && opts.reasoningEffort !== "off" && opts.reasoningDialect !== "none") m.reasoning_content = pending.reasoning
+    if (activeTurn && pending.reasoning && pending.calls.length > 0 && (opts.reasoningEffort !== "off" || keepAdaptiveOnOff) && opts.reasoningDialect !== "none") m.reasoning_content = pending.reasoning
     if (pending.calls.length) m.tool_calls = pending.calls
     messages.push(m)
     pending = undefined
@@ -252,7 +259,7 @@ export function toChatRequest(body: any, opts: TranslateOptions = {}) {
     } else if (dialect === "thinking-toggle") {
       chat.thinking = { type: effort === "off" ? "disabled" : "enabled" }
     } else if (dialect === "openai-effort") {
-      chat.reasoning_effort = effort === "off" ? "none" : effort
+      chat.reasoning_effort = effort === "off" ? (requiresAdaptiveThinking(chat.model) ? "low" : "none") : effort
     }
   }
   if (opts.extraBody) Object.assign(chat, opts.extraBody)

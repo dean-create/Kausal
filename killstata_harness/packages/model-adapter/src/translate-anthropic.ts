@@ -1,5 +1,5 @@
 import type { ReasoningDialect, ReasoningEffort } from "../../contract/src"
-import { AdapterRequestError, estimateChatInputTokens, fitOutputTokenCap } from "./translate"
+import { AdapterRequestError, estimateChatInputTokens, fitOutputTokenCap, requiresAdaptiveThinking } from "./translate"
 
 const MAX_SIGNATURE_CACHE = 512
 const SCOPED_SIG_PREFIX = "ks-sig-v1:"
@@ -160,12 +160,15 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
     pendingAssistantBlocks = []
   }
 
+  const resolvedModel = opts.model ?? body?.model
+  const keepAdaptiveOnOff = requiresAdaptiveThinking(resolvedModel)
+
   for (const item of body?.input ?? []) {
     if (!item || typeof item !== "object") continue
     const itemType = item.type
 
     if (itemType === "reasoning") {
-      if (opts.reasoningEffort === "off") continue
+      if (opts.reasoningEffort === "off" && !keepAdaptiveOnOff) continue
       const thinking = extractTextParts(item.content).join("")
       const sig = typeof item.encrypted_content === "string" && item.encrypted_content
         ? decodeScopedSignature(item.encrypted_content, opts.signatureScope)
@@ -329,17 +332,19 @@ export function toAnthropicRequest(body: any, opts: AnthropicTranslateOptions = 
 
   const effort = opts.reasoningEffort
   const dialect = opts.reasoningDialect ?? "none"
-  if (effort && dialect !== "none" && !(effort !== "off" && missingCurrentTurnThinking)) {
-    if (effort === "off") {
+  const effectiveOff = effort === "off" && !keepAdaptiveOnOff
+  if (effort && dialect !== "none" && !(!effectiveOff && missingCurrentTurnThinking)) {
+    if (effectiveOff) {
       chat.thinking = { type: "disabled" }
     } else if (dialect === "dashscope" || dialect === "thinking-toggle") {
       chat.thinking = { type: "enabled" }
-    } else if (dialect === "anthropic-adaptive") {
+    } else if (dialect === "anthropic-adaptive" || dialect === "openai-effort") {
+      const normalizedEffort = effort === "off" || effort === "minimal" ? "low" : effort
       chat.thinking = { type: "adaptive" }
-      chat.output_config = { effort: effort === "minimal" ? "low" : effort }
+      chat.output_config = { effort: normalizedEffort }
     } else {
       chat.thinking = { type: "enabled" }
-      chat.output_config = { effort: effort === "minimal" ? "low" : effort }
+      chat.output_config = { effort: effort === "off" || effort === "minimal" ? "low" : effort }
     }
   }
 

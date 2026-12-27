@@ -1,97 +1,75 @@
-# Kausal Windows 实机终验清单（0.2.20）
+# Kausal Windows 实机终验清单（0.2.21）
 
-本清单用于规范 **Kausal `0.2.20`** 在 **Windows 10/11 x64 实机** 上的最终开箱验收。受限于当前构建与自动化测试在 macOS arm64 宿主完成，本清单明确区分「已完成跨平台构建与模拟验证」与「必须在 Windows 实机逐项核验」两部分。
+本清单用于规范 **Kausal `0.2.21`**（Tauri 2 轻量原生桌面版，`Kausal-Setup-x64.exe`）在 **Windows 10/11 x64 实机** 上的最终开箱验收。云端 `windows-latest` 已完成实机构建、静默安装、随包 Gateway 鉴权握手与卸载冒烟；物理机实测重点核验桌面窗口渲染、用户交互、Python 两层复用按需补装与真实模型端到端交付。
 
----
-
-## A. 已在 macOS 环境完成的跨平台构建与自动化模拟验证
-
-以下项目已在 macOS 宿主通过交叉编译、二进制结构审计与 `win32`/`nt` 平台参数化模拟单测（**不等同于 Windows 实机通过**）：
-
-- **原生可执行文件交叉编译**：使用 `bun build --compile --target=bun-windows-x64` 生成 `Kausal.exe`（PE32+ x86-64 Windows 控制台可执行文件，零凭据泄露；注：macOS 交叉编译不支持 `--windows-icon` 与 `--windows-title`，故默认使用通用控制台图标）。
-- **离线发行包结构与安全审计**：`Kausal-win-x64.zip` 中央目录与解压审计通过——零符号链接、零路径穿越、零禁用目录/文件（无测试数据、无评测库、无本机凭据文件与环境变量配置文件），`apps/web/dist/index.html`、`release-manifest.json` 与启动脚本不含内部开发残留。
-- **摘要校验文件**：生成并严格核对 `SHA256SUMS.txt`（覆盖 `Kausal.exe` 与 `Kausal-win-x64.zip`）。
-- **零预装 Python 离线资产预置**：包内预置免安装 Windows x64 Python 3.12（`runtime/python-3.12-win32-x64.zip`）、锁定 `engine/requirements.lock` 全部 18 个核心依赖解析出的 77 个 `win_amd64` / `none-any` 离线 `.whl` 轮子库（`runtime/wheelhouse/`）、`runtime/bun.exe`、`runtime/uv.exe` 与 `@openai/codex-win32-x64`（`codex.exe`）。
-- **跨平台模拟单测**：TS 侧（`file-safety`、`env-win`、`codex-home-win`、`gate-win`、`launch-ready-file`、`circuit`、`local-files`、`runtime-identity`、`codex-client`、`launcher`、`hygiene`）与 Python 侧（`test_fs_safety.py`、`portable-repro.py`）的 `win32`/`nt` 路径、环境变量、CRT 引号转义、脱敏与只读逻辑模拟单测均已通过。
+- **正式 Release 下载页**：`https://github.com/dean-create/Kausal/releases/tag/v0.2.21`
+- **Windows 安装包**：`Kausal-Setup-x64.exe`
+- **官方校验文件**：同 Release 附带的 `SHA256SUMS.txt`
 
 ---
 
-## B. 须在 Windows 10/11 x64 实机终验的项目与操作步骤
+## A. 已在云端 `windows-latest` 与跨平台门禁完成的自动化验证
 
-请准备一台**干净的 Windows 10 或 Windows 11（x64）实机**（建议未预先安装全局 Python 或 Node.js），按以下 4 个阶段逐项实测并勾选。
+以下项目已在 GitHub Actions `Build and Release Kausal` 与本地跨平台门禁通过（**不等同于物理 Windows 实机 GUI 终验**）：
 
-### 1. 产物核验与 SmartScreen / 安全拦截
+- **Tauri 2 原生瘦身 NSIS 安装包构建**：编译 `kausal-desktop.exe`（无黑框窗口 + Win32 Job Object 托管 + 单实例置前）与 `Kausal-Setup-x64.exe`（内嵌精简运行时 `runtime\bun.exe`、`runtime\uv.exe`、`@openai/codex-win32-x64`、Gateway 与 Web 静态包；**零离线 `.whl` 轮子与免打包 300MB+ Python 压缩包**）。
+- **云端 Windows 实机静默安装与 Gateway 握手冒烟**：自动执行 `Kausal-Setup-x64.exe /S /D=<自定义目录>`，验证 `runtime\apps\gateway\src\main.js`、`bun.exe`、`uv.exe` 完整、无冗余 `.whl`，实际拉起随包 Gateway 完成 `KAUSAL_READY_FILE` 握手并确认未鉴权 `/api/health` 返回 HTTP `401`，最后静默执行 `uninstall.exe /S` 清理完毕。
+- **跨平台测试基线**：Tauri Rust 单测 **16/16**（含 `on_navigation` 放行 `/api/` 附件下载不复位 `frontend_ready`）、Gateway/Model-Adapter/Web 单元测试全绿、引擎锁定 `statspai==1.65.1` 公开套件全绿、`Kausal CI (Ubuntu)` 全绿。
+
+---
+
+## B. 须在 Windows 10/11 x64 物理机逐项终验的操作步骤
+
+请准备一台 **Windows 10/11 x64 物理机**（可先在有或无全局 Python 的环境下任选一种，建议记录本机环境），按以下 4 阶段实测勾选：
+
+### 1. 下载核验、SmartScreen 与安装
 
 - [ ] **1.1 核对 SHA-256 摘要**
-  - 在包含发行产物的目录打开 PowerShell 或命令提示符，执行：
+  - 在下载目录打开 PowerShell，执行：
     ```powershell
-    certutil -hashfile Kausal-win-x64.zip SHA256
-    certutil -hashfile Kausal.exe SHA256
+    (Get-FileHash -Algorithm SHA256 .\Kausal-Setup-x64.exe).Hash.ToLower()
     ```
-  - 确认输出哈希值与随附 `SHA256SUMS.txt` 完全一致。
-- [ ] **1.2 解压到标准路径与含中文/空格路径**
-  - 将 `Kausal-win-x64.zip` 解压至普通用户可写目录（例如 `C:\Users\<用户名>\Kausal`；另准备一份解压至含中文和空格的路径，例如 `C:\Users\<用户名>\实证 测试\Kausal`）。
-  - 确认目录内包含 `Kausal.exe`、`release-manifest.json`、`start.bat`、`start.ps1`、`runtime\bun.exe`、`runtime\uv.exe`、`runtime\python-3.12-win32-x64.zip`、`runtime\wheelhouse\` 与 `apps\web\dist\index.html`。
-- [ ] **1.3 Windows Defender SmartScreen 与杀毒拦截处理**
-  - 首次双击未代码签名的 `Kausal.exe` 时，若弹出 **Windows Defender SmartScreen**「Windows 已保护你的电脑」拦截提示，点击**「更多信息」→「仍要运行」**。
-  - 若第三方杀毒软件或 Windows 安全中心对 `Kausal.exe`、`bun.exe`、`uv.exe` 或 `codex.exe` 触发实时保护拦截，将其所在目录加入杀毒信任区/白名单后重新启动。
+  - 确认输出与同 Release 页 `SHA256SUMS.txt` 中 `Kausal-Setup-x64.exe` 一行完全一致。
+- [ ] **1.2 SmartScreen 放行与向导安装（含中文/空格路径抽检）**
+  - 双击 `Kausal-Setup-x64.exe`；若弹出未签名 **Windows Defender SmartScreen** 拦截，点击「更多信息」→「仍要运行」。
+  - 测试安装至默认目录或含中文/空格的自定义目录（如 `D:\实证 测试\Kausal`），确认安装顺利完成并在桌面/开始菜单生成 **Kausal** 快捷方式。
 
-### 2. 零预装 Python / 断网首启与安装模式
+### 2. 秒开直达工作台、原生标题栏与单实例
 
-- [ ] **2.1 断网环境便携双击启动（零预装 Python）**
-  - **断开网络连接**（关闭 Wi-Fi / 拔掉网线），确认本机无全局 Python 与 Node.js（`where python`、`where node` 均无有效输出）。
-  - 直接双击解压目录中的 `Kausal.exe`。
-  - **预期结果**：控制台输出中文准备进度（`检查发行物与环境…` → `准备独立Python…` → `安装科学计算依赖…` → `验证Python与引擎…` → `环境已就绪…`），约 10–20 秒内离线解压随包 Python 3.12 并通过 `uv.exe` 从 `runtime\wheelhouse` 安装全部 77 个轮子，生成 `%LOCALAPPDATA%\Kausal\runtime\environments\<envId>\venv\Scripts\python.exe`，期间**无外网请求、无 Winsock `10106` 崩溃**。
-- [ ] **2.2 就绪握手与默认浏览器自动访问 `127.0.0.1:3090`**
-  - **预期结果**：默认浏览器自动打开 Kausal，控制台只显示本机地址和退出提示。一次性链接兑换为 HttpOnly 会话 Cookie 后跳回 `http://127.0.0.1:3090/`，临时就绪文件已清理。
-  - 在首次准备期间再点一次图标，应看到「Kausal 正在启动，请稍候」。启动后关闭浏览器再点一次，应由原实例重新打开工作台。确认原服务仍在运行，控制台未打印启动令牌。
-- [ ] **2.3 含中文与空格路径启动复核**
-  - 在含中文与空格的解压路径（如 `C:\Users\<用户名>\实证 测试\Kausal`）重复运行 `Kausal.exe`，核验 `KAUSAL_APP_ROOT` 解析、Python 运行与网页加载均正常。
-- [ ] **2.4 可选 `--install` 安装模式与快捷方式**
-  - 在终端运行 `Kausal.exe --install`（或指定 `--from` 安装）。
-  - **预期结果**：发行目录安装到 `%LOCALAPPDATA%\Kausal\versions\<manifestSha256>` 并激活 `current.json`，同时在开始菜单创建 `Kausal.lnk` 快捷方式；从开始菜单点击 `Kausal` 可正常启动并打开 `http://127.0.0.1:3090/`。
+- [ ] **2.1 首次双击启动直达完整工作台（无黑框、无演示门禁）**
+  - 双击 **Kausal** 快捷方式：确认 1–3 秒内直接打开独立桌面窗口并**直达完整研究工作台**（不跳系统浏览器、不弹黑框控制台、不卡在「查看录制演示」欢迎页）。
+  - 检查顶部一体化定制标题栏（窗口拖动、双击最大化/还原、最小化/最大化/关闭按钮、深浅色切换实时同步）无裁切或重叠。
+- [ ] **2.2 单实例置前与快捷键对等**
+  - 在 Kausal 已打开时再次双击桌面图标，确认原窗口置前复用而非拉起第二个 Gateway 实例。
+  - 验证 `Ctrl+O`（原生系统文件夹选择框）、`Ctrl+Shift+J`（画布拆窗独立副窗 `?ks-canvas=1`）、`Ctrl+±/0` 界面缩放均生效。
+- [ ] **2.3 拖入文件与文件关联打开**
+  - 从资源管理器直接拖拽一份本地数据文件（如 `did.xlsx` 或 `.dta`）和一张截图到 Kausal 窗口，确认分别进入数据导入与对话附件。
+  - 在「产物」页签点击附件下载（`/api/*`）后，再次拖入一份文件，确认文件拖放与打开方式仍正常响应。
 
-### 3. 模型配置与实证全链路（M1/M2 实机覆盖项）
+### 3. Python 两层复用与实证全链路
 
-- [ ] **3.1 免密钥本地模型（`Ollama`）连通**
-  - 若本机已运行 `Ollama`（默认端口 `http://127.0.0.1:11434/v1`），进入工作台「设置 → 模型」，选择内置 **Ollama** 预设。
-  - **预期结果**：无需填写 API 密钥即可拉取本地模型列表并点击「测试连接」通过。
-- [ ] **3.2 在线 API 密钥配置（`DeepSeek`）与本机存储**
-  - 恢复联网，在「设置 → 模型」选择 **DeepSeek**（`https://api.deepseek.com/v1`），填入有效 API 密钥并点击「测试连接」。
-  - **预期结果**：连通测试成功；核对磁盘 `%USERPROFILE%\.kausal\credentials.json` 已落盘（若已有旧版 `%USERPROFILE%\.killstata-harness\credentials.json` 亦可兼容读取），界面、控制台与诊断导出中均无明文密钥。
-- [ ] **3.3 `did.xlsx` 双模式全链路（标准模式 `free` 与严格受管 `managed`）**
-  - 新建工作区并导入实证 Excel 数据（例如 `did.xlsx`），完成数据读取确认（ReadConfirm）与主规格确认，分别完整跑通**标准模式**与**严格受管模式**研究：
-    - [ ] **Codex 进程与环境继承**：`codex.exe app-server --listen stdio://` 正常启动并完成多轮工具调用，默认省略 `[windows]` 沙箱可稳定执行。
-    - [ ] **Windows 研究 Hook**：确认中文工作表和列名能用 UTF-8 回传，普通命令通过 PreToolUse，回合未正式交付时 Stop Hook 能提示续跑。
-    - [ ] **NTFS 目录联接（`"junction"`）与 `0o444` 只读文件删除**：`repro.ts` 在干净重放目录创建 `"junction"` 联接不报错；交付/缓存/工作区中生成的 `0o444` 只读文件（NTFS `FILE_ATTRIBUTE_READONLY`）在清理或删除工作区时先清除只读位再执行删除，不出现 `EPERM` 权限错误（原始输入文件保持只读不变）。
-- [ ] **3.4 工作区隔离扩展包（`research_packages` + 清华 TUNA 镜像）**
-  - 在**标准模式**下让模型通过 `research_packages` 申请安装一个底座未包含的扩展计量包（如 `lifelines` 或 `wildboottest`）。
-  - **预期结果**：前端弹出人工审批卡，点击批准后由 Gateway 宿主调用随包 `uv.exe`（优先清华 TUNA 镜像 `https://pypi.tuna.tsinghua.edu.cn/simple`，失败自动回退官方 PyPI）带 `--only-binary=:all:` 安装至工作区隔离目录 `<workspace>\pydeps` 并写入 `pydeps.json`；底座 `venv` 保持只读不变，研究与复现沙箱可直接 `import` 该扩展包。
-- [ ] **3.5 脱机重跑复现包（`package.zip`）**
-  - 在画布「产物」页签下载 `package.zip`（复现包），解压至一个干净临时目录并运行：
+- [ ] **3.1 Python 运行时探测与按需隔离补装**
+  - 进入「设置 → 方法与环境」：
+    - 若本机已有 Python 3.12+ 且核心库齐全，确认毫秒级只读探测直接复用（支持手选 Conda/venv）；
+    - 若缺包或无本机 Python，点击「准备计算环境」或首次触发计算，确认应用内弹出图形化安装进度条，通过随包 `uv.exe` 在私有隔离 venv 内补齐依赖（不污染全局 Python）。
+- [ ] **3.2 模型配置与凭据安全**
+  - 在「设置 → 模型」配置 **DeepSeek** 或 **MiniMax**（或免密钥本地 **Ollama**），点击「测试连接」通过；确认界面与导出排错日志中均无明文密钥。
+- [ ] **3.3 `did.xlsx` 完整实证交付与脱机复现包**
+  - 导入 `did.xlsx`（或中文表头 Excel），确认工作表/表头读取确认（UTF-8 无乱码）、主规格确认、完整标准模式回归、`research_deliver` 干净目录逐字节重放（NTFS junction 与 `0o444` 只读文件删除无 `EPERM`）与论文三线表出图。
+  - 在画布「产物」页签点击「在资源管理器中打开」确认弹出 `explorer.exe /select`，点击「拆出独立窗口」验证副屏画布同步，并下载 `package.zip` 验证脱机重跑一致。
+- [ ] **3.4 工作区隔离扩展包（可选）**
+  - 在标准模式下通过 `research_packages` 申请安装非底座扩展包，确认人工审批后装入 `<workspace>\pydeps`，底座 venv 保持只读不变。
+
+### 4. 优雅退出、进程树零残留与卸载
+
+- [ ] **4.1 关窗退出与繁忙保护**
+  - 空闲时点击右上角关闭按钮，确认程序直接退出；研究运行中点击关闭，确认弹出极简确认提示而非强杀丢失状态。
+- [ ] **4.2 零孤儿进程核验**
+  - 退出 Kausal 后在 PowerShell 检查确认全部子进程已由 Win32 Job Object 回收：
     ```powershell
-    %LOCALAPPDATA%\Kausal\runtime\environments\<envId>\venv\Scripts\python.exe package.zip --output C:\repro\run1
+    Get-Process bun, codex, uv, python, kausal-desktop -ErrorAction SilentlyContinue
     ```
-  - **预期结果**：Windows Python 下 `portable-repro.py`（`WindowsPath`、`O_BINARY`、`;` 分隔 `PATH`、`TEMP`/`TMP`）无需主程序即可重跑，产出结果与 `sample_flow.json` 逐字节一致。
-- [ ] **3.6 资源管理器打开与 Windows 路径脱敏**
-  - 在画布「产物」页签点击「打开文件夹」（**在资源管理器中打开**），核验系统调用 `explorer` 正确弹出工作区目录。
-  - 故意触发一次数据读取或运行报错，并在设置页底部导出「运行排错日志」，核验 Windows 盘符路径（含中文/空格目录）与 UNC 路径均已正确脱敏，不泄露本机用户名与绝对路径。
-
-### 4. 进程终止与退出清理
-
-- [ ] **4.1 优雅退出与 `SIGBREAK` 处理**
-  - 分别在控制台窗口测试按下 `Ctrl+C`、`Ctrl+Break`（`SIGBREAK`）以及直接关闭控制台窗口。
-  - **预期结果**：Gateway 与子进程停止，已保存的研究工作区与交付文件完好保留。
-- [ ] **4.2 子进程树清理与零残留检查**
-  - 运行期间若触发任务取消或超时终止，确认 `powershell.exe -Command "Get-CimInstance Win32_Process ..."` 与 `taskkill /PID <pid> /T /F` 能正确终止整棵子进程树。
-  - 退出 Kausal 后打开任务管理器或运行以下命令，确认**无任何残留进程**：
-    ```powershell
-    tasklist /FI "IMAGENAME eq bun.exe"
-    tasklist /FI "IMAGENAME eq codex.exe"
-    tasklist /FI "IMAGENAME eq uv.exe"
-    tasklist /FI "IMAGENAME eq python.exe"
-    ```
-  - 再次双击 `Kausal.exe` 能立即正常启动，无残留锁文件阻塞。
+  - 再次打开 Kausal 正常启动；按需通过「设置 → 应用」测试卸载确认无残留服务或锁文件。
 
 ---
 
@@ -100,6 +78,6 @@
 | 验收环境信息 | 填写内容 |
 | --- | --- |
 | Windows 版本与架构 | `Windows 10 / 11 x64（版本：          ）` |
-| 发行包校验摘要核对 | `PASS / FAIL` |
+| SHA-256 核对（对齐 `SHA256SUMS.txt`） | `PASS / FAIL` |
 | 阶段 1–4 实机通过情况 | `PASS / FAIL（异常项编号：          ）` |
 | 验收人 / 日期 | `                  / 2026-  -  ` |

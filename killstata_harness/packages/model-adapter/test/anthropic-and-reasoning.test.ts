@@ -456,6 +456,48 @@ describe("Anthropic 回归校验：UUID 签名隔离、tool 后文本、结束�
     const anthZhipuOff = toAnthropicRequest(body, { reasoningEffort: "off", reasoningDialect: "thinking-toggle" }).chat
     expect(anthZhipuOff.thinking).toEqual({ type: "disabled" })
     expect(anthZhipuOff.output_config).toBeUndefined()
+
+    // MiniMax / openai-effort 走 Anthropic Messages 协议时使用 thinking.adaptive + output_config.effort，
+    // 且 MiniMax-M4 / MiniMax-M3.1-Flash 在 effort="off" 时退回 low 避免上游 400 (2013)
+    const anthMinimaxLow = toAnthropicRequest(body, { model: "DeepSeek-Flash", reasoningEffort: "low", reasoningDialect: "openai-effort" }).chat
+    expect(anthMinimaxLow.thinking).toEqual({ type: "adaptive" })
+    expect(anthMinimaxLow.output_config).toEqual({ effort: "low" })
+
+    const anthDeepSeekFlashOff = toAnthropicRequest(body, { model: "DeepSeek-Flash", reasoningEffort: "off", reasoningDialect: "openai-effort" }).chat
+    expect(anthDeepSeekFlashOff.thinking).toEqual({ type: "disabled" })
+    expect(anthDeepSeekFlashOff.output_config).toBeUndefined()
+
+    const anthM31Off = toAnthropicRequest(body, { model: "MiniMax-M3.1-Flash", reasoningEffort: "off", reasoningDialect: "openai-effort" }).chat
+    expect(anthM31Off.thinking).toEqual({ type: "adaptive" })
+    expect(anthM31Off.output_config).toEqual({ effort: "low" })
+
+    const anthM4Off = toAnthropicRequest(body, { model: "MiniMax-M4", reasoningEffort: "off", reasoningDialect: "openai-effort" }).chat
+    expect(anthM4Off.thinking).toEqual({ type: "adaptive" })
+    expect(anthM4Off.output_config).toEqual({ effort: "low" })
+
+    const openaiM31Off = toChatRequest(body, { model: "MiniMax-M3.1-Flash", reasoningEffort: "off", reasoningDialect: "openai-effort" }).chat
+    expect(openaiM31Off.reasoning_effort).toBe("low")
+
+    const openaiDeepSeekOff = toChatRequest(body, { model: "DeepSeek-Flash", reasoningEffort: "off", reasoningDialect: "openai-effort" }).chat
+    expect(openaiDeepSeekOff.reasoning_effort).toBe("none")
+
+    // 非 openai-effort 方言在 MiniMax-M4 + off 时不同时输出 thinking.disabled 与 reasoning_content
+    const activeToolBody = {
+      input: [
+        { type: "message", role: "user", content: [{ type: "input_text", text: "q" }] },
+        { type: "reasoning", content: [{ type: "reasoning_text", text: "t" }] },
+        { type: "function_call", call_id: "c1", name: "ls", arguments: "{}" },
+        { type: "function_call_output", call_id: "c1", output: "ok" },
+      ],
+    }
+    const toggleM4Off = toChatRequest(activeToolBody, { model: "MiniMax-M4", reasoningEffort: "off", reasoningDialect: "thinking-toggle" }).chat
+    expect(toggleM4Off.thinking).toEqual({ type: "disabled" })
+    expect((toggleM4Off.messages.find((m: any) => m.role === "assistant") as any).reasoning_content).toBeUndefined()
+
+    // brokenToolLoop（missingCurrentTurnThinking=true）下 MiniMax-M4 + off 保持省略 thinking/output_config 防 400
+    const anthBrokenM4Off = toAnthropicRequest(activeToolBody, { model: "MiniMax-M4", reasoningEffort: "off", reasoningDialect: "openai-effort", signatureScope: "s" }).chat
+    expect(anthBrokenM4Off.thinking).toBeUndefined()
+    expect(anthBrokenM4Off.output_config).toBeUndefined()
   })
 
   test("跨厂商/跨模型兼容：OpenAI 纯文本省略 reasoning_content、工具调用保留且追加轮次前缀稳定，Anthropic 签名按域隔离", async () => {

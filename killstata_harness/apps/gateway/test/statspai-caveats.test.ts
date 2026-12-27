@@ -23,13 +23,13 @@ afterAll(() => {
   else process.env.KILLSTATA_DATA_DIR = originalData
 })
 
-describe("statspai-caveats 软提醒与 1.62.0 实机校准", () => {
-  test("config/statspai-caveats.json 结构完整，且每条 fn 均在本机 statspai==1.62.0 中真实存在", () => {
+describe("statspai-caveats 软提醒与 1.65.1 实机校准", () => {
+  test("config/statspai-caveats.json 结构完整，且每条 fn 均在本机 statspai==1.65.1 中真实存在", () => {
     const caveats = loadStatspaiCaveats()
     expect(caveats).not.toBeNull()
     expect(caveats!.schema).toBe("kausal_statspai_caveats")
     expect(caveats!.policy).toBe("soft_advisory_only")
-    expect(caveats!.entries.length).toBeGreaterThanOrEqual(20)
+    expect(caveats!.entries.length).toBeGreaterThanOrEqual(10)
 
     const rawJson = JSON.parse(readFileSync(path.join(ROOT, "config", "statspai-caveats.json"), "utf8")) as {
       calibrationSummary?: { filteredOutMissingInVersion?: string[] }
@@ -48,7 +48,7 @@ describe("statspai-caveats 软提醒与 1.62.0 实机校准", () => {
       { encoding: "utf8", timeout: 45_000 },
     )
     const parsedPy = JSON.parse(pyOut.trim()) as { version: string; callable: string[] }
-    expect(caveats!.statspaiVersion).toBe("1.62.0")
+    expect(caveats!.statspaiVersion).toBe("1.65.1")
     expect(caveats!.statspaiVersion).toBe(parsedPy.version)
     const realExports = new Set<string>(parsedPy.callable)
     for (const entry of caveats!.entries) {
@@ -68,9 +68,22 @@ describe("statspai-caveats 软提醒与 1.62.0 实机校准", () => {
     expect(loadStatspaiCaveats(badPath)).toBeNull()
     expect(getStatspaiCaveatsForFn("gee", null)).toEqual([])
     expect(buildStatspaiCaveatNotes(["gee"], null)).toEqual([])
+
+    // 验证 kind="bug" 的“已知缺陷”文案分支仍工作正常
+    const syntheticBugPath = path.join(tempData, "bug-caveats.json")
+    writeFileSync(syntheticBugPath, JSON.stringify({
+      schema: "kausal_statspai_caveats",
+      version: 1,
+      statspaiVersion: "1.65.1",
+      sourceRepo: "synthetic",
+      policy: "soft_advisory_only",
+      entries: [{ fn: "demo_bug", kind: "bug", category: "test", severity: "medium", summary: "测试缺陷。", recommendedAlternative: "测试替代。" }],
+    }), "utf8")
+    const loadedBug = loadStatspaiCaveats(syntheticBugPath)
+    expect(buildStatspaiCaveatNotes(["demo_bug"], loadedBug)[0]).toContain("[已知缺陷 · demo_bug]")
   })
 
-  test("research_inspect(methods) 为命中缺陷的 statspai 方法附带 caveats，且不污染 SDK 方法", async () => {
+  test("research_inspect(methods) 为命中注意事项的 statspai 方法附带 caveats，且不污染 SDK 方法", async () => {
     const ws = createWorkspace("caveats-inspect")
     const wp = workspacePaths(ws.id)
     const svc = new ResearchInspectService(ws.id, wp, new DataProfileManager(), async () => ({
@@ -88,7 +101,7 @@ describe("statspai-caveats 软提醒与 1.62.0 实机校准", () => {
     const gee = resHit.methods.find((m) => m.fn === "gee")
     expect(gee).toBeDefined()
     expect(gee?.caveats?.length).toBeGreaterThanOrEqual(1)
-    expect(gee?.caveats?.[0]?.kind).toBe("bug")
+    expect(gee?.caveats?.[0]?.kind).toBe("conditional")
     expect(gee?.caveats?.[0]?.recommendedAlternative).toContain("GEE")
 
     const resSdk = (await svc.forModel({ action: "methods", methodId: "fit_fe" }, ctx, noPy)) as {
@@ -123,7 +136,7 @@ describe("statspai-caveats 软提醒与 1.62.0 实机校准", () => {
     // 严格遵守纯软提醒：不改动原有 Tier 分档与 unverified 判定
     expect(inspected.maxTier).toBe(expectedTier.maxTier)
     expect(inspected.unverified).toEqual(expectedTier.unverified)
-    expect(inspected.notes.some((n) => n.includes("gee") && n.includes("已知缺陷"))).toBe(true)
+    expect(inspected.notes.some((n) => n.includes("gee") && n.includes("条件注意"))).toBe(true)
     expect(inspected.notes.some((n) => n.includes("callaway_santanna"))).toBe(true)
   })
 

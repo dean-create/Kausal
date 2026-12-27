@@ -143,11 +143,11 @@ test("cap=2（上游 certified 未准入函数）：不要求人工确认，且 
   expect(delivery.statspai?.maxTier).toBe(2)
   expect(delivery.statspai?.functions).toContain("regress")
   expect(delivery.statspai?.unverifiedConfirmed).toBeUndefined()
-  expect(delivery.statspai?.notes).toHaveLength(2)
+  // statspai==1.65.1 已完成 regress 99 本教材对账对齐并移出 caveats 软提醒表，仅保留真实诊断违背提示
+  expect(delivery.statspai?.notes).toHaveLength(1)
   expect(delivery.statspai?.notes?.[0]).toBe(
     "聚类数少于 30，常规聚类标准误可能偏小，建议补充野聚类自助法（wild cluster bootstrap）。",
   )
-  expect(delivery.statspai?.notes?.[1]).toStartWith("[Stata 口径差异 · regress]")
 
   const worker = new WorkspaceWorker(ws.id)
   await (worker as any).autoVerifyDelivery(threadId, delivery, undefined, () => true, realPythonExec)

@@ -1,17 +1,32 @@
 {
   "schema": "kausal_statspai_caveats",
   "version": 1,
-  "statspaiVersion": "1.62.0",
+  "statspaiVersion": "1.65.1",
   "sourceRepo": "brycewang-stanford/awesome-econometric-books-with-code",
-  "sourceCommit": "e5d04a96",
+  "sourceCommit": "c3276d30",
   "policy": "soft_advisory_only",
   "calibrationSummary": {
     "upstreamBooks": 99,
-    "upstreamComparisons": 19758,
-    "upstreamAgreeCount": 19210,
-    "upstreamBugCategoriesCount": 8,
-    "upstreamParityDiffCount": 41,
-    "activeEntriesIn162": 24,
+    "upstreamComparisons": 19785,
+    "upstreamAgreeCount": 19530,
+    "upstreamMonteCarloAgreeCount": 227,
+    "upstreamSameOptimumCount": 16,
+    "upstreamBugCategoriesCount": 0,
+    "upstreamParityDiffCount": 12,
+    "upstreamRealDifferCount": 1,
+    "activeEntriesIn1651": 14,
+    "prunedResolvedIn163To1651": [
+      "psmatch2",
+      "arfima",
+      "garch",
+      "hausman",
+      "hausman_test",
+      "logit",
+      "probit",
+      "regress",
+      "ivreg",
+      "poisson"
+    ],
     "filteredOutMissingInVersion": [
       "brant_test",
       "ph_test"
@@ -20,11 +35,11 @@
   "entries": [
     {
       "fn": "gee",
-      "kind": "bug",
+      "kind": "conditional",
       "category": "panel",
-      "severity": "medium",
-      "summary": "statspai.gee 在非结构化工作相关矩阵（corstr='unstructured'）下与 Stata xtgee 存在偏差。",
-      "recommendedAlternative": "优先使用 statsmodels.genmod.generalized_estimating_equations.GEE，或改用可交换/独立相关结构配聚类稳健标准误。",
+      "severity": "info",
+      "summary": "1.63.0 已按时间对齐非结构化工作相关矩阵（corstr='unstructured'），但必须显式传入 time= 时间列才能与 Stata xtgee 逐期对齐。",
+      "recommendedAlternative": "使用 corstr='unstructured' 时显式传入 time= 与 gaps= 参数；跨栈复核可对照 statsmodels GEE。",
       "sourceBooks": ["cameron-trivedi"]
     },
     {
@@ -32,18 +47,9 @@
       "kind": "conditional",
       "category": "causal_panel",
       "severity": "medium",
-      "summary": "1.51.1 起 block 接口（treated_unit=/treatment_time=）unit_weights 为 ['unit','weight']、time_weights 为 Series（勿用 .iloc[:,0]）；treat= 交错接口仍返回按队列分列 DataFrame（无 'weight' 列）。",
-      "recommendedAlternative": "先判 'weight' in uw.columns 再取值；传 covariates= 时须显式指定 covariate_method='projected'|'optimized'。",
-      "sourceBooks": ["arkhangelsky-2021"]
-    },
-    {
-      "fn": "psmatch2",
-      "kind": "conditional",
-      "category": "matching",
-      "severity": "info",
-      "summary": "1.51.1 已对齐 LLR 窗口与 bootstrap 标准误，但匹配并列（ties）较多时不同实现间的抽样次序仍可能引起微小差异。",
-      "recommendedAlternative": "固定随机种子并对比解析/配对稳健标准误，或用 Abadie-Imbens 偏差校正匹配与权重回归做稳健性对照。",
-      "sourceBooks": ["microeconometrics-using-stata"]
+      "summary": "1.51.1 起 block 接口（treated_unit=/treatment_time=）unit_weights 为 ['unit','weight']、time_weights 为 Series（勿用 .iloc[:,0]）；并列权重场景无唯一解，重排单元编号可能影响权重分配。",
+      "recommendedAlternative": "先判 'weight' in uw.columns 再取值；传 covariates= 时显式指定 covariate_method='projected'|'optimized'，跨栈优先比较目标值与反事实拟合。",
+      "sourceBooks": ["arkhangelsky-2021", "de-chaisemartin-dhaultfoeuille"]
     },
     {
       "fn": "callaway_santanna",
@@ -68,8 +74,8 @@
       "kind": "conditional",
       "category": "modern_did",
       "severity": "medium",
-      "summary": "在非平衡面板或缺失期场景下，动态多期 DID 的 switcher 计数与权重需与 Stata 口径核对。",
-      "recommendedAlternative": "显式汇报各相对期有效切换单元数，并用 pyfixest.did2s 或 callaway_santanna 做交叉稳健性验证。",
+      "summary": "在非平衡面板或缺失期场景下，动态多期 DID 的 switcher 计数、权重与 sup-t 模拟临界值需与 Stata 口径核对。",
+      "recommendedAlternative": "显式汇报各相对期有效切换单元数与固定随机种子，并用 pyfixest.did2s 或 callaway_santanna 做交叉稳健性验证。",
       "sourceBooks": ["de-chaisemartin-dhaultfoeuille"]
     },
     {
@@ -77,44 +83,26 @@
       "kind": "conditional",
       "category": "modern_did",
       "severity": "info",
-      "summary": "statspai.did_multiplegt_stat 在非平衡面板或连续处理切换定义上需与 Stata 原命令核对有效切换样本。",
+      "summary": "高阶多项式或并列权重场景下数值舍入可能引发轻微差异，非平衡面板需与 Stata 原命令核对有效切换样本。",
       "recommendedAlternative": "核对输出中的切换单元数与对照单元数，并与静态/动态多期 DID 估计量交叉验证。",
       "sourceBooks": ["de-chaisemartin-dhaultfoeuille"]
-    },
-    {
-      "fn": "garch",
-      "kind": "conditional",
-      "category": "time_series",
-      "severity": "info",
-      "summary": "1.53+ 已修复 constraints='positive_variance' 下边界搜索的非极大值停点（对齐 Stata arch），但平稳性约束与近不可识别高阶参数的标准误仍可能与 Stata arch 存在口径差。",
-      "recommendedAlternative": "建议多组初值比对对数似然值，必要时用 Stata arch 交叉核验极值点与平稳性边界。",
-      "sourceBooks": ["becketti-time-series-stata"]
-    },
-    {
-      "fn": "arfima",
-      "kind": "conditional",
-      "category": "time_series",
-      "severity": "info",
-      "summary": "1.51.1 已修复 ARFIMA 标准误，但极端量纲序列下数值 Hessian 仍可能对缩放敏感。",
-      "recommendedAlternative": "拟合前先对目标序列做适度标准化缩放，确认分数阶差分参数 d 与标准化前后一致。",
-      "sourceBooks": ["becketti-time-series-stata"]
     },
     {
       "fn": "arima",
       "kind": "conditional",
       "category": "time_series",
-      "severity": "medium",
-      "summary": "ARIMA 极大似然在滚动窗口或高阶模型下易停在局部最优，与 Stata arima 可能收敛到不同极值点。",
-      "recommendedAlternative": "可启用 n_starts 参数做多初值搜索，或用 statsmodels SARIMAX 对比对数似然值。",
-      "sourceBooks": ["becketti-time-series-stata"]
+      "severity": "info",
+      "summary": "1.64.0 已增强多初值搜索并消除 Brooks Ch.11 局部最优差异，但平坦似然或高阶多峰 ARIMA 仍可能收敛到不同局部极值点。",
+      "recommendedAlternative": "启用 n_starts 参数做多初值搜索并对比对数似然值，必要时对照 statsmodels SARIMAX。",
+      "sourceBooks": ["kleiber-zeileis", "pfaff"]
     },
     {
       "fn": "factor",
       "kind": "conditional",
       "category": "multivariate",
-      "severity": "medium",
-      "summary": "statspai.factor 的极大似然/迭代主因子解可能停在较差的 Heywood 局部最优。",
-      "recommendedAlternative": "检查独特性（uniqueness）是否贴近 0，并与多初值或 Stata factor 结果对比对数似然值。",
+      "severity": "info",
+      "summary": "1.63.0 起已支持 lower=（Heywood 下界）与 n_starts= 多初值参数；极大似然因子解在独特性贴近 0 时仍需核验是否触及边界。",
+      "recommendedAlternative": "显式设置 lower= 与 n_starts= 并检查 uniqueness 边界，跨栈优先对比对数似然值。",
       "sourceBooks": ["cameron-trivedi"]
     },
     {
@@ -122,8 +110,8 @@
       "kind": "conditional",
       "category": "causal_panel",
       "severity": "medium",
-      "summary": "合成控制存在预测变量共线与权重不唯一/局部最优风险（1.62.0 已为 SVD 失败补充 QR 回退），直接比对权重向量往往与 Stata synth 不一致。",
-      "recommendedAlternative": "先剔除共线预测变量，对账时应比较处理前 RMSPE、目标函数值与合成反事实拟合轨迹而非单个权重。",
+      "summary": "1.65.1 已修复嵌套 V 搜索的权重/拟合一致性（1.62.0 已补 SVD QR 回退），但预测变量共线时合成权重本身仍可能不唯一。",
+      "recommendedAlternative": "先剔除共线预测变量，对账时比较处理前 RMSPE、目标函数值与合成反事实拟合轨迹而非单个权重。",
       "sourceBooks": ["cunningham-causal-inference-mixtape"]
     },
     {
@@ -145,47 +133,11 @@
       "sourceBooks": ["microeconometrics-using-stata"]
     },
     {
-      "fn": "logit",
-      "kind": "parity_diff",
-      "category": "weights_and_se",
-      "severity": "info",
-      "summary": "带频率/调查权重时需显式核对有效样本量 N 与 HC1/CRV1 标准误口径（1.50+ 已对齐 fweight 分类表与 Hosmer-Lemeshow 分组；1.54+ 新增 information='expected' 可对齐 R glm 期望信息阵 SE，默认保持 Stata 观测信息阵）。",
-      "recommendedAlternative": "涉及权重跨栈对账时与 statsmodels GLM/Logit 并列核对 N 与稳健标准误自由度。",
-      "sourceBooks": ["microeconometrics-using-stata"]
-    },
-    {
-      "fn": "probit",
-      "kind": "parity_diff",
-      "category": "weights_and_se",
-      "severity": "info",
-      "summary": "带频率/调查权重时需显式核对有效样本量 N 与 HC1/CRV1 标准误口径（1.50+ 已对齐 fweight 分类表与 Hosmer-Lemeshow 分组；1.54+ 新增 information='expected' 可对齐 R glm 期望信息阵 SE，默认保持 Stata 观测信息阵）。",
-      "recommendedAlternative": "涉及权重跨栈对账时与 statsmodels Probit 并列核对 N 与稳健标准误自由度。",
-      "sourceBooks": ["microeconometrics-using-stata"]
-    },
-    {
-      "fn": "hausman",
-      "kind": "parity_diff",
-      "category": "panel",
-      "severity": "info",
-      "summary": "1.50+ 已修复多项 logit 常数项识别；在协方差矩阵差非正定或 sigmamore/sigmaless 口径下仍需与 Stata 显式对齐。",
-      "recommendedAlternative": "显式核对 sigmamore 选项，或在异方差/聚类标准误下改用 Mundlak 组均值回归。",
-      "sourceBooks": ["baltagi-panel-data"]
-    },
-    {
-      "fn": "hausman_test",
-      "kind": "parity_diff",
-      "category": "panel",
-      "severity": "info",
-      "summary": "statspai.hausman_test 在面板一阶差分或稳健/聚类方差下可能与 Stata hausman 口径不一致。",
-      "recommendedAlternative": "在聚类/异方差场景优先采用 Mundlak 组均值 Wald 检验替代经典同方差 Hausman 检验。",
-      "sourceBooks": ["baltagi-panel-data"]
-    },
-    {
       "fn": "rdplot",
       "kind": "conditional",
       "category": "rdd",
       "severity": "info",
-      "summary": "1.50+ 已补齐 support 选项，1.56.1 已修复 sp.rdrobust(vce='nn', c!=0) 结值最近邻带宽偏差（对齐 R rdrobust 4.0.0 至 2e-9），1.62.0 已修复带 cluster= 时遗漏剔除缺失簇观测，但 rdplot 分箱边界与核函数默认参数仍可能与 Stata rdplot 略有差异。",
+      "summary": "1.62.0+ 已修复 cluster= 缺失簇剔除并支持 parity='r'|'stata' 选项（随机化检验 pvalue='doubled' 属 rdrandinf/rdwinselect，不用于 rdplot），但默认分箱边界与核函数参数仍可能与 Stata rdplot 略有差异。",
       "recommendedAlternative": "核心断点估计与带宽选择优先使用已锁定的官方 rdrobust==2.1.4 包。",
       "sourceBooks": ["cattaneo-idrobo-titiunik"]
     },
@@ -194,9 +146,9 @@
       "kind": "parity_diff",
       "category": "quantile",
       "severity": "info",
-      "summary": "1.51.1 起在多数观测结值时不再报假零 SE（改报 NaN 与警告）；分位数回归在离散/重复值样本上线性规划解不唯一，系数细节可能与 Stata qreg 略有差异。",
+      "summary": "分位数回归在离散/重复值样本上线性规划解不唯一，系数细节可能与 Stata qreg 略有差异但目标函数（check-loss）一致。",
       "recommendedAlternative": "结值较多时使用自助法 SE，跨栈对账优先比较目标函数值（check-loss）与拟合值。",
-      "sourceBooks": ["koenker", "microeconometrics-using-stata"]
+      "sourceBooks": ["mostly-harmless", "clarke"]
     },
     {
       "fn": "wild_cluster_bootstrap",
@@ -206,33 +158,6 @@
       "summary": "Wild Cluster Bootstrap 的置信区间反演、单/双侧 p 值口径及随机种子在不同实现间存在蒙特卡洛差异。",
       "recommendedAlternative": "固定随机种子、增加自助次数（≥999）并优先使用 Kausal 自研 sdk_econometrics.wild_cluster_bootstrap；对账按 3×MC SE 容差判定。",
       "sourceBooks": ["cameron-gelbach-miller"]
-    },
-    {
-      "fn": "regress",
-      "kind": "parity_diff",
-      "category": "linear_ols",
-      "severity": "info",
-      "summary": "1.51.1 已修复近共线设计下稳健/聚类/HAC 标准误与模型 F；多维聚类小样本校正口径仍需显式与 Stata 对齐（cluster_df='per_term'）。",
-      "recommendedAlternative": "常规 OLS/高维 FE 优先使用 pyfixest.feols 并显式指定 ssc=pf.ssc(k_adj=True, k_fixef='nonnested', G_adj=True, G_df='min')。",
-      "sourceBooks": ["wooldridge"]
-    },
-    {
-      "fn": "ivreg",
-      "kind": "parity_diff",
-      "category": "iv",
-      "severity": "info",
-      "summary": "1.51.1 已修复加权 IV 的 KP rk / Effective F / SW 条件 F 弱工具检验（对齐 Stata 18 ivreg2 至 1e-8）；small 自由度校正仍需显式对齐。",
-      "recommendedAlternative": "高维 FE 2SLS 优先使用 pyfixest.feols 或 linearmodels.iv.IV2SLS，并显式汇报 KP rk Wald F 统计量。",
-      "sourceBooks": ["wooldridge", "angrist-pischke"]
-    },
-    {
-      "fn": "poisson",
-      "kind": "parity_diff",
-      "category": "limited_dependent",
-      "severity": "info",
-      "summary": "泊松回归在带频率权重或存在完全分离（separated）观测时，有效样本量 N 与 Stata ppmlhdfe/poisson 可能不同（1.53+ 已修复 irr=True 检验 b=0 与 exp(CI) 及 fweight 过度离散检验；1.62.0 已修复 fepois/feglm 正态置信区间并记录 log 链接函数）。",
-      "recommendedAlternative": "含高维固定效应的 PPML 优先使用 pyfixest.fepois（自动检测并披露分离观测）。",
-      "sourceBooks": ["cameron-trivedi"]
     }
   ]
 }

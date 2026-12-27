@@ -2474,6 +2474,45 @@ class SdkEconometricsTest(unittest.TestCase):
             validate_result_record(rec)
             self.assertGreater(rec["coefficients"]["std_error"][0], 0.0)
 
+    def test_econometric_result_n_clusters_property(self):
+        from killstata_econometrics_engine.sdk_types import EconometricResult
+
+        base = dict(
+            method="fe",
+            estimand="Coefficient",
+            library="pyfixest",
+            library_version="0.70.0",
+            model_class="Feols",
+            dependent="y",
+            terms=["x"],
+            estimates=[1.0],
+            std_errors=[0.1],
+            t_stats=[10.0],
+            p_values=[0.0],
+            ci_low=[0.8],
+            ci_high=[1.2],
+            nobs=100,
+            sample_mask=None,
+        )
+        r_none = EconometricResult(**base)
+        self.assertIsNone(r_none.n_clusters)
+
+        r_one = EconometricResult(**base, clusters={"variables": ["city"], "counts": {"city": 285}})
+        self.assertEqual(r_one.n_clusters, 285)
+        self.assertIsInstance(r_one.clusters, dict)
+
+        r_two = EconometricResult(**base, clusters={"variables": ["firm", "year"], "counts": {"firm": 500, "year": 12}})
+        self.assertEqual(r_two.n_clusters, 12)
+
+        r_bad = EconometricResult(**base, clusters={"variables": ["city"], "counts": {"city": True, "other": 0}})
+        self.assertIsNone(r_bad.n_clusters)
+
+        r_np = EconometricResult(
+            **base,
+            clusters={"variables": ["firm", "year"], "counts": {"firm": np.int64(42), "year": np.float32(15.0), "bad": np.bool_(True), "nan": float("nan")}},
+        )
+        self.assertEqual(r_np.n_clusters, 15)
+
 
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONHASHSEED", "0")

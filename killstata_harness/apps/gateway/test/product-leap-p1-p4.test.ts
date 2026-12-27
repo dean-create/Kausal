@@ -7,7 +7,7 @@ import type { DataProfile, Delivery, ReportRecord, ScriptPreflightResult, SpecCu
 import { composeStageGuidanceWithBriefing } from "../src/codex-home"
 import { buildDataEditorAudit } from "../src/data-editor-audit"
 import { freeDeliverToolSpec, writeDeliveryManifestAtomic } from "../src/delivery"
-import { buildResearchBriefing, MAX_RESEARCH_BRIEFING_CHARS, sanitizeBriefingToken } from "../src/research-briefing"
+import { buildResearchBriefing, MAX_RESEARCH_BRIEFING_CHARS, sanitizeBriefingToken, warmAndBuildWorkspaceResearchBriefing } from "../src/research-briefing"
 import { handleAuditReviewRoute } from "../src/routes/audit-review"
 import { handleSpecCurveRoute } from "../src/routes/spec-curve"
 import { latestSpecCurvePath, readLatestSpecCurve, runSpecCurve, SpecCurveError } from "../src/spec-curve-service"
@@ -262,6 +262,84 @@ describe("P1a: 开局零回合研究简报与防提示词注入", () => {
     const composed = composeStageGuidanceWithBriefing("阶段指引", briefing)
     expect(composed).toContain("阶段指引")
     expect(composed).toContain("[开局研究简报")
+  })
+
+  test("warmAndBuildWorkspaceResearchBriefing 首回合预热未画像 CSV、跳过未确认 Excel/符号链接并带列类型标记", async () => {
+    const { w } = makeTempWorkspace()
+    writeFileSync(path.join(w.inputs, "panel.csv"), "city,year,y\nA,2020,1.2\n", "utf8")
+    writeFileSync(path.join(w.inputs, "unconfirmed.xlsx"), "not-confirmed", "utf8")
+    const outside = path.join(w.root, "escape.csv")
+    writeFileSync(outside, "a,b\n1,2\n", "utf8")
+    symlinkSync(outside, path.join(w.inputs, "link.csv"))
+
+    let calls = 0
+    const fakePool = {
+      isSupported: () => true,
+      call: async (req: { op: string; args: Record<string, unknown>; cwd?: string }) => {
+        calls++
+        expect(req.op).toBe("data_profile")
+        expect(req.cwd).toBe(w.repro)
+        expect(String(req.args.file)).toEndWith("panel.csv")
+        return {
+          ok: true as const,
+          result: makeSampleProfile({
+            format: "csv",
+            effectiveReadSpec: {},
+            columns: [
+              {
+                index: 0, name: "city", pandasDtype: "object", logicalType: "text",
+                observed: 100, missing: 0, nonFinite: 0, uniqueNonMissing: 10, constant: false, leadingZeroRetainedCount: 0,
+                readDiagnostics: { scope: "full_read", precisionPreservedAsText: null, naMarkers: null, textNumbers: null, trimmedWhitespace: null, numericCellsAsText: null, unparsed: null, labels: null },
+                numeric: null, topValues: [],
+              },
+              {
+                index: 1, name: "year", pandasDtype: "int64", logicalType: "numeric",
+                observed: 100, missing: 0, nonFinite: 0, uniqueNonMissing: 10, constant: false, leadingZeroRetainedCount: 0,
+                readDiagnostics: { scope: "full_read", precisionPreservedAsText: null, naMarkers: null, textNumbers: null, trimmedWhitespace: null, numericCellsAsText: null, unparsed: null, labels: null },
+                numeric: null, topValues: [],
+              },
+            ],
+          }),
+        }
+      },
+    }
+
+    const b1 = await warmAndBuildWorkspaceResearchBriefing(w, "t-1", { pool: fakePool, budgetMs: 250 })
+    expect(b1).not.toBeNull()
+    expect(b1!).toContain("panel.csv")
+    expect(b1!).toContain("city[str]")
+    expect(b1!).toContain("year")
+    expect(b1!).not.toContain("unconfirmed.xlsx")
+    expect(b1!).not.toContain("link.csv")
+    expect(calls).toBe(1)
+
+    // LRU 缓存命中，不重复调用池
+    const b2 = await warmAndBuildWorkspaceResearchBriefing(w, "t-1", { pool: fakePool })
+    expect(b2).toBe(b1)
+    expect(calls).toBe(1)
+
+    // 非 Excel 文件写入 .ks-meta/<name>.read.json（如切换 CSV 编码或 DTA 值标签）必须失效缓存重算
+    const metaDir = path.join(w.inputs, ".ks-meta")
+    mkdirSync(metaDir, { recursive: true })
+    writeFileSync(path.join(metaDir, "panel.csv.read.json"), JSON.stringify({ encoding: "gbk" }), "utf8")
+    const b3 = await warmAndBuildWorkspaceResearchBriefing(w, "t-1", { pool: fakePool })
+    expect(b3).not.toBeNull()
+    expect(calls).toBe(2)
+
+    // 符号链接 .read.json 必须被拒绝跳过，绝不跟随读取
+    const secretSpec = path.join(w.root, "secret.read.json")
+    writeFileSync(secretSpec, JSON.stringify({ encoding: "utf-8" }), "utf8")
+    writeFileSync(path.join(w.inputs, "sym.csv"), "a,b\n1,2\n", "utf8")
+    symlinkSync(secretSpec, path.join(metaDir, "sym.csv.read.json"))
+    const b4 = await warmAndBuildWorkspaceResearchBriefing(w, "t-1", { pool: fakePool })
+    expect(b4!).not.toContain("sym.csv")
+    expect(calls).toBe(2)
+
+    // 池报错时 fail-open 返回 null，绝不阻断回合
+    const { w: w2 } = makeTempWorkspace()
+    writeFileSync(path.join(w2.inputs, "err.csv"), "x\n1\n", "utf8")
+    const failPool = { isSupported: () => true, call: async () => { throw new Error("boom") } }
+    expect(await warmAndBuildWorkspaceResearchBriefing(w2, "t-2", { pool: failPool })).toBeNull()
   })
 })
 

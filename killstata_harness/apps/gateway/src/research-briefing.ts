@@ -1,10 +1,21 @@
 // 开局零回合研究简报：基于已就绪 DataProfile 生成 <= 2,400 字符的紧凑只读中文简报，并严格清洗文件名与列名防提示词注入。
+import { existsSync, lstatSync, mkdirSync, readdirSync } from "node:fs"
+import path from "node:path"
 import type { DataProfile } from "../../../packages/contract/src"
+import { workspaceTableCacheDir } from "./codex-home"
 import { readReadyDataProfileSnapshots } from "./data-profile"
+import { needsConfirmation, readState, specPath } from "./inputs-read"
 import { currentMainSpec } from "./ledger"
+import { getSharedReadonlyPythonPool, type ReadonlyPythonPool } from "./readonly-python-pool"
 import type { WorkspacePaths } from "./workspaces"
 
 export const MAX_RESEARCH_BRIEFING_CHARS = 2400
+const BRIEFING_TABULAR_EXTS = new Set([".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".dta", ".sav", ".zsav", ".parquet", ".pq"])
+const BRIEFING_WARM_MAX_FILES = 4
+const BRIEFING_WARM_MAX_BYTES = 128 * 1024 * 1024
+const BRIEFING_WARM_BUDGET_MS = 3_500
+const BRIEFING_CACHE_MAX = 64
+const warmProfileCache = new Map<string, DataProfile>()
 
 const INJECTION_TAG_RE = /<\/?\s*(?:system|assistant|user|developer|instruction|prompt|tool_call|function_call|proposed_plan|script|img|iframe)[^>]*>/gi
 const ROLE_PREFIX_RE = /\b(?:system|assistant|developer|instruction|ignore\s+previous|disregard\s+all)\s*:/gi
@@ -113,9 +124,16 @@ function formatSingleDataset(inputName: string, profile: DataProfile): string {
     metaParts.push(`工作表 ${sanitizeBriefingToken(rawSheet, 36)}`)
   }
   const lines: string[] = [`- 数据文件：${safeName}（${metaParts.join("，")}）`]
-  const colPreview = profile.columns.slice(0, 12).map((c) => sanitizeBriefingToken(c.name, 32)).join("、")
+  const formatColToken = (c: DataProfile["columns"][number]) => {
+    const colName = sanitizeBriefingToken(c.name, 32)
+    if (c.logicalType === "text") return `${colName}[str]`
+    if (c.logicalType === "date") return `${colName}[date]`
+    if (c.logicalType === "bool") return `${colName}[bool]`
+    return colName
+  }
+  const colPreview = profile.columns.slice(0, 24).map(formatColToken).join("、")
   if (colPreview) {
-    const suffix = profile.columns.length > 12 ? ` 等${profile.columns.length}列` : ""
+    const suffix = profile.columns.length > 24 ? ` 等${profile.columns.length}列` : ""
     lines.push(`  - 列名预览：${colPreview}${suffix}`)
   }
   lines.push(...formatKeysAndTime(profile))
@@ -184,6 +202,156 @@ export function buildWorkspaceResearchBriefing(
     if (currentMainSpec(w, threadId)) return null
     const snapshots = readReadyDataProfileSnapshots(w)
     return buildResearchBriefing(snapshots, maxChars)
+  } catch {
+    return null
+  }
+}
+
+function cacheWarmProfile(key: string, profile: DataProfile): void {
+  if (warmProfileCache.has(key)) warmProfileCache.delete(key)
+  warmProfileCache.set(key, profile)
+  if (warmProfileCache.size > BRIEFING_CACHE_MAX) {
+    const oldest = warmProfileCache.keys().next().value
+    if (oldest !== undefined) warmProfileCache.delete(oldest)
+  }
+}
+
+function isValidWarmProfile(value: unknown): value is DataProfile {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false
+  const obj = value as Record<string, unknown>
+  return obj.schema === "killstata_data_profile" && Array.isArray(obj.columns) && Boolean(obj.table && typeof obj.table === "object")
+}
+
+function statStamp(st: { dev: bigint; ino: bigint; size: bigint; mtimeNs: bigint; ctimeNs: bigint }): string {
+  return `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`
+}
+
+/**
+ * 首回合按需通过常驻只读 Python 池（有界超时、非致命 fail-open）补齐尚未生成回执的输入表画像，
+ * 让新上传的 CSV/DTA/Parquet 或已确认读取方式的 Excel 在 Turn 1 即携带完整列名/主键/缺失简报。
+ */
+export async function warmAndBuildWorkspaceResearchBriefing(
+  w: WorkspacePaths,
+  threadId: string,
+  options?: {
+    maxChars?: number
+    budgetMs?: number
+    pool?: Pick<ReadonlyPythonPool, "isSupported" | "call">
+  },
+): Promise<string | null> {
+  const maxChars = options?.maxChars ?? MAX_RESEARCH_BRIEFING_CHARS
+  try {
+    if (currentMainSpec(w, threadId)) return null
+    const ready = readReadyDataProfileSnapshots(w)
+    const seen = new Set(ready.map((s) => s.inputName))
+    const combined: Array<{ inputName: string; profile: DataProfile }> = [...ready]
+
+    const pool = options?.pool ?? getSharedReadonlyPythonPool()
+    let inputsDirOk = false
+    try {
+      const ist = lstatSync(w.inputs)
+      inputsDirOk = ist.isDirectory() && !ist.isSymbolicLink()
+    } catch {
+      inputsDirOk = false
+    }
+
+    if (pool.isSupported() && inputsDirOk) {
+      const metaDir = path.join(w.inputs, ".ks-meta")
+      let metaDirSafe = true
+      if (existsSync(metaDir)) {
+        try {
+          const mst = lstatSync(metaDir)
+          metaDirSafe = mst.isDirectory() && !mst.isSymbolicLink()
+        } catch {
+          metaDirSafe = false
+        }
+      }
+
+      const candidates: Array<{ name: string; full: string; cacheKey: string }> = []
+      for (const entry of readdirSync(w.inputs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (candidates.length >= BRIEFING_WARM_MAX_FILES) break
+        if (entry.name.startsWith(".") || entry.isSymbolicLink() || seen.has(entry.name)) continue
+        const ext = path.extname(entry.name).toLowerCase()
+        if (!BRIEFING_TABULAR_EXTS.has(ext)) continue
+        const full = path.join(w.inputs, entry.name)
+        let st
+        try {
+          st = lstatSync(full, { bigint: true })
+        } catch {
+          continue
+        }
+        if (!st.isFile() || st.isSymbolicLink() || st.size <= 0n || st.size > BigInt(BRIEFING_WARM_MAX_BYTES)) continue
+
+        // 覆盖全部格式（含 CSV 编码、DTA 值标签与 Excel 读取规格）的 .ks-meta/<name>.read.json 校验与缓存指纹
+        const spPath = specPath(w, entry.name)
+        let specStamp = ""
+        let hasValidSpec = false
+        if (metaDirSafe) {
+          try {
+            const sp = lstatSync(spPath, { bigint: true })
+            if (!sp.isFile() || sp.isSymbolicLink()) continue
+            specStamp = statStamp(sp)
+            hasValidSpec = true
+          } catch (err) {
+            if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") continue
+          }
+        } else {
+          continue
+        }
+        if (needsConfirmation(entry.name)) {
+          if (!hasValidSpec || readState(w, entry.name)?.status !== "confirmed") continue
+        }
+        candidates.push({
+          name: entry.name,
+          full,
+          cacheKey: `${full}\0${statStamp(st)}\0${specStamp}`,
+        })
+      }
+
+      if (candidates.length > 0) {
+        let reproDirOk = false
+        try {
+          mkdirSync(w.repro, { recursive: true, mode: 0o700 })
+          const rst = lstatSync(w.repro)
+          reproDirOk = rst.isDirectory() && !rst.isSymbolicLink()
+        } catch {
+          reproDirOk = false
+        }
+        if (reproDirOk) {
+          const tableCacheDir = workspaceTableCacheDir(w)
+          try { mkdirSync(tableCacheDir, { recursive: true, mode: 0o700 }) } catch {}
+          const deadline = Date.now() + Math.max(250, options?.budgetMs ?? BRIEFING_WARM_BUDGET_MS)
+          for (const item of candidates) {
+            const hit = warmProfileCache.get(item.cacheKey)
+            if (hit) {
+              cacheWarmProfile(item.cacheKey, hit)
+              combined.push({ inputName: item.name, profile: hit })
+              continue
+            }
+            const remaining = deadline - Date.now()
+            if (remaining < 100) break
+            try {
+              const res = await pool.call({
+                op: "data_profile",
+                args: { file: item.full, max_rows: 20_000, cache: true },
+                cwd: w.repro,
+                env: { KAUSAL_TABLE_CACHE_DIR: tableCacheDir },
+                timeoutMs: remaining,
+              })
+              if (res?.ok && isValidWarmProfile(res.result)) {
+                cacheWarmProfile(item.cacheKey, res.result)
+                combined.push({ inputName: item.name, profile: res.result })
+              }
+            } catch {
+              // 非致命预热：超时或异常时静默跳过，绝不阻断回合启动。
+            }
+          }
+        }
+      }
+    }
+
+    combined.sort((a, b) => a.inputName.localeCompare(b.inputName))
+    return buildResearchBriefing(combined, maxChars)
   } catch {
     return null
   }

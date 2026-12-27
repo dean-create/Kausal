@@ -5,8 +5,9 @@ Covers:
   #360 non-multiple chunk limit, #365 chunksize<=0 ValueError.
 - rdrobust==2.1.4: #33 zero-weight exclusion before bandwidth selection,
   CR1 effective-sample fit_rdd & save_result compatibility, #31 single-bin rdplot.
-- statspai==1.62.0: row-order/index invariance (L2), clustered ddd t(G-1),
-  fepois log link/normal CI, and HonestDiD sp.sensitivity_rr verification & error paths.
+- statspai==1.65.1: row-order/index invariance (L2), clustered ddd t(G-1),
+  fepois log link/normal CI, HonestDiD sp.sensitivity_rr, Chinese/non-Latin formula columns,
+  two-step Heckman, gee(time=), and factor(lower=).
 """
 
 from __future__ import annotations
@@ -31,8 +32,8 @@ def test_pinned_upgrade_package_versions() -> None:
 
     assert importlib_metadata.version("pyreadstat") == "1.3.9"
     assert importlib_metadata.version("rdrobust") == "2.1.4"
-    assert importlib_metadata.version("statspai") == "1.62.0"
-    assert sp.__version__ == "1.62.0"
+    assert importlib_metadata.version("statspai") == "1.65.1"
+    assert sp.__version__ == "1.65.1"
 
 
 def test_pyreadstat_139_chunk_limit_chunksize_validation_and_malformed_header_guard(tmp_path: Path) -> None:
@@ -207,3 +208,79 @@ def test_statspai_162_invariance_clustered_ddd_fepois_and_sensitivity_rr() -> No
         sp.sensitivity_rr(betahat, num_pre_periods=2)
     with pytest.raises(Exception, match="num_pre_periods"):
         sp.sensitivity_rr(betahat, sigma=sigma, num_pre_periods=0)
+
+
+def test_statspai_1651_chinese_formula_heckman_and_gee_factor_options() -> None:
+    import statspai as sp
+
+    rng = np.random.default_rng(20261227)
+
+    # 1. Chinese/non-Latin formula column names (4bb69dfc) match ASCII-renamed OLS exactly
+    n = 120
+    treat = rng.integers(0, 2, size=n).astype(float)
+    ctrl = rng.normal(size=n)
+    y_zh = 1.0 + 2.5 * treat + 0.8 * ctrl + rng.normal(scale=0.1, size=n)
+    df_zh = pd.DataFrame({"人均GDP": y_zh, "政策处理": treat, "控制变量": ctrl})
+    df_en = pd.DataFrame({"y": y_zh, "treat": treat, "ctrl": ctrl})
+    r_zh = sp.regress("人均GDP ~ 政策处理 + 控制变量", data=df_zh)
+    r_en = sp.regress("y ~ treat + ctrl", data=df_en)
+    assert math.isclose(float(r_zh.params["政策处理"]), float(r_en.params["treat"]), rel_tol=1e-12)
+    assert math.isclose(float(r_zh.params["控制变量"]), float(r_en.params["ctrl"]), rel_tol=1e-12)
+    assert math.isclose(float(r_zh.std_errors["政策处理"]), float(r_en.std_errors["treat"]), rel_tol=1e-12)
+
+    # 2. Two-step Heckman sample & SE fix (57f4f52e): missing y/x on selected rows must be dropped from stage-1 too
+    n_hk = 400
+    z = rng.normal(size=n_hk)
+    x = rng.normal(size=n_hk)
+    u1 = rng.normal(size=n_hk)
+    u2 = 0.6 * u1 + math.sqrt(1.0 - 0.36) * rng.normal(size=n_hk)
+    sel = (0.3 + 0.8 * z + 0.4 * x + u2 > 0.0).astype(int)
+    y_hk = np.where(sel == 1, 1.0 + 2.0 * x + u1, np.nan)
+    df_hk = pd.DataFrame({"y": y_hk, "x": x, "z": z, "sel": sel})
+    sel_idx = df_hk.index[df_hk["sel"] == 1].tolist()
+    df_hk.loc[sel_idx[:5], "y"] = np.nan
+    df_hk.loc[sel_idx[5:10], "x"] = np.nan
+    df_hk_clean = df_hk.drop(index=sel_idx[:10]).reset_index(drop=True)
+
+    r_hk = sp.heckman(df_hk, y="y", x=["x"], select="sel", z=["x", "z"], method="twostep")
+    r_hk_clean = sp.heckman(df_hk_clean, y="y", x=["x"], select="sel", z=["x", "z"], method="twostep")
+    assert int(r_hk.nobs) == len(df_hk_clean) == n_hk - 10
+    assert "mills:lambda" in r_hk.params.index
+    assert math.isclose(float(r_hk.params["x"]), float(r_hk_clean.params["x"]), rel_tol=1e-12)
+    assert math.isclose(float(r_hk.std_errors["x"]), float(r_hk_clean.std_errors["x"]), rel_tol=1e-12)
+    assert math.isclose(float(r_hk.params["x"]), 2.0, abs_tol=0.35)
+    # Two-step Greene SE accounts for generated-regressor IMR uncertainty, differing from naive OLS on selected rows
+    r_ols_sel = sp.regress("y ~ x", data=df_hk_clean[df_hk_clean["sel"] == 1])
+    assert not math.isclose(float(r_hk.std_errors["x"]), float(r_ols_sel.std_errors["x"]), rel_tol=1e-3)
+
+    # 3. Runtime verification of 1.63–1.65 Stata parity features: GEE(time=, gaps=), factor(lower=, n_starts=),
+    #    regress(collinear="stata"), and logit complete-separation rejection
+    gee_rows = []
+    for i in range(60):
+        ui = float(rng.normal(scale=0.5))
+        for t in (1, 2, 3, 4):
+            if i % 6 == 0 and t == 2:
+                continue
+            xv = float(rng.normal())
+            yv = 1.0 + 2.0 * xv + ui + float(rng.normal(scale=0.5))
+            gee_rows.append({"id": i, "t": t, "x": xv, "y": yv})
+    r_gee = sp.gee("y ~ x", data=pd.DataFrame(gee_rows), id="id", time="t", corstr="unstructured", gaps="drop")
+    assert int(r_gee.nobs) == len(gee_rows)
+    assert math.isclose(float(r_gee.params["x"]), 2.0, abs_tol=0.25)
+
+    f_latent = rng.normal(size=200)
+    df_fac = pd.DataFrame({f"v{k}": 0.8 * f_latent + rng.normal(scale=0.4, size=200) for k in range(4)})
+    r_fac = sp.factor(df_fac, variables=["v0", "v1", "v2", "v3"], n_factors=1, method="ml", lower=1e-4, n_starts=3)
+    assert r_fac.loadings.shape == (4, 1)
+    assert all(float(u) >= 1e-4 and math.isfinite(float(u)) for u in r_fac.uniqueness.values)
+
+    x1 = rng.normal(size=100)
+    df_col = pd.DataFrame({"y": 1.0 + 3.0 * x1 + rng.normal(scale=0.1, size=100), "x1": x1, "x2": 2.0 * x1})
+    r_col = sp.regress("y ~ x1 + x2", data=df_col, collinear="stata")
+    assert len(r_col.params) == 2 and "x2" in r_col.params.index and "x1" not in r_col.params.index
+    assert math.isclose(float(r_col.params["x2"]), 1.5, abs_tol=0.1)
+
+    x_sep = np.linspace(-3.0, 3.0, 40)
+    df_sep = pd.DataFrame({"y": (x_sep > 0.0).astype(int), "x": x_sep})
+    with pytest.raises(Exception, match="separates|perfectly"):
+        sp.logit("y ~ x", data=df_sep)

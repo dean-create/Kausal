@@ -93,7 +93,7 @@ const FALLBACK_CORE_LOCKED_PACKAGES: Readonly<Record<string, string>> = {
   pyreadstat: "1.3.9",
   pypdf: "7.2.0",
   "charset-normalizer": "3.5.3",
-  statspai: "1.62.0",
+  statspai: "1.65.1",
   "stata-code": "0.19.2",
 }
 

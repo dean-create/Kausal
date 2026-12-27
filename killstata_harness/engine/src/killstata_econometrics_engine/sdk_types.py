@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 import importlib
 import json
 import math
+import numbers
 import os
 from pathlib import Path
 from typing import Any
@@ -341,6 +342,28 @@ class EconometricResult:
     panel: dict[str, Any] | None = None
     cross_check_report: dict[str, Any] | None = None
     _verify_context: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @property
+    def n_clusters(self) -> int | None:
+        """返回有效聚类数（单聚类为聚类组数，多维聚类取最小聚类数，非聚类返回 None）；保留 clusters 字典结构不变。"""
+        if not isinstance(self.clusters, dict):
+            return None
+        counts = self.clusters.get("counts")
+        if not isinstance(counts, dict) or not counts:
+            return None
+        vals: list[int] = []
+        for raw in counts.values():
+            if isinstance(raw, bool):
+                continue
+            if isinstance(raw, numbers.Integral):
+                iv = int(raw)
+                if iv > 0:
+                    vals.append(iv)
+            elif isinstance(raw, numbers.Real):
+                fv = float(raw)
+                if math.isfinite(fv) and fv.is_integer() and fv > 0:
+                    vals.append(int(fv))
+        return min(vals) if vals else None
 
     def tidy(self):
         import pandas as pd

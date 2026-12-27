@@ -270,7 +270,7 @@ export async function stageDesktopRuntime(opts: StageDesktopOptions = {}): Promi
       {
         schema: "kausal_desktop_runtime",
         version: 1,
-        appVersion: launcherPkg.version ?? "0.2.20",
+        appVersion: launcherPkg.version ?? "0.2.21",
         platform,
         arch,
         pythonStrategy: "on_demand_two_layer_reuse",

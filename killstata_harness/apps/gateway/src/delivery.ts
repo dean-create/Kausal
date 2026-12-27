@@ -49,9 +49,9 @@ export const freeDeliverToolSpec = {
   inputSchema: { type: "object", additionalProperties: false, required: ["title", "summary", "files"],
     properties: { title: { type: "string", minLength: 1 }, summary: { type: "string", minLength: 1 }, files: { type: "array", minItems: 1, maxItems: 100, items: { type: "string", minLength: 1 } },
       mainResult: { type: "string", minLength: 1, description: "files中明确选择的主结果相对路径；仅定位，不授来源认证" },
-      entrypoint: { type: "string", pattern: "\\.py$", description: "输出目录内的 .py 入口脚本（估计结果交付必填，后端将在干净目录逐字节重跑校验）" }, support: { type: "array", maxItems: 50, items: { type: "string", pattern: "\\.py$" } },
+      entrypoint: { type: "string", pattern: "\\.py$", description: "输出目录内的 .py 入口脚本（估计结果交付必填，后端将在干净目录逐字节重跑校验）" }, support: { type: "array", maxItems: 50, items: { type: "string", pattern: "\\.py$" }, description: "可选：仅填入口脚本 import 的辅助 .py 模块相对路径；估计结果与诊断 JSON 请放 files，严禁放入 support" },
       method: methodDeliverSchema,
-      autoReport: { type: "boolean", description: "可选（默认 false）。设为 true 且重放通过（reproduced）时，自动调用默认候选模型生成标准论文三线表与报告并随响应返回；若出表失败则降级返回 autoReportError，不影响已通过的交付。" } } },
+      autoReport: { type: "boolean", description: "推荐设为 true（默认 false）。设为 true 且重放通过（reproduced）时，同回合一步自动生成标准论文三线表与系数图并随响应返回，省去额外 research_report 往返；若出表失败则降级返回 autoReportError，不影响已通过的交付。" } } },
 }
 
 /** 解析输出目录内的相对路径；越界、符号链接、非普通文件一律拒绝。 */
