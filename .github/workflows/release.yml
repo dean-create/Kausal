@@ -77,10 +77,20 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           KAUSAL_UPDATER_PUBKEY: ${{ secrets.KAUSAL_UPDATER_PUBKEY }}
         run: |
+          $ErrorActionPreference = "Stop"
           if ($env:TAURI_SIGNING_PRIVATE_KEY -and $env:KAUSAL_UPDATER_PUBKEY) {
-            bun x @tauri-apps/cli@2.13.1 build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":true}}'
+            $updaterCfg = Join-Path $env:RUNNER_TEMP "tauri-updater-win.json"
+            bun --no-env-file -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: (process.env.KAUSAL_UPDATER_PUBKEY || "").trim(), endpoints: ["https://github.com/" + (process.env.GITHUB_REPOSITORY || "dean-create/Kausal") + "/releases/latest/download/latest.json"] } } }))' "$updaterCfg"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            try {
+              bun x @tauri-apps/cli@2.13.1 build --bundles nsis --config "$updaterCfg"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            } finally {
+              Remove-Item -Force "$updaterCfg" -ErrorAction SilentlyContinue
+            }
           } else {
             bun x @tauri-apps/cli@2.13.1 build --bundles nsis
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
       - name: Package & smoke-test Kausal-Setup-x64.exe
@@ -250,6 +260,7 @@ jobs:
           _TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           _KAUSAL_UPDATER_PUBKEY: ${{ secrets.KAUSAL_UPDATER_PUBKEY }}
         run: |
+          set -euo pipefail
           unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD KAUSAL_UPDATER_PUBKEY
           if [ -n "${_APPLE_CERT_P12_BASE64:-}" ] && [ -n "${_APPLE_SIGNING_IDENTITY:-}" ]; then
             export APPLE_CERTIFICATE="$_APPLE_CERT_P12_BASE64"
@@ -263,9 +274,14 @@ jobs:
           fi
           if [ -n "${_TAURI_SIGNING_PRIVATE_KEY:-}" ] && [ -n "${_KAUSAL_UPDATER_PUBKEY:-}" ]; then
             export TAURI_SIGNING_PRIVATE_KEY="$_TAURI_SIGNING_PRIVATE_KEY"
-            export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="${_TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}"
+            if [ -n "${_TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
+              export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$_TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+            fi
             export KAUSAL_UPDATER_PUBKEY="$_KAUSAL_UPDATER_PUBKEY"
-            bun x @tauri-apps/cli@2.13.1 build --bundles dmg,app --config '{"bundle":{"createUpdaterArtifacts":true}}'
+            UPDATER_CFG="${RUNNER_TEMP:-/tmp}/tauri-updater-mac.json"
+            trap 'rm -f "$UPDATER_CFG"' EXIT
+            bun --no-env-file -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: (process.env.KAUSAL_UPDATER_PUBKEY || "").trim(), endpoints: ["https://github.com/" + (process.env.GITHUB_REPOSITORY || "dean-create/Kausal") + "/releases/latest/download/latest.json"] } } }))' "$UPDATER_CFG"
+            bun x @tauri-apps/cli@2.13.1 build --bundles dmg,app --config "$UPDATER_CFG"
           else
             bun x @tauri-apps/cli@2.13.1 build --bundles dmg,app
           fi
