@@ -241,26 +241,26 @@ const ESTIMAND_SYNONYM_GROUPS: readonly (readonly string[])[] = [
 
 /** 非线性变换尺度红线：若规格与结果在这些尺度上冲突，严禁靠剥离中文或词元放宽放行。 */
 const NONLINEAR_SCALE_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
-  ["irr", /(?<![A-Za-z0-9_])irr(?![A-Za-z0-9_])|incidence[\s_-]*rate[\s_-]*ratio|发生率比|发病率比/i],
-  ["ame", /(?<![A-Za-z0-9_])ame(?![A-Za-z0-9_])|average[\s_-]*marginal[\s_-]*effect|平均边际效应/i],
-  ["oddsratio", /(?<![A-Za-z0-9_])(?:odds[\s_-]*ratio|or)(?![A-Za-z0-9_])|优势比|比值比/i],
-  ["hazardratio", /(?<![A-Za-z0-9_])(?:hazard[\s_-]*ratio|hr)(?![A-Za-z0-9_])|风险比/i],
+  ["irr", /(?<![A-Za-z0-9])irr(?![A-Za-z0-9])|incidence[\s_-]*rate[\s_-]*ratio|发生率比|发病率比/i],
+  ["ame", /(?<![A-Za-z0-9])ame(?![A-Za-z0-9])|average[\s_-]*marginal[\s_-]*effect|平均边际效应/i],
+  ["oddsratio", /(?<![A-Za-z0-9])(?:[Oo][Dd][Dd][Ss][\s_-]*[Rr][Aa][Tt][Ii][Oo]|OR)(?![A-Za-z0-9])|优势比|比值比/],
+  ["hazardratio", /(?<![A-Za-z0-9])(?:[Hh][Aa][Zz][Aa][Rr][Dd][\s_-]*[Rr][Aa][Tt][Ii][Oo]|HR)(?![A-Za-z0-9])|风险比/],
 ]
 
 const CORE_ESTIMAND_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
-  ["indirecteffect", /(?<![A-Za-z0-9_])(?:indirect[\s_-]*effect|acme|mediation)(?![A-Za-z0-9_])/i],
-  ["directeffect", /(?<![A-Za-z0-9_])(?:direct[\s_-]*effect|ade)(?![A-Za-z0-9_])/i],
-  ["att", /(?<![A-Za-z0-9_])(?:sdid[\s_-]*att|staggered[\s_-]*att|att)(?![A-Za-z0-9_])/i],
-  ["ate", /(?<![A-Za-z0-9_])(?:ate[\s/_-]*cate|cate|ate)(?![A-Za-z0-9_])/i],
-  ["late", /(?<![A-Za-z0-9_])late(?![A-Za-z0-9_])|local[\s_-]*average[\s_-]*treatment[\s_-]*effect/i],
-  ["rdrobust", /(?<![A-Za-z0-9_])(?:rd[\s_-]*robust|rdrobust|rdd)(?![A-Za-z0-9_])/i],
-  ["did", /(?<![A-Za-z0-9_])(?:did2s|twfe|did|event[\s_-]*study)(?![A-Za-z0-9_])/i],
-  ["ppml", /(?<![A-Za-z0-9_])(?:ppml|fepois|poisson)(?![A-Za-z0-9_])/i],
-  ["quantile", /(?<![A-Za-z0-9_])(?:quantile|qreg|qte|rif)(?![A-Za-z0-9_])/i],
-  ["threshold", /(?<![A-Za-z0-9_])(?:threshold[\s_-]*regression|threshold|kink)(?![A-Za-z0-9_])/i],
-  ["itt", /(?<![A-Za-z0-9_])itt(?![A-Za-z0-9_])/i],
-  ["tot", /(?<![A-Za-z0-9_])tot(?![A-Za-z0-9_])/i],
-  ["coefficient", /(?<![A-Za-z0-9_])(?:coefficient|coef|beta|slope|ols)(?![A-Za-z0-9_])/i],
+  ["indirecteffect", /(?<![A-Za-z0-9])(?:indirect[\s_-]*effect|acme|mediation)(?![A-Za-z0-9])/i],
+  ["directeffect", /(?<![A-Za-z0-9])(?:direct[\s_-]*effect|ade)(?![A-Za-z0-9])/i],
+  ["att", /(?<![A-Za-z0-9])(?:sdid[\s_-]*att|staggered[\s_-]*att|att)(?![A-Za-z0-9])/i],
+  ["ate", /(?<![A-Za-z0-9])(?:ate[\s/_-]*cate|cate|ate)(?![A-Za-z0-9])/i],
+  ["late", /(?<![A-Za-z0-9])late(?![A-Za-z0-9])|local[\s_-]*average[\s_-]*treatment[\s_-]*effect/i],
+  ["rdrobust", /(?<![A-Za-z0-9])(?:rd[\s_-]*robust|rdrobust|rdd)(?![A-Za-z0-9])/i],
+  ["did", /(?<![A-Za-z0-9])(?:did2s|twfe|did|event[\s_-]*study)(?![A-Za-z0-9])/i],
+  ["ppml", /(?<![A-Za-z0-9])(?:ppml|fepois|poisson)(?![A-Za-z0-9])/i],
+  ["quantile", /(?<![A-Za-z0-9])(?:quantile|qreg|qte|rif)(?![A-Za-z0-9])/i],
+  ["threshold", /(?<![A-Za-z0-9])(?:threshold[\s_-]*regression|threshold|kink)(?![A-Za-z0-9])/i],
+  ["itt", /(?<![A-Za-z0-9])itt(?![A-Za-z0-9])/i],
+  ["tot", /(?<![A-Za-z0-9])tot(?![A-Za-z0-9])/i],
+  ["coefficient", /(?<![A-Za-z0-9])(?:coefficient|coef|beta|slope|ols)(?![A-Za-z0-9])/i],
 ]
 
 export const LINEAR_COEF_COMPAT_ESTIMANDS = new Set([

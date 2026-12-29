@@ -542,6 +542,30 @@ describe("Wave 3 G-15: settings.ts forwards reasoningDialect for auto-title and 
     saveSettings({ provider: "spark", model: "generalv3.5", reasoningEffort: null })
     expect(upstreamRuntimeFields(resolveUpstreamConfig())).toEqual({ reasoningDialect: "none" })
 
+    // MiniMax DeepSeek-Flash defaults to reasoningEffort: "low" when unset; explicit override and other MiniMax models stay intact
+    saveSettings({ provider: "minimax", model: "DeepSeek-Flash", reasoningEffort: null })
+    expect(upstreamRuntimeFields(resolveUpstreamConfig())).toEqual({
+      protocol: "openai-completions",
+      reasoningEffort: "low",
+      reasoningDialect: "openai-effort",
+    })
+    saveSettings({ provider: "minimax", model: "DeepSeek-Flash", reasoningEffort: "high" })
+    expect(upstreamRuntimeFields(resolveUpstreamConfig())).toEqual({
+      protocol: "openai-completions",
+      reasoningEffort: "high",
+      reasoningDialect: "openai-effort",
+    })
+    saveSettings({ provider: "minimax", model: "DeepSeek-Flash", reasoningEffort: "off" })
+    expect(upstreamRuntimeFields(resolveUpstreamConfig())).toEqual({
+      protocol: "openai-completions",
+      reasoningEffort: "off",
+      reasoningDialect: "openai-effort",
+    })
+    saveSettings({ provider: "deepseek", model: "DeepSeek-Flash", reasoningEffort: null })
+    expect(upstreamRuntimeFields(resolveUpstreamConfig())).toEqual({ reasoningDialect: "deepseek" })
+    saveSettings({ provider: "minimax", model: "MiniMax-M4", reasoningEffort: null })
+    expect(upstreamRuntimeFields(resolveUpstreamConfig())).toEqual({ reasoningDialect: "openai-effort" })
+
     // Verify auto-title actually disables thinking using upstreamRuntimeFields output
     saveSettings({ provider: "deepseek", model: "deepseek-chat", reasoningEffort: null, fastModel: "auto" })
     const runtimeFields = upstreamRuntimeFields(resolveUpstreamConfig())

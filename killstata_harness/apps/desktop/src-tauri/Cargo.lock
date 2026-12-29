@@ -1736,7 +1736,7 @@ dependencies = [
 
 [[package]]
 name = "kausal-desktop"
-version = "0.2.22"
+version = "0.2.23"
 dependencies = [
  "libc",
  "serde",

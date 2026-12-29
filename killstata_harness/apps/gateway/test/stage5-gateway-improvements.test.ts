@@ -576,16 +576,25 @@ describe("#4 reports.ts 错误透传与 ledger.ts did2s / sameEstimand / validat
     expect(sameEstimand("LATE - 局部平均处理效应", "LATE")).toBe(true)
     expect(sameEstimand("DID 双向固定效应系数", "DID")).toBe(true)
     expect(sameEstimand("Coefficient（线性回归斜率）", "Coefficient")).toBe(true)
+    // snake_case 复合估计量（如 First_stage_coefficient / IV_LATE / Staggered_ATT）应识别核心词元，且不破坏非线性尺度红线
+    expect(sameEstimand("First_stage_coefficient", "Coefficient")).toBe(true)
+    expect(sameEstimand("Panel_FE_Coefficient", "Coefficient")).toBe(true)
+    expect(sameEstimand("IV_LATE", "LATE")).toBe(true)
+    expect(sameEstimand("first_or_second_coefficient", "Coefficient")).toBe(true)
 
     // 真实尺度冲突红线绝不放松
     for (const [a, b] of [
       ["IRR", "Coefficient"],
+      ["PPML_IRR", "Coefficient"],
       ["IRR（发生率比）", "Coefficient"],
       ["PPML 发生率比 IRR", "Coefficient"],
       ["AME", "Coefficient"],
+      ["Logit_AME", "Coefficient"],
       ["AME（平均边际效应）", "Coefficient"],
       ["Odds Ratio", "Coefficient"],
+      ["Logit_OR", "Coefficient"],
       ["Hazard Ratio", "Coefficient"],
+      ["Cox_HR", "Coefficient"],
       ["ATT", "LATE"],
       ["ATT", "RD_Robust"],
     ] as const) {

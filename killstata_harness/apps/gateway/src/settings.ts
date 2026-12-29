@@ -949,9 +949,10 @@ export function resolveEffectiveMaxOutputTokens(u: Pick<ReturnType<typeof resolv
   return undefined
 }
 
+export const defaultReasoningEffortForModel = (providerId: string, modelId: string): ReasoningEffort | null => providerId === "minimax" && /^deepseek-flash$/i.test(modelId.trim()) ? "low" : null
 export function resolveUpstreamExecution(u: Pick<ReturnType<typeof resolveUpstreamConfig>, "provider" | "settings">) {
   const protocol: ModelProtocol = u.settings.protocol ?? providerDefaultProtocol(u.provider)
-  const reasoningEffort: ReasoningEffort | null = u.settings.reasoningEffort ?? null
+  const reasoningEffort: ReasoningEffort | null = u.settings.reasoningEffort ?? defaultReasoningEffortForModel(u.provider.id, u.settings.model)
   const reasoningDialect: ReasoningDialect = u.provider.reasoningDialect ?? (protocol === "anthropic-messages" ? "anthropic-adaptive" : "none")
   return { protocol, reasoningEffort, reasoningDialect }
 }
