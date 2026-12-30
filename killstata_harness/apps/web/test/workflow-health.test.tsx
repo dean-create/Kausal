@@ -753,6 +753,11 @@ describe("store.ts 阶段/门禁状态同步、竞态保护与重置", () => {
       }
     }
 
+    api.health = async () => ({ ok: true, version: "0.2.25", model: "m", modelConfigured: true })
+    api.workspaces = async () => []
+    api.typography = async () => ({ configured: false, typography: { preset: "default", uncertainty: "se", precision: 3, stars: true } })
+    await storeMod.boot()
+
     await storeMod.openWorkspace(WS_ID, { threadId: THREAD_A })
     expect(stateCalls).toEqual([THREAD_A])
     expect(readStoreSnapshot().workflowStage).toBe("estimation")
@@ -835,6 +840,11 @@ describe("store.ts 阶段/门禁状态同步、竞态保护与重置", () => {
     api.state = async () => ({ pending: [], deliveries: [], active: [], usage: [] })
     api.readThread = async () => ({ turns: [] })
     api.startTurn = async (_ws, _tid, _text, mode) => { startModes.push(mode); return { turnId: "turn-m1" } }
+
+    api.health = async () => ({ ok: true, version: "0.2.25", model: "m", modelConfigured: true })
+    api.workspaces = async () => []
+    api.typography = async () => ({ configured: false, typography: { preset: "default", uncertainty: "se", precision: 3, stars: true } })
+    await storeMod.boot()
 
     await storeMod.openWorkspace(WS_ID, { threadId: THREAD_A })
     storeMod.setPlanMode(true)

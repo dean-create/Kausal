@@ -1097,27 +1097,32 @@ describe("M1 native desktop chrome, status bar, Quick Entry, native context menu
     api.state = async () => ({ pending: [], deliveries: [], active: [], usage: [] })
 
     // 1. Multi-window URL ?ks-win=project&ws=ws-2&thread=t-2b opens exact target
-    ;(globalThis as { window?: unknown }).window = {
-      location: { search: "?ks-win=project&ws=ws-2&thread=t-2b" },
-      innerWidth: 1440,
-      __TAURI_INTERNALS__: { invoke: async () => null },
-    }
-    await storeMod.boot()
-    expect(openedThreads).toEqual(["ws-2:t-2b"])
-    expect(loadLastThreadForWorkspace("ws-2")).toBe("t-2b")
+    try {
+      ;(globalThis as { window?: unknown }).window = {
+        location: { search: "?ks-win=project&ws=ws-2&thread=t-2b" },
+        innerWidth: 1440,
+        __TAURI_INTERNALS__: { invoke: async () => null },
+      }
+      await storeMod.boot()
+      expect(openedThreads).toEqual(["ws-2:t-2b"])
+      expect(loadLastThreadForWorkspace("ws-2")).toBe("t-2b")
 
-    // 2. Restart without URL restores ws-2, t-2b, and desktop panelOpen=true
-    storeMod.openCanvas("data")
-    expect(storage.getItem(PANEL_OPEN_KEY)).toBe("1")
-    openedThreads.length = 0
-    ;(globalThis as { window?: unknown }).window = {
-      location: { search: "" },
-      innerWidth: 1440,
-      __TAURI_INTERNALS__: { invoke: async () => null },
+      // 2. Restart without URL restores ws-2, t-2b, and desktop panelOpen=true
+      storeMod.openCanvas("data")
+      expect(storage.getItem(PANEL_OPEN_KEY)).toBe("1")
+      openedThreads.length = 0
+      ;(globalThis as { window?: unknown }).window = {
+        location: { search: "" },
+        innerWidth: 1440,
+        __TAURI_INTERNALS__: { invoke: async () => null },
+      }
+      await storeMod.boot()
+      expect(openedThreads).toEqual(["ws-2:t-2b"])
+      expect(shouldRestoreDesktopPanel({ viewportWidth: 1440 })).toBe(true)
+    } finally {
+      storeMod.closePanel()
+      api.workspaces = async () => []
+      await storeMod.boot()
     }
-    await storeMod.boot()
-    expect(openedThreads).toEqual(["ws-2:t-2b"])
-    expect(shouldRestoreDesktopPanel({ viewportWidth: 1440 })).toBe(true)
-    storeMod.closePanel()
   })
 })
