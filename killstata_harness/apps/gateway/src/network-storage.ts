@@ -412,6 +412,7 @@ export async function buildDesktopDiagnosticsBundle(opts?: {
     customPypiIndexUrl: net.customPypiIndexUrl ? safeUrl(net.customPypiIndexUrl) : null,
     effectivePypiUrls: net.effectivePypiUrls.map(safeUrl),
   }
+  const pathSecrets = [dataDir(), runtimeDir()].filter(Boolean)
   const st = measureStorageBreakdown()
   let workspaceCount = 0
   try { workspaceCount = listWorkspaces().length } catch {}
@@ -423,11 +424,11 @@ export async function buildDesktopDiagnosticsBundle(opts?: {
     uptimeSeconds: Math.max(0, Math.floor(process.uptime())),
     python: py ? {
       ready: py.ready, mode: py.mode, isolationPolicy: py.isolationPolicy ?? null,
-      activePython: py.activePython ? redact(py.activePython) : null,
+      activePython: py.activePython ? redact(py.activePython, pathSecrets) : null,
       activeVersion: py.activeVersion, activeSource: py.activeSource,
       isolatedVenvExists: py.isolatedVenv?.exists ?? false,
       isolatedVenvReady: py.isolatedVenv?.ready ?? false,
-      isolatedVenvPath: redact(py.isolatedVenvPath),
+      isolatedVenvPath: redact(py.isolatedVenvPath, pathSecrets),
       basePythonVersion: py.basePython?.version ?? null,
       basePythonSource: py.basePython?.source ?? null,
       uvAvailable: py.uvAvailable, requiredCoreCount: py.requiredCoreCount,

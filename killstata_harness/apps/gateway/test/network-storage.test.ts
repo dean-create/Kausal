@@ -650,6 +650,9 @@ describe("HTTP /api/runtime/{network,storage,storage/clean,diagnostics-bundle}",
     expect(safe).not.toContain("tok_secret_123")
     expect(safe).not.toContain("k999")
     expect(safe).toContain("http://***@proxy.corp:8080")
+    // Linux /tmp 路径与自定义运行目录路径在全平台均应脱敏
+    expect(redact("/tmp/ks-nethttp-rt-xHC0r0/venv/bin/python")).toBe("[路径已脱敏]")
+    expect(redact("/opt/custom-lab-secret/venv/bin/python", ["/opt/custom-lab-secret"])).not.toContain("custom-lab-secret")
 
     const qMasked = maskUrlAuth("https://pypi.corp/simple?token=tok_secret_123&v=1")
     expect(qMasked.hasAuth).toBe(true)
