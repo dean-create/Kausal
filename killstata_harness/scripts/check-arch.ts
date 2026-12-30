@@ -93,6 +93,7 @@ export const GALLERY_EXEMPT_COMPONENTS = new Set([
   "DataDictionaryProposals.tsx",
   "DecisionReferences.tsx",
   "Dialog.tsx",
+  "EnvironmentSettings.tsx",
   "EvidenceMatrixPanel.tsx",
   "GeneralSettings.tsx",
   "HomeChips.tsx",

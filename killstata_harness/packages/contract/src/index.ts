@@ -557,6 +557,7 @@ export type PythonCandidateInfo = {
   requiredCoreCount: number
   missingPackages: string[]
   incompatiblePackages: PythonIncompatiblePackage[]
+  installedVersions?: Record<string, string>
 }
 export type PythonInstallPhase =
   | "idle"
@@ -579,6 +580,24 @@ export type PythonInstallProgress = {
   targetPython?: string
 }
 export type PythonRuntimeMode = "reused_local" | "isolated_venv" | "env_override" | "missing"
+export type PythonIsolationPolicy = "isolated_venv_first" | "custom_override"
+export type PythonBaseInterpreterInfo = {
+  path: string
+  version: string | null
+  source: PythonCandidateSource
+  label: string
+}
+export type PythonIsolatedVenvInfo = {
+  exists: boolean
+  path: string
+  ready: boolean
+  version: string | null
+  installedCoreCount: number
+  requiredCoreCount: number
+  missingPackages: string[]
+  incompatiblePackages: PythonIncompatiblePackage[]
+  installedVersions?: Record<string, string>
+}
 export type PythonRuntimeStatusView = {
   schema: "killstata_python_runtime"
   version: 1
@@ -586,12 +605,16 @@ export type PythonRuntimeStatusView = {
   arch: string
   ready: boolean
   mode: PythonRuntimeMode
+  isolationPolicy?: PythonIsolationPolicy
   activePython: string | null
   activeVersion: string | null
   activeSource: PythonCandidateSource | null
   activeLabel: string | null
   selectedPython: string | null
   isolatedVenvPath: string
+  basePython?: PythonBaseInterpreterInfo | null
+  isolatedVenv?: PythonIsolatedVenvInfo
+  cacheSizeBytes?: number
   uvAvailable: boolean
   requiredCoreCount: number
   missingPackages: string[]
@@ -600,6 +623,7 @@ export type PythonRuntimeStatusView = {
   install: PythonInstallProgress
   probedAt: number
 }
+export type PythonClearCacheResponse = { ok: true; freedBytes: number; cacheSizeBytes: number }
 export type PythonSelectRequest = { pythonPath: string | null }
 export type PythonInstallRequest = { basePythonPath?: string | null; forceReinstall?: boolean }
 
@@ -964,4 +988,95 @@ export type DataEditorAuditReport = {
   totalCount: number
   checks: DataEditorAuditCheck[]
   generatedAt: number
+}
+
+// ---- M2 网络代理 / PyPI 镜像、磁盘占用治理与全局脱敏诊断包契约 ----
+export type ProxyMode = "system" | "custom" | "direct"
+export type PypiMirrorPreset = "auto" | "tuna" | "aliyun" | "pypi" | "custom"
+export type NetworkConfigView = {
+  schema: "killstata_network_config"
+  version: 1
+  proxyMode: ProxyMode
+  httpProxy: string | null
+  hasProxyAuth: boolean
+  noProxy: string
+  pypiMirror: PypiMirrorPreset
+  customPypiIndexUrl: string | null
+  effectivePypiUrls: string[]
+}
+export type NetworkConfigPatch = {
+  proxyMode?: ProxyMode
+  httpProxy?: string | null
+  noProxy?: string | null
+  pypiMirror?: PypiMirrorPreset
+  customPypiIndexUrl?: string | null
+}
+export type StorageCleanTarget = "download_cache" | "workspace_cache" | "trash"
+export type StorageBreakdownView = {
+  schema: "killstata_storage_breakdown"
+  version: 1
+  dataDir: string
+  runtimeDir: string
+  totalBytes: number
+  reclaimableBytes: number
+  pythonVenvBytes: number
+  downloadCacheBytes: number
+  workspaceCacheBytes: number
+  workspacesDataBytes: number
+  trashBytes: number
+  measuredAt: number
+}
+export type StorageCleanRequest = {
+  targets: StorageCleanTarget[]
+}
+export type StorageCleanResponse = {
+  ok: true
+  freedBytes: number
+  cleanedTargets: StorageCleanTarget[]
+  storage: StorageBreakdownView
+}
+export type DesktopDiagnosticsBundle = {
+  schema: "killstata_desktop_diagnostics"
+  version: 1
+  generatedAt: string
+  appVersion: string
+  platform: string
+  arch: string
+  bunVersion: string
+  uptimeSeconds: number
+  python: {
+    ready: boolean
+    mode: PythonRuntimeMode
+    isolationPolicy: PythonIsolationPolicy | null
+    activePython: string | null
+    activeVersion: string | null
+    activeSource: PythonCandidateSource | null
+    isolatedVenvExists: boolean
+    isolatedVenvReady: boolean
+    isolatedVenvPath: string
+    basePythonVersion: string | null
+    basePythonSource: PythonCandidateSource | null
+    uvAvailable: boolean
+    requiredCoreCount: number
+    installedCoreCount: number
+    missingPackages: string[]
+    incompatiblePackages: PythonIncompatiblePackage[]
+    installPhase: PythonInstallPhase
+  } | null
+  network: NetworkConfigView
+  storage: {
+    totalBytes: number
+    reclaimableBytes: number
+    pythonVenvBytes: number
+    downloadCacheBytes: number
+    workspaceCacheBytes: number
+    workspacesDataBytes: number
+    trashBytes: number
+    measuredAt: number
+  }
+  workspaces: {
+    totalCount: number
+    activeWorkerCount: number
+    activeTurnCount: number
+  }
 }

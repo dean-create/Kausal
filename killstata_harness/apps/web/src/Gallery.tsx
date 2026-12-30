@@ -4,22 +4,8 @@
 // 注：McpBuiltinCards / McpServerForm / McpJsonImport 为 McpSettings 受控子组件，随设置页测试覆盖。
 // 高阶工作流组件由 GalleryStudio 静态渲染：PlotStudio / LiveManuscriptPanel / Table1Panel / RefereePanel / DeliveryDiffModal / CausalDagDrawer / StataMigratePanel / PdfReplicationPanel / RecipeCapsuleModal。
 import { GalleryStudio } from "./GalleryStudio"
-import type {
-  ArFResult,
-  DataDictionaryResponse,
-  DataEditorAuditReport,
-  DataProfileColumn,
-  DataProfileResponse,
-  DataQualityGateSummary,
-  Delivery,
-  DiagnosticsView as DiagnosticsData,
-  DynamicHarnessSnapshot,
-  Interaction,
-  PendingValidator,
-  SavedResult,
-  SpecCurveResult,
-  TurnTelemetry,
-} from "../../../packages/contract/src"
+import { CodeAndDiffViewGalleryPreview, VirtualDataGridGalleryPreview, WorkbenchTabBarGalleryPreview } from "./GalleryWorkbench"
+import type { ArFResult, DataDictionaryResponse, DataEditorAuditReport, DataProfileColumn, DataProfileResponse, DataQualityGateSummary, Delivery, DiagnosticsView as DiagnosticsData, DynamicHarnessSnapshot, Interaction, PendingValidator, SavedResult, SpecCurveResult, TurnTelemetry } from "../../../packages/contract/src"
 import { ArFResultView } from "./components/ArFResultView"
 import { DeliveryPanelCard } from "./components/Canvas"
 import { CanvasDesktopActionsGalleryPreview } from "./components/CanvasDesktopActions"
@@ -27,7 +13,13 @@ import { CanvasDetachedGalleryPreview } from "./components/CanvasDetachedWindow"
 import { DataDictionary } from "./components/DataDictionary"
 import { DataEditorAuditCard } from "./components/DataEditorAuditCard"
 import { DataProfileView } from "./components/DataProfile"
+import { DesktopStatusBarGalleryPreview } from "./components/DesktopStatusBar"
 import { DesktopTitlebar } from "./components/DesktopTitlebar"
+import { EngineRecoveryBannerGalleryPreview } from "./components/EngineRecoveryBanner"
+import { NetworkMirrorCardGalleryPreview } from "./components/NetworkMirrorCard"
+import { QuickEntryGalleryPreview } from "./components/QuickEntry"
+import { SidebarFilesPanelGalleryPreview } from "./components/SidebarFilesPanel"
+import { StorageGovernanceCardGalleryPreview } from "./components/StorageGovernanceCard"
 import { DiagnosticsView } from "./components/Diagnostics"
 import { DynamicHarnessCard } from "./components/DynamicHarnessCard"
 import { ErrorBoundary } from "./components/ErrorBoundary"
@@ -582,7 +574,16 @@ export default function Gallery() {
         </div>
         <CanvasDetachedGalleryPreview />
         <CanvasDesktopActionsGalleryPreview />
+        <DesktopStatusBarGalleryPreview />
+        <QuickEntryGalleryPreview />
         <PythonRuntimeGalleryPreview />
+        <EngineRecoveryBannerGalleryPreview />
+        <SidebarFilesPanelGalleryPreview />
+        <NetworkMirrorCardGalleryPreview />
+        <StorageGovernanceCardGalleryPreview />
+        <WorkbenchTabBarGalleryPreview />
+        <VirtualDataGridGalleryPreview />
+        <CodeAndDiffViewGalleryPreview />
       </Block>
 
       <GalleryStudio />

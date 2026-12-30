@@ -4,6 +4,7 @@ import {
   checkDesktopUpdate,
   checkDesktopUpdateDetailed,
   closeDesktopWindow,
+  detectFallbackPlatform,
   type DesktopPlatform,
   type DesktopUpdateInfo,
   type DesktopUpdateProgress,
@@ -30,48 +31,120 @@ type DesktopTitlebarProps = {
   previewUpdateProgress?: DesktopUpdateProgress | null
 }
 
-/**
- * 桌面端一体化标题栏：
- * - 浏览器 / 演示模式下返回 null（零像素占位，不改变原有 Web 体验）
- * - macOS：左侧为原生红黄绿按钮预留安全间距，整条支持拖动
- * - Windows / Linux：右侧提供原生风格最小化 / 最大化 / 关闭按钮
- */
-export function DesktopTitlebar({
-  title = "Kausal",
-  onDockBack,
-  previewPlatform,
-  previewUpdate,
-  previewUpdateProgress,
-}: DesktopTitlebarProps = {}) {
+/** 窗口顶栏拖动与双击最大化处理（忽略交互控件，且绝不叠加 data-tauri-drag-region 避免双击抵消）。 */
+export function handleDesktopDragMouseDown(
+  e: React.MouseEvent<HTMLElement>,
+  onMaximizedChange?: (maximized: boolean) => void,
+  preview = false,
+): void {
+  if (preview || e.button !== 0 || !isTauriDesktop()) return
+  const target = e.target as HTMLElement | null
+  if (target?.closest("button,a,input,select,textarea,[data-no-drag='1']")) return
+  if (e.detail === 2) {
+    void toggleMaximizeDesktopWindow().then((max) => onMaximizedChange?.(max))
+    return
+  }
+  void startDesktopWindowDragging()
+}
+
+/** Windows / Linux 原生风格窗口控制按钮组（供单层通顶顶栏与独立拆窗标题栏复用）。 */
+export function DesktopWindowControls({
+  maximized,
+  onMaximizedChange,
+  preview = false,
+}: {
+  maximized: boolean
+  onMaximizedChange: (maximized: boolean) => void
+  preview?: boolean
+}) {
+  return (
+    <div data-no-drag="1" className="flex h-full shrink-0 items-stretch">
+      <button
+        type="button"
+        aria-label="最小化窗口"
+        title="最小化"
+        onClick={() => { if (!preview) void minimizeDesktopWindow() }}
+        className="grid h-full w-11 place-items-center text-soft transition-colors hover:bg-hover hover:text-ink"
+      >
+        <Minus size={13} aria-hidden />
+      </button>
+      <button
+        type="button"
+        aria-label={maximized ? "还原窗口" : "最大化窗口"}
+        title={maximized ? "还原" : "最大化"}
+        onClick={() => {
+          if (preview) onMaximizedChange(!maximized)
+          else void toggleMaximizeDesktopWindow().then(onMaximizedChange)
+        }}
+        className="grid h-full w-11 place-items-center text-soft transition-colors hover:bg-hover hover:text-ink"
+      >
+        {maximized ? <Copy size={11} aria-hidden /> : <Square size={11} aria-hidden />}
+      </button>
+      <button
+        type="button"
+        aria-label="关闭窗口"
+        title="关闭"
+        onClick={() => { if (!preview) void closeDesktopWindow() }}
+        className="grid h-full w-11 place-items-center text-soft transition-colors hover:bg-danger hover:text-white"
+      >
+        <X size={13} aria-hidden />
+      </button>
+    </div>
+  )
+}
+
+/** 同步桌面宿主平台、vibrancy 标记与窗口最大化状态（供单层通顶主窗与标题栏复用）。 */
+export function useDesktopWindowChrome(previewPlatform?: DesktopPlatform) {
   const isPreview = Boolean(previewPlatform)
-  const [desktop, setDesktop] = useState(() => isPreview || isTauriDesktop())
-  const [platform, setPlatform] = useState<DesktopPlatform>(previewPlatform ?? "darwin")
+  const [platform, setPlatform] = useState<DesktopPlatform>(() => previewPlatform ?? detectFallbackPlatform())
   const [maximized, setMaximized] = useState(false)
-  const [update, setUpdate] = useState<DesktopUpdateInfo | null>(previewUpdate ?? null)
-  const [updateProgress, setUpdateProgress] = useState<DesktopUpdateProgress | null>(previewUpdateProgress ?? null)
-  const [checkTip, setCheckTip] = useState<string | null>(null)
 
   useEffect(() => {
-    if (isPreview) return
-    if (!isTauriDesktop()) {
-      setDesktop(false)
-      return
-    }
-    setDesktop(true)
+    if (isPreview || !isTauriDesktop()) return
     let cancelled = false
-    let tipTimer: ReturnType<typeof setTimeout> | undefined
     void getDesktopInfo().then((info) => {
       if (!cancelled && info) setPlatform(info.platform)
     })
     void isDesktopWindowMaximized().then((max) => {
       if (!cancelled) setMaximized(max)
     })
-    const updateTimer = setTimeout(() => {
-      if (onDockBack) return
-      void checkDesktopUpdate().then((info) => {
-        if (!cancelled && info) setUpdate(info)
+    const onResize = () => {
+      void isDesktopWindowMaximized().then((max) => {
+        if (!cancelled) setMaximized(max)
       })
-    }, 3000)
+    }
+    window.addEventListener("resize", onResize)
+    return () => {
+      cancelled = true
+      window.removeEventListener("resize", onResize)
+    }
+  }, [isPreview])
+
+  return { platform, maximized, setMaximized }
+}
+
+/** 桌面自动更新探测、手动检查与下载进度状态机（供底部状态栏与标题栏复用）。 */
+export function useDesktopUpdater(opts: {
+  enabled: boolean
+  autoCheck?: boolean
+  initialUpdate?: DesktopUpdateInfo | null
+  initialProgress?: DesktopUpdateProgress | null
+}) {
+  const [update, setUpdate] = useState<DesktopUpdateInfo | null>(opts.initialUpdate ?? null)
+  const [updateProgress, setUpdateProgress] = useState<DesktopUpdateProgress | null>(opts.initialProgress ?? null)
+  const [checkTip, setCheckTip] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!opts.enabled || !isTauriDesktop()) return
+    let cancelled = false
+    let tipTimer: ReturnType<typeof setTimeout> | undefined
+    const updateTimer = opts.autoCheck !== false
+      ? setTimeout(() => {
+          void checkDesktopUpdate().then((info) => {
+            if (!cancelled && info) setUpdate(info)
+          })
+        }, 3000)
+      : undefined
 
     const onManualCheck = () => {
       void checkDesktopUpdateDetailed().then((res) => {
@@ -92,42 +165,22 @@ export function DesktopTitlebar({
       setUpdateProgress(ev.progress)
     })
 
-    const onResize = () => {
-      void isDesktopWindowMaximized().then((max) => {
-        if (!cancelled) setMaximized(max)
-      })
-    }
-    window.addEventListener("resize", onResize)
     window.addEventListener("ks-desktop-check-update", onManualCheck)
     return () => {
       cancelled = true
-      clearTimeout(updateTimer)
+      if (updateTimer) clearTimeout(updateTimer)
       clearTimeout(tipTimer)
       unsubDesktop()
-      window.removeEventListener("resize", onResize)
       window.removeEventListener("ks-desktop-check-update", onManualCheck)
     }
-  }, [isPreview, onDockBack])
+  }, [opts.enabled, opts.autoCheck])
 
-  if (!desktop) return null
-
-  const isMac = platform === "darwin"
-
-  const onDragMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isPreview || e.button !== 0) return
-    const target = e.target as HTMLElement | null
-    if (target?.closest("button,a,input,select,textarea,[data-no-drag='1']")) return
-    if (e.detail === 2) {
-      void toggleMaximizeDesktopWindow().then(setMaximized)
-      return
-    }
-    void startDesktopWindowDragging()
-  }
+  const updating = updateProgress?.phase === "downloading" || updateProgress?.phase === "installing"
 
   const onUpdateClick = () => {
-    if (!update || isPreview) return
+    if (!update || !opts.enabled) return
     if (update.mode === "in_app") {
-      if (updateProgress?.phase === "downloading" || updateProgress?.phase === "installing") return
+      if (updating) return
       setUpdateProgress({ phase: "downloading", percent: 0, message: "正在下载更新…" })
       void installDesktopUpdate().then((res) => {
         if (!res.ok) {
@@ -140,7 +193,39 @@ export function DesktopTitlebar({
     void openExternalUrl(update.releaseUrl)
   }
 
-  const updating = updateProgress?.phase === "downloading" || updateProgress?.phase === "installing"
+  return { update, updateProgress, checkTip, updating, onUpdateClick }
+}
+
+/**
+ * 桌面端一体化标题栏：
+ * - 浏览器 / 演示模式下返回 null（零像素占位，不改变原有 Web 体验）
+ * - macOS：左侧为原生红黄绿按钮预留安全间距，整条支持拖动
+ * - Windows / Linux：右侧提供原生风格最小化 / 最大化 / 关闭按钮
+ */
+export function DesktopTitlebar({
+  title = "Kausal",
+  onDockBack,
+  previewPlatform,
+  previewUpdate,
+  previewUpdateProgress,
+}: DesktopTitlebarProps = {}) {
+  const isPreview = Boolean(previewPlatform)
+  const desktop = isPreview || isTauriDesktop()
+  const { platform, maximized, setMaximized } = useDesktopWindowChrome(previewPlatform)
+  const { update, updateProgress, checkTip, updating, onUpdateClick } = useDesktopUpdater({
+    enabled: !isPreview,
+    autoCheck: !onDockBack,
+    initialUpdate: previewUpdate,
+    initialProgress: previewUpdateProgress,
+  })
+
+  if (!desktop) return null
+
+  const isMac = platform === "darwin"
+
+  const onDragMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    handleDesktopDragMouseDown(e, setMaximized, isPreview)
+  }
 
   return (
     <div
@@ -206,38 +291,7 @@ export function DesktopTitlebar({
       ) : null}
 
       {!isMac ? (
-        <div data-no-drag="1" className="flex h-full shrink-0 items-stretch">
-          <button
-            type="button"
-            aria-label="最小化窗口"
-            title="最小化"
-            onClick={() => { if (!isPreview) void minimizeDesktopWindow() }}
-            className="grid h-full w-11 place-items-center text-soft transition-colors hover:bg-hover hover:text-ink"
-          >
-            <Minus size={13} aria-hidden />
-          </button>
-          <button
-            type="button"
-            aria-label={maximized ? "还原窗口" : "最大化窗口"}
-            title={maximized ? "还原" : "最大化"}
-            onClick={() => {
-              if (isPreview) setMaximized((v) => !v)
-              else void toggleMaximizeDesktopWindow().then(setMaximized)
-            }}
-            className="grid h-full w-11 place-items-center text-soft transition-colors hover:bg-hover hover:text-ink"
-          >
-            {maximized ? <Copy size={11} aria-hidden /> : <Square size={11} aria-hidden />}
-          </button>
-          <button
-            type="button"
-            aria-label="关闭窗口"
-            title="关闭"
-            onClick={() => { if (!isPreview) void closeDesktopWindow() }}
-            className="grid h-full w-11 place-items-center text-soft transition-colors hover:bg-danger hover:text-white"
-          >
-            <X size={13} aria-hidden />
-          </button>
-        </div>
+        <DesktopWindowControls maximized={maximized} onMaximizedChange={setMaximized} preview={isPreview} />
       ) : null}
     </div>
   )

@@ -3,11 +3,15 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import type { ThreadSummary, WorkspaceInfo, WorkspaceSearchHit } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
 import { isImeComposing } from "../focus"
+import { detectFallbackPlatform, type DesktopPlatform, isTauriDesktop } from "../lib/desktop-bridge"
+import { openProjectContextMenu, openRemoteThreadContextMenu, openThreadContextMenu } from "../lib/native-context-menus"
 import { setPrefs, tr, useLang, usePrefs, type Theme } from "../prefs"
 import { archiveThread, deleteThread, deleteWorkspace, loadAllWorkspaceThreads, newThread, openSettings, openThread, openWorkspace, renameThread, renameWorkspace, togglePinThread, togglePinWorkspace, unarchiveThread, useStore } from "../store"
+import { handleDesktopDragMouseDown } from "./DesktopTitlebar"
 import { Dialog } from "./Dialog"
 import { CreateProjectDialog } from "./LocalImport"
 import { Logo } from "./Logo"
+import { SidebarFilesPanel, SidebarModeTabs, useSidebarMode } from "./SidebarFilesPanel"
 
 // 左栏的版式参照 deepseek-harness 的侧栏（MIT）；保留多项目树形列表与三段视图菜单，颜色用我们自己的令牌。
 const iconBtn = "grid size-7 shrink-0 place-items-center rounded-md text-mute hover:bg-hover hover:text-ink disabled:opacity-40 max-lg:min-h-9 max-lg:min-w-9"
@@ -78,6 +82,8 @@ function ViewMenu({ sort, onSort, archived, onArchived }: {
 }
 
 function ThreadRow({ t, pinned, onPick, onRename, onDelete }: { t: ThreadSummary; pinned: boolean; onPick?: () => void; onRename: () => void; onDelete: () => void }) {
+  const workspaceId = useStore((s) => s.workspaceId)
+  const readOnlyDemo = useStore((s) => s.readOnlyDemo)
   const current = useStore((s) => s.threadId === t.id)
   const running = useStore((s) => s.runningIds.includes(t.id))
   const waiting = useStore((s) => s.pending.some((p) => p.threadId === t.id))
@@ -88,7 +94,14 @@ function ThreadRow({ t, pinned, onPick, onRename, onDelete }: { t: ThreadSummary
   useDismiss(menuOpen, () => setMenuOpen(false), menuRoot, menuTrigger)
   const openModalAfterMenu = (fn: () => void) => { setMenuOpen(false); menuTrigger.current?.focus(); fn() }
   return (
-    <div className={`group relative flex items-center rounded-lg ${current || menuOpen ? "bg-hover" : "hover:bg-hover"}`}>
+    <div
+      onContextMenu={(e) => {
+        if (!isTauriDesktop() || readOnlyDemo) return
+        e.preventDefault()
+        void openThreadContextMenu({ workspaceId, threadId: t.id, isPinned: pinned, busy, onRename, onTogglePin: () => togglePinThread(t.id), onArchive: () => { void archiveThread(t.id) }, onDelete })
+      }}
+      className={`group relative flex items-center rounded-lg ${current || menuOpen ? "bg-hover" : "hover:bg-hover"}`}
+    >
       <button type="button" onClick={() => { void openThread(t.id); onPick?.() }} aria-current={current} title={t.title}
         className={`flex min-h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg py-1 pr-1 pl-2.5 text-left text-[13.5px] leading-[20px] ${current ? "font-medium text-ink" : "text-soft group-hover:text-ink"}`}>
         {pinned ? <span role="img" aria-label="已置顶" title="已置顶" className="shrink-0 text-mute"><Pin size={11} /></span> : null}
@@ -225,11 +238,13 @@ type ProjectNodeProps = {
   cachedThreads?: ThreadSummary[]
   remoteHits?: WorkspaceSearchHit[]
   suppressNoMatch?: boolean
+  desktopPlatform?: DesktopPlatform
   onPick?: () => void
   onModal: (m: Modal) => void
 }
 
-function ProjectNode({ w, isActive, isPinned, isExpanded, onToggleExpand, query, view, sort, activeThreads, archivedThreads, pinnedSet, cachedThreads, remoteHits, suppressNoMatch, onPick, onModal }: ProjectNodeProps) {
+function ProjectNode({ w, isActive, isPinned, isExpanded, onToggleExpand, query, view, sort, activeThreads, archivedThreads, pinnedSet, cachedThreads, remoteHits, suppressNoMatch, desktopPlatform, onPick, onModal }: ProjectNodeProps) {
+  const readOnlyDemo = useStore((s) => s.readOnlyDemo)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRoot = useRef<HTMLDivElement>(null)
   const menuTrigger = useRef<HTMLButtonElement>(null)
@@ -260,7 +275,14 @@ function ProjectNode({ w, isActive, isPinned, isExpanded, onToggleExpand, query,
 
   return (
     <div className="space-y-0.5">
-      <div className={`group flex min-h-8 items-center rounded-xl pr-1 transition-colors ${isActive ? "bg-hover/80" : "hover:bg-hover"}`}>
+      <div
+        onContextMenu={(e) => {
+          if (!isTauriDesktop() || readOnlyDemo) return
+          e.preventDefault()
+          void openProjectContextMenu({ workspace: w, isPinned, platform: desktopPlatform, onNewResearch: startNewInProject, onTogglePin: () => togglePinWorkspace(w.id), onRename: () => onModal({ kind: "renameWs", ws: w }), onDelete: () => onModal({ kind: "deleteWs", ws: w }) })
+        }}
+        className={`group flex min-h-8 items-center rounded-xl pr-1 transition-colors ${isActive ? "bg-hover/80" : "hover:bg-hover"}`}
+      >
         <button type="button" aria-expanded={isExpanded} aria-current={isActive ? "true" : undefined} title={projectTitle}
           onClick={() => {
             if (!isActive) { if (!isExpanded) onToggleExpand(); void openWorkspace(w.id) }
@@ -332,6 +354,7 @@ function ProjectNode({ w, isActive, isPinned, isExpanded, onToggleExpand, query,
               <>
                 {visibleCached.map((t) => (
                   <button type="button" key={t.id} title={t.title} onClick={() => { void openWorkspace(w.id, { threadId: t.id }); onPick?.() }}
+                    onContextMenu={(e) => { if (!isTauriDesktop() || readOnlyDemo) return; e.preventDefault(); void openRemoteThreadContextMenu({ workspaceId: w.id, threadId: t.id, onOpenHere: () => { void openWorkspace(w.id, { threadId: t.id }); onPick?.() } }) }}
                     className="flex min-h-8 w-full items-center gap-1.5 rounded-lg py-1 pr-2 pl-2.5 text-left text-[13.5px] leading-[20px] text-soft hover:bg-hover hover:text-ink">
                     {t.forkedFrom ? <span role="img" aria-label="分叉的研究" className="shrink-0 text-mute"><GitBranch size={12} /></span> : null}
                     {t.profile === "managed" ? <span title="仅使用结构化检查与受管估计工具" className="shrink-0 rounded bg-ok-soft px-1 text-[11px] font-medium text-ok">受管</span> : null}
@@ -381,7 +404,7 @@ function NewResearchButton({ hasWorkspace, onCreateProject, onPick }: { hasWorks
   )
 }
 
-export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; onClose?: () => void; onToggle?: () => void }) {
+export function Sidebar({ onPick, onClose, onToggle, desktopPlatform }: { onPick?: () => void; onClose?: () => void; onToggle?: () => void; desktopPlatform?: DesktopPlatform }) {
   const lang = useLang()
   const theme = usePrefs((p) => p.theme)
   const workspaces = useStore((s) => s.workspaces); const workspaceId = useStore((s) => s.workspaceId)
@@ -390,6 +413,7 @@ export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; on
   const pinnedThreadsMap = useStore((s) => s.pinnedThreads)
   const pinnedWorkspaces = useStore((s) => s.pinnedWorkspaces)
   const [modal, setModal] = useState<Modal>(null)
+  const [sidebarMode, setSidebarMode] = useSidebarMode()
   const [projectsOpen, setProjectsOpen] = useState(true)
   const [recentOpen, setRecentOpen] = useState(false)
   const [sort, setSort] = useState<SortMode>("updated"); const [view, setView] = useState<Archived>("hide"); const [query, setQuery] = useState(""); const [searching, setSearching] = useState(false)
@@ -497,9 +521,9 @@ export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; on
     if (workspaceId) setExpanded((prev) => (prev.has(workspaceId) ? prev : new Set([...prev, workspaceId])))
   }, [workspaceId])
   useEffect(() => {
-    const open = () => setSearching(true)
+    const open = () => { setSidebarMode("research"); setSearching(true) }
     window.addEventListener("ks-search", open); return () => window.removeEventListener("ks-search", open)
-  }, [])
+  }, [setSidebarMode])
   useEffect(() => { if (searching) search.current?.focus() }, [searching])
   const closeSearch = () => { setSearching(false); setQuery("") }
   const toggleExpand = (id: string) => setExpanded((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
@@ -511,17 +535,34 @@ export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; on
       ? tr(lang, "外观：深色", "Theme: Dark")
       : tr(lang, "外观：跟随系统", "Theme: System")
 
+  const desktopDocked = isTauriDesktop() && !onClose
+  const resolvedPlatform = desktopPlatform ?? detectFallbackPlatform()
+  const macFullHeight = desktopDocked && resolvedPlatform === "darwin"
+  const macDrawerInset = Boolean(onClose) && isTauriDesktop() && resolvedPlatform === "darwin"
+
   return (
-    <div className="flex h-full flex-col bg-sunk px-2 pt-1.5 pb-1.5 text-[14px]">
-      <div className="flex h-[52px] shrink-0 items-center gap-1 py-2 pl-2">
+    <div className={`flex h-full flex-col px-2 pb-1.5 text-[14px] ${onClose ? `bg-sunk ${macDrawerInset ? "pt-[38px]" : "pt-1.5"}` : `ks-sidebar-surface ${macFullHeight ? "pt-0" : "pt-1.5"}`}`}>
+      {macFullHeight ? (
+        <div
+          data-testid="sidebar-macos-drag-strip"
+          onMouseDown={(e) => handleDesktopDragMouseDown(e)}
+          className="h-[38px] shrink-0 select-none"
+        />
+      ) : null}
+      <div
+        onMouseDown={desktopDocked ? (e) => handleDesktopDragMouseDown(e) : undefined}
+        className={`flex shrink-0 items-center gap-1 pl-2 ${macFullHeight ? "h-[44px] py-1.5" : "h-[52px] py-2"}`}
+      >
         <div className="flex min-w-0 flex-1 items-center gap-[5px]">
           <Logo size={22} className="shrink-0" />
           <span className="truncate text-[17px] leading-6 font-semibold tracking-[0.03em]">Kausal</span>
         </div>
-        <button type="button" aria-label={tr(lang, "搜索研究", "Search research")} title={tr(lang, "搜索研究", "Search research")} onClick={() => setSearching((v) => !v)} className={iconBtn}><Search size={15} aria-hidden /></button>
+        <button type="button" aria-label={tr(lang, "搜索研究", "Search research")} title={tr(lang, "搜索研究", "Search research")} onClick={() => { setSidebarMode("research"); setSearching((v) => !v) }} className={iconBtn}><Search size={15} aria-hidden /></button>
         {onClose ? <button type="button" aria-label={tr(lang, "关闭面板", "Close panel")} onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><X size={17} /></button>
           : onToggle ? <button type="button" aria-label={tr(lang, "收起研究列表", "Collapse sidebar")} title={tr(lang, "研究列表（⌘B）", "Research sidebar (⌘B)")} onClick={onToggle} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><PanelLeft size={17} /></button> : null}
       </div>
+      <SidebarModeTabs mode={sidebarMode} onChange={setSidebarMode} />
+      {sidebarMode === "files" ? <SidebarFilesPanel onOpenFolder={() => setModal({ kind: "newWs" })} onPick={onPick} /> : (<>
       <NewResearchButton hasWorkspace={!!ws} onCreateProject={() => setModal({ kind: "newWs" })} onPick={onPick} />
       {searching ? (
         <div className="mt-2 px-1">
@@ -579,6 +620,7 @@ export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; on
                         cachedThreads={threadsByWorkspace[w.id]}
                         remoteHits={wsHits}
                         suppressNoMatch={hasAnySearchMatch}
+                        desktopPlatform={resolvedPlatform}
                         onPick={onPick}
                         onModal={setModal}
                       />
@@ -624,6 +666,7 @@ export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; on
                         key={`${itemWsId}:${t.id}`}
                         title={`${t.title} · ${workspaceName}`}
                         onClick={() => { void openWorkspace(itemWsId, { threadId: t.id }); onPick?.() }}
+                        onContextMenu={(e) => { if (!isTauriDesktop() || readOnlyDemo) return; e.preventDefault(); void openRemoteThreadContextMenu({ workspaceId: itemWsId, threadId: t.id, onOpenHere: () => { void openWorkspace(itemWsId, { threadId: t.id }); onPick?.() } }) }}
                         className="flex min-h-8 w-full items-center gap-1.5 rounded-lg py-1 pr-2 pl-2.5 text-left text-[13.5px] leading-[20px] text-soft hover:bg-hover hover:text-ink"
                       >
                         {t.forkedFrom ? <span role="img" aria-label="分叉的研究" className="shrink-0 text-mute"><GitBranch size={12} /></span> : null}
@@ -670,6 +713,7 @@ export function Sidebar({ onPick, onClose, onToggle }: { onPick?: () => void; on
           ) : null}
         </section>
       </div>
+      </>)}
       <div className="flex shrink-0 items-center gap-1">
         <button type="button" aria-label={tr(lang, "模型设置", "Settings")} onClick={openSettings} className={`${row} min-w-0 flex-1 font-normal`}>
           <Settings size={17} aria-hidden className="shrink-0 text-soft" /><span className="min-w-0 flex-1 truncate text-ink">{tr(lang, "设置", "Settings")}</span>

@@ -71,6 +71,38 @@
 }
 html, body, #root { height: 100%; }
 body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+
+/* 原生桌面 Vibrancy（仅在宿主设置 html[data-vibrancy="1"] 时激活，Web 与非 vibrancy 平台零影响）：
+   侧栏透明毛玻璃承接系统材质，同时在深浅双主题下强化侧栏文字与图标对比度 ≥ WCAG AA（4.5:1）。 */
+.ks-app-shell { background: var(--color-bg); }
+.ks-sidebar-surface { background: var(--color-sunk); }
+:root[data-vibrancy="1"],
+:root[data-vibrancy="1"] body,
+:root[data-vibrancy="1"] #root,
+:root[data-vibrancy="1"] .ks-app-shell { background: transparent; }
+:root[data-vibrancy="1"] .ks-sidebar-surface {
+  background: color-mix(in srgb, var(--color-sunk) 72%, transparent);
+  --color-ink: #0b1120;
+  --color-soft: #1e293b;
+  --color-mute: #334155;
+  --color-hover: rgb(15 23 42 / 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-vibrancy="1"]:not([data-theme="light"]) .ks-sidebar-surface {
+    background: color-mix(in srgb, var(--color-sunk) 72%, transparent);
+    --color-ink: #f8fafc;
+    --color-soft: #d5dce8;
+    --color-mute: #adb7c8;
+    --color-hover: rgb(248 250 252 / 0.1);
+  }
+}
+:root[data-vibrancy="1"][data-theme="dark"] .ks-sidebar-surface {
+  background: color-mix(in srgb, var(--color-sunk) 72%, transparent);
+  --color-ink: #f8fafc;
+  --color-soft: #d5dce8;
+  --color-mute: #adb7c8;
+  --color-hover: rgb(248 250 252 / 0.1);
+}
 button, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 6px; }

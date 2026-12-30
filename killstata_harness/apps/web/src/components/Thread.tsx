@@ -356,7 +356,7 @@ export function Thread() {
       <LiveAnnouncer />
       <h1 className="sr-only">{empty ? "Kausal 研究助手" : "研究对话"}</h1>
       {!connected ? (
-        <div className="bg-warn-soft px-4 py-1.5 text-center text-[13px] text-warn">与本地服务的连接已断开，正在重连</div>
+        <div className="bg-warn-soft px-4 py-1.5 text-center text-[13px] text-warn">研究引擎连接已断开，正在重连</div>
       ) : !readOnly && health && !health.modelConfigured && (!empty || Boolean(health.fallbackConfiguredProvider)) ? (
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warn-soft px-4 py-1.5 text-[13px] text-warn">
           {health.fallbackConfiguredProvider ? (

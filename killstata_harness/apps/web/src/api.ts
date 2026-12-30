@@ -117,6 +117,7 @@ function pickThreadModelPayload(body: ThreadModelSwitchPayload): ThreadModelSwit
 export type LocalListing = { path: string; parent: string | null; entries: { name: string; kind: "dir" | "file"; size?: number }[]; truncated: boolean }
 export type LocalImportResult = { imported: { path: string; size: number }[]; failed: { path: string; error: string }[] }
 export type LocalFolderWorkspaceResult = { workspace: WorkspaceInfo }
+export type LocalFileWorkspaceResult = { workspace: WorkspaceInfo; initialFile: string; reused: boolean }
 export type TestResult = { ok: boolean; error?: string; models?: ({ id: string; name: string } & ModelDeclaration)[] }
 const put = <T,>(p: string, body: unknown) => req<T>(p, { method: "PUT", body: JSON.stringify(body) })
 
@@ -296,6 +297,7 @@ export const api = {
   },
   createWorkspace: (name: string) => post<WorkspaceInfo>("/api/workspaces", { name }),
   createWorkspaceFromLocalDir: (dir: string, name?: string) => post<LocalFolderWorkspaceResult>("/api/workspaces/from-local-dir", name !== undefined ? { path: dir, name } : { path: dir }),
+  openLocalFileAsWorkspace: (filePath: string, name?: string) => post<LocalFileWorkspaceResult>("/api/workspaces/from-local-file", name !== undefined ? { path: filePath, name } : { path: filePath }),
   threads: (id: string) => req<ThreadSummary[]>(`${ws(id)}/threads`),
   createThread: (id: string, profile?: ThreadProfile) => post<{ id: string; profile?: ThreadProfile }>(`${ws(id)}/threads`, profile ? { profile } : {}),
   readThread: (id: string, t: string) => req<{ turns: { id: string; status: string; items: any[]; telemetry?: TurnTelemetry }[] }>(`${ws(id)}/threads/${t}`),

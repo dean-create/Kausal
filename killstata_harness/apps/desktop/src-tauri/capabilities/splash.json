@@ -7,6 +7,8 @@
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
-    "allow-desktop-retry-gateway"
+    "allow-desktop-retry-gateway",
+    "allow-desktop-get-engine-health",
+    "allow-desktop-restart-gateway"
   ]
 }

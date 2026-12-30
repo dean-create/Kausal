@@ -17,9 +17,10 @@ import { canDownloadReproductionBundle, ReproductionDownload } from "./Reproduct
 import { DataQualityGateAlert, visiblePendingValidators, WorkflowAuditCard } from "./WorkflowHealth"
 import { DataStudioTools, DeliveryDiffTrigger, DeliveryStudioExtras } from "./CanvasStudioControls"
 import { DetachCanvasButton, FileActionIcons } from "./CanvasDesktopActions"
+import { handleDesktopDragMouseDown } from "./DesktopTitlebar"
+import { useWorkbenchTabSync, WorkbenchPreviewShell, WorkbenchTabBar } from "./WorkbenchTabBar"
 
 const EvidenceMatrixPanel = retryableLazy(() => import("./EvidenceMatrixPanel").then((m) => ({ default: m.EvidenceMatrixPanel })))
-const Preview = retryableLazy(() => import("./Preview").then((m) => ({ default: m.Preview })))
 
 /** 区分内部协议/机器记录文件与面向研究者的输出产物，用于「产物」页签分层展示。 */
 export function isInternalProtocolFile(relPath: string): boolean {
@@ -461,7 +462,7 @@ function SourceFileTree({
 }
 
 /** 画布：4 个极简两字主标签（数据 / 结果 / 产物 / 审计），零跨页签跳来跳去，面向研究者的产物与内部记录文件分层呈现。 */
-export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach }: { onClose: () => void; expanded?: boolean; onToggleExpand?: () => void; detached?: boolean; onDetach?: () => void }) {
+export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach, macTrafficLights, winControlsRight }: { onClose: () => void; expanded?: boolean; onToggleExpand?: () => void; detached?: boolean; onDetach?: () => void; macTrafficLights?: boolean; winControlsRight?: boolean }) {
   const lang = useLang()
   const ws = useStore((s) => s.workspaceId); const threadId = useStore((s) => s.threadId); const tab = useStore((s) => s.canvasTab)
   const deliveries = useStore((s) => s.deliveries); const outputs = useStore((s) => s.files.outputs); const inputs = useStore((s) => s.files.inputs)
@@ -512,17 +513,10 @@ export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach }
   const mine = deliveries.filter((d) => d.threadId === threadId)
   const workspaceDeliveries = [...deliveries].sort((a, b) => Number(a.threadId !== threadId) - Number(b.threadId !== threadId) || (b.createdAt ?? 0) - (a.createdAt ?? 0))
   const myResults = results.filter((r) => r.threadId === threadId).length
+  useWorkbenchTabSync(ws, view)
   if (view) {
-    const matchedFile = view.previewScope === "inputs"
-      ? inputs.find((f) => f.path === view.title)
-      : view.previewScope === "source"
-        ? sourceFiles.find((f) => f.path === view.title)
-        : outputs.find((f) => f.path === view.title)
-    const previewVersion = matchedFile ? `${matchedFile.modifiedAt}:${matchedFile.size}` : `${filesGeneration}`
     return (
-      <LazyBoundary label="预览" fallback={<div className="flex h-full items-center justify-center bg-sunk text-xs text-mute">正在加载预览…</div>}>
-        <Preview title={view.title} url={view.url} downloadUrl={view.download} resources={view.resources} imageWidth={view.imageWidth} previewScope={view.previewScope} workspaceId={view.workspaceId ?? ws} cacheVersion={previewVersion} expanded={expanded} onToggleExpand={onToggleExpand} onBack={() => setPreview(undefined)} onClose={onClose} />
-      </LazyBoundary>
+      <WorkbenchPreviewShell workspaceId={ws} view={view} inputs={inputs} sourceFiles={sourceFiles} outputs={outputs} filesGeneration={filesGeneration} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose} macTrafficLights={macTrafficLights} winControlsRight={winControlsRight} skipSync />
     )
   }
   const sortedOutputs: FileEntry[] = [...outputs].sort((a, b) => b.modifiedAt - a.modifiedAt)
@@ -554,7 +548,7 @@ export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach }
   const hasVisited = (id: CanvasTab) => activeGroup === id || visitedTabs.includes(id)
   return (
     <div className="flex h-full flex-col bg-sunk">
-      <div className="@container flex h-11 shrink-0 items-center gap-1 border-b border-line pr-1.5 pl-2">
+      <div onMouseDown={macTrafficLights || winControlsRight ? (e) => handleDesktopDragMouseDown(e) : undefined} className={`@container flex h-11 shrink-0 items-center gap-1 border-b border-line ${macTrafficLights ? "pl-[76px]" : "pl-2"} ${winControlsRight ? "pr-[138px]" : "pr-1.5"}`}>
         <div role="tablist" aria-label={tr(lang, "画布", "Canvas")} className="grid min-w-0 flex-1 grid-cols-4 gap-1">
           {groups.map((g) => {
             const selected = !matrixOpen && activeGroup === g.id
@@ -591,6 +585,7 @@ export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach }
         ) : null}
         <button aria-label={tr(lang, "关闭面板", "Close panel")} onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><X size={16} /></button>
       </div>
+      <WorkbenchTabBar workspaceId={ws} />
       <div ref={scrollRef} className="thin-scroll flex-1 space-y-2.5 overflow-y-auto p-3">
         {matrixOpen && ws ? (
           <LazyBoundary label="论文三线表" compact fallback={<p className="px-1 py-2 text-xs text-mute">正在加载论文三线表…</p>}>

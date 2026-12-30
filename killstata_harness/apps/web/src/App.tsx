@@ -28,14 +28,17 @@ function CanvasSlot(props: React.ComponentProps<CanvasComponent>) {
 }
 import { getPrefs, matchShortcut, usePrefs } from "./prefs"
 import type { PythonRuntimeStatusView } from "../../../packages/contract/src"
-import { DesktopTitlebar } from "./components/DesktopTitlebar"
+import { DesktopStatusBar } from "./components/DesktopStatusBar"
+import { DesktopTitlebar, DesktopWindowControls, handleDesktopDragMouseDown, useDesktopWindowChrome } from "./components/DesktopTitlebar"
+import { EngineRecoveryBanner } from "./components/EngineRecoveryBanner"
 import { PythonSetupModal, PythonSetupPill } from "./components/PythonRuntimePanel"
 import { Sidebar } from "./components/Sidebar"
+import { dispatchQuickOpen, dispatchSidebarTab } from "./components/SidebarFilesPanel"
 import { Thread } from "./components/Thread"
 import { WorkflowStageBadge } from "./components/WorkflowHealth"
 import { isImeComposing, useModalFocus } from "./focus"
 import { tidyPaths } from "./hygiene"
-import { isTauriDesktop, openExternalUrl, setDesktopWindowTheme, syncDesktopBusyState } from "./lib/desktop-bridge"
+import { isTauriDesktop, openExternalUrl, setDesktopWindowTheme, syncDesktopBusyState, updateDesktopTrayStatus } from "./lib/desktop-bridge"
 import { pythonRuntimeApi } from "./lib/python-runtime-api"
 import { maybeSendDesktopNotify } from "./lib/turn-notify"
 import { useDesktopIntegration } from "./lib/use-desktop-integration"
@@ -193,7 +196,10 @@ export function App() {
   )
   const runningTurnId = useStore((s) => s?.turnId)
   const runningIds = useStore((s) => s?.runningIds)
+  const pendingCount = useStore((s) => s?.pending?.length ?? 0)
   const hasRunningWork = !readOnlyDemo && (!!runningTurnId || (runningIds?.length ?? 0) > 0)
+  const desktopMode = isTauriDesktop()
+  const { platform: desktopPlatform, maximized: desktopMaximized, setMaximized: setDesktopMaximized } = useDesktopWindowChrome()
   const hasRunningWorkRef = useRef(hasRunningWork)
   hasRunningWorkRef.current = hasRunningWork
   useLayoutEffect(() => {
@@ -207,18 +213,25 @@ export function App() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload)
   }, [hasRunningWork])
 
-  // 桌面端集成：同步窗口亮/暗主题、繁忙关闭守卫、外部链接用系统浏览器打开。
+  // 桌面端集成：同步窗口亮/暗主题、托盘运行状态、繁忙关闭守卫与外部链接。
   useEffect(() => {
-    if (!isTauriDesktop()) return
+    if (!desktopMode) return
     void setDesktopWindowTheme(theme === "system" ? null : theme)
-  }, [theme])
+  }, [desktopMode, theme])
   useEffect(() => {
-    if (!isTauriDesktop()) return
+    if (!desktopMode) return
     const reason = pythonInstalling ? "正在准备计算环境" : hasRunningWork ? "当前有正在进行的研究任务" : ""
     void syncDesktopBusyState(hasRunningWork || pythonInstalling, reason)
-  }, [hasRunningWork, pythonInstalling])
+  }, [desktopMode, hasRunningWork, pythonInstalling])
+  const runningTaskCount = runningTurnId && threadId && !(runningIds ?? []).includes(threadId)
+    ? (runningIds?.length ?? 0) + 1
+    : (runningIds?.length ?? 0)
   useEffect(() => {
-    if (!isTauriDesktop()) return
+    if (!desktopMode || readOnlyDemo) return
+    void updateDesktopTrayStatus(runningTaskCount, pendingCount)
+  }, [desktopMode, readOnlyDemo, runningTaskCount, pendingCount])
+  useEffect(() => {
+    if (!desktopMode) return
     const onDocClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null
       if (!a) return
@@ -234,7 +247,7 @@ export function App() {
     }
     document.addEventListener("click", onDocClick)
     return () => document.removeEventListener("click", onDocClick)
-  }, [])
+  }, [desktopMode])
 
   // 启动后仅做极速只读探测，绝不偷跑下载；同时监听设置页中的运行时变更保持顶栏同步。
   useEffect(() => {
@@ -313,12 +326,22 @@ export function App() {
   desktopRef.current = desktop
   const pendingImportPathsRef = useRef<string[] | null>(null)
   pendingImportPathsRef.current = desktop.pendingImportPaths
-  const keyState = useRef({ toggleSidebar, settingsOpen, readOnlyDemo })
-  keyState.current = { toggleSidebar, settingsOpen, readOnlyDemo }
+  const keyState = useRef({ toggleSidebar, settingsOpen, readOnlyDemo, sidebar })
+  keyState.current = { toggleSidebar, settingsOpen, readOnlyDemo, sidebar }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isImeComposing(e)) return
       if (document.querySelector('[data-shortcut-recorder="1"]')) return
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "1" || e.key === "2")) {
+        e.preventDefault()
+        const wasCollapsed = !keyState.current.sidebar
+        if (wasCollapsed) { setSidebar(true); try { localStorage.setItem(SIDEBAR_KEY, "1") } catch { /* ignore */ } }
+        dispatchSidebarTab(e.key === "1" ? "research" : "files", { persistForMount: wasCollapsed })
+        return
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "p" && !keyState.current.readOnlyDemo) {
+        e.preventDefault(); dispatchQuickOpen("files"); return
+      }
       const s = getPrefs().shortcuts
       if (matchShortcut(e, s.toggleSidebar)) { e.preventDefault(); keyState.current.toggleSidebar(); return }
       if (matchShortcut(e, s.searchThreads)) { e.preventDefault(); toggleCommandPalette(); return }
@@ -367,7 +390,9 @@ export function App() {
   if (!booted) return (
     <div className="flex h-full flex-col bg-bg">
       <DesktopTitlebar />
-      <div className="grid flex-1 place-items-center text-sm text-mute">正在连接本地服务…</div>
+      <div className="grid flex-1 place-items-center text-sm text-mute">
+        {desktopMode ? "正在初始化 Kausal 研究引擎…" : "正在连接本地服务…"}
+      </div>
     </div>
   )
   if (bootError) return (
@@ -375,7 +400,7 @@ export function App() {
       <DesktopTitlebar />
       <div className="grid flex-1 place-items-center px-4">
         <div role="alert" className="flex w-full max-w-sm flex-col items-center rounded-2xl border border-line bg-card p-6 text-center shadow-card">
-          <p className="text-sm font-medium text-ink">无法连接本地服务</p>
+          <p className="text-sm font-medium text-ink">{desktopMode ? "本地研究引擎连接异常" : "无法连接本地服务"}</p>
           <p className="mt-1.5 break-words text-xs leading-relaxed text-soft">{tidyPaths(bootError)}</p>
           <button
             type="button"
@@ -392,21 +417,32 @@ export function App() {
   const customCanvasStyle = !canvasExpanded && canvasWidth !== null
     ? { width: `${clampCanvasWidth(canvasWidth)}px` }
     : undefined
+  const isMacDesktop = desktopMode && desktopPlatform === "darwin"
+  const isWinLinuxDesktop = desktopMode && desktopPlatform !== "darwin"
+  const headerClass = isMacDesktop
+    ? `relative flex h-11 shrink-0 select-none items-center gap-1.5 pr-2.5 ${!sidebar ? "pl-[76px]" : "pl-2.5 max-lg:pl-[76px]"}`
+    : isWinLinuxDesktop
+      ? `relative flex h-11 shrink-0 select-none items-center gap-1.5 pl-2.5 ${panelOpen ? "pr-2.5 max-lg:pr-[138px]" : "pr-[138px]"}`
+      : "relative flex h-11 shrink-0 items-center gap-1.5 px-2.5"
 
   return (
-    <div className={`flex h-full flex-col overflow-hidden bg-bg ${resizingCanvas ? "select-none" : ""}`}>
-      <DesktopTitlebar />
-      <div className="relative flex min-h-0 flex-1 overflow-hidden bg-bg"
+    <div className={`ks-app-shell flex h-full flex-col overflow-hidden ${resizingCanvas ? "select-none" : ""}`}>
+      {isWinLinuxDesktop ? (
+        <div className="fixed top-0 right-0 z-[60] flex h-11 items-stretch">
+          <DesktopWindowControls maximized={desktopMaximized} onMaximizedChange={setDesktopMaximized} />
+        </div>
+      ) : null}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden"
       onDragOver={(e) => {
         if ([...e.dataTransfer.types].includes("Files")) {
           e.preventDefault()
-          if (!isTauriDesktop()) setDrag(true)
+          if (!desktopMode) setDrag(true)
         }
       }}
       onDragLeave={(e) => { if (!e.relatedTarget) setDrag(false) }}
       onDrop={(e) => {
         e.preventDefault(); setDrag(false)
-        if (isTauriDesktop()) return
+        if (desktopMode) return
         const files = [...e.dataTransfer.files]
         const imgs = files.filter(isImageFile)
         const dataFiles = files.filter((f) => !isImageFile(f))
@@ -420,9 +456,12 @@ export function App() {
           }
         }
       }}>
-      {sidebar ? <aside aria-label="研究列表" className="hidden w-[256px] shrink-0 border-r border-line lg:block"><Sidebar onToggle={toggleSidebar} /></aside> : null}
-      <div className={`@container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${panelOpen && canvasExpanded ? "lg:hidden" : ""}`}>
-        <header className="relative flex h-11 shrink-0 items-center gap-1.5 px-2.5">
+      {sidebar ? <aside aria-label="研究列表" className="hidden w-[256px] shrink-0 border-r border-line lg:block"><Sidebar onToggle={toggleSidebar} desktopPlatform={desktopPlatform} /></aside> : null}
+      <div className={`@container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-bg ${panelOpen && canvasExpanded ? "lg:hidden" : ""}`}>
+        <header
+          onMouseDown={desktopMode ? (e) => handleDesktopDragMouseDown(e, setDesktopMaximized) : undefined}
+          className={headerClass}
+        >
           <button aria-label="打开研究列表" onClick={() => setLeft(true)} className={`${headerBtn} lg:hidden`}><Menu size={18} /></button>
           {!sidebar ? <button aria-label="展开研究列表" title="研究列表（⌘B）" onClick={toggleSidebar} className={`${headerBtn} hidden lg:grid`}><PanelLeft size={16} /></button> : null}
           {threadId ? (
@@ -437,10 +476,16 @@ export function App() {
             </div>
           ) : null}
           <ModeBadge /><ForkOrigin /><StatusChip /><span className="min-w-1 flex-1" />
-          <PythonSetupPill status={pythonStatus} onOpen={() => setPythonModalOpen(true)} />
+          {!desktopMode ? <PythonSetupPill status={pythonStatus} onOpen={() => setPythonModalOpen(true)} /> : null}
           <WorkflowStageBadge />
           <CanvasButton open={wide ? panelOpen : drawerOpen} />
         </header>
+        <EngineRecoveryBanner
+          crash={desktopMode && !readOnlyDemo ? desktop.engineCrash : null}
+          restarting={desktop.restartingEngine}
+          restartError={desktop.restartEngineError}
+          onRestart={desktop.restartEngine}
+        />
         <Thread />
       </div>
       {panelOpen ? (
@@ -448,7 +493,7 @@ export function App() {
           ref={canvasAsideRef}
           aria-label="交付与文件"
           style={customCanvasStyle}
-          className={`relative hidden shrink-0 border-l border-line lg:block ${resizingCanvas ? "" : "slide-right"} ${canvasExpanded ? "min-w-0 flex-1" : customCanvasStyle ? "" : previewing ? "w-[min(50vw,800px)]" : "w-[min(40vw,460px)]"}`}
+          className={`relative hidden shrink-0 border-l border-line bg-bg lg:block ${resizingCanvas ? "" : "slide-right"} ${canvasExpanded ? "min-w-0 flex-1" : customCanvasStyle ? "" : previewing ? "w-[min(50vw,800px)]" : "w-[min(40vw,460px)]"}`}
         >
           {!canvasExpanded ? (
             <div
@@ -466,15 +511,22 @@ export function App() {
               <span className={`w-0.5 transition-colors ${resizingCanvas ? "bg-accent" : "bg-transparent group-hover:bg-accent/50"}`} />
             </div>
           ) : null}
-          <CanvasSlot onClose={closePanel} expanded={canvasExpanded} onToggleExpand={() => setCanvasExpanded((v) => !v)} onDetach={desktop.detachCanvas} />
+          <CanvasSlot
+            onClose={closePanel}
+            expanded={canvasExpanded}
+            onToggleExpand={() => setCanvasExpanded((v) => !v)}
+            onDetach={desktop.detachCanvas}
+            macTrafficLights={isMacDesktop && !sidebar && canvasExpanded}
+            winControlsRight={isWinLinuxDesktop}
+          />
         </aside>
       ) : null}
       {commandPaletteOpen || paletteLoaded ? <LazyBoundary label="快捷面板" compact fallback={null}><CommandPalette /></LazyBoundary> : null}
       {settingsOpen ? <LazyBoundary label="设置" fallback={null}><SettingsDialog /></LazyBoundary> : null}
-      {left ? <Drawer side="left" label="研究列表" onClose={() => setLeft(false)}><Sidebar onPick={() => setLeft(false)} onClose={() => setLeft(false)} /></Drawer> : null}
+      {left ? <Drawer side="left" label="研究列表" onClose={() => setLeft(false)}><Sidebar onPick={() => setLeft(false)} onClose={() => setLeft(false)} desktopPlatform={desktopPlatform} /></Drawer> : null}
       {!wide && drawerOpen ? (
         <Drawer side="right" label="交付与文件" wide onClose={closePanel}>
-          <CanvasSlot onClose={closePanel} />
+          <CanvasSlot onClose={closePanel} macTrafficLights={isMacDesktop} winControlsRight={isWinLinuxDesktop} />
         </Drawer>
       ) : null}
       {pythonModalOpen && pythonStatus ? (
@@ -536,6 +588,7 @@ export function App() {
         </div>
       ) : null}
       </div>
+      <DesktopStatusBar pythonStatus={pythonStatus} platform={desktopPlatform} readOnlyDemo={readOnlyDemo} />
     </div>
   )
 }

@@ -1,11 +1,47 @@
 // 桌面端纯动作与路径分发逻辑（零 React 耦合，便于独立单测）：真路径拖拽分类、图片附件读取、本地导入与原生菜单动作。
 import type { WorkspaceInfo } from "../../../../packages/contract/src"
 import { api } from "../api"
-import { getPrefs, setPrefs } from "../prefs"
-import { closeCommandPalette, closeSettings, newThread, openSettings, stemProjectName, togglePanel } from "../store"
+import { getPrefs, setPrefs, type SettingsTab } from "../prefs"
+import { closeCommandPalette, closeSettings, newThread, openSettings, openSettingsTab, stemProjectName, togglePanel } from "../store"
 import { type DesktopMenuAction, type DesktopPathEntry, isImageFilePath } from "./desktop-bridge"
 
 const DOCS_URL = "https://github.com/dean-create/Kausal#readme"
+export const ENVIRONMENT_SETTINGS_TAB = "environment" as SettingsTab
+
+/** 读取桌面端托盘与快速提问偏好（向后兼容 prefs.ts 合并前后的存储形态）。 */
+export function readDesktopBehaviorPrefs(detail?: {
+  closeToTray?: boolean
+  quickEntryEnabled?: boolean
+}): { closeToTray: boolean; quickEntryEnabled: boolean } {
+  const cur = getPrefs() as Record<string, unknown>
+  let raw: Record<string, unknown> | null = null
+  const needRaw =
+    (typeof detail?.closeToTray !== "boolean" && typeof cur.closeToTray !== "boolean") ||
+    (typeof detail?.quickEntryEnabled !== "boolean" && typeof cur.quickEntryEnabled !== "boolean")
+  if (needRaw) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("ks.prefs") ?? "null")
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) raw = parsed as Record<string, unknown>
+    } catch {
+      // 无痕模式或存储不可用
+    }
+  }
+  const closeToTray = typeof detail?.closeToTray === "boolean"
+    ? detail.closeToTray
+    : typeof cur.closeToTray === "boolean"
+      ? cur.closeToTray
+      : typeof raw?.closeToTray === "boolean"
+        ? raw.closeToTray
+        : true
+  const quickEntryEnabled = typeof detail?.quickEntryEnabled === "boolean"
+    ? detail.quickEntryEnabled
+    : typeof cur.quickEntryEnabled === "boolean"
+      ? cur.quickEntryEnabled
+      : typeof raw?.quickEntryEnabled === "boolean"
+        ? raw.quickEntryEnabled
+        : true
+  return { closeToTray, quickEntryEnabled }
+}
 
 /** 规范化路径（用于匹配已绑定相同 sourceDir 的既有项目，去掉末尾斜杠）。 */
 export function normalizePathKey(p: string): string {
@@ -42,6 +78,9 @@ export type DesktopPathDropDeps = {
   pythonNeedsSetup: boolean
   openWorkspace: (id: string) => Promise<unknown>
   openLocalFolderAsWorkspace: (dir: string) => Promise<{ workspace?: WorkspaceInfo } | unknown>
+  openLocalFileAsWorkspace?: (
+    filePath: string,
+  ) => Promise<{ workspace?: WorkspaceInfo; initialFile?: string; reused?: boolean } | unknown>
   ensureZeroStateWorkspace: (name: string) => Promise<string | undefined>
   importLocal: (workspaceId: string, paths: string[]) => Promise<{ imported: { path: string; size: number }[]; failed: { path: string; error: string }[] }>
   readImageFile?: (filePath: string) => Promise<File | null>
@@ -52,16 +91,23 @@ export type DesktopPathDropDeps = {
   onError?: (err: unknown) => void
 }
 
+function isParentDirRestrictedFallback(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false
+  const e = err as { code?: unknown; status?: unknown }
+  return e.code === "parent_dir_restricted" || e.status === 404 || e.status === 405
+}
+
 /**
  * 桌面端真路径分发策略：
  * - 拖入/打开文件夹：零拷贝绑定为只读 sourceDir（若已有项目绑定同一路径则直接切换）；
  * - 拖入图片（.png/.jpg/.webp/.gif）：读取字节走 attachImages 附带到输入框；
- * - 拖入/打开数据/文档文件：走本地磁盘直接导入 inputs/（混拖目录+文件时导入到刚绑定的目录工作区，失败项明示错误绝不静默吞掉）。
+ * - 零状态拖入/打开单个数据文件：优先零拷贝绑定父目录为只读项目，若父目录受限则优雅回退到本地导入；
+ * - 拖入/打开其余数据/文档文件：走本地磁盘直接导入 inputs/（混拖目录+文件时导入到刚绑定的目录工作区，失败项明示错误绝不静默吞掉）。
  */
 export async function handleDesktopPathDrop(
   entries: readonly DesktopPathEntry[],
   deps: DesktopPathDropDeps,
-): Promise<{ boundDir?: string; importedCount: number; attachedImagesCount: number }> {
+): Promise<{ boundDir?: string; boundFile?: string; importedCount: number; attachedImagesCount: number }> {
   if (deps.readOnlyDemo) return { importedCount: 0, attachedImagesCount: 0 }
   const { dirs, files } = classifyDesktopPaths(entries)
   let boundDir: string | undefined
@@ -110,6 +156,26 @@ export async function handleDesktopPathDrop(
       deps.onRequirePythonSetup(dataPaths)
       return { boundDir, importedCount: 0, attachedImagesCount }
     }
+    if (dirs.length === 0 && !activeWsId && dataPaths.length === 1 && deps.openLocalFileAsWorkspace) {
+      try {
+        const bound = (await deps.openLocalFileAsWorkspace(dataPaths[0]!)) as
+          | { workspace?: WorkspaceInfo; initialFile?: string; reused?: boolean }
+          | undefined
+        if (bound?.workspace?.id) {
+          return {
+            boundDir: bound.workspace.sourceDir ?? boundDir,
+            boundFile: bound.initialFile,
+            importedCount: 0,
+            attachedImagesCount,
+          }
+        }
+      } catch (err) {
+        if (!isParentDirRestrictedFallback(err)) {
+          deps.onError?.(err)
+          return { boundDir, importedCount: 0, attachedImagesCount }
+        }
+      }
+    }
     try {
       const targetWs = activeWsId || (await deps.ensureZeroStateWorkspace(stemProjectName(baseNameOf(dataPaths[0]!))))
       if (targetWs) {
@@ -142,6 +208,7 @@ export type DesktopMenuDeps = {
   canvasDetached?: boolean
   toggleSidebar: () => void
   detachCanvas: () => void
+  openProjectWindow?: (opts?: { workspaceId?: string | null; threadId?: string | null }) => Promise<unknown>
   openWorkspace: (id: string) => Promise<unknown>
   openLocalFolderAsWorkspace: (dir: string) => Promise<unknown>
   pickDirectory: () => Promise<string | null>
@@ -159,6 +226,10 @@ export async function handleDesktopMenuAction(action: DesktopMenuAction, deps: D
       closeCommandPalette()
       void newThread("free")
       return
+    case "new-window":
+      if (deps.readOnlyDemo) return
+      await deps.openProjectWindow?.({ workspaceId: deps.workspaceId ?? null })
+      return
     case "open-folder": {
       if (deps.readOnlyDemo) return
       const picked = await deps.pickDirectory()
@@ -175,6 +246,9 @@ export async function handleDesktopMenuAction(action: DesktopMenuAction, deps: D
     }
     case "open-settings":
       openSettings()
+      return
+    case "open-environment":
+      openSettingsTab(ENVIRONMENT_SETTINGS_TAB)
       return
     case "toggle-sidebar":
       deps.toggleSidebar()
@@ -205,13 +279,73 @@ export async function handleDesktopMenuAction(action: DesktopMenuAction, deps: D
       if (deps.workspaceId && deps.threadId && !deps.readOnlyDemo) {
         await deps.exportDiagnostics(deps.workspaceId, deps.threadId)
       } else {
-        setPrefs({ settingsTab: "runtime" })
+        setPrefs({ settingsTab: ENVIRONMENT_SETTINGS_TAB })
         openSettings()
       }
       return
     case "open-docs":
       await deps.openExternal(DOCS_URL)
       return
+  }
+}
+
+export type QuickEntrySubmitDeps = {
+  readOnlyDemo: boolean
+  workspaceId?: string
+  threadId?: string
+  hasActiveTurn: boolean
+  hasItems: boolean
+  workspaces: readonly WorkspaceInfo[]
+  openWorkspace: (id: string, opts?: { threadId?: string; freshThread?: boolean }) => Promise<unknown>
+  ensureZeroStateWorkspace: (name: string) => Promise<string | undefined>
+  startNewThread: () => void
+  sendPrompt: (prompt: string) => Promise<unknown>
+  focusWindow?: () => Promise<unknown>
+  onError?: (err: unknown) => void
+}
+
+/** 处理 Quick Entry 浮窗提交：切换到目标项目并在新/空闲研究中自动发起研究。 */
+export async function handleQuickEntrySubmit(
+  payload: { prompt: string; workspaceId?: string | null },
+  deps: QuickEntrySubmitDeps,
+): Promise<boolean> {
+  const prompt = payload.prompt?.trim()
+  if (deps.readOnlyDemo || !prompt) return false
+  closeSettings()
+  closeCommandPalette()
+  void deps.focusWindow?.()
+
+  const requestedWs = payload.workspaceId?.trim() || undefined
+  const knownRequested = requestedWs && deps.workspaces.some((w) => w.id === requestedWs) ? requestedWs : undefined
+  try {
+    if (requestedWs && requestedWs !== deps.workspaceId) {
+      const opened = await deps.openWorkspace(requestedWs, { freshThread: true })
+      if (opened === false) {
+        if (knownRequested) return false
+        if (!deps.workspaceId) {
+          if (deps.workspaces.length > 0) {
+            await deps.openWorkspace(deps.workspaces[0]!.id, { freshThread: true })
+          } else {
+            const created = await deps.ensureZeroStateWorkspace(stemProjectName(prompt))
+            if (!created) return false
+          }
+        }
+      }
+    } else if (!deps.workspaceId) {
+      if (deps.workspaces.length > 0) {
+        await deps.openWorkspace(knownRequested ?? deps.workspaces[0]!.id, { freshThread: true })
+      } else {
+        const created = await deps.ensureZeroStateWorkspace(stemProjectName(prompt))
+        if (!created) return false
+      }
+    } else if (deps.threadId && (deps.hasActiveTurn || deps.hasItems)) {
+      deps.startNewThread()
+    }
+    await deps.sendPrompt(prompt)
+    return true
+  } catch (err) {
+    deps.onError?.(err)
+    return false
   }
 }
 
@@ -229,7 +363,7 @@ export async function downloadThreadDiagnostics(wsId: string, threadId: string):
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch {
-    setPrefs({ settingsTab: "runtime" })
+    setPrefs({ settingsTab: ENVIRONMENT_SETTINGS_TAB })
     openSettings()
   }
 }

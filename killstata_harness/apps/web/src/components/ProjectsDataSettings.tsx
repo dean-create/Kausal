@@ -5,6 +5,7 @@ import { api, isDemoReadOnly } from "../api"
 import { closeSettings, deleteWorkspace, openWorkspace, renameWorkspace, unarchiveThread, useStore } from "../store"
 import { Dialog } from "./Dialog"
 import { CreateProjectDialog } from "./LocalImport"
+import { StorageGovernanceCard } from "./StorageGovernanceCard"
 
 type ProjectModal =
   | { kind: "create" }
@@ -312,7 +313,8 @@ export function ProjectsDataSettings() {
         )}
       </section>
 
-      <section aria-label="本地存储" className="border-t border-line/80 pt-5">
+      <section aria-label="本地存储" className="space-y-3 border-t border-line/80 pt-5">
+        <StorageGovernanceCard />
         <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-sunk/40 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <HardDrive size={15} aria-hidden className="shrink-0 text-soft" />

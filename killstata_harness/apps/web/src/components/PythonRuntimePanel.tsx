@@ -29,7 +29,7 @@ const MODE_LABELS: Record<PythonRuntimeStatusView["mode"], string> = {
   missing: "尚未就绪",
 }
 
-const SOURCE_LABELS: Record<PythonCandidateInfo["source"], string> = {
+export const SOURCE_LABELS: Record<PythonCandidateInfo["source"], string> = {
   env_override: "环境变量",
   selected: "已选解释器",
   kausal_venv: "Kausal 隔离环境",
@@ -38,7 +38,7 @@ const SOURCE_LABELS: Record<PythonCandidateInfo["source"], string> = {
   system: "系统 Python",
 }
 
-function isInstallingPhase(phase?: PythonInstallPhase): boolean {
+export function isInstallingPhase(phase?: PythonInstallPhase): boolean {
   return (
     phase === "probing" ||
     phase === "downloading_python" ||
@@ -118,7 +118,7 @@ export function InstallProgressBar({
   )
 }
 
-/** 嵌入「设置 → 方法与环境 → 可复现计算环境」中的解释器选择与按需安装区块。 */
+/** 嵌入式 Python 解释器选择与按需安装区块（保留供画廊与既有单测复用）。 */
 export function PythonRuntimeSection({
   initialStatus,
   onChanged,
@@ -228,8 +228,7 @@ export function PythonRuntimeSection({
     return error ? <p role="alert" className="text-xs text-danger">{error}</p> : null
   }
 
-  const showProgress =
-    installing || status.install.phase === "error" || (status.install.phase === "ready" && status.install.finishedAt)
+  const showProgress = installing || status.install.phase === "error"
 
   return (
     <div className="space-y-2.5 rounded-xl border border-line bg-card/60 p-3">

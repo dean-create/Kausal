@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, RefreshCw, Terminal, Wrench, X } from "lucide-react"
+import { ChevronDown, ChevronRight, FileCode, FolderOpen, RefreshCw, Terminal, Wrench, X } from "lucide-react"
 import type {
   BuiltinRMcpView,
   BuiltinRProbeResult,
@@ -9,6 +9,7 @@ import type {
   McpToolSummary,
 } from "../../../../packages/contract/src"
 import type { BuiltinRUpdateResponse, BuiltinStataUpdateResponse } from "../api"
+import { isTauriDesktop, pickNativeDirectory, pickNativeFile } from "../lib/desktop-bridge"
 import { tr } from "../prefs"
 
 export function formatMcpStatus(
@@ -197,6 +198,8 @@ type RuntimeCardOpts = {
   pathDraft: string
   onPathDraftChange: (v: string) => void
   pathPlaceholder: string
+  pickDirTitle: string
+  pickFileTitle: string
   feedback: string
   probeBusyKey: string
   onProbe: (override?: string | null) => void
@@ -346,6 +349,42 @@ function renderBuiltinRuntimeCard(opts: RuntimeCardOpts) {
             placeholder={opts.pathPlaceholder}
             className="h-8 min-w-0 flex-1 basis-48 rounded-lg border border-line bg-sunk px-2.5 font-mono text-[12px] text-ink outline-none disabled:opacity-45"
           />
+          {isTauriDesktop() ? (
+            <>
+              <button
+                type="button"
+                disabled={readOnly || Boolean(busyKey)}
+                aria-label={tr(lang, `选择 ${opts.title} 安装目录`, `Browse ${opts.title} folder`)}
+                onClick={async () => {
+                  const picked = await pickNativeDirectory(opts.pickDirTitle)
+                  if (picked) {
+                    opts.onPathDraftChange(picked)
+                    opts.onProbe(picked)
+                  }
+                }}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-line bg-card px-2.5 text-[12px] text-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+              >
+                <FolderOpen size={12} aria-hidden />
+                <span>{tr(lang, "选择目录", "Folder")}</span>
+              </button>
+              <button
+                type="button"
+                disabled={readOnly || Boolean(busyKey)}
+                aria-label={tr(lang, `选择 ${opts.title} 可执行文件`, `Browse ${opts.title} executable`)}
+                onClick={async () => {
+                  const picked = await pickNativeFile(opts.pickFileTitle)
+                  if (picked) {
+                    opts.onPathDraftChange(picked)
+                    opts.onProbe(picked)
+                  }
+                }}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-line bg-card px-2.5 text-[12px] text-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+              >
+                <FileCode size={12} aria-hidden />
+                <span>{tr(lang, "选择程序", "File")}</span>
+              </button>
+            </>
+          ) : null}
           <button
             type="button"
             disabled={readOnly || Boolean(busyKey)}
@@ -436,6 +475,8 @@ export function McpBuiltinCards(p: McpBuiltinCardsProps) {
         pathDraft: p.stataPathDraft,
         onPathDraftChange: p.onStataPathDraftChange,
         pathPlaceholder: tr(p.lang, "如 /Applications/Stata 或 C:\\Program Files\\Stata18", "e.g. /Applications/Stata or C:\\Program Files\\Stata18"),
+        pickDirTitle: tr(p.lang, "选择 Stata 安装目录", "Choose Stata installation folder"),
+        pickFileTitle: tr(p.lang, "选择 Stata 可执行文件", "Choose Stata executable"),
         feedback: p.stataFeedback,
         probeBusyKey: "stata:probe",
         onProbe: p.onProbeStata,
@@ -463,6 +504,8 @@ export function McpBuiltinCards(p: McpBuiltinCardsProps) {
         pathDraft: p.rPathDraft,
         onPathDraftChange: p.onRPathDraftChange,
         pathPlaceholder: tr(p.lang, "如 /opt/homebrew/bin/Rscript 或 C:\\Program Files\\R\\R-4.4.2", "e.g. /opt/homebrew/bin/Rscript or C:\\Program Files\\R\\R-4.4.2"),
+        pickDirTitle: tr(p.lang, "选择 R 安装目录", "Choose R installation folder"),
+        pickFileTitle: tr(p.lang, "选择 Rscript 可执行文件", "Choose Rscript executable"),
         feedback: p.rFeedback,
         probeBusyKey: "r:probe",
         onProbe: p.onProbeR,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
-import { closeDesktopWindow, setDesktopWindowTheme } from "../lib/desktop-bridge"
+import { closeDesktopWindow, getDesktopInfo, setDesktopWindowTheme } from "../lib/desktop-bridge"
 import { CANVAS_SYNC_CHANNEL, type CanvasSyncMessage } from "../lib/use-desktop-integration"
+import { openWorkbenchTab, showWorkbenchHome } from "../lib/workbench-tabs"
 import { usePrefs } from "../prefs"
 import {
   boot,
@@ -20,7 +21,7 @@ import { DesktopTitlebar } from "./DesktopTitlebar"
 const VALID_TABS = new Set<CanvasTab>(["data", "results", "delivery", "decisions", "files", "state", "verification", "branches", "methods"])
 
 function parseInitialParams() {
-  if (typeof window === "undefined") return { ws: "", thread: "", tab: "delivery" as CanvasTab, matrix: false }
+  if (typeof window === "undefined") return { ws: "", thread: "", tab: "delivery" as CanvasTab, matrix: false, owner: "" }
   const q = new URLSearchParams(window.location.search)
   const rawTab = q.get("tab") ?? "delivery"
   const tab = VALID_TABS.has(rawTab as CanvasTab) ? (rawTab as CanvasTab) : "delivery"
@@ -29,6 +30,7 @@ function parseInitialParams() {
     thread: q.get("thread")?.trim() ?? "",
     tab,
     matrix: q.get("matrix") === "1",
+    owner: q.get("owner")?.trim() ?? "",
   }
 }
 
@@ -45,8 +47,10 @@ export function CanvasDetachedWindow() {
   const focusedStep = useStore((s) => s.focusStep)
   const theme = usePrefs((p) => p.theme)
   const [syncedInit, setSyncedInit] = useState(false)
+  const ownerWindowLabelRef = useRef<string | undefined>(parseInitialParams().owner || undefined)
   const channelRef = useRef<BroadcastChannel | null>(null)
   const lastStepSeqRef = useRef(0)
+  const syncSeqRef = useRef(0)
   const stateRef = useRef({ workspaceId, threadId, canvasTab, matrixOpen })
   stateRef.current = { workspaceId, threadId, canvasTab, matrixOpen }
 
@@ -55,6 +59,7 @@ export function CanvasDetachedWindow() {
   }, [theme])
 
   useEffect(() => {
+    void getDesktopInfo()
     void boot()
   }, [])
 
@@ -77,26 +82,49 @@ export function CanvasDetachedWindow() {
   // 严格在 booted && syncedInit 就绪后才连接 BroadcastChannel 与请求主窗口状态，彻底消除冷启动死锁。
   useEffect(() => {
     if (!booted || !syncedInit || typeof BroadcastChannel === "undefined") return
+    let disposed = false
     const ch = new BroadcastChannel(CANVAS_SYNC_CHANNEL)
     channelRef.current = ch
     ch.onmessage = (ev: MessageEvent<CanvasSyncMessage>) => {
       const msg = ev.data
       if (!msg || typeof msg !== "object" || msg.type !== "sync-state") return
-      if (msg.workspaceId && msg.workspaceId !== stateRef.current.workspaceId) {
-        void openWorkspace(msg.workspaceId, msg.threadId ? { threadId: msg.threadId } : {})
-      } else if (msg.threadId && msg.threadId !== stateRef.current.threadId) {
-        void openThread(msg.threadId)
+      if (ownerWindowLabelRef.current && msg.ownerWindowLabel && msg.ownerWindowLabel !== ownerWindowLabelRef.current) return
+      const seq = ++syncSeqRef.current
+      const targetWs = msg.workspaceId || stateRef.current.workspaceId
+      const applyPreview = () => {
+        if (disposed || syncSeqRef.current !== seq) return
+        if (msg.preview) {
+          if (targetWs) openWorkbenchTab(targetWs, msg.preview)
+          else setPreview(msg.preview)
+        } else if (msg.preview === null) {
+          if (targetWs) showWorkbenchHome(targetWs)
+          else setPreview(undefined)
+        }
       }
-      if (VALID_TABS.has(msg.canvasTab)) setCanvasTab(msg.canvasTab)
-      setMatrixOpen(Boolean(msg.matrixOpen))
-      if (msg.preview !== undefined) setPreview(msg.preview ?? undefined)
+      const switchingWs = Boolean(msg.workspaceId && msg.workspaceId !== stateRef.current.workspaceId)
+      const switchingThread = !switchingWs && Boolean(msg.threadId && msg.threadId !== stateRef.current.threadId)
+      if (switchingWs && msg.workspaceId) {
+        void openWorkspace(msg.workspaceId, msg.threadId ? { threadId: msg.threadId } : {}).then(() => applyPreview(), () => {})
+      } else if (switchingThread && msg.threadId) {
+        void openThread(msg.threadId).then(() => applyPreview(), () => {})
+      }
+      if (VALID_TABS.has(msg.canvasTab) && msg.canvasTab !== stateRef.current.canvasTab) {
+        setCanvasTab(msg.canvasTab)
+      }
+      if (Boolean(msg.matrixOpen) !== stateRef.current.matrixOpen) {
+        setMatrixOpen(Boolean(msg.matrixOpen))
+      }
+      if (!switchingWs && !switchingThread) {
+        applyPreview()
+      }
     }
     try {
-      ch.postMessage({ type: "request-state" } satisfies CanvasSyncMessage)
+      ch.postMessage({ type: "request-state", ownerWindowLabel: ownerWindowLabelRef.current } satisfies CanvasSyncMessage)
     } catch {
       // ignore
     }
     return () => {
+      disposed = true
       channelRef.current = null
       try { ch.close() } catch { /* ignore */ }
     }
@@ -106,7 +134,7 @@ export function CanvasDetachedWindow() {
   useEffect(() => {
     if (!syncedInit || !channelRef.current) return
     try {
-      channelRef.current.postMessage({ type: "tab-change", canvasTab, matrixOpen } satisfies CanvasSyncMessage)
+      channelRef.current.postMessage({ type: "tab-change", ownerWindowLabel: ownerWindowLabelRef.current, canvasTab, matrixOpen } satisfies CanvasSyncMessage)
     } catch {
       // ignore
     }
@@ -116,7 +144,7 @@ export function CanvasDetachedWindow() {
   useEffect(() => {
     if (!syncedInit || !draft?.trim() || !channelRef.current) return
     try {
-      channelRef.current.postMessage({ type: "fill-draft", prompt: draft } satisfies CanvasSyncMessage)
+      channelRef.current.postMessage({ type: "fill-draft", ownerWindowLabel: ownerWindowLabelRef.current, prompt: draft } satisfies CanvasSyncMessage)
       setDraft("")
     } catch {
       // ignore
@@ -127,7 +155,7 @@ export function CanvasDetachedWindow() {
   useEffect(() => {
     if (!syncedInit || !pendingMention || !channelRef.current) return
     try {
-      channelRef.current.postMessage({ type: "insert-mention", path: pendingMention.path } satisfies CanvasSyncMessage)
+      channelRef.current.postMessage({ type: "insert-mention", ownerWindowLabel: ownerWindowLabelRef.current, path: pendingMention.path } satisfies CanvasSyncMessage)
       consumeFileMention(pendingMention.seq)
     } catch {
       // ignore
@@ -139,7 +167,7 @@ export function CanvasDetachedWindow() {
     if (!syncedInit || !focusedStep || focusedStep.seq === lastStepSeqRef.current || !channelRef.current) return
     lastStepSeqRef.current = focusedStep.seq
     try {
-      channelRef.current.postMessage({ type: "focus-step", id: focusedStep.id } satisfies CanvasSyncMessage)
+      channelRef.current.postMessage({ type: "focus-step", ownerWindowLabel: ownerWindowLabelRef.current, id: focusedStep.id } satisfies CanvasSyncMessage)
     } catch {
       // ignore
     }
@@ -149,6 +177,7 @@ export function CanvasDetachedWindow() {
     try {
       channelRef.current?.postMessage({
         type: "dock-back",
+        ownerWindowLabel: ownerWindowLabelRef.current,
         canvasTab: stateRef.current.canvasTab,
         matrixOpen: stateRef.current.matrixOpen,
       } satisfies CanvasSyncMessage)

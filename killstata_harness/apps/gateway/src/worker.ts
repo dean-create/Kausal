@@ -2526,7 +2526,7 @@ export class WorkspaceWorker {
     if (options.limit !== undefined) cmd.push("--limit", String(options.limit))
     if (options.colOffset !== undefined) cmd.push("--col-offset", String(options.colOffset))
     if (options.colLimit !== undefined) cmd.push("--col-limit", String(options.colLimit))
-    const r = await this.exec(cmd, this.paths.repro, 180_000, {}, this.rpc, 512_000)
+    const r = await this.exec(cmd, this.paths.repro, 180_000, {}, this.rpc, 2 * 1024 * 1024)
     if (r.exitCode !== 0) {
       let parsed: any = null
       try { parsed = JSON.parse(r.stdout) } catch {}

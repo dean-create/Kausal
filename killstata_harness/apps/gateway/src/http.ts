@@ -50,6 +50,7 @@ import { createRuntimeIdentityProbe } from "./runtime-identity"
 import { publicSettings, resolveEffectiveMaxOutputTokens, resolveProviderById, resolveUpstream, upstreamRuntimeFields } from "./settings"
 import { VerificationService } from "./verifications"
 import { DEFAULT_WORKER_IDLE_MS, WorkspaceWorker, type WorkerUpstreamSnapshot } from "./worker"
+import { WorkspaceFileWatcherManager } from "./workspace-watcher"
 import { workspaceExists, workspacePaths } from "./workspaces"
 
 export type { GatewayExperiment } from "./gateway-experiment"
@@ -242,7 +243,8 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
   }
 
   const streams = new Set<() => void>()
-  const sse = (w: WorkspaceWorker, req: Request) => {
+  const workspaceWatcher = new WorkspaceFileWatcherManager()
+  const sse = (w: WorkspaceWorker, req: Request, workspaceId = w.id) => {
     const enc = new TextEncoder()
     const parsedUrl = new URL(req.url)
     const last =
@@ -251,7 +253,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
       parsedUrl.searchParams.get("lastEventId")?.trim() ||
       parsedUrl.searchParams.get("since")?.trim() ||
       null
-    let unsub = () => {}; let beat: ReturnType<typeof setInterval> | undefined; let closed = false; let drop = () => {}
+    let unsub = () => {}; let releaseWatch = () => {}; let beat: ReturnType<typeof setInterval> | undefined; let closed = false; let drop = () => {}
     const stream = new ReadableStream({
       start(c) {
         drop = () => {
@@ -260,6 +262,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
           streams.delete(drop)
           if (beat !== undefined) { clearInterval(beat); beat = undefined }
           unsub()
+          const rel = releaseWatch; releaseWatch = () => {}; rel()
           try { c.close() } catch {}
         }
         const push = (chunk: string) => {
@@ -267,9 +270,12 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
           try { c.enqueue(enc.encode(chunk)) } catch { drop() }
         }
         streams.add(drop)
+        if (req.signal.aborted) { drop(); return }
         push("retry: 500\n\n")
+        if (closed) return
         const send = (e: GatewayEvent) => push(`id: ${w.bootId}:${e.seq}\ndata: ${JSON.stringify(e)}\n\n`)
         unsub = w.subscribe(send) as () => void
+        releaseWatch = workspaceWatcher.acquire(workspaceId, workspacePaths(workspaceId), w, { extraDenied: [paths.harnessRoot] })
         const replay = w.replay(last)
         if (replay === undefined) push(`data: ${JSON.stringify({ type: "resync", seq: 0 })}\n\n`)
         else {
@@ -281,6 +287,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
             }
           }
         }
+        if (closed) return
         beat = setInterval(() => push(": hb\n\n"), 15000)
         req.signal.addEventListener("abort", drop, { once: true })
       },
@@ -298,6 +305,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
     dataProfiles, verifications, researchBranches, methodChecks, candidateRuns, runningMonteCarlo,
     verificationService, branchService, dictionaryService, reloadAllWorkersMcp,
     cachedModels, fetchModels, clearModelListCache, sse,
+    closeWorkspaceWatcher: (id: string) => workspaceWatcher.closeWorkspace(id),
   }
 
   const api = async (req: Request, url: URL): Promise<Response> => {
@@ -517,6 +525,7 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
     /** 测试/运维：强制断开所有事件流；resync=true 时让重连的客户端收到 resync。 */
     dropEventStreams(opts: { resync?: boolean } = {}) { if (opts.resync) for (const w of workers.values()) w.forceResync(); for (const d of [...streams]) d() },
     closeMethodChecks,
+    workspaceWatcher,
     workers, server, launchUrl: `http://127.0.0.1:${server.port}/?token=${launchToken}`, session, adapter,
     renewLaunchUrl() {
       if (launchTokenUsed) {
@@ -525,10 +534,11 @@ function serveGateway(opts: GatewayOptions, dataRoot: string) {
       }
       return `http://127.0.0.1:${server.port}/?token=${launchToken}`
     },
-    stop() { clearInterval(idleReaper); closeSharedReadonlyPythonPool(); inGatewayDataDir(dataRoot, () => { void closeMethodChecks().catch(() => console.error("本地方法检查清理未确认。")); for (const w of workers.values()) w.stop(); server.stop(true); adapter.stop(true) }) },
+    stop() { clearInterval(idleReaper); workspaceWatcher.closeAll(); closeSharedReadonlyPythonPool(); inGatewayDataDir(dataRoot, () => { void closeMethodChecks().catch(() => console.error("本地方法检查清理未确认。")); for (const w of workers.values()) w.stop(); server.stop(true); adapter.stop(true) }) },
     async stopAndWait() {
       clearInterval(idleReaper)
       for (const drop of [...streams]) drop()
+      workspaceWatcher.closeAll()
       await inGatewayDataDir(dataRoot, async () => {
         await closeMethodChecks().catch(() => console.error("本地方法检查清理未确认。"))
         await Promise.allSettled([...workers.values()].map((w) => w.stopAndWait()))

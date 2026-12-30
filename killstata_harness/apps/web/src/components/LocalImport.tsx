@@ -12,7 +12,7 @@ const sep = (p: string) => (p.includes("\\") && !p.includes("/") ? "\\" : "/")
 const join = (base: string, name: string) => (base.endsWith(sep(base)) ? base + name : base + sep(base) + name)
 const baseNameOf = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? ""
 const size = (n?: number) => (n === undefined ? "" : n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`)
-const explainLocalError = (e: unknown) => ((e as { status?: number }).status === 404 && /not found/i.test((e as Error).message) ? "本地服务还不支持这个功能，请关闭后重新启动 Kausal。" : tidyPaths((e as Error).message))
+const explainLocalError = (e: unknown) => ((e as { status?: number }).status === 404 && /not found/i.test((e as Error).message) ? "当前本地引擎暂不支持此操作，请重启 Kausal 后重试。" : tidyPaths((e as Error).message))
 
 export type CreateProjectTab = "blank" | "folder"
 

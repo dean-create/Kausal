@@ -6,7 +6,7 @@ export type Theme = "light" | "dark" | "system"
 export type Language = "zh" | "en"
 export type Steps = "compact" | "standard" | "detailed"
 export type BusySend = "queue" | "steer"
-export type SettingsTab = "general" | "model" | "conventions" | "typography" | "skills" | "mcp" | "projects" | "runtime"
+export type SettingsTab = "general" | "model" | "environment" | "conventions" | "typography" | "skills" | "mcp" | "projects" | "runtime"
 export type JournalUncertainty = "se" | "t" | "ci"
 export type JournalPrefs = {
   preset: ReportPreset
@@ -29,6 +29,8 @@ export type Prefs = {
   modelPrefs: Record<string, ModelPref>
   journal: JournalPrefs
   desktopNotify: boolean
+  closeToTray: boolean
+  quickEntryEnabled: boolean
 }
 
 export const FONT_MIN = 12, FONT_MAX = 20
@@ -57,6 +59,8 @@ export const DEFAULTS: Prefs = {
   modelPrefs: {},
   journal: { ...DEFAULT_JOURNAL },
   desktopNotify: false,
+  closeToTray: true,
+  quickEntryEnabled: true,
 }
 const KEY = "ks.prefs"
 
@@ -202,7 +206,7 @@ function parseModelPrefs(raw: unknown): Record<string, ModelPref> {
 }
 
 const VALID_JOURNAL_PRESETS = new Set<ReportPreset>(["default", "ej_zh", "glsj_zh", "aer", "qje", "jpe"])
-const VALID_SETTINGS_TABS = new Set<SettingsTab>(["general", "model", "conventions", "typography", "skills", "mcp", "projects", "runtime"])
+const VALID_SETTINGS_TABS = new Set<SettingsTab>(["general", "model", "environment", "conventions", "typography", "skills", "mcp", "projects", "runtime"])
 
 function parseJournal(raw: unknown): JournalPrefs {
   const o = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {}
@@ -238,6 +242,8 @@ export function parsePrefs(raw: unknown): Prefs {
     modelPrefs: parseModelPrefs(o.modelPrefs),
     journal: parseJournal(o.journal),
     desktopNotify: typeof o.desktopNotify === "boolean" ? o.desktopNotify : DEFAULTS.desktopNotify,
+    closeToTray: typeof o.closeToTray === "boolean" ? o.closeToTray : DEFAULTS.closeToTray,
+    quickEntryEnabled: typeof o.quickEntryEnabled === "boolean" ? o.quickEntryEnabled : DEFAULTS.quickEntryEnabled,
   }
 }
 

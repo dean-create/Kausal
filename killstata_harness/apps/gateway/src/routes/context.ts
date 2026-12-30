@@ -15,7 +15,7 @@ import type { VerificationService } from "../verifications"
 import type { WorkspaceWorker } from "../worker"
 import type { WorkspacePaths } from "../workspaces"
 
-export const VERSION = "0.2.24"
+export const VERSION = "0.2.25"
 export const KEYLESS_LOCAL_SENTINEL = "ks-keyless-local-token"
 export const MAX_UPLOAD = 2 * 1024 ** 3
 export const DEFAULT_JSON_LIMIT = 512 * 1024
@@ -242,7 +242,8 @@ export type RouteContext = {
   cachedModels: (providerId: string, base: string, key: string, protocol?: ModelProtocol) => DiscoveredModel[] | undefined
   fetchModels: (providerId: string, base: string, key: string, protocol?: ModelProtocol, options?: { skipCache?: boolean }) => Promise<ModelListResult>
   clearModelListCache: () => void
-  sse: (w: WorkspaceWorker, req: Request) => Response
+  sse: (w: WorkspaceWorker, req: Request, workspaceId?: string) => Response
+  closeWorkspaceWatcher?: (id: string) => void
 }
 
 export type WorkspaceRouteContext = {

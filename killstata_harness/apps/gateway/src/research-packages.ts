@@ -20,6 +20,7 @@ import {
 import { homedir } from "node:os"
 import path from "node:path"
 import { pythonBin as resolveActivePythonBin } from "./env"
+import { redact } from "./redact"
 import {
   buildPythonSubprocessEnv,
   copyFileReflinkSync,
@@ -31,6 +32,7 @@ import {
   safeFchmodSync,
   safeRmSync,
 } from "./lib/file-safety"
+import { maskUrlAuth, resolveUvNetworkPlan } from "./network-storage"
 import type { WorkspacePaths } from "./workspaces"
 
 const pythonAbiCache = new Map<string, { sig: string; abi: string }>()
@@ -390,15 +392,15 @@ export function findUvBinary(opts: { harnessRoot: string; uvBin?: string }): str
   return onPath && existsSync(onPath) ? onPath : null
 }
 
-function buildIsolatedUvEnv(pythonBin: string, uvCacheDir: string): Record<string, string> {
+function buildIsolatedUvEnv(pythonBin: string, uvCacheDir: string, networkEnv: NodeJS.ProcessEnv): Record<string, string> {
   const base: Record<string, string> = {
     UV_CACHE_DIR: uvCacheDir,
     PYTHONNOUSERSITE: "1",
     NO_COLOR: "1",
     CLICOLOR: "0",
   }
-  for (const key of ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE"]) {
-    const v = process.env[key]
+  for (const key of ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "all_proxy", "no_proxy", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE"]) {
+    const v = networkEnv[key]
     if (typeof v === "string" && v.trim()) base[key] = v
   }
   return buildPythonSubprocessEnv(pythonBin, base, process.env)
@@ -673,7 +675,8 @@ export function createResearchPackagesHandler(opts: {
     const totalBudgetMs = opts.uvTimeoutMs ?? DEFAULT_UV_TIMEOUT_MS
     const deadline = Date.now() + totalBudgetMs
     const remainingMs = () => Math.max(0, deadline - Date.now())
-    const env = buildIsolatedUvEnv(activePythonBin, uvCacheDir)
+    const netPlan = resolveUvNetworkPlan(process.env)
+    const env = buildIsolatedUvEnv(activePythonBin, uvCacheDir, netPlan.env)
 
     try {
       // 1. Freeze base venv packages -> build protectedSet & constraints.txt
@@ -716,11 +719,12 @@ export function createResearchPackagesHandler(opts: {
       const constraintsFile = path.join(stagingDir, "constraints.txt")
       writeFileSync(constraintsFile, [...constraintMap.values()].sort().join("\n") + "\n", { encoding: "utf8", mode: 0o600 })
 
-      // 2. Two-step resolve via TUNA first, fallback to PyPI
+      // 2. Two-step resolve via configured PyPI mirrors (default TUNA -> PyPI)
       let usedMirror: string | null = null
       let compiledStdout = ""
       let lastErrText = ""
-      for (const mirror of PACKAGE_MIRRORS) {
+      const mirrors = netPlan.indexUrls.length > 0 ? netPlan.indexUrls : [...PACKAGE_MIRRORS]
+      for (const mirror of mirrors) {
         const left = remainingMs()
         if (left <= 0 || callOpts.signal?.aborted) {
           throw new ResearchPackagesError(callOpts.signal?.aborted ? "aborted" : "uv_timeout", "扩展包解析超时或已取消。")
@@ -764,12 +768,13 @@ export function createResearchPackagesHandler(opts: {
       }
 
       if (!usedMirror) {
+        const safeErr = redact(lastErrText).slice(0, 300)
         const isConflict = /no solution found|are incompatible|unsatisfiable|because .* depends on/i.test(lastErrText)
         throw new ResearchPackagesError(
           isConflict ? "dependency_conflict_with_base_runtime" : "uv_compile_failed",
           isConflict
-            ? `扩展包与受保护的基础运行环境版本不兼容：${lastErrText.slice(0, 300)}`
-            : `扩展包依赖解析失败：${lastErrText.slice(0, 300)}`,
+            ? `扩展包与受保护的基础运行环境版本不兼容：${safeErr}`
+            : `扩展包依赖解析失败：${safeErr}`,
         )
       }
 
@@ -844,7 +849,7 @@ export function createResearchPackagesHandler(opts: {
         if (installRes.timedOut || installRes.exitCode !== 0) {
           throw new ResearchPackagesError(
             installRes.timedOut ? "uv_timeout" : "uv_install_failed",
-            `扩展包二进制 wheel 安装失败：${installRes.stderr.trim().slice(0, 300) || `exit ${installRes.exitCode}`}`,
+            `扩展包二进制 wheel 安装失败：${redact(installRes.stderr.trim()).slice(0, 300) || `exit ${installRes.exitCode}`}`,
           )
         }
       }
@@ -877,6 +882,7 @@ export function createResearchPackagesHandler(opts: {
       // 6. Promote staging files into workspace/pydeps & atomically write pydeps.json
       mergeVerifiedTree(stagingSite, pydepsDir)
 
+      const safeMirror = maskUrlAuth(usedMirror, true).masked ?? redact(usedMirror)
       const nowIso = new Date().toISOString()
       const requestedMap = new Map<string, string>()
       for (let i = 0; i < checked.canonicalNames.length; i++) {
@@ -891,7 +897,7 @@ export function createResearchPackagesHandler(opts: {
           version: pin.version,
           requestedSpec: requestedMap.get(pin.canonical) ?? pin.raw,
           installedAt: nowIso,
-          source: usedMirror,
+          source: safeMirror,
         }
         nextPackages[pin.canonical] = entry
         installed.push(entry)
@@ -899,14 +905,14 @@ export function createResearchPackagesHandler(opts: {
       const manifest: WorkspacePydepsManifest = {
         schema: 1,
         updatedAt: nowIso,
-        indexUrl: usedMirror,
+        indexUrl: safeMirror,
         packages: nextPackages,
       }
       writeManifestAtomic(w.root, manifest)
 
       return {
         ok: true,
-        indexUrl: usedMirror,
+        indexUrl: safeMirror,
         installed,
         skippedBasePackages,
         manifest,

@@ -1,20 +1,12 @@
-import { CheckCircle2, ChevronRight, Cpu, FlaskConical, Package, RefreshCw, Trash2, TriangleAlert } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { ChevronRight, FlaskConical, Package, Trash2 } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
 import type {
   MethodPackageSelection,
   MethodPackageSummary,
   RuntimeEnvironmentView,
-  RuntimePackageGroup,
 } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly } from "../api"
 import { setDynamicHarness, useStore } from "../store"
-import { PythonRuntimeSection } from "./PythonRuntimePanel"
-
-const PACKAGE_GROUPS: { id: RuntimePackageGroup; label: string }[] = [
-  { id: "econometrics", label: "面板与因果推断" },
-  { id: "data", label: "高性能数据底座" },
-  { id: "document", label: "文档与表图引擎" },
-]
 
 export const DIAGNOSTIC_LABELS: Record<string, string> = {
   pretrend: "平行趋势检验",
@@ -102,7 +94,6 @@ export function RuntimeMethodsSettings() {
   const demo = readOnlyDemo || isDemoReadOnly()
 
   const [env, setEnv] = useState<RuntimeEnvironmentView | null>(null)
-  const [envLoading, setEnvLoading] = useState(false)
   const [envError, setEnvError] = useState<string | null>(null)
 
   const [packages, setPackages] = useState<MethodPackageSummary[]>([])
@@ -112,33 +103,21 @@ export function RuntimeMethodsSettings() {
   const [recipeError, setRecipeError] = useState<string | null>(null)
   const [methodQuery, setMethodQuery] = useState("")
   const [expandedFamilies, setExpandedFamilies] = useState<Record<string, boolean>>({})
-  const [envOpen, setEnvOpen] = useState(false)
-  const [methodsOpen, setMethodsOpen] = useState(false)
+  const [methodsOpen, setMethodsOpen] = useState(true)
   const [templatesOpen, setTemplatesOpen] = useState(false)
-
-  const fetchEnvironment = useCallback(
-    async (signal?: AbortSignal) => {
-      if (demo) return
-      setEnvLoading(true)
-      setEnvError(null)
-      try {
-        const res = await api.runtimeEnvironment(workspaceId, signal)
-        if (!signal?.aborted) setEnv(res)
-      } catch (e) {
-        if (!signal?.aborted) {
-          setEnvError(e instanceof Error ? e.message : "环境检测失败")
-        }
-      } finally {
-        if (!signal?.aborted) setEnvLoading(false)
-      }
-    },
-    [workspaceId, demo],
-  )
 
   useEffect(() => {
     if (demo) return
     const controller = new AbortController()
-    void fetchEnvironment(controller.signal)
+    setEnvError(null)
+    void api
+      .runtimeEnvironment(workspaceId, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setEnv(res)
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setEnvError(e instanceof Error ? e.message : "读取方法库失败")
+      })
 
     void api
       .methodPackages(controller.signal)
@@ -163,19 +142,7 @@ export function RuntimeMethodsSettings() {
     }
 
     return () => controller.abort()
-  }, [workspaceId, demo, fetchEnvironment])
-
-  const groupedCore = useMemo(() => {
-    const map: Record<RuntimePackageGroup, { name: string; version: string }[]> = {
-      econometrics: [],
-      data: [],
-      document: [],
-    }
-    for (const pkg of env?.corePackages ?? []) {
-      map[pkg.group]?.push({ name: pkg.name, version: pkg.version })
-    }
-    return map
-  }, [env])
+  }, [workspaceId, demo])
 
   const enabledById = useMemo(() => {
     const map = new Map<string, string>()
@@ -270,139 +237,23 @@ export function RuntimeMethodsSettings() {
   if (demo) {
     return (
       <div className="min-w-0 flex-1 space-y-4 px-6 pb-6 max-sm:px-4">
-        <h2 className="text-[15px] font-semibold text-ink">方法与环境</h2>
+        <h2 className="text-[15px] font-semibold text-ink">方法与模板</h2>
         <p className="rounded-2xl border border-line bg-sunk/40 px-4 py-3 text-xs text-mute">
-          演示模式仅供查看，退出后可检测本地计算环境与管理分析模板。
+          演示模式仅供查看，退出后可浏览方法库与管理分析模板。
         </p>
       </div>
     )
   }
 
-  const envSummary = !env && envLoading
-    ? "正在检测本地运行时…"
-    : env
-      ? `Python ${env.pythonVersion ?? "未检测到"} · ${env.corePackages.length} 个核心库 · ${env.pythonReady ? "就绪" : "未就绪"}${env.workspacePydeps.length > 0 ? ` · ${env.workspacePydeps.length} 个扩展包` : ""}`
-      : "未检测到本地运行时"
   const totalMethods = env?.methodCatalog?.length ?? 0
 
   return (
     <div className="min-w-0 flex-1 space-y-3 px-6 pb-6 max-sm:px-4">
-      <section aria-label="可复现计算环境" className="overflow-hidden rounded-2xl border border-line bg-card/70">
-        <button
-          type="button"
-          aria-expanded={envOpen}
-          onClick={() => setEnvOpen((v) => !v)}
-          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-hover/50"
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <ChevronRight size={14} aria-hidden className={`shrink-0 text-mute transition-transform ${envOpen ? "rotate-90" : ""}`} />
-            <Cpu size={15} aria-hidden className="shrink-0 text-soft" />
-            <span className="text-[14px] font-semibold text-ink">可复现计算环境</span>
-          </span>
-          <span className="min-w-0 truncate text-xs text-mute">{envSummary}</span>
-        </button>
-
-        {envOpen ? (
-          <div className="space-y-3.5 border-t border-line/80 px-4 py-3.5">
-            <PythonRuntimeSection onChanged={() => void fetchEnvironment()} />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {env ? (
-                  <>
-                    <span className="font-mono text-[13px] font-medium text-ink">
-                      Python {env.pythonVersion ?? "未检测到"}
-                    </span>
-                    {env.pythonReady ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-ok/30 bg-ok-soft px-2 py-0.5 text-[11.5px] font-medium text-ok">
-                        <CheckCircle2 size={11} aria-hidden />
-                        <span>就绪</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-warn/30 bg-warn-soft px-2 py-0.5 text-[11.5px] font-medium text-warn">
-                        <TriangleAlert size={11} aria-hidden />
-                        <span>未就绪</span>
-                      </span>
-                    )}
-                  </>
-                ) : null}
-              </div>
-              <div className="flex items-center gap-2">
-                {env ? (
-                  <span className="num rounded-full border border-line bg-sunk px-2.5 py-0.5 text-[11.5px] font-medium text-soft">
-                    {formatPlatformBadge(env.platform, env.arch)}
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  disabled={envLoading}
-                  onClick={() => void fetchEnvironment()}
-                  className="inline-flex h-7.5 items-center gap-1.5 rounded-xl border border-line bg-card px-2.5 text-xs font-medium text-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <RefreshCw size={12} aria-hidden className={envLoading ? "animate-spin" : ""} />
-                  <span>{envLoading ? "检测中…" : "重新检测"}</span>
-                </button>
-              </div>
-            </div>
-
-            {envError ? (
-              <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
-                {envError}
-              </p>
-            ) : null}
-
-            {!env && envLoading ? (
-              <p className="text-xs text-mute">正在检测本地运行时…</p>
-            ) : env ? (
-              <>
-                <div className="space-y-3 rounded-xl border border-line bg-sunk/35 p-3.5">
-                  {PACKAGE_GROUPS.map((group) => {
-                    const list = groupedCore[group.id]
-                    if (!list.length) return null
-                    return (
-                      <div key={group.id} className="space-y-1.5">
-                        <p className="text-xs font-medium text-soft">{group.label}</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {list.map((pkg) => (
-                            <span
-                              key={pkg.name}
-                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2 py-0.5 font-mono text-[11.5px] text-ink"
-                            >
-                              <span>{pkg.name}</span>
-                              <span className="text-mute">v{pkg.version}</span>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-
-                <div className="space-y-2 rounded-xl border border-line bg-card/50 px-3.5 py-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <Package size={13} aria-hidden className="text-soft" />
-                    <h3 className="text-xs font-semibold text-ink">当前项目受控扩展包</h3>
-                  </div>
-                  {env.workspacePydeps.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {env.workspacePydeps.map((dep) => (
-                        <span
-                          key={dep.name}
-                          className="inline-flex items-center gap-1 rounded-lg border border-line bg-sunk px-2 py-0.5 font-mono text-[11.5px] text-ink"
-                        >
-                          <span>{dep.name}</span>
-                          <span className="text-mute">v{dep.version}</span>
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-mute">未安装额外扩展包</p>
-                  )}
-                </div>
-              </>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
+      {envError ? (
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+          {envError}
+        </p>
+      ) : null}
 
       <section aria-label="方法库" className="overflow-hidden rounded-2xl border border-line bg-card/70">
         <button

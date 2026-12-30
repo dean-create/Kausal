@@ -428,14 +428,15 @@ describe("CommandPalette", () => {
   })
 })
 
-describe("Settings full-viewport 5-tab shell", () => {
-  test("renders 5 navigation tabs, back button, and updates dialog aria-label per tab", () => {
+describe("Settings full-viewport 9-tab shell", () => {
+  test("renders grouped navigation tabs, back button, and updates dialog aria-label per tab", () => {
     const cases: [prefsMod.SettingsTab, string][] = [
       ["general", "通用设置"],
       ["model", "模型设置"],
+      ["environment", "环境设置"],
       ["typography", "期刊排版设置"],
       ["projects", "项目与数据设置"],
-      ["runtime", "方法与环境设置"],
+      ["runtime", "方法与模板设置"],
     ]
 
     for (const [tab, expectedLabel] of cases) {
@@ -449,9 +450,10 @@ describe("Settings full-viewport 5-tab shell", () => {
       expect(html).toContain('aria-label="设置分类"')
       expect(html).toContain(">通用<")
       expect(html).toContain(">模型<")
+      expect(html).toContain(">环境<")
       expect(html).toContain(">期刊排版<")
       expect(html).toContain(">项目与数据<")
-      expect(html).toContain(">方法与环境<")
+      expect(html).toContain(">方法与模板<")
     }
   })
 

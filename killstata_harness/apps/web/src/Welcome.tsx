@@ -13,7 +13,7 @@ import { getPrefs, setPrefs } from "./prefs"
 export const WELCOME_KEY = "ks.onboarding.v1"
 export const WELCOME_HANDOFF_PATHS_KEY = "ks.desktopWelcomePaths"
 export const WELCOME_HANDOFF_ACTION_KEY = "ks.desktopWelcomeAction"
-export type InitialScreenKind = "gallery" | "canvas" | "demo" | "welcome" | "app"
+export type InitialScreenKind = "gallery" | "canvas" | "quick-entry" | "demo" | "welcome" | "app"
 
 /**
  * 入口路由解析：桌面端与本机运行时打开即直达完整工作台（不拦截看演示）；
@@ -26,6 +26,7 @@ export function resolveInitialScreen(
   const query = new URLSearchParams(search)
   if (query.has("ks-gallery")) return "gallery"
   if (query.has("ks-canvas")) return "canvas"
+  if (query.has("ks-quick-entry")) return "quick-entry"
   if (query.has("ks-demo") || query.has("demo")) return "demo"
   if (query.has("ks-welcome")) return "welcome"
   if (opts.desktop || opts.localRuntime || opts.welcomed || query.has("ks-start")) return "app"
@@ -69,7 +70,13 @@ export default function Welcome() {
           setPrefs({ theme: cur === "dark" ? "light" : cur === "light" ? "dark" : prefersDark ? "light" : "dark" })
           return
         }
-        if (ev.action === "new-research" || ev.action === "open-folder" || ev.action === "open-settings") {
+        if (
+          ev.action === "new-research" ||
+          ev.action === "new-window" ||
+          ev.action === "open-folder" ||
+          ev.action === "open-settings" ||
+          ev.action === "open-environment"
+        ) {
           try { sessionStorage.setItem(WELCOME_HANDOFF_ACTION_KEY, ev.action) } catch { /* ignore */ }
           enterApp()
         }

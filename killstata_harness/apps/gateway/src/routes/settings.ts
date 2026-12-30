@@ -7,6 +7,7 @@ import { promisify } from "node:util"
 import type {
   MethodCatalogItem,
   ModelProtocol,
+  PythonRuntimeStatusView,
   ReasoningEffort,
   RuntimeEnvironmentView,
   RuntimePackageEntry,
@@ -20,7 +21,8 @@ import { paths } from "../config"
 import { ConventionsRevisionConflict, ConventionsTooLarge, MAX_CONVENTIONS_BYTES, readGlobalConventionsView, saveGlobalConventions } from "../conventions"
 import { resolveDataDir } from "../env"
 import { LocalFileError, revealDirectory } from "../local-files"
-import { handlePythonRuntimeRoutes } from "../python-runtime"
+import { handleNetworkStorageRoutes } from "../network-storage"
+import { handlePythonRuntimeRoutes, probePythonRuntime } from "../python-runtime"
 import { providerBaseURL, providerDefaultProtocol, providerProtocols, type Provider } from "../providers"
 import { redact } from "../redact"
 import { readLockedCorePackages, readWorkspacePydepsManifest } from "../research-packages"
@@ -41,7 +43,7 @@ import {
 } from "../settings"
 import { loadUnifiedMethodCatalog } from "../statspai-tiers"
 import { DEFAULT_TYPOGRAPHY, readGlobalTypography, saveGlobalTypography, TypographyValidationError } from "../typography"
-import { workspaceExists, workspacePaths } from "../workspaces"
+import { listWorkspaces, workspaceExists, workspacePaths } from "../workspaces"
 import {
   BoundedJsonError,
   type DiscoveredModel,
@@ -350,19 +352,38 @@ export async function handleSettingsRoutes(req: Request, url: URL, ctx: RouteCon
     for (const w of ctx.workers.values()) w.markConfigChanged()
   })
   if (pythonRuntimeRes) return pythonRuntimeRes
+  const netStorageRes = await handleNetworkStorageRoutes(req, url, {
+    hasActiveTurns: () =>
+      [...ctx.workers.values()].some((w) => w.hasActive()) ||
+      [...ctx.verifications.values()].some((v) => v.hasPending()) ||
+      [...ctx.researchBranches.values()].some((b) => b.hasPending()) ||
+      ctx.runningMonteCarlo.size > 0 ||
+      listWorkspaces().some((ws) => ctx.dataProfiles.hasPending(ws.id)),
+    activeWorkerCount: () => [...ctx.workers.values()].filter((w) => w.isRunning()).length,
+    activeTurnCount: () => [...ctx.workers.values()].reduce((n, w) => n + w.activeTurns().length, 0),
+  })
+  if (netStorageRes) return netStorageRes
   if (p === "/api/runtime/environment" && m === "GET") {
     const wsRaw = url.searchParams.get("workspaceId")?.trim() || null
     if (wsRaw && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(wsRaw)) return fail(400, "项目标识格式无效")
     const wsId = wsRaw && workspaceExists(wsRaw) ? wsRaw : null
-    let pythonVersion: string | null = null
-    let pythonReady = false
+    let pythonRuntime: PythonRuntimeStatusView | undefined
     try {
-      const res = await promisify(execFile)(paths.python, ["-c", "import sys; print(sys.version.split()[0])"], {
-        env: sanitizedPythonEnv(), timeout: 3000, maxBuffer: 4096, windowsHide: process.platform === "win32",
-      })
-      const ver = String(res.stdout ?? "").trim()
-      if (/^\d+\.\d+(?:\.\d+)?/.test(ver)) { pythonVersion = ver; pythonReady = true }
-    } catch { pythonVersion = null; pythonReady = false }
+      pythonRuntime = await probePythonRuntime({ forceRefresh: false })
+    } catch {
+      pythonRuntime = undefined
+    }
+    let pythonVersion: string | null = pythonRuntime?.activeVersion ?? null
+    let pythonReady = pythonRuntime?.ready ?? false
+    if (!pythonRuntime) {
+      try {
+        const res = await promisify(execFile)(paths.python, ["-c", "import sys; print(sys.version.split()[0])"], {
+          env: sanitizedPythonEnv(), timeout: 3000, maxBuffer: 4096, windowsHide: process.platform === "win32",
+        })
+        const ver = String(res.stdout ?? "").trim()
+        if (/^\d+\.\d+(?:\.\d+)?/.test(ver)) { pythonVersion = ver; pythonReady = true }
+      } catch { pythonVersion = null; pythonReady = false }
+    }
     const econSet = new Set(["pyfixest", "linearmodels", "statsmodels", "rdrobust", "scipy", "scikit-learn", "statspai"])
     const dataSet = new Set(["duckdb", "pyreadstat", "pyarrow", "pandas", "numpy"])
     const groupOf = (name: string): RuntimePackageGroup => econSet.has(name) ? "econometrics" : dataSet.has(name) ? "data" : "document"
@@ -406,7 +427,8 @@ export async function handleSettingsRoutes(req: Request, url: URL, ctx: RouteCon
     } catch { /* StatsPAI 目录读取失败时降级 */ }
     const envView: RuntimeEnvironmentView = {
       schema: "killstata_runtime_environment", version: 1, platform: process.platform, arch: process.arch,
-      pythonVersion, pythonReady, corePackages, workspaceId: wsId, workspacePydeps, methodCatalog,
+      pythonVersion, pythonReady, ...(pythonRuntime ? { pythonRuntime } : {}),
+      corePackages, workspaceId: wsId, workspacePydeps, methodCatalog,
     }
     return json(envView)
   }

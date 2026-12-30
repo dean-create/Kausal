@@ -13,6 +13,7 @@ import type {
 } from "../../../packages/contract/src"
 import { api, type SettingsView } from "../src/api"
 import { CommandPaletteDialog } from "../src/components/CommandPalette"
+import { EnvironmentSettings } from "../src/components/EnvironmentSettings"
 import { GeneralSettings } from "../src/components/GeneralSettings"
 import {
   buildMcpUpsertPayload,
@@ -32,14 +33,17 @@ import {
   SkillsSettings,
   sourceBadgeLabel,
 } from "../src/components/SkillsSettings"
-import { parsePrefs, setPrefs } from "../src/prefs"
+import { getPrefs, parsePrefs, setPrefs } from "../src/prefs"
+import { pythonRuntimeApi } from "../src/lib/python-runtime-api"
 import * as storeMod from "../src/store"
 
 const savedApi = { ...api }
+const savedPythonApi = { ...pythonRuntimeApi }
 const restores: (() => void)[] = []
 
 afterEach(() => {
   Object.assign(api, savedApi)
+  Object.assign(pythonRuntimeApi, savedPythonApi)
   for (const r of restores.splice(0)) r()
   setPrefs({ settingsTab: "model", language: "zh" })
 })
@@ -234,17 +238,20 @@ const SAMPLE_SERVERS: McpServerView[] = [
   },
 ]
 
-describe("prefs & Settings 7-tab navigation", () => {
-  test("parsePrefs accepts skills and mcp tabs", () => {
+describe("prefs & Settings 9-tab grouped navigation", () => {
+  test("parsePrefs accepts skills, mcp, and environment tabs", () => {
     expect(parsePrefs({ settingsTab: "skills" }).settingsTab).toBe("skills")
     expect(parsePrefs({ settingsTab: "mcp" }).settingsTab).toBe("mcp")
+    expect(parsePrefs({ settingsTab: "environment" }).settingsTab).toBe("environment")
   })
 
-  test("SettingsShell renders all 8 tabs in order", () => {
+  test("SettingsShell renders 2 groups and all 9 tabs in order", () => {
     mockStore()
     setPrefs({ settingsTab: "skills", language: "zh" })
     const html = renderToStaticMarkup(<SettingsShell />)
-    const labels = ["通用", "模型", "技能", "MCP", "研究约定", "期刊排版", "项目与数据", "方法与环境"]
+    expect(html).toContain(">应用<")
+    expect(html).toContain(">研究<")
+    const labels = ["通用", "模型", "环境", "MCP", "项目与数据", "研究约定", "期刊排版", "技能", "方法与模板"]
     let prevIdx = -1
     for (const label of labels) {
       const idx = html.indexOf(`>${label}<`, prevIdx + 1)
@@ -355,6 +362,11 @@ describe("McpSettings", () => {
     await Promise.resolve()
     const html = renderToStaticMarkup(host.render())
     expect(html).toContain("尚未配置 MCP 服务")
+    expect(html).toContain("Stata / R 引擎已归入设置 → 环境")
+    const envBtn = findElements(host.render(), (n) => n.type === "button" && textContent(n).includes("前往环境"))[0]!
+    expect(envBtn).toBeDefined()
+    envBtn.props.onClick()
+    expect(getPrefs().settingsTab).toBe("environment")
     host.unmount()
   })
 
@@ -502,7 +514,11 @@ const STATA_CONNECTED: BuiltinStataMcpView = {
   updatedAt: 3000,
 }
 
-describe("McpSettings builtin Stata card", () => {
+const flushMicrotasks = async () => {
+  for (let i = 0; i < 6; i++) await Promise.resolve()
+}
+
+describe("EnvironmentSettings builtin Stata card", () => {
   test("formatBuiltinStataStatus & formatStataProbeLabel format probe and runtime states", () => {
     expect(formatStataProbeLabel(STATA_UNAVAILABLE.probe, "zh")).toBe("未检测到本机 Stata")
     expect(formatStataProbeLabel(STATA_AVAILABLE.probe, "zh")).toBe("Stata 18 MP · pystata")
@@ -515,15 +531,17 @@ describe("McpSettings builtin Stata card", () => {
 
   test("renders unavailable state with disabled switch and no error", async () => {
     mockStore()
+    api.runtimeEnvironment = async () => ({ schema: "killstata_runtime_environment", version: 1, platform: "darwin", arch: "arm64", pythonVersion: "3.12.8", pythonReady: true, corePackages: [], workspaceId: "ws-1", workspacePydeps: [], methodCatalog: [] })
+    pythonRuntimeApi.status = async () => ({ schema: "killstata_python_runtime", version: 1, platform: "darwin", arch: "arm64", ready: true, mode: "isolated_venv", activePython: "/venv/bin/python", activeVersion: "3.12.8", activeSource: "kausal_venv", activeLabel: "Kausal", selectedPython: null, isolatedVenvPath: "/venv/bin/python", uvAvailable: true, requiredCoreCount: 20, missingPackages: [], incompatiblePackages: [], candidates: [], install: { phase: "idle", percent: 0, message: "" }, probedAt: 1 })
     api.mcpServers = async () => ({
       schema: "killstata_mcp_servers",
       version: 1,
       servers: [],
       builtinStata: STATA_UNAVAILABLE,
     })
-    const host = renderStateful(() => McpSettings())
+    const host = renderStateful(() => EnvironmentSettings())
     host.render()
-    await Promise.resolve()
+    await flushMicrotasks()
     const el = host.render()
     const html = renderToStaticMarkup(el)
     expect(html).toContain("Stata")
@@ -540,6 +558,8 @@ describe("McpSettings builtin Stata card", () => {
 
   test("renders available Stata, toggles switch, updates approval mode, and expands tools", async () => {
     mockStore()
+    api.runtimeEnvironment = async () => ({ schema: "killstata_runtime_environment", version: 1, platform: "darwin", arch: "arm64", pythonVersion: "3.12.8", pythonReady: true, corePackages: [], workspaceId: "ws-1", workspacePydeps: [], methodCatalog: [] })
+    pythonRuntimeApi.status = async () => ({ schema: "killstata_python_runtime", version: 1, platform: "darwin", arch: "arm64", ready: true, mode: "isolated_venv", activePython: "/venv/bin/python", activeVersion: "3.12.8", activeSource: "kausal_venv", activeLabel: "Kausal", selectedPython: null, isolatedVenvPath: "/venv/bin/python", uvAvailable: true, requiredCoreCount: 20, missingPackages: [], incompatiblePackages: [], candidates: [], install: { phase: "idle", percent: 0, message: "" }, probedAt: 1 })
     api.mcpServers = async () => ({
       schema: "killstata_mcp_servers",
       version: 1,
@@ -559,9 +579,9 @@ describe("McpSettings builtin Stata card", () => {
       }
     }
 
-    const host = renderStateful(() => McpSettings())
+    const host = renderStateful(() => EnvironmentSettings())
     host.render()
-    await Promise.resolve()
+    await flushMicrotasks()
     let el = host.render()
     let html = renderToStaticMarkup(el)
     expect(html).toContain("Stata 18 MP · pystata")
@@ -596,6 +616,8 @@ describe("McpSettings builtin Stata card", () => {
 
   test("expands custom path editor and probes via probeBuiltinStata", async () => {
     mockStore()
+    api.runtimeEnvironment = async () => ({ schema: "killstata_runtime_environment", version: 1, platform: "darwin", arch: "arm64", pythonVersion: "3.12.8", pythonReady: true, corePackages: [], workspaceId: "ws-1", workspacePydeps: [], methodCatalog: [] })
+    pythonRuntimeApi.status = async () => ({ schema: "killstata_python_runtime", version: 1, platform: "darwin", arch: "arm64", ready: true, mode: "isolated_venv", activePython: "/venv/bin/python", activeVersion: "3.12.8", activeSource: "kausal_venv", activeLabel: "Kausal", selectedPython: null, isolatedVenvPath: "/venv/bin/python", uvAvailable: true, requiredCoreCount: 20, missingPackages: [], incompatiblePackages: [], candidates: [], install: { phase: "idle", percent: 0, message: "" }, probedAt: 1 })
     api.mcpServers = async () => ({
       schema: "killstata_mcp_servers",
       version: 1,
@@ -613,9 +635,9 @@ describe("McpSettings builtin Stata card", () => {
       }
     }
 
-    const host = renderStateful(() => McpSettings())
+    const host = renderStateful(() => EnvironmentSettings())
     host.render()
-    await Promise.resolve()
+    await flushMicrotasks()
     let el = host.render()
 
     // Open custom path editor
@@ -640,6 +662,8 @@ describe("McpSettings builtin Stata card", () => {
 
   test("enables switch and carries customStataPath after probing valid custom path from unavailable state", async () => {
     mockStore()
+    api.runtimeEnvironment = async () => ({ schema: "killstata_runtime_environment", version: 1, platform: "darwin", arch: "arm64", pythonVersion: "3.12.8", pythonReady: true, corePackages: [], workspaceId: "ws-1", workspacePydeps: [], methodCatalog: [] })
+    pythonRuntimeApi.status = async () => ({ schema: "killstata_python_runtime", version: 1, platform: "darwin", arch: "arm64", ready: true, mode: "isolated_venv", activePython: "/venv/bin/python", activeVersion: "3.12.8", activeSource: "kausal_venv", activeLabel: "Kausal", selectedPython: null, isolatedVenvPath: "/venv/bin/python", uvAvailable: true, requiredCoreCount: 20, missingPackages: [], incompatiblePackages: [], candidates: [], install: { phase: "idle", percent: 0, message: "" }, probedAt: 1 })
     api.mcpServers = async () => ({
       schema: "killstata_mcp_servers",
       version: 1,
@@ -682,9 +706,9 @@ describe("McpSettings builtin Stata card", () => {
       }
     }
 
-    const host = renderStateful(() => McpSettings())
+    const host = renderStateful(() => EnvironmentSettings())
     host.render()
-    await Promise.resolve()
+    await flushMicrotasks()
     let el = host.render()
 
     // Initially unavailable -> switch disabled
@@ -725,12 +749,6 @@ describe("McpSettings builtin Stata card", () => {
 
   test("disables all Stata controls in readOnlyDemo mode", async () => {
     mockStore({ readOnlyDemo: true })
-    api.mcpServers = async () => ({
-      schema: "killstata_mcp_servers",
-      version: 1,
-      servers: [],
-      builtinStata: STATA_AVAILABLE,
-    })
     let called = false
     api.updateBuiltinStata = async () => {
       called = true
@@ -741,9 +759,7 @@ describe("McpSettings builtin Stata card", () => {
       return { probe: STATA_AVAILABLE.probe, builtinStata: STATA_AVAILABLE }
     }
 
-    const host = renderStateful(() => McpSettings())
-    host.render()
-    await Promise.resolve()
+    const host = renderStateful(() => EnvironmentSettings({ initialBuiltinStata: STATA_AVAILABLE, staticView: true }))
     const el = host.render()
 
     const switchBtn = findElements(el, (n) => n.props?.label === "启用内置 Stata")[0]!
@@ -808,7 +824,7 @@ const R_CONNECTED: BuiltinRMcpView = {
   updatedAt: 3000,
 }
 
-describe("McpSettings builtin R card", () => {
+describe("EnvironmentSettings builtin R card", () => {
   test("formatBuiltinRStatus & formatRProbeLabel format probe and runtime states", () => {
     expect(formatRProbeLabel(R_UNAVAILABLE.probe, "zh")).toBe("未检测到本机 R")
     expect(formatRProbeLabel(R_AVAILABLE.probe, "zh")).toBe("R 4.4.2")
@@ -821,15 +837,17 @@ describe("McpSettings builtin R card", () => {
 
   test("renders unavailable R state with disabled switch and no error", async () => {
     mockStore()
+    api.runtimeEnvironment = async () => ({ schema: "killstata_runtime_environment", version: 1, platform: "darwin", arch: "arm64", pythonVersion: "3.12.8", pythonReady: true, corePackages: [], workspaceId: "ws-1", workspacePydeps: [], methodCatalog: [] })
+    pythonRuntimeApi.status = async () => ({ schema: "killstata_python_runtime", version: 1, platform: "darwin", arch: "arm64", ready: true, mode: "isolated_venv", activePython: "/venv/bin/python", activeVersion: "3.12.8", activeSource: "kausal_venv", activeLabel: "Kausal", selectedPython: null, isolatedVenvPath: "/venv/bin/python", uvAvailable: true, requiredCoreCount: 20, missingPackages: [], incompatiblePackages: [], candidates: [], install: { phase: "idle", percent: 0, message: "" }, probedAt: 1 })
     api.mcpServers = async () => ({
       schema: "killstata_mcp_servers",
       version: 1,
       servers: [],
       builtinR: R_UNAVAILABLE,
     })
-    const host = renderStateful(() => McpSettings())
+    const host = renderStateful(() => EnvironmentSettings())
     host.render()
-    await Promise.resolve()
+    await flushMicrotasks()
     const el = host.render()
     const html = renderToStaticMarkup(el)
     expect(html).toContain("未检测到本机 R")
@@ -845,6 +863,8 @@ describe("McpSettings builtin R card", () => {
 
   test("renders available R, toggles switch, updates approval mode, and expands 6 tools", async () => {
     mockStore()
+    api.runtimeEnvironment = async () => ({ schema: "killstata_runtime_environment", version: 1, platform: "darwin", arch: "arm64", pythonVersion: "3.12.8", pythonReady: true, corePackages: [], workspaceId: "ws-1", workspacePydeps: [], methodCatalog: [] })
+    pythonRuntimeApi.status = async () => ({ schema: "killstata_python_runtime", version: 1, platform: "darwin", arch: "arm64", ready: true, mode: "isolated_venv", activePython: "/venv/bin/python", activeVersion: "3.12.8", activeSource: "kausal_venv", activeLabel: "Kausal", selectedPython: null, isolatedVenvPath: "/venv/bin/python", uvAvailable: true, requiredCoreCount: 20, missingPackages: [], incompatiblePackages: [], candidates: [], install: { phase: "idle", percent: 0, message: "" }, probedAt: 1 })
     api.mcpServers = async () => ({
       schema: "killstata_mcp_servers",
       version: 1,
@@ -864,9 +884,9 @@ describe("McpSettings builtin R card", () => {
       }
     }
 
-    const host = renderStateful(() => McpSettings())
+    const host = renderStateful(() => EnvironmentSettings())
     host.render()
-    await Promise.resolve()
+    await flushMicrotasks()
     let el = host.render()
     let html = renderToStaticMarkup(el)
     expect(html).toContain("R 4.4.2")
@@ -901,6 +921,8 @@ describe("McpSettings builtin R card", () => {
 
   test("enables switch and carries customRPath after probing valid custom path from unavailable state", async () => {
     mockStore()
+    api.runtimeEnvironment = async () => ({ schema: "killstata_runtime_environment", version: 1, platform: "darwin", arch: "arm64", pythonVersion: "3.12.8", pythonReady: true, corePackages: [], workspaceId: "ws-1", workspacePydeps: [], methodCatalog: [] })
+    pythonRuntimeApi.status = async () => ({ schema: "killstata_python_runtime", version: 1, platform: "darwin", arch: "arm64", ready: true, mode: "isolated_venv", activePython: "/venv/bin/python", activeVersion: "3.12.8", activeSource: "kausal_venv", activeLabel: "Kausal", selectedPython: null, isolatedVenvPath: "/venv/bin/python", uvAvailable: true, requiredCoreCount: 20, missingPackages: [], incompatiblePackages: [], candidates: [], install: { phase: "idle", percent: 0, message: "" }, probedAt: 1 })
     api.mcpServers = async () => ({
       schema: "killstata_mcp_servers",
       version: 1,
@@ -939,9 +961,9 @@ describe("McpSettings builtin R card", () => {
       }
     }
 
-    const host = renderStateful(() => McpSettings())
+    const host = renderStateful(() => EnvironmentSettings())
     host.render()
-    await Promise.resolve()
+    await flushMicrotasks()
     let el = host.render()
 
     // Initially unavailable -> switch disabled
@@ -982,12 +1004,6 @@ describe("McpSettings builtin R card", () => {
 
   test("disables all R controls in readOnlyDemo mode", async () => {
     mockStore({ readOnlyDemo: true })
-    api.mcpServers = async () => ({
-      schema: "killstata_mcp_servers",
-      version: 1,
-      servers: [],
-      builtinR: R_AVAILABLE,
-    })
     let called = false
     api.updateBuiltinR = async () => {
       called = true
@@ -998,9 +1014,7 @@ describe("McpSettings builtin R card", () => {
       return { probe: R_AVAILABLE.probe, builtinR: R_AVAILABLE }
     }
 
-    const host = renderStateful(() => McpSettings())
-    host.render()
-    await Promise.resolve()
+    const host = renderStateful(() => EnvironmentSettings({ initialBuiltinR: R_AVAILABLE, staticView: true }))
     const el = host.render()
 
     const switchBtn = findElements(el, (n) => n.props?.label === "启用内置 R")[0]!
@@ -1022,6 +1036,8 @@ describe("McpSettings builtin R card", () => {
 
   test("sends explicit null custom path when clearing input and clicking Detect for Stata and R", async () => {
     mockStore()
+    api.runtimeEnvironment = async () => ({ schema: "killstata_runtime_environment", version: 1, platform: "darwin", arch: "arm64", pythonVersion: "3.12.8", pythonReady: true, corePackages: [], workspaceId: "ws-1", workspacePydeps: [], methodCatalog: [] })
+    pythonRuntimeApi.status = async () => ({ schema: "killstata_python_runtime", version: 1, platform: "darwin", arch: "arm64", ready: true, mode: "isolated_venv", activePython: "/venv/bin/python", activeVersion: "3.12.8", activeSource: "kausal_venv", activeLabel: "Kausal", selectedPython: null, isolatedVenvPath: "/venv/bin/python", uvAvailable: true, requiredCoreCount: 20, missingPackages: [], incompatiblePackages: [], candidates: [], install: { phase: "idle", percent: 0, message: "" }, probedAt: 1 })
     api.mcpServers = async () => ({
       schema: "killstata_mcp_servers",
       version: 1,
@@ -1040,9 +1056,9 @@ describe("McpSettings builtin R card", () => {
       return { schema: "killstata_builtin_r_probe", version: 1, probe: R_AVAILABLE.probe }
     }
 
-    const host = renderStateful(() => McpSettings())
+    const host = renderStateful(() => EnvironmentSettings())
     host.render()
-    await Promise.resolve()
+    await flushMicrotasks()
     let el = host.render()
 
     // Open both custom path editors

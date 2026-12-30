@@ -28,7 +28,8 @@ for (const dark of [false, true]) {
   await page.getByRole("button", { name: "模型设置" }).click(); await page.getByRole("dialog").waitFor(); await audit(page, `${tag}·设置`)
   await page.getByRole("button", { name: "期刊排版", exact: true }).click(); await audit(page, `${tag}·设置·期刊排版`)
   await page.getByRole("button", { name: "项目与数据", exact: true }).click(); await audit(page, `${tag}·设置·项目与数据`)
-  await page.getByRole("button", { name: "方法与环境", exact: true }).click(); await audit(page, `${tag}·设置·方法与环境`)
+  await page.getByRole("button", { name: "环境", exact: true }).click(); await audit(page, `${tag}·设置·环境`)
+  await page.getByRole("button", { name: "方法与模板", exact: true }).click(); await audit(page, `${tag}·设置·方法与模板`)
   await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "模型设置" }).click(); const convDlg = page.getByRole("dialog"); await convDlg.waitFor(); await convDlg.getByRole("button", { name: "研究约定", exact: true }).click(); await page.getByRole("button", { name: "插入模板" }).click(); await audit(page, `${tag}·研究约定`); await page.keyboard.press("Escape")
   // H2/H5 新增状态：研究计划面板、未交付警告

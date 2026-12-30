@@ -1,5 +1,5 @@
 // 工作区 CRUD、跨项目搜索、批量 threads-summary、线程/消息/SSE、分支、复算、研究状态与交互路由。
-import { existsSync, rmSync } from "node:fs"
+import { existsSync, lstatSync, realpathSync, rmSync } from "node:fs"
 import path from "node:path"
 import type {
   ForkThreadResponse,
@@ -19,7 +19,7 @@ import { listUndelivered } from "../gate"
 import { unconfirmed } from "../inputs-read"
 import { InteractionBodyError, readInteractionBody } from "../interaction-body"
 import { ledgerThreads, readLedger } from "../ledger"
-import { browseLocal, inspectLocalFolderForWorkspace, LocalFileError } from "../local-files"
+import { browseLocal, defaultRoots, deniedWithExtra, IMPORT_EXTS, inspectLocalFolderForWorkspace, isPathInside, LocalFileError } from "../local-files"
 import { listPlans } from "../plans"
 import { readResearchBranchOrigin, readResearchBranchOriginDetails, ResearchBranchError } from "../research-branches"
 import { deriveDynamicHarnessState, deriveWorkspaceWorkflowState, ResearchStateError } from "../research-state"
@@ -84,6 +84,48 @@ export async function handleWorkspaceCollectionRoutes(req: Request, url: URL, ct
     const created = createWorkspace(wsName, experiment?.product, undefined, { sourceDir: folder.path })
     return json({ workspace: created }, 201)
   }
+  if (p === "/api/workspaces/from-local-file" && m === "POST") {
+    const body = (await readBoundedJson(req).catch((e) => { if (e instanceof BoundedJsonError && e.status === 413) throw e; return null })) as any
+    if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.path !== "string" || !body.path.trim() || body.path.includes("\0")) {
+      return fail(400, "需要提供有效的本地文件路径")
+    }
+    if (body.name !== undefined && typeof body.name !== "string") return fail(400, "项目名称必须是字符串")
+    const rawPath = body.path.trim()
+    if (!path.isAbsolute(rawPath)) return fail(400, "需要绝对路径")
+    const normalizedPath = path.normalize(rawPath)
+    let lst
+    try { lst = lstatSync(normalizedPath) } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code
+      if (code === "ENOTDIR") return fail(400, "目标不是普通文件")
+      return fail(code === "EACCES" || code === "EPERM" ? 403 : 404, code === "EACCES" || code === "EPERM" ? "没有权限读取该文件" : "文件不存在")
+    }
+    if (lst.isSymbolicLink()) return fail(400, "不能打开符号链接文件")
+    if (!lst.isFile()) return fail(400, "目标不是普通文件")
+    const rawName = path.basename(normalizedPath)
+    if (rawName.startsWith(".")) return fail(400, "不能打开隐藏文件")
+    if (!IMPORT_EXTS.has(path.extname(rawName).toLowerCase())) return fail(400, "不支持打开该类型的文件")
+    let realFile: string
+    try { realFile = realpathSync(normalizedPath) } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code
+      return fail(code === "EACCES" || code === "EPERM" ? 403 : 404, code === "EACCES" || code === "EPERM" ? "没有权限读取该文件" : "文件不存在")
+    }
+    if (deniedWithExtra(realFile, defaultRoots(), [paths.harnessRoot])) return fail(403, "这个位置的文件不能打开")
+    const parentDir = path.dirname(realFile)
+    let folder
+    try { folder = inspectLocalFolderForWorkspace(parentDir, { extraDenied: [paths.harnessRoot] }) }
+    catch (e) {
+      if (e instanceof LocalFileError) return json({ error: e.message, code: "parent_dir_restricted" }, 400)
+      throw e
+    }
+    const initialFile = path.basename(realFile)
+    const existing = listWorkspaces().find(
+      (ws) => typeof ws.sourceDir === "string" && isPathInside(ws.sourceDir, folder.path) && isPathInside(folder.path, ws.sourceDir),
+    )
+    if (existing) return json({ workspace: existing, initialFile, reused: true }, 200)
+    const wsName = typeof body.name === "string" && body.name.trim() ? body.name.trim() : folder.name
+    const created = createWorkspace(wsName, experiment?.product, undefined, { sourceDir: folder.path })
+    return json({ workspace: created, initialFile, reused: false }, 201)
+  }
   if (p === "/api/workspaces/search") {
     if (m !== "GET") return fail(405, "不支持的操作")
     const allowedQuery = new Set(["q", "limit"])
@@ -124,9 +166,11 @@ export async function handleWorkspaceCoreRoutes(req: Request, url: URL, wsCtx: W
     if ([...runningMonteCarlo].some((k) => k.startsWith(`${id}:`))) return json({ error: "蒙特卡洛验证正在进行，完成后再删除工作区。", code: "monte_carlo_running" }, 409)
     cancelWorkspacePrefetch(id)
     await w.stopAndWait(); workers.delete(id)
+    ctx.closeWorkspaceWatcher?.(id)
     dataProfiles.invalidate(id); verifications.delete(id); researchBranches.delete(id)
     const mc = methodChecks.get(id); methodChecks.delete(id); if (mc) await mc.close().catch(() => {})
     const cr = candidateRuns.get(id); candidateRuns.delete(id); if (cr) await cr.close().catch(() => {})
+    ctx.closeWorkspaceWatcher?.(id)
     try { rmSync(workspaceCacheRoot(wp), { recursive: true, force: true }) } catch {}
     const trashed = trashWorkspaceWithTarget(id)
     return json({ ok: true, movedTo: trashed.target === "system_trash" ? "system_trash" : path.relative(paths.data, trashed.dest) })
@@ -148,7 +192,7 @@ export async function handleWorkspaceCoreRoutes(req: Request, url: URL, wsCtx: W
       throw e
     }
   }
-  if (rest === "/events" && m === "GET") { if (w.hasActive()) void w.ensure().catch(() => {}); return sse(w, req) }
+  if (rest === "/events" && m === "GET") { if (w.hasActive()) void w.ensure().catch(() => {}); return sse(w, req, id) }
   if (rest === "/state" && m === "GET") {
     const deliveries = (() => { try { return listDeliveries(wp) } catch { return [] } })()
     const undelivered = (() => { try { return listUndelivered(wp) } catch { return [] } })()

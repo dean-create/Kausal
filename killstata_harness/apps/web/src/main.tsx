@@ -8,6 +8,7 @@ import "./index.css"
 const Gallery = retryableLazy(() => import("./Gallery"))
 const Demo = retryableLazy(() => import("./Demo"))
 const CanvasDetachedWindow = retryableLazy(() => import("./components/CanvasDetachedWindow").then((m) => ({ default: m.CanvasDetachedWindow })))
+const QuickEntry = retryableLazy(() => import("./components/QuickEntry").then((m) => ({ default: m.QuickEntry })))
 const App = retryableLazy(() => import("./App").then((m) => ({ default: m.App })))
 let welcomed = false
 try { welcomed = localStorage.getItem(WELCOME_KEY) === "1" } catch { /* 无痕模式下仍按运行环境决定入口。 */ }
@@ -20,9 +21,11 @@ const screen = kind === "gallery"
   ? <Gallery />
   : kind === "canvas"
     ? <CanvasDetachedWindow />
-    : kind === "demo"
-      ? <Demo />
-      : kind === "app"
-        ? <App />
-        : <Welcome />
+    : kind === "quick-entry"
+      ? <QuickEntry />
+      : kind === "demo"
+        ? <Demo />
+        : kind === "app"
+          ? <App />
+          : <Welcome />
 createRoot(document.getElementById("root")!).render(<LazyBoundary label="页面" fallback={<p className="p-5 text-sm text-mute">正在打开…</p>}>{screen}</LazyBoundary>)

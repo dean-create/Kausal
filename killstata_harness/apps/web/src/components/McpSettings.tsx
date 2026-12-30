@@ -1,10 +1,10 @@
-import { ChevronDown, ChevronRight, Download, FileJson, Pencil, Plug, Plus, RefreshCw, Trash2, X } from "lucide-react"
+import { ArrowRight, ChevronDown, ChevronRight, Download, FileJson, Pencil, Plug, Plus, RefreshCw, Trash2, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type { BuiltinRMcpView, BuiltinStataMcpView, McpApprovalMode, McpLocalSourceId, McpServerView, McpTransportKind } from "../../../../packages/contract/src"
+import type { McpApprovalMode, McpLocalSourceId, McpServerView, McpTransportKind } from "../../../../packages/contract/src"
 import { api, isDemoReadOnly, isRevisionConflictError } from "../api"
-import { tr, useLang } from "../prefs"
+import { setPrefs, tr, useLang } from "../prefs"
 import { useStore } from "../store"
-import { extractBuiltinR, extractBuiltinStata, formatBuiltinRStatus, formatBuiltinStataStatus, formatMcpStatus, formatRProbeLabel, formatStataProbeLabel, McpBuiltinCards, McpToolList, SwitchButton } from "./McpBuiltinCards"
+import { formatBuiltinRStatus, formatBuiltinStataStatus, formatMcpStatus, formatRProbeLabel, formatStataProbeLabel, McpToolList, SwitchButton } from "./McpBuiltinCards"
 import { formatLocalImportResult, McpJsonImport, McpLocalImport } from "./McpJsonImport"
 import { buildMcpUpsertPayload, formatMcpArgs, type KvRow, MASKED_SECRET, McpServerForm, parseMcpArgs } from "./McpServerForm"
 
@@ -19,20 +19,10 @@ export function McpSettings() {
   const [revision, setRevision] = useState<number>()
   const [conflict, setConflict] = useState(false)
   const [reloadSeq, setReloadSeq] = useState(0)
-  const [builtinStata, setBuiltinStata] = useState<BuiltinStataMcpView | null>(null)
-  const [builtinR, setBuiltinR] = useState<BuiltinRMcpView | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [stataExpanded, setStataExpanded] = useState(false)
-  const [stataPathOpen, setStataPathOpen] = useState(false)
-  const [stataPathDraft, setStataPathDraft] = useState("")
-  const [stataFeedback, setStataFeedback] = useState("")
-  const [rExpanded, setRExpanded] = useState(false)
-  const [rPathOpen, setRPathOpen] = useState(false)
-  const [rPathDraft, setRPathDraft] = useState("")
-  const [rFeedback, setRFeedback] = useState("")
 
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const addMenuRef = useRef<HTMLDivElement>(null)
@@ -65,10 +55,6 @@ export function McpSettings() {
         if (!controller.signal.aborted) {
           setServers(res.servers)
           setRevision(res.revision)
-          setBuiltinStata(res.builtinStata ?? null)
-          setStataPathDraft(res.builtinStata?.customStataPath ?? "")
-          setBuiltinR(res.builtinR ?? null)
-          setRPathDraft(res.builtinR?.customRPath ?? "")
           setLoading(false)
         }
       })
@@ -149,131 +135,11 @@ export function McpSettings() {
       const res = await api.reloadMcpServers(workspaceId)
       setServers(res.servers)
       setRevision(res.revision)
-      setBuiltinStata(res.builtinStata ?? null)
-      setStataFeedback("")
-      setBuiltinR(res.builtinR ?? null)
-      setRFeedback("")
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusyKey(null)
     }
-  }
-
-  const probeBuiltin = async (kind: "stata" | "r", customPathOverride?: string | null) => {
-    const cur = kind === "stata" ? builtinStata : builtinR
-    if (readOnly || busyKey || !cur) return
-    const curCustom = kind === "stata" ? (cur as BuiltinStataMcpView).customStataPath : (cur as BuiltinRMcpView).customRPath
-    const manualPath = customPathOverride !== undefined
-    const targetPath = manualPath ? (customPathOverride?.trim() || null) : (curCustom?.trim() || null)
-    const setFeedback = kind === "stata" ? setStataFeedback : setRFeedback
-    setBusyKey(`${kind}:probe`)
-    setFeedback("")
-    setError("")
-    try {
-      if (kind === "stata") {
-        const res = await api.probeBuiltinStata(manualPath || targetPath !== null ? { customStataPath: targetPath } : {}, workspaceId)
-        const next = extractBuiltinStata(res, builtinStata)
-        if (next) {
-          const merged: BuiltinStataMcpView = { ...next, probe: res.probe, ...(manualPath ? { customStataPath: targetPath ?? undefined } : {}) }
-          setBuiltinStata(merged)
-          setStataPathDraft(manualPath ? (targetPath ?? "") : (merged.customStataPath ?? ""))
-        }
-        if (manualPath && targetPath && !res.probe.available) setStataFeedback(tr(lang, "该目录未检测到可用的 Stata", "No usable Stata found at this path"))
-      } else {
-        const res = await api.probeBuiltinR(manualPath || targetPath !== null ? { customRPath: targetPath } : {}, workspaceId)
-        const next = extractBuiltinR(res, builtinR)
-        if (next) {
-          const merged: BuiltinRMcpView = { ...next, probe: res.probe, ...(manualPath ? { customRPath: targetPath ?? undefined } : {}) }
-          setBuiltinR(merged)
-          setRPathDraft(manualPath ? (targetPath ?? "") : (merged.customRPath ?? ""))
-        }
-        if (manualPath && targetPath && !res.probe.available) setRFeedback(tr(lang, "该目录未检测到可用的 R", "No usable R found at this path"))
-      }
-    } catch (e: unknown) {
-      setFeedback(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusyKey(null)
-    }
-  }
-
-  const updateBuiltin = async (
-    kind: "stata" | "r",
-    key: string,
-    patch: { enabled?: boolean; approvalMode?: McpApprovalMode; customPath?: string | null },
-  ) => {
-    const cur = kind === "stata" ? builtinStata : builtinR
-    if (readOnly || busyKey || !cur) return
-    const setFeedback = kind === "stata" ? setStataFeedback : setRFeedback
-    setBusyKey(key)
-    setFeedback("")
-    setError("")
-    try {
-      if (kind === "stata") {
-        const body = {
-          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-          ...(patch.approvalMode !== undefined ? { approvalMode: patch.approvalMode } : {}),
-          ...(patch.customPath !== undefined ? { customStataPath: patch.customPath } : {}),
-        }
-        const res = await api.updateBuiltinStata(body, workspaceId)
-        const fallback: BuiltinStataMcpView = {
-          ...builtinStata!,
-          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-          ...(patch.approvalMode !== undefined ? { approvalMode: patch.approvalMode } : {}),
-          ...(patch.customPath === null ? { customStataPath: undefined } : {}),
-        }
-        const next = extractBuiltinStata(res, fallback)
-        if (next) setBuiltinStata(next)
-      } else {
-        const body = {
-          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-          ...(patch.approvalMode !== undefined ? { approvalMode: patch.approvalMode } : {}),
-          ...(patch.customPath !== undefined ? { customRPath: patch.customPath } : {}),
-        }
-        const res = await api.updateBuiltinR(body, workspaceId)
-        const fallback: BuiltinRMcpView = {
-          ...builtinR!,
-          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-          ...(patch.approvalMode !== undefined ? { approvalMode: patch.approvalMode } : {}),
-          ...(patch.customPath === null ? { customRPath: undefined } : {}),
-        }
-        const next = extractBuiltinR(res, fallback)
-        if (next) setBuiltinR(next)
-      }
-    } catch (e: unknown) {
-      setFeedback(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusyKey(null)
-    }
-  }
-
-  const handleClearPath = async (kind: "stata" | "r") => {
-    const cur = kind === "stata" ? builtinStata : builtinR
-    if (readOnly || busyKey || !cur) return
-    if (kind === "stata") {
-      setStataPathDraft("")
-      if (!builtinStata?.customStataPath) { setStataFeedback(""); return }
-    } else {
-      setRPathDraft("")
-      if (!builtinR?.customRPath) { setRFeedback(""); return }
-    }
-    await updateBuiltin(kind, `${kind}:clear-path`, { customPath: null })
-  }
-
-  const handleToggleBuiltin = async (kind: "stata" | "r") => {
-    const cur = kind === "stata" ? builtinStata : builtinR
-    if (!cur) return
-    const nextEnabled = !cur.enabled
-    if (nextEnabled && !cur.probe.available) return
-    const customPath = kind === "stata" ? builtinStata?.customStataPath : builtinR?.customRPath
-    await updateBuiltin(kind, `${kind}:toggle`, { enabled: nextEnabled, ...(customPath ? { customPath } : {}) })
-  }
-
-  const handleBuiltinApproval = async (kind: "stata" | "r", approvalMode: McpApprovalMode) => {
-    const cur = kind === "stata" ? builtinStata : builtinR
-    if (!cur) return
-    const customPath = kind === "stata" ? builtinStata?.customStataPath : builtinR?.customRPath
-    await updateBuiltin(kind, `${kind}:approval`, { approvalMode, ...(customPath ? { customPath } : {}) })
   }
 
   const mutateServer = async <T extends { servers: McpServerView[]; revision?: number }>(key: string, fn: () => Promise<T>, onSuccess?: (res: T) => void) => {
@@ -413,6 +279,18 @@ export function McpSettings() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-sunk/45 px-3.5 py-2 text-[12.5px] text-soft">
+        <span>{tr(lang, "Stata / R 引擎已归入设置 → 环境", "Stata / R engines are now in Settings → Environment")}</span>
+        <button
+          type="button"
+          onClick={() => setPrefs({ settingsTab: "environment" })}
+          className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+        >
+          <span>{tr(lang, "前往环境", "Open Environment")}</span>
+          <ArrowRight size={13} aria-hidden />
+        </button>
+      </div>
+
       {conflict ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[12.5px] text-warn">
           <span>{tr(lang, "内容已在其他窗口更新，请刷新后重试", "Updated in another window. Refresh and try again.")}</span>
@@ -436,27 +314,6 @@ export function McpSettings() {
           </button>
         </div>
       ) : null}
-
-      {!loading ? McpBuiltinCards({
-        lang, readOnly, busyKey, builtinStata, stataExpanded,
-        onToggleStataExpand: () => setStataExpanded((v) => !v),
-        stataPathOpen,
-        onToggleStataPathOpen: () => setStataPathOpen((v) => { const next = !v; if (next) setStataPathDraft(builtinStata?.customStataPath ?? ""); return next }),
-        stataPathDraft, onStataPathDraftChange: setStataPathDraft, stataFeedback,
-        onProbeStata: (override) => void probeBuiltin("stata", override),
-        onClearStataPath: () => void handleClearPath("stata"),
-        onToggleStataEnabled: () => void handleToggleBuiltin("stata"),
-        onStataApprovalChange: (mode) => void handleBuiltinApproval("stata", mode),
-        builtinR, rExpanded,
-        onToggleRExpand: () => setRExpanded((v) => !v),
-        rPathOpen,
-        onToggleRPathOpen: () => setRPathOpen((v) => { const next = !v; if (next) setRPathDraft(builtinR?.customRPath ?? ""); return next }),
-        rPathDraft, onRPathDraftChange: setRPathDraft, rFeedback,
-        onProbeR: (override) => void probeBuiltin("r", override),
-        onClearRPath: () => void handleClearPath("r"),
-        onToggleREnabled: () => void handleToggleBuiltin("r"),
-        onRApprovalChange: (mode) => void handleBuiltinApproval("r", mode),
-      }) : null}
 
       <div className="rounded-2xl border border-line bg-card">
         {loading ? (

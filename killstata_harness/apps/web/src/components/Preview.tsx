@@ -8,11 +8,15 @@ import type { InputPreviewResponse, StructuredPreviewExcel, StructuredPreviewRes
 import { parseArFResultText, type ArFResult } from "../../../../packages/contract/src/arci"
 import { api } from "../api"
 import { tidyPaths } from "../hygiene"
+import { isCodeHighlightable } from "../lib/code-syntax-diff"
 import { MdTable } from "../lib/markdown-table"
 import { buildExcelCacheKey, clearPreviewCache, EXCEL_CACHE_TTL_MS, excelPreviewCacheSize, getExcelCache, MAX_EXCEL_CACHE, setExcelCache } from "../lib/preview-cache"
 import { prepareMathMarkdown } from "../math"
 import { ArFResultView } from "./ArFResultView"
+import { CodeAndDiffView, type CodeCompareCandidate } from "./CodeAndDiffView"
+import { handleDesktopDragMouseDown } from "./DesktopTitlebar"
 import { previewKind, type PreviewKind } from "./preview-kind"
+import { VirtualDataGrid } from "./VirtualDataGrid"
 
 export { previewKind, type PreviewKind }
 export const MAX_PREVIEW_BYTES = 300_000
@@ -81,8 +85,6 @@ function extractPlainText(node: ReactNode): string {
   if (isValidElement<{ children?: ReactNode }>(node)) return extractPlainText(node.props.children)
   return ""
 }
-
-const numeric = (s: string) => NUMERIC_CELL_RE.test(s)
 
 const mdRemarkPlugins = [remarkGfm, remarkMath]
 const mdRehypePlugins = [[rehypeKatex, { throwOnError: false, strict: false }]] as any
@@ -325,23 +327,29 @@ function StructuredPdfView({ data }: { data: Extract<StructuredPreviewResponse, 
   )
 }
 
-export function Preview({ title, url, downloadUrl, resources, imageWidth, previewScope, workspaceId, cacheVersion, expanded, onToggleExpand, onBack, onClose }: {
+export function Preview({ title, url, downloadUrl, resources, imageWidth, previewScope, workspaceId, cacheVersion, expanded, onToggleExpand, onBack, onClose, macTrafficLights = false, winControlsRight = false, compareCandidates }: {
   title: string; url: string; downloadUrl: string; resources?: Record<string, string>; imageWidth?: number
   previewScope?: "files" | "inputs" | "source"; workspaceId?: string; cacheVersion?: string | number
   expanded?: boolean; onToggleExpand?: () => void; onBack: () => void; onClose: () => void
+  macTrafficLights?: boolean; winControlsRight?: boolean; compareCandidates?: ReadonlyArray<CodeCompareCandidate>
 }) {
   const kind = previewKind(title)
   const isStructured = kind === "structured-excel" || kind === "structured-docx" || kind === "structured-pdf"
   const isTabular = kind === "tabular"
+  const isCodeFile = kind === "text" && isCodeHighlightable(title)
   const fileKey = `${url}\0${title}`
   const [sheetSelection, setSheetSelection] = useState<{ key: string; sheet: string }>()
   const selectedSheet = sheetSelection?.key === fileKey ? sheetSelection.sheet : undefined
   const [pdfTextMode, setPdfTextMode] = useState<{ key: string; enabled: boolean }>()
   const extractPdfText = pdfTextMode?.key === fileKey && pdfTextMode.enabled
+  const [gridQuery, setGridQuery] = useState<{ key: string; offset: number; limit: number; colOffset: number; labels?: "raw" | "labels" }>()
+  const activeGrid = gridQuery?.key === fileKey ? gridQuery : { key: fileKey, offset: 0, limit: 100, colOffset: 0, labels: undefined }
   const versionTag = cacheVersion !== undefined ? String(cacheVersion) : url
-  const scope = JSON.stringify([url, kind, previewScope ?? "", workspaceId ?? "", versionTag, selectedSheet ?? "", extractPdfText ? "text" : "iframe"])
+  const scope = JSON.stringify([url, kind, previewScope ?? "", workspaceId ?? "", versionTag, selectedSheet ?? "", extractPdfText ? "text" : "iframe", isTabular ? `${activeGrid.offset}:${activeGrid.limit}:${activeGrid.colOffset}:${activeGrid.labels ?? ""}` : ""])
   const [content, setContent] = useState<{ scope: string; text?: string; structured?: StructuredPreviewResponse; tabular?: InputPreviewResponse; error?: string; clipped: boolean }>()
+  const [lastTabular, setLastTabular] = useState<{ fileKey: string; data: InputPreviewResponse }>()
   const shown = content?.scope === scope ? content : undefined, text = shown?.text, structured = shown?.structured, tabular = shown?.tabular, err = shown?.error, clipped = !!shown?.clipped
+  const displayedTabular = tabular ?? (lastTabular?.fileKey === fileKey ? lastTabular.data : undefined)
   const [fullSize, setFullSize] = useState(false)
   const [naturalWidth, setNaturalWidth] = useState<number | undefined>(imageWidth)
   const [imgError, setImgError] = useState(false)
@@ -390,8 +398,8 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
         setContent({ scope, error: "这种格式暂不支持在此处预览，请下载后查看。", clipped: false })
         return () => c.abort()
       }
-      api.previewInput(workspaceId, { path: title, scope: previewScope, limit: 100, signal: c.signal })
-        .then((res) => { if (!c.signal.aborted) setContent({ scope, tabular: res, clipped: false }) })
+      api.previewInput(workspaceId, { path: title, scope: previewScope, offset: activeGrid.offset, limit: activeGrid.limit, colOffset: activeGrid.colOffset, colLimit: 60, labels: activeGrid.labels, signal: c.signal })
+        .then((res) => { if (!c.signal.aborted) { setLastTabular({ fileKey, data: res }); setContent({ scope, tabular: res, clipped: false }) } })
         .catch((e) => { if (!c.signal.aborted && e.name !== "AbortError") setContent({ scope, error: tidyPaths(String(e?.message ?? e)), clipped: false }) })
       return () => c.abort()
     }
@@ -401,7 +409,7 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
       if (!c.signal.aborted) setContent({ scope, text: out.text, clipped: out.clipped })
     }).catch((e) => { if (!c.signal.aborted && e.name !== "AbortError") setContent({ scope, error: tidyPaths(String(e.message ?? e)), clipped: false }) })
     return () => c.abort()
-  }, [url, kind, imageWidth, isStructured, isTabular, workspaceId, previewScope, title, selectedSheet, extractPdfText, safePdfUrl, scope, versionTag])
+  }, [url, kind, imageWidth, isStructured, isTabular, workspaceId, previewScope, title, fileKey, selectedSheet, extractPdfText, safePdfUrl, scope, versionTag, activeGrid.offset, activeGrid.limit, activeGrid.colOffset, activeGrid.labels])
 
   useEffect(() => {
     if (!copied) return
@@ -413,9 +421,9 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
   if (!clipped && text !== undefined && /\.json$/i.test(title)) {
     try { arF = parseArFResultText(text) } catch { /* 普通、无效或未完整读取的JSON仍保留原文预览。 */ }
   }
-  const rawRows = kind === "csv" && text !== undefined ? parseCsv(text, title.toLowerCase().endsWith(".tsv") ? "\t" : ",", 201) : []
-  const hasMoreCsvRows = rawRows.length > 200
-  const rows = hasMoreCsvRows ? rawRows.slice(0, 200) : rawRows
+  const rawRows = kind === "csv" && text !== undefined ? parseCsv(text, title.toLowerCase().endsWith(".tsv") ? "\t" : ",", 5002) : []
+  const hasMoreCsvRows = rawRows.length > 5001
+  const rows = hasMoreCsvRows ? rawRows.slice(0, 5001) : rawRows
   const resolvedImageWidth = naturalWidth ?? imageWidth
   const canToggleImageSize = kind === "image" && !imgError && typeof resolvedImageWidth === "number" && resolvedImageWidth > 0
   const canCopy = !!kind && kind !== "image" && !isStructured && !isTabular && text !== undefined && !err
@@ -430,7 +438,7 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
 
   return (
     <div className="flex h-full flex-col bg-paper">
-      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line px-2">
+      <div onMouseDown={macTrafficLights || winControlsRight ? (e) => handleDesktopDragMouseDown(e) : undefined} className={`flex h-11 shrink-0 items-center gap-1 border-b border-line ${macTrafficLights ? "pl-[76px]" : "pl-2"} ${winControlsRight ? "pr-[138px]" : "pr-2"}`}>
         <button type="button" aria-label="返回" onClick={onBack} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink"><ArrowLeft size={16} /></button>
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={title}>{title}</span>
         {canToggleImageSize ? (
@@ -452,7 +460,7 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
         ) : null}
         <button type="button" aria-label="关闭面板" onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink"><X size={16} /></button>
       </div>
-      <div tabIndex={0} aria-label={`预览内容：${title}`} className={`thin-scroll flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${(kind === "csv" && text !== undefined && !err) || (kind === "structured-excel" && structured && !err) || (isTabular && tabular && !err) ? "" : "p-4"}`}>
+      <div tabIndex={0} aria-label={`预览内容：${title}`} className={`thin-scroll flex-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${(kind === "csv" && text !== undefined && !err) || (kind === "structured-excel" && structured && !err) || (isTabular && displayedTabular && !err) || (isCodeFile && text !== undefined && !err && !arF) ? "flex min-h-0 flex-col overflow-hidden" : "overflow-auto p-4"}`}>
         {!kind ? <p className="text-[13px] text-mute">这种格式暂不支持预览，请下载后查看。</p>
           : kind === "image" ? (
             imgError ? (
@@ -477,7 +485,20 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
               />
             )
           )
-          : err ? <p role="alert" className="text-[13px] text-danger">{err}</p>
+          : err ? (
+            <div role="alert" className="space-y-2 text-[13px] text-danger">
+              <p>{err}</p>
+              {isTabular && (activeGrid.offset > 0 || activeGrid.limit > 100 || activeGrid.colOffset > 0) ? (
+                <button
+                  type="button"
+                  onClick={() => setGridQuery({ key: fileKey, offset: 0, limit: 100, colOffset: 0, labels: undefined })}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-2.5 py-1 text-xs font-medium text-ink hover:bg-hover"
+                >
+                  <RotateCw size={12} aria-hidden /><span>重置分页并重试</span>
+                </button>
+              ) : null}
+            </div>
+          )
           : kind === "structured-pdf" && !extractPdfText && safePdfUrl ? (
             <div className="flex h-full flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -510,57 +531,41 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
               : <StructuredExcelView data={structured} onSelectSheet={(s) => setSheetSelection({ key: fileKey, sheet: s })} />
           )
           : isTabular ? (
-            !tabular ? <p className="text-[13px] text-mute">正在读取数据预览…</p> : (
-              <div>
-                <table className="w-full border-collapse text-[12.5px] tabular-nums">
-                  <thead>
-                    <tr>
-                      {tabular.columns.map((col) => (
-                        <th key={col} className="sticky top-0 z-10 border-b border-line-strong bg-paper px-2.5 py-1.5 text-left font-semibold whitespace-nowrap">{col}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tabular.rows.map((r, i) => (
-                      <tr key={i}>
-                        {tabular.columns.map((col) => {
-                          const v = r[col]
-                          const cell = v === null || v === undefined ? "" : String(v)
-                          return <td key={col} className={`border-b border-line px-2.5 py-1 whitespace-nowrap ${numeric(cell) ? "text-right" : ""}`}>{cell}</td>
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="px-3 py-2 text-xs text-mute">共 {tabular.totalRows} 行 × {tabular.columns.length} 列，当前展示前 {tabular.rows.length} 行。</p>
-              </div>
+            !displayedTabular ? <p className="p-4 text-[13px] text-mute">正在读取数据预览…</p> : (
+              <VirtualDataGrid
+                columns={displayedTabular.columns}
+                objectRows={displayedTabular.rows}
+                totalRows={displayedTabular.totalRows}
+                totalCols={displayedTabular.totalCols ?? displayedTabular.columns.length}
+                rowOffset={displayedTabular.offset}
+                pageSize={displayedTabular.limit}
+                colOffset={displayedTabular.colOffset ?? activeGrid.colOffset}
+                colLimit={displayedTabular.colLimit ?? 60}
+                loading={!tabular}
+                variableLabels={displayedTabular.variableLabels}
+                labelsMode={displayedTabular.labels}
+                onPageChange={(nextOffset, nextLimit) => setGridQuery({ ...activeGrid, key: fileKey, offset: nextOffset, limit: nextLimit })}
+                onColPageChange={(nextColOffset) => setGridQuery({ ...activeGrid, key: fileKey, colOffset: nextColOffset })}
+                onToggleLabels={/\.(dta|z?sav)$/i.test(title) ? (nextLabels) => setGridQuery({ ...activeGrid, key: fileKey, labels: nextLabels }) : undefined}
+                ariaLabel={`数据表：${title}`}
+              />
             )
           )
-          : text === undefined ? <p className="text-[13px] text-mute">正在读取…</p>
+          : text === undefined ? <p className="p-4 text-[13px] text-mute">正在读取…</p>
           : arF ? <ArFResultView result={arF} />
           : kind === "markdown" ? <div className="prose-ks"><MarkdownPreview text={text} resources={resources} /></div>
           : kind === "csv" ? (
-            <table className="w-full border-collapse text-[12.5px] tabular-nums">
-              <thead>
-                <tr>
-                  {(rows[0] ?? []).map((h, i) => (
-                    <th key={i} className="sticky top-0 z-10 border-b border-line-strong bg-paper px-2.5 py-1.5 text-left font-semibold whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.slice(1).map((r, i) => (
-                  <tr key={i}>
-                    {r.map((c, j) => (
-                      <td key={j} className={`border-b border-line px-2.5 py-1 whitespace-nowrap ${numeric(c) ? "text-right" : ""}`}>{c}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <VirtualDataGrid
+              columns={rows[0] ?? []}
+              rows={rows.slice(1)}
+              totalRows={Math.max(0, rows.length - 1)}
+              truncatedNote={hasMoreCsvRows ? "文件较大，仅展示前 5000 行。" : clipped ? `文件较大，只显示了前 ${MAX_PREVIEW_BYTES / 1000}KB，完整内容请下载。` : undefined}
+              ariaLabel={`数据表：${title}`}
+            />
+          ) : isCodeFile ? (
+            <CodeAndDiffView title={title} text={text} currentClipped={clipped} compareCandidates={compareCandidates} />
           ) : <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words">{text}</pre>}
-        {clipped ? <p className={`text-xs text-mute ${kind === "csv" ? "px-3 py-2" : "mt-2"}`}>文件较大，只显示了前 {MAX_PREVIEW_BYTES / 1000}KB。完整内容请下载。</p> : null}
-        {kind === "csv" && hasMoreCsvRows ? <p className="px-3 py-2 text-xs text-mute">只显示前 200 行。</p> : null}
+        {clipped && kind !== "csv" ? <p className="shrink-0 px-4 py-1.5 text-xs text-mute">文件较大，只显示了前 {MAX_PREVIEW_BYTES / 1000}KB。完整内容请下载。</p> : null}
       </div>
     </div>
   )

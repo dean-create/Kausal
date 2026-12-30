@@ -54,6 +54,11 @@ describe("GET /api/runtime/environment & POST /api/settings/reveal-storage", () 
     expect(body.corePackages.some((p: any) => p.name === "duckdb" && p.group === "data")).toBe(true)
     expect(Array.isArray(body.methodCatalog)).toBe(true)
     expect(body.methodCatalog.some((m: any) => m.id === "staggered_did")).toBe(true)
+    expect(body.pythonRuntime?.schema).toBe("killstata_python_runtime")
+    expect(body.pythonRuntime?.version).toBe(1)
+    expect(["isolated_venv_first", "custom_override"]).toContain(body.pythonRuntime?.isolationPolicy)
+    expect(typeof body.pythonRuntime?.cacheSizeBytes).toBe("number")
+    expect(typeof body.pythonRuntime?.isolatedVenv?.exists).toBe("boolean")
   })
 
   test("POST /api/settings/reveal-storage 在 KILLSTATA_NO_OPEN=1 下返回 200", async () => {

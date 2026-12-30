@@ -5,6 +5,8 @@ export type DesktopPlatform = "darwin" | "win32" | "linux"
 export type DesktopInfo = {
   platform: DesktopPlatform
   version: string
+  vibrancy?: boolean
+  windowLabel?: string
 }
 
 export type DesktopUpdateInfo = {
@@ -30,8 +32,10 @@ export type DesktopPathEntry = {
 
 export type DesktopMenuAction =
   | "new-research"
+  | "new-window"
   | "open-folder"
   | "open-settings"
+  | "open-environment"
   | "toggle-sidebar"
   | "toggle-canvas"
   | "detach-canvas"
@@ -40,10 +44,26 @@ export type DesktopMenuAction =
   | "export-diagnostics"
   | "open-docs"
 
+export type NativeContextMenuItem = {
+  id: string
+  label: string
+  enabled?: boolean
+  separator?: boolean
+}
+
 export type DesktopUpdateProgress = {
   phase: "downloading" | "installing" | "ready" | "error"
   percent?: number
   message?: string
+}
+
+export type DesktopEngineHealth = {
+  state: "starting" | "running" | "crashed" | "restarting" | "stopped"
+  port: number
+  exitCode: number | null
+  stderrTail: string
+  restartCount: number
+  lastError: string | null
 }
 
 export type DesktopBridgeEvent =
@@ -55,6 +75,11 @@ export type DesktopBridgeEvent =
   | { kind: "canvas-closed" }
   | { kind: "notification-clicked"; workspaceId?: string; threadId?: string }
   | { kind: "update-progress"; progress: DesktopUpdateProgress }
+  | { kind: "quick-entry-submit"; prompt: string; workspaceId?: string | null }
+  | { kind: "context-menu-action"; requestId: string; itemId: string }
+  | { kind: "gateway-crashed"; message?: string; stderrTail?: string; exitCode?: number | null; restartCount?: number }
+  | { kind: "gateway-restarting"; restartCount?: number }
+  | { kind: "gateway-recovered"; restartCount?: number }
 
 type TauriInternals = {
   invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>
@@ -130,22 +155,31 @@ async function invokeDesktop<T>(cmd: string, args?: Record<string, unknown>): Pr
 }
 
 const desktopEventListeners = new Set<(ev: DesktopBridgeEvent) => void>()
+const boundCustomEventWindows = new WeakSet<object>()
+
+function dispatchDesktopBridgeEvent(raw: unknown): void {
+  if (!raw || typeof raw !== "object" || typeof (raw as { kind?: unknown }).kind !== "string") return
+  const ev = raw as DesktopBridgeEvent
+  for (const fn of [...desktopEventListeners]) {
+    try {
+      fn(ev)
+    } catch {
+      // 单个监听异常不影响其余桌面事件消费
+    }
+  }
+}
 
 function ensureDesktopEventReceiver(): void {
   if (typeof window === "undefined") return
   const w = window as unknown as { __kausalDesktopEvent?: (ev: unknown) => void }
   if (!w.__kausalDesktopEvent) {
-    w.__kausalDesktopEvent = (raw: unknown) => {
-      if (!raw || typeof raw !== "object" || typeof (raw as { kind?: unknown }).kind !== "string") return
-      const ev = raw as DesktopBridgeEvent
-      for (const fn of [...desktopEventListeners]) {
-        try {
-          fn(ev)
-        } catch {
-          // 单个监听异常不影响其余桌面事件消费
-        }
-      }
-    }
+    w.__kausalDesktopEvent = dispatchDesktopBridgeEvent
+  }
+  if (!boundCustomEventWindows.has(window) && typeof window.addEventListener === "function") {
+    boundCustomEventWindows.add(window)
+    window.addEventListener("kausal-desktop", (ev: Event) => {
+      dispatchDesktopBridgeEvent((ev as CustomEvent<unknown>).detail)
+    })
   }
 }
 
@@ -170,6 +204,10 @@ export async function getDesktopInfo(): Promise<DesktopInfo | null> {
   if (!isTauriDesktop()) return null
   const info = await invokeDesktop<DesktopInfo>("desktop_info")
   if (info && (info.platform === "darwin" || info.platform === "win32" || info.platform === "linux")) {
+    if (typeof document !== "undefined" && document.documentElement) {
+      if (info.vibrancy === true) document.documentElement.setAttribute("data-vibrancy", "1")
+      else if (info.vibrancy === false) document.documentElement.removeAttribute("data-vibrancy")
+    }
     return info
   }
   return { platform: detectFallbackPlatform(), version: "" }
@@ -360,4 +398,173 @@ export async function installDesktopUpdate(): Promise<DesktopUpdateInstallResult
   if (!isTauriDesktop()) return { ok: false, mode: "external", error: "当前不在桌面客户端中" }
   const res = await invokeDesktop<DesktopUpdateInstallResult>("desktop_install_update")
   return res ?? { ok: false, mode: "external", error: "无法启动应用内更新" }
+}
+
+export async function openProjectWindow(opts?: {
+  workspaceId?: string | null
+  threadId?: string | null
+}): Promise<string | null> {
+  if (!isTauriDesktop()) return null
+  const res = await invokeDesktop<string>("desktop_open_project_window", {
+    workspaceId: opts?.workspaceId ?? null,
+    threadId: opts?.threadId ?? null,
+  })
+  return typeof res === "string" && res.trim() ? res.trim() : null
+}
+
+export async function setDesktopTrayBehavior(closeToTray: boolean): Promise<void> {
+  if (!isTauriDesktop()) return
+  await invokeDesktop("desktop_set_tray_behavior", { closeToTray: Boolean(closeToTray) })
+}
+
+export async function updateDesktopTrayStatus(runningCount: number, waitingCount: number): Promise<void> {
+  if (!isTauriDesktop()) return
+  const running = Math.max(0, Math.floor(Number.isFinite(runningCount) ? runningCount : 0))
+  const waiting = Math.max(0, Math.floor(Number.isFinite(waitingCount) ? waitingCount : 0))
+  await invokeDesktop("desktop_update_tray_status", { runningCount: running, waitingCount: waiting })
+}
+
+export async function quitDesktopApp(): Promise<void> {
+  if (!isTauriDesktop()) return
+  await invokeDesktop("desktop_quit_app")
+}
+
+export async function getDesktopEngineHealth(): Promise<DesktopEngineHealth | null> {
+  if (!isTauriDesktop()) return null
+  const res = await invokeDesktop<DesktopEngineHealth>("desktop_get_engine_health")
+  return res && typeof res.state === "string" ? res : null
+}
+
+export async function restartDesktopGateway(): Promise<{ ok: boolean; error?: string }> {
+  if (!isTauriDesktop()) return { ok: false, error: "当前不在桌面客户端中" }
+  const internals = getTauriInternals()
+  if (!internals?.invoke) return { ok: false, error: "当前不在桌面客户端中" }
+  try {
+    await internals.invoke("desktop_restart_gateway")
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+export async function toggleQuickEntry(): Promise<boolean> {
+  if (!isTauriDesktop()) return false
+  return Boolean(await invokeDesktop<boolean>("desktop_toggle_quick_entry"))
+}
+
+export async function hideQuickEntry(): Promise<void> {
+  if (!isTauriDesktop()) return
+  await invokeDesktop("desktop_hide_quick_entry")
+}
+
+export async function setQuickEntryShortcut(enabled: boolean, shortcut?: string): Promise<boolean> {
+  if (!isTauriDesktop()) return false
+  return Boolean(
+    await invokeDesktop<boolean>("desktop_set_quick_entry_shortcut", {
+      enabled: Boolean(enabled),
+      shortcut: shortcut?.trim() ? shortcut.trim() : null,
+    }),
+  )
+}
+
+export async function submitQuickEntry(prompt: string, workspaceId?: string | null): Promise<boolean> {
+  const clean = prompt.trim()
+  if (!isTauriDesktop() || !clean) return false
+  const internals = getTauriInternals()
+  if (!internals?.invoke) return false
+  try {
+    await internals.invoke("desktop_submit_quick_entry", {
+      prompt: clean,
+      workspaceId: workspaceId?.trim() ? workspaceId.trim() : null,
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+const MAX_CONTEXT_MENU_ITEMS = 32
+const DEFAULT_CONTEXT_MENU_TIMEOUT_MS = 30_000
+let contextMenuSeq = 0
+let cancelPendingContextMenu: (() => void) | null = null
+
+/** 弹出系统原生右键菜单并异步等待选择结果；取消、失焦后续交互或超时自动清理监听防泄漏。 */
+export async function showNativeContextMenu(
+  items: readonly NativeContextMenuItem[],
+  opts?: { timeoutMs?: number },
+): Promise<string | null> {
+  if (!isTauriDesktop() || !items.length) return null
+  const sanitized = items
+    .slice(0, MAX_CONTEXT_MENU_ITEMS)
+    .filter((item) => item && (item.separator || (typeof item.id === "string" && item.id.trim().length > 0)))
+    .map((item, idx) => ({
+      id: typeof item.id === "string" && item.id.trim() ? item.id.replaceAll(":", "_") : `sep_${idx}`,
+      label: typeof item.label === "string" ? item.label : "",
+      ...(item.enabled !== undefined ? { enabled: Boolean(item.enabled) } : {}),
+      ...(item.separator ? { separator: true } : {}),
+    }))
+  if (!sanitized.length) return null
+
+  if (cancelPendingContextMenu) {
+    cancelPendingContextMenu()
+    cancelPendingContextMenu = null
+  }
+
+  const requestId = `ctx_${Date.now()}_${++contextMenuSeq}`
+  const timeoutMs = Math.max(20, opts?.timeoutMs ?? DEFAULT_CONTEXT_MENU_TIMEOUT_MS)
+
+  return new Promise<string | null>((resolve) => {
+    let settled = false
+    let dismissTimer: ReturnType<typeof setTimeout> | undefined
+    let timeoutTimer: ReturnType<typeof setTimeout> | undefined
+    let invoked = false
+
+    const cleanup = () => {
+      unsub()
+      if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = undefined }
+      if (dismissTimer) { clearTimeout(dismissTimer); dismissTimer = undefined }
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("pointerdown", onInteractDismiss, true)
+        window.removeEventListener("keydown", onInteractDismiss, true)
+      }
+      if (cancelPendingContextMenu === cancelSelf) cancelPendingContextMenu = null
+    }
+
+    const finish = (itemId: string | null) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve(itemId)
+    }
+
+    const cancelSelf = () => finish(null)
+    cancelPendingContextMenu = cancelSelf
+
+    const onInteractDismiss = () => {
+      if (!invoked || settled) return
+      if (dismissTimer) clearTimeout(dismissTimer)
+      // 留短窗口让菜单点击触发的异步 eval 事件先落地
+      dismissTimer = setTimeout(() => finish(null), 120)
+    }
+
+    const unsub = onDesktopEvent((ev) => {
+      if (ev.kind === "context-menu-action" && ev.requestId === requestId) {
+        finish(typeof ev.itemId === "string" && ev.itemId ? ev.itemId : null)
+      }
+    })
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("pointerdown", onInteractDismiss, true)
+      window.addEventListener("keydown", onInteractDismiss, true)
+    }
+    timeoutTimer = setTimeout(() => finish(null), timeoutMs)
+
+    void invokeDesktop<boolean>("desktop_show_context_menu", {
+      requestId,
+      items: sanitized,
+    }).then((shown) => {
+      invoked = true
+      if (shown === false || shown === null) finish(null)
+    })
+  })
 }

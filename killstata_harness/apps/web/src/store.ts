@@ -6,6 +6,7 @@ import { api, isDemoReadOnly, setDemoReadOnly, type ThreadModelSwitchPayload } f
 import type { DemoRecording } from "./demo-format"
 import { getPrefs, setPrefs, type SettingsTab } from "./prefs"
 import { collectArchivedThreadIds, filterActivePending, filterActiveThreadIds, maybeSendDesktopNotify, syncDocumentTitle, syncTitleForPending } from "./lib/turn-notify"
+import { persistDesktopPanelOpen, pickWorkspaceThreadTarget, removeLastThreadForWorkspace, resolveBootTarget, saveLastThreadForWorkspace, saveLastWorkspaceId, shouldRestoreDesktopPanel } from "./lib/session-restore"
 import { beginUsageRequest, emptyUsage, parseTurnLimits, parseTurnTelemetryEntry, receiveUsageEvent, receiveUsageState, type UsageProjection } from "./usage"
 
 export type Item = { id: string; type: string; [k: string]: any }
@@ -107,9 +108,6 @@ export type Decision = {
 const DECISIONS_KEY = "ks.decisions"
 const PINNED_THREADS_KEY = "ks.pinnedThreads"
 const PINNED_WORKSPACES_KEY = "ks.pinnedWorkspaces"
-const LAST_WORKSPACE_KEY = "ks.lastWorkspaceId"
-const loadLastWorkspaceId = (): string | null => { try { return localStorage.getItem(LAST_WORKSPACE_KEY) } catch { return null } }
-const saveLastWorkspaceId = (id: string | null) => { try { if (id) localStorage.setItem(LAST_WORKSPACE_KEY, id); else localStorage.removeItem(LAST_WORKSPACE_KEY) } catch { /* 无痕模式下不记忆 */ } }
 const loadDecisions = (): Record<string, Decision[]> => { try { return JSON.parse(localStorage.getItem(DECISIONS_KEY) ?? "{}") } catch { return {} } }
 const saveDecisions = (d: Record<string, Decision[]>) => { try { localStorage.setItem(DECISIONS_KEY, JSON.stringify(d)) } catch { /* 无痕模式下不记忆 */ } }
 const loadPinnedThreads = (): Record<string, string[]> => {
@@ -581,7 +579,7 @@ export async function openWorkspace(id: string, options: { threadId?: string; fr
     const [files, threads] = await Promise.all([api.files(id), api.threads(id)])
     if (!sameWorkspace(id, epoch)) return false
     const visibleThreads = visibleThreadsList(threads)
-    const target = threadSelection === selection && !options.freshThread ? (options.threadId ?? visibleThreads[0]?.id) : undefined
+    const target = threadSelection === selection && !options.freshThread ? pickWorkspaceThreadTarget(id, visibleThreads, options.threadId) : undefined
     if (target) {
       set({ ...(filesGeneration === filesRequest ? { files } : {}), threads: visibleThreads, threadsByWorkspace: { ...state.threadsByWorkspace, [id]: visibleThreads } }); void refreshArchived()
       if (filesGeneration === filesRequest) syncProfilingPoll(id, epoch, files)
@@ -603,7 +601,10 @@ export async function openThread(id: string, opts: { quiet?: boolean } = {}) {
   const readSeq = ++threadReadSeq
   const selection = opts.quiet ? threadSelection : ++threadSelection
   const tEpoch = turnEpoch
-  if (!opts.quiet) { turnEpoch++; composerImagesEpoch++; sendInFlight = false; sendOpToken++; setNow({ threadId: id, pendingThreadProfile: "free", loadingThread: true, sending: false, items: [], turnId: undefined, pendingRecall: undefined, composerImages: [], composerSkills: [], focusStep: undefined, pendingRefereeDeliveryId: undefined, compactDoneAt: undefined, notice: undefined, preview: undefined, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} }) }
+  if (!opts.quiet) {
+    if (!state.readOnlyDemo) saveLastThreadForWorkspace(ws, id)
+    turnEpoch++; composerImagesEpoch++; sendInFlight = false; sendOpToken++; setNow({ threadId: id, pendingThreadProfile: "free", loadingThread: true, sending: false, items: [], turnId: undefined, pendingRecall: undefined, composerImages: [], composerSkills: [], focusStep: undefined, pendingRefereeDeliveryId: undefined, compactDoneAt: undefined, notice: undefined, preview: undefined, compare: [], workflowStage: undefined, dataQualityGate: null, pendingValidators: [], dynamicHarness: null, turnTelemetry: {} })
+  }
   try {
     const [{ turns }, st] = await Promise.all([api.readThread(ws, id), readState(ws, id)])
     if (!sameWorkspace(ws, epoch) || state.threadId !== id || selection !== threadSelection || readSeq !== threadReadSeq || !st) return
@@ -702,19 +703,26 @@ export async function createWorkspace(name: string) {
     })
   }
 }
-export async function openLocalFolderAsWorkspace(dir: string, name?: string) {
+async function enterLocalWorkspace(workspace: WorkspaceInfo, freshThread: boolean) {
   const pendingImages = !state.workspaceId ? [...state.composerImages] : []
   const pendingSkills = !state.workspaceId ? [...state.composerSkills] : []
-  const res = await api.createWorkspaceFromLocalDir(dir, name)
-  migrateUnboundDraft(res.workspace.id)
-  set({ workspaces: [res.workspace, ...state.workspaces], threadsByWorkspace: { ...state.threadsByWorkspace, [res.workspace.id]: [] } })
-  await openWorkspace(res.workspace.id, { freshThread: true })
-  if ((pendingImages.length || pendingSkills.length) && state.workspaceId === res.workspace.id) {
-    setNow({
-      ...(pendingImages.length ? { composerImages: pendingImages } : {}),
-      ...(pendingSkills.length ? { composerSkills: pendingSkills } : {}),
-    })
+  migrateUnboundDraft(workspace.id)
+  if (!state.workspaces.some((w) => w.id === workspace.id)) {
+    set({ workspaces: [workspace, ...state.workspaces], threadsByWorkspace: { ...state.threadsByWorkspace, [workspace.id]: [] } })
   }
+  await openWorkspace(workspace.id, { freshThread })
+  if ((pendingImages.length || pendingSkills.length) && state.workspaceId === workspace.id) {
+    setNow({ ...(pendingImages.length ? { composerImages: pendingImages } : {}), ...(pendingSkills.length ? { composerSkills: pendingSkills } : {}) })
+  }
+}
+export async function openLocalFolderAsWorkspace(dir: string, name?: string) {
+  const res = await api.createWorkspaceFromLocalDir(dir, name)
+  await enterLocalWorkspace(res.workspace, true)
+  return res
+}
+export async function openLocalFileAsWorkspace(filePath: string, name?: string) {
+  const res = await api.openLocalFileAsWorkspace(filePath, name)
+  if (res?.workspace?.id) await enterLocalWorkspace(res.workspace, !res.reused)
   return res
 }
 export async function stageSourceFile(relPath: string) {
@@ -998,6 +1006,7 @@ export async function send(
       const stubTitle = threadTitleFromPrompt(effectiveText)
       const stub: ThreadSummary = { id: t, title: stubTitle.slice(0, 60) || (imgs ? "图片分析" : "研究"), updatedAt: Date.now(), profile: resolvedProfile }
       const nextThreads = [stub, ...state.threads.filter((x) => x.id !== t)]
+      if (!state.readOnlyDemo) saveLastThreadForWorkspace(ws, t)
       set({
         threadId: t,
         pendingThreadProfile: "free",
@@ -1544,10 +1553,10 @@ export async function switchThreadModel(threadId: string, patch: ThreadModelSwit
     }
   }
 }
-export const openCanvas = (canvasTab: CanvasTab, preview?: PreviewTarget) => setNow(isWide() ? { panelOpen: true, canvasTab, preview, matrixOpen: false } : { drawerOpen: true, canvasTab, preview, matrixOpen: false })
+export const openCanvas = (canvasTab: CanvasTab, preview?: PreviewTarget) => { if (isWide()) persistDesktopPanelOpen(true, state.readOnlyDemo); setNow(isWide() ? { panelOpen: true, canvasTab, preview, matrixOpen: false } : { drawerOpen: true, canvasTab, preview, matrixOpen: false }) }
 export const setMatrixOpen = (matrixOpen: boolean) => setNow({ matrixOpen })
-export const openEvidenceMatrix = () => setNow(isWide() ? { panelOpen: true, matrixOpen: true, preview: undefined } : { drawerOpen: true, matrixOpen: true, preview: undefined })
-export const openDeliveryReferee = (deliveryId: string) => setNow(isWide() ? { panelOpen: true, canvasTab: "delivery", matrixOpen: false, pendingRefereeDeliveryId: deliveryId, preview: undefined } : { drawerOpen: true, canvasTab: "delivery", matrixOpen: false, pendingRefereeDeliveryId: deliveryId, preview: undefined })
+export const openEvidenceMatrix = () => { if (isWide()) persistDesktopPanelOpen(true, state.readOnlyDemo); setNow(isWide() ? { panelOpen: true, matrixOpen: true, preview: undefined } : { drawerOpen: true, matrixOpen: true, preview: undefined }) }
+export const openDeliveryReferee = (deliveryId: string) => { if (isWide()) persistDesktopPanelOpen(true, state.readOnlyDemo); setNow(isWide() ? { panelOpen: true, canvasTab: "delivery", matrixOpen: false, pendingRefereeDeliveryId: deliveryId, preview: undefined } : { drawerOpen: true, canvasTab: "delivery", matrixOpen: false, pendingRefereeDeliveryId: deliveryId, preview: undefined }) }
 export const clearPendingRefereeDelivery = () => setNow({ pendingRefereeDeliveryId: undefined })
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("focus", () => { if (visiblePending(state.pending).length === 0) syncDocumentTitle("Kausal", "idle") })
 export const setCanvasTab = (canvasTab: CanvasTab) => setNow({ canvasTab, preview: undefined })
@@ -1559,6 +1568,7 @@ export const togglePanel = () => {
   const hasData = state.files.inputs.length > 0 || (state.files.sourceFiles?.length ?? 0) > 0
   if (isWide()) {
     const next = !state.panelOpen
+    persistDesktopPanelOpen(next, state.readOnlyDemo)
     setNow({ panelOpen: next, drawerOpen: false, preview: undefined, ...(next && !state.threadId && hasData ? { canvasTab: "data" as const } : {}) })
   } else {
     const next = !state.drawerOpen
@@ -1566,7 +1576,7 @@ export const togglePanel = () => {
   }
 }
 export const closeDrawer = () => { if (state.drawerOpen) setNow({ drawerOpen: false }) }
-export const closePanel = () => setNow({ panelOpen: false, drawerOpen: false })
+export const closePanel = () => { persistDesktopPanelOpen(false, state.readOnlyDemo); setNow({ panelOpen: false, drawerOpen: false }) }
 export const setPreview = (preview?: PreviewTarget) => set({ preview })
 export const dismissNotice = () => set({ notice: undefined })
 export async function boot() {
@@ -1578,13 +1588,11 @@ export async function boot() {
       void api.typography().then((r) => { if (r?.configured && r.typography) setPrefs({ journal: r.typography }) }).catch(() => {})
     }
     if (request !== bootRequest || epoch !== workspaceEpoch || state.readOnlyDemo) return
-    set({ health: { ...health, turnLimits: parseTurnLimits(health.turnLimits) }, workspaces, booted: true, bootError: undefined })
+    const restorePanel = shouldRestoreDesktopPanel({ readOnlyDemo: state.readOnlyDemo })
+    set({ health: { ...health, turnLimits: parseTurnLimits(health.turnLimits) }, workspaces, booted: true, bootError: undefined, ...(restorePanel ? { panelOpen: true } : {}) })
     void syncModelDisplayName()
-    if (workspaces.length > 0) {
-      const savedId = loadLastWorkspaceId()
-      const target = (savedId && workspaces.find((w) => w.id === savedId)?.id) || workspaces[0]!.id
-      await openWorkspace(target)
-    }
+    const target = resolveBootTarget(workspaces)
+    if (target.workspaceId) await openWorkspace(target.workspaceId, target.threadId ? { threadId: target.threadId } : {})
   } catch (e) {
     if (request === bootRequest && epoch === workspaceEpoch && !state.readOnlyDemo) {
       const msg = e instanceof Error ? e.message : String(e)
@@ -1724,6 +1732,7 @@ export async function renameWorkspace(id: string, name: string) {
 }
 export async function deleteWorkspace(id: string) {
   await api.deleteWorkspace(id)
+  removeLastThreadForWorkspace(id)
   composerDrafts.delete(composerDraftKey(id))
   const wsThreads = [
     ...(state.threadsByWorkspace[id] ?? []),

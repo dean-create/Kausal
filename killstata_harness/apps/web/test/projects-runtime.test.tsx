@@ -331,7 +331,7 @@ describe("ProjectsDataSettings 项目与数据设置页", () => {
   })
 })
 
-describe("RuntimeMethodsSettings 方法与环境设置页", () => {
+describe("RuntimeMethodsSettings 方法与模板设置页", () => {
   test("平台胶囊格式化与全部诊断中文映射完整", () => {
     expect(formatPlatformBadge("darwin", "arm64")).toBe("macOS · arm64")
     expect(formatPlatformBadge("win32", "x64")).toBe("Windows · x64")
@@ -361,7 +361,7 @@ describe("RuntimeMethodsSettings 方法与环境设置页", () => {
     }
   })
 
-  test("渲染 Python 状态、三分组锁定库、空扩展包提示、方法规范与可复用配方切换", async () => {
+  test("默认展开方法库且移除重复计算环境，支持方法展开与可复用模板切换/删除", async () => {
     mockStore({ workspaces: SAMPLE_WORKSPACES, workspaceId: "ws-1" })
     let envCalls = 0
     api.runtimeEnvironment = async () => {
@@ -400,34 +400,24 @@ describe("RuntimeMethodsSettings 方法与环境设置页", () => {
     try {
       h.render()
       await flushMicrotasks()
-      const collapsedHtml = h.draw()
+      const initialHtml = h.draw()
 
       expect(envCalls).toBe(1)
-      expect(collapsedHtml).toContain("Python 3.11.9")
-      expect(collapsedHtml).toContain("就绪")
-      // 默认折叠，展开三个板块及方法族后再检查明细
-      const collapsedNodes = collectNodes(h.render())
-      for (const label of ["可复现计算环境", "方法库", "分析流程模板"]) {
-        const toggle = collapsedNodes.find((n) => n.type === "button" && textOf(n).includes(label))
+      // 计算环境已迁至独立「环境」Tab，不再在本页重复渲染
+      expect(initialHtml).not.toContain("可复现计算环境")
+      // 方法库默认展开，搜索框与方法族直接可见
+      expect(initialHtml).toContain('aria-label="搜索方法"')
+      expect(initialHtml).toContain("内置方法")
+
+      // 展开方法族与分析流程模板检查明细
+      const initialNodes = collectNodes(h.render())
+      for (const label of ["内置方法", "分析流程模板"]) {
+        const toggle = initialNodes.find((n) => n.type === "button" && textOf(n).includes(label))
         expect(toggle).toBeDefined()
         toggle.props.onClick()
       }
-      const afterSections = collectNodes(h.render())
-      for (const fam of ["内置方法", "面板与因果", "工具变量"]) {
-        const famBtn = afterSections.find((n) => n.type === "button" && textOf(n).includes(fam))
-        if (famBtn) famBtn.props.onClick()
-      }
       const html = h.draw()
 
-      expect(html).toContain("macOS · arm64")
-      expect(html).toContain("Python 3.11.9")
-      expect(html).toContain("就绪")
-      expect(html).toContain("面板与因果推断")
-      expect(html).toContain("高性能数据底座")
-      expect(html).toContain("文档与表图引擎")
-      expect(html).toContain("pyfixest")
-      expect(html).toContain("v0.28.0")
-      expect(html).toContain("未安装额外扩展包")
       expect(html).toContain("交错处理的双重差分")
       expect(html).toContain("平行趋势检验")
       expect(html).toContain("异质性稳健估计量")
@@ -440,15 +430,8 @@ describe("RuntimeMethodsSettings 方法与环境设置页", () => {
       expect(html).not.toContain("Stata")
       expect(html).not.toContain("Shell")
 
-      // 重新检测按钮
-      const nodes = collectNodes(h.render())
-      const recheckBtn = nodes.find((n) => n.type === "button" && textOf(n).includes("重新检测"))
-      expect(recheckBtn).toBeDefined()
-      await recheckBtn.props.onClick()
-      await flushMicrotasks()
-      expect(envCalls).toBe(2)
-
       // 勾选启用分析模板并支持删除与同步解绑
+      const nodes = collectNodes(h.render())
       const checkbox = nodes.find((n) => n.type === "input" && n.props.type === "checkbox")
       expect(checkbox).toBeDefined()
       expect(checkbox.props.checked).toBe(false)
@@ -483,16 +466,9 @@ describe("RuntimeMethodsSettings 方法与环境设置页", () => {
     }
   })
 
-  test("展示已安装的受控扩展包与未就绪 Python 状态，且演示只读模式优雅降级不报错", async () => {
+  test("无模板时展示空态，且演示只读模式优雅降级不报错", async () => {
     mockStore({ workspaces: SAMPLE_WORKSPACES, workspaceId: "ws-1" })
-    api.runtimeEnvironment = async () => ({
-      ...SAMPLE_ENV,
-      pythonVersion: null,
-      pythonReady: false,
-      workspacePydeps: [
-        { name: "arch", version: "7.0.0", requestedSpec: "arch>=7", installedAt: "2026-01-01T00:00:00Z" },
-      ],
-    })
+    api.runtimeEnvironment = async () => SAMPLE_ENV
     api.methodPackages = async () => []
     api.methodSelection = async () => ({
       schema: "killstata_method_selection",
@@ -508,14 +484,9 @@ describe("RuntimeMethodsSettings 方法与环境设置页", () => {
       h1.render()
       await flushMicrotasks()
       const nodes1 = collectNodes(h1.render())
-      for (const label of ["可复现计算环境", "分析流程模板"]) {
-        const toggle = nodes1.find((n) => n.type === "button" && textOf(n).includes(label))
-        if (toggle) toggle.props.onClick()
-      }
+      const toggle = nodes1.find((n) => n.type === "button" && textOf(n).includes("分析流程模板"))
+      if (toggle) toggle.props.onClick()
       const html = h1.draw()
-      expect(html).toContain("未就绪")
-      expect(html).toContain("arch")
-      expect(html).toContain("v7.0.0")
       expect(html).toContain("暂无已保存的分析模板")
     } finally {
       h1.cleanup()
@@ -533,6 +504,7 @@ describe("RuntimeMethodsSettings 方法与环境设置页", () => {
       const demoHtml = h2.draw()
       await flushMicrotasks()
       expect(calledInDemo).toBe(false)
+      expect(demoHtml).toContain("方法与模板")
       expect(demoHtml).toContain("演示模式仅供查看")
     } finally {
       h2.cleanup()
