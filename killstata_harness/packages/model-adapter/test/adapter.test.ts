@@ -99,6 +99,26 @@ describe("HTTP 服务", () => {
     const r = await post(s.port!, { input: [] }); s.stop(true)
     expect(r.status).toBe(401); expect(hit).toBe(false)
   })
+  test("格式非法密钥 → 401 且不访问上游、不泄露原文；首尾空白密钥自动 trim 后放行", async () => {
+    for (const bad of ["sk-abc\ndef123456", "sk-密钥123456", "sk-abc def123456"]) {
+      let hit = false
+      const s = startAdapter({ upstreamBaseURL: "http://x/v1", apiKey: () => bad, fetchImpl: (async () => { hit = true; return new Response() }) as any })
+      const r = await post(s.port!, { input: [] }); const t = await r.text(); s.stop(true)
+      expect(r.status).toBe(401); expect(hit).toBe(false)
+      expect(t).toContain("invalid_api_key_format")
+      expect(t).not.toContain("abc"); expect(t).not.toContain("def123456"); expect(t).not.toContain("密钥123456")
+    }
+    let hit = false
+    let authHeader: string | undefined
+    const ok = sse(delta({ content: "好" }), delta({}, "stop"), "[DONE]")
+    const s = startAdapter({
+      upstreamBaseURL: "http://x/v1",
+      apiKey: () => "sk-validkey123456\n",
+      fetchImpl: (async (_u: string, init: any) => { hit = true; authHeader = init?.headers?.authorization; return new Response(ok) }) as any,
+    })
+    const r = await post(s.port!, { input: [] }); await r.text(); s.stop(true)
+    expect(r.status).toBe(200); expect(hit).toBe(true); expect(authHeader).toBe("Bearer sk-validkey123456")
+  })
   test("上游不可达 → 502；成功流端到端转换", async () => {
     const s1 = startAdapter({ upstreamBaseURL: "http://x/v1", apiKey: () => "k", fetchImpl: (async () => { throw new Error("ECONNREFUSED") }) as any })
     expect((await post(s1.port!, { input: [] })).status).toBe(502); s1.stop(true)

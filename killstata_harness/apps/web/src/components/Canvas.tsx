@@ -349,8 +349,8 @@ function RevealDirButton({ workspaceId, target, deliveryId, fullWidth }: { works
   return (
     <div className={fullWidth ? "space-y-1" : "inline-flex flex-col items-end gap-1"}>
       <button type="button" disabled={busy} onClick={() => void onClick()}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-medium text-soft hover:bg-hover hover:text-ink disabled:opacity-50 ${fullWidth ? "w-full py-1.5" : ""}`}>
-        <FolderOpen size={13} aria-hidden /><span>{busy ? "打开中…" : REVEAL_LABEL}</span>
+        className={`inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors disabled:opacity-50 ${fullWidth ? "w-full border border-line bg-card px-2.5 py-1.5 text-xs text-soft hover:bg-hover hover:text-ink" : "px-2 py-0.5 text-[11.5px] text-mute hover:bg-hover hover:text-ink"}`}>
+        <FolderOpen size={12.5} aria-hidden /><span>{busy ? "打开中…" : REVEAL_LABEL}</span>
       </button>
       {err ? <span role="alert" className="text-[11px] text-danger">{err}</span> : null}
     </div>
@@ -516,7 +516,7 @@ export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach, 
   useWorkbenchTabSync(ws, view)
   if (view) {
     return (
-      <WorkbenchPreviewShell workspaceId={ws} view={view} inputs={inputs} sourceFiles={sourceFiles} outputs={outputs} filesGeneration={filesGeneration} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose} macTrafficLights={macTrafficLights} winControlsRight={winControlsRight} skipSync />
+      <WorkbenchPreviewShell workspaceId={ws} view={view} inputs={inputs} sourceFiles={sourceFiles} outputs={outputs} filesGeneration={filesGeneration} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose} detached={detached} macTrafficLights={macTrafficLights} winControlsRight={winControlsRight} skipSync />
     )
   }
   const sortedOutputs: FileEntry[] = [...outputs].sort((a, b) => b.modifiedAt - a.modifiedAt)
@@ -583,7 +583,7 @@ export function Canvas({ onClose, expanded, onToggleExpand, detached, onDetach, 
             {expanded ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
           </button>
         ) : null}
-        <button aria-label={tr(lang, "关闭面板", "Close panel")} onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><X size={16} /></button>
+        {!detached ? <button aria-label={tr(lang, "关闭面板", "Close panel")} onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-hover hover:text-ink"><X size={16} /></button> : null}
       </div>
       <WorkbenchTabBar workspaceId={ws} />
       <div ref={scrollRef} className="thin-scroll flex-1 space-y-2.5 overflow-y-auto p-3">

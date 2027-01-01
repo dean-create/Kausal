@@ -69,8 +69,8 @@ export function ReportLinks({ workspaceId, report, delivery, summaryLabel, child
         </a>
       )}
     </div>
-    {report.files.some(f => f.path === figure) ? <button type="button" aria-label={`放大${figureLabel}图`} onClick={() => open(figure)} className="block w-full overflow-hidden rounded-lg border border-line bg-white">
-      <img src={api.reportFileUrl(workspaceId, report.id, figure, true)} alt={figureLabel} className="max-h-44 w-full object-contain" />
+    {report.files.some(f => f.path === figure) ? <button type="button" aria-label={`放大${figureLabel}图`} title={`放大${figureLabel}图`} onClick={() => open(figure)} className="block w-full overflow-hidden rounded-lg border border-line bg-white p-2 transition-colors hover:border-line-strong">
+      <img src={api.reportFileUrl(workspaceId, report.id, figure, true)} alt={figureLabel} className="max-h-36 w-full object-contain" />
     </button> : null}
     <details className="rounded-lg border border-line bg-sunk/60 px-2.5 py-1.5">
       <summary className="cursor-pointer font-medium text-soft hover:text-ink">{summaryLabel ?? "更多格式与报告详情"}</summary>

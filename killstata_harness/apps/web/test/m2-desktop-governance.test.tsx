@@ -385,7 +385,7 @@ describe("NetworkMirrorCard 网络代理与 PyPI 镜像卡片", () => {
       const initHtml = host.draw()
       expect(initHtml).toContain("网络与镜像")
       expect(initHtml).toContain("已保存凭据（脱敏显示）")
-      expect(initHtml).toContain("本机回环始终直连")
+      expect(initHtml).not.toContain("本机回环始终直连")
       expect(initHtml).toContain("自动优选（清华→官方）")
 
       // 输入非法协议代理，确认校验拦截且不发起 saveNetwork

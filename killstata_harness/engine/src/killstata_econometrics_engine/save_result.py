@@ -1680,8 +1680,13 @@ def save_result(
                 "note": "聚类变量由调用方通过 save_result(..., cluster=...) 声明。",
             }
             cluster_caller_declared = True
-    rec["sample"] = {"nobs": rec["nobs"], "used_rows": n_used, "mask": flags, "mask_note": why,
-                     "index": [_label(v) for v in used] if used is not None and flags is None else None}
+    omit_mask = flags is not None and len(flags) > 100_000
+    omit_idx = used is not None and flags is None and len(used) > 10_000
+    rec["sample"] = {
+        "nobs": rec["nobs"], "used_rows": n_used, "mask": None if omit_mask else flags,
+        "mask_note": f"样本量较大（{len(flags)} 行），已省略逐行掩码以控制结果元数据体积。" if omit_mask else (f"样本量较大（{len(used)} 行），已省略逐行标识以控制结果元数据体积。" if omit_idx else why),
+        "index": [_label(v) for v in used] if used is not None and flags is None and not omit_idx else None,
+    }
     rec["schema_version"] = SCHEMA_VERSION
     rec["label"] = label
     rec["environment"] = {"python": ".".join(map(str, sys.version_info[:3])), "numpy": _version("numpy"), "pandas": _version("pandas"), "scipy": _version("scipy")}
@@ -1944,11 +1949,13 @@ def save_structured_result(
 
     clean_nobs = _strict_int(nobs, "nobs")
     if sample_mask is not None:
-        clean_mask = [_strict_bool(v, f"sample_mask[{i}]") for i, v in enumerate(_to_seq(sample_mask, "sample_mask"))]
+        clean_mask: list[bool] | None = [_strict_bool(v, f"sample_mask[{i}]") for i, v in enumerate(_to_seq(sample_mask, "sample_mask"))]
         if len(clean_mask) < clean_nobs or sum(clean_mask) != clean_nobs:
             raise EngineError("INVALID_RESULT_FILE", f"sample_mask 有效行数({sum(clean_mask)})与 nobs({clean_nobs}) 不一致。", field="sample_mask")
         used_rows: int | None = clean_nobs
-        mask_note: str | None = None
+        mask_note: str | None = f"样本量较大（{len(clean_mask)} 行），已省略逐行掩码以控制结果元数据体积。" if len(clean_mask) > 100_000 else None
+        if len(clean_mask) > 100_000:
+            clean_mask = None
     else:
         clean_mask, used_rows, mask_note = None, None, "调用方未传入 sample_mask。"
 

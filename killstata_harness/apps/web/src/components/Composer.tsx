@@ -750,8 +750,8 @@ export function Composer({ autoFocus, onRequireKey }: { autoFocus?: boolean; onR
             ? tr(lang, "先处理上面等你决定的事", "Respond to the pending decision above first")
             : running
               ? busySend === "queue"
-                ? tr(lang, "输入下一步问题，本轮结束后自动发送（⌘/Ctrl+Enter 立即补充）", "Queue next prompt for after this step (⌘/Ctrl+Enter to steer now)")
-                : tr(lang, "补充或纠正，模型会在下一步看到（⌘/Ctrl+Enter 排队发送）", "Steer or clarify for the next step (⌘/Ctrl+Enter to queue)")
+                ? tr(lang, "输入下一步问题…", "Queue next prompt…")
+                : tr(lang, "补充或纠正下一步…", "Steer next step…")
               : planMode
                 ? tr(lang, "描述研究问题，模型会先给出方案等你确认", "Describe your research question to draft a plan first")
                   : inputs.length

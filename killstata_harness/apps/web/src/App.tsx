@@ -28,7 +28,6 @@ function CanvasSlot(props: React.ComponentProps<CanvasComponent>) {
 }
 import { getPrefs, matchShortcut, usePrefs } from "./prefs"
 import type { PythonRuntimeStatusView } from "../../../packages/contract/src"
-import { DesktopStatusBar } from "./components/DesktopStatusBar"
 import { DesktopTitlebar, DesktopWindowControls, handleDesktopDragMouseDown, useDesktopWindowChrome } from "./components/DesktopTitlebar"
 import { EngineRecoveryBanner } from "./components/EngineRecoveryBanner"
 import { PythonSetupModal, PythonSetupPill } from "./components/PythonRuntimePanel"
@@ -468,8 +467,8 @@ export function App() {
             <div aria-label="当前研究路径" className="flex min-w-0 items-center gap-1.5 px-1 text-[13.5px]">
               {workspaceName ? (
                 <>
-                  <span className="max-w-36 shrink-0 truncate text-mute" title={workspaceName}>{workspaceName}</span>
-                  <span aria-hidden className="shrink-0 text-mute/60">/</span>
+                  <span className="hidden max-w-36 shrink-0 truncate text-mute @[680px]:inline" title={workspaceName}>{workspaceName}</span>
+                  <span aria-hidden className="hidden shrink-0 text-mute/60 @[680px]:inline">/</span>
                 </>
               ) : null}
               <span className="min-w-0 truncate font-medium text-ink" title={title}>{title ?? "研究"}</span>
@@ -493,7 +492,7 @@ export function App() {
           ref={canvasAsideRef}
           aria-label="交付与文件"
           style={customCanvasStyle}
-          className={`relative hidden shrink-0 border-l border-line bg-bg lg:block ${resizingCanvas ? "" : "slide-right"} ${canvasExpanded ? "min-w-0 flex-1" : customCanvasStyle ? "" : previewing ? "w-[min(50vw,800px)]" : "w-[min(40vw,460px)]"}`}
+          className={`relative hidden min-w-0 shrink-0 overflow-hidden border-l border-line bg-bg lg:block ${canvasExpanded ? "flex-1" : customCanvasStyle ? "" : previewing ? (sidebar ? "w-[min(45vw,760px)]" : "w-[min(52vw,840px)]") : "w-[min(38vw,460px)]"}`}
         >
           {!canvasExpanded ? (
             <div
@@ -588,7 +587,6 @@ export function App() {
         </div>
       ) : null}
       </div>
-      <DesktopStatusBar pythonStatus={pythonStatus} platform={desktopPlatform} readOnlyDemo={readOnlyDemo} />
     </div>
   )
 }

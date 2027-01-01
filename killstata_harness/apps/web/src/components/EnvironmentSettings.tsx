@@ -301,11 +301,14 @@ export function EnvironmentSettings({
     )
   }
 
-  const badgeToneCls = badge.tone === "ok"
-    ? "border-ok/30 bg-ok-soft text-ok"
-    : badge.tone === "accent"
-      ? "border-accent/30 bg-accent-soft text-accent"
-      : "border-warn/30 bg-warn-soft text-warn"
+  const pendingInit = loading && !runtime
+  const badgeToneCls = pendingInit
+    ? "border-line bg-sunk text-soft"
+    : badge.tone === "ok"
+      ? "border-ok/30 bg-ok-soft text-ok"
+      : badge.tone === "accent"
+        ? "border-accent/30 bg-accent-soft text-accent"
+        : "border-warn/30 bg-warn-soft text-warn"
   const platformLabel = runtime ? formatPlatformBadge(runtime.platform, runtime.arch) : env ? formatPlatformBadge(env.platform, env.arch) : ""
   const showProgress = Boolean(runtime && (installing || runtime.install.phase === "error"))
   const localCandidates = (runtime?.candidates ?? []).filter((c) => c.source !== "kausal_venv")
@@ -437,10 +440,10 @@ export function EnvironmentSettings({
           <div className="flex min-w-0 items-center gap-2">
             <Layers size={15} aria-hidden className="shrink-0 text-soft" />
             <h3 className="text-[14px] font-semibold text-ink">Kausal 专属隔离计量环境</h3>
-            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeToneCls}`}>{badge.label}</span>
+            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeToneCls}`}>{pendingInit ? "检测中…" : badge.label}</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {!isolatedVenv?.ready && !installing ? (
+            {!pendingInit && !isolatedVenv?.ready && !installing ? (
               <button type="button" disabled={loading || !runtime} onClick={() => void handleStartInstall(false)} className="inline-flex h-7.5 items-center gap-1 rounded-lg bg-accent px-2.5 text-xs font-medium text-accent-ink hover:opacity-90 disabled:opacity-45">
                 <Download size={12} aria-hidden /><span>一键准备隔离环境</span>
               </button>
@@ -471,34 +474,38 @@ export function EnvironmentSettings({
         {cacheNotice ? <p role="status" className="text-xs text-soft">{cacheNotice}</p> : null}
         {showProgress && runtime ? <InstallProgressBar progress={runtime.install} onCancel={installing ? () => void handleCancelInstall() : undefined} /> : null}
 
-        <div className="space-y-2.5 rounded-xl border border-line bg-sunk/35 p-3">
-          {CORE_PACKAGE_GROUPS.map((group) => {
-            const items = groupedCore[group.id]
-            if (!items.length) return null
-            return (
-              <div key={group.id} className="space-y-1.5">
-                <p className="text-xs font-medium text-soft">{group.label}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {items.map((pkg) => {
-                    const ver = pkg.installedVersion || pkg.lockedVersion
-                    const statusLabel = pkg.state === "installed" ? "已安装" : pkg.state === "incompatible" ? `版本过低，需 ${pkg.minRequired}+` : "缺失"
-                    return (
-                      <span
-                        key={pkg.name}
-                        title={`${pkg.name}${ver ? ` v${ver}` : ""} · ${statusLabel}`}
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-mono text-[11.5px] ${pkg.state === "installed" ? "border-line bg-card text-ink" : "border-warn/35 bg-warn-soft/50 text-warn"}`}
-                      >
-                        <span aria-hidden className={`inline-block size-1.5 rounded-full ${pkg.state === "installed" ? "bg-ok" : "bg-warn"}`} />
-                        <span>{pkg.name}</span>
-                        {pkg.state === "missing" ? <span className="font-sans text-[10.5px]">缺失</span> : ver ? <span className={pkg.state === "installed" ? "text-mute" : ""}>v{ver}</span> : null}
-                      </span>
-                    )
-                  })}
+        {pendingInit ? (
+          <p className="rounded-xl border border-line bg-sunk/35 px-3 py-2.5 text-xs text-mute">正在读取隔离环境与核心库状态…</p>
+        ) : (
+          <div className="space-y-2.5 rounded-xl border border-line bg-sunk/35 p-3">
+            {CORE_PACKAGE_GROUPS.map((group) => {
+              const items = groupedCore[group.id]
+              if (!items.length) return null
+              return (
+                <div key={group.id} className="space-y-1.5">
+                  <p className="text-xs font-medium text-soft">{group.label}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {items.map((pkg) => {
+                      const ver = pkg.installedVersion || pkg.lockedVersion
+                      const statusLabel = pkg.state === "installed" ? "已安装" : pkg.state === "incompatible" ? `版本过低，需 ${pkg.minRequired}+` : "缺失"
+                      return (
+                        <span
+                          key={pkg.name}
+                          title={`${pkg.name}${ver ? ` v${ver}` : ""} · ${statusLabel}`}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-mono text-[11.5px] ${pkg.state === "installed" ? "border-line bg-card text-ink" : "border-warn/35 bg-warn-soft/50 text-warn"}`}
+                        >
+                          <span aria-hidden className={`inline-block size-1.5 rounded-full ${pkg.state === "installed" ? "bg-ok" : "bg-warn"}`} />
+                          <span>{pkg.name}</span>
+                          {pkg.state === "missing" ? <span className="font-sans text-[10.5px]">缺失</span> : ver ? <span className={pkg.state === "installed" ? "text-mute" : ""}>v{ver}</span> : null}
+                        </span>
+                      )
+                    })}
+                  </div>
                 </div>
-              </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+        )}
       </section>
 
       {/* 第 3 层 · 当前项目扩展包 */}

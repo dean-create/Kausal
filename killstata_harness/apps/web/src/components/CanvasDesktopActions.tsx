@@ -35,7 +35,7 @@ export function FileActionIcons({ workspaceId, scope, path, deliveryId, staticVi
   }
 
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+    <span className="hidden shrink-0 items-center gap-0.5 group-hover:inline-flex group-focus-within:inline-flex max-lg:inline-flex">
       {canSystemOpen ? (
         <button
           type="button"

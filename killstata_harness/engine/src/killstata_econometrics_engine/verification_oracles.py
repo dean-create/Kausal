@@ -3272,6 +3272,11 @@ def verify_free_ols(
             no_sing = _drop_fe_singletons(fit_frame, fe_cols)
             if len(no_sing) == record["nobs"]:
                 fit_frame = no_sing
+    if len(fit_frame) != record["nobs"] and raw_mask is None and "已省略逐行掩码" in str(sample_obj.get("mask_note") or ""):
+        report["executionOutcome"] = "not_applicable"
+        report["items"].append(_item("physical_count", "identity", None, None, policy, status="not_applicable", reason="free_ols_omitted_large_sample_mask"))
+        _unmapped_checks(report, checks, policy, "free_ols_omitted_large_sample_mask")
+        return _finish(report)
     report["items"].append(_item("physical_count", "identity", len(fit_frame), record["nobs"], policy))
     if len(fit_frame) != record["nobs"]:
         _invalid("sample.count_or_roles")

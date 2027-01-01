@@ -146,9 +146,7 @@ export function QuickEntry({
           <span role="alert" className="truncate text-[11px] text-danger">
             {error}
           </span>
-        ) : (
-          <span className="hidden text-[11px] text-mute sm:inline">Enter 发送 · Esc 隐藏</span>
-        )}
+        ) : null}
 
         <button
           type="button"
@@ -189,7 +187,7 @@ export function QuickEntry({
               if (!staticView) void hideQuickEntry()
             }
           }}
-          placeholder="输入研究问题或实证指令，回车直接开始…"
+          placeholder="输入研究问题…"
           className="ks-composer-input h-full min-h-[56px] w-full flex-1 resize-none bg-transparent text-[14px] leading-relaxed text-ink outline-none placeholder:text-mute"
         />
         <button

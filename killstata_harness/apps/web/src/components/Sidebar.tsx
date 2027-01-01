@@ -298,7 +298,7 @@ function ProjectNode({ w, isActive, isPinned, isExpanded, onToggleExpand, query,
             </span>
           ) : null}
         </button>
-        <div ref={menuRoot} className={`relative flex shrink-0 items-center gap-0.5 transition-opacity ${menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-lg:opacity-100"}`}>
+        <div ref={menuRoot} className={`relative shrink-0 items-center gap-0.5 ${menuOpen ? "flex" : "hidden group-hover:flex group-focus-within:flex max-lg:flex"}`}>
           <button type="button" ref={menuTrigger} aria-label={`项目操作：${w.name}`} title="项目操作" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className={smallIconBtn}><MoreHorizontal size={14} aria-hidden /></button>
           <button type="button" aria-label={`在「${w.name}」中添加研究`} title="新建研究" onClick={startNewInProject} className={smallIconBtn}><Plus size={14} aria-hidden /></button>
           {menuOpen ? (

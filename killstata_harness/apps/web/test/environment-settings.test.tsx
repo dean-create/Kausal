@@ -686,6 +686,15 @@ describe("SettingsShell 桌面交通灯避让与 GeneralSettings 桌面原生行
     expect(thread).not.toContain("本地服务")
   })
 
+  test("EnvironmentSettings 初始扫描中展示中性「检测中…」，绝不闪烁「未安装」或「缺失」", () => {
+    mockStore()
+    const loadingHtml = renderToStaticMarkup(<EnvironmentSettings />)
+    expect(loadingHtml).toContain("检测中…")
+    expect(loadingHtml).not.toContain(">未安装<")
+    expect(loadingHtml).not.toContain("一键准备隔离环境")
+    expect(loadingHtml).not.toContain("缺失")
+  })
+
   test("EnvironmentSettings 启动安装、扫描与切换引擎时实时派发 ks-python-runtime-changed 与 ks-mcp-changed", () => {
     const srcRoot = path.resolve(import.meta.dir, "../src/components")
     const envSrc = readFileSync(path.join(srcRoot, "EnvironmentSettings.tsx"), "utf8")

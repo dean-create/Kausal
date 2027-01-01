@@ -15,6 +15,7 @@ type QuickOpenModeHint = "all" | "files"
 type TreeNode = { kind: "folder"; name: string; path: string; children: TreeNode[]; count: number } | { kind: "file"; name: string; path: string; file: FileEntry }
 
 let pendingSidebarTab: SidebarMode | null = null
+let lastSidebarMode: SidebarMode = "research"
 let pendingQuickOpenMode: QuickOpenModeHint | null = null
 
 export function consumePendingQuickOpenMode(): QuickOpenModeHint | null {
@@ -32,19 +33,21 @@ export function dispatchQuickOpen(mode: QuickOpenModeHint = "files"): void {
 }
 
 export function dispatchSidebarTab(tab: SidebarMode, opts?: { persistForMount?: boolean }): void {
+  lastSidebarMode = tab
   if (opts?.persistForMount) pendingSidebarTab = tab
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
     window.dispatchEvent(new CustomEvent("ks-sidebar-tab", { detail: tab }))
   }
 }
 
-/** 仅用 useState + useEffect，兼容全部精简渲染单测。 */
+/** 仅用 useState + useEffect，兼容全部精简渲染单测；折叠/重开侧栏时保持上次选中的视图。 */
 export function useSidebarMode(): [SidebarMode, (next: SidebarMode) => void] {
-  const [mode, setMode] = useState<SidebarMode>(() => { const p = pendingSidebarTab; pendingSidebarTab = null; return p ?? "research" })
+  const [mode, setModeState] = useState<SidebarMode>(() => { const p = pendingSidebarTab; pendingSidebarTab = null; return p ?? lastSidebarMode })
+  const setMode = (next: SidebarMode) => { lastSidebarMode = next; setModeState(next) }
   useEffect(() => {
     const onTab = (ev: Event) => {
       const detail = (ev as CustomEvent<unknown>).detail
-      if (detail === "research" || detail === "files") { pendingSidebarTab = null; setMode(detail) }
+      if (detail === "research" || detail === "files") { pendingSidebarTab = null; lastSidebarMode = detail; setModeState(detail) }
     }
     window.addEventListener("ks-sidebar-tab", onTab)
     return () => window.removeEventListener("ks-sidebar-tab", onTab)
@@ -154,10 +157,12 @@ function FileRow({ workspaceId, scope, path, label, depth, staticView, onPreview
         <Icon size={13} aria-hidden className="shrink-0 text-mute" />
         <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{label}</span>
       </button>
-      <button type="button" aria-label={`引用 ${path}`} title="引用到输入框" onClick={() => onMention(path)} className="grid size-6 shrink-0 place-items-center rounded text-mute opacity-0 transition-opacity hover:bg-card hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100">
-        <AtSign size={12} aria-hidden />
-      </button>
-      <FileActionIcons workspaceId={workspaceId} scope={scope} path={path} staticView={staticView} />
+      <div className="hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex max-lg:flex">
+        <button type="button" aria-label={`引用 ${path}`} title="引用到输入框" onClick={() => onMention(path)} className="grid size-6 shrink-0 place-items-center rounded text-mute hover:bg-card hover:text-ink">
+          <AtSign size={12} aria-hidden />
+        </button>
+        <FileActionIcons workspaceId={workspaceId} scope={scope} path={path} staticView={staticView} />
+      </div>
     </div>
   )
 }

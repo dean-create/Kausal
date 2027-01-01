@@ -163,14 +163,14 @@ export function SwitchButton({
       aria-label={label}
       disabled={disabled}
       onClick={onToggle}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors disabled:opacity-45 ${
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors disabled:opacity-55 ${
         checked
           ? "border-accent bg-accent"
-          : "border-line bg-sunk hover:border-line-strong"
+          : "border-line-strong bg-hover/90 hover:border-soft/50"
       }`}
     >
       <span
-        className={`pointer-events-none inline-block size-3.5 rounded-full bg-white shadow-xs transition-transform ${
+        className={`pointer-events-none inline-block size-3.5 rounded-full bg-white shadow-xs ring-1 ring-black/10 transition-transform ${
           checked ? "translate-x-[18px]" : "translate-x-[2px]"
         }`}
       />

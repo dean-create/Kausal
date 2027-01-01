@@ -132,10 +132,8 @@ function Empty() {
     <div className="thin-scroll flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pt-6 pb-[10vh]">
       <div className="w-full max-w-2xl">
         <div className="mb-6 flex items-center justify-center gap-2.5"><Logo size={34} className="shrink-0" /><h2 className="text-2xl font-semibold tracking-tight">{tr(lang, "今天研究什么？", "What are we researching today?")}</h2></div>
-        <div className="rounded-3xl bg-sunk/75 p-1.5 ring-1 ring-line/80">
-          <div className="relative flex flex-wrap items-center gap-1.5 px-2 pt-0.5 pb-1.5"><WorkspaceChip /><ResearchModeChip /></div>
-          <Composer key={composerDraftKey(workspaceId, undefined)} autoFocus onRequireKey={noFallbackNeedsKey ? () => openSettingsTab("model", health?.provider || undefined) : undefined} />
-        </div>
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 px-1"><WorkspaceChip /><ResearchModeChip /></div>
+        <Composer key={composerDraftKey(workspaceId, undefined)} autoFocus onRequireKey={noFallbackNeedsKey ? () => openSettingsTab("model", health?.provider || undefined) : undefined} />
         {noFallbackNeedsKey ? (
           <div role="status" className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl border border-line bg-sunk/60 px-3.5 py-2 text-xs text-soft">
             <span>{sampleNeedsKey ? tr(lang, "示例数据已载入，可先离线查看体检 · 配置密钥后即可运行估计", "Sample loaded for local profiling · Add a key to run models") : tr(lang, "尚未配置模型密钥 · 可先拖入数据离线体检与排查重复键", "No model key yet · Drop data for free local profiling")}</span>
@@ -159,9 +157,11 @@ function Empty() {
               </button>
             )
           })}
-          <button onClick={() => void loadSample()} disabled={sampleBusy || uploading.length > 0} className={pill}>
-            <Sparkles size={13} aria-hidden className="text-accent" /><span>{sampleBusy ? tr(lang, "正在载入…", "Loading…") : tr(lang, "试玩示例数据", "Try sample data")}</span>
-          </button>
+          {inputs.length === 0 ? (
+            <button onClick={() => void loadSample()} disabled={sampleBusy || uploading.length > 0} className={pill}>
+              <Sparkles size={13} aria-hidden className="text-accent" /><span>{sampleBusy ? tr(lang, "正在载入…", "Loading…") : tr(lang, "试玩示例数据", "Try sample data")}</span>
+            </button>
+          ) : null}
         </div>
       </div>
       <AgnesFreeGuideModal

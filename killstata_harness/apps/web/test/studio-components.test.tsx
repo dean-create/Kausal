@@ -570,7 +570,7 @@ describe("CausalDagDrawer", () => {
     expect(btnPos).toBeGreaterThan(-1)
     expect(imgPos).toBeGreaterThan(-1)
     expect(btnPos).toBeLessThan(imgPos)
-    expect(html).toContain("max-h-44")
+    expect(html).toContain("max-h-36")
   })
 
   test("主规格确认卡采用更宽松高度并将确认选项固定在滚动区下方避免被因果图顶出可视区", () => {

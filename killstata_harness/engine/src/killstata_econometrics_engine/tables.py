@@ -774,6 +774,28 @@ def _detect_dta_encoding(path: Path) -> str:
     raise _err("DATA_FORMAT_UNSUPPORTED", f"无法读取 Stata 文件 {path.name}：{type(last_err).__name__ if last_err else '格式或编码损坏'}")
 
 
+def _normalize_pyreadstat_numeric_objects(df: Any) -> Any:
+    """将 pyreadstat 读出的“数值 + NaN 混合 object 列”统一规整为原生数值类型，消除冷读与 Parquet 缓存读的 dtype 漂移及写回 .dta 失败。"""
+    import numpy as np
+    import pandas as pd
+
+    for i in range(df.shape[1]):
+        s = df.iloc[:, i]
+        if s.dtype != object:
+            continue
+        non_null = s.dropna()
+        if len(non_null) == 0:
+            continue
+        if all(
+            isinstance(v, (int, float, np.integer, np.floating))
+            and not isinstance(v, bool)
+            and (not isinstance(v, (int, np.integer)) or abs(int(v)) <= 2**53)
+            for v in non_null
+        ):
+            df.isetitem(i, pd.to_numeric(s, errors="raise"))
+    return df
+
+
 def _read_dta(
     path: Path,
     *,
@@ -820,6 +842,7 @@ def _read_dta(
         except Exception as err:
             raise _err("DATA_FORMAT_UNSUPPORTED", f"无法读取 Stata 文件 {path.name}：{err}") from err
 
+    df = _normalize_pyreadstat_numeric_objects(df)
     var_labels, val_labels, raw_val_map = _extract_pyreadstat_labels(df, meta)
     if use_value_labels:
         df = _apply_value_labels(df, raw_val_map)
@@ -904,6 +927,7 @@ def _read_sav(
             if df is None or meta is None:
                 raise _err("DATA_FORMAT_UNSUPPORTED", f"无法读取 SPSS 文件 {path.name}：{last_err or '格式损坏'}")
 
+    df = _normalize_pyreadstat_numeric_objects(df)
     var_labels, val_labels, raw_val_map = _extract_pyreadstat_labels(df, meta)
     if use_value_labels:
         df = _apply_value_labels(df, raw_val_map)

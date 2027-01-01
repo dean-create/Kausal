@@ -133,26 +133,26 @@ function StructuredExcelView({
 }) {
   const rowCount = data.rows.length
   const colCount = Math.min(100, Math.max(data.totalCols, ...data.rows.map((r) => r.length), 0))
+  const hasMerged = (data.mergedRanges?.length ?? 0) > 0
   const spanMap = new Map<string, { rowSpan: number; colSpan: number }>()
   const covered = new Set<string>()
-  for (const rng of data.mergedRanges ?? []) {
-    const r0 = Math.max(1, rng.startRow)
-    const r1 = Math.min(rowCount, rng.endRow)
-    const c0 = Math.max(1, rng.startCol)
-    const c1 = Math.min(colCount, rng.endCol)
-    if (r0 > rowCount || c0 > colCount || r1 < r0 || c1 < c0) continue
-    spanMap.set(`${r0}:${c0}`, { rowSpan: r1 - r0 + 1, colSpan: c1 - c0 + 1 })
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) {
-        if (r !== r0 || c !== c0) covered.add(`${r}:${c}`)
-      }
+  if (hasMerged) {
+    for (const rng of data.mergedRanges ?? []) {
+      const r0 = Math.max(1, rng.startRow), r1 = Math.min(rowCount, rng.endRow)
+      const c0 = Math.max(1, rng.startCol), c1 = Math.min(colCount, rng.endCol)
+      if (r0 > rowCount || c0 > colCount || r1 < r0 || c1 < c0) continue
+      spanMap.set(`${r0}:${c0}`, { rowSpan: r1 - r0 + 1, colSpan: c1 - c0 + 1 })
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (r !== r0 || c !== c0) covered.add(`${r}:${c}`)
     }
   }
+  const useVirtualGrid = !hasMerged && rowCount > 0 && colCount > 0
+  const excelHeaders = useVirtualGrid ? Array.from({ length: colCount }, (_, i) => formatExcelCell(data.rows[0]?.[i]) || `列 ${i + 1}`) : []
+  const excelRows = useVirtualGrid ? data.rows.slice(1).map((r) => Array.from({ length: colCount }, (_, i) => formatExcelCell(r[i]))) : []
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
       {data.sheets.length > 0 ? (
-        <div role="group" aria-label="工作表切换" className="thin-scroll flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-sunk px-3 py-1.5">
+        <div role="group" aria-label="工作表切换" className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-sunk px-3 py-1.5">
           {data.sheets.map((sheetName) => {
             const active = sheetName === data.activeSheet
             return (
@@ -167,40 +167,58 @@ function StructuredExcelView({
               </button>
             )
           })}
-          <span className="ml-auto shrink-0 text-[11px] text-mute">
-            {data.totalRows} 行 × {data.totalCols} 列
-          </span>
+          {!useVirtualGrid ? (
+            <span className="ml-auto shrink-0 text-[11px] text-mute">
+              {data.totalRows} 行 × {data.totalCols} 列
+            </span>
+          ) : null}
         </div>
       ) : null}
-      <div className="thin-scroll flex-1 overflow-auto bg-card">
-        <table className="w-full border-collapse text-[12.5px] tabular-nums text-ink">
-          <tbody>
-            {data.rows.map((row, rIdx) => (
-              <tr key={rIdx} className={rIdx === 0 ? "bg-sunk/80 font-medium" : "hover:bg-sunk/50"}>
-                {Array.from({ length: colCount }, (_, cIdx) => {
-                  const key = `${rIdx + 1}:${cIdx + 1}`
-                  if (covered.has(key)) return null
-                  const span = spanMap.get(key)
-                  const raw = row[cIdx]
-                  const cellText = formatExcelCell(raw)
-                  const isNum = typeof raw === "number" || (typeof raw === "string" && !/^0\d+$/.test(raw) && NUMERIC_CELL_RE.test(raw))
-                  return (
-                    <td
-                      key={cIdx}
-                      rowSpan={span && span.rowSpan > 1 ? span.rowSpan : undefined}
-                      colSpan={span && span.colSpan > 1 ? span.colSpan : undefined}
-                      className={`border border-line px-2.5 py-1 whitespace-nowrap ${isNum ? "text-right num" : "text-left"} ${span ? "bg-sunk/40 font-medium" : ""}`}
-                    >
-                      {cellText}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {data.truncated ? <p className="px-3 py-2 text-xs text-mute">工作表较大，仅预览前 {data.rows.length} 行（最多 100 列）。</p> : null}
-      </div>
+      {useVirtualGrid ? (
+        <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+          <VirtualDataGrid
+            columns={excelHeaders}
+            rows={excelRows}
+            totalRows={Math.max(0, data.totalRows - 1)}
+            truncatedNote={
+              data.truncated || data.totalCols > colCount
+                ? `工作表较大（共 ${Math.max(0, data.totalRows - 1)} 行 × ${data.totalCols} 列），仅预览前 ${excelRows.length} 行 × ${colCount} 列。`
+                : undefined
+            }
+            ariaLabel={`工作表：${data.activeSheet}`}
+          />
+        </div>
+      ) : (
+        <div className="thin-scroll flex-1 overflow-auto bg-card">
+          <table className="w-full border-collapse text-[12.5px] tabular-nums text-ink">
+            <tbody>
+              {data.rows.map((row, rIdx) => (
+                <tr key={rIdx} className={rIdx === 0 ? "bg-sunk/80 font-medium" : "hover:bg-sunk/50"}>
+                  {Array.from({ length: colCount }, (_, cIdx) => {
+                    const key = `${rIdx + 1}:${cIdx + 1}`
+                    if (covered.has(key)) return null
+                    const span = spanMap.get(key)
+                    const raw = row[cIdx]
+                    const cellText = formatExcelCell(raw)
+                    const isNum = typeof raw === "number" || (typeof raw === "string" && !/^0\d+$/.test(raw) && NUMERIC_CELL_RE.test(raw))
+                    return (
+                      <td
+                        key={cIdx}
+                        rowSpan={span && span.rowSpan > 1 ? span.rowSpan : undefined}
+                        colSpan={span && span.colSpan > 1 ? span.colSpan : undefined}
+                        className={`border border-line px-2.5 py-1 whitespace-nowrap ${isNum ? "text-right num" : "text-left"} ${span ? "bg-sunk/40 font-medium" : ""}`}
+                      >
+                        {cellText}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {data.truncated ? <p className="px-3 py-2 text-xs text-mute">工作表较大，仅预览前 {data.rows.length} 行（最多 100 列）。</p> : null}
+        </div>
+      )}
     </div>
   )
 }
@@ -327,11 +345,11 @@ function StructuredPdfView({ data }: { data: Extract<StructuredPreviewResponse, 
   )
 }
 
-export function Preview({ title, url, downloadUrl, resources, imageWidth, previewScope, workspaceId, cacheVersion, expanded, onToggleExpand, onBack, onClose, macTrafficLights = false, winControlsRight = false, compareCandidates }: {
+export function Preview({ title, url, downloadUrl, resources, imageWidth, previewScope, workspaceId, cacheVersion, expanded, onToggleExpand, onBack, onClose, compactHeader = false, detached = false, macTrafficLights = false, winControlsRight = false, compareCandidates }: {
   title: string; url: string; downloadUrl: string; resources?: Record<string, string>; imageWidth?: number
   previewScope?: "files" | "inputs" | "source"; workspaceId?: string; cacheVersion?: string | number
   expanded?: boolean; onToggleExpand?: () => void; onBack: () => void; onClose: () => void
-  macTrafficLights?: boolean; winControlsRight?: boolean; compareCandidates?: ReadonlyArray<CodeCompareCandidate>
+  compactHeader?: boolean; detached?: boolean; macTrafficLights?: boolean; winControlsRight?: boolean; compareCandidates?: ReadonlyArray<CodeCompareCandidate>
 }) {
   const kind = previewKind(title)
   const isStructured = kind === "structured-excel" || kind === "structured-docx" || kind === "structured-pdf"
@@ -437,30 +455,30 @@ export function Preview({ title, url, downloadUrl, resources, imageWidth, previe
   }
 
   return (
-    <div className="flex h-full flex-col bg-paper">
-      <div onMouseDown={macTrafficLights || winControlsRight ? (e) => handleDesktopDragMouseDown(e) : undefined} className={`flex h-11 shrink-0 items-center gap-1 border-b border-line ${macTrafficLights ? "pl-[76px]" : "pl-2"} ${winControlsRight ? "pr-[138px]" : "pr-2"}`}>
-        <button type="button" aria-label="返回" onClick={onBack} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink"><ArrowLeft size={16} /></button>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={title}>{title}</span>
+    <div className="flex h-full min-w-0 flex-col overflow-hidden bg-paper">
+      <div onMouseDown={macTrafficLights || winControlsRight ? (e) => handleDesktopDragMouseDown(e) : undefined} className={`flex shrink-0 items-center gap-1 border-b border-line ${compactHeader ? "h-8 bg-sunk/45 px-2.5" : `h-11 ${macTrafficLights ? "pl-[76px]" : "pl-2"} ${winControlsRight ? "pr-[138px]" : "pr-2"}`}`}>
+        {!compactHeader ? <button type="button" aria-label="返回" onClick={onBack} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink"><ArrowLeft size={16} /></button> : null}
+        <span className={`min-w-0 flex-1 truncate ${compactHeader ? "font-mono text-[11.5px] text-mute" : "text-[13px] font-medium"}`} title={title}>{compactHeader && !title.includes("/") ? "" : title}</span>
         {canToggleImageSize ? (
-          <button type="button" aria-label={fullSize ? "适应面板宽度" : "按原图大小查看"} onClick={() => setFullSize(value => !value)} className="shrink-0 rounded-md px-2 py-1 text-xs text-soft hover:bg-panel hover:text-ink">
+          <button type="button" aria-label={fullSize ? "适应面板宽度" : "按原图大小查看"} onClick={() => setFullSize(value => !value)} className="shrink-0 rounded-md px-2 py-0.5 text-xs text-soft hover:bg-panel hover:text-ink">
             {fullSize ? "适应宽度" : "原图尺寸"}
           </button>
         ) : null}
         {canCopy ? (
-          <button type="button" aria-label={copied ? "已复制" : "复制"} onClick={() => void copyContent()} className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-soft hover:bg-panel hover:text-ink">
+          <button type="button" aria-label={copied ? "已复制" : "复制"} onClick={() => void copyContent()} className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs text-soft hover:bg-panel hover:text-ink">
             {copied ? <Check size={13} aria-hidden className="text-ok" /> : <Copy size={13} aria-hidden />}
             <span>{copied ? "已复制" : "复制"}</span>
           </button>
         ) : null}
-        <a aria-label="下载" href={downloadUrl} download className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink"><Download size={15} /></a>
+        <a aria-label="下载" title="下载" href={downloadUrl} download className="grid size-6.5 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink"><Download size={14} /></a>
         {onToggleExpand ? (
-          <button type="button" aria-label={expanded ? "退出全屏" : "全屏查看"} aria-pressed={!!expanded} title={expanded ? "还原画布宽度" : "全屏查看画布"} onClick={onToggleExpand} className="hidden size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink lg:grid">
-            {expanded ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
+          <button type="button" aria-label={expanded ? "退出全屏" : "全屏查看"} aria-pressed={!!expanded} title={expanded ? "还原画布宽度" : "全屏查看画布"} onClick={onToggleExpand} className="hidden size-6.5 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink lg:grid">
+            {expanded ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
           </button>
         ) : null}
-        <button type="button" aria-label="关闭面板" onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink"><X size={16} /></button>
+        {!detached ? <button type="button" aria-label="关闭面板" onClick={onClose} className="grid size-6.5 shrink-0 place-items-center rounded-md text-soft hover:bg-panel hover:text-ink"><X size={15} /></button> : null}
       </div>
-      <div tabIndex={0} aria-label={`预览内容：${title}`} className={`thin-scroll flex-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${(kind === "csv" && text !== undefined && !err) || (kind === "structured-excel" && structured && !err) || (isTabular && displayedTabular && !err) || (isCodeFile && text !== undefined && !err && !arF) ? "flex min-h-0 flex-col overflow-hidden" : "overflow-auto p-4"}`}>
+      <div tabIndex={0} aria-label={`预览内容：${title}`} className={`thin-scroll min-w-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${(kind === "csv" && text !== undefined && !err) || (kind === "structured-excel" && structured && !err) || (isTabular && displayedTabular && !err) || (isCodeFile && text !== undefined && !err && !arF) ? "flex min-h-0 flex-col overflow-hidden" : "overflow-auto p-4"}`}>
         {!kind ? <p className="text-[13px] text-mute">这种格式暂不支持预览，请下载后查看。</p>
           : kind === "image" ? (
             imgError ? (

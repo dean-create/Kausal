@@ -163,7 +163,7 @@ export function VirtualDataGrid(props: VirtualDataGridProps) {
   for (let i = range.startIndex; i < range.endIndex; i++) visibleRowIndices.push(i)
 
   return (
-    <div className={`flex h-full min-h-0 flex-col bg-paper text-ink ${className}`.trim()}>
+    <div className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-paper text-ink ${className}`.trim()}>
       {sheetSelector ? <div className="shrink-0 border-b border-line bg-sunk">{sheetSelector}</div> : null}
 
       {showToolbar ? (
@@ -271,7 +271,7 @@ export function VirtualDataGrid(props: VirtualDataGridProps) {
         role="region"
         aria-label={ariaLabel}
         onScroll={(e) => setScrollState({ key: pageKey, top: e.currentTarget.scrollTop })}
-        className="thin-scroll min-h-0 flex-1 overflow-auto bg-paper outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+        className="thin-scroll min-h-0 min-w-0 flex-1 overflow-auto bg-paper outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
       >
         <table className="w-full border-separate border-spacing-0 text-[12px] text-ink">
           <thead>

@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, EyeOff } from "lucide-react"
+import { AlertTriangle, CheckCircle2, EyeOff, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { api, type InputProfile } from "../api"
 import { useModalFocus } from "../focus"
@@ -6,7 +6,7 @@ import { tidyPaths } from "../hygiene"
 import { refreshFiles, useStore } from "../store"
 
 type Spec = { sheet: string; headerRows: number; nameRow: number; namesMode: "row" | "combine"; footerRows: number; textColumnIndexes: number[]; encoding?: string; useValueLabels?: boolean }
-const field = "rounded-lg border border-line bg-transparent px-2 py-1.5 text-sm text-ink outline-none focus:border-accent"
+const field = "h-8 rounded-lg border border-line bg-transparent px-2 text-sm text-ink outline-none focus:border-accent"
 const ENCODINGS = ["", "utf-8", "utf-8-sig", "gb18030", "gbk", "gb2312", "big5", "latin-1", "cp1252", "shift_jis", "euc-kr", "utf-16"]
 const EXCEL_FORMATS = new Set(["xlsx", "xlsm", "xls", "spreadsheetml"])
 const FORMAT_LABELS: Record<string, string> = {
@@ -103,8 +103,8 @@ export function ReadConfirm({ name, onClose }: { name: string; onClose: () => vo
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-3" role="dialog" aria-modal="true" aria-label={`确认数据读取方式：${name}`}>
       <button aria-label="关闭对话框" tabIndex={-1} className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div ref={box} tabIndex={-1} className="rise relative flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl border border-line bg-paper shadow-pop outline-none">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 pt-4 pb-3">
+      <div ref={box} tabIndex={-1} className="rise relative flex max-h-[92vh] w-full max-w-4xl min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-pop outline-none">
+        <div className="flex items-start justify-between gap-2 border-b border-line px-5 pt-4 pb-3">
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-ink">确认数据读取方式</h2>
             <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-soft">
@@ -112,6 +112,7 @@ export function ReadConfirm({ name, onClose }: { name: string; onClose: () => vo
               {formatLabel ? <span className="rounded-full border border-line bg-sunk px-2 py-0.5 text-[11px] font-medium text-soft">{formatLabel}</span> : null}
             </p>
           </div>
+          <button type="button" aria-label="关闭" onClick={onClose} className="grid size-7 shrink-0 place-items-center rounded-md text-mute hover:bg-hover hover:text-ink"><X size={16} aria-hidden /></button>
         </div>
         <div className="thin-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {!prof && !err ? <p className="text-sm text-mute">正在读取说明…</p> : null}
@@ -130,7 +131,9 @@ export function ReadConfirm({ name, onClose }: { name: string; onClose: () => vo
                   ))}
                 </div>
               </fieldset>
-              <p className={`rounded-xl border px-3 py-2 text-[13px] ${sheet.guess.confidence === "low" ? "border-warn/30 bg-warn-soft text-warn" : "border-line bg-sunk text-soft"}`}>自动判断：{sheet.guess.reason}</p>
+              {sheet.guess.confidence === "low" ? (
+                <p className="rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[13px] text-warn">自动判断：{sheet.guess.reason}</p>
+              ) : null}
               <div className="flex flex-wrap items-end gap-x-4 gap-y-2 text-[13px]">
                 <label className="flex flex-col gap-1">表头占几行<input type="number" min={0} max={10} value={spec.headerRows} className={`${field} w-20`} onChange={(e) => { const n = Math.max(0, Math.min(10, Number(e.target.value) || 0)); set({ headerRows: n, nameRow: Math.min(Math.max(1, spec.nameRow), Math.max(1, n)) }) }} /></label>
                 {spec.headerRows ? (

@@ -437,8 +437,9 @@ export function ResultsCompare({ defaultView = "table", results: resultsProp, de
                 key={r.id}
                 type="button"
                 aria-pressed={active}
+                title={title(r)}
                 onClick={() => onSelectToggle(r.id)}
-                className={`max-w-full truncate rounded-md border px-2 py-1 text-xs transition-colors ${active ? "border-accent/40 bg-accent-soft font-medium text-accent" : "border-line bg-card text-soft hover:bg-hover hover:text-ink"}`}
+                className={`max-w-[260px] truncate rounded-md border px-2 py-1 text-xs transition-colors ${active ? "border-accent/40 bg-accent-soft font-medium text-accent" : "border-line bg-card text-soft hover:bg-hover hover:text-ink"}`}
               >
                 {title(r)}{r.summary.arF ? " · AR-F" : ""}
               </button>

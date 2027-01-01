@@ -1,8 +1,8 @@
-# Kausal Windows 实机终验清单（0.2.25）
+# Kausal Windows 实机终验清单（0.2.26）
 
-本清单用于规范 **Kausal `0.2.25`**（Tauri 2 轻量原生桌面版，`Kausal-Setup-x64.exe`）在 **Windows 10/11 x64 实机** 上的最终开箱验收。云端 `windows-latest` 已完成实机构建、静默安装、随包 Gateway 鉴权握手与卸载冒烟；物理机实测重点核验桌面窗口渲染、用户交互、Python 两层复用按需补装与真实模型端到端交付。
+本清单用于规范 **Kausal `0.2.26`**（Tauri 2 轻量原生桌面版，`Kausal-Setup-x64.exe`）在 **Windows 10/11 x64 实机** 上的最终开箱验收。云端 `windows-latest` 已完成实机构建、静默安装、随包 Gateway 鉴权握手与卸载冒烟；物理机实测重点核验桌面窗口渲染、用户交互、Python 两层复用按需补装与真实模型端到端交付。
 
-- **正式 Release 下载页**：`https://github.com/dean-create/Kausal/releases/tag/v0.2.25`
+- **正式 Release 下载页**：`https://github.com/dean-create/Kausal/releases/tag/v0.2.26`
 - **Windows 安装包**：`Kausal-Setup-x64.exe`
 - **官方校验文件**：同 Release 附带的 `SHA256SUMS.txt`
 

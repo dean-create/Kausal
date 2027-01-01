@@ -264,11 +264,19 @@ def _write_table_like(df: Any, dest: Path) -> None:
         _write_spreadsheetml(df, dest, sheet_name=chosen_sheet, header_rows=header_rows, name_row=name_row, footer_rows=footer_rows)
         _sync_temp_read_meta(dest)
     elif ext == ".dta":
+        all_null_idx = [i for i in range(df.shape[1]) if df.iloc[:, i].dtype == object and df.iloc[:, i].isna().all()]
+        out_df = df.copy() if all_null_idx else df
+        for idx in all_null_idx:
+            out_df.isetitem(idx, out_df.iloc[:, idx].astype("float64"))
         try:
             import pyreadstat
-            pyreadstat.write_dta(df, str(dest))
+            m = None
+            with suppress(Exception):
+                m = pyreadstat.read_dta(str(dest), row_limit=1)[1] if dest.exists() else None
+            fmts = {k: v for k, v in (getattr(m, "original_variable_types", None) or {}).items() if k in out_df.columns and isinstance(v, str) and v.startswith("%t")} or None
+            pyreadstat.write_dta(out_df, str(dest), column_labels=getattr(m, "column_names_to_labels", None) or None, variable_value_labels=getattr(m, "variable_value_labels", None) or None, variable_format=fmts)
         except Exception:
-            df.to_stata(dest, write_index=False, version=118)
+            out_df.to_stata(dest, write_index=False, version=118)
         _sync_temp_read_meta(dest, encoding="utf-8")
     elif ext in (".sav", ".zsav"):
         import pyreadstat

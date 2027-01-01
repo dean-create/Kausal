@@ -29,21 +29,21 @@ const LANGUAGES: { id: Language; label: string }[] = [
   { id: "en", label: "English" },
 ]
 
-const STEPS: { id: Steps; zh: string; en: string; descZh: string; descEn: string }[] = [
-  { id: "compact", zh: "紧凑", en: "Compact", descZh: "完成后折叠，不显示思考预览", descEn: "Collapse when done; hide thinking preview" },
-  { id: "standard", zh: "标准", en: "Standard", descZh: "完成后折叠，显示一行思考预览", descEn: "Collapse when done; show one-line thinking preview" },
-  { id: "detailed", zh: "详细", en: "Detailed", descZh: "完成后保持展开", descEn: "Keep expanded when done" },
+const STEPS: { id: Steps; zh: string; en: string }[] = [
+  { id: "compact", zh: "紧凑", en: "Compact" },
+  { id: "standard", zh: "标准", en: "Standard" },
+  { id: "detailed", zh: "详细", en: "Detailed" },
 ]
 
-const BUSY_SEND_OPTIONS: { id: BusySend; zh: string; en: string; descZh: string; descEn: string }[] = [
-  { id: "queue", zh: "排队发送", en: "Queue", descZh: "运行中按 Enter 加入队列，本轮结束后发出；⌘/Ctrl+Enter 立即补充", descEn: "Enter queues for next turn; ⌘/Ctrl+Enter steers now" },
-  { id: "steer", zh: "运行中补充", en: "Steer now", descZh: "运行中按 Enter 立即补充；⌘/Ctrl+Enter 加入队列", descEn: "Enter steers now; ⌘/Ctrl+Enter queues for next turn" },
+const BUSY_SEND_OPTIONS: { id: BusySend; zh: string; en: string }[] = [
+  { id: "queue", zh: "排队发送", en: "Queue" },
+  { id: "steer", zh: "运行中补充", en: "Steer now" },
 ]
 
 const APPROVAL_POLICY_OPTIONS: { id: DefaultApprovalPolicy; zh: string; en: string; descZh: string; descEn: string }[] = [
-  { id: "ask", zh: "请求批准", en: "Ask", descZh: "工作区命令与文件写入均先询问", descEn: "Ask before workspace commands and file writes" },
-  { id: "auto", zh: "自动审批", en: "Auto", descZh: "工作区常规离线计算自动放行，联网、装包与外部工具写入操作仍询问", descEn: "Auto-approve offline workspace runs; still ask for network, packages, and write MCP tools" },
-  { id: "workspace_auto", zh: "工作区全自动", en: "Workspace auto", descZh: "工作区离线计算与内置 Stata/R 执行免弹窗，仍守原始数据只读与防删保护", descEn: "Skip prompts for offline runs and built-in Stata/R; raw data stays read-only and delete-protected" },
+  { id: "ask", zh: "请求批准", en: "Ask", descZh: "工作区命令与写入均先询问", descEn: "Ask before workspace commands and writes" },
+  { id: "auto", zh: "自动审批", en: "Auto", descZh: "离线计算自动放行，联网、装包与外部写入仍询问", descEn: "Auto-approve offline runs; still ask for network, packages, and write tools" },
+  { id: "workspace_auto", zh: "工作区全自动", en: "Workspace auto", descZh: "离线计算与内置 Stata/R 免确认，仍守只读与防删红线", descEn: "Skip prompts for offline runs and Stata/R; raw data stays read-only" },
 ]
 
 const isApprovalPolicy = (v: unknown): v is DefaultApprovalPolicy => v === "ask" || v === "auto" || v === "workspace_auto"
@@ -213,7 +213,7 @@ function ShortcutsEditor({ lang, onBack }: { lang: Language; onBack: () => void 
 
       <section aria-label={tr(lang, "全局快捷键", "Global shortcuts")}>
         <p className="mb-1.5 text-[11.5px] font-medium tracking-wide text-mute">
-          {tr(lang, "全局快捷键（点击录制）", "Global shortcuts (click to rebind)")}
+          {tr(lang, "全局快捷键", "Global shortcuts")}
         </p>
         <div className="divide-y divide-line/70 overflow-hidden rounded-xl border border-line bg-sunk/40">
           {SHORTCUT_ACTIONS.map((action) => {
@@ -364,8 +364,6 @@ export function GeneralSettings() {
 
   if (editingShortcuts) return <ShortcutsEditor lang={lang} onBack={() => setEditingShortcuts(false)} />
 
-  const currentStep = STEPS.find((s) => s.id === steps)!
-  const currentBusy = BUSY_SEND_OPTIONS.find((b) => b.id === busySend)!
   const currentApproval = APPROVAL_POLICY_OPTIONS.find((o) => o.id === approvalPolicy) ?? APPROVAL_POLICY_OPTIONS[1]!
   const customShortcutCount = SHORTCUT_ACTIONS.filter((a) => shortcuts[a] !== DEFAULT_SHORTCUTS[a]).length
 
@@ -402,7 +400,7 @@ export function GeneralSettings() {
           </div>
         </Row>
 
-        <Row title={tr(lang, "字号大小", "Font size")} desc={tr(lang, "仅影响对话字号", "Chat text size")} htmlFor="font-size">
+        <Row title={tr(lang, "字号大小", "Font size")} htmlFor="font-size">
           <span className="flex shrink-0 items-center gap-2 text-mute">
             <span className="inline-flex h-9 items-center overflow-hidden rounded-xl border border-line bg-sunk/80">
               <button type="button" aria-label={tr(lang, "减小字号", "Decrease font size")} disabled={fontSize <= FONT_MIN} onClick={() => setPrefs({ fontSize: Math.max(FONT_MIN, fontSize - 1) })} className="grid h-full w-8 place-items-center text-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40">
@@ -415,7 +413,6 @@ export function GeneralSettings() {
                 min={FONT_MIN}
                 max={FONT_MAX}
                 step={1}
-                aria-describedby="font-size-desc"
                 value={fontDraft}
                 onChange={(e) => {
                   const v = e.target.value; setFontDraft(v)
@@ -434,8 +431,8 @@ export function GeneralSettings() {
           </span>
         </Row>
 
-        <Row title={tr(lang, "工作步骤展示", "Step display")} desc={tr(lang, currentStep.descZh, currentStep.descEn)} htmlFor="steps">
-          <SelectPill id="steps" describedBy="steps-desc" value={steps} options={STEPS.map((s) => ({ value: s.id, label: tr(lang, s.zh, s.en) }))} onChange={(v) => setPrefs({ steps: v })} />
+        <Row title={tr(lang, "工作步骤展示", "Step display")} htmlFor="steps">
+          <SelectPill id="steps" value={steps} options={STEPS.map((s) => ({ value: s.id, label: tr(lang, s.zh, s.en) }))} onChange={(v) => setPrefs({ steps: v })} />
         </Row>
 
         <Row title={tr(lang, "快捷键", "Keyboard shortcuts")}>
@@ -453,8 +450,8 @@ export function GeneralSettings() {
           </div>
         </Row>
 
-        <Row title={tr(lang, "繁忙时的发送行为", "Send behavior when busy")} desc={tr(lang, currentBusy.descZh, currentBusy.descEn)} htmlFor="busy-send">
-          <SelectPill id="busy-send" describedBy="busy-send-desc" value={busySend} options={BUSY_SEND_OPTIONS.map((b) => ({ value: b.id, label: tr(lang, b.zh, b.en) }))} onChange={(v) => setPrefs({ busySend: v })} />
+        <Row title={tr(lang, "繁忙时的发送行为", "Send behavior when busy")} htmlFor="busy-send">
+          <SelectPill id="busy-send" value={busySend} options={BUSY_SEND_OPTIONS.map((b) => ({ value: b.id, label: tr(lang, b.zh, b.en) }))} onChange={(v) => setPrefs({ busySend: v })} />
         </Row>
 
         <Row title={tr(lang, "默认审批权限", "Default approval")} desc={tr(lang, currentApproval.descZh, currentApproval.descEn)} error={approvalError} htmlFor="default-approval">
@@ -463,7 +460,6 @@ export function GeneralSettings() {
 
         <Row
           title={tr(lang, "桌面提醒", "Desktop notifications")}
-          desc={tr(lang, "切离窗口时，在等待确认或研究完成后提醒。", "Notify when awaiting input or finished while away.")}
           error={notifyNotice || undefined}
         >
           {renderToggleSwitch({

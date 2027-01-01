@@ -69,6 +69,20 @@
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
     --shadow-pop: 0 8px 28px -6px rgb(0 0 0 / 0.65);
 }
+/* 设置里明确选了“浅色”：显式覆盖全部浅色令牌，避免 WebKit/WKWebView 在深色系统下切换 data-theme="light" 时 :not() 自定义属性继承失效。 */
+:root[data-theme="light"] {
+    color-scheme: light;
+    --color-bg: #ffffff; --color-sunk: #f7f8fa; --color-card: #ffffff; --color-hover: #eef1f6;
+    --color-elevated: #ffffff; --color-elevated-hover: #f3f5f9;
+    --color-line: #e5e7ef; --color-line-strong: #cdd3e0;
+    --color-ink: #0f172a; --color-soft: #475569; --color-mute: #5c6678;
+    --color-accent: #4338ca; --color-accent-ink: #ffffff; --color-accent-soft: #eef2ff;
+    --color-ok: #15803d; --color-ok-soft: #ecfdf3; --color-warn: #a16207; --color-warn-soft: #fef7e6;
+    --color-danger: #b91c1c; --color-danger-soft: #fef0f0;
+    --color-tip: #2f3136; --color-tip-ink: #f8fafc;
+    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04);
+    --shadow-pop: 0 4px 16px -4px rgb(15 23 42 / 0.08), 0 12px 32px -12px rgb(15 23 42 / 0.14);
+}
 html, body, #root { height: 100%; }
 body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 
@@ -103,11 +117,20 @@ body { background: var(--color-bg); color: var(--color-ink); font-family: var(--
   --color-mute: #adb7c8;
   --color-hover: rgb(248 250 252 / 0.1);
 }
+:root[data-vibrancy="1"][data-theme="light"] .ks-sidebar-surface {
+  background: color-mix(in srgb, var(--color-sunk) 72%, transparent);
+  --color-ink: #0b1120;
+  --color-soft: #1e293b;
+  --color-mute: #334155;
+  --color-hover: rgb(15 23 42 / 0.08);
+}
 button, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 1.5px solid color-mix(in srgb, var(--color-accent) 75%, transparent); outline-offset: 1px; border-radius: 6px; }
 .ks-composer-input:focus-visible { outline: none; }
 .thin-scroll { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 .num { font-variant-numeric: tabular-nums; }
 
 /* 回答正文：学术编辑级排版，表格采用极简学术三线表，公式自适应浅色/深色主题。 */
@@ -154,18 +177,21 @@ button:disabled { cursor: not-allowed; }
 :root[data-journal-preset="qje"] .prose-ks th,
 :root[data-journal-preset="jpe"] .prose-ks th { font-family: "Times New Roman", "STIX Two Text", Georgia, serif; font-size: 12px; }
 
-@keyframes ks-rise { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-.rise { animation: ks-rise 140ms ease-out; }
+@keyframes ks-rise { from { transform: translateY(2px); } to { transform: none; } }
+.rise { animation: ks-rise 120ms ease-out; }
 @keyframes ks-stage { from { opacity: 0.01; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .demo-stage { animation: ks-stage 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes ks-pulse { 50% { opacity: 0.35; } }
 .pulse-dot { animation: ks-pulse 1.2s ease-in-out infinite; }
 @keyframes ks-spin { to { transform: rotate(360deg); } }
 .spin { animation: ks-spin 0.9s linear infinite; }
-@keyframes ks-left { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes ks-right { from { transform: translateX(12px); opacity: 0; } to { transform: none; opacity: 1; } }
-.slide-left { animation: ks-left 160ms ease-out; }
-.slide-right { animation: ks-right 160ms ease-out; }
+@keyframes ks-left { from { transform: translateX(-10px); } to { transform: none; } }
+@keyframes ks-right { from { transform: translateX(10px); } to { transform: none; } }
+.slide-left { animation: ks-left 140ms ease-out; }
+.slide-right { animation: ks-right 140ms ease-out; }
+:root[data-vibrancy="1"] .rise,
+:root[data-vibrancy="1"] .slide-left,
+:root[data-vibrancy="1"] .slide-right { animation: none; }
 /* 流式文字末尾的光标。 */
 @keyframes ks-caret { 50% { opacity: 0; } }
 .prose-ks.live > :last-child::after, .caret::after { content: ""; display: inline-block; width: 0.5em; height: 1em; margin-left: 2px; vertical-align: -0.15em; background: var(--color-accent); border-radius: 1px; animation: ks-caret 1s step-end infinite; }

@@ -122,6 +122,8 @@ export function startAdapter(o: AdapterOptions) {
       const up: Upstream = o.resolve?.(identity) ?? { baseURL: o.upstreamBaseURL ?? "", apiKey: o.apiKey?.(), model: o.model, imageInput: o.imageInput, contextWindow: o.contextWindow }
       const key = up.apiKey
       if (!key) return err(401, "未配置模型密钥", "missing_api_key")
+      const cleanKey = key.trim()
+      if (!/^[\x21-\x7E]+$/.test(cleanKey)) return err(401, "模型密钥含空格、换行或非英文字符，请在设置中重新粘贴", "invalid_api_key_format")
       let body: any
       try { body = await req.json() } catch { return err(400, "请求体不是合法 JSON", "invalid_request") }
       if (!body || typeof body !== "object" || Array.isArray(body)) return err(400, "请求体必须是 JSON 对象", "invalid_request")
@@ -220,8 +222,8 @@ export function startAdapter(o: AdapterOptions) {
       let upstream: Response | Error
       const endpointURL = isAnthropic ? anthropicMessagesURL(up.baseURL) : up.baseURL.replace(/\/$/, "") + "/chat/completions"
       const upstreamHeaders: Record<string, string> = isAnthropic
-        ? { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }
-        : { "content-type": "application/json", authorization: `Bearer ${key}` }
+        ? { "content-type": "application/json", "x-api-key": cleanKey, "anthropic-version": "2023-06-01" }
+        : { "content-type": "application/json", authorization: `Bearer ${cleanKey}` }
       const connectTimeoutRaw = Number(process.env.KAUSAL_UPSTREAM_CONNECT_TIMEOUT_MS ?? 30_000)
       const connectTimeoutMs = Number.isFinite(connectTimeoutRaw) && connectTimeoutRaw >= 1000 ? connectTimeoutRaw : 30_000
       const fetchWithConnectTimeout = async (bodyStr: string): Promise<Response> => {

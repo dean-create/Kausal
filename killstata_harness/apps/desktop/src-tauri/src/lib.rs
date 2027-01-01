@@ -551,10 +551,86 @@ fn broadcast_engine_event_to_research_windows(
     }
 }
 
+fn clamp_window_logical_size(
+    width: f64,
+    height: f64,
+    min_w: f64,
+    min_h: f64,
+    default_w: f64,
+    default_h: f64,
+    max_bounds: Option<(f64, f64)>,
+) -> Option<(f64, f64, bool)> {
+    let (cap_w, cap_h) = match max_bounds {
+        Some((mw, mh)) if mw.is_finite() && mh.is_finite() && mw > 0.0 && mh > 0.0 => (mw, mh),
+        _ => (f64::INFINITY, f64::INFINITY),
+    };
+    let eff_min_w = min_w.min(cap_w);
+    let eff_min_h = min_h.min(cap_h);
+    if width.is_finite() && height.is_finite() && width >= eff_min_w && height >= eff_min_h {
+        return None;
+    }
+    let eff_def_w = default_w.min(cap_w).max(eff_min_w);
+    let eff_def_h = default_h.min(cap_h).max(eff_min_h);
+    let squashed_w = !width.is_finite() || width < eff_min_w * 0.85;
+    let squashed_h = !height.is_finite() || height < eff_min_h * 0.85;
+    let next_w = if squashed_w {
+        eff_def_w
+    } else {
+        width.max(eff_min_w).min(cap_w)
+    };
+    let next_h = if squashed_h {
+        eff_def_h
+    } else {
+        height.max(eff_min_h).min(cap_h)
+    };
+    Some((next_w, next_h, squashed_w || squashed_h))
+}
+
+fn enforce_window_min_size(
+    win: &WebviewWindow,
+    min_w: f64,
+    min_h: f64,
+    default_w: f64,
+    default_h: f64,
+) {
+    if win.is_minimized().unwrap_or(false) || win.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let Ok(size) = win.inner_size() else { return };
+    if size.width == 0 || size.height == 0 {
+        return;
+    }
+    let scale = win.scale_factor().unwrap_or(1.0).max(0.5);
+    let logical_w = f64::from(size.width) / scale;
+    let logical_h = f64::from(size.height) / scale;
+    let monitor = win.current_monitor().ok().flatten();
+    let max_bounds = monitor.as_ref().map(|m| {
+        let ms = m.scale_factor().max(0.5);
+        let mon_w = f64::from(m.size().width) / ms;
+        let mon_h = f64::from(m.size().height) / ms;
+        ((mon_w - 24.0).max(min_w.min(mon_w)), (mon_h - 64.0).max(min_h.min(mon_h)))
+    });
+    if let Some((next_w, next_h, severely_squashed)) = clamp_window_logical_size(
+        logical_w,
+        logical_h,
+        min_w,
+        min_h,
+        default_w,
+        default_h,
+        max_bounds,
+    ) {
+        let _ = win.set_size(tauri::LogicalSize::new(next_w, next_h));
+        if severely_squashed || monitor.is_none() {
+            let _ = win.center();
+        }
+    }
+}
+
 fn restore_and_focus_main(app: &AppHandle) -> Option<WebviewWindow> {
     let main_win = app.get_webview_window("main")?;
     let _ = main_win.unminimize();
     let _ = main_win.show();
+    enforce_window_min_size(&main_win, 860.0, 600.0, 1280.0, 840.0);
     let _ = main_win.set_focus();
     Some(main_win)
 }
@@ -1009,6 +1085,7 @@ async fn desktop_open_canvas_window(
         if let Some(existing) = app.get_webview_window("canvas") {
             let _ = existing.unminimize();
             let _ = existing.show();
+            enforce_window_min_size(&existing, 460.0, 520.0, 780.0, 840.0);
             let _ = existing.set_focus();
             return Ok(true);
         }
@@ -1040,6 +1117,7 @@ async fn desktop_open_canvas_window(
             .build()
             .map_err(|e| format!("无法打开独立画布窗口：{e}"))?;
 
+        enforce_window_min_size(&win, 460.0, 520.0, 780.0, 840.0);
         vibrancy::apply_theme_to_window(&win, current_theme);
         if let Ok(z) = state.zoom_level.lock() {
             if (*z - 1.0).abs() > f64::EPSILON {
@@ -1634,6 +1712,7 @@ pub fn run() {
 
             let builder = vibrancy::configure_window_chrome(builder, None);
             let window = builder.build()?;
+            enforce_window_min_size(&window, 860.0, 600.0, 1280.0, 840.0);
 
             let win_clone = window.clone();
             let busy_clone = Arc::clone(&busy);
@@ -2110,5 +2189,32 @@ mod tests {
         assert_eq!(moved.as_str(), "http://127.0.0.1:3091/?ws=w1&thread=t1");
         assert!(super::rewrite_loopback_window_port(&Url::parse("https://evil.example/").unwrap(), 3091).is_none());
         assert!(super::rewrite_loopback_window_port(&proj, 0).is_none());
+    }
+
+    #[test]
+    fn clamps_squashed_or_corrupt_window_logical_size() {
+        // 正常窗口尺寸不干预
+        assert_eq!(super::clamp_window_logical_size(1280.0, 840.0, 860.0, 600.0, 1280.0, 840.0, None), None);
+        assert_eq!(super::clamp_window_logical_size(860.0, 600.0, 860.0, 600.0, 1280.0, 840.0, None), None);
+        // 复现 macOS Retina 历史异常保存 1280x477：高度严重低于 min_h*0.85 时回弹默认高度 840 并允许居中
+        assert_eq!(
+            super::clamp_window_logical_size(1280.0, 477.0, 860.0, 600.0, 1280.0, 840.0, Some((1700.0, 1000.0))),
+            Some((1280.0, 840.0, true))
+        );
+        // 小屏笔记本（1280x720，留白后可用 1256x656）：回弹高度受限于屏幕上限 656，不溢出屏幕
+        assert_eq!(
+            super::clamp_window_logical_size(1200.0, 400.0, 860.0, 600.0, 1280.0, 840.0, Some((1256.0, 656.0))),
+            Some((1200.0, 656.0, true))
+        );
+        // 轻微低于下限时仅抬升到 min_h，保留用户宽度与多屏位置（should_center = false）
+        assert_eq!(
+            super::clamp_window_logical_size(1100.0, 560.0, 860.0, 600.0, 1280.0, 840.0, Some((1700.0, 1000.0))),
+            Some((1100.0, 600.0, false))
+        );
+        // 非有限数值兜底至默认尺寸
+        assert_eq!(
+            super::clamp_window_logical_size(f64::NAN, 100.0, 860.0, 600.0, 1280.0, 840.0, None),
+            Some((1280.0, 840.0, true))
+        );
     }
 }

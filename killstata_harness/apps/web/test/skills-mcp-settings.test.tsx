@@ -1119,7 +1119,7 @@ describe("GeneralSettings default approval policy", () => {
     let el = host.render()
     let html = renderToStaticMarkup(el)
     expect(html).toContain("默认审批权限")
-    expect(html).toContain("工作区命令与文件写入均先询问")
+    expect(html).toContain("工作区命令与写入均先询问")
 
     const findApprovalPill = (root: React.ReactElement<any>) =>
       findElements(root, (n) => n.props?.id === "default-approval")[0]!
@@ -1135,7 +1135,7 @@ describe("GeneralSettings default approval policy", () => {
     html = renderToStaticMarkup(el)
     expect(savedBodies[0]).toEqual({ defaultApprovalPolicy: "auto" })
     expect(findApprovalPill(el).props.value).toBe("auto")
-    expect(html).toContain("工作区常规离线计算自动放行，联网、装包与外部工具写入操作仍询问")
+    expect(html).toContain("离线计算自动放行，联网、装包与外部写入仍询问")
 
     // Switch to workspace_auto
     findApprovalPill(el).props.onChange("workspace_auto")
@@ -1144,7 +1144,7 @@ describe("GeneralSettings default approval policy", () => {
     html = renderToStaticMarkup(el)
     expect(savedBodies[1]).toEqual({ defaultApprovalPolicy: "workspace_auto" })
     expect(findApprovalPill(el).props.value).toBe("workspace_auto")
-    expect(html).toContain("工作区离线计算与内置 Stata/R 执行免弹窗，仍守原始数据只读与防删保护")
+    expect(html).toContain("离线计算与内置 Stata/R 免确认，仍守只读与防删红线")
 
     host.unmount()
   })

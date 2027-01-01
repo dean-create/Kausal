@@ -112,7 +112,7 @@ export function WorkbenchTabBar({ workspaceId, staticPreview, macTrafficLights, 
         onMouseDown={topChrome ? (e) => handleDesktopDragMouseDown(e) : undefined}
         className={`flex shrink-0 items-center border-b border-line bg-sunk ${topChrome ? `h-11 ${macTrafficLights ? "pl-[76px]" : "pl-2"} ${winControlsRight ? "pr-[138px]" : "pr-2"}` : "px-2 py-1"}`}
       >
-        <div role="tablist" aria-label="已打开的文件标签" className="thin-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        <div role="tablist" aria-label="已打开的文件标签" className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           <button
             type="button" role="tab" aria-selected={!activeTabId} title="返回工作台主视图"
             onClick={() => { if (!staticPreview && workspaceId) showWorkbenchHome(workspaceId) }}
@@ -141,7 +141,7 @@ export function WorkbenchTabBar({ workspaceId, staticPreview, macTrafficLights, 
                 <button
                   type="button" aria-label={tab.pinned ? `取消固定 ${label}` : `固定 ${label}`} aria-pressed={Boolean(tab.pinned)} title={tab.pinned ? "取消固定" : "固定标签"}
                   onClick={() => { if (!staticPreview && workspaceId) togglePinWorkbenchTab(workspaceId, tab.id) }}
-                  className={`grid size-5 shrink-0 place-items-center rounded transition-opacity hover:bg-hover ${tab.pinned ? "text-accent opacity-100" : "text-mute opacity-0 hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100"}`}
+                  className={tab.pinned ? "grid size-5 shrink-0 place-items-center rounded text-accent hover:bg-hover" : "sr-only focus:not-sr-only focus:grid focus:size-5 focus:shrink-0 focus:place-items-center focus:rounded focus:text-mute focus:hover:bg-hover focus:hover:text-ink"}
                 >
                   <Pin size={11} aria-hidden />
                 </button>
@@ -184,10 +184,10 @@ export function WorkbenchTabBar({ workspaceId, staticPreview, macTrafficLights, 
 export type WorkbenchPreviewShellProps = {
   workspaceId?: string; view: PreviewTarget; inputs: readonly FileEntry[]; sourceFiles: readonly FileEntry[]; outputs: readonly FileEntry[]
   filesGeneration: number; expanded?: boolean; onToggleExpand?: () => void; onClose: () => void
-  macTrafficLights?: boolean; winControlsRight?: boolean; skipSync?: boolean
+  detached?: boolean; macTrafficLights?: boolean; winControlsRight?: boolean; skipSync?: boolean
 }
 
-export function WorkbenchPreviewShell({ workspaceId, view, inputs, sourceFiles, outputs, filesGeneration, expanded, onToggleExpand, onClose, macTrafficLights, winControlsRight, skipSync }: WorkbenchPreviewShellProps) {
+export function WorkbenchPreviewShell({ workspaceId, view, inputs, sourceFiles, outputs, filesGeneration, expanded, onToggleExpand, onClose, detached, macTrafficLights, winControlsRight, skipSync }: WorkbenchPreviewShellProps) {
   useWorkbenchTabSync(workspaceId, view, !skipSync)
   const { tabs } = useWorkspaceWorkbenchTabs(workspaceId)
   const hasTabs = tabs.length > 0
@@ -216,11 +216,11 @@ export function WorkbenchPreviewShell({ workspaceId, view, inputs, sourceFiles, 
     return out.sort((a, b) => Number(b.label.toLowerCase().endsWith(curExt)) - Number(a.label.toLowerCase().endsWith(curExt))).slice(0, 40)
   }, [targetWs, view.title, view.previewScope, outputs, sourceFiles, inputs])
   return (
-    <div className="flex h-full flex-col bg-paper">
+    <div className="flex h-full min-w-0 flex-col overflow-hidden bg-paper">
       <WorkbenchTabBar workspaceId={workspaceId} macTrafficLights={macTrafficLights} winControlsRight={winControlsRight} />
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
         <LazyBoundary label="预览" fallback={<div className="flex h-full items-center justify-center bg-sunk text-xs text-mute">正在加载预览…</div>}>
-          <Preview title={view.title} url={view.url} downloadUrl={view.download} resources={view.resources} imageWidth={view.imageWidth} previewScope={view.previewScope} workspaceId={targetWs} cacheVersion={previewVersion} expanded={expanded} onToggleExpand={onToggleExpand} onBack={() => (workspaceId ? showWorkbenchHome(workspaceId) : setPreview(undefined))} onClose={onClose} macTrafficLights={hasTabs ? false : macTrafficLights} winControlsRight={hasTabs ? false : winControlsRight} compareCandidates={compareCandidates} />
+          <Preview title={view.title} url={view.url} downloadUrl={view.download} resources={view.resources} imageWidth={view.imageWidth} previewScope={view.previewScope} workspaceId={targetWs} cacheVersion={previewVersion} expanded={expanded} onToggleExpand={onToggleExpand} onBack={() => (workspaceId ? showWorkbenchHome(workspaceId) : setPreview(undefined))} onClose={onClose} compactHeader={hasTabs} detached={detached} macTrafficLights={hasTabs ? false : macTrafficLights} winControlsRight={hasTabs ? false : winControlsRight} compareCandidates={compareCandidates} />
         </LazyBoundary>
       </div>
     </div>

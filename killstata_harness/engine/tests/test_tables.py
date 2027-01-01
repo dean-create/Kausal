@@ -505,6 +505,61 @@ class TestIntegerPrecision(Base):
         self.assertIn("「id」像代码列", warn_text)
         self.assertIn("「stkcd」像代码列", warn_text)
 
+    def test_pyreadstat_numeric_object_normalization_and_dta_permute(self):
+        import numpy as np
+        import pandas as pd
+        from killstata_econometrics_engine.credibility_permute import _permute_input_inplace
+        from killstata_econometrics_engine.tables import _normalize_pyreadstat_numeric_objects
+
+        mixed = pd.DataFrame({
+            "int_nan": pd.Series([1, 2, np.nan, 3], dtype=object),
+            "text": pd.Series(["a", "b", None, "c"], dtype=object),
+            "flag": pd.Series([True, False, None, True], dtype=object),
+            "huge": pd.Series([2**55 + 1, 2**55 + 2, None, 2**55 + 3], dtype=object),
+            "all_null": pd.Series([None, None, None, None], dtype=object),
+        })
+        norm = _normalize_pyreadstat_numeric_objects(mixed.copy())
+        self.assertTrue(pd.api.types.is_numeric_dtype(norm["int_nan"]))
+        self.assertEqual(norm["text"].dtype, object)
+        self.assertEqual(norm["flag"].dtype, object)
+        self.assertEqual(norm["huge"].dtype, object)
+
+        # 重复列名与全空 "self" 列名不得崩溃
+        dup = pd.DataFrame(
+            [[1, "a"], [np.nan, "b"]],
+            columns=["x", "x"],
+            dtype=object,
+        )
+        norm_dup = _normalize_pyreadstat_numeric_objects(dup.copy())
+        self.assertTrue(pd.api.types.is_numeric_dtype(norm_dup.iloc[:, 0]))
+        self.assertEqual(norm_dup.iloc[:, 1].dtype, object)
+
+        dta = self.root / "inputs" / "nullable_int.dta"
+        raw_df = pd.DataFrame({
+            "id": [1.0, 2.0, 3.0, 4.0],
+            "grp": [1.0, np.nan, 2.0, 1.0],
+            "self": pd.Series([None, None, None, None], dtype=object),
+        })
+        from killstata_econometrics_engine.credibility_permute import _write_table_like
+        _write_table_like(raw_df, dta)
+        cold = read_table(dta.name, cache=True, verbose=False)
+        warm = read_table(dta.name, cache=True, verbose=False)
+        self.assertFalse(cold.attrs["read_receipt"]["fromCache"])
+        self.assertTrue(warm.attrs["read_receipt"]["fromCache"])
+        self.assertEqual({c: str(cold[c].dtype) for c in cold.columns}, {c: str(warm[c].dtype) for c in warm.columns})
+        _permute_input_inplace(dta, seed=20261201)
+        after = read_table(dta.name, cache=False, verbose=False)
+        self.assertEqual(len(after), 4)
+
+        # Stata %tm 日期格式在 .dta 重排写回后必须完整保留（pd.read_stata .dt 访问器不报错）
+        import pyreadstat
+        dta_tm = self.root / "inputs" / "monthly_tm.dta"
+        pyreadstat.write_dta(pd.DataFrame({"tm": [672.0, 673.0, 674.0, 675.0], "y": [1.0, 2.0, 3.0, 4.0]}), str(dta_tm), variable_format={"tm": "%tm"})
+        _permute_input_inplace(dta_tm, seed=20261201)
+        after_tm = pd.read_stata(str(dta_tm), convert_categoricals=False)
+        self.assertTrue(str(after_tm["tm"].dtype).startswith("datetime64"))
+        self.assertEqual(sorted(after_tm["tm"].dt.month.tolist()), [1, 2, 3, 4])
+
 
 if __name__ == "__main__":
     unittest.main()

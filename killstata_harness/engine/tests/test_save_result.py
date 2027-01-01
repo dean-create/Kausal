@@ -283,6 +283,80 @@ class SaveResultTests(unittest.TestCase):
         self.assertNotEqual(rec_bad["clusters"]["note"], "非聚类标准误")
         self.assertIn("无法确定聚类数", rec_bad["clusters"]["note"])
 
+    def test_large_sample_omits_inline_mask_to_prevent_json_bloat(self):
+        import statsmodels.api as sm
+        from killstata_econometrics_engine.save_result import save_structured_result
+
+        n = 105_000
+        rng = np.random.default_rng(7)
+        x = rng.normal(size=n)
+        y = 1.2 * x + rng.normal(size=n)
+        df = pd.DataFrame({"y": y, "x": x})
+        fit = sm.OLS(df["y"], sm.add_constant(df[["x"]])).fit()
+        out_fit = self.tmp / "large_ols.json"
+        rec_fit = save_result(fit, out_fit, data=df, dependent="y", estimand="Coefficient")
+        self.assertEqual(validate_result_record(rec_fit), 2)
+        self.assertIsNone(rec_fit["sample"]["mask"])
+        self.assertEqual(rec_fit["sample"]["nobs"], n)
+        self.assertEqual(rec_fit["sample"]["used_rows"], n)
+        self.assertIn("已省略逐行掩码", rec_fit["sample"]["mask_note"])
+        self.assertLess(out_fit.stat().st_size, 50_000)
+
+        # 未传 data 时 MultiIndex 超过 10,000 行也必须省略 sample.index 且 mask_note 不得自相矛盾
+        n_idx = 15_000
+        mi = pd.MultiIndex.from_arrays([np.arange(n_idx) // 10, np.arange(n_idx) % 10], names=["firm", "year"])
+        df_mi = pd.DataFrame({"y": y[:n_idx], "x": x[:n_idx]}, index=mi)
+        fit_mi = sm.OLS(df_mi["y"], sm.add_constant(df_mi[["x"]])).fit()
+        out_mi = self.tmp / "large_index.json"
+        rec_mi = save_result(fit_mi, out_mi, data=None, dependent="y", estimand="Coefficient")
+        self.assertEqual(validate_result_record(rec_mi), 2)
+        self.assertIsNone(rec_mi["sample"]["index"])
+        self.assertIn("已省略逐行标识", rec_mi["sample"]["mask_note"])
+        self.assertLess(out_mi.stat().st_size, 50_000)
+
+        out_struct = self.tmp / "large_struct.json"
+        rec_struct = save_structured_result(
+            out_struct, terms=["x"], estimates=[1.2], std_errors=[0.01], nobs=n,
+            sample_mask=[True] * n, library="custom", method="ols", dependent="y", converged=True,
+        )
+        self.assertEqual(validate_result_record(rec_struct), 2)
+        self.assertIsNone(rec_struct["sample"]["mask"])
+        self.assertEqual(rec_struct["sample"]["used_rows"], n)
+        self.assertLess(out_struct.stat().st_size, 50_000)
+
+        # 大样本按条件筛选子样本并省略逐行掩码时，verify_free_ols 优雅降级为 not_applicable，不得误报 sample.count_or_roles
+        from killstata_econometrics_engine.verification_oracles import verify_free_ols
+
+        sub_df = df.iloc[:80_000].copy()
+        fit_sub = sm.OLS(sub_df["y"], sm.add_constant(sub_df[["x"]])).fit()
+        out_sub = self.tmp / "large_sub.json"
+        rec_sub = save_result(fit_sub, out_sub, data=df, dependent="y", estimand="Coefficient")
+        self.assertIsNone(rec_sub["sample"]["mask"])
+        rep_sub = verify_free_ols(
+            df,
+            {"dependent": "y"},
+            out_sub.read_bytes(),
+            verification_id="11111111-1111-4111-8111-111111111111",
+            source_meta={
+                "workspaceId": "11111111-1111-4111-8111-111111111111",
+                "threadId": "11111111-1111-4111-8111-111111111111",
+                "runId": "11111111-1111-4111-8111-111111111111",
+                "specId": "1" * 16,
+                "inputSHA256": "a" * 64,
+                "resultSHA256": "b" * 64,
+                "specSHA256": "c" * 64,
+            },
+            sample_proof={
+                "physicalCount": 80_000,
+                "statisticalNobs": 80_000,
+                "orderedHash": "d" * 64,
+                "setHash": "e" * 64,
+                "matrixHash": "f" * 64,
+            },
+        )
+        self.assertEqual(rep_sub["executionOutcome"], "not_applicable")
+        self.assertTrue(all(it["status"] != "different" for it in rep_sub["items"]))
+
 
 if __name__ == "__main__":
     unittest.main()

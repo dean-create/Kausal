@@ -156,10 +156,7 @@ export function NetworkMirrorCard({ staticPreview, staticView = false }: Network
         ) : null}
 
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor={`${uid}-noproxy`} className="text-xs font-medium text-soft">NO_PROXY</label>
-            <span className="text-[11px] text-mute">本机回环始终直连</span>
-          </div>
+          <label htmlFor={`${uid}-noproxy`} className="block text-xs font-medium text-soft">NO_PROXY</label>
           <input id={`${uid}-noproxy`} aria-label="NO_PROXY" type="text" value={noProxy} disabled={demo} onChange={(e) => setNoProxy(e.target.value)} placeholder="127.0.0.1,localhost,::1" className={fieldCls} />
         </div>
 

@@ -987,10 +987,14 @@ export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summ
   const decisions = readLedger(w, threadId)
   const results: { rel: string; rec: any; sum: NonNullable<ReturnType<typeof summarize>> }[] = []
   let flowDoc: any = null; let reportText = ""; let checksDoc: any = null; let invalidFlow = false; let invalidChecks = false
-  const flowDocs: any[] = [], checksDocs: any[] = []
+  const flowDocs: any[] = [], checksDocs: any[] = [], oversizeJson: string[] = []
   for (const rel of files) {
     if (/\.json$/i.test(rel) || options.resolveManaged) {
-      const j = readJson(w, rel), s = j && summarize(j)
+      let tooLarge = false
+      if (/\.json$/i.test(rel)) {
+        try { if (statSync(resolveOutput(w, rel)).size > 2 * 1024 * 1024) { tooLarge = true; oversizeJson.push(rel) } } catch {}
+      }
+      const j = tooLarge ? null : readJson(w, rel), s = j && summarize(j)
       if (s) results.push({ rel, rec: j, sum: s }); else if (j?.schema === "sample_flow") { flowDocs.push(j) } else if (j?.schema === "data_checks") { checksDoc = j; checksDocs.push(j) }
       if (options.resolveManaged && path.basename(rel) === "sample_flow.json" && j?.schema !== "sample_flow") invalidFlow = true
       if (options.resolveManaged && path.basename(rel) === "data_checks.json" && j?.schema !== "data_checks") invalidChecks = true
@@ -1152,8 +1156,12 @@ export function assessDelivery(w: WorkspacePaths, threadId: string, args: { summ
     add("flow_covers_result", true, "已核完整来源映射、预期/实际物理样本及独立统计N，不使用N<=flow门槛")
   } else if (spec) {
     const matched = matchedResult, diffDetail = closestMismatch ? `；失配字段（${closestMismatch.r.rel}）：${closestMismatch.diffs.join("；")}` : ""
-    add("result_matches_main_spec", !!matched, matched ? `交付的结果 ${matched.rel} 与已确认的主规格一致（被解释变量、${spec.estimand ? `目标估计量 ${spec.estimand}` : "核心解释变量"}${spec.fixedEffects.length ? "、固定效应" : ""}${spec.clusterBy.length ? "、聚类" : ""}）` : `没有任何结果文件与已确认的主规格对上${diffDetail}`,
-      results.length ? `交付的结果里没有与已确认主规格对上的模型（要求：被解释变量 ${spec.dependent}，${spec.estimand ? `目标估计量 ${spec.estimand}（或核心解释变量 ${spec.explanatory.join("、")}）` : `核心解释变量 ${spec.explanatory.join("、")}`}${spec.fixedEffects.length ? `，固定效应 ${spec.fixedEffects.join("、")}` : ""}${spec.clusterBy.length ? `，聚类 ${spec.clusterBy.join("、")}` : ""}${diffDetail}）。若你确实改了设定，先用 research_spec 重新提交并让用户确认；否则请交付按主规格估计的结果（用 save_result 或 save_structured_result 保存）。`
+    const mainOversize = Boolean(options.mainResult && oversizeJson.includes(options.mainResult))
+    const oversizeNote = oversizeJson.length ? `；另有超过 2MB 元数据上限的 JSON（${oversizeJson.join("、")}），请勿写入逐行大数组` : ""
+    add("result_matches_main_spec", !!matched, matched ? `交付的结果 ${matched.rel} 与已确认的主规格一致（被解释变量、${spec.estimand ? `目标估计量 ${spec.estimand}` : "核心解释变量"}${spec.fixedEffects.length ? "、固定效应" : ""}${spec.clusterBy.length ? "、聚类" : ""}）` : `没有任何结果文件与已确认的主规格对上${diffDetail}${oversizeNote}`,
+      mainOversize || (results.length === 0 && oversizeJson.length > 0)
+        ? `交付文件 ${mainOversize ? options.mainResult : oversizeJson.join("、")} 超过 2MB 结果元数据上限，无法解析；请使用新版 save_result 并勿将逐行大数组写入结果 JSON。`
+        : results.length ? `交付的结果里没有与已确认主规格对上的模型（要求：被解释变量 ${spec.dependent}，${spec.estimand ? `目标估计量 ${spec.estimand}（或核心解释变量 ${spec.explanatory.join("、")}）` : `核心解释变量 ${spec.explanatory.join("、")}`}${spec.fixedEffects.length ? `，固定效应 ${spec.fixedEffects.join("、")}` : ""}${spec.clusterBy.length ? `，聚类 ${spec.clusterBy.join("、")}` : ""}${diffDetail}${oversizeNote}）。若你确实改了设定，先用 research_spec 重新提交并让用户确认；否则请交付按主规格估计的结果（用 save_result 或 save_structured_result 保存）。`
         : "已确认主规格，但交付文件里没有用 save_result 或 save_structured_result 保存的模型结果，无法核对是否按主规格估计。请保存主规格模型的结果并放进 files。")
     if (matched) {
       ledger.mainResult = matched.rel

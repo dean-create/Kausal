@@ -65,8 +65,8 @@
       "kind": "conditional",
       "category": "modern_did",
       "severity": "medium",
-      "summary": "在非平衡面板上，晚进入面板的组可能被多计为 switcher，与 Stata did_multiplegt_dyn 的切换样本计数存在差异。",
-      "recommendedAlternative": "先用 panel_coverage 检查面板平衡度，非平衡面板需显式核对有效切换组数并配合 BJS/DID2S 做稳健性对照。",
+      "summary": "在非平衡面板上，晚进入面板的组可能被多计为 switcher，与 Stata did_multiplegt_dyn 的切换样本计数存在差异；且当前不包含 Stata did_multiplegt_old 的 trends_lin（组级线性趋势）等专有子选项。",
+      "recommendedAlternative": "先用 panel_coverage 检查面板平衡度并核对函数签名；若原研究依赖 trends_lin 等未实现选项，如实说明接口边界或改用等价一阶差分/固定效应替代，勿盲试未知参数或尝试联网安装。",
       "sourceBooks": ["de-chaisemartin-dhaultfoeuille"]
     },
     {

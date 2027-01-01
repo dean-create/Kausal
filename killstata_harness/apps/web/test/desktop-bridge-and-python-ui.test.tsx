@@ -791,14 +791,14 @@ describe("M1 native desktop chrome, status bar, Quick Entry, native context menu
     expect(webHtml).not.toContain("桌面状态栏")
     expect(webHtml).not.toContain("最小化窗口")
 
-    // 2. Desktop macOS (sidebar open): single-layer full-height sidebar with 38px drag strip, no top 36px DesktopTitlebar, status bar mounted
+    // 2. Desktop macOS (sidebar open): single-layer full-height sidebar with 38px drag strip, no top 36px DesktopTitlebar, no noisy bottom status bar
     ;(globalThis as { window?: unknown }).window = mockWin(true)
     ;(globalThis as { navigator?: unknown }).navigator = { platform: "MacIntel", userAgent: "Macintosh" }
     const macHtml = renderToStaticMarkup(createElement(App))
     expect(macHtml).toContain("sidebar-macos-drag-strip")
     expect(macHtml).toContain("h-[38px]")
     expect(macHtml).toContain("ks-sidebar-surface")
-    expect(macHtml).toContain("桌面状态栏")
+    expect(macHtml).not.toContain("桌面状态栏")
     expect(macHtml).not.toContain("pl-[78px]")
     expect(macHtml).not.toContain("最小化窗口")
 
@@ -816,8 +816,7 @@ describe("M1 native desktop chrome, status bar, Quick Entry, native context menu
     expect(winHtml).toContain("最小化窗口")
     expect(winHtml).toContain("最大化窗口")
     expect(winHtml).toContain("关闭窗口")
-    expect(winHtml).toContain("桌面状态栏")
-    expect(winHtml).toContain("Alt+Space")
+    expect(winHtml).not.toContain("桌面状态栏")
 
     // 5. Boot loading & error copy removes Web jargon in desktop mode
     storeSpy.mockImplementation((sel: any) => sel({ ...baseState, booted: false }))
@@ -839,7 +838,7 @@ describe("M1 native desktop chrome, status bar, Quick Entry, native context menu
     )
     expect(quickHtml).toContain("贸易冲击")
     expect(quickHtml).toContain("检验平行趋势")
-    expect(quickHtml).toContain("Enter 发送 · Esc 隐藏")
+    expect(quickHtml).not.toContain("Enter 发送 · Esc 隐藏")
     expect(renderToStaticMarkup(createElement(QuickEntryGalleryPreview))).toContain("贸易冲击 DID")
 
     // Menu actions: new-window & open-environment

@@ -703,6 +703,51 @@ describe("#4 reports.ts 错误透传与 ledger.ts did2s / sameEstimand / validat
     expect(msg).toContain("from killstata_econometrics_engine.research import")
     expect(msg).toContain("smoke_check(")
     expect(msg).toContain("crosscheck(")
+
+    // 5. 超过 2MB 的超大结果 JSON 必须返回显式超限诊断，而不是误报“没有用 save_result”
+    const { w: wBig, tid: tidBig } = makeWorkspace("s5-oversize")
+    writeFileSync(path.join(wBig.outputs, "sample_flow.json"), JSON.stringify({ schema: "sample_flow", version: 1, name: "d.csv", startRows: 200, finalRows: 200, steps: [] }))
+    confirmMainSpec(
+      wBig,
+      tidBig,
+      "t1",
+      parseMainSpec({
+        dependent: "dep_var",
+        explanatory: ["x"],
+        controls: [],
+        sample: "N=200",
+        fixedEffects: [],
+        clusterBy: [],
+        inference: "HC1",
+        identification: "ols",
+      }),
+    )
+    writeFileSync(path.join(wBig.outputs, "huge_result.json"), `{"blob":"${"a".repeat(2 * 1024 * 1024 + 128)}"}`)
+    const bigBlocked = assessDelivery(
+      wBig,
+      tidBig,
+      { title: "oversize", summary: "bad", method: { kind: "ols", implementation: "library", library: "statsmodels.OLS" } },
+      ["huge_result.json", "sample_flow.json"],
+      { forceEstimation: true },
+    )
+    const bigMsg = bigBlocked.problems.join("\n")
+    expect(bigMsg).toContain("huge_result.json")
+    expect(bigMsg).toContain("超过 2MB")
+
+    // 混合多结果交付（主结果超 2MB + 辅结果正常但不匹配主规格）不得吞掉主结果超限报错
+    writeFileSync(
+      path.join(wBig.outputs, "robust_small.json"),
+      JSON.stringify(makeResult({ dependent: "other_y", fixed_effects: [], clusters: { variables: [], counts: {} } })),
+    )
+    const mixedBlocked = assessDelivery(
+      wBig,
+      tidBig,
+      { title: "mixed", summary: "bad", method: { kind: "ols", implementation: "library", library: "statsmodels.OLS" } },
+      ["huge_result.json", "robust_small.json", "sample_flow.json"],
+      { forceEstimation: true, mainResult: "huge_result.json" },
+    )
+    expect(mixedBlocked.problems.join("\n")).toContain("huge_result.json")
+    expect(mixedBlocked.problems.join("\n")).toContain("超过 2MB")
   })
 })
 
